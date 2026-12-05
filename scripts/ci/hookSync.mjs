@@ -23,6 +23,7 @@ export const HOOK_FILES = [
   '.claude/hooks/session-start.sh',
   'scripts/ci/contextGuard.mjs',
   'scripts/ci/contextUsage.mjs',
+  'scripts/ci/testerBatchTimes.mjs',
 ];
 
 const USAGE = 'Uso: node scripts/ci/hookSync.mjs <epic-ref> [--main <ref>]';

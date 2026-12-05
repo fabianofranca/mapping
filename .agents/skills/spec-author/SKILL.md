@@ -582,6 +582,36 @@ Declare **design rules** when the origin says how its screens are built: a spaci
 - **`topics` on a document** of `documents` (12): the design topics that the document covers, one or more distinct ids among the twelve above. Only for a document whose text really is about those topics.
 - **Version.** `design` and `topics` are outside the version contract (no `version` raise for the contract, no migration) and need `formatVersion` 29. An older app or MCP server reads the file as a newer version and does not apply it.
 
+### 12e. When to use (`usage`, `formatVersion` 30)
+
+Declare `usage` on a type when the origin's own documentation says when to use it, so a tool that looks for the right type for a request finds it by meaning and not only by id and name. The format is in `docs/SPEC-FORMAT.md`, "When to use the type (`usage`, `formatVersion` 30)". `usage` is optional: a tool that reads it works without it and says what it inferred, so leave it out of a type whose source says nothing.
+
+- **`when`** and **`whenNot`**: one text each, 1 to 400 characters, written from the source's own documentation (what the type is for, and when another type is the right one). Never invented: without evidence, omit the key.
+- **`aliases`**: 1 to 16 names, 1 to 48 characters each, distinct after folding case and accents. They are the names people ask by (the words of a request), not marketing names or the type's own name again.
+- **`emphasis`**: only where the origin says that a field or the type carries it. A level (`"high"`, `"medium"` or `"low"`) when the type itself has that emphasis; `{ "field": "<key>", "high"?, "medium"?, "low"? }` when an `enum` field of the type carries it, each level listing the options that give it (an option in one place only).
+- **`related`**: 1 to 12 ids of other types of the specialization (never the type itself): the types people confuse with this one or use next to it.
+- **Version.** `usage` is outside the version contract (no `version` raise for the contract, no migration) and needs `formatVersion` 30. An older app or MCP server reads the file as a newer version and does not apply it.
+
+```json
+{
+  "id": "button",
+  "usage": {
+    "when": "An action the person takes on the screen. The primary variant is the main action of a view: one per view.",
+    "whenNot": "To go to another place inside a text, use a link.",
+    "aliases": ["action", "call to action"],
+    "emphasis": {
+      "field": "variant",
+      "high": ["primary"],
+      "medium": ["secondary"],
+      "low": ["ghost"]
+    },
+    "related": ["floating-action", "icon-button", "link"]
+  }
+}
+```
+
+Check what you declared with the tool an agent will use: call `search_components` with `path` on the library and ask three purposes the library serves (in words a person would use, never the type's own name), and see that the right type comes first. When it does not, the fault is in the `usage` (a missing `alias`, a `when` that does not say the job) or in a name that reads as another kind: fix that and ask again; do not tune the question.
+
 ### 13. Version
 
 `formatVersion` is the **minimum** for what the specialization uses. What each version adds:
@@ -615,8 +645,9 @@ Declare **design rules** when the origin says how its screens are built: a spaci
 - `formatVersion` 27: `accessibility.touchTarget.spacing`, the WCAG 2.5.8 spacing opt-in (`true` needs `mode` `visual` and `width` equal to `height`; the key is outside the version contract).
 - `formatVersion` 28: `completion` on a `string` field or column (context rules over the text before the cursor; outside the version contract). Raise to 28 only if the library declares it.
 - `formatVersion` 29: `design` at the root (the spacing scale and screen margin, the type roles, the primary actions and the rules, with the changes to the generic ones) and `topics` on a library document; both outside the version contract. Raise to 29 only if the library declares one of them.
+- `formatVersion` 30: `usage` on an annotation type (when to use it, when not, aliases, emphasis and related types); outside the version contract. Raise to 30 only if the library declares it.
 
-The current format version is 29. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, and to 29 only if it declares `design` or `topics`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
+The current format version is 30. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, to 29 only if it declares `design` or `topics`, and to 30 only if it declares `usage`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
 
 - `version` is an integer ≥ 1. New specialization: `1`. Update of an already applied one: one more than the applied one (`update_specialization` requires a greater version). Never change the `id` in an update: it is the identity.
 
@@ -753,7 +784,7 @@ The prompt only needs to specify. Template:
 
 > /spec-author
 >
-> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29>.
+> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30>.
 >
 > **Origin:** <repository, folder or design system>, reading <what to read: components folder, exported catalog, document>. Ignore <what to ignore>.
 >
