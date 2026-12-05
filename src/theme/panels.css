@@ -22,11 +22,17 @@
   margin: var(--space-1) 0 var(--space-2);
 }
 
-.tree,
-.tree ul {
+.tree {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* The tree is one flat list of rows; a spacer holds the height of the rows the window leaves out. */
+.tree-spacer {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Tree row (TreeRow): 28px. */

@@ -2,14 +2,15 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import {
-  arrowsOf,
   containerLockStates,
   projectIndex,
-  type LayerDot,
   type Arrow,
+  type LayerDot,
+  type MarkingLockState,
   type Marking,
   type Project,
   type ProjectContainer,
+  type ProjectIndex,
 } from '../model';
 import {
   isItemSelected,
@@ -22,10 +23,12 @@ import {
   type SelectionItem,
 } from '../store/ui';
 import { ItemMenu } from './CopyActions';
-import { useEditor } from './EditorContext';
+import { useEditor, type EditorContextValue } from './EditorContext';
 import { isMultiSelectClick } from '../utils/platform';
 import { Icon } from './icons';
 import { arrowEndLabel, arrowShort, arrowText, imageLabel, markingLabel } from './labels';
+import { treeRows, treeSegments, type TreeRow } from './treeRows';
+import { useTreeWindow, type TreeWindow } from './useTreeWindow';
 
 const NO_REMOVED: ReadonlySet<string> = new Set();
 
@@ -48,11 +51,27 @@ interface MarkingTreeProps {
  * tree redraws, because opening the ancestors swaps the rows.
  */
 export function scrollToSelected(root: HTMLElement | null, focus = false): void {
+  const list = root?.matches('[data-rows]')
+    ? root
+    : root?.querySelector<HTMLElement>('[data-rows]');
+  const reveal = list ? treeReveals.get(list) : undefined;
+  if (reveal) reveal(focus);
+  else showSelected(root, focus);
+}
+
+/** Puts the drawn row of the selection in view (and, with `focus`, focus on it). */
+function showSelected(root: HTMLElement | null, focus: boolean): void {
   const row = root?.querySelector<HTMLElement>('[aria-current="true"]');
   if (!row) return;
   row.scrollIntoView?.({ block: 'nearest' });
   if (focus) row.focus();
 }
+
+/**
+ * How each mounted tree brings its selected row into view by index, drawn or not: the window may have
+ * left it out of the DOM, so a search for `[aria-current]` alone would miss it.
+ */
+const treeReveals = new WeakMap<HTMLElement, (focus: boolean) => void>();
 
 /** Waits for the next paint (the tree updates through a signal) before touching the DOM. */
 export function afterPaint(callback: () => void): void {
@@ -76,10 +95,312 @@ export function LayerDots({ dots }: { readonly dots: readonly LayerDot[] }) {
   );
 }
 
+/** What every row of the Tree needs from the editor, built once per draw. */
+interface RowEnv {
+  readonly project: Project;
+  readonly idx: ProjectIndex;
+  readonly editor: EditorContextValue;
+  readonly collapsed: ReadonlySet<string>;
+  readonly dots: ReadonlyMap<string, readonly LayerDot[]>;
+  readonly locks: ReadonlyMap<string, MarkingLockState>;
+  readonly containerLocks: ReadonlyMap<string, MarkingLockState>;
+  readonly readOnly: boolean;
+  readonly isSelected: (kind: SelectionItem['kind'], id: string) => boolean;
+  readonly isGrouped: (kind: SelectionItem['kind'], id: string) => boolean;
+  readonly pick: (e: MouseEvent, item: SelectionItem) => void;
+  readonly openMenu: (e: MouseEvent, item: SelectionItem) => void;
+}
+
+/** The parts of a row that differ by kind; `treeRowView` wraps them in the shared chevron and slots. */
+interface RowParts {
+  readonly name: string;
+  readonly current: boolean;
+  readonly grouped: boolean;
+  readonly item: ComponentChildren;
+  readonly lock: ComponentChildren;
+  readonly menu: ComponentChildren;
+}
+
+/** Row lock: button for its own lock; dimmed, with no action, if it comes from the parent. */
+function lockControl(
+  env: RowEnv,
+  name: string,
+  locked: boolean,
+  inherited: boolean,
+  toggle: () => void,
+): ComponentChildren {
+  if (inherited) {
+    return (
+      <span class="tree-lock tree-lock-inherited" title={t('lock.inherited')}>
+        <Icon name="lock" />
+        <span class="visually-hidden">{t('lock.inherited')}</span>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      class={locked ? 'tree-lock tree-lock-on' : 'tree-lock'}
+      aria-pressed={locked}
+      aria-label={t('lock.treeLock', { name })}
+      title={t('lock.treeLock', { name })}
+      disabled={env.readOnly}
+      onClick={toggle}
+    >
+      <Icon name={locked ? 'lock' : 'unlock'} />
+    </button>
+  );
+}
+
+function rowClass(current: boolean, grouped: boolean, gone: boolean): string {
+  let base = 'tree-row';
+  if (current) base = 'tree-row tree-row-current';
+  else if (grouped) base = 'tree-row tree-row-selected';
+  return gone ? `${base} tree-row-removed` : base;
+}
+
+/** The row: chevron (or its empty slot), the item, the lock slot and the menu. */
+function rowBox(env: RowEnv, row: TreeRow, parts: RowParts): ComponentChildren {
+  const open = !env.collapsed.has(row.key);
+  return (
+    <div
+      class={rowClass(parts.current, parts.grouped, row.removed)}
+      style={{ '--depth': row.depth }}
+    >
+      {row.expandable ? (
+        <button
+          type="button"
+          class="tree-toggle"
+          aria-expanded={open}
+          aria-label={t(open ? 'tree.collapse' : 'tree.expand', { name: parts.name })}
+          onClick={() => toggleTreeNode(env.editor.ui, row.key)}
+        >
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} />
+        </button>
+      ) : (
+        <span class="tree-toggle tree-toggle-empty" aria-hidden="true" />
+      )}
+      {parts.item}
+      <span class="tree-lock-slot">{parts.lock}</span>
+      {parts.menu}
+    </div>
+  );
+}
+
+function canvasParts(env: RowEnv, row: TreeRow): RowParts {
+  const name = t('canvas.name');
+  return {
+    name,
+    current: false,
+    grouped: false,
+    item: (
+      <button
+        type="button"
+        class="tree-item tree-canvas"
+        title={name}
+        onClick={() => toggleTreeNode(env.editor.ui, row.key)}
+      >
+        <span class="tree-label">{name}</span>
+      </button>
+    ),
+    lock: null,
+    menu: null,
+  };
+}
+
+function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowParts {
+  const name = imageLabel(image);
+  const current = env.isSelected('image', image.id);
+  const item: SelectionItem = { kind: 'image', id: image.id };
+  return {
+    name,
+    current,
+    grouped: env.isGrouped('image', image.id),
+    item: (
+      <button
+        type="button"
+        class="tree-item tree-image"
+        title={name}
+        aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+        aria-current={current || undefined}
+        onClick={(e) => env.pick(e, item)}
+        onContextMenu={(e) => env.openMenu(e, item)}
+      >
+        {row.removed && <Icon name="minus" />}
+        <span class="tree-label">{name}</span>
+      </button>
+    ),
+    lock: row.removed
+      ? null
+      : lockControl(
+          env,
+          name,
+          image.locked,
+          env.containerLocks.get(image.id) === 'inherited',
+          () => env.editor.actions.setImageLocked(image.id, !image.locked),
+        ),
+    menu: row.removed ? null : (
+      <ItemMenu target={{ kind: 'i', id: image.id }} name={name} />
+    ),
+  };
+}
+
+function markingButton(
+  env: RowEnv,
+  row: TreeRow,
+  m: Marking,
+  current: boolean,
+): ComponentChildren {
+  const name = markingLabel(env.project, m);
+  const item: SelectionItem = { kind: 'marking', id: m.id };
+  return (
+    <button
+      type="button"
+      class="tree-item"
+      title={name}
+      aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+      aria-current={current || undefined}
+      onClick={(e) => env.pick(e, item)}
+      onContextMenu={(e) => env.openMenu(e, item)}
+    >
+      {row.removed && <Icon name="minus" />}
+      {m.needsReview && (
+        <span class="tree-warning" title={t('marking.needsReview')}>
+          ⚠
+        </span>
+      )}
+      <span class={m.name === null ? 'tree-label muted' : 'tree-label'}>{name}</span>
+      {!row.removed && <LayerDots dots={env.dots.get(m.id) ?? []} />}
+    </button>
+  );
+}
+
+function markingParts(env: RowEnv, row: TreeRow, m: Marking): RowParts {
+  const name = markingLabel(env.project, m);
+  const current = env.isSelected('marking', m.id);
+  return {
+    name,
+    current,
+    grouped: env.isGrouped('marking', m.id),
+    item: markingButton(env, row, m, current),
+    lock: row.removed
+      ? null
+      : lockControl(env, name, m.locked, env.locks.get(m.id) === 'inherited', () =>
+          env.editor.actions.setMarkingLocked(m.id, !m.locked),
+        ),
+    menu: row.removed ? null : <ItemMenu target={{ kind: 'm', id: m.id }} name={name} />,
+  };
+}
+
+/** The arrow under the source marking: "→ target" (or its name), with its own lock. */
+function arrowParts(env: RowEnv, arrow: Arrow): RowParts {
+  const current = env.isSelected('arrow', arrow.id);
+  const to = arrowEndLabel(env.project, env.idx.markings.get(arrow.to));
+  const text = arrowShort(env.project, arrow);
+  const item: SelectionItem = { kind: 'arrow', id: arrow.id };
+  return {
+    name: arrowText(env.project, arrow),
+    current,
+    grouped: env.isGrouped('arrow', arrow.id),
+    item: (
+      <button
+        type="button"
+        class="tree-item tree-arrow"
+        aria-current={current || undefined}
+        aria-label={t('arrow.treeItem', { name: to })}
+        title={arrowText(env.project, arrow)}
+        onClick={(e) => env.pick(e, item)}
+        onContextMenu={(e) => env.openMenu(e, item)}
+      >
+        <Icon name="arrow" />
+        <span class={arrow.name === null ? 'tree-label muted' : 'tree-label'}>
+          {text}
+        </span>
+        <LayerDots dots={env.dots.get(arrow.id) ?? []} />
+      </button>
+    ),
+    lock: lockControl(env, t('arrow.treeItem', { name: to }), arrow.locked, false, () =>
+      env.editor.actions.setArrowLocked(arrow.id, !arrow.locked),
+    ),
+    menu: null,
+  };
+}
+
+/** The content of a row, by kind; `null` when what the row stands for is not in the project. */
+function rowParts(env: RowEnv, row: TreeRow): RowParts | null {
+  if (row.kind === 'canvas') return canvasParts(env, row);
+  if (row.kind === 'image') {
+    const image = env.idx.containers.get(row.id);
+    return image ? imageParts(env, row, image) : null;
+  }
+  if (row.kind === 'marking') {
+    const m = env.idx.markings.get(row.id);
+    return m ? markingParts(env, row, m) : null;
+  }
+  const arrow = env.idx.arrows.get(row.id);
+  return arrow ? arrowParts(env, arrow) : null;
+}
+
+/** One `li` of the flat list: the row's content, with its level and position among its siblings. */
+function treeRowView(env: RowEnv, row: TreeRow): ComponentChildren {
+  const parts = rowParts(env, row);
+  if (!parts) return null;
+  return (
+    <li
+      key={row.key}
+      data-key={row.key}
+      aria-level={row.depth + 1}
+      aria-setsize={row.setsize}
+      aria-posinset={row.posinset}
+    >
+      {rowBox(env, row, parts)}
+    </li>
+  );
+}
+
+/** What the windowed list draws: the rows (`win` and the focused one) between spacers. */
+function drawnList(
+  env: RowEnv,
+  rows: readonly TreeRow[],
+  win: TreeWindow,
+): { readonly nodes: ComponentChildren[]; readonly drawn: number } {
+  if (!win.windowed) {
+    return { nodes: rows.map((row) => treeRowView(env, row)), drawn: rows.length };
+  }
+  const focused =
+    win.focusedKey === null ? -1 : rows.findIndex((r) => r.key === win.focusedKey);
+  const segments = treeSegments(win.offsets, win.start, win.end, focused);
+  let drawn = 0;
+  const nodes = segments.map((segment) => {
+    if ('spacer' in segment) {
+      return (
+        <li
+          key={`spacer-${segment.id}`}
+          class="tree-spacer"
+          aria-hidden="true"
+          style={{ height: `${segment.spacer}px` }}
+        />
+      );
+    }
+    drawn++;
+    const row = rows[segment.row];
+    return row ? treeRowView(env, row) : null;
+  });
+  return { nodes, drawn };
+}
+
+/** The index of the selected item among the rows (-1 when it is not shown). */
+function selectedRowIndex(rows: readonly TreeRow[], selection: Selection): number {
+  if (!selection) return -1;
+  const key = treeKey(selection.kind, selection.id);
+  return rows.findIndex((r) => r.key === key);
+}
+
 /**
  * Image → nested markings tree, with collapsible nodes and the layer dots
  * on the row. Choosing an item selects it; when the selection changes from outside (canvas,
- * list, breadcrumbs), the tree opens the ancestors and scrolls to the row.
+ * list, breadcrumbs), the tree opens the ancestors and scrolls to the row. It is one flat list of
+ * rows (each with its level and position); above `TREE_WINDOW_FROM` rows only the ones in view are drawn.
  */
 export function MarkingTree({
   project,
@@ -87,49 +408,59 @@ export function MarkingTree({
   onSelect,
   removed = NO_REMOVED,
 }: MarkingTreeProps) {
-  const { ui, derived, store, actions, review } = useEditor();
-  const readOnly = store.locked.value;
-  const locks = derived.markingLocks.value;
+  const editor = useEditor();
+  const { ui, derived, store, review } = editor;
   const collapsed = ui.collapsedTree.value;
-  const dots = derived.layerDots.value;
-  const projectIdx = projectIndex(project);
-  const index = projectIdx.children;
   const containerLocks = useMemo(() => containerLockStates(project), [project]);
-  const isSelected = (kind: SelectionItem['kind'], id: string) =>
-    selection?.kind === kind && selection.id === id;
+  const rows = useMemo(
+    () => treeRows(project, collapsed, removed),
+    [project, collapsed, removed],
+  );
+  const keys = useMemo(() => rows.map((r) => r.key), [rows]);
+  const list = useRef<HTMLUListElement>(null);
+  const win = useTreeWindow(list, keys);
+
   // Multiple selection: the other selected rows (the primary keeps the usual highlight).
   const items = selectedItems(ui);
-  const isGrouped = (kind: SelectionItem['kind'], id: string) =>
-    items.length > 1 && isItemSelected(items, { kind, id });
-  /** Shift, Ctrl (outside macOS) or Cmd+click adds or removes the item from the selection; a plain click selects. */
-  const pick = (e: MouseEvent, item: SelectionItem) => {
-    // A removed row (not in the shown project) is only ever selected alone, never grouped.
-    if (isMultiSelectClick(e) && !removed.has(`${item.kind}:${item.id}`)) {
-      toggleSelectedItem(ui, item);
-    } else onSelect(item);
+  const env: RowEnv = {
+    project,
+    idx: projectIndex(project),
+    editor,
+    collapsed,
+    dots: derived.layerDots.value,
+    locks: derived.markingLocks.value,
+    containerLocks,
+    readOnly: store.locked.value,
+    isSelected: (kind, id) => selection?.kind === kind && selection.id === id,
+    isGrouped: (kind, id) => items.length > 1 && isItemSelected(items, { kind, id }),
+    /** Shift, Ctrl (outside macOS) or Cmd+click adds or removes the item from the selection; a plain click selects. */
+    pick: (e, item) => {
+      // A removed row (not in the shown project) is only ever selected alone, never grouped.
+      if (isMultiSelectClick(e) && !removed.has(`${item.kind}:${item.id}`)) {
+        toggleSelectedItem(ui, item);
+      } else onSelect(item);
+    },
+    /**
+     * Right-click on a row: selects it (unless it is already in the selection) and opens the same
+     * menu as the canvas (`CanvasContextMenu`), instead of the browser's. Not in review.
+     */
+    openMenu: (e, item) => {
+      e.preventDefault();
+      if (review.proposalId.value !== null) return;
+      if (!isItemSelected(selectedItems(ui), item)) onSelect(item);
+      (e.currentTarget as HTMLElement | null)?.focus();
+      ui.canvasMenu.value = {
+        x: e.clientX,
+        y: e.clientY,
+        target: { kind: TREE_MENU_KIND[item.kind], id: item.id },
+        comment: { kind: item.kind === 'image' ? 'container' : item.kind, id: item.id },
+        here: null,
+      };
+    },
   };
 
-  /**
-   * Right-click on a row: selects it (unless it is already in the selection) and opens the same
-   * menu as the canvas (`CanvasContextMenu`), instead of the browser's. Not in review.
-   */
-  const openMenu = (e: MouseEvent, item: SelectionItem) => {
-    e.preventDefault();
-    if (review.proposalId.value !== null) return;
-    if (!isItemSelected(selectedItems(ui), item)) onSelect(item);
-    (e.currentTarget as HTMLElement | null)?.focus();
-    ui.canvasMenu.value = {
-      x: e.clientX,
-      y: e.clientY,
-      target: { kind: TREE_MENU_KIND[item.kind], id: item.id },
-      comment: { kind: item.kind === 'image' ? 'container' : item.kind, id: item.id },
-      here: null,
-    };
-  };
-
-  const list = useRef<HTMLUListElement>(null);
-  const latest = useRef({ project, selection });
-  latest.current = { project, selection };
+  const latest = useRef({ project, selection, rows, scrollToRow: win.scrollToRow });
+  latest.current = { project, selection, rows, scrollToRow: win.scrollToRow };
   const selectionKey = selection ? `${selection.kind}:${selection.id}` : '';
   useEffect(() => {
     const { project: current, selection: selected } = latest.current;
@@ -139,280 +470,34 @@ export function MarkingTree({
     afterPaint(() => scrollToSelected(list.current));
   }, [selectionKey, ui]);
 
-  /** Row lock: button for its own lock; dimmed, with no action, if it comes from the parent. */
-  const lockControl = (
-    name: string,
-    locked: boolean,
-    inherited: boolean,
-    toggle: () => void,
-  ) =>
-    inherited ? (
-      <span class="tree-lock tree-lock-inherited" title={t('lock.inherited')}>
-        <Icon name="lock" />
-        <span class="visually-hidden">{t('lock.inherited')}</span>
-      </span>
-    ) : (
-      <button
-        type="button"
-        class={locked ? 'tree-lock tree-lock-on' : 'tree-lock'}
-        aria-pressed={locked}
-        aria-label={t('lock.treeLock', { name })}
-        title={t('lock.treeLock', { name })}
-        disabled={readOnly}
-        onClick={toggle}
-      >
-        <Icon name={locked ? 'lock' : 'unlock'} />
-      </button>
-    );
+  // The selected row by index: drawn or not, scrolls to it and (Locate) focuses it.
+  const hasList = rows.length > 0;
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    treeReveals.set(el, (focus) => {
+      if (el.querySelector('[aria-current="true"]')) return showSelected(el, focus);
+      const index = selectedRowIndex(latest.current.rows, latest.current.selection);
+      if (index < 0) return;
+      latest.current.scrollToRow(index);
+      afterPaint(() => showSelected(el, focus));
+    });
+    return () => treeReveals.delete(el);
+  }, [hasList]);
 
-  const row = (
-    key: string,
-    depth: number,
-    expandable: boolean,
-    name: string,
-    current: boolean,
-    grouped: boolean,
-    item: ComponentChildren,
-    lock: ComponentChildren,
-    menu: ComponentChildren,
-    gone = false,
-  ) => (
-    <div
-      class={`${
-        current
-          ? 'tree-row tree-row-current'
-          : grouped
-            ? 'tree-row tree-row-selected'
-            : 'tree-row'
-      }${gone ? ' tree-row-removed' : ''}`}
-      style={{ '--depth': depth }}
-    >
-      {expandable ? (
-        <button
-          type="button"
-          class="tree-toggle"
-          aria-expanded={!collapsed.has(key)}
-          aria-label={t(collapsed.has(key) ? 'tree.expand' : 'tree.collapse', { name })}
-          onClick={() => toggleTreeNode(ui, key)}
-        >
-          <Icon name={collapsed.has(key) ? 'chevronRight' : 'chevronDown'} />
-        </button>
-      ) : (
-        <span class="tree-toggle tree-toggle-empty" aria-hidden="true" />
-      )}
-      {item}
-      <span class="tree-lock-slot">{lock}</span>
-      {menu}
-    </div>
-  );
-
-  /** Member containers of a canvas marking (those that have the marking as parent). */
-  const membersOfMarking = (m: Marking): readonly ProjectContainer[] =>
-    m.floating ? [] : (projectIdx.containersByParent.get(m.id) ?? []);
-
-  /** Markings at the root of each container, grouped once per draw. */
-  const rootsByContainer = new Map<string | null, Marking[]>();
-  for (const m of index.get(null) ?? []) {
-    const siblings = rootsByContainer.get(m.containerId);
-    if (siblings) siblings.push(m);
-    else rootsByContainer.set(m.containerId, [m]);
-  }
-
-  const containerNode = (image: ProjectContainer, depth: number) => {
-    const key = treeKey('image', image.id);
-    const roots = rootsByContainer.get(image.id) ?? [];
-    const current = isSelected('image', image.id);
-    const gone = removed.has(`image:${image.id}`);
-    return (
-      <li key={image.id}>
-        {row(
-          key,
-          depth,
-          roots.length > 0,
-          imageLabel(image),
-          current,
-          isGrouped('image', image.id),
-          <button
-            type="button"
-            class="tree-item tree-image"
-            title={imageLabel(image)}
-            aria-label={
-              gone ? t('review.tree.removed', { name: imageLabel(image) }) : undefined
-            }
-            aria-current={current || undefined}
-            onClick={(e) => pick(e, { kind: 'image', id: image.id })}
-            onContextMenu={(e) => openMenu(e, { kind: 'image', id: image.id })}
-          >
-            {gone && <Icon name="minus" />}
-            <span class="tree-label">{imageLabel(image)}</span>
-          </button>,
-          gone
-            ? null
-            : lockControl(
-                imageLabel(image),
-                image.locked,
-                containerLocks.get(image.id) === 'inherited',
-                () => actions.setImageLocked(image.id, !image.locked),
-              ),
-          gone ? null : (
-            <ItemMenu target={{ kind: 'i', id: image.id }} name={imageLabel(image)} />
-          ),
-          gone,
-        )}
-        {!collapsed.has(key) && branch(roots, depth + 1)}
-      </li>
-    );
-  };
-
-  /** The arrow under the source marking: "→ target" (or its name), with its own lock. */
-  const arrowNode = (arrow: Arrow, depth: number) => {
-    const current = isSelected('arrow', arrow.id);
-    const to = arrowEndLabel(project, projectIdx.markings.get(arrow.to));
-    const text = arrowShort(project, arrow);
-    return (
-      <li key={arrow.id}>
-        {row(
-          treeKey('arrow', arrow.id),
-          depth,
-          false,
-          arrowText(project, arrow),
-          current,
-          isGrouped('arrow', arrow.id),
-          <button
-            type="button"
-            class="tree-item tree-arrow"
-            aria-current={current || undefined}
-            aria-label={t('arrow.treeItem', { name: to })}
-            title={arrowText(project, arrow)}
-            onClick={(e) => pick(e, { kind: 'arrow', id: arrow.id })}
-            onContextMenu={(e) => openMenu(e, { kind: 'arrow', id: arrow.id })}
-          >
-            <Icon name="arrow" />
-            <span class={arrow.name === null ? 'tree-label muted' : 'tree-label'}>
-              {text}
-            </span>
-            <LayerDots dots={dots.get(arrow.id) ?? []} />
-          </button>,
-          lockControl(t('arrow.treeItem', { name: to }), arrow.locked, false, () =>
-            actions.setArrowLocked(arrow.id, !arrow.locked),
-          ),
-          null,
-        )}
-      </li>
-    );
-  };
-
-  const branch = (markings: readonly Marking[], depth: number): ComponentChildren =>
-    markings.length > 0 && (
-      <ul>
-        {markings.map((m) => {
-          // Children of the marking and, on a canvas marking, the containers it contains.
-          const children = index.get(m.id) ?? [];
-          const members = membersOfMarking(m);
-          const arrows = arrowsOf(project, m.id).outgoing;
-          const key = treeKey('marking', m.id);
-          const current = isSelected('marking', m.id);
-          const gone = removed.has(`marking:${m.id}`);
-          return (
-            <li key={m.id}>
-              {row(
-                key,
-                depth,
-                children.length > 0 || members.length > 0 || arrows.length > 0,
-                markingLabel(project, m),
-                current,
-                isGrouped('marking', m.id),
-                <button
-                  type="button"
-                  class="tree-item"
-                  title={markingLabel(project, m)}
-                  aria-label={
-                    gone
-                      ? t('review.tree.removed', { name: markingLabel(project, m) })
-                      : undefined
-                  }
-                  aria-current={current || undefined}
-                  onClick={(e) => pick(e, { kind: 'marking', id: m.id })}
-                  onContextMenu={(e) => openMenu(e, { kind: 'marking', id: m.id })}
-                >
-                  {gone && <Icon name="minus" />}
-                  {m.needsReview && (
-                    <span class="tree-warning" title={t('marking.needsReview')}>
-                      ⚠
-                    </span>
-                  )}
-                  <span class={m.name === null ? 'tree-label muted' : 'tree-label'}>
-                    {markingLabel(project, m)}
-                  </span>
-                  {!gone && <LayerDots dots={dots.get(m.id) ?? []} />}
-                </button>,
-                gone
-                  ? null
-                  : lockControl(
-                      markingLabel(project, m),
-                      m.locked,
-                      locks.get(m.id) === 'inherited',
-                      () => actions.setMarkingLocked(m.id, !m.locked),
-                    ),
-                gone ? null : (
-                  <ItemMenu
-                    target={{ kind: 'm', id: m.id }}
-                    name={markingLabel(project, m)}
-                  />
-                ),
-                gone,
-              )}
-              {!collapsed.has(key) && (
-                <>
-                  {branch(children, depth + 1)}
-                  {members.length > 0 && (
-                    <ul>{members.map((image) => containerNode(image, depth + 1))}</ul>
-                  )}
-                  {arrows.length > 0 && (
-                    <ul>{arrows.map((arrow) => arrowNode(arrow, depth + 1))}</ul>
-                  )}
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
-
-  const canvasRoots = rootsByContainer.get(null) ?? [];
-  const topContainers = projectIdx.containersByParent.get(null) ?? [];
-  const canvasKey = treeKey('canvas', '');
-  const canvasName = t('canvas.name');
-
-  if (project.containers.length === 0 && canvasRoots.length === 0) {
+  if (project.containers.length === 0 && rows.length === 0) {
     return <p class="muted">{t('panel.treeEmpty')}</p>;
   }
+  const { nodes, drawn } = drawnList(env, rows, win);
   return (
-    <ul class="tree" aria-label={t('panel.treeTitle')} ref={list}>
-      {canvasRoots.length > 0 && (
-        <li key="canvas">
-          {row(
-            canvasKey,
-            0,
-            true,
-            canvasName,
-            false,
-            false,
-            <button
-              type="button"
-              class="tree-item tree-canvas"
-              title={canvasName}
-              onClick={() => toggleTreeNode(ui, canvasKey)}
-            >
-              <span class="tree-label">{canvasName}</span>
-            </button>,
-            null,
-            null,
-          )}
-          {!collapsed.has(canvasKey) && branch(canvasRoots, 1)}
-        </li>
-      )}
-      {topContainers.map((image) => containerNode(image, 0))}
+    <ul
+      class="tree"
+      aria-label={t('panel.treeTitle')}
+      ref={list}
+      data-rows={rows.length}
+      data-drawn={drawn}
+    >
+      {nodes}
     </ul>
   );
 }
