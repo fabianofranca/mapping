@@ -3,6 +3,7 @@
 ## Adicionado
 
 - Table fields are edited in a docked bottom Table window that follows the selected item, with two-level navigation, a Maximize/Restore action, resizable columns, and a summary of the table in the Details (#4118).
+- Test script R93 ("The Table window") and the steps of R1, R14, R18, R24, R25, R51, R64 and R76 that edited a table in Details now go through the Table window (#4118).
 
 ## Alterado
 
