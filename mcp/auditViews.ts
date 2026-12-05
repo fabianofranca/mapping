@@ -111,6 +111,6 @@ export function auditWarning(refs: Refs, finding: AuditFinding): Json {
     ...rest,
     message: warningMessage(refs, finding),
     rule: TOUCH_RULE,
-    severity: designRule(TOUCH_RULE)?.severity ?? 'must',
+    severity: designRule(TOUCH_RULE)!.severity,
   };
 }

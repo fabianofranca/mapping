@@ -17,6 +17,7 @@ import {
   type DesignFinding,
   type DesignValueKey,
   type DrawingModeMap,
+  type ComponentDrawings,
   type ModeDrawings,
   type Project,
 } from '../src/model';
@@ -352,20 +353,24 @@ const CHECK_RANK: ReadonlyMap<string, number> = new Map(
   DESIGN_CHECKS.map((c, i) => [c.code, i] as const),
 );
 
-/** The audits of one project state, by container (decision 24): the before-audit of a container runs once per batch. */
-const planMemo = new WeakMap<Project, Map<string, DesignAudit>>();
+/**
+ * The audits of one project state, by container (decision 24): the before-audit of a container runs once per batch. Keyed
+ * by the drawings the audit read, which a project's drawings cache gives per project, catalog and fonts, so an audit is
+ * never reused for other drawings.
+ */
+const planMemo = new WeakMap<ComponentDrawings, Map<string, DesignAudit>>();
 
-/** The audit of `containerId` in `project`, over the drawings the batch built for it; memoized per project object. */
+/** The audit of `containerId` in `project`, over the drawings the batch built for it; memoized per drawings object. */
 function planAudit(
   project: Project,
   containerId: string,
-  drawings: ModeDrawings['drawings'],
+  drawings: ComponentDrawings,
   loaded: LoadedProject,
 ): DesignAudit {
-  let byContainer = planMemo.get(project);
+  let byContainer = planMemo.get(drawings);
   if (byContainer === undefined) {
     byContainer = new Map();
-    planMemo.set(project, byContainer);
+    planMemo.set(drawings, byContainer);
   }
   const hit = byContainer.get(containerId);
   if (hit !== undefined) return hit;

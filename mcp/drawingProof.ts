@@ -115,6 +115,9 @@ export function changedContainers(
   for (const id of changed) {
     const container = next.markings.get(id)?.containerId;
     if (container != null) held.add(container);
+    // A marking that moved out of a container changes that container too (its sets, gaps and actions).
+    const left = old.markings.get(id)?.containerId;
+    if (left != null) held.add(left);
   }
   for (const [id, marking] of old.markings) {
     if (!next.markings.has(id) && marking.containerId != null) {
