@@ -1068,9 +1068,6 @@ export const operationSchema = z.discriminatedUnion('op', [
       'Annotation to delete (with the ones linked to it).',
     ),
   }),
-  // The id (stage #4074, decision 26): the input schema of each tool carries the operation once,
-  // in `definitions`, and `$ref`s to it. The registry is global and keyed by id, so a module loaded
-  // twice in one process (a test) registers the same id again with no error.
 ]);
 
 // The id (stage #4074, decision 26): the input schema of each tool carries the operation once, in
