@@ -33,7 +33,7 @@ export interface CanvasTokens {
   readonly warning: string;
   readonly nameTag: string;
   readonly nameTagText: string;
-  /** What comes in review (`cv-review-in`): the solid outline of the created, moved and resized, and the tint of the created. */
+  /** What comes in review (`cv-review-in`): the solid outline of the created, moved and resized, with no fill. */
   readonly reviewIn: string;
   /** What leaves in review (`cv-review-out`): the dashed outline of the removed and of the old rectangle of a moved one. */
   readonly reviewOut: string;
@@ -64,8 +64,6 @@ export interface CanvasTokens {
   /** Alert as text over `surface`/`card` (the canvas `warning` color has no contrast there). */
   readonly warningText: string;
   readonly opacity: {
-    /** Dimmed opacity (a body that must not compete with the rest). */
-    readonly dimmed: number;
     /** Ghost of the quick review (the proposal drawn translucent over the canvas). */
     readonly ghost: number;
     /** Parents' context border in Hide mode. */
@@ -185,7 +183,6 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
     textMuted: read('--color-text-muted'),
     warningText: read('--color-warning'),
     opacity: {
-      dimmed: number(read, '--opacity-dimmed'),
       ghost: number(read, '--opacity-ghost'),
       ancestor: number(read, '--opacity-ancestor'),
       inherited: number(read, '--opacity-inherited'),

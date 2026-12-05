@@ -37,10 +37,10 @@ import {
   anchorOf,
   needsReparent,
   reparented,
-  storedStructure,
   withoutSlot,
   type Structure,
 } from './settleStructure';
+import { derivedStructure } from './settleStructureDerive';
 import { buildRectIndex, type RectIndex } from './spaceIndex';
 import type { Marking, Placement, Project, ProjectContainer, Rect } from './types';
 
@@ -491,13 +491,12 @@ interface TableHolder {
 
 /**
  * The stored structure of the project's materialized markings. Only a materialized marking has a stored parent to
- * resolve by id, so a project with none never builds the index here (a plain creation settles without it).
+ * resolve by id, so a project with none never builds the index here (a plain creation settles without it). A version
+ * that follows a recent one by a few markings derives its structure from that one (`settleStructureDerive.ts`).
  */
 function structureOf(p: Project, materialized: ReadonlySet<string>): Structure {
-  return storedStructure(
-    p.markings,
-    materialized,
-    materialized.size === 0 ? null : markingsById(p),
+  return derivedStructure(p.markings, materialized, p.specializations, () =>
+    markingsById(p),
   );
 }
 

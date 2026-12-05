@@ -1,17 +1,29 @@
 import {
+  applySpecialization,
   type Annotation,
   type Marking,
   type Project,
   type ProjectContainer,
 } from '../../src/model';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { SPEC_ID, testSpec } from './componentFixtures';
 
 interface LargeProjectOptions {
   readonly images?: number;
   readonly markingsPerImage?: number;
   readonly imageWidth?: number;
   readonly imageHeight?: number;
+  /**
+   * Every marking is materialized (stage #3596, CS1): it carries an annotation typed with a type that declares a
+   * component (`test/text`), and every second marking of a container has the previous marking of that container as
+   * its stored parent. The size and the geometry stay those of the observation project.
+   */
+  readonly materialized?: boolean;
 }
+
+/** The component type the `materialized` option gives to every marking, and the layer that holds it. */
+const MATERIALIZED_LAYER = 'LS1';
+const MATERIALIZED_TYPE = { specId: SPEC_ID, typeId: 'text' };
 
 /**
  * Large, valid project for performance tests (docs/ARCHITECTURE.md, "Performance"): 20 images and
@@ -24,6 +36,7 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
     markingsPerImage = 25,
     imageWidth = 4000,
     imageHeight = 3000,
+    materialized = false,
   } = options;
   const base = projectWithLayer({
     name: 'Large',
@@ -41,6 +54,15 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
   const annotations: Annotation[] = [];
   for (let i = 0; i < images; i++) {
     const containerId = `I${i}`;
+    let inContainer = 0;
+    let previousId: string | null = null;
+    /** The stored parent of the next marking: the observation one, or in `materialized` every second marking's previous one. */
+    const parentFor = (id: string, natural: string | null): string | null => {
+      const stored = !materialized ? natural : inContainer % 2 === 1 ? previousId : null;
+      inContainer++;
+      previousId = id;
+      return stored;
+    };
     imageList.push({
       id: containerId,
       name: null,
@@ -67,7 +89,7 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
       markings.push({
         id: parentId,
         containerId: containerId,
-        parentId: null,
+        parentId: parentFor(parentId, null),
         pageId: containerId === null ? 'PG1' : null,
         name: `Marking ${i}-${g}`,
         rect: parent,
@@ -81,7 +103,7 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
         markings.push({
           id: `${parentId}-${c}`,
           containerId: containerId,
-          parentId,
+          parentId: parentFor(`${parentId}-${c}`, parentId),
           pageId: containerId === null ? 'PG1' : null,
           name: null,
           rect: {
@@ -118,11 +140,33 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
       });
     }
   });
-  return {
+  const project: Project = {
     ...base,
     layers: [...base.layers, { id: 'L2', name: 'Glass', color: '#1E88E5', spec: null }],
     containers: imageList,
     markings,
     annotations,
   };
+  return materialized ? materializeAll(project) : project;
+}
+
+/** The project with the test specialization applied and a `text` annotation on every marking (see `materialized`). */
+function materializeAll(project: Project): Project {
+  let ids = 0;
+  const withSpec = applySpecialization(project, testSpec(), {
+    newId: () => `LS${++ids}`,
+    packageSpecName: 'test.spec.json',
+  });
+  const typed: Annotation[] = withSpec.markings.map((m) => ({
+    id: `T-${m.id}`,
+    markingId: m.id,
+    layerId: MATERIALIZED_LAYER,
+    name: null,
+    parentAnnotationId: null,
+    parentRole: null,
+    type: MATERIALIZED_TYPE,
+    values: {},
+    entries: [],
+  }));
+  return { ...withSpec, annotations: [...withSpec.annotations, ...typed] };
 }

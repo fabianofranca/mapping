@@ -21,8 +21,8 @@ import {
   componentAnchoredPlacement,
   componentPlacement,
   componentSize,
+  childrenOutOfTheirSlot,
   hasComponentSlot,
-  placementFitsSlot,
   placementIsFree,
   type ComponentType,
 } from './componentMarkings';
@@ -233,6 +233,56 @@ export interface CreateMarkingArgs {
   readonly annotationAs?: string | undefined;
 }
 
+/**
+ * A creation inside a slot of a materialized marking (stage #3596): the batch does not read the slot's siblings now. It
+ * decides at its end, from the laid-out project, whether the child fit (`childrenOutOfTheirSlot`) and what size to quote.
+ */
+export interface SlotChildFit {
+  /** The marking whose slot holds the child. */
+  readonly targetId: string;
+  /** The slot the creation asked for (`undefined`: the placement chose); the stored one is read at the end. */
+  readonly slot: string | undefined;
+  readonly typeId: string;
+}
+
+/**
+ * The "did not fit" warning of each child of a slot that ended outside it, read from the laid-out project `p` (stage #3596,
+ * decision 3): the marking's id and its message. A child that is no longer in `p`, or whose target is, is not listed. Each
+ * target's slot is read once, whatever the number of its children.
+ */
+export function slotChildWarnings(
+  ctx: Pick<MarkingContext, 'catalog' | 'measurer' | 'refs'>,
+  p: Project,
+  children: readonly { readonly markingId: string; readonly fit: SlotChildFit }[],
+): ReadonlyMap<string, string> {
+  const { markings } = projectIndex(p);
+  const byTarget = new Map<
+    string,
+    { id: string; slot: string | undefined; typeId: string }[]
+  >();
+  for (const { markingId, fit } of children) {
+    const marking = markings.get(markingId);
+    if (marking === undefined || !markings.has(fit.targetId)) continue;
+    const entry = { id: markingId, slot: marking.slot ?? fit.slot, typeId: fit.typeId };
+    const group = byTarget.get(fit.targetId);
+    if (group === undefined) byTarget.set(fit.targetId, [entry]);
+    else group.push(entry);
+  }
+  const warnings = new Map<string, string>();
+  for (const [targetId, group] of byTarget) {
+    const out = childrenOutOfTheirSlot(p, ctx.catalog, targetId, ctx.measurer, group);
+    if (out.size === 0) continue;
+    const target = ctx.refs.markingLabel(p, targetId);
+    for (const id of out) {
+      warnings.set(
+        id,
+        `the marking did not fit in the slot of ${target}: enlarge the component`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export interface CreatedBatchMarking {
   readonly project: Project;
   readonly notes: readonly string[];
@@ -243,6 +293,8 @@ export interface CreatedBatchMarking {
   readonly typeRef: AnnotationTypeRef | null;
   /** The name of the type's component, for the summary. */
   readonly componentName: string | null;
+  /** Set when the creation is a child of a slot: its size and its "did not fit" warning are decided at the end of the batch. */
+  readonly slotChild: SlotChildFit | null;
 }
 
 function refuse(message: string, details?: Readonly<Record<string, unknown>>): never {
@@ -782,51 +834,29 @@ function noteNoFreeSpace(
 }
 
 /**
- * Warnings of `inside`: full slot (the child did not fit in the slot's area), stored parent that is not the
- * target (and who it ended up in, even when it fit) and `rect` shrunk to the slot.
+ * Warnings of `inside` that need no layout: a `rect` shrunk to the slot and a stored parent that is not the target (and
+ * who it ended up in). Whether the child fit in the slot depends on the laid-out siblings, so the batch decides it at
+ * its end (`SlotChildFit`, `childrenOutOfTheirSlot`; stage #3596, decision 3).
  */
 function noteInsideFit(
   ctx: MarkingContext,
   notes: string[],
-  before: Project,
   after: Project,
   targetId: string,
-  created: {
-    id: string;
-    rect: Rect;
-    asked: Rect | undefined;
-    typeId: string;
-    slot: string | undefined;
-  },
+  created: { id: string; asked: Rect | undefined },
 ): void {
-  const target = ctx.refs.markingLabel(after, targetId);
-  const { asked, rect } = created;
+  const { asked } = created;
   if (asked !== undefined) notes.push(ignoredSlotRectNote(asked));
   const parentId = projectIndex(after).markings.get(created.id)?.parentId ?? null;
+  if (parentId === targetId) return;
+  const target = ctx.refs.markingLabel(after, targetId);
   const where =
-    parentId === targetId
-      ? ''
-      : parentId === null
-        ? '; it ended up outside it'
-        : `; it ended up inside ${ctx.refs.markingLabel(after, parentId)}`;
-  const fits = placementFitsSlot(
-    before,
-    ctx.catalog,
-    targetId,
-    rect,
-    ctx.measurer,
-    created.slot,
-    created.typeId,
+    parentId === null
+      ? '; it ended up outside it'
+      : `; it ended up inside ${ctx.refs.markingLabel(after, parentId)}`;
+  notes.push(
+    `the marking was created in the slot of ${target}, but the stored parent is not it${where}`,
   );
-  if (!fits) {
-    notes.push(
-      `the marking did not fit in the slot of ${target}: enlarge the component${where}`,
-    );
-  } else if (where !== '') {
-    notes.push(
-      `the marking was created in the slot of ${target}, but the stored parent is not it${where}`,
-    );
-  }
 }
 
 /**
@@ -959,12 +989,9 @@ function createComponentMarking(
     args.near === undefined &&
     target.component!.floating !== true;
   if (target.inside && !target.inside.observation) {
-    noteInsideFit(ctx, notes, p, project, target.inside.id, {
+    noteInsideFit(ctx, notes, project, target.inside.id, {
       id: target.markingId,
-      rect,
       asked: args.rect,
-      typeId: typeRef.typeId,
-      slot: args.slot,
     });
   }
   project = fillAnnotation(ctx, project, annotationId, args, target, rectFromComponent);
@@ -1136,7 +1163,20 @@ function createPlaced(
     marking: created,
     typeRef: target.typeRef,
     componentName: target.typeRef === null ? null : componentTypeName(p, target.typeRef),
+    slotChild: slotChildOf(args, target),
   };
+}
+
+/**
+ * A component instance created `inside` a materialized marking is a child of its slot: the layout decides where it
+ * ends up, so the batch quotes its size and decides its fit once it is laid out (stage #3596, decisions 2 and 3).
+ */
+function slotChildOf(args: CreateMarkingArgs, target: Target): SlotChildFit | null {
+  const { inside, typeRef, component } = target;
+  if (args.annotation === undefined || typeRef === null || component === null)
+    return null;
+  if (inside === null || inside.observation) return null;
+  return { targetId: inside.id, slot: args.slot, typeId: typeRef.typeId };
 }
 
 /** The marking itself: a component instance or a plain one, and its `source`. */

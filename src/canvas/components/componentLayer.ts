@@ -62,10 +62,17 @@ export interface ComponentLayerOptions {
   readonly placeholder?: Partial<RenderPalette>;
   /** An embedded image (`data:`) finished loading: the caller asks for a frame. */
   readonly onImageLoaded?: () => void;
+  /** Around each embedded image load (`begin`/`end`, loaded or failed); see `renderScene`. */
+  readonly embeddedLoad?: { readonly begin: () => void; readonly end: () => void };
   /** Resolves the URL of the component's `image` node (app gates + loader); see `renderScene`. */
   readonly remoteImage?: (url: string) => RemoteImageResult;
   /** Resolves a package image `(specId, asset)` (the library's bytes, decoded); see `renderScene`. */
   readonly packageImage?: (specId: string, asset: string) => PackageImageResult;
+  /**
+   * The layer will be read back as pixels (the image export): an `opaque` remote image (loaded without CORS,
+   * which taints the canvas) is drawn as the placeholder. Default `false`: the canvas draws it.
+   */
+  readonly pixelSafe?: boolean;
 }
 
 interface Mounted {
@@ -523,8 +530,9 @@ export class ComponentLayerRenderer {
         palette: this.options.placeholder,
         showSlots: false,
         onImageLoaded: this.options.onImageLoaded,
-        // The main canvas does not read pixels: an `opaque` image (no CORS) shows up.
-        pixelSafe: false,
+        ...(this.options.embeddedLoad ? { embeddedLoad: this.options.embeddedLoad } : {}),
+        // The main canvas does not read pixels, so an `opaque` image (no CORS) shows up; the export asks for `true`.
+        pixelSafe: this.options.pixelSafe === true,
         // The overlay nodes are drawn above every drawing of the space: the layer places them.
         overlay: 'apart',
         ...(this.options.remoteImage ? { remoteImage: this.options.remoteImage } : {}),
