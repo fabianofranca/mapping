@@ -26,3 +26,14 @@ No design-system impact: the phase is model, engine and docs only (no component,
 ### Phase TS5 (proposals, review and git merge)
 
 No design-system impact: the review's Project group shows style and icon pack rows with the existing row; no new component or token.
+
+### Phase TS7 (the Style row, field marks and Palette style entries)
+
+New pieces of the Details panel and the Palette, built only from `src/ui/controls/` and the tokens, are not in the design system artifact yet:
+
+- **Style row** (`StyleField`): a label, a `Select` ("None", the type's styles and, when the host wires it, "Configure styles…") and, with a style, a summary line "Style: _name_ · n changes" with two small `Button`s, Reset (disabled with no change) and Detach. States: no style, style with no change, style with changes, disabled (read only).
+- **Field marks** (`FieldStyleNote`, under a field that reads its style): "From style" (muted text with the style's name in its tooltip) while the value follows the style, or a dot (`.style-dot`) with "Differs from the style" and an `IconButton` (undo icon) that resets the field. Nothing without a style.
+- **Palette style entries** (`.library-type-style`): a "Type · Style" row under each type with its own Add; the type picker lists the same rows.
+- **IconPickerField with packs:** the popover is now sectioned (the library's set, then one section per pack with icons, each name written `<pack>:<name>`), one search across all sections, and "None".
+
+Each needs a guide entry (anatomy, states) and a preview.

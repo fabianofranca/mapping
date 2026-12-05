@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { parseIconsText, type IconPath, type IconSet } from '../model/components/icons';
 import { isIconValue } from '../model/specStyles';
+import type { ProjectIconPack } from '../model';
 import type { ActionResult } from '../store/history';
 import { Button, TextField } from './controls';
 import { useEditor } from './EditorContext';
@@ -12,8 +13,10 @@ interface IconPickerFieldProps {
   readonly label: string;
   readonly id?: string;
   readonly value: string | null;
-  /** The library's icon set; without it the field is a text box (the name is typed). */
+  /** The library's icon set; without it (and without packs) the field is a text box (the name is typed). */
   readonly iconSet: IconSet | undefined;
+  /** The project's icon packs, offered in their own sections: their icons are written `<pack>:<name>`. */
+  readonly iconPacks?: readonly ProjectIconPack[] | undefined;
   readonly required: boolean;
   readonly readOnly: boolean;
   readonly invalid?: boolean;
@@ -66,35 +69,115 @@ export function useIconSetOf(specId: string | undefined): IconSet | undefined {
   }, [text]);
 }
 
-const NONE = '';
+/** A block of the grid: the library's set or one pack, with the prefix its values carry (`<pack>:`). */
+interface IconSection {
+  readonly key: string;
+  /** The section heading; `null` when the library's set is the only one (the grid stays flat). */
+  readonly title: string | null;
+  readonly set: IconSet;
+  readonly prefix: string;
+}
 
-/** The options of the grid: "None" (optional field) and the names that match the search. */
-function visibleOptions(
-  set: IconSet,
-  query: string,
-  required: boolean,
-): readonly string[] {
+/** The packs that can be picked from: a pack whose file is missing or invalid, or has no icons, is left out. */
+function usablePacks(packs: readonly ProjectIconPack[] | undefined): ProjectIconPack[] {
+  return (packs ?? []).filter(
+    (pack) => pack.icons !== null && Object.keys(pack.icons.icons).length > 0,
+  );
+}
+
+/** The library's set and each usable pack, in sections (decision 32 of #4147). */
+function sectionsOf(
+  set: IconSet | undefined,
+  packs: readonly ProjectIconPack[] | undefined,
+): readonly IconSection[] {
+  const usable = usablePacks(packs);
+  const sections: IconSection[] = [];
+  if (set !== undefined) {
+    sections.push({
+      key: 'library',
+      title: usable.length > 0 ? t('typed.iconLibrary') : null,
+      set,
+      prefix: '',
+    });
+  }
+  for (const pack of usable) {
+    if (pack.icons === null) continue;
+    sections.push({
+      key: `pack:${pack.id}`,
+      title: t('typed.iconPackSection', { name: pack.name }),
+      set: pack.icons,
+      prefix: `${pack.id}:`,
+    });
+  }
+  return sections;
+}
+
+/** The values (`name` or `<pack>:<name>`) of a section that match the search, sorted. */
+function sectionNames(section: IconSection, query: string): readonly string[] {
   const needle = query.trim().toLowerCase();
-  const names = Object.keys(set.icons)
-    .filter((name) => name.includes(needle))
+  return Object.keys(section.set.icons)
+    .map((name) => section.prefix + name)
+    .filter((value) => value.includes(needle))
     .sort();
-  return required ? names : [NONE, ...names];
+}
+
+/** The set and the icon name a value draws: a `<pack>:<name>` value reads the pack, the rest the library's set. */
+function glyphOf(
+  value: string,
+  set: IconSet | undefined,
+  packs: readonly ProjectIconPack[] | undefined,
+): { readonly set: IconSet; readonly name: string } | null {
+  const at = value.indexOf(':');
+  if (at < 0) return set === undefined ? null : { set, name: value };
+  const pack = usablePacks(packs).find((p) => p.id === value.slice(0, at));
+  return pack?.icons ? { set: pack.icons, name: value.slice(at + 1) } : null;
 }
 
 interface GridProps {
-  readonly set: IconSet;
+  readonly sections: readonly IconSection[];
   readonly value: string | null;
   readonly required: boolean;
   readonly onPick: (name: string | null) => void;
 }
 
+function IconOption({
+  section,
+  value,
+  chosen,
+  onPick,
+}: {
+  readonly section: IconSection;
+  readonly value: string;
+  readonly chosen: boolean;
+  readonly onPick: (name: string) => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      role="option"
+      class="icon-picker-option"
+      aria-label={value}
+      aria-selected={chosen}
+      title={value}
+      onClick={() => onPick(value)}
+    >
+      <IconGlyph set={section.set} name={value.slice(section.prefix.length)} />
+    </Button>
+  );
+}
+
 /** The panel: search box and the grid of options (arrows move, Enter picks). */
-function IconGrid({ set, value, required, onPick }: GridProps) {
+function IconGrid({ sections, value, required, onPick }: GridProps) {
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => search.current?.focus(), []);
-  const options = visibleOptions(set, query, required);
+  const shown = sections.map((section) => ({
+    section,
+    names: sectionNames(section, query),
+  }));
+  const empty = shown.every((entry) => entry.names.length === 0);
   const move = (from: HTMLElement | null, step: number) => {
     const items = [
       ...(grid.current?.querySelectorAll<HTMLElement>('[role=option]') ?? []),
@@ -137,28 +220,45 @@ function IconGrid({ set, value, required, onPick }: GridProps) {
         aria-label={t('typed.iconList')}
         ref={grid}
       >
-        {options.map((name) => (
+        {!required && (
           <Button
-            key={name}
             variant="ghost"
             size="sm"
             role="option"
             class="icon-picker-option"
-            aria-label={name === NONE ? t('typed.iconNone') : name}
-            aria-selected={name === NONE ? value === null : name === value}
-            title={name === NONE ? t('typed.iconNone') : name}
-            onClick={() => onPick(name === NONE ? null : name)}
+            aria-label={t('typed.iconNone')}
+            aria-selected={value === null}
+            title={t('typed.iconNone')}
+            onClick={() => onPick(null)}
           >
-            {name === NONE ? (
-              <span class="icon-picker-none">{t('typed.iconNone')}</span>
-            ) : (
-              <IconGlyph set={set} name={name} />
-            )}
+            <span class="icon-picker-none">{t('typed.iconNone')}</span>
           </Button>
-        ))}
-        {options.length === (required ? 0 : 1) && (
-          <p class="muted icon-picker-empty">{t('typed.iconEmpty')}</p>
         )}
+        {shown.map(({ section, names }) => {
+          const options = names.map((name) => (
+            <IconOption
+              key={name}
+              section={section}
+              value={name}
+              chosen={name === value}
+              onPick={onPick}
+            />
+          ));
+          if (section.title === null) return options;
+          // A section with no match is left out while searching.
+          return names.length === 0 ? null : (
+            <div
+              key={section.key}
+              class="icon-picker-section"
+              role="group"
+              aria-label={section.title}
+            >
+              <h4 class="icon-picker-heading">{section.title}</h4>
+              {options}
+            </div>
+          );
+        })}
+        {empty && <p class="muted icon-picker-empty">{t('typed.iconEmpty')}</p>}
       </div>
     </div>
   );
@@ -213,9 +313,21 @@ function IconTextField({
  * with a search box and a "None" entry. A `<pack>:<name>` value shows as text.
  */
 export function IconPickerField(props: IconPickerFieldProps) {
-  const { label, id, value, iconSet, required, readOnly, invalid = false, onSet } = props;
-  if (iconSet === undefined) return <IconTextField {...props} />;
+  const {
+    label,
+    id,
+    value,
+    iconSet,
+    iconPacks,
+    required,
+    readOnly,
+    invalid = false,
+    onSet,
+  } = props;
+  const sections = sectionsOf(iconSet, iconPacks);
+  if (sections.length === 0) return <IconTextField {...props} />;
   const shown = value ?? t('typed.iconNone');
+  const glyph = value === null ? null : glyphOf(value, iconSet, iconPacks);
   return (
     <Popover
       class="icon-picker-host"
@@ -232,16 +344,14 @@ export function IconPickerField(props: IconPickerFieldProps) {
           disabled={readOnly}
           onClick={toggle}
         >
-          {value !== null && !value.includes(':') && (
-            <IconGlyph set={iconSet} name={value} />
-          )}
+          {glyph !== null && <IconGlyph set={glyph.set} name={glyph.name} />}
           <span class="icon-picker-name">{shown}</span>
         </Button>
       )}
     >
       {(close) => (
         <IconGrid
-          set={iconSet}
+          sections={sections}
           value={value}
           required={required}
           onPick={(name) => {
