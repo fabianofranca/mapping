@@ -2,9 +2,11 @@ import type { Marking, Project } from '../../types';
 import { DESIGN_RULES, type DesignSeverity } from '../rules';
 import { primaryActionCount, primaryActionsSkip } from './actions';
 import { alignmentNearMiss } from './alignment';
+import { contrastLow } from './contrast';
 import { edgeCrowded } from './margin';
 import type { ActiveRule, DesignLibrary } from './scope';
 import { spacingInconsistent, spacingOffScale, spacingProximity } from './spacing';
+import { textTooSmall, typeScale } from './typography';
 import {
   findingKey,
   type DesignAuditContext,
@@ -56,21 +58,40 @@ export interface CheckInput {
   readonly rules: Readonly<Record<string, ActiveRule>>;
 }
 
-/** A runner gives the findings of one check; it may also give none. */
-export type CheckRunner = (input: CheckInput) => readonly DesignFinding[];
+/** What a check gives: its findings and the skips it found while running (a part of it that could not run). */
+export interface CheckRun {
+  readonly findings: readonly DesignFinding[];
+  readonly skipped: readonly DesignSkip[];
+}
 
 /**
- * The registered runners, by check code: the four spacing checks of DA2 and the alignment and primary-action checks
- * of DA3 (the other new codes follow in DA4); the accessibility ones run through the adapter of `accessibility.ts`,
- * not here.
+ * A runner gives the findings of one check (it may give none), or a `CheckRun` when the check also ran on less than
+ * everything: `contrast-low` counts the texts over an unknown backdrop and `type-scale` skips its role part.
  */
-export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map([
+export type CheckRunner = (input: CheckInput) => readonly DesignFinding[] | CheckRun;
+
+/** The runner's answer as a `CheckRun`. */
+export function runOf(result: readonly DesignFinding[] | CheckRun): CheckRun {
+  return Array.isArray(result)
+    ? { findings: result as readonly DesignFinding[], skipped: [] }
+    : (result as CheckRun);
+}
+
+/**
+ * The registered runners, by check code: the four spacing checks of DA2, the alignment and primary-action checks of
+ * DA3 and the contrast, text-size and type-scale checks of DA4; the accessibility ones run through the adapter of
+ * `accessibility.ts`, not here.
+ */
+export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map<string, CheckRunner>([
   ['spacing-off-scale', spacingOffScale],
   ['spacing-inconsistent', spacingInconsistent],
   ['spacing-proximity', spacingProximity],
   ['edge-crowded', edgeCrowded],
   ['alignment-near-miss', alignmentNearMiss],
   ['primary-action-count', primaryActionCount],
+  ['contrast-low', contrastLow],
+  ['text-too-small', textTooSmall],
+  ['type-scale', typeScale],
 ]);
 
 /** A check's reading of the library values it needs: the skip when one is `unknown`, `undefined` when it can run. */

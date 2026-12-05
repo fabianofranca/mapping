@@ -144,6 +144,17 @@ function drawingOf(
 }
 
 describe('drawnTexts of a hand-built drawing', () => {
+  it('carries the inline background of a run (the contrast check composites it under the run)', () => {
+    const drawing = drawingOf([
+      text('t', 'Mark', {
+        runs: [{ ...run('Mark', 14), background: '#fff3b0' }],
+      }),
+    ]);
+    expect(drawnTexts(drawing)[0]?.runs).toEqual([
+      { text: 'Mark', size: 14, weight: 400, color: '#222222', background: '#fff3b0' },
+    ]);
+  });
+
   it('gives the size, weight, alignment, paint, text and sample of a text', () => {
     const drawing = drawingOf([
       text('t', 'Pay now', {

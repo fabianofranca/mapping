@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries';
 import { auditFixture, runFixture } from './designAuditSupport';
 
-// The design audit on the fixture screens of the shared libraries (stage #3587, decision 27). The checks that need
-// a runner (contrast, type) have none yet in this phase, so only the accessibility codes, the four spacing codes
-// and the alignment and primary-action codes can appear.
+// The design audit on the fixture screens of the shared libraries (stage #3587, decision 27): the nine checks of the
+// stage and the three accessibility codes.
 
 const ACCESSIBILITY_CODES = [
   'touch-target-small',
@@ -17,11 +16,13 @@ const SPACING_CODES = [
   'spacing-proximity',
   'edge-crowded',
 ] as const;
-const DESIGN_CODES = [
+const GEOMETRY_CODES = [
   ...SPACING_CODES,
   'alignment-near-miss',
   'primary-action-count',
 ] as const;
+const TEXT_CODES = ['contrast-low', 'text-too-small', 'type-scale'] as const;
+const DESIGN_CODES = [...GEOMETRY_CODES, ...TEXT_CODES] as const;
 
 const countByCheck = (findings: readonly { check: string }[]): Record<string, number> => {
   const counts: Record<string, number> = {};
@@ -34,7 +35,7 @@ const KNOWN_CODES = [...ACCESSIBILITY_CODES, ...DESIGN_CODES];
 describe.each(SCREEN_LIBRARIES)(
   'the design audit on the fixture screens of $id',
   (lib: ScreenLibrary) => {
-    it('Team audits with no error, picks the library and gives only the codes of this phase', async () => {
+    it('Team audits with no error, picks the library and gives only known codes', async () => {
       const containers = await auditFixture(lib, lib.screens.team);
       expect(containers).toHaveLength(4);
       for (const { containerId, audit } of containers) {
@@ -62,18 +63,25 @@ const blocks = SCREEN_LIBRARIES.find((l) => l.id === 'blocks')!;
 
 describe('the clean Team of the rich library', () => {
   it.each([
-    ['light', { theme: 'light' }],
-    ['dark', { theme: 'dark' }],
+    ['light', { theme: 'light' }, [{ theme: 'dark' }]],
+    ['dark', { theme: 'dark' }, [{ theme: 'light' }]],
   ])(
-    'gives no finding of the spacing, alignment and primary-action checks in %s',
-    async (_name, mode) => {
-      const { containers } = await runFixture(ui, ui.screens.team, undefined, mode);
+    'gives no finding of the nine checks in %s, reading the drawings of both modes',
+    async (_name, mode, other) => {
+      const { containers } = await runFixture(
+        ui,
+        ui.screens.team,
+        undefined,
+        mode,
+        other,
+      );
       expect(containers).toHaveLength(4);
       for (const { name, audit } of containers) {
         expect(
           audit.findings.filter((f) => KNOWN_CODES.includes(f.check)),
           name,
         ).toEqual([]);
+        expect(audit.skipped, name).toEqual([]);
       }
     },
   );
@@ -108,6 +116,67 @@ describe('the Team of the bare library, as observed', () => {
   });
 });
 
+// The text checks on the Team of `blocks`, pinned as observed and read: the library draws its secondary text
+// (`input` caption, `entry` detail) at 10 units in a literal gray (#6b7280), below the 12 the guide asks for and at
+// 4.35:1 on the screen's #f2f3f5 (below 4.5); and the outlined `action` of the error state is a literal blue (#2d6cdf)
+// at 4.38:1 on the same gray. Both are what a library that declares nothing deserves, not a defect of the check or of
+// the fixture. The sizes it draws are 10, 12, 15 and 16, four, so `type-scale` counts nothing and its role part is
+// skipped with `unknown-input`.
+describe('the Team of the bare library and the text checks', () => {
+  it('gives the contrast and size findings of its small gray text and nothing for the type scale', async () => {
+    const { containers, project } = await runFixture(blocks, blocks.screens.team, [
+      ...TEXT_CODES,
+    ]);
+    expect(containers.map((c) => countByCheck(c.audit.findings))).toEqual([
+      { 'contrast-low': 4, 'text-too-small': 4 },
+      {},
+      { 'contrast-low': 1, 'text-too-small': 1 },
+      { 'contrast-low': 1 },
+    ]);
+    const samples = (i: number, check: string): unknown[] =>
+      containers[i]!.audit.findings.filter((f) => f.check === check).map(
+        (f) => (f.measured as { sample: string }).sample,
+      );
+    expect(samples(0, 'text-too-small')).toEqual([
+      'Search',
+      'Owner',
+      'Designer',
+      'Engineer',
+    ]);
+    expect(samples(2, 'text-too-small')).toEqual(['Search']);
+    expect(samples(3, 'contrast-low')).toEqual(['Try again']);
+    for (const f of containers[0]!.audit.findings.filter(
+      (x) => x.check === 'contrast-low',
+    )) {
+      expect(f.measured).toMatchObject({
+        ratio: 4.35,
+        text: '#6b7280',
+        background: '#f2f3f5',
+      });
+      expect(f.expected).toEqual({ min: 4.5 });
+      expect(f.severity).toBe('must');
+    }
+    expect(containers[3]!.audit.findings[0]!.measured).toMatchObject({
+      ratio: 4.38,
+      text: '#2d6cdf',
+    });
+    for (const f of containers[0]!.audit.findings.filter(
+      (x) => x.check === 'text-too-small',
+    )) {
+      expect(f.measured).toMatchObject({ size: 10 });
+      expect(f.expected).toEqual({ min: 12 });
+    }
+    for (const { audit, name } of containers) {
+      expect(
+        audit.skipped.map((s) => `${s.check}:${s.rule}:${s.reason}`),
+        name,
+      ).toEqual(['type-scale:typography.roles-only:unknown-input']);
+      expect(audit.skipped[0]!.inputs).toEqual(['typography.roles']);
+    }
+    expect(project.containers.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the Team of the bare library and the new checks', () => {
   it('gives no alignment or primary-action finding, and its actions come from the inference', async () => {
     const { containers } = await runFixture(blocks, blocks.screens.team, [
@@ -125,9 +194,10 @@ describe.each(SCREEN_LIBRARIES)('the design batch of $id', (lib: ScreenLibrary) 
   const file = lib.screens.design;
 
   it('gives exactly one finding of each of the six checks, on the markings its group holds', async () => {
-    const { containers, project } = await runFixture(lib, file, [...DESIGN_CODES]);
-    expect(containers).toHaveLength(1);
+    const { containers, project } = await runFixture(lib, file, [...GEOMETRY_CODES]);
+    expect(containers).toHaveLength(lib.id === 'ui' ? 2 : 3);
     const { audit } = containers[0]!;
+    expect(containers[0]!.name).toBe('Team \u2014 spacing');
     expect(audit.library.spec).toBe(lib.id);
     expect(audit.skipped).toEqual([]);
     expect(countByCheck(audit.findings)).toEqual({
@@ -156,7 +226,7 @@ describe.each(SCREEN_LIBRARIES)('the design batch of $id', (lib: ScreenLibrary) 
   });
 
   it('measures each finding against the library: scale, gaps, ratio, margin, alignment line and primary actions', async () => {
-    const { containers } = await runFixture(lib, file, [...DESIGN_CODES]);
+    const { containers } = await runFixture(lib, file, [...GEOMETRY_CODES]);
     const find = (check: string) =>
       containers[0]!.audit.findings.find((f) => f.check === check)!;
     const off = find('spacing-off-scale');
@@ -197,6 +267,79 @@ describe.each(SCREEN_LIBRARIES)('the design batch of $id', (lib: ScreenLibrary) 
     expect(find('primary-action-count').basis).toBe(rich ? 'declared' : 'types');
   });
 });
+
+// The three text checks on the design batches. `ui` allows only the contrast finding: its smallest role is 12 units,
+// the minimum, and its five sizes are the five roles, which is the most its screens may use and all are on the scale.
+// `blocks` allows the contrast and the size ones: its small copy is 10 units; it draws four sizes, which is its limit,
+// so it cannot exceed the count either, and its role part is skipped (the roles are not declared).
+describe.each(SCREEN_LIBRARIES)(
+  'the text findings of the design batch of $id',
+  (lib: ScreenLibrary) => {
+    const rich = lib.id === 'ui';
+
+    it('gives one contrast-low on the text of its own color, and one text-too-small where the library can', async () => {
+      const { containers, project } = await runFixture(lib, lib.screens.design, [
+        ...TEXT_CODES,
+      ]);
+      const counts = Object.fromEntries(
+        containers.map((c) => [c.name, countByCheck(c.audit.findings)]),
+      );
+      expect(counts).toEqual(
+        rich
+          ? { 'Team \u2014 spacing': {}, 'Team \u2014 text': { 'contrast-low': 1 } }
+          : {
+              'Team \u2014 spacing': {},
+              'Team \u2014 text': { 'contrast-low': 1 },
+              'Team \u2014 size': { 'text-too-small': 1 },
+            },
+      );
+      const contrast = containers
+        .flatMap((c) => c.audit.findings)
+        .find((f) => f.check === 'contrast-low')!;
+      expect(contrast.rule).toBe('color.text-contrast');
+      expect(contrast.severity).toBe('must');
+      expect(contrast.measured).toMatchObject({
+        ratio: 1,
+        sample: 'Same as the background',
+      });
+      expect(contrast.expected).toEqual({ min: 4.5 });
+      expect(project.annotations.some((a) => a.markingId === contrast.markings[0])).toBe(
+        true,
+      );
+      if (!rich) {
+        const small = containers
+          .flatMap((c) => c.audit.findings)
+          .find((f) => f.check === 'text-too-small')!;
+        expect(small.measured).toEqual({ size: 10, sample: 'Fine print' });
+        expect(small.expected).toEqual({ min: 12 });
+      }
+    });
+
+    it('gives no type-scale finding, and skips the role part only where the roles are not declared', async () => {
+      const { containers } = await runFixture(lib, lib.screens.design, ['type-scale']);
+      for (const { name, audit } of containers) {
+        expect(audit.findings, name).toEqual([]);
+        expect(
+          audit.skipped.map((s) => s.reason),
+          name,
+        ).toEqual(rich ? [] : ['unknown-input']);
+      }
+    });
+
+    it('reads the contrast of the dark drawings too, with the container background of that mode', async () => {
+      const { containers } = await runFixture(
+        lib,
+        lib.screens.design,
+        ['contrast-low'],
+        undefined,
+        rich ? [{ theme: 'dark' }] : [],
+      );
+      const found = containers.flatMap((c) => c.audit.findings);
+      expect(found).toHaveLength(1);
+      expect(found[0]!.drawingModes).toEqual(rich ? [{}, { theme: 'dark' }] : [{}]);
+    });
+  },
+);
 
 describe('the known finding batch of the rich library', () => {
   const ui = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
