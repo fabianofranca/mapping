@@ -580,3 +580,20 @@ describe('proposal review (decisions 14 and 26)', () => {
     expect(isToolWindowOpen('conversation')).toBe(true);
   });
 });
+
+describe('Comments window › people faces (stage #4146, PE6)', () => {
+  it('the "By" column shows the profile current name and initials, the same face for the same email', async () => {
+    const { harness } = await mount([WAITING_HUMAN]);
+    const cell = () => rowOf('ta').querySelector('.comments-by-name')?.textContent;
+    expect(cell()).toBe(HUMAN.name);
+    expect(within(rowOf('ta')).getByText('MA')).toBeTruthy();
+    const created = await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: HUMAN.email ?? '',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    await act(async () => {});
+    expect(cell()).toBe('Ana Souza');
+    expect(within(rowOf('ta')).getByText('AS')).toBeTruthy();
+  });
+});

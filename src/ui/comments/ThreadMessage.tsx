@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
-import { initials, userLabel, type ThreadMessage as Message } from '../../model';
+import type { ThreadMessage as Message } from '../../model';
+import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { Markdown } from '../markdown/Markdown';
 import { CitationChip } from './CitationChip';
 import { ProposalCard } from './ProposalCard';
@@ -19,14 +20,13 @@ export function ThreadMessage({
   readonly threadId?: string;
 }) {
   const agent = message.author.kind === 'agent';
+  const { face } = useAuthorFace(message.author);
   return (
     <li class="thread-message">
-      <span class="thread-avatar" aria-hidden="true">
-        {initials(message.author)}
-      </span>
+      <AuthorAvatar author={message.author} />
       <div class="thread-message-body">
         <div class="thread-message-head">
-          <span class="thread-message-author">{userLabel(message.author)}</span>
+          <span class="thread-message-author">{face.name}</span>
           {agent && <span class="thread-message-agent">{t('thread.agent')}</span>}
           <time class="thread-message-time" dateTime={message.at} title={message.at}>
             {relativeTime(message.at)}

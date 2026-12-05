@@ -1,8 +1,10 @@
+import { useMemo } from 'preact/hooks';
 import { t } from '../../i18n';
 import { shortHash, commitSubject, type HistoryEntry } from '../../storage/git/history';
 import type { RowSummary } from '../../store/gitHistory';
 import { locale } from '../../store/settings';
 import { ActionMenu } from '../ActionMenu';
+import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { Button } from '../controls';
 import { formatFullDate, joinParts } from '../review/format';
 import { commitSummary } from './commitSummary';
@@ -89,7 +91,13 @@ export function CommitRow({
   onSelect,
   onChanges,
 }: CommitRowProps) {
-  const { name, timestamp } = entry.commit.author;
+  const { name: commitName, email, timestamp } = entry.commit.author;
+  const author = useMemo(
+    () => ({ kind: 'human' as const, name: commitName, email }),
+    [commitName, email],
+  );
+  const { face } = useAuthorFace(author);
+  const name = face.name;
   const when = formatFullDate(new Date(timestamp * 1000).toISOString(), locale.value);
   const unreadable = summary?.status === 'unreadable';
   const hash = shortHash(entry.hash);
@@ -112,8 +120,11 @@ export function CommitRow({
         disabled={unreadable}
         onSelect={onSelect}
       >
-        <span class="history-row-subject" title={subject}>
-          {subject}
+        <span class="history-row-head">
+          <AuthorAvatar author={author} size="sm" />
+          <span class="history-row-subject" title={subject}>
+            {subject}
+          </span>
         </span>
         <span class="history-row-meta" title={meta}>
           {meta}
