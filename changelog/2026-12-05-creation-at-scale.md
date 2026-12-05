@@ -2,7 +2,7 @@
 
 ## Adicionado
 
-- Records opened with the epic; each phase adds its own item.
+- Tester script R75 (creation at scale: growth of slot, plain and `create_tree` creations, and the 10,000-marking load), and `--name <folder>` in `scripts/testing/library-update-project.mjs` (up to 50 containers) to generate that large project.
 
 ## Alterado
 
