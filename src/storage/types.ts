@@ -2,6 +2,8 @@
 export const SPECS_DIR = 'specs';
 import {
   COMMENTS_DIR,
+  PEOPLE_DIR,
+  PERSON_ID_RE,
   PROPOSALS_DIR,
   PROPOSAL_FILE,
   PROPOSAL_ID_RE,
@@ -175,6 +177,39 @@ export interface ProjectStorage {
    */
   stampThreads?(resolved: boolean): Promise<Map<string, string | null>>;
   /**
+   * Ids of the people (`people/<id>.json`), in alphabetical order. It only lists the file names.
+   * `[]` if the folder does not exist; names outside the `PERSON_ID_RE` are left out. The people
+   * methods are optional: a storage without them (a history snapshot, a test fake) is a project
+   * with no people, read-only, with no error.
+   */
+  listPeople?(): Promise<string[]>;
+  /** Text of the person file, or `null` if it does not exist. Refuses an invalid id. */
+  readPerson?(id: string): Promise<string | null>;
+  /**
+   * Writes the person file, creating the folder. In the local project it marks "not exported".
+   * Only the session writes it (it rereads the file first and writes `revision + 1`).
+   */
+  writePerson?(id: string, text: string): Promise<void>;
+  /** Deletes the person file (not the photo). Does not fail if it no longer exists. */
+  removePerson?(id: string): Promise<void>;
+  /**
+   * The photo (`people/<id>.webp|jpg|png`, by file name, as `Person.photo` names it) as it was
+   * stored, or `null` if it does not exist. Refuses a name that is not `<valid id>.(webp|jpg|png)`.
+   */
+  readPersonPhoto?(name: string): Promise<Blob | null>;
+  /** Writes the photo, creating the folder. In the local project it marks "not exported". */
+  writePersonPhoto?(name: string, data: Blob): Promise<void>;
+  /** Deletes the photo. Does not fail if it no longer exists. */
+  removePersonPhoto?(name: string): Promise<void>;
+  /**
+   * `listPeople` + the stamp (size and `lastModified`) of each person file in a single pass: walks
+   * `people/` once and stamps each file through the handle of the entry itself, as `stampThreads`
+   * does (a file that could not be read comes back present with `null`). Id → stamp, in
+   * alphabetical order. The photos are not stamped: they change together with the person file that
+   * names them. Only the folder implements it.
+   */
+  stampPeople?(): Promise<Map<string, string | null>>;
+  /**
    * Keeps a copy of the original `mapping.json` (before migrating the schema).
    * `name` is the file name (see `backupFileName`), without the folder.
    */
@@ -296,6 +331,58 @@ export function threadLocationOfPath(
 /** `true` for `comments/<id>.json` and `comments/resolved/<id>.json`, with a valid id. */
 export function isThreadFilePath(path: string): boolean {
   return threadLocationOfPath(path) !== null;
+}
+
+const PERSON_PHOTO_EXTENSIONS = ['webp', 'jpg', 'png'] as const;
+
+/** Refuses (throws) a person id that would not become just a file name in `people/`. */
+export function assertPersonId(id: string): void {
+  if (!PERSON_ID_RE.test(id)) throw new Error(`invalid person id: ${id}`);
+}
+
+/** `true` for a file name `<id>.json` with a valid id (returns the id), else `null`. */
+export function personIdOfFileName(name: string): string | null {
+  if (!name.endsWith('.json')) return null;
+  const id = name.slice(0, -'.json'.length);
+  return PERSON_ID_RE.test(id) ? id : null;
+}
+
+/** The id of a photo file name `<id>.(webp|jpg|png)` with a valid id, else `null`. */
+export function personPhotoIdOfFileName(name: string): string | null {
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const extension = name.slice(dot + 1);
+  if (!(PERSON_PHOTO_EXTENSIONS as readonly string[]).includes(extension)) return null;
+  const id = name.slice(0, dot);
+  return PERSON_ID_RE.test(id) ? id : null;
+}
+
+/** Refuses (throws) a photo name that is not `<valid id>.(webp|jpg|png)`. */
+export function assertPersonPhotoName(name: string): void {
+  if (personPhotoIdOfFileName(name) === null) {
+    throw new Error(`invalid person photo name: ${name}`);
+  }
+}
+
+const PEOPLE_PATH_PREFIX = `${PEOPLE_DIR}/`;
+
+/** The file name of `people/<name>` (a direct child, no more segments), else `null`. */
+function personDirChild(path: string): string | null {
+  if (!path.startsWith(PEOPLE_PATH_PREFIX)) return null;
+  const name = path.slice(PEOPLE_PATH_PREFIX.length);
+  return name !== '' && !name.includes('/') ? name : null;
+}
+
+/** `true` for `people/<id>.json` with a valid id. */
+export function isPersonFilePath(path: string): boolean {
+  const name = personDirChild(path);
+  return name !== null && personIdOfFileName(name) !== null;
+}
+
+/** `true` for `people/<id>.(webp|jpg|png)` with a valid id. */
+export function isPersonPhotoPath(path: string): boolean {
+  const name = personDirChild(path);
+  return name !== null && personPhotoIdOfFileName(name) !== null;
 }
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];

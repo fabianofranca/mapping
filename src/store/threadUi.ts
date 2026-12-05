@@ -1,5 +1,6 @@
 import { batch } from '@preact/signals';
 import { hostOf, type Project, type Thread, type ThreadAnchor } from '../model';
+import { fieldLocation, isTableField, revealTableRow } from './tableWindow';
 import { showToolWindow } from './toolWindows';
 import { expandSections, type EditorUi, type Selection } from './ui';
 
@@ -44,8 +45,8 @@ function selectionFor(project: Project, anchor: ThreadAnchor): Selection {
 /**
  * Chooses a conversation (from the list, the pin or a chip): shows it in the Conversation window,
  * selects its item, opens the Conversations section and, on an annotation, field, pair or row,
- * moves focus there. A conversation without an item (layer, point, orphan) leaves the selection
- * empty.
+ * moves focus there (a row of a `table` field opens the Table window at the row instead). A
+ * conversation without an item (layer, point, orphan) leaves the selection empty.
  */
 export function selectThread(ui: EditorUi, project: Project, thread: Thread): void {
   const anchor = thread.anchor;
@@ -56,7 +57,17 @@ export function selectThread(ui: EditorUi, project: Project, thread: Thread): vo
     showToolWindow('conversation');
     expandSections(ui, [{ kind: 'comments' }]);
     if (anchor.kind === 'annotation') ui.focusAnnotation.value = anchor.id;
-    if (anchor.kind === 'field' || anchor.kind === 'row') {
+    if (anchor.kind === 'row' && isTableField(project, anchor.annotationId, anchor.key)) {
+      // A row lives in the Table window (decision 14 of #4118): it opens at the row beside the
+      // Conversation window, and the Details do not focus a field.
+      revealTableRow(
+        ui,
+        project,
+        { ...fieldLocation(anchor.annotationId, anchor.key), rowId: anchor.rowId },
+        { column: null },
+      );
+      showToolWindow('table');
+    } else if (anchor.kind === 'field' || anchor.kind === 'row') {
       ui.focusAnnotation.value = anchor.annotationId;
       ui.focusField.value = anchor.key;
     }

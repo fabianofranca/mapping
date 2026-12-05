@@ -159,6 +159,7 @@ function windowTitles(
     proposals: title('proposals.title'),
     history: title('history.title'),
     catalog: title('catalog.window.title'),
+    table: title('tableWindow.title'),
   };
 }
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { typeOfAnnotation, type JsonValue, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { TypedField } from '../../src/ui/TypedFields';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedForm } from '../../src/ui/TypedForm';
 import { E1, R1, R2, build, type Raw } from '../model/refColumnFixtures';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
@@ -43,6 +44,17 @@ function setup(fieldKey: 'kind' | 'alvos') {
       (f) => f.key === fieldKey,
     );
     if (!field) throw new Error(`field ${fieldKey} does not exist`);
+    // Cells are edited in the BoundTable (the Details only summarizes a table field).
+    if (field.type === 'table')
+      return (
+        <BoundTable
+          field={field}
+          project={p}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={() => undefined}
+        />
+      );
     return (
       <TypedField
         field={field}

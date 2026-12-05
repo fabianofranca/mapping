@@ -11,7 +11,10 @@ import {
   HistoryRefreshButton,
   HistoryWindow,
 } from '../../../src/ui/history/HistoryWindow';
+import { EditorContext } from '../../../src/ui/EditorContext';
 import { formatFullDate } from '../../../src/ui/review/format';
+import { sampleProject } from '../../model/fixtures';
+import { createHarness } from '../harness';
 import { HASHES, entry, fakeHistory, readySummary } from './historyFake';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): rows, selection, keyboard,
@@ -297,7 +300,12 @@ describe('the connection notices (decisions 1, 2 and 14)', () => {
 describe('the row menu restore', () => {
   const repo = {};
   const base = (readOnly = false) =>
-    ({ session: { store: { readOnly: signal(readOnly) } } }) as never;
+    ({
+      session: {
+        store: { readOnly: signal(readOnly) },
+        who: { effective: signal(null) },
+      },
+    }) as never;
 
   function restorable(options: { readOnly?: boolean; unreadable?: boolean } = {}) {
     const history = readyHistory();
@@ -502,5 +510,51 @@ describe('the Refresh header action (decision 5)', () => {
     expect(button()?.disabled).toBe(false);
     act(() => history.set.connection({ status: 'error' }));
     expect(button()).toBeNull();
+  });
+});
+
+describe('rows › people faces (stage #4146, PE6)', () => {
+  const names = () =>
+    Array.from(document.querySelectorAll('.history-row-meta')).map((n) => n.textContent);
+
+  it('without a profile the commit name and its initials stay', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(names()[0]).toContain('Ana');
+    expect(within(rowButton(HASHES[0]!)).getByText('A')).toBeTruthy();
+  });
+
+  it('a profile matched by the commit email (case ignored) shows its name and initials; no match keeps the commit name', async () => {
+    const harness = createHarness(sampleProject());
+    const created = await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: 'A@Example.com',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    const history = readyHistory();
+    history.set.rows([
+      entry(HASHES[0], 'Add banner', 'Ana', 1_700_000_300),
+      {
+        ...entry(HASHES[1], 'Other', 'Beto', 1_700_000_200),
+        commit: {
+          ...entry(HASHES[1], 'Other', 'Beto', 1_700_000_200).commit,
+          author: {
+            name: 'Beto',
+            email: 'beto@example.com',
+            timestamp: 1_700_000_200,
+            timezone: '+0000',
+          },
+        },
+      },
+    ]);
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <HistoryWindow history={history} />
+      </EditorContext.Provider>,
+    );
+    expect(names()[0]).toContain('Ana Souza');
+    expect(within(rowButton(HASHES[0]!)).getByText('AS')).toBeTruthy();
+    expect(names()[1]).toContain('Beto');
+    expect(within(rowButton(HASHES[1]!)).getByText('B')).toBeTruthy();
+    expect(document.querySelectorAll('[data-history-row]')).toHaveLength(2);
   });
 });

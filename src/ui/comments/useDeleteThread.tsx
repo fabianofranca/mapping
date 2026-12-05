@@ -2,7 +2,6 @@ import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { deleteImpact, type Thread } from '../../model';
-import { identity } from '../../store/identity';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
 import { useEditor } from '../EditorContext';
@@ -49,7 +48,7 @@ export function useDeleteThread(): DeleteThread {
   };
   const request = (thread: Thread) => {
     setError(null);
-    if (deleteImpact(thread, identity.peek()).direct) void run(thread);
+    if (deleteImpact(thread, session.who.effective.peek()).direct) void run(thread);
     else setPending(thread);
   };
   const close = () => {
@@ -83,7 +82,7 @@ export function useDeleteThread(): DeleteThread {
         </>
       }
     >
-      <p>{impactText(deleteImpact(pending, identity.peek()))}</p>
+      <p>{impactText(deleteImpact(pending, session.who.effective.peek()))}</p>
       <p>{t('comments.delete.noUndo')}</p>
       {alert}
     </Dialog>

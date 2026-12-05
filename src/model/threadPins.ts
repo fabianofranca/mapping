@@ -1,5 +1,5 @@
 import { firstThreadMessage, type Thread } from './thread';
-import { initials } from './threadUsers';
+import { initials, userKey } from './threadUsers';
 import { awaiting, hostKey, hostOf, type ThreadHost } from './threadView';
 import type { Project } from './types';
 
@@ -19,6 +19,11 @@ export interface PinGroup {
   readonly color: PinColor;
   /** Initials of who opened the thread (only with one thread; otherwise `null`). */
   readonly initials: string | null;
+  /**
+   * `userKey` of who opened the thread (only with one thread; otherwise `null`): what the canvas
+   * looks up in the people directory to draw the opener's photo in place of the initials.
+   */
+  readonly authorKey: string | null;
   /** Messages of the thread (only with one thread; otherwise `null`). */
   readonly messages: number | null;
   /** `"MA 3"` (initials and messages) with one thread; the count (`"3"`) with several. */
@@ -56,6 +61,7 @@ function describeGroup(
   const only = members.length === 1 ? members[0] : undefined;
   const author = only ? firstThreadMessage(only)?.author : undefined;
   const who = author ? initials(author) : null;
+  const authorKey = author ? userKey(author) : null;
   const messages = only ? only.messages.length : null;
   return {
     hostKey: hostKeyValue,
@@ -64,6 +70,7 @@ function describeGroup(
     count: members.length,
     color,
     initials: who,
+    authorKey,
     messages,
     label:
       who !== null && messages !== null ? `${who} ${messages}` : String(members.length),

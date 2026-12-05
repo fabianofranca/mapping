@@ -2,13 +2,23 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { channelDbName } from '../utils/channel';
 import type { ReopenableDirectory } from './folder';
 import type { ProjectFiles } from './zip';
-import { PROPOSAL_ID_RE, proposalDir, proposalFilePath, threadFilePath } from '../model';
+import {
+  PEOPLE_DIR,
+  PROPOSAL_ID_RE,
+  personFilePath,
+  proposalDir,
+  proposalFilePath,
+  threadFilePath,
+} from '../model';
 import {
   BACKUPS_DIR,
   IMAGES_DIR,
+  assertPersonId,
+  assertPersonPhotoName,
   assertSpecPath,
   assertThreadId,
   backupTimestamp,
+  isPersonFilePath,
   isProposalFilePath,
   proposalIdOfPath,
   threadLocationOfPath,
@@ -92,6 +102,35 @@ async function toStoredFile(
   return { projectId, path, type: data.type, data: await data.arrayBuffer() };
 }
 
+/** Stores one file of the project and marks it "not exported", in one transaction. */
+async function putMarked(db: Db, id: string, path: string, data: Blob): Promise<void> {
+  const stored = await toStoredFile(id, path, data);
+  const tx = db.transaction(['projects', 'files'], 'readwrite');
+  const meta = await tx.objectStore('projects').get(id);
+  if (!meta) throw new Error(`local project not found: ${id}`);
+  await Promise.all([
+    tx.objectStore('projects').put({ ...meta, unexported: true }),
+    tx.objectStore('files').put(stored),
+    tx.done,
+  ]);
+}
+
+/** Deletes one file of the project; marks "not exported" only if it existed. */
+async function deleteMarked(db: Db, id: string, path: string): Promise<void> {
+  const key: [string, string] = [id, path];
+  const tx = db.transaction(['projects', 'files'], 'readwrite');
+  const meta = await tx.objectStore('projects').get(id);
+  if (!meta) throw new Error(`local project not found: ${id}`);
+  const files = tx.objectStore('files');
+  const exists = (await files.getKey(key)) !== undefined;
+  await Promise.all([
+    ...(exists
+      ? [tx.objectStore('projects').put({ ...meta, unexported: true }), files.delete(key)]
+      : []),
+    tx.done,
+  ]);
+}
+
 export interface LocalProjectStorage extends ProjectStorage {
   readonly kind: 'local';
   readonly id: string;
@@ -134,6 +173,14 @@ function createLibrary(db: Db): LocalLibrary {
         ),
         ...[...files.specs, ...files.proposals, ...(files.threads ?? [])].map(
           ([path, text]) => toStoredFile(id, path, new Blob([text], { type: SPEC_TYPE })),
+        ),
+        // `people/`: the person files are text, the photos come as blobs, stored as they are.
+        ...[...(files.people ?? [])].map(([path, data]) =>
+          toStoredFile(
+            id,
+            path,
+            typeof data === 'string' ? new Blob([data], { type: SPEC_TYPE }) : data,
+          ),
         ),
         ...[...files.proposalImages].map(([path, blob]) => toStoredFile(id, path, blob)),
       ]);
@@ -362,6 +409,46 @@ function createLibrary(db: Db): LocalLibrary {
               : []),
             tx.done,
           ]);
+        },
+        async listPeople() {
+          const keys = await db.getAllKeys('files', prefixRange(id, `${PEOPLE_DIR}/`));
+          const ids: string[] = [];
+          for (const [, path] of keys) {
+            if (!isPersonFilePath(path)) continue;
+            ids.push(path.slice(`${PEOPLE_DIR}/`.length, -'.json'.length));
+          }
+          return ids.sort();
+        },
+        async readPerson(personId) {
+          assertPersonId(personId);
+          const file = await db.get('files', [id, personFilePath(personId)]);
+          return file ? new Blob([file.data]).text() : null;
+        },
+        async writePerson(personId, text) {
+          assertPersonId(personId);
+          await putMarked(
+            db,
+            id,
+            personFilePath(personId),
+            new Blob([text], { type: SPEC_TYPE }),
+          );
+        },
+        async removePerson(personId) {
+          assertPersonId(personId);
+          await deleteMarked(db, id, personFilePath(personId));
+        },
+        async readPersonPhoto(name) {
+          assertPersonPhotoName(name);
+          const file = await db.get('files', [id, `${PEOPLE_DIR}/${name}`]);
+          return file ? new Blob([file.data], { type: file.type }) : null;
+        },
+        async writePersonPhoto(name, data) {
+          assertPersonPhotoName(name);
+          await putMarked(db, id, `${PEOPLE_DIR}/${name}`, data);
+        },
+        async removePersonPhoto(name) {
+          assertPersonPhotoName(name);
+          await deleteMarked(db, id, `${PEOPLE_DIR}/${name}`);
         },
         async writeBackup(name, text) {
           const blob = new Blob([text], { type: SPEC_TYPE });

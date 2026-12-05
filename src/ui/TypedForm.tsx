@@ -10,6 +10,7 @@ import {
 } from '../model';
 import { fieldDisplay, type SpecFieldGroup } from '../model/specFieldDisplay';
 import type { ActionResult } from '../store/history';
+import type { TableWidthScope } from '../store/tableColumns';
 import { SimpleEditor } from './FieldEditors';
 import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
 import { Icon } from './icons';
@@ -33,6 +34,8 @@ export interface TypedFormProps {
   /** An edit: the field key and the new value (`null` clears; table = all the rows). */
   readonly onChange: (key: string, value: JsonValue) => void;
   readonly readOnly?: boolean;
+  /** Where the table fields' column widths are saved (the specialization and the type). */
+  readonly widthKey?: TableWidthScope | undefined;
 }
 
 export function TypedForm({
@@ -41,6 +44,7 @@ export function TypedForm({
   values,
   onChange,
   readOnly = false,
+  widthKey,
 }: TypedFormProps) {
   // The Playground has no editor: the collapsed groups and "Show" live here.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -68,6 +72,7 @@ export function TypedForm({
             field={field}
             value={values[field.key] as JsonValue | undefined}
             readOnly={readOnly}
+            widthKey={widthKey}
             onChange={onChange}
           />
         )}
@@ -87,14 +92,21 @@ interface FieldProps {
   readonly field: SpecField;
   readonly value: JsonValue | undefined;
   readonly readOnly: boolean;
+  readonly widthKey: TableWidthScope | undefined;
   readonly onChange: (key: string, value: JsonValue) => void;
 }
 
-function TypedFormField({ field, value, readOnly, onChange }: FieldProps) {
+function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldProps) {
   const id = useId();
   if (field.type === 'table') {
     return (
-      <FormTable field={field} value={value} readOnly={readOnly} onChange={onChange} />
+      <FormTable
+        field={field}
+        value={value}
+        readOnly={readOnly}
+        widthKey={widthKey}
+        onChange={onChange}
+      />
     );
   }
   const label = fieldLabel(field);
@@ -140,6 +152,7 @@ function FormTable({
   field,
   value,
   readOnly,
+  widthKey,
   onChange,
 }: FieldProps & { readonly field: TableFieldDef }) {
   const rows = tableRows(value);
@@ -150,6 +163,7 @@ function FormTable({
       field={field}
       rows={rows}
       readOnly={readOnly}
+      widthKey={widthKey}
       onAddRow={() => {
         const row: TableRow = {
           _id: crypto.randomUUID(),

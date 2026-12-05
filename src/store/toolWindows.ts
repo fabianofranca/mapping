@@ -23,6 +23,7 @@ export const TOOL_WINDOWS = [
   'comments',
   'history',
   'catalog',
+  'table',
 ] as const;
 
 export type ToolWindowId = (typeof TOOL_WINDOWS)[number];
@@ -42,6 +43,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   comments: 'bottom',
   history: 'bottom',
   catalog: 'left',
+  table: 'bottom',
 };
 
 /**
@@ -68,6 +70,8 @@ export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   // The History window has no number either (stage #3219, decision 14): it opens from the strip.
   history: null,
   catalog: 9,
+  // The Table window has no number: 0 to 9 are all taken, like Conversation and History.
+  table: null,
 };
 
 /** Window of the Ctrl+Shift+N shortcut (`null` if the number has no window yet). */
@@ -156,6 +160,8 @@ interface StoredLayout {
   /** Height of the bottom window in review mode (kept apart from the normal one). */
   readonly bottomReview?: number;
   readonly conversationHeight?: number;
+  /** Table window maximized over the canvas (validated as a boolean on read). */
+  readonly tableMaximized?: unknown;
 }
 
 const KEY = 'mapping.toolWindows';
@@ -240,6 +246,11 @@ const conversationSplit = signal<number>(
     ? stored.conversationHeight
     : px('size-tw-conversation'),
 );
+
+/** The Table window takes the editor center, leaving a strip of canvas (TW3). */
+const tableMaxSignal = signal<boolean>(stored.tableMaximized === true);
+
+export const tableMaximized: ReadonlySignal<boolean> = tableMaxSignal;
 
 /** Active tab of the bottom window (one at a time, as in an IDE). */
 const bottomTab = signal<ToolWindowId>(
@@ -354,6 +365,7 @@ function persist(): void {
       bottom: bottomHeights.normal,
       bottomReview: bottomHeights.review,
       conversationHeight: conversationSplit.value,
+      tableMaximized: tableMaxSignal.value,
     } satisfies StoredLayout),
   );
 }
@@ -399,6 +411,16 @@ export function hideToolWindow(id: ToolWindowId): void {
   persist();
 }
 
+/** Maximized only while Table is the visible bottom window (open and the bottom tab). */
+export function isBottomMaximized(): boolean {
+  return tableMaxSignal.value && isToolWindowOpen('table');
+}
+
+export function toggleTableMaximized(): void {
+  tableMaxSignal.value = !tableMaxSignal.value;
+  persist();
+}
+
 /** Click on the strip (or shortcut): opens, switches tab or hides the visible window. */
 export function toggleToolWindow(id: ToolWindowId): void {
   if (isToolWindowOpen(id)) hideToolWindow(id);
@@ -412,8 +434,12 @@ export function resizeToolWindow(
   space: LayoutSpace,
 ): void {
   const next = clampWindowSize(side, size, space);
-  if (next === sizes.value[side]) return;
-  sizes.value = { ...sizes.value, [side]: next };
+  // Dragging or resetting the bottom divider leaves the maximized state, but
+  // only while Table is the window being maximized.
+  const leaves = side === 'bottom' && isBottomMaximized();
+  if (leaves) tableMaxSignal.value = false;
+  if (next !== sizes.value[side]) sizes.value = { ...sizes.value, [side]: next };
+  else if (!leaves) return;
   persist();
 }
 

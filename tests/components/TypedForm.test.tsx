@@ -84,7 +84,9 @@ describe('TypedForm (without a project or EditorProvider)', () => {
 
   it('readOnly disables the controls and the reference is disabled', () => {
     setup({ items: [{ _id: 'r1', name: 'one' }] }, true);
-    expect((screen.getByLabelText('name') as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('textbox', { name: 'name' }) as HTMLInputElement).disabled,
+    ).toBe(true);
     expect((screen.getByLabelText('age') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('name (one)') as HTMLInputElement).disabled).toBe(true);
     expect(

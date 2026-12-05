@@ -1,8 +1,7 @@
-import { signal, type Signal } from '@preact/signals';
+import type { Signal } from '@preact/signals';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
-import { projectIndex, proposalIndex, type Project } from '../../model';
-import { reviewSide, type ReviewView } from '../../store/derived';
+import { projectIndex, proposalIndex } from '../../model';
 import {
   collapseSections,
   expandSections,
@@ -18,11 +17,11 @@ import { ArrowPanel } from '../ArrowPanel';
 import { MarkingPanel } from '../MarkingPanel';
 import { Notice } from '../Notice';
 import { SelectionPanel } from '../SelectionPanel';
-import { createOpenMark, OpenMarkContext } from './ChangeMark';
-import { canvasSelectionOf } from './canvasSelection';
+import { OpenMarkContext } from './ChangeMark';
 import { reviewKey } from './mergeText';
 import { ReviewDetails } from './ReviewDetails';
-import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
+import { sectionsFor, sectionsForChange } from './reviewExtension';
+import { useReviewItemExtension, useShownReviewItem, type ShownItem } from './reviewItem';
 import { ReplacementCard } from './ReplacementCard';
 import { decideEachOf, setDecideEach } from './replacementUi';
 import { ReviewSummary } from './ReviewSummary';
@@ -37,96 +36,15 @@ import { formFieldCount } from './whatChangesRows';
 // The change selected in the Proposals window opens whatever hides it, scrolls to the field and
 // highlights it; a click or Enter in the list moves focus to the marker and opens the popover.
 
-/** The item the panel shows and which project it comes from. */
-interface ShownItem {
-  readonly kind: 'marking' | 'image';
-  readonly id: string;
-  /** The item is an arrow (v13): `kind` stays `marking` (the ids share the space and the level is the item). */
-  readonly arrow: boolean;
-  readonly project: Project;
-  /**
-   * Why the item comes from another project: it does not exist in the Proposed view (removed), it does
-   * not exist yet in the current one (created) or its creation was rejected (not in the preview either).
-   */
-  readonly away: 'before' | 'after' | 'rejected' | null;
-}
-
-const has = (project: Project | null, sel: NonNullable<Selection>): boolean =>
-  project !== null &&
-  (sel.kind === 'image'
-    ? projectIndex(project).containers.has(sel.id)
-    : sel.kind === 'arrow'
-      ? projectIndex(project).arrows.has(sel.id)
-      : projectIndex(project).markings.has(sel.id));
-
-/**
- * Where the item is: in the project in view; otherwise, on the Proposed side, in the current one (removed:
- * "Not in After", none in Both, where it is drawn) and, in Before, in the preview (created: "Not in Before"); then, in the Proposed view, in the whole proposed project
- * (an item on a page that is not open); lastly, in the "how it would look" without the decisions (a
- * rejected creation). `null` if it is nowhere (ReviewDetails shows the change).
- */
-function shownItem(
-  sel: NonNullable<Selection>,
-  view: ReviewView,
-  shown: Project | null,
-  other: () => Project | null,
-  proposed: () => Project | null,
-  full: () => Project | null,
-): ShownItem | null {
-  const at = (project: Project | null, away: ShownItem['away']): ShownItem | null =>
-    project && has(project, sel)
-      ? {
-          kind: sel.kind === 'image' ? 'image' : 'marking',
-          id: sel.id,
-          arrow: sel.kind === 'arrow',
-          project,
-          away,
-        }
-      : null;
-  return (
-    at(shown, null) ??
-    at(other(), view === 'before' ? 'before' : view === 'after' ? 'after' : null) ??
-    (reviewSide(view) === 'proposed' ? at(proposed(), null) : null) ??
-    at(full(), 'rejected')
-  );
-}
-
 interface ReviewPanelProps {
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }
 
 /** Details in review: chooses between the item panel and the level panel. */
 export function ReviewPanel({ onGoToAnnotation }: ReviewPanelProps) {
-  const { review, ui, store } = useEditor();
+  const item = useShownReviewItem();
   const host = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
-  const d = review.derived;
-  const target = review.selected.value;
-  const view = review.view.value;
-  const shown = d.shownProject.value;
-  const current = store.committed.value;
-  const fromTarget = canvasSelectionOf(review, target);
-  // Proposal, Project and Canvas have no normal panel; a change without an item (layer,
-  // specialization, repository) does not either.
-  const levelOnly =
-    target?.level === 'proposal' ||
-    target?.level === 'project' ||
-    target?.level === 'canvas' ||
-    (target?.level === 'change' && fromTarget === undefined);
-  // The canvas selection follows the level (`useReviewSync`) and can also be an item without
-  // changes, which the level does not follow: it is what names the item.
-  const sel = levelOnly ? null : (ui.selection.value ?? fromTarget ?? null);
-  const item = sel
-    ? shownItem(
-        sel,
-        view,
-        shown,
-        () =>
-          reviewSide(view) === 'proposed' ? current : (d.preview.value?.project ?? null),
-        () => d.proposedProject.value,
-        () => d.fullPreview.value,
-      )
-    : null;
   const itemKey = item ? `${item.kind}:${item.id}` : '';
 
   // Selecting another change of the same item (focusing a marker, the arrows of the Proposals window)
@@ -239,54 +157,16 @@ function ReviewItemPanel({
   const { review, ui, store, display } = useEditor();
   const d = review.derived;
   const merge = useMergeReview();
-  const index = d.fieldIndex.value;
-  const tree = d.tree.value;
   const current = store.committed.value;
-  const view = review.view.value;
-  const openMark = useMemo(createOpenMark, []);
-  // The annotation of the selected change, which the "show more" must not leave out.
-  const reveal = useMemo(() => signal<string | null>(null), []);
   const { kind, id, project } = item;
-  const level = kind === 'marking' ? 'item' : 'image';
-  const hasNode = tree?.nodes.has(`${level}:${id}`) === true;
+  const index = d.fieldIndex.value;
   // The full form stays closed every time an item is reached (the panel is keyed by the item).
   const [formOpen, setFormOpen] = useState(false);
   // A marking in a replacement pair shows the Replacement card in place of its summary, until the
   // person chooses to decide each side (stage #3206, RV7).
   const pair = kind === 'marking' ? d.replacements.value.of.get(id) : undefined;
   const eachSide = pair !== undefined && decideEachOf(review).value.has(pair.removed);
-
-  const ext = useMemo(
-    () =>
-      current
-        ? reviewExtension({
-            kind,
-            id,
-            project,
-            current,
-            index,
-            view,
-            onShowCurrent: () => review.setView('before'),
-            proposal: d.proposal,
-            hasNode,
-            reveal,
-            full: () => d.fullPreview.value,
-          })
-        : null,
-    [
-      kind,
-      id,
-      project,
-      current,
-      index,
-      view,
-      review,
-      d.proposal,
-      d.fullPreview,
-      hasNode,
-      reveal,
-    ],
-  );
+  const { ext, reveal, hasNode, openMark } = useReviewItemExtension(item);
 
   // When showing the item, the sections with changes open (the others stay as the person left them).
   const proposalId = review.proposalId.value;

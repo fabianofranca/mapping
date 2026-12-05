@@ -147,6 +147,9 @@ export * from './threadFilters';
 export * from './threadCites';
 export * from './threadPins';
 export * from './threadDelete';
+// Project people (mapping-person 1 format) and the directory of who appears in the project.
+export * from './people';
+export * from './peopleDirectory';
 // Value of a field in the `from`/`to` form (the Details markers in the review).
 export { annotationField, imageField, markingField } from './proposalValues';
 export * from './specWarnings';

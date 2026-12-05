@@ -25,6 +25,8 @@ You are the **tester of the Mapping app**. You run the scripts of `docs/TESTING.
 
 GitHub is reached **only through `gh api`** (REST): read with `gh api repos/fabianofranca/mapping/issues/<n>` (and `gh api repos/fabianofranca/mapping/issues/<n>/comments`, `.../sub_issues`). Posting the report and the captures (`evidencias` branch) through `gh api` is part of your job, authorized by this document.
 
+API-key canary: `tester-api.yml`.
+
 ## First 10 minutes
 
 Move to the next item only if its check matches. The commands are in appendix A of the guide, subsection "Native dialogs in the cloud (Xvfb)" (`S` below is the `apoio/` folder of item 3); items 4 to 7 are a single helper, [`scripts/testing/cloud-up.sh`](../scripts/testing/cloud-up.sh). The tester opens the app in en-US, and the UI names in this prompt are the en-US ones (the cloud Chrome starts in pt-BR: choose **Settings** › **Language** › **English (US)** before R0.1).
@@ -128,10 +130,10 @@ The full round (R0 to R99) runs in **simultaneous sessions, one per block of the
 | Block | Scripts, in the order of the guide                                                                        | Steps |
 | ----- | --------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56, R74, R75 and R85 | 218   |
-| 2     | R0, section 6, R25, R52, R68, R79 and R99                                                                 | 188   |
+| 2     | R0, section 6, R25, R52, R68, R79, R87, R93 and R99                                                       | 219   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78 and R77                                             | 198   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91, R92 and visual pass   | 218   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R81 and R87                                             | 186   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R81 and R95                                             | 189   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                              | 210   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88 and R90                                             | 196   |
 | 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76, R86, R89 and R80          | 214   |

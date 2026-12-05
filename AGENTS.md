@@ -21,12 +21,12 @@ Repository skills live in `.agents/skills/` (multi-harness layout and symlinks i
 ```bash
 npm run dev       # development server
 npm run build     # generates dist/index.html
-npm test          # vitest (model, store, storage, canvas and components)
-npm run test:coverage # vitest with a coverage report (coverage/)
-npm run test:durations # regenerates tests/support/durations.json (balances the 4 CI shards)
-npm run test:perf # only the performance budgets (CI runs it separately)
-npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; CI runs it after test:perf
-npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI
+npm test          # vitest
+npm run test:coverage # vitest with a coverage report (coverage/), no performance budgets
+npm run test:durations # regenerates tests/support/durations.json (per-file times that balance the 4 CI shards)
+npm run test:perf # only the performance budgets (no coverage; CI runs it separately)
+npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; runs in CI after test:perf
+npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, run like `test:e2e`
 npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run perf:mcp # like perf:app, MCP calls over stdio; needs `build:mcp`
 npm run test:e2e  # Playwright against dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
@@ -53,7 +53,7 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
 - **Materialized layout:** a materialized marking's rect is laid out only by `layoutAfterOperation` (`src/model/materializedLayout.ts`), after each operation, in the store hook, the MCP batch and the previews; model operations never lay out.
 - A free layer lives only while it has annotations: `dropEmptiedLayers` runs in `store.apply` and at the end of the MCP batch, never on load, undo or redo.
 - **A specialization's code only runs isolated:** format plugins in QuickJS (`mcp/pluginRunner.ts`) or, in the app and the viewer, in a sandbox iframe and Worker (`src/app/formatRunner.ts`, `viewer/formatSandbox.ts`); never `eval`, `new Function` or `node:vm` on it.
-- `mapping.json` is only written by the session (`src/store/session.ts`): it checks the file (`revision` and content) before writing and writes `revision + 1`; no other code writes to the project storage. The one exception is the git merge driver (`mcp/mergeDriver.ts`): it writes only git's result file (`%A`) and a new `proposals/<id>/`. External changes (MCP, text editor) become a reload or the "Project changed outside the app" dialog (`docs/ARCHITECTURE.md`).
+- `mapping.json` is only written by the session (`src/store/session.ts`): it checks the file (`revision` and content) before writing and writes `revision + 1`; no other code writes to the project storage. `people/` too (`src/store/people.ts`). The one exception is the git merge driver (`mcp/mergeDriver.ts`): it writes only git's result file (`%A`) and a new `proposals/<id>/`. External changes (MCP, text editor) become a reload or the "Project changed outside the app" dialog (`docs/ARCHITECTURE.md`).
 - The canvas draws at most once per frame (`requestAnimationFrame`); pan and zoom do not recompute data that depends only on the project.
 - A gesture (drag/resize) produces **one** undo history entry.
 - Konva is isolated in `src/canvas/` (imperative `CanvasController`). Preact components do not import Konva, except `CanvasHost`. Do not use `react-konva`.

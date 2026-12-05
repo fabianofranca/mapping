@@ -7,6 +7,8 @@ import { goToCitation } from '../../src/ui/comments/citationNav';
 import { sampleProject } from '../model/fixtures';
 import { sampleThread } from '../model/threadFixtures';
 import { richScenario } from '../store/proposalHarness';
+import { tableLocation, setTableLocation } from '../../src/store/tableWindow';
+import { summaryProject } from './tableSummaryFixtures';
 import { createHarness } from './harness';
 import { openReviewHarness } from './review/reviewHarness';
 
@@ -20,6 +22,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   hideToolWindow('proposals');
+  hideToolWindow('table');
+  setTableLocation(null);
 });
 
 const withArrow = () =>
@@ -59,6 +63,28 @@ describe('goToCitation', () => {
     go(h, { kind: 'row', annotationId: 'A1', key: 'itens', rowId: 'W1' });
     expect(h.ui.focusAnnotation.value).toBe('A1');
     expect(h.ui.focusField.value).toBe('itens');
+  });
+
+  it('row of a table field: opens the Table window at the row and selects the item', () => {
+    const h = createHarness(summaryProject({ items: ['a', 'b'] }));
+    go(h, { kind: 'row', annotationId: 'A1', key: 'items', rowId: 'r2' });
+    expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
+    expect(tableLocation.value).toEqual({
+      annotationId: 'A1',
+      fieldKey: 'items',
+      steps: [],
+      rowId: 'r2',
+    });
+    expect(isToolWindowOpen('table')).toBe(true);
+    // The Details are not asked to focus a cell that no longer lives there.
+    expect(h.ui.focusField.value).toBeNull();
+  });
+
+  it('a row that is not in a table field falls back to focusing the field', () => {
+    const h = createHarness(summaryProject({ items: ['a'] }));
+    go(h, { kind: 'row', annotationId: 'A1', key: 'mode', rowId: 'zz' });
+    expect(isToolWindowOpen('table')).toBe(false);
+    expect(h.ui.focusField.value).toBe('mode');
   });
 
   it('pair: selects the annotation owner and focuses the annotation, no field', () => {

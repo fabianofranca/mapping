@@ -35,7 +35,10 @@ async function setup(options: { readOnly?: boolean } = {}) {
   const { RestoredReview } = await import('../../../src/ui/history/RestoredReview');
   const base = {
     kind: 'folder',
-    session: { store: { readOnly: signal(options.readOnly ?? false) } },
+    session: {
+      store: { readOnly: signal(options.readOnly ?? false) },
+      who: { effective: signal(null) },
+    },
   } as never;
   const repo = {
     readHead: async () => ({ hash: FULL }),

@@ -11,6 +11,11 @@ import { addChild, roleProject, withRoles } from '../model/roleFixtures';
 import { cadastroProject, layerOf } from '../model/specFixtures';
 import type { Json } from '../model/specV11Fixtures';
 import { descriptionOf } from './describedBy';
+import {
+  DetailsExtensionContext,
+  type DetailsExtension,
+} from '../../src/ui/DetailsExtension';
+import { summaryProject, type SummaryRows } from './tableSummaryFixtures';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
 
 beforeEach(() => {
@@ -518,5 +523,63 @@ describe('AnnotationEditor — role on the owner (decision 20)', () => {
     const undone = annotationOf(harness.project(), 'E1');
     expect(undone.parentAnnotationId).toBe('A1');
     expect(undone.parentRole).toBe('hold');
+  });
+});
+
+describe('AnnotationEditor — a hidden table field (#3086, decision 15 of #4118)', () => {
+  // `extras` is hidden until `mode` is `on`; a row with a pending item keeps it visible.
+  function setupHidden(rows: SummaryRows, answer?: unknown): void {
+    const harness: Harness = createHarness(summaryProject(rows));
+    const extension =
+      answer === undefined
+        ? null
+        : (new Proxy(
+            {},
+            {
+              get: (_t, prop) =>
+                prop === 'mark' || prop === 'below' ? () => answer : () => null,
+            },
+          ) as unknown as DetailsExtension);
+    renderLive(harness, (p) => {
+      const editor = (
+        <AnnotationEditor
+          project={p}
+          annotation={annotationOf(p, 'A1')}
+          onGoToAnnotation={() => undefined}
+          readOnly={false}
+        />
+      );
+      return extension ? (
+        <DetailsExtensionContext.Provider value={extension}>
+          {editor}
+        </DetailsExtensionContext.Provider>
+      ) : (
+        editor
+      );
+    });
+  }
+
+  it('without a pending row the field stays hidden', () => {
+    setupHidden({ items: ['a'], extras: ['x'] });
+    expect(screen.queryByText('Extras')).toBeNull();
+  });
+
+  it('with a pending row (an empty required cell) the field stays visible', () => {
+    setupHidden({ items: ['a'], extras: [''] });
+    expect(screen.getByText('Extras')).toBeTruthy();
+    expect(document.querySelector('[data-field="extras"]')).not.toBeNull();
+  });
+
+  it('an extension that answers "" or [] does not keep a field', () => {
+    setupHidden({ items: ['a'], extras: ['x'] }, '');
+    expect(screen.queryByText('Extras')).toBeNull();
+    cleanup();
+    setupHidden({ items: ['a'], extras: ['x'] }, []);
+    expect(screen.queryByText('Extras')).toBeNull();
+  });
+
+  it('an extension that answers content still keeps the field', () => {
+    setupHidden({ items: ['a'], extras: ['x'] }, 'changed');
+    expect(screen.getByText('Extras')).toBeTruthy();
   });
 });
