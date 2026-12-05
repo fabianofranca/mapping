@@ -17,3 +17,8 @@
 - Settings › Identity now signs only in projects without people and fills in a new profile; the conversations read the effective identity of the open project (PE4, stage #4146).
 - The ceiling of `dist/index.html` rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, `bug` #4235 for the owner to review
 - The ceiling of `dist/index.html` rose 16 KiB, from 3244032 to 3260416, by the budget rule (the sync with `main` joined the growth of both); above the limits, `bug` #4267 for the owner to review
+
+## Corrigido
+
+- Closing the History or Diagnostics window with the X while the History view is open returns focus to its strip button instead of leaving it on the page body: the focus return looked for the window's hidden copy (CL1, stage #4146).
+- The **Edit profile** and **Create your profile** dialogs with the photo crop now fit a 720 px high window: the crop stage shrinks in a short window and its hint uses the dialog's width, so **Save** and **Cancel** stay inside without scrolling (CL1, stage #4146).
