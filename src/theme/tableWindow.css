@@ -24,3 +24,9 @@
   padding: var(--space-3);
   color: var(--color-text-muted);
 }
+
+/* The actions row of an empty window (no path to share the row with). */
+.table-bar-end {
+  justify-content: flex-end;
+  padding: var(--space-1);
+}

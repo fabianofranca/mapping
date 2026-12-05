@@ -90,9 +90,11 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
       rows: tableRows(shown.annotation.values?.[f.key]),
     })) ?? [];
   const showView = tables.some((x) => subTableColumns(x.schema).length > 0);
+  // Not in the header: beside the eight tabs it has room for the close button only at 900 px.
+  const actions = <TableWindowActions showView={showView} />;
 
   return (
-    <ToolWindow id="table" actions={<TableWindowActions showView={showView} />}>
+    <ToolWindow id="table">
       <div class="table-window">
         {location && shown ? (
           <TableNavigator
@@ -101,6 +103,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
             location={location}
             view={tableView.value}
             onLocation={setTableLocation}
+            actions={actions}
             bindLevel={(_level, index) => {
               if (index !== 0) return null;
               const field = shown.fields.find((f) => f.key === location.fieldKey);
@@ -121,7 +124,10 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
             }}
           />
         ) : (
-          <p class="table-window-empty">{emptyText(selection, location !== null)}</p>
+          <>
+            <div class="table-bar table-bar-end">{actions}</div>
+            <p class="table-window-empty">{emptyText(selection, location !== null)}</p>
+          </>
         )}
       </div>
     </ToolWindow>

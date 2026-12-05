@@ -52,6 +52,8 @@ export interface TableNavigatorProps {
   readonly onLocation: (next: TableLocation) => void;
   /** The pane's actions, or `null`: the level is drawn read-only. */
   readonly bindLevel: (level: TableLevel, index: number) => LevelBinding | null;
+  /** The window's actions (follow, view, maximize), at the end of the path row. */
+  readonly actions?: ComponentChildren;
 }
 
 function sameLocation(a: TableLocation, b: TableLocation): boolean {
@@ -143,7 +145,8 @@ function PaneTabs({
 }
 
 export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
-  const { annotationName, tables, location, view, onLocation, bindLevel } = props;
+  const { annotationName, tables, location, view, onLocation, bindLevel, actions } =
+    props;
   const lastColumn = useRef(new Map<number, string>());
   const panesRef = useRef<HTMLDivElement>(null);
   const bodies = useRef(new Map<number, HTMLElement>());
@@ -216,7 +219,15 @@ export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
 
   return (
     <div class="table-navigator">
-      <Path annotationName={annotationName} levels={levels} location={location} go={go} />
+      <div class="table-bar">
+        <Path
+          annotationName={annotationName}
+          levels={levels}
+          location={location}
+          go={go}
+        />
+        {actions && <div class="table-bar-actions">{actions}</div>}
+      </div>
       <div class={`table-panes table-panes-${view}`} ref={panesRef}>
         {shown.map((level, k) => {
           const index = first + k;

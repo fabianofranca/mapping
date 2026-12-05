@@ -8,14 +8,32 @@
   min-height: 0;
 }
 
-.table-path {
+/* The path row: the crumbs, then the window's actions (not in the header, which has no room for
+   them at 900 px beside the eight tabs). */
+.table-bar {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table-bar-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-1);
+}
+
+.table-path {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-0-5);
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border);
   font: var(--t-text);
 }
 
