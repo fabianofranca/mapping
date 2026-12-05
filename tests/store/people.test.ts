@@ -90,6 +90,15 @@ describe('people store: reading', () => {
     expect(store.get('nobody')).toBeNull();
   });
 
+  it('reports an invalid file once on open (the load reports it, the store does not repeat it)', async () => {
+    const root = new MemoryDirectory('p');
+    root.put('people/broken.json', '{ not json');
+    await machine(root);
+    const reported = reportedErrors.value.filter((e) => e.context === 'people.invalid');
+    expect(reported).toHaveLength(1);
+    expect(reported[0]?.count ?? 1).toBe(1);
+  });
+
   it('without the storage people methods the project has no people and every write says read-only', async () => {
     const root = new MemoryDirectory('p');
     const storage: ProjectStorage = { ...createFolderStorage(root) };
@@ -439,6 +448,77 @@ describe('people store: the photo', () => {
     await store.scan();
     expect(revoke).toHaveBeenCalledWith(second);
     expect(store.photoUrl('A')).toBeNull();
+  });
+});
+
+describe('people store: photo URLs and external changes', () => {
+  it('a photo that arrives after its person file is shown by a later scan', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A'));
+    const { store } = await machine(root);
+    // A sync delivers the person file naming the photo before the photo itself.
+    put(root, { ...person('A', 'a@example.com', 'A.webp'), revision: 1 });
+    await store.scan();
+    expect(store.photoUrl('A')).toBeNull();
+    root.put('people/A.webp', 'late bytes');
+    await store.scan();
+    expect(store.photoUrl('A')).toMatch(/^blob:/);
+  });
+
+  it('a photo that fails to read keeps the URL already shown', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A', 'a@example.com', 'A.webp'));
+    root.put('people/A.webp', 'bytes');
+    const { store, storage } = await machine(root);
+    const shown = store.photoUrl('A');
+    expect(shown).toMatch(/^blob:/);
+
+    vi.spyOn(storage, 'readPersonPhoto').mockRejectedValue(new Error('locked'));
+    put(root, {
+      ...person('A', 'a@example.com', 'A.webp'),
+      name: 'Renamed',
+      revision: 1,
+    });
+    await store.scan();
+    expect(store.get('A')?.name).toBe('Renamed');
+    expect(store.photoUrl('A')).toBe(shown);
+  });
+
+  it('a change that leaves the photo bytes alone keeps the same URL', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A', 'a@example.com', 'A.webp'));
+    root.put('people/A.webp', 'bytes');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const { store } = await machine(root);
+    const shown = store.photoUrl('A');
+
+    put(root, { ...person('A', 'a@example.com', 'A.webp'), role: 'QA', revision: 1 });
+    await store.scan();
+    expect(store.get('A')?.role).toBe('QA');
+    expect(store.photoUrl('A')).toBe(shown);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('remove of a profile another machine already deleted still deletes its photo', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A', 'a@example.com', 'A.webp'));
+    root.put('people/A.webp', 'bytes');
+    const { store } = await machine(root);
+    // The other machine deleted the person file; the photo is still here.
+    root.dirs.get('people')?.files.delete('A.json');
+    expect(await store.remove('A')).toEqual({ ok: true });
+    expect(await root.read('people/A.webp')).toBeNull();
+  });
+
+  it('an external change made right after a read is not missed (no stamp is trusted after a read)', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A'));
+    const { store } = await machine(root);
+    await store.update('A', { name: 'Mine' });
+    // The folder file changes with the same size and a new time right after the app's write.
+    put(root, { ...person('A'), name: 'Theirs!', revision: 2 });
+    expect(await store.scan()).toEqual({ added: [], changed: ['A'], removed: [] });
+    expect(store.get('A')?.name).toBe('Theirs!');
   });
 });
 

@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import { createSerialQueue, stampOr } from './serialQueue';
+import { createSerialQueue } from './serialQueue';
 import {
   PEOPLE_DIR,
   PersonError,
@@ -155,6 +155,19 @@ function attempt(
   }
 }
 
+/** Do the two photos hold the same bytes? A photo that cannot be compared counts as different. */
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
+  if (a.size !== b.size) return false;
+  try {
+    const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+    const left = new Uint8Array(x);
+    const right = new Uint8Array(y);
+    return left.every((byte, i) => byte === right[i]);
+  } catch {
+    return false;
+  }
+}
+
 const byName = (a: Person, b: Person): number =>
   a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en');
 
@@ -167,7 +180,10 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     string,
     { problem: PersonProblem; stamp: string | null; text: string | null }
   >();
-  const photos = new Map<string, { key: string; url: string }>();
+  const photos = new Map<string, { key: string; url: string; blob: Blob }>();
+  // People whose photo file was not there when it was last looked for (a sync may deliver the
+  // person file first): the next check tries again.
+  const missingPhotos = new Set<string>();
   const photoUrls = signal<ReadonlyMap<string, string>>(new Map());
   const list = signal<readonly Person[]>([]);
   const problems = signal<readonly PersonProblem[]>([]);
@@ -201,6 +217,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   };
 
   const dropPhoto = (id: string) => {
+    missingPhotos.delete(id);
     const have = photos.get(id);
     if (!have) return;
     revokePhotoUrl(have.url);
@@ -219,7 +236,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
       return;
     }
     const have = photos.get(id);
-    photos.set(id, { key, url });
+    photos.set(id, { key, url, blob });
     revokePhotoUrl(have?.url ?? null);
     publishPhotos();
   };
@@ -230,25 +247,43 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     dropPhoto(id);
   };
 
-  const readPhotoBlob = async (name: string): Promise<Blob | null> => {
+  /** The photo file, `null` when it is not there and `'error'` when it could not be read. */
+  const readPhotoBlob = async (name: string): Promise<Blob | null | 'error'> => {
     try {
       return (await storage.readPersonPhoto?.(name)) ?? null;
     } catch (e) {
       reportError('people.photo', e);
-      return null;
+      return 'error';
     }
   };
 
-  /** Reads the person's photo and shows it through a URL; `force` rereads one already shown. */
+  /** Shows the photo read, keeping the URL already shown when the bytes are the same. */
+  const showPhoto = async (id: string, name: string, blob: Blob) => {
+    missingPhotos.delete(id);
+    const have = photos.get(id);
+    if (have?.key === name && (await sameBytes(have.blob, blob))) return;
+    setPhotoUrl(id, name, blob);
+  };
+
+  /** The photo file is not there: drop the URL, and look for it again at the next check. */
+  const noPhotoFile = (id: string) => {
+    dropPhoto(id);
+    missingPhotos.add(id);
+  };
+
+  /**
+   * Reads the person's photo and shows it through a URL. `force` rereads one already shown, and
+   * keeps its URL when the bytes are the same. A read that fails keeps what is shown; a file that is
+   * not there drops it and is looked for again by the next check.
+   */
   const syncPhoto = async (id: string, force = false): Promise<void> => {
     const name = known.get(id)?.person.photo ?? null;
-    if (name === null || (!force && photos.get(id)?.key === name)) {
-      if (name === null) dropPhoto(id);
-      return;
-    }
+    if (name === null) return dropPhoto(id);
+    if (!force && photos.get(id)?.key === name) return;
     const blob = await readPhotoBlob(name);
-    if (blob === null) dropPhoto(id);
-    else setPhotoUrl(id, name, blob);
+    if (blob === 'error') return;
+    if (blob === null) return noPhotoFile(id);
+    await showPhoto(id, name, blob);
   };
 
   // Single queue: writes and checks never run in parallel.
@@ -258,7 +293,8 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   for (const problem of (options.initial ?? NO_PEOPLE).problems) {
     const text =
       options.initial?.problemTexts?.get(personProblemPath(problem.id)) ?? null;
-    recordProblem(problem, null, text);
+    // `loadPeople` already reported it: seeded without repeating the warning.
+    problemMap.set(problem.id, { problem, stamp: null, text });
   }
   publish();
   void enqueue(async () => {
@@ -266,13 +302,6 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   });
 
   // --- Reading the disk -----------------------------------------------------
-
-  const stampOf = (id: string): Promise<string | null> =>
-    stampOr(
-      storage.stampPeople
-        ? async () => (await storage.stampPeople!()).get(id) ?? null
-        : null,
-    );
 
   type Refreshed =
     | { readonly ok: true; readonly entry: LoadedPerson }
@@ -294,7 +323,9 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     }
     const previous = known.get(id);
     if (previous?.text === raw) return { ok: true, entry: previous };
-    const parsed = parsePersonFile(id, raw, await stampOf(id));
+    // No stamp: one taken after the read could belong to newer content, so the next check
+    // rereads the file once and sets it.
+    const parsed = parsePersonFile(id, raw, null);
     if (!parsed.ok) {
       // What was not read is not overwritten: it becomes a problem (reported), not a silent loss.
       recordProblem({ id, errors: parsed.errors }, null, raw);
@@ -322,7 +353,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
       reportError('people.write', e);
       return fail('write-failed');
     }
-    setEntry({ person: next, text, stamp: await stampOf(next.id) });
+    setEntry({ person: next, text, stamp: null });
     publish();
     options.onChanged?.();
     return { ok: true, person: next };
@@ -446,8 +477,13 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     const refusal = refused('readPerson', 'removePerson');
     if (refusal) return refusal;
     if (!known.has(id)) return fail('unknown-person');
+    const photoBefore = known.get(id)?.person.photo ?? null;
     const read = await refresh(id);
-    if (!read.ok) return read.error === 'gone' ? { ok: true } : read;
+    if (!read.ok) {
+      // Gone from outside: nothing to delete but the photo its file may have left behind.
+      if (read.error === 'gone') await deletePhotoFile(photoBefore);
+      return read.error === 'gone' ? { ok: true } : read;
+    }
     try {
       await storage.removePerson!(id);
     } catch (e) {
@@ -518,6 +554,18 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   const problemsKey = () =>
     JSON.stringify([...problemMap.values()].map((p) => [p.problem.id, p.problem.errors]));
 
+  /** Forgets the profiles and the problems whose file is no longer in the folder. */
+  const forgetVanished = (present: ReadonlySet<string>, scan: MutableScan) => {
+    for (const id of [...known.keys()]) {
+      if (present.has(id)) continue;
+      forget(id);
+      scan.removed.push(id);
+    }
+    for (const id of [...problemMap.keys()]) {
+      if (!present.has(id)) problemMap.delete(id);
+    }
+  };
+
   /** Reads what changed in the listed files and forgets the ones that vanished. */
   const scanListed = async (
     listed: { ids: readonly string[]; stamps: ReadonlyMap<string, string | null> },
@@ -528,15 +576,9 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
       const result = await checkFile(id, listed.stamps.get(id) ?? null);
       if (result === 'added' || result === 'changed') scan[result].push(id);
     }
-    for (const id of [...known.keys()]) {
-      if (present.has(id)) continue;
-      forget(id);
-      scan.removed.push(id);
-    }
-    for (const id of [...problemMap.keys()]) {
-      if (!present.has(id)) problemMap.delete(id);
-    }
+    forgetVanished(present, scan);
     for (const id of [...scan.added, ...scan.changed]) await syncPhoto(id, true);
+    for (const id of [...missingPhotos]) await syncPhoto(id);
   };
 
   async function scanNow(): Promise<PeopleScan> {
@@ -560,7 +602,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     files.set(personFilePath(person.id), text);
     const path = personPhotoPath(person);
     const blob = person.photo === null ? null : await readPhotoBlob(person.photo);
-    if (path !== null && blob !== null) files.set(path, blob);
+    if (path !== null && blob instanceof Blob) files.set(path, blob);
   };
 
   /** The exact text of an invalid file and, if there is one, the photo that sits next to it. */
@@ -574,7 +616,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     for (const extension of PHOTO_EXTENSIONS) {
       const name = `${problem.id}.${extension}`;
       const blob = await readPhotoBlob(name);
-      if (blob !== null) files.set(`${PEOPLE_DIR}/${name}`, blob);
+      if (blob instanceof Blob) files.set(`${PEOPLE_DIR}/${name}`, blob);
     }
   };
 
