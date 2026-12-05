@@ -34,13 +34,13 @@ What to write
 - At the end of the file, a line "Calls: passo <n>, secao <n>; guia.md read through Read: yes|no", plus what got in the way (ambiguous step, workaround, own `.mjs`).
 
 What not to do
-Do not post anything on GitHub, do not notify anyone, do not use `mark` (the script's `start` and `end` belong to the main session), do not edit `relato.md` nor anything in the repository.
+Do not post anything on GitHub, do not notify anyone, do not use `mark` (the context hook marks the batch, from the `Batch:` and `Working folder:` lines above, which stay in this form), do not edit `relato.md` nor anything in the repository.
 
 What to return (one line only)
 <batch>: N ✅, N ❌, N not executed; findings: <code severity cause short title…> or none (e.g. `findings: 3.2 low roteiro R17.48 issues.new not empty`); <full path of the file>
 ```
 
-**Assembly.** The main session appends each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, **without opening the file**: the totals and the findings come from the return line, and the codes already arrive right; the main session counts `roteiro` apart without opening the file, from the cause in each finding. `mark(apoioDir, '<script>', 'start' | 'end')` is the main session's: before the script's first batch and after the last. For the ❌ attachments (the evidence on the `evidencias` branch and the `mapping.json` in a code block), it reads only the finding, through the excerpt of the file that `relato-<batch>.md` points to.
+**Assembly.** The main session appends each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, **without opening the file**: the totals and the findings come from the return line, and the codes already arrive right; the main session counts `roteiro` apart without opening the file, from the cause in each finding. For the ❌ attachments (the evidence on the `evidencias` branch and the `mapping.json` in a code block), it reads only the finding, through the excerpt of the file that `relato-<batch>.md` points to.
 
 **The subagent that fails.** A subagent that returns without finishing the batch (error, tool, limit) is replaced **once** by a new one, with the same briefing and the request to start at the step after the last one saved in `relato-<batch>.md`. If the second one also fails, the rest of the batch stays "not executed (subagent failed: <reason>)", and the fact goes to "What got in the way".
 
