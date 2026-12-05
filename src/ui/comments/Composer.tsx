@@ -9,9 +9,12 @@ import {
   selectThread,
   setDraft,
 } from '../../store/threadUi';
+import { personColorFor, nameInitials } from '../../model';
 import { Button } from '../controls';
+import { Avatar, PersonAvatar } from '../people/Avatar';
 import { useEditor } from '../EditorContext';
 import { CitationEditor } from './CitationEditor';
+import type { Identity } from '../../store/identity';
 import { threadErrorText, useThreadAccess } from './threadAccess';
 
 export type ComposerTarget =
@@ -26,6 +29,56 @@ interface ComposerProps {
   readonly autoFocus?: boolean;
   /** Discards the draft of a new thread not yet sent. */
   readonly onCancel?: () => void;
+}
+
+/** No identity: points to Settings or, in a project with people, to "Who are you?". */
+function NoIdentityNotice({
+  hasPeople,
+  buttonRef,
+  onOpenSettings,
+}: {
+  readonly hasPeople: boolean;
+  readonly buttonRef: RefObject<HTMLButtonElement | null>;
+  readonly onOpenSettings: (() => void) | undefined;
+}) {
+  const { session } = useEditor();
+  const noticeId = useId();
+  const action = hasPeople ? () => session.who.ask() : onOpenSettings;
+  return (
+    <div class="thread-no-identity">
+      <p id={noticeId}>
+        {hasPeople ? t('thread.noIdentityPeople') : t('thread.noIdentity')}
+      </p>
+      {action && (
+        <Button buttonRef={buttonRef} aria-describedby={noticeId} onClick={action}>
+          {hasPeople ? t('thread.chooseWho') : t('thread.openSettings')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The "Reply as" line of a project with people: the signer's Avatar next to the visible name. */
+function SigningAs({ me, label }: { readonly me: Identity; readonly label: string }) {
+  const { session } = useEditor();
+  const profile = session.people.list.value.find(
+    (p) => p.email.trim().toLowerCase() === me.email.trim().toLowerCase(),
+  );
+  return (
+    <p class="thread-composer-as muted">
+      {profile ? (
+        <PersonAvatar person={profile} size="sm" />
+      ) : (
+        <Avatar
+          name={me.name}
+          initials={nameInitials(me.name)}
+          color={personColorFor(me.email)}
+          size="sm"
+        />
+      )}
+      <span>{label}</span>
+    </p>
+  );
 }
 
 /** The anchor of the thread the composer belongs to (new draft or reply). */
@@ -57,8 +110,8 @@ function useRequestFocus(
 /**
  * Composer of the threads: the citation editor (several lines, chips and `@`) with the draft kept
  * per thread (`ui.threadDrafts`, always a markdown string), Enter breaks the line and
- * Ctrl/Cmd+Enter sends. With no identity it shows the notice with the shortcut to Settings;
- * read-only and review show nothing.
+ * Ctrl/Cmd+Enter sends. With no identity it shows the notice with the shortcut to Settings (or,
+ * in a project with people, to "Who are you?"); read-only and review show nothing.
  */
 export function Composer({ target, onOpenSettings, autoFocus, onCancel }: ComposerProps) {
   const { ui, session, review } = useEditor();
@@ -70,29 +123,26 @@ export function Composer({ target, onOpenSettings, autoFocus, onCancel }: Compos
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const noticeId = useId();
   useRequestFocus(autoFocus, key, field, buttonRef);
   // The anchor of the `@` ("here"): the draft's or that of the thread being replied to.
   const replyAnchor = useReplyAnchor(target);
+  // A project with people asks who is signing ("Who are you?"); one without keeps pointing to Settings.
+  const hasPeople = session.people.list.value.length > 0;
 
   if (!writable) return null;
   if (me === null) {
     return (
-      <div class="thread-no-identity">
-        <p id={noticeId}>{t('thread.noIdentity')}</p>
-        {onOpenSettings && (
-          <Button
-            buttonRef={buttonRef}
-            aria-describedby={noticeId}
-            onClick={onOpenSettings}
-          >
-            {t('thread.openSettings')}
-          </Button>
-        )}
-      </div>
+      <NoIdentityNotice
+        hasPeople={hasPeople}
+        buttonRef={buttonRef}
+        onOpenSettings={onOpenSettings}
+      />
     );
   }
 
+  const asLabel = t(target.kind === 'new' ? 'thread.composeAs' : 'thread.replyAs', {
+    name: me.name,
+  });
   const send = async () => {
     const project = review.derived.shownProject.peek();
     // The current draft (the shortcut can arrive before the last key's render).
@@ -113,10 +163,9 @@ export function Composer({ target, onOpenSettings, autoFocus, onCancel }: Compos
 
   return (
     <div class="thread-composer">
+      {hasPeople && <SigningAs me={me} label={asLabel} />}
       <CitationEditor
-        label={t(target.kind === 'new' ? 'thread.composeAs' : 'thread.replyAs', {
-          name: me.name,
-        })}
+        label={asLabel}
         editorRef={field}
         composerField
         value={text}

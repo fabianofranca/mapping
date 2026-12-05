@@ -14,7 +14,7 @@ import {
 } from '../model';
 import type { AspectChange } from '../store/session';
 import type { RefObject } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { useEditor } from '../ui/EditorContext';
 import type { ManagePagesFocus } from '../ui/ManagePagesDialog';
 import type { ManageFocus } from '../ui/ManagePerspectivesDialog';
@@ -28,6 +28,8 @@ export type EditorDialog =
   /** New container (Library stage, B3). */
   | { readonly kind: 'container' }
   | { readonly kind: 'settings' }
+  /** "Who are you?" (stage #4146): the project has people and nobody is signed, or someone asked to switch. */
+  | { readonly kind: 'whoAreYou' }
   | { readonly kind: 'deleteImage'; readonly image: ProjectContainer }
   | { readonly kind: 'deleteMarking'; readonly marking: Marking }
   | { readonly kind: 'deleteArrow'; readonly arrow: Arrow }
@@ -101,6 +103,31 @@ export interface EditorDialogs {
   requestDeleteArrow(arrow: Arrow): void;
   /** Several items: a single confirmation; if any locked one prevents it, does nothing. */
   requestDeleteItems(items: readonly ItemRef[]): void;
+}
+
+/**
+ * Opens "Who are you?" (stage #4146, decision 13): once a writable project with at least one
+ * readable profile has nobody signed (no remembered email that still matches a profile), and when
+ * someone asks for it (the composer's button, the person menu). Never in a History view
+ * (`session.remember` false) nor in a read-only project; it does not take the place of a dialog
+ * that is already open.
+ */
+export function useWhoAreYouOpener(
+  dialogs: Pick<EditorDialogs, 'current' | 'show'>,
+): void {
+  const { session, store } = useEditor();
+  const { current, show } = dialogs;
+  const asked = session.who.asked.value;
+  const lastAsked = useRef(asked);
+  const due = session.who.needsChoice.value && session.remember && !store.readOnly.value;
+  const free = current === null;
+  useEffect(() => {
+    const requested = asked !== lastAsked.current;
+    lastAsked.current = asked;
+    if (requested || (due && free)) show({ kind: 'whoAreYou' });
+    // `show` is stable per render of the host; the triggers are the three values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [due, free, asked]);
 }
 
 export function useEditorDialogs(): EditorDialogs {

@@ -30,7 +30,12 @@ import { ExportDialog } from './ExportDialog';
 import { FormatExportDialog } from './FormatExportDialog';
 import { FormatImportDialog } from './FormatImportDialog';
 import { runFormat } from './formatRunner';
-import type { EditorDialog, EditorDialogs as Dialogs } from './useEditorDialogs';
+import {
+  useWhoAreYouOpener,
+  type EditorDialog,
+  type EditorDialogs as Dialogs,
+} from './useEditorDialogs';
+import { WhoAreYouDialog } from '../ui/people/WhoAreYouDialog';
 import { Button } from '../ui/controls';
 import { ExitReviewDialog } from '../ui/review/ExitReviewDialog';
 
@@ -110,6 +115,8 @@ function renderDialog(
           onShowShortcuts={() => dialogs.show({ kind: 'help', section: HELP_SHORTCUTS })}
         />
       );
+    case 'whoAreYou':
+      return <WhoAreYouDialog onClose={close} />;
     case 'help':
       return <HelpDialog onClose={close} section={dialog.section} />;
     case 'deleteImage': {
@@ -430,6 +437,7 @@ export function EditorDialogs(props: EditorDialogsProps) {
   const { current, show } = props.dialogs;
   // A "Move to page" that cut arrows or anchors (right-click menu, Details): the dialog lists them.
   const refusal = ctx.moveRefusal.value;
+  useWhoAreYouOpener(props.dialogs);
   useEffect(() => {
     if (refusal === null) return;
     ctx.moveRefusal.value = null;

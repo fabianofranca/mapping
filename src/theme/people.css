@@ -1,0 +1,284 @@
+/* Person avatar (stage #4146): circle with a photo, the initials on the person's color, or the agent badge. */
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  border-radius: var(--radius-full);
+  color: var(--color-avatar-text);
+  font: var(--t-micro);
+  user-select: none;
+}
+
+.avatar-sm {
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+}
+
+.avatar-md {
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+}
+
+.avatar-lg {
+  width: var(--size-avatar-lg);
+  height: var(--size-avatar-lg);
+  font: var(--t-display);
+}
+
+.avatar-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-blue {
+  background: var(--color-avatar-blue);
+}
+
+.avatar-teal {
+  background: var(--color-avatar-teal);
+}
+
+.avatar-green {
+  background: var(--color-avatar-green);
+}
+
+.avatar-amber {
+  background: var(--color-avatar-amber);
+}
+
+.avatar-orange {
+  background: var(--color-avatar-orange);
+}
+
+.avatar-red {
+  background: var(--color-avatar-red);
+}
+
+.avatar-pink {
+  background: var(--color-avatar-pink);
+}
+
+.avatar-purple {
+  background: var(--color-avatar-purple);
+}
+
+/* The agent keeps the look of the existing agent avatar (`.thread-avatar`). */
+.avatar-agent {
+  background: var(--color-selection-muted);
+  color: var(--color-text);
+}
+
+/* Profile form (stage #4146, PE4): photo with crop, fields and color swatches. */
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.profile-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.profile-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.profile-colors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-px) var(--space-2);
+}
+
+.profile-color {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.profile-swatch {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  border-radius: var(--radius-full);
+}
+
+.profile-swatch-blue {
+  background: var(--color-avatar-blue);
+}
+
+.profile-swatch-teal {
+  background: var(--color-avatar-teal);
+}
+
+.profile-swatch-green {
+  background: var(--color-avatar-green);
+}
+
+.profile-swatch-amber {
+  background: var(--color-avatar-amber);
+}
+
+.profile-swatch-orange {
+  background: var(--color-avatar-orange);
+}
+
+.profile-swatch-red {
+  background: var(--color-avatar-red);
+}
+
+.profile-swatch-pink {
+  background: var(--color-avatar-pink);
+}
+
+.profile-swatch-purple {
+  background: var(--color-avatar-purple);
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Photo crop: the frame over the picture, the rest dimmed by the shadow the stage clips. */
+.crop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crop-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-photo-crop);
+  height: var(--size-photo-crop);
+  overflow: hidden;
+  background: var(--color-selection-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.crop-image {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.crop-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+
+.crop-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--color-accent-text);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 100vmax var(--color-backdrop);
+  outline: 1px solid var(--color-accent);
+  cursor: move;
+  touch-action: none;
+}
+
+.crop-frame:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.crop-hint {
+  margin: 0;
+  max-width: var(--size-photo-crop);
+  font: var(--t-text-small);
+  text-align: center;
+}
+
+.crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.crop-slider {
+  width: calc(var(--size-photo-crop) - var(--space-8) * 2);
+  accent-color: var(--color-accent);
+}
+
+/* "Who are you?": the profile and author choices (PE4). */
+.who-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.who-heading {
+  margin: var(--space-3) 0 var(--space-1);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.who-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: auto;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+}
+
+.who-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.who-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-row-detail,
+.who-row-email {
+  overflow: hidden;
+  font: var(--t-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-composer-as {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font: var(--t-text-small);
+}

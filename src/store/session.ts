@@ -77,7 +77,7 @@ import {
 } from './project';
 import { createProposalActions, type ProposalActions } from './proposalActions';
 import { createProposalStore, type ProposalStore } from './proposals';
-import { identity } from './identity';
+import { createProjectIdentity, identity, type ProjectIdentity } from './identity';
 import { createThreadActions, type ThreadActions } from './threadActions';
 import { createPeopleStore, type PeopleStore } from './people';
 import { createThreadStore, type ThreadStore } from './threads';
@@ -295,6 +295,11 @@ export interface ProjectSession {
    * writes nothing without the storage's people methods, and refuses writes when read-only.
    */
   readonly people: PeopleStore;
+  /**
+   * Who signs in this project (stage #4146, decisions 12 and 13): the chosen person, else the
+   * Settings identity in a project without people, else nobody. The conversations read it.
+   */
+  readonly who: ProjectIdentity;
   /** Open, append, resolve, reopen and delete: the only actions that change a conversation. */
   readonly threadActions: ThreadActions;
   /**
@@ -575,6 +580,13 @@ export function openSession(options: SessionOptions): ProjectSession {
     now,
     ...(options.newId === undefined ? {} : { newId: options.newId }),
     onChanged: () => options.onChanged?.(),
+  });
+
+  const who = createProjectIdentity({
+    projectId: options.project.project.id,
+    remember,
+    people: people.list,
+    device: identity,
   });
 
   // Image files that the session knows are written and referenced.
@@ -1249,7 +1261,7 @@ export function openSession(options: SessionOptions): ProjectSession {
   const threadActions = createThreadActions({
     store,
     threads,
-    identity,
+    identity: who.effective,
     now,
     newId: options.newId ?? (() => crypto.randomUUID()),
     ...(storage.copyId === undefined ? {} : { copyId: storage.copyId }),
@@ -1594,6 +1606,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     proposalActions,
     threads,
     people,
+    who,
     threadActions,
     perspective,
     page,

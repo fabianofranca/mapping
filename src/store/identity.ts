@@ -1,5 +1,6 @@
-import { signal, type ReadonlySignal } from '@preact/signals';
-import { isValidEmail } from '../model/people';
+import { computed, signal, type ReadonlySignal } from '@preact/signals';
+import { isValidEmail, peopleDirectory, personFor, type Person } from '../model';
+import { normalizeEmail } from '../model/threadUsers';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // The person's identity on this device (Comments stage, decision 10): name and email, through
@@ -61,4 +62,156 @@ export function setIdentity(name: string, email: string): SetIdentityResult {
 export function clearIdentity(): void {
   current.value = null;
   writeSetting(IDENTITY_KEY, '');
+}
+
+// ---------------------------------------------------------------------------
+// Who is signing in the open project (stage #4146, decisions 12 and 13)
+//
+// `identity` above stays the Settings one (this device, every project). A project that has people
+// asks "Who are you?" instead: the device remembers, per `project.id`, the email chosen (`mapping.people.me`,
+// through `safeStorage`; at most 200 projects, the least recently written goes first), and the
+// **effective identity** of the open project is:
+//   1. the chosen person's current name and email (or, for an author without a profile, the name
+//      and email chosen, with nothing written);
+//   2. else, if the project has no readable profile, the Settings identity (as before the people);
+//   3. else `null` (the conversations are read-only, `no-identity`).
+
+const ME_KEY = 'mapping.people.me';
+/** How many projects the device remembers a choice for. */
+const ME_MAX_PROJECTS = 200;
+
+interface RememberedChoice {
+  readonly projectId: string;
+  readonly email: string;
+}
+
+function readRemembered(): RememberedChoice[] {
+  const raw = readSetting(ME_KEY);
+  if (raw === null || raw === '') return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  const out: RememberedChoice[] = [];
+  for (const item of data as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const projectId: unknown = Reflect.get(item, 'projectId');
+    const email: unknown = Reflect.get(item, 'email');
+    if (typeof projectId === 'string' && typeof email === 'string') {
+      out.push({ projectId, email });
+    }
+  }
+  return out;
+}
+
+/** The email this device chose for the project, or `null`. */
+export function rememberedEmail(projectId: string): string | null {
+  return readRemembered().find((r) => r.projectId === projectId)?.email ?? null;
+}
+
+/** Stores the choice for the project (the most recent last; the oldest beyond 200 go). */
+export function rememberMe(projectId: string, email: string): void {
+  const others = readRemembered().filter((r) => r.projectId !== projectId);
+  const next = [...others, { projectId, email }].slice(-ME_MAX_PROJECTS);
+  writeSetting(ME_KEY, JSON.stringify(next));
+}
+
+/** Forgets the choice for the project. */
+export function forgetMe(projectId: string): void {
+  const all = readRemembered();
+  const next = all.filter((r) => r.projectId !== projectId);
+  if (next.length !== all.length) writeSetting(ME_KEY, JSON.stringify(next));
+}
+
+/** What was chosen in this session: nothing yet, "Just read for now", or an email (+ a name for an author without a profile). */
+type Chosen =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'declined' }
+  | { readonly kind: 'email'; readonly email: string; readonly name: string | null };
+
+export interface ProjectIdentityOptions {
+  readonly projectId: string;
+  /** `false` in a History view: it neither reads nor writes the device's memory. */
+  readonly remember: boolean;
+  /** The readable profiles of the project. */
+  readonly people: ReadonlySignal<readonly Person[]>;
+  /** The Settings identity of the device. */
+  readonly device: ReadonlySignal<Identity | null>;
+}
+
+export interface ProjectIdentity {
+  /** Who signs now (the three cases above); `null` = the conversations are read-only. */
+  readonly effective: ReadonlySignal<Identity | null>;
+  /** The project has people and nobody is chosen: "Who are you?" is due (the opener adds where it may open). */
+  readonly needsChoice: ReadonlySignal<boolean>;
+  /** Signs as the profile; with `remember`, the device keeps the email for the project, otherwise it forgets it. */
+  choosePerson(person: Person, remember: boolean): void;
+  /** Signs as an author who has no profile (nothing is written to the project). */
+  chooseAuthor(author: Identity, remember: boolean): void;
+  /** "Just read for now": no identity in this session; the dialog does not open again. */
+  readOnlyForNow(): void;
+  /** Counts the requests to open "Who are you?" on purpose (the composer's button, the menu): the editor opens it on each change. */
+  readonly asked: ReadonlySignal<number>;
+  ask(): void;
+}
+
+/** The project's identity: see the block comment above. One per open project (`session.who`). */
+export function createProjectIdentity(options: ProjectIdentityOptions): ProjectIdentity {
+  const { projectId, remember, people, device } = options;
+  const stored = remember ? rememberedEmail(projectId) : null;
+  const chosen = signal<Chosen>(
+    stored === null ? { kind: 'none' } : { kind: 'email', email: stored, name: null },
+  );
+  const directory = computed(() => peopleDirectory(people.value, []));
+  const profile = computed(() => {
+    const c = chosen.value;
+    return c.kind === 'email' ? personFor(directory.value, c.email) : null;
+  });
+  const hasPeople = computed(() => people.value.length > 0);
+
+  const effective = computed<Identity | null>(() => {
+    if (!hasPeople.value) return device.value;
+    const c = chosen.value;
+    const who = profile.value;
+    if (who !== null) return { name: who.name, email: who.email };
+    if (c.kind === 'email' && c.name !== null) return { name: c.name, email: c.email };
+    return null;
+  });
+  const needsChoice = computed(() => {
+    if (!hasPeople.value) return false;
+    const c = chosen.value;
+    if (c.kind === 'declined') return false;
+    return effective.value === null;
+  });
+
+  const asked = signal(0);
+
+  const keep = (email: string, keepIt: boolean) => {
+    if (!remember) return;
+    if (keepIt) rememberMe(projectId, email);
+    else forgetMe(projectId);
+  };
+  return {
+    effective,
+    needsChoice,
+    choosePerson(person, keepIt) {
+      chosen.value = { kind: 'email', email: person.email, name: null };
+      keep(person.email, keepIt);
+    },
+    chooseAuthor(author, keepIt) {
+      const email = author.email.trim();
+      chosen.value = { kind: 'email', email, name: author.name.trim() };
+      keep(normalizeEmail(email), keepIt);
+    },
+    readOnlyForNow() {
+      chosen.value = { kind: 'declined' };
+    },
+    asked,
+    ask() {
+      asked.value += 1;
+    },
+  };
 }

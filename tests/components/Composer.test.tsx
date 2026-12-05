@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import { citationUrl, type ThreadAnchor } from '../../src/model';
@@ -159,5 +159,60 @@ describe('Composer › focus', () => {
     (document.activeElement as HTMLElement).blur();
     rerender(view({ kind: 'point', containerId: null, x: 5, y: 5 }));
     expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  });
+});
+
+describe('Composer › people (stage #4146)', () => {
+  const anchor: ThreadAnchor = { kind: 'marking', id: 'M1' };
+
+  it('with people and nobody chosen: the notice and "Who are you?" in place of "Fill in Settings"', async () => {
+    const harness = createHarness(sampleProject());
+    await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+    });
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <Composer target={{ kind: 'new', anchor }} onOpenSettings={() => undefined} />
+      </EditorContext.Provider>,
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('Choose who you are to comment.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('thread.openSettings') })).toBeNull();
+    const asked = harness.context.session.who.asked;
+    expect(asked.value).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Who are you?' }));
+    expect(asked.value).toBe(1);
+  });
+
+  it('with people the Settings identity does not sign: a chosen profile does', async () => {
+    const harness = createHarness(sampleProject());
+    const created = await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    harness.context.session.who.choosePerson(created.person, false);
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <Composer target={{ kind: 'new', anchor }} />
+      </EditorContext.Provider>,
+    );
+    expect(screen.getByRole('textbox')).toBeTruthy();
+    expect(screen.getAllByText(/Ana Souza/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Marina Alves/)).toBeNull();
+  });
+
+  it('a project without people keeps the Settings notice and button', () => {
+    clearIdentity();
+    const harness = createHarness(sampleProject());
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <Composer target={{ kind: 'new', anchor }} onOpenSettings={() => undefined} />
+      </EditorContext.Provider>,
+    );
+    expect(screen.getByText(t('thread.noIdentity'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('thread.openSettings') })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Who are you?' })).toBeNull();
   });
 });
