@@ -1,6 +1,6 @@
 import type { AccessibilityRole } from '../specAccessibility';
 
-export type VocabularyKind = 'role' | 'emphasis' | 'field' | 'token';
+export type VocabularyKind = 'role' | 'component' | 'emphasis' | 'field' | 'token';
 
 /** A group of terms. A term is one or more words separated by a space, already folded and singular. */
 export type VocabularyGroup = {
@@ -20,11 +20,22 @@ const role = (id: RoleGroupId, ...terms: string[]): VocabularyGroup =>
   /* @__PURE__ */ g('role', id, ...terms);
 
 /**
- * The neutral vocabulary (stage #3585, decision 18). Names no library, design system, design tool
- * or platform. Later stages add terms to these groups and groups of new kinds, not a new shape.
+ * The neutral vocabulary (stage #3585, decision 18; stage #3588, decision 6). Names no library,
+ * design system, design tool or platform. The kind `component` holds the jobs a component does in a
+ * screen that have no accessibility role. Later stages add terms to these groups and groups of new
+ * kinds, not a new shape.
  */
 export const VOCABULARY: readonly VocabularyGroup[] = [
-  /* @__PURE__ */ role('button', 'button', 'btn', 'action', 'cta', 'call to action'),
+  /* @__PURE__ */ role(
+    'button',
+    'button',
+    'btn',
+    'action',
+    'cta',
+    'call to action',
+    'fab',
+    'floating action',
+  ),
   /* @__PURE__ */ role('link', 'link', 'hyperlink'),
   /* @__PURE__ */ role('checkbox', 'checkbox', 'check box'),
   /* @__PURE__ */ role('radio', 'radio', 'radio button'),
@@ -38,6 +49,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'text area',
     'input',
     'field',
+    'text entry',
   ),
   /* @__PURE__ */ role(
     'searchbox',
@@ -47,7 +59,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'search box',
     'search input',
   ),
-  /* @__PURE__ */ role('tab', 'tab'),
+  /* @__PURE__ */ role('tab', 'tab', 'segmented control', 'segmented button'),
   /* @__PURE__ */ role('menuitem', 'menu item'),
   /* @__PURE__ */ role('option', 'option', 'dropdown item', 'select item'),
   /* @__PURE__ */ role(
@@ -61,7 +73,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'thumbnail',
   ),
   /* @__PURE__ */ role('heading', 'heading', 'headline', 'title'),
-  /* @__PURE__ */ role('dialog', 'dialog', 'modal', 'popup'),
+  /* @__PURE__ */ role('dialog', 'dialog', 'modal', 'popup', 'sheet', 'bottom sheet'),
   /* @__PURE__ */ role(
     'navigation',
     'navigation',
@@ -72,6 +84,9 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'navigation rail',
     'drawer',
     'sidebar',
+    'bottom navigation',
+    'bottom bar',
+    'side navigation',
   ),
   /* @__PURE__ */ role(
     'progressbar',
@@ -80,7 +95,57 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'progress indicator',
     'spinner',
     'loader',
+    'loading',
+    'loading indicator',
+    'activity indicator',
   ),
+  // The kind `component` (stage #3588, decision 6): jobs, in plain words; none is a design system's name.
+  /* @__PURE__ */ g('component', 'screen', 'screen', 'page', 'scaffold'),
+  /* @__PURE__ */ g(
+    'component',
+    'app-bar',
+    'app bar',
+    'top bar',
+    'toolbar',
+    'title bar',
+    'action bar',
+    'header',
+  ),
+  /* @__PURE__ */ g('component', 'list', 'list', 'feed', 'collection'),
+  /* @__PURE__ */ g('component', 'list-item', 'list item', 'list row', 'cell', 'entry'),
+  /* @__PURE__ */ g('component', 'card', 'card', 'tile', 'panel'),
+  /* @__PURE__ */ g('component', 'section', 'section', 'group', 'fieldset'),
+  /* @__PURE__ */ g('component', 'column', 'column', 'stack', 'vertical stack', 'vstack'),
+  /* @__PURE__ */ g('component', 'row', 'row', 'horizontal stack', 'hstack'),
+  /* @__PURE__ */ g('component', 'grid', 'grid'),
+  /* @__PURE__ */ g('component', 'divider', 'divider', 'separator', 'rule', 'hr'),
+  /* @__PURE__ */ g('component', 'text', 'text', 'copy', 'paragraph', 'typography'),
+  /* @__PURE__ */ g('component', 'icon', 'icon', 'glyph', 'symbol'),
+  /* @__PURE__ */ g('component', 'chip', 'chip', 'tag', 'pill'),
+  /* @__PURE__ */ g('component', 'badge', 'badge'),
+  /* @__PURE__ */ g('component', 'banner', 'banner', 'alert', 'notice', 'callout'),
+  /* @__PURE__ */ g('component', 'snackbar', 'snackbar', 'toast'),
+  /* @__PURE__ */ g('component', 'menu', 'menu', 'dropdown', 'select', 'picker'),
+  /* @__PURE__ */ g('component', 'tooltip', 'tooltip'),
+  /* @__PURE__ */ g(
+    'component',
+    'empty-state',
+    'empty state',
+    'zero state',
+    'blank slate',
+  ),
+  /* @__PURE__ */ g('component', 'skeleton', 'skeleton', 'shimmer'),
+  /* @__PURE__ */ g(
+    'component',
+    'accordion',
+    'accordion',
+    'disclosure',
+    'expander',
+    'collapsible',
+  ),
+  /* @__PURE__ */ g('component', 'carousel', 'carousel', 'pager', 'slideshow'),
+  /* @__PURE__ */ g('component', 'table', 'table', 'data table'),
+  /* @__PURE__ */ g('component', 'form', 'form'),
   /* @__PURE__ */ g(
     'emphasis',
     'high',

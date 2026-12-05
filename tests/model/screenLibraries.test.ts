@@ -69,11 +69,11 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
     expect(report.warnings.map((e) => `${e.path}: ${e.message}`)).toEqual([]);
   });
 
-  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2);
+  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2; `usage` on every type: `formatVersion` 30, `version` 3);
   // `blocks` stays at 28 and 1, because a library of an older version must keep working.
   const PINNED =
     lib.id === 'ui'
-      ? { formatVersion: 29, version: 2 }
+      ? { formatVersion: 30, version: 3 }
       : { formatVersion: 28, version: 1 };
 
   it(`is at formatVersion ${PINNED.formatVersion} and version ${PINNED.version}, with the id of its folder`, () => {
@@ -598,6 +598,23 @@ describe('ui declares the design section and the document topics (stage #3585, d
       conventions: ['spacing', 'layout', 'components'],
       content: ['content'],
     });
+  });
+});
+
+describe('usage: ui declares it on every type, blocks never does', () => {
+  const usageOf = (lib: typeof UI) =>
+    typesOf(readSpecJson(lib)).map(
+      (t) => (t as unknown as { usage?: { when?: string } }).usage,
+    );
+
+  it('every type of ui declares usage with a when', () => {
+    const usages = usageOf(UI);
+    expect(usages).toHaveLength(27);
+    for (const usage of usages) expect(typeof usage?.when).toBe('string');
+  });
+
+  it('no type of blocks declares usage', () => {
+    for (const usage of usageOf(BLOCKS)) expect(usage).toBeUndefined();
   });
 });
 

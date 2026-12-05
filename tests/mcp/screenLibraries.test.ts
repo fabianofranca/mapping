@@ -97,6 +97,27 @@ describe.each(SCREEN_LIBRARIES)(
       expect(root_.component).toBeDefined();
     });
 
+    it('validate_library counts the types that declare usage; get_component shows it as written (stage #3588)', async () => {
+      const validated = ok(
+        await mcp.call<{ spec: Record<string, unknown> }>('validate_library', { path }),
+      );
+      expect(validated.spec.usage).toBe(lib.id === 'ui' ? 27 : 0);
+      const button = ok(
+        await mcp.call<Record<string, unknown>>('get_component', {
+          path,
+          type: lib.id === 'ui' ? 'button' : 'action',
+        }),
+      );
+      if (lib.id === 'ui') {
+        expect(button.usage).toMatchObject({
+          emphasis: { field: 'variant', high: ['primary'], low: ['ghost'] },
+          related: ['floating-action', 'icon-button', 'link'],
+        });
+      } else {
+        expect('usage' in button).toBe(false);
+      }
+    });
+
     it('get_library_document reads the two documents of the rich library, and only they', async () => {
       const read = (document: string) =>
         mcp.call<{ doc?: string; error?: { code: string } }>('get_library_document', {

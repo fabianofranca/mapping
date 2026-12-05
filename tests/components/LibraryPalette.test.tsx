@@ -237,6 +237,7 @@ describe('dragging from the palette', () => {
     Object.defineProperty(event, 'dataTransfer', {
       value: {
         setData: (k: string, v: string) => data.set(k, v),
+        setDragImage: vi.fn(),
         effectAllowed: 'none',
       },
     });
@@ -248,6 +249,49 @@ describe('dragging from the palette', () => {
     expect(draggedComponent()).toEqual({ specId: 'material3', typeId: 'm3-button' });
     item.dispatchEvent(new Event('dragend', { bubbles: true }));
     expect(draggedComponent()).toBeNull();
+  });
+
+  it('the drag image is a chip with the type name, outside the Palette, and never stays behind', async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = await libraryHarness();
+      Object.assign(harness.canvas, { setDropTarget: vi.fn() });
+      renderLibrary(harness);
+      const start = (name: string) => {
+        const setDragImage = vi.fn();
+        const event = new Event('dragstart', { bubbles: true }) as DragEvent;
+        Object.defineProperty(event, 'dataTransfer', {
+          value: { setData: vi.fn(), setDragImage, effectAllowed: 'none' },
+        });
+        li(name).dispatchEvent(event);
+        return setDragImage;
+      };
+      const ghosts = () => document.querySelectorAll('.palette-drag-ghost');
+
+      const button = start('Button');
+      expect(button).toHaveBeenCalledTimes(1);
+      const el = button.mock.calls[0]?.[0] as HTMLElement;
+      expect(el.isConnected).toBe(true);
+      expect(el.classList.contains('palette-drag-ghost')).toBe(true);
+      expect(el.textContent).toBe('Button');
+      expect(el.getAttribute('aria-hidden')).toBe('true');
+      expect(el.hasAttribute('style')).toBe(false);
+      expect(el.querySelector('.icon')).toBeNull();
+
+      start('Column');
+      expect(ghosts()).toHaveLength(1);
+      expect(ghosts()[0]?.querySelector('.icon')).not.toBeNull();
+
+      vi.runAllTimers();
+      expect(ghosts()).toHaveLength(0);
+
+      start('Button');
+      expect(ghosts()).toHaveLength(1);
+      li('Button').dispatchEvent(new Event('dragend', { bubbles: true }));
+      expect(ghosts()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('read-only: the item does not drag', async () => {

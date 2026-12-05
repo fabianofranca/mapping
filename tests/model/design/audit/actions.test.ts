@@ -174,7 +174,7 @@ describe.each(SCREEN_LIBRARIES)(
     });
 
     it('is skipped with unknown-input when the primary actions cannot be known', () => {
-      // A copy in memory with the declared actions and the emphasis field removed: nothing is declared and nothing
+      // A copy in memory with the declared actions and the emphasis field and `usage` removed: nothing is declared and nothing
       // can be inferred, so the source is `unknown`.
       const built = actions(lib, { p1: a.primary, p2: a.primary });
       const project = withSpec(built.project, (spec) => ({
@@ -184,6 +184,7 @@ describe.each(SCREEN_LIBRARIES)(
           ...layer,
           annotationTypes: layer.annotationTypes.map((t) => ({
             ...t,
+            usage: undefined,
             fields: t.fields.filter((f) => f.key !== a.field),
           })),
         })),
