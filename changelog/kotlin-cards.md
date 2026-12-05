@@ -1,4 +1,4 @@
-# Kotlin cards — [Não lançado] (épico `epic/kotlin-cards`, PR #0, MCP 0.105.1 (patch, provisional), schema unchanged)
+# Kotlin cards — [Não lançado] (épico `epic/kotlin-cards`, PR #4354, MCP 0.105.1 (patch, provisional), schema unchanged)
 
 ## Adicionado
 
