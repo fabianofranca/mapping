@@ -16,6 +16,8 @@ const PIXEL_READ =
 
 /** Audited files and the reason each read is safe. */
 const AUDITED: Readonly<Record<string, string>> = {
+  'src/canvas/components/drawnExport.ts':
+    '"Export image…": `stage.toBlob` over a `ComponentLayerRenderer` with `pixelSafe: true` (an `opaque` image becomes the placeholder and is reported as `leftOut`); the file background is the project\'s own `Blob`; proved in tests/canvas/components/drawnExport.test.ts',
   'src/canvas/components/exampleImages.ts':
     'Catalog gallery: `renderScene` with `pixelSafe: true` (an `opaque` image becomes a placeholder) and crossOrigin on the others; proved in tests/canvas/exampleImages.test.ts',
   'src/canvas/components/renderScene.ts':

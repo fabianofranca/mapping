@@ -407,3 +407,42 @@ describe('ComponentLayerRenderer: canvas space', () => {
     });
   });
 });
+
+// `pixelSafe` (the export's pixel read): an `opaque` remote image (loaded without CORS) taints the canvas,
+// so the export asks for the placeholder; the canvas keeps drawing it (the default is `false`).
+describe('ComponentLayerRenderer: pixelSafe', () => {
+  const URL = 'https://cdn.example.com/a.png';
+  const bitmap = { width: 8, height: 4 } as unknown as CanvasImageSource;
+  const opaque = { state: 'opaque' as const, image: bitmap, width: 8, height: 4 };
+  const withImage: LayerDrawing = {
+    markingId: 'm',
+    containerId: 'img-1',
+    root: {
+      ...baseNode({ id: 'm', name: 'm', width: 40, height: 40 }),
+      type: 'frame',
+      clip: false,
+      cornerRadius: 0,
+      fills: [{ type: 'image', url: URL, fit: 'fill' } as never],
+      children: [],
+    },
+  };
+
+  function imagesDrawn(options: { pixelSafe?: boolean } = {}): number {
+    const parent = new Konva.Group();
+    const layer = new ComponentLayerRenderer(parent, {
+      remoteImage: () => opaque,
+      ...options,
+    });
+    layer.render(toMap(withImage), all, PLACEMENTS);
+    return parent.find('Image').length;
+  }
+
+  it('is off by default: an `opaque` image is drawn on the canvas', () => {
+    expect(imagesDrawn()).toBe(1);
+    expect(imagesDrawn({ pixelSafe: false })).toBe(1);
+  });
+
+  it('`pixelSafe: true` reaches `renderScene`: the `opaque` image becomes the placeholder', () => {
+    expect(imagesDrawn({ pixelSafe: true })).toBe(0);
+  });
+});
