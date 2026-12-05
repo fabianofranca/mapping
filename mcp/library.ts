@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { checkpoint } from './cancel';
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -59,6 +60,8 @@ interface Walked {
   readonly path: string;
   readonly real: string;
   readonly size: number;
+  /** Modification time: with the size, what tells that a file changed (the package cache key). */
+  readonly mtimeMs: number;
 }
 
 interface WalkResult {
@@ -92,7 +95,8 @@ async function walkFiles(dir: string): Promise<WalkResult> {
             { limit: MAX_PACKAGE_FILES },
           );
         }
-        found.push({ path, real, size: (await stat(real)).size });
+        const info = await stat(real);
+        found.push({ path, real, size: info.size, mtimeMs: info.mtimeMs });
       }
     }
   };
@@ -119,6 +123,106 @@ export function ignoredPathsIssues(ignored: readonly string[]): LibraryIssue[] {
       severity: 'warning',
     },
   ];
+}
+
+/**
+ * A least-recently-used map of a few entries (stage #4074, decisions 18 and 19): the package cache keeps big objects
+ * (a `raw` package holds its bytes, fonts included), so it holds few.
+ */
+class Lru<T> {
+  private readonly entries = new Map<string, T>();
+
+  constructor(private readonly max: number) {}
+
+  get(key: string): T | undefined {
+    const found = this.entries.get(key);
+    if (found !== undefined) {
+      this.entries.delete(key);
+      this.entries.set(key, found);
+    }
+    return found;
+  }
+
+  set(key: string, value: T): void {
+    this.entries.delete(key);
+    this.entries.set(key, value);
+    if (this.entries.size > this.max)
+      this.entries.delete(this.entries.keys().next().value!);
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+}
+
+/** At most this many packages and this many reports are kept (the least recently used leaves first). */
+const MAX_CACHED_PACKAGES = 4;
+
+const packageCache = new Lru<ReadPackage>(MAX_CACHED_PACKAGES);
+const reportCache = new Lru<LibraryReport>(MAX_CACHED_PACKAGES);
+/** The key a cached package was stored under: the report cache builds on it (a package built by hand has none and is never cached). */
+const packageKeys = new WeakMap<ReadPackage, string>();
+
+const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
+
+/**
+ * The package key (decision 18): the real folder, the specialization file, `raw` and the path, size and `mtime` of every
+ * file the walk found, plus the folders it skipped. The walk runs on every call, so a changed file changes the key.
+ */
+function packageKey(
+  dir: string,
+  specPath: string | undefined,
+  raw: boolean,
+  walked: readonly Walked[],
+  ignored: readonly string[],
+): string {
+  const stamps = walked.map((f) => `${f.path}:${f.size}:${f.mtimeMs}`).join('\n');
+  return sha1(
+    [dir, specPath ?? '-', raw ? 'raw' : 'text', ignored.join('\0'), stamps].join('\n'),
+  );
+}
+
+/** `digest(previous)` by object: the applied copy is stable between calls, so its `JSON.stringify` runs once. */
+const specDigests = new WeakMap<Spec, string>();
+function specDigest(spec: Spec): string {
+  let found = specDigests.get(spec);
+  if (found === undefined) {
+    found = sha1(JSON.stringify(spec));
+    specDigests.set(spec, found);
+  }
+  return found;
+}
+
+/**
+ * The validator's report of a package read (decision 19): cached by the package key, the level (3 when absent) and
+ * `digest(previous)`. The report is shared between calls and no caller changes it.
+ */
+export function packageReport(
+  pkg: ReadPackage,
+  level?: 1 | 2 | 3,
+  previous?: Spec,
+): LibraryReport {
+  const run = () =>
+    validateLibrary({
+      files: pkg.files,
+      ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
+      ...(previous === undefined ? {} : { previous }),
+      ...(level === undefined ? {} : { level }),
+    });
+  const base = packageKeys.get(pkg);
+  if (base === undefined) return run();
+  const key = `${base}|${level ?? 3}|${previous === undefined ? '-' : specDigest(previous)}`;
+  const cached = reportCache.get(key);
+  if (cached !== undefined) return cached;
+  const report = run();
+  reportCache.set(key, report);
+  return report;
+}
+
+/** Empties the package and report caches (the tests start from a cold server). */
+export function clearPackageCache(): void {
+  packageCache.clear();
+  reportCache.clear();
 }
 
 /** The package read from disk, ready for `validateLibrary`. */
@@ -192,6 +296,24 @@ export async function readPackage(
       );
     }
   }
+  const key = packageKey(dir, specPath, options.raw === true, walked, ignored);
+  const cached = packageCache.get(key);
+  if (cached !== undefined) return cached;
+  const read = await readWalked(dir, specPath, walked, ignored, options);
+  // A limit error threw above: only a package read whole is kept (decision 18).
+  packageKeys.set(read, key);
+  packageCache.set(key, read);
+  return read;
+}
+
+/** The file reads of `readPackage`: the part a cache hit skips. */
+async function readWalked(
+  dir: string,
+  specPath: string | undefined,
+  walked: readonly Walked[],
+  ignored: readonly string[],
+  options: ReadPackageOptions,
+): Promise<ReadPackage> {
   const raw = new Map<string, Uint8Array>();
   let total = 0;
   const files: LibraryFile[] = [];
@@ -431,12 +553,7 @@ async function checkedLibrary(
   level: 1 | 2 | 3 | undefined,
   formatChecks: typeof PluginIssues,
 ): Promise<LibraryReport> {
-  const checked = validateLibrary({
-    files: pkg.files,
-    ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
-    ...(previous === undefined ? {} : { previous }),
-    ...(level === undefined ? {} : { level }),
-  });
+  const checked = packageReport(pkg, level, previous);
   const specPath =
     pkg.specPath ??
     (checked.spec === undefined ? undefined : specFileInPackage(pkg.files, checked.spec));

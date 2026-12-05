@@ -90,6 +90,13 @@ const TREE_VS_LIST_RATIO = 2;
 /** The size of that comparison (stage #3596, CS3): the list is blind inside a slot, so 1,000 of them cost what the tree's 1,000 nodes do. */
 const TREE_VS_LIST_NODES = 1000;
 
+/**
+ * Stage #4074 (MP4), decision 20: the second `prepareBatch` with `apply_specialization` of the same unchanged package takes at
+ * most this share of the first (medians of 3 rounds, each on a fresh copy of the folder). The first reads and validates the
+ * package; the second only walks it. See the PR for the measurement.
+ */
+const REPEAT_PACKAGE_RATIO = 0.3;
+
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
   x: (i % 190) * 21 + 5,
@@ -1125,6 +1132,69 @@ describe('MCP batch at scale', () => {
         );
         expect(median(times)).toBeLessThan(WARM_LIST_PROJECTS_MS);
         await client.close();
+      },
+    );
+  });
+  describe('the package cache', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #4074, decision 20 (MP4): the repeat batch that applies an unchanged package reads and validates nothing again.
+    budgetIt(
+      'a repeat apply_specialization of an unchanged package costs a fraction of the first',
+      OPTIONS,
+      async () => {
+        const firsts: number[] = [];
+        const seconds: number[] = [];
+        for (let round = 0; round < 3; round++) {
+          const root = mkdtempSync(join(tmpdir(), 'mapping-pkgperf-'));
+          roots.push(root);
+          mkdirSync(join(root, 'projeto'));
+          writeFileSync(
+            join(root, 'projeto', 'mapping.json'),
+            serialize(
+              projectWithLayer({
+                name: 'Empty',
+                now: NOW,
+                firstLayer: {
+                  id: 'cccccccc-0000-4000-8000-000000000001',
+                  name: 'Free',
+                  color: '#D32F2F',
+                },
+              }),
+            ),
+          );
+          cpSync(
+            resolve('libraries/material3-compose'),
+            join(root, 'material3-compose'),
+            {
+              recursive: true,
+            },
+          );
+          const workspace = new Roots([root]);
+          const location = await findProject(workspace, 'projeto');
+          const operations = [
+            { op: 'apply_specialization', file: 'material3-compose' },
+          ] as Operation[];
+          const batchMs = async (): Promise<number> => {
+            const start = performance.now();
+            const prepared = await prepareBatch(workspace, location, operations, {
+              now: () => Date.now(),
+            });
+            const ms = performance.now() - start;
+            expect(prepared.result.errors).toEqual([]);
+            return ms;
+          };
+          firsts.push(await batchMs());
+          seconds.push(await batchMs());
+        }
+        const ratio = median(seconds) / median(firsts);
+        console.info(
+          `budget · repeat apply_specialization of material3-compose: first ${median(firsts).toFixed(0)} ms · repeat ${median(seconds).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${REPEAT_PACKAGE_RATIO}×)`,
+        );
+        expect(ratio, 'ratio repeat / first').toBeLessThan(REPEAT_PACKAGE_RATIO);
       },
     );
   });

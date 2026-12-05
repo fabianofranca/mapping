@@ -8,3 +8,4 @@
 ## Alterado
 
 - The MCP parses a project once while its `mapping.json` and `specs/` copies do not change; repeated calls on a large project no longer reparse it.
+- A library package is read and validated once while its files do not change: the plan, the renders and the proposal of a batch that applies it no longer validate it again, and they give the same warnings.
