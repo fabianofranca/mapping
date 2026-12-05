@@ -12,3 +12,4 @@
 - `list_threads` answers at once when the project has no conversation; `list_projects` no longer loads the libraries' components. The thread tools load without fonts.
 - `get_component` is compact by default: the component JSON, the `code` view and the external examples' JSON come with `include`; a long option list shared by several fields comes once in `optionSets`.
 - A library package is read and validated once while its files do not change: the plan, the renders and the proposal of a batch that applies it no longer validate it again, and they give the same warnings.
+- The tool input schemas carry the operation list once per tool (`$ref`), and the legacy image operations are one line each: the input schemas of `tools/list` go from about 689 KB to 503 KB (`render_container` from 147 KB to 63 KB).
