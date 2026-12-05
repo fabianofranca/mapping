@@ -1,0 +1,118 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "tag",
+  "name": "Tag",
+  "description": "A pill with an icon and a label. It reads `color`, `icon`, `variant` and `label`, and shows the name of the annotation's style (`$style.name`, empty without a style) after the label.",
+  "size": {
+    "width": 120,
+    "height": 28
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 28
+  },
+  "preview": {
+    "label": "New",
+    "variant": "solid",
+    "color": "#2563EB",
+    "icon": "dot"
+  },
+  "template": {
+    "type": "frame",
+    "name": "tag",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center",
+      "gap": 6,
+      "padding": [0, 10]
+    },
+    "cornerRadius": 14,
+    "fill": {
+      "$switch": "variant",
+      "cases": {
+        "solid": {
+          "$field": "color",
+          "default": "#2563EB"
+        }
+      },
+      "default": "none"
+    },
+    "stroke": {
+      "color": {
+        "$field": "color",
+        "default": "#2563EB"
+      },
+      "width": 1.5
+    },
+    "children": [
+      {
+        "type": "icon",
+        "name": {
+          "$field": "icon",
+          "default": "dot"
+        },
+        "width": 14,
+        "height": 14,
+        "color": {
+          "$switch": "variant",
+          "cases": {
+            "solid": "#FFFFFF"
+          },
+          "default": {
+            "$field": "color",
+            "default": "#2563EB"
+          }
+        }
+      },
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Tag"
+        },
+        "color": {
+          "$switch": "variant",
+          "cases": {
+            "solid": "#FFFFFF"
+          },
+          "default": {
+            "$field": "color",
+            "default": "#2563EB"
+          }
+        },
+        "font": {
+          "size": 12,
+          "weight": 600
+        }
+      },
+      {
+        "type": "text",
+        "name": "style-name",
+        "text": {
+          "$field": "$style.name",
+          "default": ""
+        },
+        "visible": {
+          "$has": "$style.name"
+        },
+        "color": {
+          "$switch": "variant",
+          "cases": {
+            "solid": "#FFFFFF"
+          },
+          "default": {
+            "$field": "color",
+            "default": "#2563EB"
+          }
+        },
+        "font": {
+          "size": 10,
+          "weight": 400
+        }
+      }
+    ]
+  }
+}
