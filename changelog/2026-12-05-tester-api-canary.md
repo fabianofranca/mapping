@@ -1,4 +1,4 @@
-# Tester API canary workflow — [Não lançado] (épico `epic/tester-api-canary`, PR #0, MCP unchanged, schema v29 unchanged)
+# Tester API canary workflow — 2026-12-05 (épico `epic/tester-api-canary`, PR #4331, MCP unchanged, schema v29 unchanged)
 
 Fast track #4324.
 
