@@ -35,6 +35,7 @@ import {
   type EditorDialog,
   type EditorDialogs as Dialogs,
 } from './useEditorDialogs';
+import { PeopleDialog, ProfileDialog } from '../ui/people/PeopleDialog';
 import { WhoAreYouDialog } from '../ui/people/WhoAreYouDialog';
 import { Button } from '../ui/controls';
 import { ExitReviewDialog } from '../ui/review/ExitReviewDialog';
@@ -117,6 +118,10 @@ function renderDialog(
       );
     case 'whoAreYou':
       return <WhoAreYouDialog onClose={close} />;
+    case 'people':
+      return <PeopleDialog onClose={close} />;
+    case 'profile':
+      return <ProfileDialog personId={dialog.personId} onClose={close} />;
     case 'help':
       return <HelpDialog onClose={close} section={dialog.section} />;
     case 'deleteImage': {
