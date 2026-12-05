@@ -261,7 +261,7 @@ The server lets an agent (Claude Code) read projects in a folder and **propose**
 4. Open Claude Code at the root of that repository and approve the `mapping` server. The tools appear as `mcp__mapping__…`. If they do not appear, see "Troubleshooting" in `docs/MCP.md`.
 5. Only when a script asks for it (its **Setup** says so, e.g. R9, R31, R43 and R45 name `design/mapeamentos/`), create or open that script's test project **as a folder** inside `design/mapeamentos/`. The directed scripts that create their own projects (for example R63 and R84) need nothing here.
 
-**Timing (cloud agent):** mark this section with `mark(apoioDir, 'secao6', 'start')` at the start and `mark(apoioDir, 'secao6', 'end')` at the end (or, from the shell, `node scripts/testing/cloud.mjs mark secao6 start|end`, which reads the folder from `APOIO` exported by `cloud-up.sh`; never put an `APOIO` assignment in front of it, because the command would no longer match the allow rule of `.claude/settings.json`), like the scripts.
+**Timing (cloud agent):** `secao6` is a batch the context hook marks in `apoio/tempos.log`; do not mark it by hand.
 
 **Repository with `"type": "module"` in `package.json`** (your real repository, not the test one, which starts empty): the `mapping-mcp.js` needs a `package.json` with `{"type":"commonjs"}` in the `tools/` folder. Details in `docs/MCP.md`.
 
@@ -6322,7 +6322,7 @@ One template only, for the full round, the directed one and the advanced test. W
 - Browser's prior state: clean profile | pre-existing projects (which)
 - MCP: version (`node tools/mapping-mcp.js --version`), origin (Release or built locally from commit …) and sha256 checked (yes | no)
 - Date:
-- Time per script: the output of `node scripts/testing/cloud.mjs tempos <support>` (reads `apoio/tempos.log`, marked by `mark()`): minutes and seconds per name (scripts, `secao6`, `visual` and `ambiente`), the total and the repeated-mark warnings (e.g. "R0 9min42s, R1 24min10s, secao6 3min05s; ambiente 2min15s; total 39min12s") | time not measured (without the file; never estimated)
+- Time per script: the output of `node scripts/testing/cloud.mjs tempos <support>` (reads `apoio/tempos.log`, written by the hook per batch): minutes and seconds per name (scripts, `secao6`, `visual` and `ambiente`), the total and the repeated-mark warnings (e.g. "R0 9min42s, R1 24min10s, secao6 3min05s; ambiente 2min15s; total 39min12s") | time not measured (without the file; never estimated)
 
 ## Summary
 

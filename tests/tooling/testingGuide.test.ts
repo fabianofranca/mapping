@@ -827,11 +827,28 @@ describe('TR2 — reduced R0 in the retest, visual pass and real time', () => {
     expect(section).toMatch(/[Rr]etest[\s\S]{0,200}only the windows and dialogs/);
   });
 
-  it('the real time comes from apoio/tempos.log, through mark(), and is never estimated', () => {
-    expect(cloud).toMatch(/\bmark\(/);
+  it('the real time comes from apoio/tempos.log, written by the context hook per batch, and is never estimated', () => {
     expect(cloud).toContain('tempos.log');
+    expect(cloud).toMatch(/context hook (marks|records) each batch/i);
+    expect(cloud).toMatch(/main session does not mark by hand/i);
+    expect(cloud).not.toContain('The `mark` of each script is yours');
     expect(cloud).toContain('time not measured');
     expect(cloud).toMatch(/never estimate/i);
+  });
+
+  it('the subagent briefing gives the hook as the reason for no `mark` and names the lines it reads', () => {
+    const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
+    const briefing = consulta.slice(
+      consulta.indexOf('## Subagent per batch'),
+      consulta.indexOf('## Directed round in groups'),
+    );
+    expect(briefing).toMatch(/do not use `mark` \(the context hook marks the batch/);
+    expect(briefing).toMatch(
+      /context hook marks the batch[\s\S]{0,40}`Batch:`[\s\S]{0,40}`Working folder:`[\s\S]{0,80}stay in this form/,
+    );
+    expect(briefing).not.toMatch(
+      /is the main session's: before the script's first batch/,
+    );
   });
 
   it('the section 10 template does not ask for an estimated time and points to tempos.log', () => {
@@ -840,14 +857,16 @@ describe('TR2 — reduced R0 in the retest, visual pass and real time', () => {
     expect(templates).toContain('tempos.log');
   });
 
-  it('section 6 marks the time (secao6) and the report copies the `cloud.mjs tempos` output (stage #482, GT3)', () => {
+  it('section 6 is the batch `secao6` the hook marks and the report copies the `cloud.mjs tempos` output (stage #482, GT3)', () => {
     const start = guide.indexOf('## 6. Install the MCP server');
     const section6 = guide.slice(start, guide.indexOf('## 7. ', start));
-    expect(section6).toContain("mark(apoioDir, 'secao6', 'start')");
-    expect(section6).toContain("mark(apoioDir, 'secao6', 'end')");
+    expect(section6).toContain('`secao6`');
+    expect(section6).toMatch(/hook marks/);
+    expect(section6).not.toContain("mark(apoioDir, 'secao6'");
     expect(cloud).toMatch(/cloud\.mjs tempos/);
     const templates = guide.slice(guide.indexOf('## 10. Templates'));
     expect(templates).toMatch(/cloud\.mjs tempos/);
+    expect(templates).toMatch(/Time per script:[^\n]*written by the (context )?hook/);
   });
 
   it('the two tester messages in docs/FLOW.md have the visual pass line', () => {
