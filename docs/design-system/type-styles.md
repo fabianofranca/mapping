@@ -41,3 +41,13 @@ New pieces of the Details panel and the Palette, built only from `src/ui/control
 - **IconPickerField with packs:** the popover is now sectioned (the library's set, then one section per pack with icons, each name written `<pack>:<name>`), one search across all sections, and "None".
 
 Each needs a guide entry (anatomy, states) and a preview.
+
+### Phase TS8 (the configuration window)
+
+New pieces, built only from `src/ui/controls/` and the tokens (`src/theme/styleWindow.css`), are not in the design system artifact yet:
+
+- **Configuration window** (`SpecConfigWindow`): a `Dialog` of size `lg` with `Tabs` Styles and Icons; reached from Specializations › Configure… and from the Style row's "Configure styles…".
+- **Styles tab:** a type `Select` and "New style"; a list of the type's styles (a `Button` each with `aria-pressed`, "n markings" or "Not used", a red flag when a value is no longer valid) beside the selected style: name `TextField`, Duplicate, Delete (confirmation `Dialog` with `alert`), the preview (`StylePreview`, the component's drawing) and one row per field (`.style-field`: name, the **Linked**/**Copied** mark in `.style-mark`, a Clear `IconButton` when set, the field's editor, the invalid note). Groups "From the library" (one Add button per example style not in the project) and "Styles of types that no longer exist". States: no styles, style with invalid values, orphan style, read only.
+- **Icons tab** (`IconPacksPane`): "New pack name" with the import button (needs a name), the converter's errors per file in a `notice-error` list, and one card per pack: name `TextField`, id, "Add SVG files…", Delete pack, and the pack's icons as `<pack>:<name>` rows each with a Remove `IconButton` (disabled for the last icon).
+
+Each needs a guide entry (anatomy, states) and a preview.
