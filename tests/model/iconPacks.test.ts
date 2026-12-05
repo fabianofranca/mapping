@@ -123,7 +123,7 @@ describe('createIconPack', () => {
     expect(p.iconPacks!.map((k) => k.id)).toEqual(['brand', 'extra']);
   });
 
-  it.each(['Brand', '-brand', 'brand_1', 'brand 1', '', 'marcação'])(
+  it.each(['Brand', '-brand', 'brand_1', 'brand 1', '', 'marca\u00e7\u00e3o'])(
     'rejects the id %j with invalid-icon-pack',
     (id) => {
       expectCode(
@@ -151,10 +151,10 @@ describe('createIconPack', () => {
   it('rejects a name another pack has, ignoring case and accents', () => {
     const p = createIconPack(emptyProject(), {
       id: 'one',
-      name: 'Coração',
+      name: 'Cora\u00e7\u00e3o',
       icons: set(['a']),
     });
-    for (const name of ['coração', 'CORACAO', '  Coracao ']) {
+    for (const name of ['cora\u00e7\u00e3o', 'CORACAO', '  Coracao ']) {
       expectCode(
         () => createIconPack(p, { id: 'two', name, icons: set(['b']) }),
         'icon-pack-name-taken',
@@ -245,7 +245,7 @@ describe('renameIconPack', () => {
   it('fails with unknown-icon-pack, icon-pack-name-empty and icon-pack-name-taken', () => {
     const p = createIconPack(withBrand(), {
       id: 'other',
-      name: 'Élan',
+      name: '\u00c9lan',
       icons: set(['a']),
     });
     expectCode(() => renameIconPack(p, 'nope', 'X'), 'unknown-icon-pack');
