@@ -8,8 +8,8 @@ name: 'Tester API canary'
 # session is created" of docs/TESTING-NUVEM.md, the `effort` (low or medium) and a `budget_usd`.
 # The run is Haiku 5.5 with no coordinator, so it sends no notice; the report goes to the issue
 # named in `Relato na issue #<n>`, followed by a comment with the run's cost (total_cost_usd,
-# tokens). The coordinator does not use it: testers stay on the subscription until the owner
-# decides otherwise.
+# tokens). The queue coordinator dispatches it only with `testador=actions` (docs/FLOW.md,
+# "Tester on Actions"); otherwise testers stay on the subscription.
 on:
   workflow_dispatch:
     inputs:
