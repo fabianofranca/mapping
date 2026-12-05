@@ -247,6 +247,24 @@ describe('TableNavigator', () => {
     expect(path(container).textContent).toContain('Notes');
   });
 
+  it('focusing or clicking the row that is already open keeps the deeper path', () => {
+    const initial = {
+      ...start,
+      steps: [
+        { rowId: 'S1', column: 'dishes' },
+        { rowId: 'D1', column: 'groups' },
+      ],
+    };
+    const spy = vi.fn();
+    const { container } = render(
+      <Harness initial={initial} view="columns" bound={['sections']} spy={spy} />,
+    );
+    fireEvent.focusIn(row(container, 'S1'));
+    fireEvent.click(row(container, 'S1'));
+    expect(spy).not.toHaveBeenCalled();
+    expect(panes(container)).toEqual(['0', '1', '2']);
+  });
+
   it('columns view draws one pane per level', () => {
     const { container } = render(
       <Harness

@@ -434,13 +434,12 @@ export function resizeToolWindow(
   space: LayoutSpace,
 ): void {
   const next = clampWindowSize(side, size, space);
-  // Dragging or resetting the bottom divider leaves the maximized state.
-  if (side === 'bottom' && tableMaxSignal.value) tableMaxSignal.value = false;
-  if (next === sizes.value[side]) {
-    persist();
-    return;
-  }
-  sizes.value = { ...sizes.value, [side]: next };
+  // Dragging or resetting the bottom divider leaves the maximized state, but
+  // only while Table is the window being maximized.
+  const leaves = side === 'bottom' && isBottomMaximized();
+  if (leaves) tableMaxSignal.value = false;
+  if (next !== sizes.value[side]) sizes.value = { ...sizes.value, [side]: next };
+  else if (!leaves) return;
   persist();
 }
 

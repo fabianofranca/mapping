@@ -508,11 +508,32 @@ describe('Table window (TW3)', () => {
   });
 
   it('resizing or resetting the bottom window clears the flag', () => {
+    showToolWindow('table');
     toggleTableMaximized();
     resizeToolWindow('bottom', 300, SPACE);
     expect(tableMaximized.value).toBe(false);
     toggleTableMaximized();
     resetToolWindowSize('bottom', SPACE);
     expect(tableMaximized.value).toBe(false);
+  });
+
+  it('resizing the bottom window while another tab is visible keeps the flag', () => {
+    toggleTableMaximized();
+    showToolWindow('list');
+    resizeToolWindow('bottom', 300, SPACE);
+    expect(tableMaximized.value).toBe(true);
+    showToolWindow('table');
+    expect(isBottomMaximized()).toBe(true);
+  });
+
+  it('a resize to the same size writes nothing to localStorage', () => {
+    resizeToolWindow('bottom', 300, SPACE);
+    const spy = vi.spyOn(Storage.prototype, 'setItem');
+    try {
+      resizeToolWindow('bottom', 300, SPACE);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

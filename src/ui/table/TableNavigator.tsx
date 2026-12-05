@@ -154,6 +154,12 @@ export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
   const levels = active ? levelsOf(active.schema, active.rows, location) : [];
   const shown = visibleLevels(levels, view);
   const first = levels.length - shown.length;
+  const tableKey = `${location.annotationId}:${location.fieldKey}`;
+  const lastKey = useRef(tableKey);
+  if (lastKey.current !== tableKey) {
+    lastKey.current = tableKey;
+    lastColumn.current.clear();
+  }
   location.steps.forEach((s, i) => lastColumn.current.set(i, s.column));
 
   useLayoutEffect(() => {
@@ -172,6 +178,8 @@ export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
     onLocation(next);
   };
   const select = (index: number, rowId: string): void => {
+    // Re-selecting the open row must not cut the deeper path.
+    if (levels[index]?.selectedRowId === rowId) return;
     const next = selectRow(
       location,
       levels,

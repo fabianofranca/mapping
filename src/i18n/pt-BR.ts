@@ -269,8 +269,6 @@ export const ptBR: Dictionary = {
   'tableWindow.viewColumns': 'Todos em colunas',
   'tableWindow.path': 'Caminho',
   'tableWindow.rowTables': 'Tabelas da linha',
-  'tableWindow.rowsOne': '1 linha',
-  'tableWindow.rowsMany': '{count} linhas',
   'tableWindow.rowName': 'Linha {n}',
   'tableWindow.emptyNoSelection': 'Selecione uma marcação com um campo de tabela.',
   'tableWindow.emptyNoTable': 'A seleção não tem campo de tabela.',

@@ -268,8 +268,6 @@ export const enUS = {
   'tableWindow.viewColumns': 'All in columns',
   'tableWindow.path': 'Path',
   'tableWindow.rowTables': 'Tables of the row',
-  'tableWindow.rowsOne': '1 row',
-  'tableWindow.rowsMany': '{count} rows',
   'tableWindow.rowName': 'Row {n}',
   'tableWindow.emptyNoSelection': 'Select a marking with a table field.',
   'tableWindow.emptyNoTable': 'The selection has no table field.',
