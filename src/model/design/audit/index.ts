@@ -4,6 +4,7 @@ import { designRule } from '../rules';
 import { accessibilityFindings } from './accessibility';
 import {
   DESIGN_CHECKS,
+  INPUT_SKIPS,
   runnerOf,
   orderFindings,
   type CheckInput,
@@ -173,12 +174,16 @@ export function auditContainer(
   }
   const skipped: DesignSkip[] = [];
   const plans: { check: DesignCheck; rules: Readonly<Record<string, ActiveRule>> }[] = [];
+  const base = { project, containerId, context, library, subjects };
   for (const check of checks) {
     const plan = planOf(check, library);
-    if ('skip' in plan) skipped.push(plan.skip);
-    else plans.push({ check, rules: plan.rules });
+    const skip =
+      'skip' in plan
+        ? plan.skip
+        : INPUT_SKIPS.get(check.code)?.({ ...base, rules: plan.rules });
+    if (skip !== undefined) skipped.push(skip);
+    else if ('rules' in plan) plans.push({ check, rules: plan.rules });
   }
-  const base = { project, containerId, context, library, subjects };
   const found = [
     ...runChecks(base, plans),
     ...accessibilityOf(project, containerId, context.drawings, plans),
