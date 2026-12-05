@@ -1,4 +1,4 @@
-# Queue switch for testers on the API workflow — [Não lançado] (épico `epic/queue-tester-actions`, PR #4348, MCP unchanged, schema v29 unchanged)
+# Queue switch for testers on the API workflow — 2026-12-05 (épico `epic/queue-tester-actions`, PR #4348, MCP unchanged, schema v29 unchanged)
 
 Fast track #4346.
 
