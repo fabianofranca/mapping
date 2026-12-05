@@ -641,8 +641,8 @@ To build a screen from a written request or a reference image, use the library t
 
 **Design checklist (version 1).** The rules come from `get_design_guidance`, each with an id you can cite in the rationale; this list stays as the short form for a server that lacks the tool.
 
-- Spacing only from the library's tokens; related items closer than unrelated ones; the same screen margin on every edge; one start edge per column. `audit_container` checks the scale, the consistency of the gaps, the proximity, the edge margin and the near-miss of an alignment (`spacing-off-scale`, `spacing-inconsistent`, `spacing-proximity`, `edge-crowded`, `alignment-near-miss`).
-- One primary action per view (`primary-action-count`); at most three text levels, and only the library's type roles (`type-scale` checks the count of sizes and the roles).
+- Spacing only from the library's tokens; related items closer than unrelated ones; the same screen margin on every edge; one start edge per column. `audit_container` checks the scale, the consistency of the gaps, the proximity, the left and right margin and the near misses of 1 to 3 units of an alignment (`spacing-off-scale`, `spacing-inconsistent`, `spacing-proximity`, `edge-crowded`, `alignment-near-miss`).
+- One primary action per view (`primary-action-count`); at most three text levels, and only the library's type roles (`type-scale` counts the sizes against its `max` and, when the library declares its roles, checks them).
 - Text contrast of at least 4.5:1 (3:1 for large text) in each mode of the library (`contrast-low`); text of at least 12 units (`text-too-small`); touch targets and a label on every field and on every icon-only button (`touch-target-small`, `touch-target-overlap`, `accessible-label-missing`).
 - Every state of the data covered; verbs on buttons and sentence case. The server does not check these two.
 

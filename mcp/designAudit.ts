@@ -2,10 +2,13 @@ import {
   DESIGN_CHECKS,
   auditContainer,
   declaredDrawingAxes,
+  designRule,
   draftDesign,
   effectiveContainerClasses,
   effectiveDensity,
+  libraryOf,
   projectIndex,
+  ruleState,
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
@@ -148,8 +151,17 @@ function memoKeyOf(
     containerId,
     JSON.stringify(mode.effective),
     mode.pinned ? 'pinned' : '',
-    (args.checks ?? []).join(','),
+    args.checks === undefined ? '*' : [...args.checks].sort().join(','),
   ].join('|');
+}
+
+/** Does the container's library keep the contrast rule on? A rule turned off or not audited never reads another mode. */
+function contrastRuleActive(project: Project, containerId: string): boolean {
+  const rule = designRule('color.text-contrast');
+  return (
+    rule === undefined ||
+    ruleState(libraryOf(project, containerId), rule).state === 'active'
+  );
 }
 
 /** The drawings of the other modes the contrast check reads (none with a pinned mode or without that check). */
@@ -161,7 +173,9 @@ async function otherDrawings(
   signal: AbortSignal | undefined,
 ): Promise<ModeDrawings[]> {
   const wantsContrast = args.checks === undefined || args.checks.includes('contrast-low');
-  if (mode.pinned || !wantsContrast) return [];
+  if (mode.pinned || !wantsContrast || !contrastRuleActive(loaded.project, containerId)) {
+    return [];
+  }
   const out: ModeDrawings[] = [];
   for (const other of otherModes(loaded.project, mode.effective)) {
     await checkpoint(signal);

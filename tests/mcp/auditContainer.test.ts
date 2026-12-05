@@ -238,8 +238,17 @@ describe('audit_container on disk, called twice', () => {
     expect(second).toEqual(first);
     const dark = await audit({ ref: containers[0], project: name, drawingMode: 'dark' });
     expect(dark.drawingModes).toEqual([{ theme: 'dark' }]);
-    const narrowed = await audit({ ref: containers[0], project: name, checks: ['edge-crowded'] });
+    const narrowed = await audit({
+      ref: containers[0],
+      project: name,
+      checks: ['edge-crowded'],
+    });
     expect(narrowed.drawingModes).toEqual([{ theme: 'light' }]);
+    expect(await audit({ ref: containers[0], project: name })).toEqual(first);
+    // `checks: []` and no `checks` are different questions: an empty list runs no check at all.
+    const none = await audit({ ref: containers[0], project: name, checks: [] });
+    expect(none.skipped).toEqual([]);
+    expect(none.counts).toEqual({ must: 0, should: 0, checks: {} });
     expect(await audit({ ref: containers[0], project: name })).toEqual(first);
   });
 });

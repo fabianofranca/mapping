@@ -121,7 +121,7 @@ Each round:
 
 1. `plan_changes` with the batch. Fix until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`). Every error and every issue of the tree has the `node` that has it (`tree.children[1]`): read `errors[].node` and `issues.new[].node` and fix those nodes (an `invalid-parent` means that parent has no slot for children: pick the layout type that has one; an `unknown-field` or `unknown-option` has the `key`). Read the `warnings` too (`touch-target-small`, `touch-target-overlap`, and the `node` of a child that did not fit).
 2. `render_container` with the same batch (`operations` or `operationsFile`, `project`, `ref` = the alias), once per drawing mode the library declares (the axes of its `tokens`; `drawingMode` `{ "theme": "dark" }` pins one; a library with no tokens has one mode), and look at each image.
-3. `audit_container` on the same batch (`operationsFile` or `operations`, `project`, `ref` = the container's alias). It measures the screen against the design rules and answers with the findings (each has its check, rule id, severity, the markings it is about, what was measured and what the rule expects, and a `hint`), the checks it skipped and why (`skipped`), and the modes it read (`drawingModes`: a library with a light and a dark theme has its contrast checked in both). Read it after every `plan_changes`, never instead of it.
+3. `audit_container` on the same batch (`operationsFile` or `operations`, `project`, `ref` = the container's alias). It measures the screen against the design rules and answers with the findings (each has its check, rule id, severity, the markings it is about, what was measured and what the rule expects, and a `hint`), the checks it skipped and why (`skipped`), and the modes it read (`drawingModes`: a library with a light and a dark theme has its contrast checked in both). Read it after every `plan_changes`, never instead of it. A server without `audit_container` gives no audit: go through the checklist below by eye.
 4. Go through the design checklist below for what the server does not check.
 
 Loop on `plan_changes` and `audit_container` until no `must` finding is left unexplained and each `should` finding is fixed or explained. Fix and draw again. After the third round, propose with what is still open, listed in the rationale.
@@ -151,14 +151,14 @@ Pass `thread` when the request came from a conversation. Then notify the person 
 
 The rules come from `get_design_guidance`, each with an id you can cite in the rationale. This list (version 1) stays as the fallback for a server that lacks the tool. Go through the rules in step 3 and again in step 6, where `audit_container` checks what it can. For a question while building (how much space between cards), call `get_design_guidance` with a `query` or a `topic`.
 
-Marked **(checked)** are the items `audit_container` checks (the code in parentheses); go through the others by eye.
+Marked **(checked)** or **(partly checked)** are the items `audit_container` checks (the code in parentheses), when the server has the tool; go through the others, and the rest of the partly checked ones, by eye.
 
 - Spacing only from the library's tokens. **(checked: `spacing-off-scale`)**
 - Related items closer together than unrelated ones. **(checked: `spacing-proximity`, `spacing-inconsistent`)**
-- The same screen margin on every edge. **(checked: `edge-crowded`)**
-- One start edge per column. **(checked: `alignment-near-miss`)**
+- The same screen margin on every edge. **(partly checked: `edge-crowded` looks at the left and right edges)**
+- One start edge per column. **(partly checked: `alignment-near-miss` finds edges 1 to 3 units apart)**
 - One primary action per view. **(checked: `primary-action-count`)**
-- At most three text levels, and only the library's type roles. **(checked: `type-scale`, `text-too-small`)**
+- At most three text levels, and only the library's type roles. **(partly checked: `type-scale` counts the sizes against its `max`, and `text-too-small` the sizes under the minimum)**
 - Text contrast of at least 4.5:1 (3:1 for large text). **(checked: `contrast-low`, in each mode of the library)**
 - Touch targets large enough. **(checked: `touch-target-small`, `touch-target-overlap`)**
 - A label on every field and on every icon-only button. **(checked: `accessible-label-missing`)**
