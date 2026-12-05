@@ -510,6 +510,7 @@ describe('topic', () => {
       severity: 'should',
       text: 'The space inside a group is smaller than the space between groups, by a ratio of at least 1.5.',
       params: { minRatio: 1.5 },
+      audit: ['spacing-proximity'],
     });
     const scale = result.rules!.find((r) => r.id === 'spacing.scale')!;
     expect(scale.inputs).toBeUndefined();
