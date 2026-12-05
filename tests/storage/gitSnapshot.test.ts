@@ -104,7 +104,9 @@ describe('one commit', () => {
     ]);
     expect(await snapshot.readSpec('specs/pkg/pkg.spec.json')).toBe('{"id":"pkg"}\n');
     expect(await snapshot.readSpec('specs/missing.json')).toBeNull();
-    expect(await snapshot.readIconPack('icons/x.json')).toBe('{"format":"mapping-icons"}\n');
+    expect(await snapshot.readIconPack('icons/x.json')).toBe(
+      '{"format":"mapping-icons"}\n',
+    );
     expect(await snapshot.readIconPack('icons/missing.json')).toBeNull();
     expect(await snapshot.listSpecDir('specs/pkg')).toEqual([
       'specs/pkg/fonts/a.ttf',

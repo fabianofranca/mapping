@@ -31,7 +31,9 @@ export function requireIconPack(p: Project, id: string): ProjectIconPack {
 
 /** The set as it is written: the header first, then the `viewBox` and the icons; the header of the input is kept. */
 function withHeader(set: IconSet): IconSet {
-  const input = set as unknown as Record<string, unknown>;
+  const input: unknown = set;
+  // Not an object: left as it is for `parseIconsFile` to refuse (`invalid-icon-pack`).
+  if (!isRecord(input)) return set;
   const { format: _format, formatVersion: _version, ...rest } = input;
   void _format;
   void _version;

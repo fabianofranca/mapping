@@ -2,11 +2,13 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createIconPack,
   deserialize,
   imageFileNames,
   migrations,
   referencedSpecFiles,
   serialize,
+  serializeIconPack,
   specFiles,
 } from '../../src/model';
 import {
@@ -16,6 +18,7 @@ import {
   type FolderLibrary,
   type LocalLibrary,
 } from '../../src/storage/local';
+import { loadProject } from '../../src/storage/loadProject';
 import { readProjectZip, writeProjectZip } from '../../src/storage/zip';
 import { emptyProject, sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
@@ -238,7 +241,7 @@ describe('LocalLibrary (IndexedDB)', () => {
     }
   });
 
-  it('create stores the icon packs of the files and the zip brings them back', async () => {
+  it('create stores the icon packs of the files', async () => {
     await library.create('p', {
       mapping: serialize(emptyProject()),
       images: noImages,
@@ -248,6 +251,29 @@ describe('LocalLibrary (IndexedDB)', () => {
       proposalImages: noImages,
     });
     expect(await library.open('p').readIconPack('icons/brand.json')).toBe('{"a":1}\n');
+  });
+
+  it('the zip imported into local storage opens with the pack icons', async () => {
+    const project = createIconPack(emptyProject(), {
+      id: 'brand',
+      name: 'Brand',
+      icons: { viewBox: [24, 24], icons: { dot: { paths: [{ d: 'M2 2h4v4H2z' }] } } },
+    });
+    const zip = await writeProjectZip({
+      mapping: serialize(project),
+      images: noImages,
+      specs: noSpecs,
+      iconPacks: new Map([
+        ['icons/brand.json', serializeIconPack(project.iconPacks![0]!.icons!)],
+      ]),
+      proposals: noSpecs,
+      proposalImages: noImages,
+    });
+    const read = await readProjectZip(zip);
+    if (!read.ok) throw new Error(read.error);
+    await library.create('p', read.files);
+    const loaded = await loadProject(library.open('p'));
+    expect(loaded.ok && loaded.project.iconPacks).toEqual(project.iconPacks);
   });
 
   it('lists, reads, writes and removes the files of a package folder (and marks not exported)', async () => {
