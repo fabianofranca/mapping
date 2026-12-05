@@ -1,11 +1,13 @@
 import JSZip from 'jszip';
-import { COMMENTS_DIR, PROPOSALS_DIR } from '../model';
+import { COMMENTS_DIR, PEOPLE_DIR, PROPOSALS_DIR } from '../model';
 import {
   IMAGES_DIR,
   MAPPING_FILE,
   SPECS_DIR,
   imageMimeType,
   isImageFileName,
+  isPersonFilePath,
+  isPersonPhotoPath,
   isProposalFilePath,
   isProposalImagePath,
   isProposalPackagePath,
@@ -41,6 +43,12 @@ export interface ProjectFiles {
    * validated; that of an invalid file comes back identical). Absent = none.
    */
   readonly threads?: ReadonlyMap<string, string>;
+  /**
+   * People: `people/<id>.json` → text (as is, not validated; that of an invalid file comes back
+   * identical) and `people/<id>.(webp|jpg|png)` → the photo's bytes. Only those names come in,
+   * with a valid id. Absent = none.
+   */
+  readonly people?: ReadonlyMap<string, string | Blob>;
 }
 
 export type ReadZipResult =
@@ -96,6 +104,16 @@ async function readProposalRow(relative: string, entry: JSZipEntry) {
   return { relative, text: null, image: new Blob([await entry.async('arraybuffer')]) };
 }
 
+/** `people/<id>.json` as text, `people/<id>.(webp|jpg|png)` as the photo's bytes; else `null`. */
+async function readPersonRow(
+  relative: string,
+  entry: JSZipEntry,
+): Promise<readonly [string, string | Blob] | null> {
+  if (isPersonFilePath(relative)) return [relative, await entry.async('string')];
+  if (isPersonPhotoPath(relative)) return [relative, await imageBlob(entry, relative)];
+  return null;
+}
+
 /** The shallowest `mapping.json` in the zip (ignores `__MACOSX/`), with the folder it is in. */
 function findMapping(
   zip: JSZip,
@@ -126,7 +144,7 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
   const { mappingPath, mappingEntry } = found;
   const root = mappingPath.slice(0, -MAPPING_FILE.length);
 
-  const [imageRows, specRows, proposalRows, threadRows] = await Promise.all([
+  const [imageRows, specRows, proposalRows, threadRows, peopleRows] = await Promise.all([
     readUnder(zip, root, IMAGES_DIR, async (relative, entry) =>
       isImageFileName(relative)
         ? ([relative, await imageBlob(entry, relative)] as const)
@@ -139,6 +157,7 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
         ? ([relative, await entry.async('string')] as const)
         : null,
     ),
+    readUnder(zip, root, PEOPLE_DIR, readPersonRow),
   ]);
   const images = new Map(imageRows);
   const specs = new Map<string, string>();
@@ -154,6 +173,7 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
     if (image !== null) proposalImages.set(relative, image);
   }
   const threads = new Map(threadRows);
+  const people = new Map(peopleRows);
   return {
     ok: true,
     files: {
@@ -164,11 +184,23 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
       proposals,
       proposalImages,
       threads,
+      people,
     },
   };
 }
 
-/** Produces the zip with `mapping.json`, `images/`, `specs/`, `proposals/`, `comments/` at the root. */
+/** `people/`: the person files as text, the photos stored without recompressing. */
+async function addPeople(
+  zip: JSZip,
+  people: ReadonlyMap<string, string | Blob> | undefined,
+): Promise<void> {
+  for (const [path, data] of people ?? []) {
+    if (typeof data === 'string') zip.file(path, data);
+    else zip.file(path, await data.arrayBuffer(), { compression: 'STORE' });
+  }
+}
+
+/** Produces the zip with `mapping.json`, `images/`, `specs/`, `proposals/`, `comments/`, `people/` at the root. */
 export async function writeProjectZip(files: ProjectFiles): Promise<Blob> {
   const zip = new JSZip();
   zip.file(MAPPING_FILE, files.mapping);
@@ -178,6 +210,7 @@ export async function writeProjectZip(files: ProjectFiles): Promise<Blob> {
   for (const [path, text] of files.specs) zip.file(path, text);
   for (const [path, text] of files.proposals) zip.file(path, text);
   for (const [path, text] of files.threads ?? []) zip.file(path, text);
+  await addPeople(zip, files.people);
   for (const [path, blob] of [...files.images, ...files.proposalImages]) {
     // Images are already compressed: storing without recompressing is faster.
     zip.file(path, await blob.arrayBuffer(), { compression: 'STORE' });
