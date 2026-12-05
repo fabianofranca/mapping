@@ -169,6 +169,40 @@ describe('the backdrop of a text', () => {
     expect(under(blended).backdrop).toEqual({ known: false });
   });
 
+  it('is unknown for a text drawn with a blend mode, on itself or on an ancestor', () => {
+    const own = drawingOf('M1', [
+      text('t', 'Hi', { at: [10, 10], blendMode: 'difference' }),
+    ]);
+    const inherited = drawingOf('M2', [
+      frame('f', [text('t', 'Hi', { at: [10, 10] })], { blendMode: 'screen' }),
+    ]);
+    expect(under(own).backdrop).toEqual({ known: false });
+    expect(under(inherited).backdrop).toEqual({ known: false });
+  });
+
+  it('is unknown under a fill the reader does not understand, but not under `none` or `transparent`', () => {
+    const named = drawingOf('M1', [
+      rect('bg', { size: [200, 100], fills: [solid('white')] }),
+      text('t', 'Hi', { at: [10, 10] }),
+    ]);
+    const nothing = drawingOf('M2', [
+      rect('a', { size: [200, 100], fills: [solid('none'), solid('transparent')] }),
+      text('t', 'Hi', { at: [10, 10] }),
+    ]);
+    expect(under(named).backdrop).toEqual({ known: false });
+    expect(under(nothing).backdrop).toEqual({ known: true, color: WHITE });
+  });
+
+  it('still reads the opacity of a text whose center a clipping frame leaves outside', () => {
+    const d = drawingOf('M1', [
+      frame('clip', [text('t', 'Hi', { at: [60, 0], size: [100, 20], opacity: 0.4 })], {
+        size: [50, 100],
+        clip: true,
+      }),
+    ]);
+    expect(under(d).opacity).toBeCloseTo(0.4, 10);
+  });
+
   it('is known when an opaque shape sits above the gradient', () => {
     const d = drawingOf('M1', [
       rect('g', { size: [200, 100], fills: [gradient('#000000', '#ffffff')] }),

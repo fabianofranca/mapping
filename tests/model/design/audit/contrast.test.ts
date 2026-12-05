@@ -242,6 +242,30 @@ describe('contrast-low', () => {
     expect(audit.findings[0]!.measured).toMatchObject({ background: '#fff3b0' });
   });
 
+  it('fades the inline background of a run with the opacity around it', () => {
+    const { audit } = run1(UI, [
+      frame(
+        'f',
+        [
+          text('t', 'Mark', {
+            runs: [run('Mark', 14, { color: '#000000', background: '#000000' })],
+          }),
+        ],
+        { opacity: 0.5 },
+      ),
+    ]);
+    // Half of black over white is #808080, and the black text at half is #808080 over it: 1:1.
+    expect(audit.findings[0]!.measured).toMatchObject({ background: '#808080' });
+  });
+
+  it('does not judge a text drawn with a blend mode, and counts it in the backdrop-unknown skip', () => {
+    const { audit } = run1(UI, [
+      text('t', 'Mix', { color: '#ffffff', blendMode: 'difference' }),
+    ]);
+    expect(audit.findings).toEqual([]);
+    expect(audit.skipped[0]).toMatchObject({ reason: 'backdrop-unknown', count: 1 });
+  });
+
   it('does not judge a text over a gradient, and counts it in the backdrop-unknown skip', () => {
     const { audit } = run1(UI, [
       rect('g', { size: [200, 100], fills: [gradient('#000000', '#ffffff')] }),

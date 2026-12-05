@@ -108,7 +108,10 @@ function judge(
   const background =
     sample.background === undefined
       ? read.backdrop.color
-      : compositeOver(sample.background, read.backdrop.color);
+      : compositeOver(
+          { ...sample.background, a: sample.background.a * read.opacity },
+          read.backdrop.color,
+        );
   const text = compositeOver({ ...sample.color, a: alpha }, background);
   const min = minimumFor(sample, active.params);
   const ratio = contrastRatio(text, background);

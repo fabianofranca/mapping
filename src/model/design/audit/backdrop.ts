@@ -40,11 +40,16 @@ type Layer = { readonly solid: Rgba } | { readonly solid?: undefined };
 
 const UNKNOWN: Layer = {};
 
+/** The colors of the format that paint nothing. */
+const NO_PAINT = /^(none|transparent)$/i;
+
 /** What a walk through one scene found. */
 interface SceneWalk {
   readonly layers: Layer[];
   /** The opacity of the stop node and its ancestors (the incoming `outer` times theirs). */
   opacity: number;
+  /** The stop node, or one of its ancestors (or an outer scene), has a blend mode other than `normal`. */
+  blended: boolean;
 }
 
 interface Point {
@@ -133,13 +138,21 @@ function fillLayers(node: SceneNode, chain: number, blended: boolean): Layer[] {
       out.push(UNKNOWN);
       continue;
     }
-    const rgba = rgbaOf(paint.color);
-    if (rgba === undefined || rgba.a <= 0) continue;
-    out.push(
-      blended ? UNKNOWN : { solid: { ...rgba, a: rgba.a * paintOpacity * chain } },
-    );
+    const layer = solidLayer(paint.color, paintOpacity * chain, blended);
+    if (layer !== undefined) out.push(layer);
   }
   return out;
+}
+
+/**
+ * The layer of one solid color: nothing for `none`, `transparent` and a clear color; unknown for a color the reader
+ * does not understand or under a blend mode; else the color with its alpha times `opacity`.
+ */
+function solidLayer(color: string, opacity: number, blended: boolean): Layer | undefined {
+  const rgba = rgbaOf(color);
+  if (rgba === undefined) return NO_PAINT.test(color.trim()) ? undefined : UNKNOWN;
+  if (rgba.a <= 0) return undefined;
+  return blended ? UNKNOWN : { solid: { ...rgba, a: rgba.a * opacity } };
 }
 
 /** Does the node mix its shapes with what is under them (a blend mode other than `normal`)? */
@@ -156,6 +169,8 @@ function clipsAway(node: SceneNode, at: Origin, point: Point): boolean {
 interface Inherited {
   readonly chain: number;
   readonly blended: boolean;
+  /** An ancestor frame clips the children and leaves the point outside: nothing under it paints at the point. */
+  readonly clipped: boolean;
 }
 
 interface WalkState {
@@ -168,39 +183,40 @@ interface WalkState {
 function visit(node: SceneNode, at: Origin, up: Inherited, s: WalkState): boolean {
   if (!node.visible || node.opacity <= 0) return false;
   const chain = up.chain * node.opacity;
+  const blended = up.blended || blends(node);
   if (s.isStop(node)) {
     s.result.opacity = chain;
+    s.result.blended = blended;
     return true;
   }
-  const blended = up.blended || blends(node);
-  if (covers(node, at, s.point))
+  if (!up.clipped && covers(node, at, s.point))
     s.result.layers.push(...fillLayers(node, chain, blended));
-  if (!hasChildren(node) || clipsAway(node, at, s.point)) return false;
+  if (!hasChildren(node)) return false;
+  const clipped = up.clipped || clipsAway(node, at, s.point);
   return node.children.some((child) =>
-    visit(child, originOf(child, at), { chain, blended }, s),
+    visit(child, originOf(child, at), { chain, blended, clipped }, s),
   );
 }
 
 /**
  * The layers under `point` in one scene, in paint order, up to the node `isStop` picks (the text, or the slot that
- * holds the child). `outer` is the opacity that reaches the scene from the markings around it.
+ * holds the child). `outer` is the opacity that reaches the scene from the markings around it and `blended` says one
+ * of them has a blend mode other than `normal`. A frame that clips the point away hides what is inside it, but the
+ * walk goes on through it so the stop node's opacity is still read.
  */
 function walkScene(
   drawing: ComponentDrawing,
   point: Point,
   isStop: (node: SceneNode) => boolean,
   outer: number,
+  blended: boolean,
 ): SceneWalk {
-  const result: SceneWalk = { layers: [], opacity: outer };
+  const result: SceneWalk = { layers: [], opacity: outer, blended };
   visit(
     drawing.root,
     rootOrigin(drawing),
-    { chain: outer, blended: false },
-    {
-      point,
-      isStop,
-      result,
-    },
+    { chain: outer, blended, clipped: false },
+    { point, isStop, result },
   );
   return result;
 }
@@ -266,18 +282,33 @@ export function backdropReader(
     };
     const layers: Layer[] = [base];
     let outer = 1;
+    let blended = false;
     const chain = [...ancestorsOf(src, markingId), markingId];
     for (let i = 0; i < chain.length - 1; i++) {
-      const child = chain[i + 1]!;
       const parent = src.drawings.get(chain[i]!)!;
-      const walk = walkScene(parent, point, isSlotOf(parent.slotOf.get(child)), outer);
+      const slot = isSlotOf(parent.slotOf.get(chain[i + 1]!));
+      const walk = walkScene(parent, point, slot, outer, blended);
       layers.push(...walk.layers);
       outer = walk.opacity;
+      blended = walk.blended;
     }
     const own = src.drawings.get(markingId);
-    if (own === undefined) return { backdrop: resolveLayers(layers), opacity: outer };
-    const walk = walkScene(own, point, (node) => node.id === text.nodeId, outer);
-    layers.push(...walk.layers);
-    return { backdrop: resolveLayers(layers), opacity: walk.opacity };
+    if (own !== undefined) {
+      const walk = walkScene(
+        own,
+        point,
+        (node) => node.id === text.nodeId,
+        outer,
+        blended,
+      );
+      layers.push(...walk.layers);
+      outer = walk.opacity;
+      blended = walk.blended;
+    }
+    // A text drawn with a blend mode mixes with what is under it: the audit cannot tell what it looks like.
+    return {
+      backdrop: blended ? { known: false } : resolveLayers(layers),
+      opacity: outer,
+    };
   };
 }
