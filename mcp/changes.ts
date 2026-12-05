@@ -38,6 +38,7 @@ import {
   type ReservedCreation,
 } from './proposalStore';
 import { MAX_WRITE_TREE_NODES, treeHint } from './treeOps';
+import { convertSvgInput } from './iconImport';
 import { readSpecInput } from './library';
 import {
   loadProject,
@@ -125,6 +126,12 @@ function createdPlace(
   return {};
 }
 
+const NAMED_KINDS = ['layer', 'page', 'perspective', 'style', 'iconPack'] as const;
+
+/** A created kind that has no reference: it is known by its id and name. */
+const isNamedKind = (kind: string): kind is (typeof NAMED_KINDS)[number] =>
+  (NAMED_KINDS as readonly string[]).includes(kind);
+
 /** References of the created items, with the alias of each one and the place of markings and containers. */
 export function createdRefs(refs: Refs, result: BatchResult): Record<string, unknown>[] {
   const index = projectIndex(refs.project);
@@ -135,6 +142,8 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
     a: index.annotations,
     page: new Map(refs.project.pages.map((g) => [g.id, g])),
     perspective: new Map(refs.project.perspectives.map((x) => [x.id, x])),
+    style: new Map((refs.project.styles ?? []).map((x) => [x.id, x])),
+    iconPack: new Map((refs.project.iconPacks ?? []).map((x) => [x.id, x])),
   };
   return result.created
     .filter(
@@ -148,22 +157,10 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
         ...(item.alias ? { alias: item.alias } : {}),
         ...(item.node === undefined ? {} : { node: item.node }),
       };
-      if (item.kind === 'layer') {
-        const layer = index.layers.get(item.id)!;
-        return { ...base, kind: 'layer', id: layer.id, name: layer.name };
-      }
-      if (item.kind === 'page') {
-        const page = refs.project.pages.find((g) => g.id === item.id)!;
-        return { ...base, kind: 'page', id: page.id, name: page.name };
-      }
-      if (item.kind === 'perspective') {
-        const perspective = refs.project.perspectives.find((x) => x.id === item.id)!;
-        return {
-          ...base,
-          kind: 'perspective',
-          id: perspective.id,
-          name: perspective.name,
-        };
+      if (isNamedKind(item.kind)) {
+        // Layers, pages, perspectives, styles and icon packs: the id and the name, no reference.
+        const named = byKind[item.kind].get(item.id)!;
+        return { ...base, kind: item.kind, id: named.id, name: named.name };
       }
       const kind = item.kind;
       const isArrow = index.arrows.has(item.id);
@@ -275,6 +272,11 @@ export async function prepareBatch(
     readSource: (path) => readSource(roots, location.dir, path),
     readSpecInput: (path) => readSpec(roots, location.dir, path),
     readProjectText: (path) => readText(roots, location.dir, path),
+    iconPacks: {
+      convertSvg: (args) => convertSvgInput(roots, args),
+      readText: async (path) =>
+        new TextDecoder().decode((await readSource(roots, location.dir, path)).bytes),
+    },
     readPackageBytes: packageBytesReader(roots, location.dir, options.packagePath),
     takenImageFiles: taken,
     diskProject: loaded.project,

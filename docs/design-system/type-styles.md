@@ -27,6 +27,10 @@ No design-system impact: the phase is model, engine and docs only (no component,
 
 No design-system impact: the review's Project group shows style and icon pack rows with the existing row; no new component or token.
 
+### Phase TS6 (the MCP)
+
+No design-system impact: the phase is MCP and docs only (no component, token or screen).
+
 ### Phase TS7 (the Style row, field marks and Palette style entries)
 
 New pieces of the Details panel and the Palette, built only from `src/ui/controls/` and the tokens, are not in the design system artifact yet:

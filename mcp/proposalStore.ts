@@ -713,6 +713,11 @@ export interface RevisionPlan<R> {
   readonly proposal: Proposal;
   /** Content of the batch's new images, by file (`images/…`); only the cited ones are written. */
   readonly images: ReadonlyMap<string, Uint8Array>;
+  /**
+   * The `mapping-icons` files of the icon packs the revised proposal creates, by file (`icons/<id>.json`): written over
+   * the earlier copy (a revision may change the pack); an earlier file no change cites any more is deleted.
+   */
+  readonly iconPacks?: ReadonlyMap<string, Uint8Array>;
   /** Checks, immediately before writing, that the calculation still holds (e.g. `mapping.json`). */
   readonly check: () => Promise<void>;
   readonly result: R;
@@ -812,6 +817,36 @@ async function removeUncited(
   }
 }
 
+/** Writes the pack files of a revision over the earlier ones; returns the ones that did not exist before. */
+async function writeRevisionIconPacks(
+  roots: Roots,
+  location: ProjectLocation,
+  next: Proposal,
+  files: ReadonlyMap<string, Uint8Array>,
+): Promise<string[]> {
+  const created: string[] = [];
+  try {
+    for (const [file, data] of files) {
+      const relative = iconPackFilePath(next.id, file);
+      await assertSubfolderInside(roots, location, `${proposalDir(next.id)}/icons`);
+      const target = join(location.dir, relative);
+      const existed = await stat(target).then(
+        () => true,
+        () => false,
+      );
+      await writeFileAtomic(target, new TextDecoder().decode(data), {
+        createFolder: true,
+      });
+      if (!existed) created.push(relative);
+    }
+  } catch (error) {
+    for (const relative of created)
+      await rm(join(location.dir, relative), { force: true });
+    throw error;
+  }
+  return created;
+}
+
 async function writeRevisionImages(
   roots: Roots,
   location: ProjectLocation,
@@ -883,6 +918,14 @@ export async function reviseStored<R>(
     if (again === null || again.text !== read.text) continue;
     await trackWrite(async () => {
       const written = await writeRevisionImages(roots, location, next, plan.images);
+      written.push(
+        ...(await writeRevisionIconPacks(
+          roots,
+          location,
+          next,
+          plan.iconPacks ?? new Map(),
+        )),
+      );
       try {
         await writeFileAtomic(read.real, serializeProposal(next));
       } catch (error) {

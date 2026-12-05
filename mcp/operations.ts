@@ -28,6 +28,17 @@ const perspective = z
     'Perspective ("For everyone" ones, see `perspectives` in get_project): id, name (case-insensitive) or alias `$name` of an `add_perspective` earlier in the batch.',
   );
 
+const styleRef = z
+  .string()
+  .describe(
+    'Style (see `styles` in get_project): its id, or the alias `$name` of a `create_style` earlier in the batch.',
+  );
+
+/** `style` of the typed annotation of `create_marking` and `create_annotation`. */
+const annotationStyle = styleRef.describe(
+  'Type style the new annotation uses: its id or the alias `$name` of a `create_style` earlier in the batch. It applies after the annotation has its values: a linked field the style sets starts empty and follows the style (so it wins over the same field in `values`), a copied field the style sets is written unless `values` gives it. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`.',
+);
+
 const layer = z
   .string()
   .describe('Layer: id, name, `specId/layerId` (specialization layer) or alias `$name`.');
@@ -401,6 +412,96 @@ export const operationSchema = z.discriminatedUnion('op', [
       ),
     page: page.describe('Destination page (id, name or alias).'),
   }),
+  // Icon packs (stage #4147)
+  z.object({
+    op: z.literal('create_icon_pack'),
+    id: z
+      .string()
+      .describe(
+        'Id of the pack, `[a-z0-9][a-z0-9-]*` (invalid: `invalid-icon-pack`); the file is `icons/<id>.json`. A pack has no alias: later operations of the batch cite it by this id. An id the project already has is `duplicate-icon-pack`.',
+      ),
+    name: z
+      .string()
+      .describe(
+        'Name of the pack (not empty; unique among the packs, case-insensitive: `duplicate-icon-pack`). Icons are cited as `<id>:<icon name>`.',
+      ),
+    svg: z
+      .string()
+      .optional()
+      .describe(
+        'A `.svg` file or a folder of `.svg` files (not recursive, up to 500), inside the roots or a scratch folder, converted like `import_icons` (name from the file name; a file with a conversion problem is a warning and the others still count). Give `svg`, `file` or both (the `svg` icons win on a name clash).',
+      ),
+    file: z
+      .string()
+      .optional()
+      .describe(
+        'A ready `mapping-icons` `.json` file, inside the roots or a scratch folder (relative to the project folder or to a root, or absolute). Give `file`, `svg` or both. A pack needs at least one icon, or it is `invalid-icon-pack`.',
+      ),
+    colors: z
+      .enum(['auto', 'keep'])
+      .optional()
+      .describe('Colors of the `svg` files, as in `import_icons` (default `auto`).'),
+    mirror: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.',
+      ),
+    ignoreFilters: z
+      .boolean()
+      .optional()
+      .describe(
+        'Drop the `filter` of the `svg` files with a warning, as in `import_icons`.',
+      ),
+  }),
+  z.object({
+    op: z.literal('update_icon_pack'),
+    pack: z
+      .string()
+      .describe(
+        'Icon pack (see `iconPacks` in get_project): its id, or its name (case-insensitive). A pack created earlier in the batch is cited by its id. Unknown: `unknown-icon-pack`.',
+      ),
+    name: z
+      .string()
+      .optional()
+      .describe('New name (not empty; unique among the packs: `duplicate-icon-pack`).'),
+    svg: z
+      .string()
+      .optional()
+      .describe(
+        'A `.svg` file or folder (like `create_icon_pack`): its icons are added to the pack, and one with the name of an icon the pack has replaces it.',
+      ),
+    colors: z
+      .enum(['auto', 'keep'])
+      .optional()
+      .describe('Colors of the `svg` files, as in `import_icons` (default `auto`).'),
+    mirror: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.',
+      ),
+    ignoreFilters: z
+      .boolean()
+      .optional()
+      .describe(
+        'Drop the `filter` of the `svg` files with a warning, as in `import_icons`.',
+      ),
+    remove: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Names of icons to take out of the pack (a name it does not have is `unknown-pack-icon`). A pack keeps at least one icon (`invalid-icon-pack`): delete the pack instead. Give at least one of `name`, `svg`, `remove` (`nothing-to-change`).',
+      ),
+  }),
+  z.object({
+    op: z.literal('delete_icon_pack'),
+    pack: z
+      .string()
+      .describe(
+        'Icon pack to delete: its id, or its name (case-insensitive). Its file leaves with it when the proposal is applied.',
+      ),
+  }),
   // Perspectives ("For everyone")
   z.object({
     op: z.literal('add_perspective'),
@@ -468,6 +569,49 @@ export const operationSchema = z.discriminatedUnion('op', [
       .number()
       .finite()
       .describe('New top edge on the canvas of the perspective (same rule as `x`).'),
+  }),
+  // Type styles
+  z.object({
+    op: z.literal('create_style'),
+    as: alias.describe(
+      'Temporary alias (e.g. "$warm") to name the style in the `style` of the following operations of this batch (no new reference letter: after the proposal is applied, the style is known by its id and name, see `styles` in get_project).',
+    ),
+    type: z
+      .string()
+      .describe(
+        'Annotation type the style belongs to: `specId/typeId`, `typeId` or the type name (an applied specialization must declare it, `unknown-type` otherwise).',
+      ),
+    name: z
+      .string()
+      .describe(
+        'Name of the style (not empty; unique among the styles of the same type, case-insensitive: `duplicate-style-name` otherwise).',
+      ),
+    values: values
+      .optional()
+      .describe(
+        "What the style sets, by field `key` of the type (only the type's own fields; a `ref` field fails with `style-ref-field`, a key that is not a field with `unknown-field`, a value the field refuses with `invalid-value`). An empty value is not kept. Absent: the style sets nothing yet. A linked field (`enum`, `number`, `color`, `icon`, or `appearance: true`) of an annotation that uses the style follows it until the annotation stores a value of its own.",
+      ),
+  }),
+  z.object({
+    op: z.literal('update_style'),
+    style: styleRef,
+    name: z
+      .string()
+      .optional()
+      .describe(
+        'New name (not empty; unique among the styles of the type, case-insensitive: `duplicate-style-name` otherwise).',
+      ),
+    values: values
+      .optional()
+      .describe(
+        'A patch of what the style sets: a key given replaces or sets that field, a key with the value `null` is removed from the style, the keys left out stay as they are. The users follow at once (a linked field the annotation never chose follows the new value).',
+      ),
+  }),
+  z.object({
+    op: z.literal('delete_style'),
+    style: styleRef.describe(
+      'Style to delete. The annotations that use it are detached first: each one keeps its look (the linked values of the style are written into its empty fields).',
+    ),
   }),
   // Specializations
   z.object({
@@ -690,6 +834,7 @@ export const operationSchema = z.discriminatedUnion('op', [
           ),
         name: name.optional(),
         values: values.optional(),
+        style: annotationStyle.optional(),
       })
       .optional()
       .describe(
@@ -934,6 +1079,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     name: name.optional(),
     entries: entries.optional(),
     values: values.optional(),
+    style: annotationStyle.optional(),
     owner,
     role: z
       .string()
@@ -957,6 +1103,12 @@ export const operationSchema = z.discriminatedUnion('op', [
     values: values
       .optional()
       .describe('Only the fields given change (see `values` in create_annotation).'),
+    style: styleRef
+      .nullable()
+      .optional()
+      .describe(
+        "Type style: its id or the alias `$name` of a `create_style` earlier in the batch applies it (the linked fields it sets are cleared so the annotation follows it, a copied field it sets is written where the annotation has none; one that already used another style leaves it first); `null` detaches (the style's linked values are written into the annotation's empty fields, so its look does not change); absent leaves the style as it is. With `values` in the same step the values apply first and the style change after, so a linked field the new style sets ends up following the style. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`, an untyped annotation with `not-typed`.",
+      ),
     owner,
     role: z
       .string()
