@@ -226,6 +226,15 @@ const uz = (s: Raw, usage: unknown): void => {
   type(s).usage = usage;
 };
 const many = (n: number): string[] => Array.from({ length: n }, (_v, i) => `v${i}`);
+/** A type at formatVersion 31 with a `ref` field `r` (and the fields of `sz`), for the `appearance` and `styles` codes. */
+const sz = (s: Raw, edit: (t: Raw) => void): void => {
+  s.formatVersion = 31;
+  type(s).fields = [
+    { key: 'c', type: 'color' },
+    { key: 'r', type: 'ref', accepts: { free: true } },
+  ];
+  edit(type(s));
+};
 const own = { id: 'lib.x', topic: 'spacing', text: 'T.' };
 const change = { overrides: 'spacing.scale', reason: 'R.' };
 
@@ -1372,6 +1381,24 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   ['spec.usageRelatedMax', (s) => uz(s, { related: many(13) })],
   ['spec.usageRelatedSelf', (s) => uz(s, { related: [type(s).id] })],
+  ['spec.appearanceOnRef', (s) => sz(s, (t) => (t.fields[1].appearance = true))],
+  ['spec.styleListShape', (s) => sz(s, (t) => (t.styles = 'x'))],
+  [
+    'spec.styleNameRepeated',
+    (s) =>
+      sz(
+        s,
+        (t) =>
+          (t.styles = [
+            { name: 'A', values: {} },
+            { name: 'a', values: {} },
+          ]),
+      ),
+  ],
+  [
+    'spec.styleRefValue',
+    (s) => sz(s, (t) => (t.styles = [{ name: 'A', values: { r: null } }])),
+  ],
 ];
 
 const ZOD_CODES = [

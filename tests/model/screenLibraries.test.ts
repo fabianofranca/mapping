@@ -69,11 +69,11 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
     expect(report.warnings.map((e) => `${e.path}: ${e.message}`)).toEqual([]);
   });
 
-  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2; `usage` on every type: `formatVersion` 30, `version` 3);
+  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2; `usage` on every type: `formatVersion` 30, `version` 3; the `color` and `icon` types, `appearance` and `styles`: `formatVersion` 31);
   // `blocks` stays at 28 and 1, because a library of an older version must keep working.
   const PINNED =
     lib.id === 'ui'
-      ? { formatVersion: 30, version: 3 }
+      ? { formatVersion: 31, version: 3 }
       : { formatVersion: 28, version: 1 };
 
   it(`is at formatVersion ${PINNED.formatVersion} and version ${PINNED.version}, with the id of its folder`, () => {
