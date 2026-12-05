@@ -982,10 +982,10 @@ describe('GC1 — .claude/settings.json (decision 10)', () => {
     ]);
   });
 
-  it('GH1 — PreToolUse has one entry: matcher Bash (the retired GitHub MCP tool is gone), the same command, timeout 10', () => {
+  it('TB1 — PreToolUse has one entry: matcher Bash|Agent|Task (the gates and the batch start), the same command, timeout 10', () => {
     expect(settings.hooks.PreToolUse).toEqual([
       {
-        matcher: 'Bash',
+        matcher: 'Bash|Agent|Task',
         hooks: [
           {
             type: 'command',
@@ -1021,6 +1021,7 @@ describe('GC1 — .claude/settings.json (decision 10)', () => {
       'PostToolUse',
       'PreToolUse',
       'SessionStart',
+      'SubagentStop',
     ]);
   });
 });
@@ -2256,5 +2257,291 @@ describe('CX3 — the texts of the tester gate (decisions 10 and 11)', () => {
     };
     const matchers = settings.hooks.PreToolUse.map((h) => h.matcher);
     expect(matchers.some((m) => new RegExp(`^(?:${m})$`).test('Bash'))).toBe(true);
+  });
+});
+
+// Stage #3995, phase TB1 (decisions 4, 5, 7, 8 and 10): the batch records of the tester, which write
+// `<name> start|end <ISO>` to `<working folder>/apoio/tempos.log` around each batch subagent.
+describe('TB1 — the tester batch records (decisions 4, 5, 7 and 10)', () => {
+  const testerBox = (): Sandbox => sandbox([userLine(testerPrompt), measure(100_000)]);
+  const folderOf = (box: Sandbox): string => join(box.tmp, 'rounds', '2026-12-04-x');
+  const logOf = (box: Sandbox): string => join(folderOf(box), 'apoio', 'tempos.log');
+  const logLines = (box: Sandbox): string[] =>
+    existsSync(logOf(box))
+      ? readFileSync(logOf(box), 'utf8').split('\n').filter(Boolean)
+      : [];
+  const ISO = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z';
+  const briefingOf = (batch: string, folder: string): string =>
+    [
+      `You run batch ${batch} of the Mapping app's test round, as a subagent of the tester's main session.`,
+      '',
+      'Batch data',
+      `- Batch: ${batch} (batch 1 of 3, from \`--faixas\`)`,
+      `- Working folder: ${folder}/ (\`apoio/\` is ${folder}/apoio; captures go to ${folder}/anexos/)`,
+      `- Script project folder: ${folder}/projeto (the \`run\` one)`,
+      '- Mode: modo dirigido',
+    ].join('\n');
+  const launch = (
+    box: Sandbox,
+    batch: string,
+    extra: Record<string, unknown> = {},
+    tool = 'Agent',
+  ): Call => ({
+    hook_event_name: 'PreToolUse',
+    tool_name: tool,
+    tool_input: {
+      model: 'sonnet',
+      prompt: briefingOf(batch, folderOf(box)),
+      ...extra,
+    },
+  });
+  const after = (
+    box: Sandbox,
+    batch: string,
+    extra: Record<string, unknown> = {},
+    tool = 'Agent',
+  ): Call => ({ ...launch(box, batch, extra, tool), hook_event_name: 'PostToolUse' });
+  const stop: Call = {
+    hook_event_name: 'SubagentStop',
+    tool_name: undefined,
+    agent_id: 'agent-1',
+  };
+
+  it('the start of a batch writes `<name> start <ISO>` and keeps the open batch in the state', () => {
+    const box = testerBox();
+    silent(hook(box, launch(box, 'R25.21-R25.40')));
+    expect(logLines(box)).toHaveLength(1);
+    expect(logLines(box)[0]).toMatch(new RegExp(`^R25 start ${ISO}$`));
+    expect(stateOf(box)).toMatchObject({
+      papel: 'testador',
+      lote: { nome: 'R25', apoio: join(folderOf(box), 'apoio') },
+    });
+    expect((stateOf(box) as unknown as { lote: { desde: string } }).lote.desde).toMatch(
+      new RegExp(`^${ISO}$`),
+    );
+  });
+
+  it('the older `Task` tool name starts a batch too', () => {
+    const box = testerBox();
+    silent(hook(box, launch(box, 'R13', {}, 'Task')));
+    expect(logLines(box)[0]).toMatch(/^R13 start /);
+  });
+
+  it('SubagentStop writes the end once and closes the batch', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R0'));
+    silent(hook(box, stop));
+    expect(logLines(box).map((l) => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'R0 start',
+      'R0 end',
+    ]);
+    expect(stateOf(box)).not.toHaveProperty('lote');
+    silent(hook(box, stop));
+    expect(logLines(box)).toHaveLength(2);
+  });
+
+  it('the PostToolUse of a foreground subagent call writes the end, and a later SubagentStop writes nothing', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R13'));
+    silent(hook(box, after(box, 'R13', { run_in_background: false })));
+    expect(logLines(box).map((l) => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'R13 start',
+      'R13 end',
+    ]);
+    silent(hook(box, stop));
+    expect(logLines(box)).toHaveLength(2);
+  });
+
+  it('a foreground call with no run_in_background field closes the batch; after a SubagentStop it writes nothing', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'secao6'));
+    hook(box, stop);
+    silent(hook(box, after(box, 'secao6')));
+    expect(logLines(box)).toHaveLength(2);
+    expect(logLines(box)[1]).toMatch(/^secao6 end /);
+  });
+
+  it('the PostToolUse of a background launch does not close the batch; the SubagentStop does', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'visual', { run_in_background: true }));
+    silent(hook(box, after(box, 'visual', { run_in_background: true })));
+    expect(logLines(box)).toHaveLength(1);
+    expect(stateOf(box)).toHaveProperty('lote');
+    hook(box, stop);
+    expect(logLines(box)).toHaveLength(2);
+    expect(logLines(box)[1]).toMatch(/^visual end /);
+  });
+
+  it("a start while a batch is open writes the open one's end first", () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R0'));
+    hook(box, launch(box, 'R13'));
+    expect(logLines(box).map((l) => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'R0 start',
+      'R0 end',
+      'R13 start',
+    ]);
+    expect(stateOf(box)).toMatchObject({ lote: { nome: 'R13' } });
+  });
+
+  it('the log is read back by temposFromLog: two spans of one name are summed', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R25.1-R25.20'));
+    hook(box, stop);
+    hook(box, launch(box, 'R25.21-R25.40'));
+    hook(box, after(box, 'R25.21-R25.40'));
+    const lines = logLines(box);
+    expect(lines.map((l) => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'R25 start',
+      'R25 end',
+      'R25 start',
+      'R25 end',
+    ]);
+  });
+
+  it('a subagent call, another role, a call outside the cloud and a prompt without the lines write nothing', () => {
+    const subagent = testerBox();
+    silent(hook(subagent, { ...launch(subagent, 'R0'), agent_id: 'agent-1' }));
+    expect(existsSync(subagent.state)).toBe(false);
+    expect(existsSync(logOf(subagent))).toBe(false);
+
+    const outside = testerBox();
+    silent(hook(outside, launch(outside, 'R0'), { remote: false }));
+    expect(existsSync(logOf(outside))).toBe(false);
+
+    for (const prompt of [
+      phasePrompt,
+      '/implementar-fila #1856',
+      'Fix the login screen.',
+    ]) {
+      const box = sandbox([userLine(prompt), measure(100_000)]);
+      silent(hook(box, launch(box, 'R0')));
+      hook(box, stop);
+      hook(box, after(box, 'R0'));
+      expect(existsSync(logOf(box)), prompt).toBe(false);
+      expect(stateOf(box), prompt).not.toHaveProperty('lote');
+    }
+
+    const noLines = testerBox();
+    for (const prompt of [
+      'Assemble relato.md from the reports of the batches.',
+      '- Batch: R0',
+      '- Working folder: ~/mapping-testes/x/',
+      briefingOf('assembly', folderOf(noLines)),
+    ]) {
+      silent(hook(noLines, { ...launch(noLines, 'R0'), tool_input: { prompt } }));
+      expect(stateOf(noLines)).not.toHaveProperty('lote');
+    }
+    expect(existsSync(logOf(noLines))).toBe(false);
+    silent(hook(noLines, stop));
+    expect(existsSync(logOf(noLines))).toBe(false);
+  });
+
+  it('a non-batch subagent call while no batch is open, and a stop with no batch, write nothing', () => {
+    const box = testerBox();
+    silent(hook(box, stop));
+    silent(hook(box, after(box, 'R0')));
+    expect(existsSync(logOf(box))).toBe(false);
+    expect(stateOf(box)).not.toHaveProperty('lote');
+  });
+
+  it("a subagent's own PostToolUse of an Agent call does not close the batch", () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R0'));
+    silent(hook(box, { ...after(box, 'R0'), agent_id: 'agent-1' }));
+    expect(logLines(box)).toHaveLength(1);
+    expect(stateOf(box)).toHaveProperty('lote');
+  });
+
+  it('an Agent call never feeds the tester gate count or the PR gate', () => {
+    const box = testerBox();
+    for (let n = 0; n < 6; n += 1) silent(hook(box, launch(box, 'R0')));
+    expect(stateOf(box).execucoes ?? 0).toBe(0);
+    silent(hook(box, preCall(RUN_COMMAND)));
+    expect(stateOf(box).execucoes).toBe(1);
+  });
+
+  it('the notice keeps lote, and the end of a batch still lets the notice through', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R0'));
+    const open = (stateOf(box) as unknown as { lote: unknown }).lote;
+    silent(hook(box)); // PostToolUse of a Bash call: the notice rewrites the state
+    expect((stateOf(box) as unknown as { lote: unknown }).lote).toEqual(open);
+    silent(hook(box, preCall(RUN_COMMAND))); // the tester gate rewrites it too
+    expect((stateOf(box) as unknown as { lote: unknown }).lote).toEqual(open);
+    appendFileSync(box.transcript, measure(TESTER_TRIGGER + 1) + '\n');
+    const warning = warningOf(hook(box, after(box, 'R0')));
+    expect(warning.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+    expect(logLines(box)).toHaveLength(2);
+    expect(stateOf(box)).not.toHaveProperty('lote');
+  });
+
+  it('a write error exits 0, records the erro, opens no batch and never refuses the call', () => {
+    const box = testerBox();
+    const blocker = join(box.tmp, 'rounds-file');
+    writeFileSync(blocker, 'x');
+    const call = launch(box, 'R0');
+    call.tool_input = { prompt: briefingOf('R0', blocker) };
+    const result = hook(box, call);
+    silent(result);
+    expect(stateOf(box).erro).toMatchObject({ mensagem: expect.any(String) });
+    expect(stateOf(box)).not.toHaveProperty('lote');
+  });
+
+  it('an unreadable state, an unreadable transcript and malformed input exit 0, silent', () => {
+    const corrupt = testerBox();
+    mkdirSync(join(corrupt.tmp, 'context-guard'), { recursive: true });
+    writeFileSync(corrupt.state, '{not json');
+    silent(hook(corrupt, launch(corrupt, 'R0')));
+    expect(existsSync(logOf(corrupt))).toBe(false);
+
+    const missing = testerBox();
+    silent(
+      hook(missing, {
+        ...launch(missing, 'R0'),
+        transcript_path: join(missing.tmp, 'absent.jsonl'),
+      }),
+    );
+
+    silent(hook(testerBox(), launch(testerBox(), 'R0'), { raw: 'not json' }));
+    silent(hook(testerBox(), stop, { raw: '{}' }));
+  });
+
+  it('the SubagentStop of an unreadable state exits 0, silent', () => {
+    const box = testerBox();
+    hook(box, launch(box, 'R0'));
+    writeFileSync(box.state, '{not json');
+    silent(hook(box, stop));
+    expect(logLines(box)).toHaveLength(1);
+  });
+
+  it('.claude/settings.json: PreToolUse matcher Bash|Agent|Task and a SubagentStop group with the same command and timeout', () => {
+    const settings = JSON.parse(readFileSync('.claude/settings.json', 'utf8')) as {
+      hooks: Record<string, { matcher?: string; hooks: Record<string, unknown>[] }[]>;
+    };
+    const hookEntry = {
+      type: 'command',
+      command: 'node "$CLAUDE_PROJECT_DIR/scripts/ci/contextGuard.mjs"',
+      timeout: 10,
+    };
+    expect(settings.hooks.PreToolUse).toEqual([
+      { matcher: 'Bash|Agent|Task', hooks: [hookEntry] },
+    ]);
+    expect(settings.hooks.SubagentStop).toEqual([{ hooks: [hookEntry] }]);
+    const matcher = new RegExp(`^(?:${settings.hooks.PreToolUse![0]!.matcher})$`);
+    for (const tool of ['Bash', 'Agent', 'Task']) expect(matcher.test(tool)).toBe(true);
+    expect(matcher.test('Read')).toBe(false);
+  });
+
+  it('the header comment of contextGuard.mjs describes the batch records and the state field', () => {
+    const guard = readFileSync('scripts/ci/contextGuard.mjs', 'utf8');
+    const header = guard.slice(0, guard.indexOf('\nimport {'));
+    expect(header).toContain('Batch records');
+    expect(header).toContain('#3995');
+    expect(header).toContain('SubagentStop');
+    expect(header).toContain('`lote`');
+    expect(header).toContain('tempos.log');
+    expect(header).toContain('run_in_background');
+    expect(header).toContain('testerBatchTimes.mjs');
   });
 });

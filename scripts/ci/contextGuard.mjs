@@ -1,10 +1,12 @@
 // Claude Code context hook (stage #1856, phase GC1; coordinator role: stage #2228, phase CH1; PR gate and
-// tester role: stage #2474, phase CG1). Node only, no dependencies; the measure is that of
-// `contextUsage.mjs` (`lastContext`).
-//   Wired in `.claude/settings.json`, the same command in two events:
+// tester role: stage #2474, phase CG1; tester batch records: stage #3995, phase TB1). Node only, no
+// dependencies; the measure is that of `contextUsage.mjs` (`lastContext`).
+//   Wired in `.claude/settings.json`, the same command in three events:
 //     node "$CLAUDE_PROJECT_DIR/scripts/ci/contextGuard.mjs"
 //   Reads the hook input (JSON) from stdin and branches on `hook_event_name`: `PreToolUse` runs the PR
-//   gate; `PostToolUse`, or no field, runs the notice. Only acts in the cloud (`CLAUDE_CODE_REMOTE=true`).
+//   gate (and, for an `Agent`/`Task` call, the batch start); `SubagentStop` runs the batch end;
+//   `PostToolUse`, or no field, runs the batch end of a foreground subagent call and then the notice. Only
+//   acts in the cloud (`CLAUDE_CODE_REMOTE=true`).
 //   Three roles, decided once from the transcript's initial prompt (`sessionRole`; checked in this order):
 //     - `fase`: a phase or fix session (the prompt opens with `MARCADOR` or with the coordinator's short
 //       prompt), trigger `GATILHO` (240 thousand), hand-over limit `HANDOVER_LIMIT` (270 thousand);
@@ -71,6 +73,20 @@
 //     the state field `execucoes` (calls of the main thread), which only this gate writes: the gate never
 //     touches `contexto`, `ferramenta`, `ultimoAviso` or `saltos`, and the notice keeps `execucoes` when it
 //     rewrites the state. It does not depend on the context and it fails open on any error, like the PR gate.
+//   Batch records (stage #3995, phase TB1; the `PreToolUse` matcher is `Bash|Agent|Task` and a `SubagentStop`
+//   group runs the same command): in a `testador` session, the main thread's subagent call (`Agent`, or
+//   `Task` in older clients) whose `prompt` carries both lines of the `consulta.subagente` briefing
+//   (`- Batch: <batch>` and `- Working folder: <path>`) is a batch. The module `testerBatchTimes.mjs` reads
+//   them and maps the batch to a script name (`R<n>`, `secao6`, `visual`; anything else is no batch). The
+//   start appends `<name> start <ISO 8601 UTC>` to `<working folder>/apoio/tempos.log`, the same line
+//   `cloud.mjs mark` writes, so `cloud.mjs tempos` reads it; the open batch is kept in the state field `lote`
+//   (`{ nome, apoio, desde }`), which only the batch code writes (the notice and the tester gate keep it when
+//   they rewrite the state). The end (`<name> end <ISO>`) is written once, by whichever comes first: the
+//   `SubagentStop` event while a batch is open, or the `PostToolUse` of a foreground subagent call
+//   (`run_in_background` not `true`); the `PostToolUse` of a background launch never closes the batch, and a
+//   new start while a batch is open first writes that one's end. Every other role, every call with an
+//   `agent_id` and every prompt without both lines write nothing. The records never refuse or delay a call:
+//   a write error only records the `erro`, like any other failure.
 //   Always exit code 0: the hook never blocks or delays a call except by a gate's deny, and any failure
 //   (an error, an undecided role, no measure, outside the cloud) only silences it.
 import {
@@ -89,6 +105,7 @@ import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { lastContext, limitPath, SESSION_ID } from './contextUsage.mjs';
+import { batchOf, recordMark } from './testerBatchTimes.mjs';
 
 /** Context, in tokens, above which the hook warns a phase (single source; the phase ceiling is 300,000). */
 export const GATILHO = 240000;
@@ -887,6 +904,7 @@ export function handle(input, env = process.env) {
     saltos: jumps,
     erro: erroEstado(erro) ?? state?.erro ?? null,
     ...(Number.isInteger(state?.execucoes) ? { execucoes: state.execucoes } : {}),
+    ...(openBatch(state) !== null ? { lote: state.lote } : {}),
   });
   return warn ? warningOutput(contexto, jumps, papel, gatilho) : null;
 }
@@ -962,6 +980,92 @@ export function handleGate(input, env = process.env) {
   return pullRequest ? prGate(papel, transcript) : testerGate(file, state, papel, step);
 }
 
+/** The tools that launch a subagent (`Task` in older clients). */
+const SUBAGENT_TOOLS = ['Agent', 'Task'];
+
+/** Whether the input is a call with an `agent_id`, made by a subagent. */
+function fromSubagent(input) {
+  return typeof input.agent_id === 'string' && input.agent_id !== '';
+}
+
+/** The open batch kept in the state (`{ nome, apoio, desde }`), or `null`. */
+function openBatch(state) {
+  const lote = state?.lote;
+  return lote !== null &&
+    typeof lote === 'object' &&
+    typeof lote.nome === 'string' &&
+    typeof lote.apoio === 'string'
+    ? lote
+    : null;
+}
+
+/** The state without the open batch. */
+function withoutBatch(state) {
+  const next = { ...state };
+  delete next.lote;
+  return next;
+}
+
+/**
+ * The batch start (`PreToolUse` of a subagent call in the main thread of a `testador` session): writes
+ * `<name> start` to the batch's `tempos.log` and keeps the batch in `lote`; an open batch gets its end
+ * first. Silent for any other role, a call with an `agent_id` and a prompt without both briefing lines.
+ * Throws on any failure (the caller turns it into the `erro`).
+ */
+export function handleBatchStart(input, env = process.env) {
+  if (env.CLAUDE_CODE_REMOTE !== 'true') return;
+  if (!SUBAGENT_TOOLS.includes(input.tool_name) || fromSubagent(input)) return;
+  const sessionId = input.session_id;
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return;
+  const transcript = input.transcript_path;
+  if (typeof transcript !== 'string' || transcript === '') return;
+
+  const file = statePath(sessionId);
+  let state = loadState(file); // a corrupted state throws: the records fail open
+  const papel = resolveRole(state, transcript);
+  if (papel === null) return;
+  state = recordRole(file, state, papel);
+  if (papel !== 'testador') return;
+  const batch = batchOf(input.tool_input?.prompt);
+  if (batch === null) return;
+  const open = openBatch(state);
+  if (open !== null) {
+    try {
+      recordMark(open.apoio, open.nome, 'end');
+    } catch {
+      // The old batch's end is lost; the new batch still gets its start.
+    }
+  }
+  const desde = new Date();
+  recordMark(batch.apoio, batch.nome, 'start', desde);
+  saveState(file, {
+    ...withoutBatch(state),
+    lote: { nome: batch.nome, apoio: batch.apoio, desde: desde.toISOString() },
+  });
+}
+
+/**
+ * The batch end: `SubagentStop`, or the `PostToolUse` of a foreground subagent call in the main thread
+ * (`run_in_background` not `true`: a background launch fires `PostToolUse` at launch). Writes `<name> end`
+ * once and clears `lote`; with no open batch it does nothing. Throws on any failure.
+ */
+export function handleBatchEnd(input, env = process.env) {
+  if (env.CLAUDE_CODE_REMOTE !== 'true') return;
+  if (input.hook_event_name !== 'SubagentStop') {
+    if (!SUBAGENT_TOOLS.includes(input.tool_name) || fromSubagent(input)) return;
+    if (input.tool_input?.run_in_background === true) return;
+  }
+  const sessionId = input.session_id;
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return;
+  const file = statePath(sessionId);
+  const state = loadState(file);
+  const open = openBatch(state);
+  if (open === null) return;
+  // The state goes first: a failed write loses this end but never blocks the next batch's start.
+  saveState(file, withoutBatch(state));
+  recordMark(open.apoio, open.nome, 'end');
+}
+
 function erroEstado(mensagem) {
   return mensagem === null ? null : { mensagem, em: new Date().toISOString() };
 }
@@ -988,13 +1092,31 @@ function recordError(raw, error) {
   }
 }
 
+/** Runs the hook for one event: the batch records and the gate or the notice; returns the JSON to print, or `null`. */
+function dispatch(input, raw) {
+  const event = input.hook_event_name;
+  if (event === 'SubagentStop') {
+    handleBatchEnd(input);
+    return null;
+  }
+  if (event === 'PreToolUse') {
+    if (!SUBAGENT_TOOLS.includes(input.tool_name)) return handleGate(input);
+    handleBatchStart(input);
+    return null;
+  }
+  try {
+    handleBatchEnd(input);
+  } catch (error) {
+    recordError(raw, error); // the notice below still runs
+  }
+  return handle(input);
+}
+
 function main() {
   let raw = '';
   try {
     raw = readFileSync(0, 'utf8');
-    const input = readInput(raw);
-    const out =
-      input.hook_event_name === 'PreToolUse' ? handleGate(input) : handle(input);
+    const out = dispatch(readInput(raw), raw);
     if (out !== null) process.stdout.write(`${out}\n`);
   } catch (error) {
     recordError(raw, error);
