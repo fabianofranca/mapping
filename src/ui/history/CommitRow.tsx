@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
 import { t } from '../../i18n';
+import type { ThreadAuthorKind } from '../../model';
 import { shortHash, commitSubject, type HistoryEntry } from '../../storage/git/history';
 import type { RowSummary } from '../../store/gitHistory';
 import { locale } from '../../store/settings';
@@ -12,6 +13,9 @@ import { commitSummary } from './commitSummary';
 // One row of the History window (stage #3219, GH4, decisions 4 and 10): a button with
 // `aria-pressed` (click, Ctrl/⌘+click, Enter and Ctrl/⌘+Enter, the arrows between rows) and the
 // menu with "Changes in this commit". Uncommitted changes is the same row without a commit.
+
+/** A commit author is only looked up for a face (by email); nothing here signs as a person. */
+const COMMIT_AUTHOR_KIND: ThreadAuthorKind = 'human';
 
 interface RowProps {
   /** The row's key: the commit hash, or `working` for Uncommitted changes. */
@@ -93,7 +97,7 @@ export function CommitRow({
 }: CommitRowProps) {
   const { name: commitName, email, timestamp } = entry.commit.author;
   const author = useMemo(
-    () => ({ kind: 'human' as const, name: commitName, email }),
+    () => ({ kind: COMMIT_AUTHOR_KIND, name: commitName, email }),
     [commitName, email],
   );
   const { face } = useAuthorFace(author);
