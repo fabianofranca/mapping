@@ -60,8 +60,13 @@ interface Walked {
   readonly path: string;
   readonly real: string;
   readonly size: number;
-  /** Modification time: with the size, what tells that a file changed (the package cache key). */
+  /**
+   * What tells that a file changed (the package cache key): the modification time, the change time (a write moves it even
+   * when the `mtime` is restored, as `cp -p` and `touch -r` do) and the inode (a replaced file has another one).
+   */
   readonly mtimeMs: number;
+  readonly ctimeMs: number;
+  readonly ino: number;
 }
 
 interface WalkResult {
@@ -96,7 +101,14 @@ async function walkFiles(dir: string): Promise<WalkResult> {
           );
         }
         const info = await stat(real);
-        found.push({ path, real, size: info.size, mtimeMs: info.mtimeMs });
+        found.push({
+          path,
+          real,
+          size: info.size,
+          mtimeMs: info.mtimeMs,
+          ctimeMs: info.ctimeMs,
+          ino: info.ino,
+        });
       }
     }
   };
@@ -166,8 +178,10 @@ const packageKeys = new WeakMap<ReadPackage, string>();
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 
 /**
- * The package key (decision 18): the real folder, the specialization file, `raw` and the path, size and `mtime` of every
- * file the walk found, plus the folders it skipped. The walk runs on every call, so a changed file changes the key.
+ * The package key (decision 18): the real folder, the specialization file, `raw` and the path, size, `mtime` (plus the
+ * `ctime` and the inode) of every file the walk found, plus the folders it skipped. The walk runs on every call, so a
+ * changed file changes the key. The sizes in the key are what lets a hit skip the size limits of the read (they are
+ * checked on the miss that built the entry), and the walk skips links, so `path` is the file `real` names.
  */
 function packageKey(
   dir: string,
@@ -176,7 +190,9 @@ function packageKey(
   walked: readonly Walked[],
   ignored: readonly string[],
 ): string {
-  const stamps = walked.map((f) => `${f.path}:${f.size}:${f.mtimeMs}`).join('\n');
+  const stamps = walked
+    .map((f) => `${f.path}:${f.size}:${f.mtimeMs}:${f.ctimeMs}:${f.ino}`)
+    .join('\n');
   return sha1(
     [dir, specPath ?? '-', raw ? 'raw' : 'text', ignored.join('\0'), stamps].join('\n'),
   );

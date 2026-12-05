@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -206,6 +207,20 @@ describe('the package cache of a batch', () => {
     validations.levels.length = 0;
     ok(await plan('touched'));
     expect(validations.levels).toEqual([]);
+  });
+
+  it('a same-size rewrite that restores the mtime validates the package again', async () => {
+    copyPackage('restored');
+    ok(await plan('restored'));
+    validations.levels.length = 0;
+    const file = component('restored');
+    const before = statSync(file);
+    const text = readFileSync(file, 'utf8');
+    // The same bytes in another order of the characters of the first word, then the old `mtime` back (`cp -p`, `touch -r`).
+    writeFileSync(file, text.replace(/^(.)(.)/, '$2$1'));
+    utimesSync(file, before.atime, before.mtime);
+    ok(await plan('restored'));
+    expect(levels(3)).toBe(1);
   });
 
   it('validate_library at level 1 and at level 3 are two reports', async () => {
