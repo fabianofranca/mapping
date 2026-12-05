@@ -12,6 +12,7 @@ export interface TypeInput {
   readonly id: string;
   readonly name?: string;
   readonly role?: string;
+  readonly usage?: unknown;
   readonly fields?: readonly unknown[];
 }
 
@@ -55,6 +56,7 @@ export function specJson(input: LibraryInput = {}): Record<string, unknown> {
           id: type.id,
           name: type.name ?? type.id,
           ...(type.role === undefined ? {} : { accessibility: { role: type.role } }),
+          ...(type.usage === undefined ? {} : { usage: type.usage }),
           fields: type.fields ?? [],
         })),
       },

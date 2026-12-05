@@ -424,6 +424,17 @@ export const templatePtBR: {
   'model.spec.designOffExcludes': 'off exclui params e check',
   'model.spec.designMustBeFalse': 'deve ser false',
   'model.spec.designTextMax': 'no máximo {max} caracteres',
+  'model.spec.usageAliasesShape': 'deve ser uma lista de textos',
+  'model.spec.usageLevelShape': 'deve ser uma lista de opções do campo',
+  'model.spec.usageAliasesMax': 'no máximo {max} apelidos',
+  'model.spec.usageAliasRepeated': 'o apelido "{alias}" está repetido',
+  'model.spec.usageEmphasisShape':
+    'deve ser "high", "medium" ou "low", ou um objeto com "field"',
+  'model.spec.usageEmphasisNeedsLevel':
+    'um destaque por campo precisa de high, medium ou low',
+  'model.spec.usageOptionRepeated': 'a opção "{option}" já está em "{level}"',
+  'model.spec.usageRelatedMax': 'no máximo {max} tipos relacionados',
+  'model.spec.usageRelatedSelf': 'um tipo não pode ser relacionado a ele mesmo',
   'model.spec.designSeverity': 'deve ser "must" ou "should"',
   'model.spec.containerClassKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.containerClassIdInvalid': 'id inválido; use [a-z0-9-]+',
