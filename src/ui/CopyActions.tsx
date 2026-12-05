@@ -20,6 +20,8 @@ import {
 import { duplicateSelection, pasteBlockedKey, pasteTabCopy } from '../app/itemPaste';
 import type { PasteTarget } from '../model/pasteItems';
 import {
+  containerTargetIn,
+  exportContainerImage,
   exportMarkingIds,
   exportMarkingsImage,
   exportRefusalKey,
@@ -121,29 +123,36 @@ export function WrapMenuItem({
 }
 
 /**
- * "Export image…": the PNG of the marking (or of the selection it belongs to) at the original
- * size. A read, so it never hides on lock, read-only or review; when it cannot run (different
- * images, no image file, a marking still only in the proposal) it is disabled and the reason goes
+ * "Export image…": the PNG of the marking (or of the selection it belongs to), or of the whole container, at the
+ * original size. A read, so it never hides on lock, read-only or review; when it cannot run (different spaces, a
+ * canvas marking that is not a component, a target still only in the proposal) it is disabled and the reason goes
  * in `title`, like `WrapMenuItem`.
  */
 export function ExportImageItem({
-  markingId,
+  target,
   close,
 }: {
-  readonly markingId: string;
+  readonly target: ItemCopyTarget;
   readonly close: () => void;
 }) {
   const editor = useEditor();
-  const ids = exportMarkingIds(editor, markingId);
-  const target = exportTargetIn(editor.store.committed.value, ids);
+  const committed = editor.store.committed.value;
+  if (target.kind === 'a') return null;
+  const ids = target.kind === 'm' ? exportMarkingIds(editor, target.id) : [];
+  const exportTarget =
+    target.kind === 'i'
+      ? containerTargetIn(committed, target.id)
+      : exportTargetIn(committed, ids);
   return (
     <Button
       role="menuitem"
-      disabled={!target.ok}
-      title={target.ok ? undefined : t(exportRefusalKey(target.reason))}
+      disabled={!exportTarget.ok}
+      title={exportTarget.ok ? undefined : t(exportRefusalKey(exportTarget.reason))}
       onClick={() => {
         close();
-        void exportMarkingsImage(editor, exportMarkingIds(editor, markingId));
+        void (target.kind === 'i'
+          ? exportContainerImage(editor, target.id)
+          : exportMarkingsImage(editor, exportMarkingIds(editor, target.id)));
       }}
     >
       {t('export.image.action')}
@@ -297,7 +306,7 @@ export function CopyMenuItems({
             )}
         </>
       )}
-      {target.kind === 'm' && <ExportImageItem markingId={target.id} close={close} />}
+      <ExportImageItem target={target} close={close} />
       <CiteItem target={target} close={close} />
       {commentable && <CommentItem anchor={anchorOf(target)} close={close} />}
       {selectable && <SelectContentsItem markingId={target.id} close={close} />}

@@ -101,6 +101,8 @@ export interface RenderOptions {
   readonly pixelSafe?: boolean;
   /** An embedded image (`data:`) finished loading: time to redraw. */
   readonly onImageLoaded?: () => void;
+  /** Called around each embedded image load (`begin` when it starts, `end` when it loaded or failed): the export waits on it. */
+  readonly embeddedLoad?: { readonly begin: () => void; readonly end: () => void };
   /** Colors of the placeholder and of the unknown node (default: `DEFAULT_PALETTE`). */
   readonly palette?: Partial<RenderPalette>;
   /**
@@ -784,31 +786,40 @@ class Renderer {
         apply(ready);
         return [image];
       }
-      loadEmbeddedImage(paint.src, {
-        onLoad: (element) => {
-          apply(element);
-          this.options.onImageLoaded?.();
-        },
-        onError: () => {
-          this.warn('image-decode-failed');
-        },
-      });
+      this.loadEmbedded(paint.src, (element) => apply(element));
       return [image];
     }
     // Image as a fill of an ellipse/path: Konva uses `fillPatternImage`.
-    loadEmbeddedImage(paint.src, {
-      onLoad: (element) => {
-        shape.fillPriority('pattern');
-        shape.fillPatternImage(grayscaleSource(element, paint.grayscale));
-        shape.fillPatternScale({
-          x: box.width / Math.max(1, element.naturalWidth),
-          y: box.height / Math.max(1, element.naturalHeight),
-        });
-        this.options.onImageLoaded?.();
-      },
+    this.loadEmbedded(paint.src, (element) => {
+      shape.fillPriority('pattern');
+      shape.fillPatternImage(grayscaleSource(element, paint.grayscale));
+      shape.fillPatternScale({
+        x: box.width / Math.max(1, element.naturalWidth),
+        y: box.height / Math.max(1, element.naturalHeight),
+      });
     });
     shape.fill(this.palette.placeholderFill);
     return [shape];
+  }
+
+  /**
+   * Loads an embedded image and tells `embeddedLoad` (when given) that one more is in flight until it settles, loaded
+   * or failed, so the export can wait for it; `onImageLoaded` follows a successful load.
+   */
+  private loadEmbedded(src: string, onLoad: (element: HTMLImageElement) => void): void {
+    const track = this.options.embeddedLoad;
+    track?.begin();
+    loadEmbeddedImage(src, {
+      onLoad: (element) => {
+        onLoad(element);
+        this.options.onImageLoaded?.();
+        track?.end();
+      },
+      onError: () => {
+        this.warn('image-decode-failed');
+        track?.end();
+      },
+    });
   }
 
   private remoteImageFill(

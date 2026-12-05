@@ -1,4 +1,4 @@
-import { BatchRuleError, createBatchMarking } from './batchMarkings';
+import { BatchRuleError, createBatchMarking, type SlotChildFit } from './batchMarkings';
 import type { CreateMarkingArgs, MarkingContext } from './batchMarkings';
 import type { ComponentType } from './componentMarkings';
 import { ModelError } from './errors';
@@ -82,6 +82,8 @@ export interface CreatedTreeNode {
   readonly typeRef: AnnotationTypeRef | null;
   readonly componentName: string | null;
   readonly notes: readonly string[];
+  /** Set for a node inside a slot: the batch decides its "did not fit" warning once the project is laid out. */
+  readonly slotChild?: SlotChildFit;
   readonly alias?: string;
   readonly annotationAlias?: string;
 }
@@ -505,6 +507,7 @@ function createNode(
       typeRef: made.typeRef,
       componentName: made.componentName,
       notes: made.notes,
+      ...(made.slotChild === null ? {} : { slotChild: made.slotChild }),
       ...(node.as === undefined ? {} : { alias: node.as }),
       ...(node.annotationAs === undefined ? {} : { annotationAlias: node.annotationAs }),
     });

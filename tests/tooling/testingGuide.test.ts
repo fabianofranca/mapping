@@ -504,7 +504,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
   });
 
@@ -573,7 +573,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
   });
 
@@ -649,11 +649,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R90.');
+      expect(prompt).toContain('R5, R8 and R9 to R91.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
@@ -827,11 +827,28 @@ describe('TR2 — reduced R0 in the retest, visual pass and real time', () => {
     expect(section).toMatch(/[Rr]etest[\s\S]{0,200}only the windows and dialogs/);
   });
 
-  it('the real time comes from apoio/tempos.log, through mark(), and is never estimated', () => {
-    expect(cloud).toMatch(/\bmark\(/);
+  it('the real time comes from apoio/tempos.log, written by the context hook per batch, and is never estimated', () => {
     expect(cloud).toContain('tempos.log');
+    expect(cloud).toMatch(/context hook (marks|records) each batch/i);
+    expect(cloud).toMatch(/main session does not mark by hand/i);
+    expect(cloud).not.toContain('The `mark` of each script is yours');
     expect(cloud).toContain('time not measured');
     expect(cloud).toMatch(/never estimate/i);
+  });
+
+  it('the subagent briefing gives the hook as the reason for no `mark` and names the lines it reads', () => {
+    const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
+    const briefing = consulta.slice(
+      consulta.indexOf('## Subagent per batch'),
+      consulta.indexOf('## Directed round in groups'),
+    );
+    expect(briefing).toMatch(/do not use `mark` \(the context hook marks the batch/);
+    expect(briefing).toMatch(
+      /context hook marks the batch[\s\S]{0,40}`Batch:`[\s\S]{0,40}`Working folder:`[\s\S]{0,80}stay in this form/,
+    );
+    expect(briefing).not.toMatch(
+      /is the main session's: before the script's first batch/,
+    );
   });
 
   it('the section 10 template does not ask for an estimated time and points to tempos.log', () => {
@@ -840,14 +857,16 @@ describe('TR2 — reduced R0 in the retest, visual pass and real time', () => {
     expect(templates).toContain('tempos.log');
   });
 
-  it('section 6 marks the time (secao6) and the report copies the `cloud.mjs tempos` output (stage #482, GT3)', () => {
+  it('section 6 is the batch `secao6` the hook marks and the report copies the `cloud.mjs tempos` output (stage #482, GT3)', () => {
     const start = guide.indexOf('## 6. Install the MCP server');
     const section6 = guide.slice(start, guide.indexOf('## 7. ', start));
-    expect(section6).toContain("mark(apoioDir, 'secao6', 'start')");
-    expect(section6).toContain("mark(apoioDir, 'secao6', 'end')");
+    expect(section6).toContain('`secao6`');
+    expect(section6).toMatch(/hook marks/);
+    expect(section6).not.toContain("mark(apoioDir, 'secao6'");
     expect(cloud).toMatch(/cloud\.mjs tempos/);
     const templates = guide.slice(guide.indexOf('## 10. Templates'));
     expect(templates).toMatch(/cloud\.mjs tempos/);
+    expect(templates).toMatch(/Time per script:[^\n]*written by the (context )?hook/);
   });
 
   it('the two tester messages in docs/FLOW.md have the visual pass line', () => {
@@ -1426,9 +1445,9 @@ describe('lean docs/TESTING-NUVEM.md and TESTING-NUVEM-CONSULTA.md (#1533, TE1)'
   const cloud = read('docs/TESTING-NUVEM.md');
   const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
 
-  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore) and to 35,400 in SM2 of #3436 (R74 in block 1 widens the blocks table again).
-  it('TESTING-NUVEM.md has up to 35,400 characters', () => {
-    expect(cloud.length).toBeLessThanOrEqual(35_400);
+  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore) and to 35,400 in SM2 of #3436 (R74 in block 1 widens the blocks table again) and to 35,550 in CL1 of #3995 (the "Never" bullet on deleting projects also covers a copy the round created) and to 35,600 in the closing of #4056 (R75 moves to block 1 and widens the blocks table).
+  it('TESTING-NUVEM.md has up to 35,600 characters', () => {
+    expect(cloud.length).toBeLessThanOrEqual(35_600);
   });
 
   it('the CONSULTA brings the keys and TESTING-NUVEM.md points to the secao of each one', () => {

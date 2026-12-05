@@ -112,6 +112,49 @@ describe('valid files', () => {
     });
   });
 
+  it('counts the types with a component that declare usage; a type without it is never a warning (stage #3588)', async () => {
+    const spec: Json = {
+      format: 'mapping-spec',
+      formatVersion: 30,
+      id: 'ui',
+      name: 'UI',
+      version: 1,
+      layers: [
+        {
+          id: 'controls',
+          name: 'Controls',
+          color: '#112233',
+          annotationTypes: [
+            {
+              id: 'button',
+              name: 'Button',
+              fields: [],
+              component: 'components/button.json',
+              usage: { when: 'An action.' },
+            },
+            {
+              id: 'link',
+              name: 'Link',
+              fields: [],
+              component: 'components/link.json',
+            },
+            // Declares it, but has no component: not counted.
+            { id: 'note', name: 'Note', fields: [], usage: { when: 'A note.' } },
+          ],
+        },
+      ],
+    };
+    const result = ok(
+      await mcp.call<Validated>('validate_specialization', { text: text(spec) }),
+    );
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings ?? []).toEqual([]);
+    expect(result.spec).toMatchObject({ formatVersion: 30, components: 2, usage: 1 });
+    const keys = Object.keys(result.spec as object);
+    expect(keys.indexOf('usage')).toBe(keys.indexOf('components') + 1);
+  });
+
   it('warns about a declared but unused platform and a type without code, without invalidating', async () => {
     const spec = sdui();
     // The SDUI `screen` no longer has `code`; the `desktop` platform is used by nobody.

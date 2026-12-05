@@ -1230,7 +1230,10 @@ export const ptBR: Dictionary = {
   'export.image.action': 'Exportar imagem…',
   'export.image.differentImages':
     'As marcações selecionadas estão em imagens diferentes. Selecione marcações da mesma imagem.',
-  'export.image.noImage': 'Esta marcação não tem arquivo de imagem para exportar.',
+  'export.image.notDrawn':
+    'Só componentes podem ser exportados do canvas. Notas não são exportadas.',
+  'export.image.remoteLeftOut':
+    'Algumas imagens remotas não puderam ser incluídas; aparecem como um marcador.',
   'export.image.notInProject':
     'Esta marcação ainda não está no projeto. Aplique a proposta antes.',
   'export.image.selectionWord': 'seleção',

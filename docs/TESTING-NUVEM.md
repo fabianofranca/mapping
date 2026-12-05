@@ -7,7 +7,7 @@ The session is created by the **orchestrator** of the automated flow (`docs/PROC
 - **Directed by a list of scripts or steps:** "Read `docs/TESTING-NUVEM.md` and run in `modo dirigido`: R0 and R2. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`."
 - **Directed by the findings of a previous report:** "… in `modo dirigido`: findings 2 to 5 of the report at <comment link>. `<tail>`" (finding number or code, such as "A1 to A3")
 - **Directed by the phases of a stage:** "… in `modo dirigido`: phases X and Y of stage #301. `<tail>`"
-- **Full:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo`. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`." (R0 to R90; order in "What to run")
+- **Full:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo`. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`." (R0 to R91; order in "What to run")
 - **Full, in a block:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo, bloco k de n`. `<tail>`" (only the scripts of block k in the table of "Full round in blocks")
 - **Directed, in a group:** "… in `modo dirigido`, `grupo k de n`: R12. `<tail>`" (only the scripts of group k from `round-guide.mjs --grupos`; see "Directed round in groups")
 - **Only a link to a Mapping PR** ("Test <link>"): treat it as directed by the scripts the PR touches; read the PR body and files, build the list and follow the usual mode.
@@ -95,7 +95,7 @@ Rules of this session:
 
 ## What to run
 
-**Full round (default).** All the scripts, **R0 to R90** (without RP, RF, RA, RB, RT and RQ), in the order of the guide's "Start here" table and with the dependencies at the beginning of section 8: R0, R1, R2, section 6 (test repository and MCP), R3, R4, R6, R7, R5, R8 and R9 to R90. Section 9 of the guide does not come in. With `bloco k de n` in the message, you run only block k (see "Full round in blocks").
+**Full round (default).** All the scripts, **R0 to R91** (without RP, RF, RA, RB, RT and RQ), in the order of the guide's "Start here" table and with the dependencies at the beginning of section 8: R0, R1, R2, section 6 (test repository and MCP), R3, R4, R6, R7, R5, R8 and R9 to R91. Section 9 of the guide does not come in. With `bloco k de n` in the message, you run only block k (see "Full round in blocks").
 
 **R21 and the release tag; a step that requires the owner.** Before R21, or before a step that only a person could do: `node scripts/testing/cloud.mjs secao consulta.regras`. R21 tests the real release and uses the tag in the message (`sem R21` takes it out of the round).
 
@@ -123,18 +123,18 @@ In the three cases, **do not ask for confirmation**: build the list and put it a
 
 ## Full round in blocks
 
-The full round (R0 to R90) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.
+The full round (R0 to R91) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.
 
-| Block | Scripts, in the order of the guide                                                                   | Steps |
-| ----- | ---------------------------------------------------------------------------------------------------- | ----- |
-| 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56, R74 and R85 | 205   |
-| 2     | R0, section 6, R25, R52, R68 and R79                                                                 | 176   |
-| 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78 and R77                                        | 198   |
-| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54 and visual pass        | 195   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R75                                             | 168   |
-| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                         | 210   |
-| 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88 and R90                                        | 196   |
-| 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76, R86 and R89          | 201   |
+| Block | Scripts, in the order of the guide                                                                        | Steps |
+| ----- | --------------------------------------------------------------------------------------------------------- | ----- |
+| 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56, R74, R75 and R85 | 218   |
+| 2     | R0, section 6, R25, R52, R68 and R79                                                                      | 176   |
+| 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78 and R77                                             | 198   |
+| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91 and visual pass        | 207   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R81                                                  | 172   |
+| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                              | 210   |
+| 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88 and R90                                             | 196   |
+| 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76, R86 and R89               | 201   |
 
 There are 8 blocks. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
@@ -173,9 +173,9 @@ The body (chains, group mode and retests together): `node scripts/testing/cloud.
 
 **Grouped ✅.** In the steps table, consecutive steps of the same script that passed **without a note** become a one-line **range** (`R11.1 to R11.10 | | ✅ |`). ❌, "not executed" and steps with a note get their own line; the range restarts after them. In the directed round by findings, the range only joins steps of the same originating finding. The **Summary** keeps counting by step: ten steps in a range are ten ✅.
 
-**Real time.** Mark the start and end of each script and of the visual pass (`visual`) with `mark(apoioDir, '<script>', 'start' | 'end')` (also `cloud.mjs mark`); `cloud-up.sh` already marks `ambiente`, and section 6 is `secao6`. The **Time per script** comes from `apoio/tempos.log`: `node scripts/testing/cloud.mjs tempos <apoio>` (duration per name, total of `run` and of checks): **copy the output and the warnings** (a name without a pair is "time not measured") into the header. Without the file, write "time not measured" — **never estimate**.
+**Real time.** The context hook records each batch: it writes `start`/`end` to `apoio/tempos.log` around each batch subagent, under the script's name (`R<n>`, `secao6`, `visual`), from the `Batch:` and `Working folder:` lines of the briefing. The main session does not mark by hand; `cloud-up.sh` still marks `ambiente`. The **Time per script** comes from `apoio/tempos.log`: `node scripts/testing/cloud.mjs tempos <apoio>` (duration per name, total of `run` and of checks): **copy the output and the warnings** (a name without a pair is "time not measured") into the header. Without the file, write "time not measured" — **never estimate**.
 
-**Assembly without reading.** Append each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, without opening it, after each script; the totals and the findings (with the final code) come from the subagent's return line. The `mark` of each script is yours: before its first batch and after the last. For the ❌ attachments, read only the finding, through the excerpt that the return line points to.
+**Assembly without reading.** Append each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, without opening it, after each script; the totals and the findings (with the final code) come from the subagent's return line. For the ❌ attachments, read only the finding, through the excerpt that the return line points to.
 
 **Delivery, at the end of the round:**
 
@@ -198,6 +198,6 @@ You do not create a branch, commit or open a PR, and do not edit anything in the
 - Use the **preview** or the Deploy.
 - Edit anything in the repository, open a PR, commit or push (a `git fetch` that a step asks for is allowed: it only adds objects to `.git`): the report goes only as an issue comment (except the commit and push of the captures to the `evidencias` branch).
 - Use folders outside `~/mapping-testes/`, besides the clone.
-- Delete projects or site data in the browser, or clear the site data; open an incognito window.
+- Delete projects or site data in the browser, or clear the site data; open an incognito window. This also covers a copy the round created (for example a second `Local`): clean it up with **Remove from list** or leave it, never **Delete**.
 - Treat as tested what you did not observe: a step that cannot be run stays "not executed (reason)".
 - Send files out of the environment, except the report and the ❌ captures (conversation, sub-issue and `evidencias` branch).
