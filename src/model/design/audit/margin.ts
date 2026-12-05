@@ -50,7 +50,9 @@ function groupByParent(
   for (const marking of subjects) {
     const key =
       marking.parentId !== null && ids.has(marking.parentId) ? marking.parentId : null;
-    out.set(key, [...(out.get(key) ?? []), marking]);
+    const list = out.get(key);
+    if (list === undefined) out.set(key, [marking]);
+    else list.push(marking);
   }
   return out;
 }

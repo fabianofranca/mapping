@@ -219,7 +219,9 @@ function gapGroups(set: SiblingSet): readonly (readonly SetGap[])[] {
   const bands = new Map<number, SetGap[]>();
   for (const gap of set.gaps) {
     if (gap.betweenBands === true || gap.band === undefined) continue;
-    bands.set(gap.band, [...(bands.get(gap.band) ?? []), gap]);
+    const list = bands.get(gap.band);
+    if (list === undefined) bands.set(gap.band, [gap]);
+    else list.push(gap);
   }
   return [...bands.values()];
 }
@@ -313,21 +315,33 @@ function setsByParent(sets: readonly SiblingSet[]): ReadonlyMap<string, SiblingS
   const out = new Map<string, SiblingSet[]>();
   for (const set of sets) {
     if (set.parentId === null) continue;
-    out.set(set.parentId, [...(out.get(set.parentId) ?? []), set]);
+    const list = out.get(set.parentId);
+    if (list === undefined) out.set(set.parentId, [set]);
+    else list.push(set);
   }
   return out;
 }
 
 /** The largest gap among the inner sets of a member that are arranged like the outer one (`0` with none). */
 function insideGap(inner: readonly SiblingSet[] | undefined, outer: SiblingSet): number {
-  const same = (inner ?? []).filter((s) => s.arrangement === outer.arrangement);
-  return Math.max(0, ...same.flatMap((s) => s.gaps.map((g) => g.value)));
+  let largest = 0;
+  for (const set of inner ?? []) {
+    if (set.arrangement !== outer.arrangement) continue;
+    for (const gap of set.gaps) largest = Math.max(largest, gap.value);
+  }
+  return largest;
 }
 
-/** The smallest gap between a member and its neighbors in the outer set (`null` with none). */
-function outsideGap(outer: SiblingSet, id: string): number | null {
-  const around = outer.gaps.filter((g) => g.between.includes(id)).map((g) => g.value);
-  return around.length === 0 ? null : Math.min(...around);
+/** The smallest gap between each member of the outer set and its neighbors, by member id (one pass over the gaps). */
+function outsideGaps(outer: SiblingSet): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  for (const gap of outer.gaps) {
+    for (const id of gap.between) {
+      const known = out.get(id);
+      if (known === undefined || gap.value < known) out.set(id, gap.value);
+    }
+  }
+  return out;
 }
 
 function proximityFinding(
@@ -360,24 +374,34 @@ function proximityFinding(
   };
 }
 
+/** The proximity findings of the members of one outer column or row. */
+function outerFindings(
+  outer: SiblingSet,
+  inner: ReadonlyMap<string, SiblingSet[]>,
+  active: ActiveRule,
+): DesignFinding[] {
+  const minRatio = active.params.minRatio ?? 0;
+  const out: DesignFinding[] = [];
+  let around: ReadonlyMap<string, number> | undefined;
+  for (const member of outer.members) {
+    const inside = insideGap(inner.get(member.id), outer);
+    if (inside <= 0) continue;
+    around ??= outsideGaps(outer);
+    const outside = around.get(member.id);
+    if (outside !== undefined && outside < minRatio * inside - SLACK) {
+      out.push(proximityFinding(outer, member.id, { inside, outside }, active));
+    }
+  }
+  return out;
+}
+
 /** `spacing-proximity`: the space inside a group is not clearly smaller than the space around it. */
 export function spacingProximity(input: CheckInput): readonly DesignFinding[] {
   const active = input.rules[PROXIMITY_RULE];
   if (active === undefined) return [];
-  const minRatio = active.params.minRatio ?? 0;
   const sets = siblingSetsOf(input);
   const inner = setsByParent(sets);
-  const out: DesignFinding[] = [];
-  for (const outer of sets) {
-    if (outer.arrangement !== 'column' && outer.arrangement !== 'row') continue;
-    for (const member of outer.members) {
-      const inside = insideGap(inner.get(member.id), outer);
-      const outside = outsideGap(outer, member.id);
-      if (inside <= 0 || outside === null) continue;
-      if (outside < minRatio * inside - SLACK) {
-        out.push(proximityFinding(outer, member.id, { inside, outside }, active));
-      }
-    }
-  }
-  return out;
+  return sets
+    .filter((s) => s.arrangement === 'column' || s.arrangement === 'row')
+    .flatMap((outer) => outerFindings(outer, inner, active));
 }
