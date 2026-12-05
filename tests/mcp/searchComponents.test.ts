@@ -587,6 +587,24 @@ describe('the sheet block (decision 20)', () => {
     }
   });
 
+  it('an applied copy that is a single file with no package folder has no sheet (render_catalog would refuse it)', async () => {
+    const project = await projectWith('ui');
+    const dir = join(root, 'projetos', project);
+    const file = join(dir, 'mapping.json');
+    const data = JSON.parse(readFileSync(file, 'utf8')) as {
+      specializations: { id: string; file: string }[];
+    };
+    const ui = data.specializations.find((s) => s.id === 'ui')!;
+    cpSync(join(dir, ui.file), join(dir, 'specs', 'ui.spec.json'));
+    ui.file = 'specs/ui.spec.json';
+    rmSync(join(dir, 'specs', 'ui'), { recursive: true });
+    writeFileSync(file, JSON.stringify(data, null, 2));
+    const result = await search({ project, query: 'the main action of the screen' });
+    expect(result.matches.length).toBeGreaterThan(0);
+    const library = result.libraries.find((l) => l.spec === 'ui')!;
+    expect(library.sheet).toBeUndefined();
+  });
+
   it('a library without matches has no sheet', async () => {
     const result = await search({ path: 'specializations/ui', query: 'xyzzy plugh' });
     expect(result.matches).toEqual([]);

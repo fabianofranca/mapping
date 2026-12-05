@@ -21,7 +21,12 @@ import {
 import { loadComponent } from './componentTools';
 import { MAX_DOC_BYTES } from './docFiles';
 import { ToolError } from './errors';
-import { packageByPath, packageOfProject, type PackageSource } from './library';
+import {
+  listPackageFiles,
+  packageByPath,
+  packageOfProject,
+  type PackageSource,
+} from './library';
 import type { Roots } from './paths';
 import { findProject, loadProject } from './projects';
 
@@ -168,13 +173,19 @@ export async function libraryOf(opened: PackageSource): Promise<SearchLibrary> {
   };
 }
 
+/** The libraries in scope and the ids of those a `sheet` can draw (`null`: all, a library by `path`). */
+interface Scope {
+  readonly libraries: SearchLibrary[];
+  readonly sheets: ReadonlySet<string> | null;
+}
+
 /** The libraries the request is about: every applied one, one by `specId`, or one by `path`. */
-async function librariesInScope(
-  roots: Roots,
-  args: ComponentSearchArgs,
-): Promise<SearchLibrary[]> {
+async function librariesInScope(roots: Roots, args: ComponentSearchArgs): Promise<Scope> {
   if (args.path !== undefined)
-    return [await libraryOf(await packageByPath(roots, args.path))];
+    return {
+      libraries: [await libraryOf(await packageByPath(roots, args.path))],
+      sheets: null,
+    };
   const location = await findProject(roots, args.project!);
   const loaded = await loadProject(roots, location);
   const all = loaded.project.specializations;
@@ -192,14 +203,17 @@ async function librariesInScope(
     );
   }
   const libraries: SearchLibrary[] = [];
+  const sheets = new Set<string>();
   for (const s of applied) {
     // A copy that is missing or invalid has no specialization and is left out.
     if (s.spec === null) continue;
     libraries.push(
       await libraryOf(packageOfProject(roots, location.dir, s.file, s.spec)),
     );
+    // `render_catalog` draws only a copy that is a package folder: a single file gets no `sheet`.
+    if ((await listPackageFiles(roots, location.dir, s.file)) !== null) sheets.add(s.id);
   }
-  return libraries;
+  return { libraries, sheets };
 }
 
 function requestOf(args: ComponentSearchArgs): SearchRequest {
@@ -238,10 +252,12 @@ function withSheets(
   libraries: readonly LibraryCoverage[],
   matches: readonly ComponentMatch[],
   args: ComponentSearchArgs,
+  drawable: ReadonlySet<string> | null,
 ): Json[] {
   return libraries.map((library) => {
     const types = sheetTypes(matches, library.spec);
-    if (types.length === 0) return { ...library };
+    if (types.length === 0 || (drawable !== null && !drawable.has(library.spec)))
+      return { ...library };
     const scope =
       args.path !== undefined
         ? { path: args.path }
@@ -256,7 +272,7 @@ export async function componentSearch(
   args: ComponentSearchArgs,
 ): Promise<Json> {
   checkArguments(args);
-  const libraries = await librariesInScope(roots, args);
+  const { libraries, sheets } = await librariesInScope(roots, args);
   const result = searchComponents(libraries, requestOf(args));
   return {
     ...(args.query === undefined ? {} : { query: args.query }),
@@ -264,7 +280,7 @@ export async function componentSearch(
     unmatched: result.unmatched,
     matches: result.matches,
     more: result.more,
-    libraries: withSheets(result.libraries, result.matches, args),
+    libraries: withSheets(result.libraries, result.matches, args, sheets),
     ...(result.hint === undefined ? {} : { hint: result.hint }),
   };
 }
