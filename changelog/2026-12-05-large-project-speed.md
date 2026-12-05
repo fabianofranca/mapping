@@ -1,4 +1,4 @@
-# App stalls on large projects: Marking tree renders every row, save serializes whole project — [Não lançado] (épico `epic/large-project-speed`, PR #4102, MCP 0.101.3 (provisional), schema v29 unchanged)
+# App stalls on large projects: Marking tree renders every row, save serializes whole project — 2026-12-05 (épico `epic/large-project-speed`, PR #4102, MCP 0.102.3, schema v29 unchanged)
 
 Stage #4083.
 
@@ -13,6 +13,6 @@ Stage #4083.
 - **Tree on large pages:** the Marking tree draws only the rows near the viewport (a window of rows between two spacers) instead of every row, so opening or editing a page with thousands of markings no longer renders them all; keyboard focus, Locate and scrolling to the selection keep working on rows outside the window.
 - **Canvas bar's panel:** the filter popover no longer reads computed styles while it is closed, so each render of the bar stops forcing a layout.
 - The `dist/index.html` ceiling went up 16 KiB, from 3,211,264 to 3,227,648 bytes, by the budget rule; above the limits, `bug` #4154 for the owner to review
-- MCP 0.101.3 (patch): `src/model/serialization.ts` enters the bundle, with no change in behavior.
+- MCP 0.102.3 (patch): `src/model/serialization.ts` enters the bundle, with no change in behavior.
 - Test script text fixes from the round (docs only): R85.3 expects the accepted count to rise by the row plus its dependencies; R92.10's second `jq` tolerates a marking without a name; R30.13 expects `schemaVersion` 29; R30.12 falls back to empty canvas above the box; R92.9 reads the 2,880 rows on a page not collapsed in R92.6; R0.4b says to choose **Edit** before the Delete.
 - Test script text fix from the retest (docs only): R6.12 expects the second import to take `nome-r6-2.<ext>` (the deleted container keeps `nome-r6.<ext>` reserved while it is in the undo history) and `nome-r6.<ext>` back after the two undos, consistent with R6.13.
