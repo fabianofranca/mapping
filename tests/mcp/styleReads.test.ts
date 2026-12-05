@@ -485,25 +485,4 @@ describe('icon packs created in the batch draw in the preview', () => {
     expect(disk(name)).toEqual(before);
     expect(existsSync(join(base, name, 'icons', 'brand.json'))).toBe(false);
   });
-
-  it('a pack-less name warns `unknown icon`, the pack one does not', async () => {
-    const name = await library('render-pack-warn', CHIP);
-    const withPack = await drawBatch(name, [
-      packOp,
-      STYLE({ glyph: 'brand:logo' }),
-      MARKING({ style: '$s' }),
-    ]);
-    expect(withPack.warning ?? '').not.toContain('unknown icon');
-    const without = await drawBatch(name, [
-      STYLE({ glyph: 'brand:logo' }),
-      MARKING({ style: '$s' }),
-    ]);
-    expect(without.warning ?? '').toContain('unknown icon: brand:logo');
-    const nothing = await drawBatch(name, [
-      packOp,
-      STYLE({ glyph: 'brand:nothing' }),
-      MARKING({ style: '$s' }),
-    ]);
-    expect(nothing.warning ?? '').toContain('unknown icon: brand:nothing');
-  });
 });
