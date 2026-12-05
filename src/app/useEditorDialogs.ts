@@ -30,6 +30,10 @@ export type EditorDialog =
   | { readonly kind: 'settings' }
   /** "Who are you?" (stage #4146): the project has people and nobody is signed, or someone asked to switch. */
   | { readonly kind: 'whoAreYou' }
+  /** The People dialog (PE5, decision 16). */
+  | { readonly kind: 'people' }
+  /** One profile: `personId` edits it, `null` creates the signed-in person's (PE5, decision 15). */
+  | { readonly kind: 'profile'; readonly personId: string | null }
   | { readonly kind: 'deleteImage'; readonly image: ProjectContainer }
   | { readonly kind: 'deleteMarking'; readonly marking: Marking }
   | { readonly kind: 'deleteArrow'; readonly arrow: Arrow }

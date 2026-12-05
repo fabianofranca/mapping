@@ -125,6 +125,22 @@ describe('the main bar: View | Edit', () => {
   });
 });
 
+describe('the main bar: person button', () => {
+  it('sits before Help and Settings', () => {
+    const harness = createHarness(sampleProject());
+    mountBar(harness);
+    const names = screen
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? '');
+    const person = names.indexOf(t('person.who'));
+    expect(person).toBeGreaterThan(-1);
+    expect(person).toBeLessThan(names.indexOf(t('help.open')));
+    expect(names.indexOf(t('help.open'))).toBeLessThan(
+      names.indexOf(t('settings.title')),
+    );
+  });
+});
+
 describe('the empty canvas', () => {
   beforeAll(() => {
     installFakeCanvas();

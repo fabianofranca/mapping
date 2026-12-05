@@ -1,0 +1,163 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sampleProject } from '../model/fixtures';
+import { sampleThread } from '../model/threadFixtures';
+import { clearIdentity } from '../../src/store/identity';
+import { locale } from '../../src/store/settings';
+import { EditorContext } from '../../src/ui/EditorContext';
+import { PeopleDialog } from '../../src/ui/people/PeopleDialog';
+import { createHarness, type Harness } from './harness';
+
+// The People dialog (stage #4146, PE5, decision 16).
+
+beforeEach(() => {
+  localStorage.clear();
+  locale.value = 'en-US';
+  clearIdentity();
+});
+afterEach(() => {
+  cleanup();
+  clearIdentity();
+  localStorage.clear();
+});
+
+async function addPerson(harness: Harness, name: string, email: string, role = '') {
+  const created = await harness.context.session.people.create({
+    name,
+    email,
+    role: role === '' ? null : role,
+  });
+  if (!created.ok) throw new Error(created.error);
+  return created.person;
+}
+
+const carlosThread = () =>
+  sampleThread({
+    id: 't1',
+    messages: [
+      {
+        id: 'm1',
+        author: { kind: 'human', name: 'Carlos Dias', email: 'carlos@example.com' },
+        at: '2026-09-01T10:00:00.000Z',
+        text: 'Hello',
+        proposal: null,
+      },
+    ],
+  });
+
+function mount(harness: Harness, onClose = vi.fn()) {
+  render(
+    <EditorContext.Provider value={harness.context}>
+      <PeopleDialog onClose={onClose} />
+    </EditorContext.Provider>,
+  );
+  return onClose;
+}
+
+async function openActions(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+}
+
+describe('PeopleDialog', () => {
+  it('lists the profiles and the authors without a profile, with the warning', async () => {
+    const harness = createHarness(sampleProject());
+    await addPerson(harness, 'Ana Souza', 'ana@example.com', 'Designer');
+    await harness.context.session.threads.create(carlosThread());
+    mount(harness);
+    expect(
+      screen.getByText('Anyone who opens the project can edit these profiles.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Ana Souza')).toBeTruthy();
+    expect(screen.getByText('Designer')).toBeTruthy();
+    expect(screen.getByText('ana@example.com')).toBeTruthy();
+    expect(screen.getByText('Carlos Dias')).toBeTruthy();
+    expect(screen.getByText('No profile')).toBeTruthy();
+  });
+
+  it('marks two profiles that share an email', async () => {
+    const harness = createHarness(sampleProject());
+    await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    await addPerson(harness, 'Bia Lima', 'bia@example.com');
+    // A git merge of two creations: two files with one email (written past the store's check).
+    const { createPerson, personFilePath, serializePerson } =
+      await import('../../src/model');
+    const twin = createPerson({
+      id: 'twin',
+      name: 'Ana Twin',
+      email: 'ana@example.com',
+      at: '2026-12-02T10:00:00.000Z',
+    });
+    const storage = harness.context.session.storage;
+    await storage.writePerson?.(twin.id, serializePerson(twin));
+    void personFilePath;
+    await harness.context.session.people.scan();
+    mount(harness);
+    await waitFor(() => expect(screen.getAllByText(/Same email as/).length).toBe(2));
+    expect(screen.getByText('Same email as Ana Twin')).toBeTruthy();
+    expect(screen.getByText('Same email as Ana Souza')).toBeTruthy();
+  });
+
+  it('edits any profile', async () => {
+    const harness = createHarness(sampleProject());
+    const ana = await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    mount(harness);
+    await openActions('Ana Souza');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit…' }));
+    const name = screen.getByLabelText('Name') as HTMLInputElement;
+    fireEvent.input(name, { target: { value: 'Ana Costa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(harness.context.session.people.get(ana.id)?.name).toBe('Ana Costa'),
+    );
+    await waitFor(() => expect(screen.getByText('Ana Costa')).toBeTruthy());
+  });
+
+  it('removes with confirmation; "Cancel" keeps it', async () => {
+    const harness = createHarness(sampleProject());
+    const ana = await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    mount(harness);
+    await openActions('Ana Souza');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from project…' }));
+    expect(
+      screen.getByText('Their messages stay, signed with the name they had.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(harness.context.session.people.get(ana.id)).not.toBeNull();
+    await openActions('Ana Souza');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from project…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(harness.context.session.people.get(ana.id)).toBeNull());
+  });
+
+  it('creates a profile for an author, filled in with their name and email', async () => {
+    const harness = createHarness(sampleProject());
+    await harness.context.session.threads.create(carlosThread());
+    mount(harness);
+    await openActions('Carlos Dias');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Create profile…' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Carlos Dias');
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe(
+      'carlos@example.com',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await waitFor(() =>
+      expect(harness.context.session.people.list.value.map((p) => p.email)).toEqual([
+        'carlos@example.com',
+      ]),
+    );
+  });
+
+  it('a read-only project lists with no actions', async () => {
+    const harness = createHarness(sampleProject());
+    await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    await harness.context.session.threads.create(carlosThread());
+    mount(harness);
+    expect(screen.queryAllByRole('button', { name: /^Actions for/ }).length).toBe(2);
+    cleanup();
+    harness.store.load(harness.project(), { readOnly: true });
+    mount(harness);
+    expect(screen.getByText('Ana Souza')).toBeTruthy();
+    expect(screen.getByText('Carlos Dias')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Actions for/ }).length).toBe(0);
+  });
+});
