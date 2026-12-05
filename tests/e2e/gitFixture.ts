@@ -48,6 +48,8 @@ export interface GitFixture {
   readonly hashes: readonly string[];
   /** The project as the open folder holds it: C4's plus an uncommitted rename. */
   readonly working: string;
+  /** The same repository one commit and one `git gc` later (stage #3742); see `replaceGitFolder`. */
+  readonly later?: GitFixture;
 }
 
 function baseProject(): Project {
@@ -105,7 +107,11 @@ interface CommitStep {
 }
 
 /** Builds a repository in a temporary folder with the system `git`, and reads it back. */
-function buildRepo(steps: readonly CommitStep[], working: Project): GitFixture {
+function buildRepo(
+  steps: readonly CommitStep[],
+  working: Project,
+  laterSteps: readonly CommitStep[] = [],
+): GitFixture {
   const root = mkdtempSync(join(tmpdir(), 'mapping-git-'));
   const project = join(root, PROJECT_FOLDER);
   mkdirSync(join(project, 'images'), { recursive: true });
@@ -138,19 +144,31 @@ function buildRepo(steps: readonly CommitStep[], working: Project): GitFixture {
       blocksPng(600, 400, [230, 236, 245], []),
     );
     const hashes: string[] = [];
-    for (const step of steps) {
-      if (step.project)
-        writeFileSync(join(project, 'mapping.json'), serialize(step.project));
-      else writeFileSync(join(root, 'README.md'), '# Readme\n');
-      tick++;
-      git('add', '-A');
-      git('commit', '-q', '-m', step.message);
-      hashes.push(git('rev-parse', 'HEAD'));
-    }
-    git('gc', '-q');
+    const commitAll = (list: readonly CommitStep[]): void => {
+      for (const step of list) {
+        if (step.project)
+          writeFileSync(join(project, 'mapping.json'), serialize(step.project));
+        else writeFileSync(join(root, 'README.md'), '# Readme\n');
+        tick++;
+        git('add', '-A');
+        git('commit', '-q', '-m', step.message);
+        hashes.push(git('rev-parse', 'HEAD'));
+      }
+      git('gc', '-q');
+    };
+    commitAll(steps);
     const files: FixtureFile[] = [];
     walk(root, root, files);
-    return { files, hashes, working: serialize(working) };
+    const first: GitFixture = { files, hashes: [...hashes], working: serialize(working) };
+    if (laterSteps.length === 0) return first;
+    // The same repository again: more commits on top, then another `git gc` (packs and refs change).
+    commitAll(laterSteps);
+    const laterFiles: FixtureFile[] = [];
+    walk(root, root, laterFiles);
+    return {
+      ...first,
+      later: { files: laterFiles, hashes, working: serialize(working) },
+    };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -209,6 +227,53 @@ export function buildPagesFixture(): GitFixture {
       { message: 'Rename banner', project: p3 },
     ],
     p3,
+  );
+}
+
+/**
+ * The pages repository with a later state (stage #3742, HR2): the same three commits, and
+ * `.later` is the same repository after "Rename banner again" (Banner 2 → Banner 3) and another
+ * `git gc`, so its packs and refs differ. Both states come from one repository (the commits keep
+ * their hashes); `replaceGitFolder` copies the later `.git` over the open one.
+ */
+export function buildPagesFixtureWithLater(): GitFixture {
+  const [p1, p2, p3] = projectsOfPagesFixture() as [Project, Project, Project];
+  return buildRepo(
+    [
+      { message: 'First version', project: p1 },
+      { message: 'Second page', project: p2 },
+      { message: 'Rename banner', project: p3 },
+    ],
+    p3,
+    [{ message: 'Rename banner again', project: renameMarking(p3, 'M3', 'Banner 3') }],
+  );
+}
+
+/**
+ * Replaces the `.git` of the repository folder in OPFS with the fixture's, while the app has the
+ * repository open: what a commit and a `git gc` made in a shell do on disk. The project folder
+ * and the working files are not touched.
+ */
+export async function replaceGitFolder(page: Page, fixture: GitFixture): Promise<void> {
+  const files = fixture.files.filter((file) => file.path.startsWith('.git/'));
+  await page.evaluate(
+    async ([repo, list]) => {
+      const root = await navigator.storage.getDirectory();
+      const top = await root.getDirectoryHandle(repo as string);
+      await top.removeEntry('.git', { recursive: true });
+      for (const file of list as readonly FixtureFile[]) {
+        let dir = top;
+        const parts = file.path.split('/');
+        const name = parts.pop() as string;
+        for (const part of parts)
+          dir = await dir.getDirectoryHandle(part, { create: true });
+        const handle = await dir.getFileHandle(name, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0)));
+        await writable.close();
+      }
+    },
+    [REPO_FOLDER, files] as const,
   );
 }
 

@@ -91,24 +91,77 @@ function areaHoldsReal(area: Area, real: string): boolean {
 }
 
 /**
- * The places a relative input file may be: every root and then every scratch folder joined to the
- * input as written, and only then, again in the same order, those folders whose base name is the
- * input's first segment, with that segment removed (`scratch/batch.json` in a workspace whose
- * scratch folder is `scratch`, stage #2924). So a path that resolves as written resolves to the
- * same file; the bare folder name (`scratch`) is not a file and is not stripped.
+ * The places a relative input file may be: `literal` is every root and then every scratch folder
+ * joined to the input as written; `stripped` is, in the same order, the folders whose base name is
+ * the input's first segment, joined to the input without that segment (`scratch/batch.json` in a
+ * workspace whose scratch folder is `scratch`, stage #2924). A path that resolves as written
+ * resolves to the same file; the bare folder name (`scratch`) is not a file and is not stripped.
  */
-function inputCandidates(input: string, areas: readonly Area[]): string[] {
+function inputCandidates(
+  input: string,
+  areas: readonly Area[],
+): { literal: string[]; stripped: string[] } {
   const dirs = areas.flatMap((area) => area.dirs);
   const literal = dirs.map((dir) => join(dir, input));
   const [first, ...rest] = input
     .split(/[\\/]+/)
     .filter((part) => part !== '' && part !== '.');
-  if (first === undefined || rest.length === 0) return literal;
+  if (first === undefined || rest.length === 0) return { literal, stripped: [] };
   const stripped = join(...rest);
-  return [
-    ...literal,
-    ...dirs.filter((dir) => basename(dir) === first).map((dir) => join(dir, stripped)),
-  ];
+  return {
+    literal,
+    stripped: dirs
+      .filter((dir) => basename(dir) === first)
+      .map((dir) => join(dir, stripped)),
+  };
+}
+
+/** What `probeInputs` found: the files a root or scratch folder holds, and whether one led out of both. */
+interface Probe {
+  readonly found: readonly InputFile[];
+  readonly left: boolean;
+}
+
+/**
+ * The existing `candidates` that a root or a scratch folder holds (by real path), in order, one
+ * per real file (two folders that are links to the same one find the same file), up to `limit`.
+ * A link may lead into the other area: the real path decides (as `absoluteInput` does). A candidate
+ * that exists but leads out of both areas only sets `left`.
+ */
+async function probeInputs(
+  candidates: readonly string[],
+  areas: readonly Area[],
+  limit: number,
+): Promise<Probe> {
+  const found: InputFile[] = [];
+  let left = false;
+  for (const candidate of candidates) {
+    const real = await realpath(candidate).catch((error: unknown) => {
+      if (isNotFound(error)) return null;
+      throw error;
+    });
+    if (real === null) continue;
+    const holder = areas.find((area) => areaHoldsReal(area, real));
+    if (holder === undefined) left = true;
+    else if (!found.some((file) => file.real === real)) {
+      found.push({ real, scratch: holder.scratch });
+    }
+    if (found.length >= limit) break;
+  }
+  return { found, left };
+}
+
+/** Two folders of the same base name hold the file the input names without its first segment. */
+function ambiguousPath(input: string, files: readonly InputFile[]): ToolError {
+  return new ToolError(
+    'ambiguous-path',
+    `more than one folder holds ${input}: give the absolute path of the one you mean`,
+    {
+      path: input,
+      candidates: files.map((file) => file.real),
+      hint: 'send the absolute path of the file (one of `candidates`)',
+    },
+  );
 }
 
 function outsideRootsAndScratch(input: string): ToolError {
@@ -324,22 +377,15 @@ export class Roots {
   }
 
   private async relativeInput(input: string, areas: readonly Area[]): Promise<InputFile> {
-    let left = false;
-    for (const candidate of inputCandidates(input, areas)) {
-      let real: string;
-      try {
-        real = await realpath(candidate);
-      } catch (error) {
-        if (isNotFound(error)) continue;
-        throw error;
-      }
-      // A link may lead into the other area: the real path decides, across all areas
-      // (as `absoluteInput` does).
-      const holder = areas.find((area) => areaHoldsReal(area, real));
-      if (holder !== undefined) return { real, scratch: holder.scratch };
-      left = true;
-    }
-    if (left) throw outsideRootsAndScratch(input);
+    const { literal, stripped } = inputCandidates(input, areas);
+    // As written, the first one found wins (the roots first, then the scratch folders).
+    const direct = await probeInputs(literal, areas, 1);
+    if (direct.found[0] !== undefined) return direct.found[0];
+    // Without the first segment, two different files are a guess the server does not make.
+    const retried = await probeInputs(stripped, areas, 2);
+    if (retried.found.length > 1) throw ambiguousPath(input, retried.found);
+    if (retried.found[0] !== undefined) return retried.found[0];
+    if (direct.left || retried.left) throw outsideRootsAndScratch(input);
     throw new ToolError('path-not-found', `path not found: ${input}`, { path: input });
   }
 
