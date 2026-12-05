@@ -37,7 +37,9 @@ async function buildProject(): Promise<Built> {
   const first = new Set(
     paged.containers.filter((c) => c.pageId !== SECOND_PAGE).map((c) => c.id),
   );
-  const far = paged.markings.findLast((m) => m.containerId && first.has(m.containerId));
+  const far = [...paged.markings]
+    .reverse()
+    .find((m) => m.containerId && first.has(m.containerId));
   if (!far) throw new Error('no marking on the first page');
   const zip = new JSZip();
   zip.file('mapping.json', serialize(paged));
