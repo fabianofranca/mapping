@@ -1,4 +1,4 @@
-# Table tool window — [Não lançado] (épico `epic/table-window`)
+# Table tool window — 2026-12-05 (épico `epic/table-window`)
 
 ## Pendências
 
@@ -7,3 +7,4 @@
 - `ToolWindow` (TW3, `src/ui/ToolWindow.tsx`): the Table window as the eighth bottom tab, compact, with the Maximize/Restore action (`tableMaximized`, CSS only), which sits at the end of the path row with Follow selection: the header has room for the close button only at 900 px.
 - Path and pane layout (TW3, `src/ui/table/TableNavigator.tsx`, `src/theme/tableNavigator.css`): the `nav` path with crumbs, two-level and all-in-columns panes, tabs and per-pane scroll.
 - Details table summary (TW4, `src/ui/TableField.tsx`, `src/theme/details.css`): the `table` field's label row (label, required mark, help, review mark, count and **Edit table**), the row names as link buttons (up to 8, then "and N more"), the `warning` icon on a row with a pending item, the "New row" badge and removed-rows note in the review, and the `is-shown` accent border while the Table window shows the field; no cell editing.
+- Review in the Table window (TW5, `src/ui/table/TableWindow.tsx`, `src/ui/review/reviewItem.tsx`): the window shows the review of the selected `table` field with the same review item as the Review panel (extracted into `reviewItem.tsx`); no new token, class or icon.
