@@ -9,6 +9,7 @@ import {
   PROPOSAL_ID_RE,
   RESOLVED_DIR,
   THREAD_ID_RE,
+  isProposalIconPackFile,
 } from '../model';
 // Project folder names: defined in the model, shared with the MCP server.
 export {
@@ -290,6 +291,16 @@ export function isProposalPackagePath(path: string): boolean {
   const match = PROPOSAL_PATH_RE.exec(path);
   if (!match || !PROPOSAL_ID_RE.test(match[1] ?? '')) return false;
   return isSpecPackagePath(match[2] ?? '');
+}
+
+/**
+ * `true` for the file of an icon pack waiting in a proposal (`proposals/<id>/icons/<pack>.json`): exactly
+ * `icons/<id>.json` with a valid pack id, under the folder of a valid proposal id.
+ */
+export function isProposalIconPackPath(path: string): boolean {
+  const match = PROPOSAL_PATH_RE.exec(path);
+  if (!match || !PROPOSAL_ID_RE.test(match[1] ?? '')) return false;
+  return isProposalIconPackFile(match[2] ?? '');
 }
 
 const THREAD_PATH_RE = new RegExp(

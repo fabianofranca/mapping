@@ -15,6 +15,20 @@ import {
   perspectiveIssueChanges,
   wrapperIds,
 } from './proposalPerspectives';
+import {
+  STYLE_LINK_ISSUES,
+  annotationWithStyle,
+  decodeIconPack,
+  decodeStyle,
+  isProposalIconPackFile,
+  packWithField,
+  styleIssueChanges,
+  styleWithField,
+  withoutNullStyle,
+  type ProposalIconPackFile,
+} from './proposalStyles';
+import { withIconPacks } from './iconPacks';
+import { withStyles } from './styles';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
 import { packageDirOf } from './libraryPackage';
@@ -23,6 +37,7 @@ import {
   PROPOSAL_STRUCTURE_FORMAT_VERSION,
   VALUES_FIELD_PREFIX,
   proposalImagePath,
+  proposalIconPackPath,
   proposalPackageDir,
   type Change,
   type ChangeEntity,
@@ -53,7 +68,9 @@ import type {
   ProjectContainer,
   ReadingDirection,
   ProjectSpecialization,
+  ProjectIconPack,
   Rect,
+  Style,
   TypedValues,
 } from './types';
 
@@ -96,7 +113,9 @@ type Entity =
   | ProjectContainer
   | Marking
   | Arrow
-  | Annotation;
+  | Annotation
+  | Style
+  | ProjectIconPack;
 
 /** Order of application: creations and changes from top to bottom, removals from bottom to top. */
 const UPSERT_PHASE: Record<ChangeEntity, number> = {
@@ -104,14 +123,17 @@ const UPSERT_PHASE: Record<ChangeEntity, number> = {
   platformRepo: 1,
   docRepo: 2,
   project: 3,
-  layer: 4,
-  page: 5,
-  image: 6,
-  marking: 7,
-  arrow: 8,
-  annotation: 9,
+  // Packs and styles exist before the annotations that cite them.
+  iconPack: 4,
+  style: 5,
+  layer: 6,
+  page: 7,
+  image: 8,
+  marking: 9,
+  arrow: 10,
+  annotation: 11,
   // Perspective changes are skipped in the loop: they apply after the reconciliation (`applyPerspectiveChanges`).
-  perspective: 10,
+  perspective: 12,
 };
 const REMOVE_PHASE: Record<ChangeEntity, number> = {
   // Skipped in the loop, like the upserts.
@@ -122,10 +144,13 @@ const REMOVE_PHASE: Record<ChangeEntity, number> = {
   image: 13,
   page: 14,
   layer: 15,
-  project: 16,
-  specialization: 17,
-  platformRepo: 18,
-  docRepo: 19,
+  // A style or pack leaves after the annotations that stopped using it.
+  style: 16,
+  iconPack: 17,
+  project: 18,
+  specialization: 19,
+  platformRepo: 20,
+  docRepo: 21,
 };
 
 /**
@@ -168,15 +193,19 @@ function decodeImage(value: Readonly<Record<string, JsonValue>>): Entity {
   return rest as unknown as Entity;
 }
 
+/** The creation value of an annotation: no `parentRole` counts as none (before v14), and a `null` style is never kept. */
+function decodeAnnotation(value: Readonly<Record<string, JsonValue>>): Entity {
+  const kept = withoutNullStyle(value);
+  const withRole = 'parentRole' in kept ? kept : { ...kept, parentRole: null };
+  return withRole as unknown as Entity;
+}
+
 /** A record's entity with the defaults of a proposal written before the field existed. */
 function decodeRecord(
   entity: ChangeEntity,
   value: Readonly<Record<string, JsonValue>>,
 ): Entity {
-  // Proposal written before v14: an annotation without `parentRole` counts as having no role.
-  if (entity === 'annotation' && !('parentRole' in value)) {
-    return { ...value, parentRole: null } as unknown as Entity;
-  }
+  if (entity === 'annotation') return decodeAnnotation(value);
   // Schema v25: a marking without `decorative` (a proposal from before it) reads as `false`.
   if (entity === 'marking' && !('decorative' in value)) {
     return { ...value, decorative: false } as unknown as Entity;
@@ -187,6 +216,8 @@ function decodeRecord(
 
 function decode(entity: ChangeEntity, value: JsonValue): Entity {
   if (entity === 'arrow') return decodeArrow(value);
+  if (entity === 'style') return decodeStyle(value);
+  if (entity === 'iconPack') return decodeIconPack(value);
   if (entity === 'specialization' && isRecord(value)) {
     return {
       id: value.id as string,
@@ -444,6 +475,10 @@ function withField(
     case 'perspective':
       // Applied apart, after the reconciliation (`applyPerspectiveChanges`), never through the maps.
       return null;
+    case 'style':
+      return styleWithField(current as Style, field, to);
+    case 'iconPack':
+      return packWithField(current as ProjectIconPack, field, to);
     case 'annotation': {
       const a = current as Annotation;
       if (field === 'type' && isRecord(to)) {
@@ -497,6 +532,7 @@ function withField(
             : [...a.entries, entry],
         };
       }
+      if (field === 'style') return annotationWithStyle(a, to);
       return { ...a, [field]: to };
     }
     case 'specialization':
@@ -617,6 +653,25 @@ function keepProjectDirection(c: Change, current: Entity, next: Entity): Entity 
   return { ...next, direction: (current as ProjectModeEntity).direction ?? null };
 }
 
+/**
+ * The project with the styles and icon packs the maps hold, only when a change touches them (the lists keep
+ * their identity otherwise, and an empty one leaves the key absent).
+ */
+function withStyleEntities(
+  project: Project,
+  changes: readonly Change[],
+  maps: Readonly<Record<ChangeEntity, ReadonlyMap<string, Entity>>>,
+): Project {
+  let next = project;
+  if (changes.some((c) => c.entity === 'style')) {
+    next = withStyles(next, [...maps.style.values()] as Style[]);
+  }
+  if (changes.some((c) => c.entity === 'iconPack')) {
+    next = withIconPacks(next, [...maps.iconPack.values()] as ProjectIconPack[]);
+  }
+  return next;
+}
+
 export interface PatchResult {
   readonly project: Project;
   readonly problems: readonly PatchProblem[];
@@ -730,6 +785,8 @@ export function patchProject(
     annotation: new Map(p.annotations.map((a) => [a.id, a])),
     // Placeholder: the perspective changes apply after the reconciliation.
     perspective: new Map(),
+    style: new Map((p.styles ?? []).map((s) => [s.id, s])),
+    iconPack: new Map((p.iconPacks ?? []).map((x) => [x.id, x])),
   };
   const problems: PatchProblem[] = [];
   const positions: Change[] = [];
@@ -836,18 +893,25 @@ export function patchProject(
   }
 
   const projectEntity = maps.project.get('project') as ProjectModeEntity | undefined;
-  const assembled: Project = {
-    ...p,
-    specializations,
-    platformRepos: Object.fromEntries(maps.platformRepo) as Record<string, PlatformRepo>,
-    docRepos: Object.fromEntries(maps.docRepo) as Record<string, DocRepo>,
-    layers,
-    pages,
-    containers,
-    markings,
-    arrows,
-    annotations,
-  };
+  const assembled: Project = withStyleEntities(
+    {
+      ...p,
+      specializations,
+      platformRepos: Object.fromEntries(maps.platformRepo) as Record<
+        string,
+        PlatformRepo
+      >,
+      docRepos: Object.fromEntries(maps.docRepo) as Record<string, DocRepo>,
+      layers,
+      pages,
+      containers,
+      markings,
+      arrows,
+      annotations,
+    },
+    changes,
+    maps,
+  );
   // A removed container leaves no group of one behind (decision 4 of #2034); the rest is kept as accepted.
   const removed = new Set(
     changes
@@ -1138,6 +1202,14 @@ export function validateAccepted(
   const issueChanges = (issue: { code: string; id: string; otherId?: string }) => {
     if (PAGE_ISSUES.has(issue.code))
       return involved(pageIssueIds(result, issue), isPageChange);
+    if (STYLE_LINK_ISSUES.has(issue.code)) {
+      return styleIssueChanges(
+        issue,
+        unapplied,
+        (c) => p.decisions[c.id] !== undefined,
+        (c) => accepted.has(c.id),
+      );
+    }
     if (!PERSPECTIVE_ISSUES.has(issue.code)) return involved([issue.id, issue.otherId]);
     return perspectiveIssueChanges(
       issue,
@@ -1223,6 +1295,8 @@ export type ApplyAcceptedResult =
       readonly files: readonly ProposalFileMove[];
       /** Library packages of the specializations created or updated, to copy to `specs/`. */
       readonly packages: readonly ProposalPackage[];
+      /** Files of the icon packs created, to move from `proposals/<id>/icons/` to `icons/`. */
+      readonly iconPacks: readonly ProposalIconPackFile[];
     }
   | { readonly ok: false; readonly issues: readonly ProposalIssue[] };
 
@@ -1275,6 +1349,7 @@ export function applyAccepted(
       file,
     });
   }
+  const iconPacks = iconPackFilesOf(p.id, applied);
   return {
     ok: true,
     project: validation.project,
@@ -1286,7 +1361,23 @@ export function applyAccepted(
     applied,
     files,
     packages,
+    iconPacks,
   };
+}
+
+/** The files of the icon packs the applied changes create (an `icons.<name>` update never moves a file). */
+function iconPackFilesOf(
+  proposalId: string,
+  applied: readonly Change[],
+): ProposalIconPackFile[] {
+  const out: ProposalIconPackFile[] = [];
+  for (const c of applied) {
+    if (c.entity !== 'iconPack' || c.kind !== 'create' || !isRecord(c.to)) continue;
+    const file = c.to.file;
+    if (typeof file !== 'string' || !isProposalIconPackFile(file)) continue;
+    out.push({ id: c.entityId, file, from: proposalIconPackPath(proposalId, file) });
+  }
+  return out;
 }
 
 /**
