@@ -135,8 +135,9 @@ describe('DESIGN_RULES', () => {
     const withParams = DESIGN_RULES.filter((r) => Object.keys(r.params).length > 0);
     expect(Object.fromEntries(withParams.map((r) => [r.id, r.params]))).toEqual({
       'spacing.proximity': { minRatio: 1.5 },
+      'spacing.consistent': { maxDifference: 4 },
       'spacing.vertical-rhythm': { maxGaps: 3 },
-      'alignment.near-miss': { maxOffset: 3 },
+      'alignment.near-miss': { maxOffset: 3, minOffset: 1 },
       'alignment.center-short-only': { maxLines: 2 },
       'hierarchy.one-primary-action': { max: 1 },
       'hierarchy.text-levels': { max: 3 },
@@ -169,11 +170,28 @@ describe('DESIGN_RULES', () => {
       'forms.primary-at-end': ['actions.primary'],
     });
   });
-  it('pins the three audit codes', () => {
+  it('pins the audit lists of the twelve checks', () => {
     const withAudit = DESIGN_RULES.filter((r) => r.audit.length > 0);
     expect(Object.fromEntries(withAudit.map((r) => [r.id, r.audit]))).toEqual({
+      'spacing.scale': ['spacing-off-scale'],
+      'spacing.consistent': ['spacing-inconsistent'],
+      'spacing.proximity': ['spacing-proximity'],
+      'spacing.screen-margin': ['edge-crowded'],
+      'alignment.near-miss': ['alignment-near-miss'],
+      'hierarchy.one-primary-action': ['primary-action-count'],
+      'color.text-contrast': ['contrast-low'],
+      'typography.min-size': ['text-too-small'],
+      'typography.max-sizes': ['type-scale'],
+      'typography.roles-only': ['type-scale'],
       'layout.touch-target': ['touch-target-small', 'touch-target-overlap'],
       'accessibility.accessible-name': ['accessible-label-missing'],
+    });
+  });
+  it('the audit adds two parameters and no id, sentence or severity changes', () => {
+    expect(designRule('spacing.consistent')?.params).toEqual({ maxDifference: 4 });
+    expect(designRule('alignment.near-miss')?.params).toEqual({
+      maxOffset: 3,
+      minOffset: 1,
     });
   });
 });

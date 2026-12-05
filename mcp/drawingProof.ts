@@ -88,10 +88,53 @@ function changedMarkings(before: Project, after: Project): Set<string> {
 }
 
 /** The changed markings and whoever depends on their drawing (their followers and owners). */
-function touchedMarkings(before: Project, after: Project): Set<string> {
-  const touched = changedMarkings(before, after);
+function touchedMarkings(
+  before: Project,
+  after: Project,
+  changed: ReadonlySet<string> = changedMarkings(before, after),
+): Set<string> {
+  const touched = new Set(changed);
   addDependents(projectIndex(after), touched);
   return touched;
+}
+
+/**
+ * The containers the design audit reads after a batch (stage #3587, decision 20): the ones that hold a marking the batch
+ * created, changed (`changed`, the same set the touch warnings read) or deleted, and the ones the batch itself changed
+ * (size, container classes, background, density, direction or drawing mode). Only containers that still exist, in the
+ * project's order.
+ */
+export function changedContainers(
+  before: Project,
+  after: Project,
+  changed: ReadonlySet<string>,
+): readonly string[] {
+  const next = projectIndex(after);
+  const old = projectIndex(before);
+  const held = new Set<string>();
+  for (const id of changed) {
+    const container = next.markings.get(id)?.containerId;
+    if (container != null) held.add(container);
+    // A marking that moved out of a container changes that container too (its sets, gaps and actions).
+    const left = old.markings.get(id)?.containerId;
+    if (left != null) held.add(left);
+  }
+  for (const [id, marking] of old.markings) {
+    if (!next.markings.has(id) && marking.containerId != null) {
+      held.add(marking.containerId);
+    }
+  }
+  return after.containers
+    .filter((c) => {
+      if (held.has(c.id)) return true;
+      const previous = old.containers.get(c.id);
+      return (
+        previous === undefined ||
+        differs(previous, c) ||
+        spaceChanged(before, after, c.id)
+      );
+    })
+    .map((c) => c.id);
 }
 
 /**
@@ -226,8 +269,9 @@ export function drawingProof(
   refs: Refs,
   before: Project,
   drawingsAfter: ComponentDrawings = drawingsOf(refs, refs.project),
+  changed?: ReadonlySet<string>,
 ): Map<string, readonly DrawingItem[]> {
-  const touched = touchedMarkings(before, refs.project);
+  const touched = touchedMarkings(before, refs.project, changed);
   if (touched.size === 0) return new Map();
   return drawingItemsOf(refs, refs.project, touched, drawingsAfter);
 }
@@ -279,6 +323,8 @@ const auditKey = (i: AnnotationIssue): string =>
 export interface BatchAudits {
   readonly before: AccessibilityAudit;
   readonly after: AccessibilityAudit;
+  /** The markings the batch created or changed, computed once (the touch warnings, the drawing proof and the design audit read it). */
+  readonly changed: ReadonlySet<string>;
   /** The drawings the audits measured, shared with the drawing items: the batch draws each project once. */
   readonly drawingsBefore: ComponentDrawings;
   readonly drawingsAfter: ComponentDrawings;
@@ -292,6 +338,7 @@ export function batchAudits(refs: Refs, before: Project): BatchAudits {
   return {
     after: accessibilityAudit(refs.project, { drawings: drawingsAfter }),
     before: accessibilityAudit(before, { drawings: drawingsBefore }),
+    changed: changedMarkings(before, refs.project),
     drawingsBefore,
     drawingsAfter,
   };
@@ -345,7 +392,7 @@ export function touchWarnings(
   before: Project,
   audits: BatchAudits,
 ): Record<string, unknown>[] {
-  const changed = changedMarkings(before, refs.project);
+  const { changed } = audits;
   if (changed.size === 0) return [];
   const had = new Map(
     [...audits.before.values()]
@@ -375,7 +422,7 @@ export function withDrawingIssues(
 ): Record<string, unknown> {
   const { drawingsAfter, drawingsBefore } = audits;
   const hasAfter = drawingItemsOf(refs, refs.project, null, drawingsAfter);
-  const proof = drawingProof(refs, before, drawingsAfter);
+  const proof = drawingProof(refs, before, drawingsAfter, audits.changed);
   const hadBefore = drawingItemsOf(refs, before, null, drawingsBefore);
   const auditAfter = auditIssuesOf(audits.after);
   const auditBefore = auditIssuesOf(audits.before);

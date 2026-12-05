@@ -400,6 +400,47 @@ export function totals(pairs, rubric) {
   return libraries;
 }
 
+/** Sums the counts `audit_container` gave for several containers (`null` entries are failed calls); null with none. */
+export function designTotals(counts) {
+  const given = counts.filter((c) => c && typeof c === 'object');
+  if (given.length === 0) return null;
+  const total = { must: 0, should: 0, checks: {} };
+  for (const c of given) {
+    total.must += c.must ?? 0;
+    total.should += c.should ?? 0;
+    for (const [check, n] of Object.entries(c.checks ?? {}))
+      total.checks[check] = (total.checks[check] ?? 0) + n;
+  }
+  return total;
+}
+
+/** Per library, the audit counts of its cases (`rows`: `{ library, design }`); a pair with no audit is left out. */
+export function designPerLibrary(rows) {
+  const libraries = {};
+  for (const { library, design } of rows) {
+    if (!design) continue;
+    const slot = (libraries[library] ??= { must: 0, should: 0, checks: {}, pairs: 0 });
+    slot.must += design.must;
+    slot.should += design.should;
+    slot.pairs += 1;
+    for (const [check, n] of Object.entries(design.checks ?? {}))
+      slot.checks[check] = (slot.checks[check] ?? 0) + n;
+  }
+  return libraries;
+}
+
+/** The Markdown table of the audit counts per library (`—` for a library with no audit). */
+export function renderDesign(design, libs) {
+  const lines = ['| Library | must | should | pairs |', '| --- | --- | --- | --- |'];
+  for (const l of libs) {
+    const d = design?.[l];
+    lines.push(
+      d ? `| ${l} | ${d.must} | ${d.should} | ${d.pairs} |` : `| ${l} | — | — | — |`,
+    );
+  }
+  return lines.join('\n');
+}
+
 /**
  * Compares two result files (`totals` per library): per library and criterion the difference, with the three flags
  * of decision 24: `moved` (up by 3 points or more), `uneven` (moved on one library and not on the other: the change
@@ -439,8 +480,14 @@ export function compare(a, b) {
     );
     row.uneven = row.moved && others.length > 0 && others.some((o) => !o.moved);
   }
+  const design = libs.map((library) => ({
+    library,
+    before: a.design?.[library] ?? null,
+    after: b.design?.[library] ?? null,
+  }));
   return {
     libraries: libs,
+    design,
     rows,
     moved: rows.filter((r) => r.moved),
     uneven: rows.filter((r) => r.uneven),
@@ -492,5 +539,18 @@ export function renderComparison(comparison) {
     `Uneven (moved on one library, not on the other): ${list(comparison.uneven)}`,
   );
   lines.push(`Dropped: ${list(comparison.dropped)}`);
+  if (comparison.design?.length) {
+    const cell = (d) => (d ? `must ${d.must}, should ${d.should}` : '—');
+    lines.push(
+      '',
+      'Design audit (findings summed over the proposals)',
+      '',
+      '| Library | before | after |',
+      '| --- | --- | --- |',
+      ...comparison.design.map(
+        (r) => `| ${r.library} | ${cell(r.before)} | ${cell(r.after)} |`,
+      ),
+    );
+  }
   return lines.join('\n');
 }
