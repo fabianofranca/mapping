@@ -174,6 +174,14 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `DeleteThreadDialogs` | `src/ui/comments/useDeleteThread.tsx`, `BulkDeleteDialog.tsx`, `deleteText.ts` | Guide only, no preview. |
 | `ReferencedByRow` | `src/ui/ReferencedBy.tsx` | "Referenciada por" row of the `AnnotationEditor`; guide only, no preview. |
 
+### Components: people
+
+| Component | Origin in the code | Notes |
+| --- | --- | --- |
+| `Avatar` | `src/ui/people/Avatar.tsx`, `AuthorAvatar.tsx` | Photo circle, initials on the person's color or the agent's AG; `sm` 20 px, `md` 28 px, `lg` 64 px; guide and preview. |
+| `PersonMenu` | `src/ui/people/PersonMenu.tsx` | The main bar person button (the `Avatar`, or the `person` icon when nobody signs) and its menu; guide and preview. |
+| `PeopleDialogs` | `src/ui/people/WhoAreYouDialog.tsx`, `ProfileForm.tsx`, `PhotoCrop.tsx`, `PeopleDialog.tsx` | "Who are you?", the profile form, the photo crop, the People dialog and the removal confirmation; guide and preview. |
+
 ### Sections
 
 | Section | Origin | Status |

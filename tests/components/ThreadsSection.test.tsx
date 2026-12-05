@@ -439,3 +439,23 @@ describe('Conversation window › state transitions kept from the old section', 
     await screen.findByLabelText(/Reply as/);
   });
 });
+
+describe('Conversations section › people faces (stage #4146, PE6)', () => {
+  it('the row shows the opener face: initials without a profile, the profile initials with one', async () => {
+    const harness = await setup([humanThread('t2')]);
+    renderMarking(harness);
+    expect(within(listEl()).getByText('MA')).toBeTruthy();
+    const created = await harness.context.session.people.create({
+      name: 'Ana Souza',
+      email: HUMAN.email ?? '',
+    });
+    if (!created.ok) throw new Error('profile not created');
+    await waitFor(() => expect(within(listEl()).getByText('AS')).toBeTruthy());
+  });
+
+  it('an agent opener keeps the AG avatar', async () => {
+    const harness = await setup([agentThread('t1')]);
+    renderMarking(harness);
+    expect(within(listEl()).getByText('AG')).toBeTruthy();
+  });
+});

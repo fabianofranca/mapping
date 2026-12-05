@@ -69,7 +69,7 @@ function canvasToBlob(
 let webpSupport: Promise<boolean> | null = null;
 
 /** Detects at runtime whether `canvas.toBlob` produces WebP (otherwise it returns PNG). */
-function supportsWebp(): Promise<boolean> {
+export function supportsWebp(): Promise<boolean> {
   webpSupport ??= (async () => {
     try {
       const canvas = document.createElement('canvas');

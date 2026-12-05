@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  pinFaceExtra,
+  pinFaceSize,
+  pinFaceX,
   pinGlyphExtra,
+  pinLabel,
   pinBox,
   pinHit,
   pinPlaces,
@@ -268,5 +272,69 @@ describe('pinWidth: the state glyph goes into the pin width', () => {
     expect(box.width).toBe(pinWidth(place.group.label, PIN));
     const insideGlyph = { x: box.x + 4, y: box.y + box.height / 2 };
     expect(pinHit(places, insideGlyph, 1, PIN)?.group.threadIds).toEqual(['c1']);
+  });
+});
+
+describe('pinPlaces: the face of the opener', () => {
+  const face = { width: 256, height: 256, close: () => undefined } as ImageBitmap;
+  const one = (p: Project) => groupsOf(p, [thread('c1', { kind: 'marking', id: 'M1' })]);
+
+  it('a pin whose opener has a face carries it and shows only the message count', () => {
+    const p = canvasProject();
+    const groups = one(p);
+    const key = groups[0]?.authorKey as string;
+    expect(key).toBe('human:marina@exemplo.com');
+    const [place] = pinPlaces(p, groups, FULL, true, new Map([[key, face]]));
+    expect(place?.face).toBe(face);
+    expect(pinLabel(place!)).toBe('2');
+    const plain = pinPlaces(p, groups, FULL)[0]!;
+    expect(plain.face).toBeNull();
+    expect(pinLabel(plain)).toBe('MA 2');
+  });
+
+  it('the label starts where the face ends, plus the gap (nothing overlaps)', () => {
+    expect(pinGlyphExtra(PIN) + pinFaceExtra(PIN)).toBe(
+      pinFaceX(PIN) + pinFaceSize(PIN) + PIN.glyphGap,
+    );
+    const big = { ...PIN, height: 30, glyph: 10, glyphGap: 1 };
+    expect(pinGlyphExtra(big) + pinFaceExtra(big)).toBe(
+      pinFaceX(big) + pinFaceSize(big) + big.glyphGap,
+    );
+  });
+
+  it('the face widens the pin by the face and its gap; the box and the click follow', () => {
+    const p = canvasProject();
+    const groups = one(p);
+    const key = groups[0]?.authorKey as string;
+    const places = pinPlaces(p, groups, FULL, true, new Map([[key, face]]));
+    const place = places[0]!;
+    expect(pinFaceExtra(PIN)).toBeGreaterThan(0);
+    expect(pinWidth('2', PIN, true, true)).toBe(
+      7 + 16 + pinGlyphExtra(PIN) + pinFaceExtra(PIN),
+    );
+    const box = pinBox(place, 1, PIN);
+    expect(box.width).toBe(pinWidth('2', PIN, true, true));
+    const inside = { x: box.x + box.width - 2, y: box.y + box.height / 2 };
+    expect(pinHit(places, inside, 1, PIN)?.group.threadIds).toEqual(['c1']);
+  });
+
+  it('a group of several conversations, or an author without a face, keeps the label', () => {
+    const p = canvasProject();
+    const several = groupsOf(p, [
+      thread('c1', { kind: 'marking', id: 'M1' }),
+      thread('c2', { kind: 'marking', id: 'M1' }),
+    ]);
+    const faces = new Map([['human:marina@exemplo.com', face]]);
+    const [place] = pinPlaces(p, several, FULL, true, faces);
+    expect(place?.face).toBeNull();
+    expect(pinLabel(place!)).toBe('2');
+    const other = pinPlaces(
+      p,
+      one(p),
+      FULL,
+      true,
+      new Map([['human:outra@x.com', face]]),
+    );
+    expect(other[0]?.face).toBeNull();
   });
 });

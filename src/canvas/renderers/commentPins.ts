@@ -5,6 +5,7 @@
 // from the tokens; the drawing belongs to the usual frame (no `requestAnimationFrame` of its own).
 import Konva from 'konva/lib/Core';
 import { Circle as KonvaCircle } from 'konva/lib/shapes/Circle';
+import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { Text as KonvaText } from 'konva/lib/shapes/Text';
@@ -13,7 +14,11 @@ import type { Frame } from '../frame';
 import { THREAD_STATE_GLYPHS } from '../../utils/threadStateGlyph';
 import {
   pinBox,
+  pinFaceExtra,
+  pinFaceSize,
+  pinFaceX,
   pinGlyphExtra,
+  pinLabel,
   pinWidth,
   type PinMetrics,
   type PinPlace,
@@ -46,6 +51,8 @@ interface PinNode {
   readonly label: KonvaText;
   /** State glyph (one `KonvaPath` per stroke); hidden on the draft. */
   readonly glyph: Konva.Group;
+  /** The opener's photo in a circle, in place of the initials; hidden without one. */
+  readonly face: KonvaImage;
   readonly unread: KonvaCircle;
 }
 
@@ -73,9 +80,10 @@ function createNode(): PinNode {
     box: new KonvaRect(),
     label: new KonvaText({ wrap: 'none', align: 'center', verticalAlign: 'middle' }),
     glyph: createGlyph(),
+    face: new KonvaImage({ image: undefined, visible: false, listening: false }),
     unread: new KonvaCircle({ radius: UNREAD_RADIUS }),
   };
-  node.group.add(node.box, node.label, node.glyph, node.unread);
+  node.group.add(node.box, node.label, node.glyph, node.face, node.unread);
   return node;
 }
 
@@ -88,6 +96,7 @@ export class CommentPinRenderer {
   private readonly layer: Konva.Container;
   private readonly nodes = new Map<string, PinNode>();
   private drawnStates: readonly string[] = [];
+  private drawnFaces = 0;
 
   constructor(layer: Konva.Container) {
     this.layer = layer;
@@ -103,6 +112,11 @@ export class CommentPinRenderer {
     return this.drawnStates;
   }
 
+  /** How many of the drawn pins show a photo (`data-pin-faces`). */
+  get faces(): number {
+    return this.drawnFaces;
+  }
+
   node(key: string): PinNode | undefined {
     return this.nodes.get(key);
   }
@@ -113,10 +127,12 @@ export class CommentPinRenderer {
     const zoom = frame.viewport.scale;
     const seen = new Set<string>();
     const states: string[] = [];
+    let faces = 0;
     for (const place of pins) {
       seen.add(place.key);
       states.push(place.group.color);
       this.draw(place, frame.pinSelected, zoom, tokens);
+      if (place.face !== null) faces++;
     }
     if (draftPin) {
       seen.add(DRAFT_KEY);
@@ -129,6 +145,7 @@ export class CommentPinRenderer {
       this.nodes.delete(key);
     }
     this.drawnStates = states;
+    this.drawnFaces = faces;
   }
 
   private nodeFor(key: string): PinNode {
@@ -152,14 +169,16 @@ export class CommentPinRenderer {
     const box = pinBox(place, zoom, tokens.pin);
     const isSelected = selected !== null && group.threadIds.includes(selected);
     node.group.setAttrs({ x: box.x, y: box.y, scaleX: 1 / zoom, scaleY: 1 / zoom });
-    this.paint(node, group.label, fillOf(group.color, tokens), tokens, {
+    const label = pinLabel(place);
+    this.paint(node, label, fillOf(group.color, tokens), tokens, {
       selected: isSelected,
       dashed: false,
       glyph: group.color,
+      face: place.face,
     });
     node.unread.visible(group.hasUnread);
     node.unread.setAttrs({
-      x: pinWidth(group.label, tokens.pin),
+      x: pinWidth(label, tokens.pin, true, place.face !== null),
       y: 0,
       fill: tokens.pin.unread,
       stroke: tokens.pin.halo,
@@ -182,6 +201,7 @@ export class CommentPinRenderer {
       selected: true,
       dashed: true,
       glyph: null,
+      face: null,
     });
     node.unread.visible(false);
   }
@@ -196,13 +216,17 @@ export class CommentPinRenderer {
       readonly dashed: boolean;
       /** The glyph's state; `null` on the draft, which has none. */
       readonly glyph: PinColor | null;
+      /** The opener's decoded photo; `null` draws the initials in the label. */
+      readonly face: ImageBitmap | null;
     },
   ): void {
     const metrics: PinMetrics = tokens.pin;
     const { height } = metrics;
     const withGlyph = style.glyph !== null;
-    const width = pinWidth(label, metrics, withGlyph);
-    const extra = withGlyph ? pinGlyphExtra(metrics) : 0;
+    const width = pinWidth(label, metrics, withGlyph, style.face !== null);
+    const extra =
+      (withGlyph ? pinGlyphExtra(metrics) : 0) +
+      (style.face !== null ? pinFaceExtra(metrics) : 0);
     node.glyph.setAttrs({
       x: (height - metrics.glyph) / 2,
       y: (height - metrics.glyph) / 2,
@@ -219,6 +243,7 @@ export class CommentPinRenderer {
       dash: style.dashed ? DRAFT_DASH : [],
     });
     paintGlyph(node.glyph, style.glyph, tokens.pin.text);
+    paintFace(node.face, style.face, metrics);
     node.label.setAttrs({
       x: extra,
       width: width - extra,
@@ -230,6 +255,20 @@ export class CommentPinRenderer {
       fill: tokens.pin.text,
     });
   }
+}
+
+/** Shows the photo as a circle (a rounded clip at half the side) after the glyph; without one, hides it. */
+function paintFace(face: KonvaImage, bitmap: ImageBitmap | null, pin: PinMetrics): void {
+  const size = pinFaceSize(pin);
+  face.setAttrs({
+    visible: bitmap !== null,
+    image: bitmap ?? undefined,
+    x: pinFaceX(pin),
+    y: (pin.height - size) / 2,
+    width: size,
+    height: size,
+    cornerRadius: size / 2,
+  });
 }
 
 /** Sets the state's strokes on the glyph, in the pin text color; without a state (draft), hides it. */

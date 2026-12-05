@@ -80,6 +80,19 @@ const COLORS: Readonly<Record<string, TokenValue>> = {
   'color-thread-agent-bg': { light: '#e1faf6', dark: '#193e38' },
   'color-thread-resolved': { light: '#4f5e72', dark: '#9fabbc' },
   'color-thread-resolved-bg': { light: '#eaedf0', dark: '#272b30' },
+  /**
+   * Person avatar (stage #4146): the eight `PERSON_COLORS` as the initials' background, each dark
+   * enough for the white `color-avatar-text` to pass 4.5:1 in both themes.
+   */
+  'color-avatar-text': '#ffffff',
+  'color-avatar-blue': { light: '#2563b0', dark: '#2f5fa8' },
+  'color-avatar-teal': { light: '#0f766e', dark: '#17706a' },
+  'color-avatar-green': { light: '#1e7a46', dark: '#237a48' },
+  'color-avatar-amber': { light: '#8a5a00', dark: '#8a5a00' },
+  'color-avatar-orange': { light: '#b2480f', dark: '#a8460f' },
+  'color-avatar-red': { light: '#c62828', dark: '#b52b2b' },
+  'color-avatar-pink': { light: '#b8296b', dark: '#a82a65' },
+  'color-avatar-purple': { light: '#7c3aed', dark: '#7a45d6' },
   'color-backdrop': { light: 'rgba(0, 0, 0, 0.45)', dark: 'rgba(0, 0, 0, 0.6)' },
   'color-tooltip': { light: '#1b1f24', dark: '#e8eaed' },
   'color-tooltip-text': { light: '#ffffff', dark: '#12151a' },
@@ -277,6 +290,14 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-handle': '10px',
   /** Lock badge on the canvas (screen px). */
   'size-lock-badge': '20px',
+  /** Person avatar: small (lists), medium (default) and large (profile). */
+  'size-avatar-sm': '20px',
+  'size-avatar-md': '28px',
+  'size-avatar-lg': '64px',
+  /** Side of the square stage of the photo crop in the profile form. */
+  'size-photo-crop': '176px',
+  /** Height the profile dialog uses besides the crop stage: in a short window the stage shrinks so Save and Cancel stay inside (stage #4146, CL1). */
+  'size-photo-crop-reserve': '604px',
   /** Thread pin on the canvas (screen px): height, side padding, state glyph and gap between the glyph and the label. The width is estimated: `size-cv-pin-char` per label letter. */
   'size-cv-pin-height': '20px',
   'size-cv-pin-pad': '8px',

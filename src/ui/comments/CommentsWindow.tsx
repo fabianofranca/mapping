@@ -2,17 +2,15 @@ import { useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   awaiting,
-  initials,
   lastMessage,
   messagePlainText,
-  userLabel,
   type Project,
   type Thread,
   type ThreadAnchor,
+  type ThreadAuthor,
   type ThreadStatusFilter,
   type ThreadUser,
 } from '../../model';
-import { identity } from '../../store/identity';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { showAndFocusToolWindow } from '../toolWindowLayout';
 import {
@@ -25,6 +23,7 @@ import { resolveSelection, type Selection } from '../../store/ui';
 import { ActionMenu } from '../ActionMenu';
 import { Button, Choice, Select, TextField } from '../controls';
 import { useEditor } from '../EditorContext';
+import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { navigateTo } from '../pageNavigation';
 import { anchorLabel } from './anchorLabel';
 import { Icon } from '../icons';
@@ -59,13 +58,13 @@ function isStatus(value: string): value is ThreadStatusFilter {
 
 /** What the window can do now: read always, write only outside review and read-only. */
 function useAccess() {
-  const { store } = useEditor();
+  const { store, session } = useEditor();
   const readOnly = store.readOnly.value;
   const reviewing = store.reviewing.value;
   return {
     readOnly,
     reviewing,
-    hasIdentity: identity.value !== null,
+    hasIdentity: session.who.effective.value !== null,
     canWrite: !readOnly && !reviewing,
   };
 }
@@ -244,12 +243,17 @@ function StatusBadge({ thread }: { readonly thread: Thread }) {
 function OpenerCell({ thread }: { readonly thread: Thread }) {
   const opener = thread.messages[0];
   if (!opener) return null;
+  return <OpenerFace author={opener.author} />;
+}
+
+function OpenerFace({ author }: { readonly author: ThreadAuthor }) {
+  const { face } = useAuthorFace(author);
   return (
     <>
-      <span class="comments-avatar" aria-hidden="true" title={userLabel(opener.author)}>
-        {initials(opener.author)}
+      <span class="comments-avatar" title={face.name}>
+        <AuthorAvatar author={author} size="sm" />
       </span>
-      <span class="comments-by-name">{userLabel(opener.author)}</span>
+      <span class="comments-by-name">{face.name}</span>
     </>
   );
 }

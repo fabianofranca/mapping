@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { pinGroups, type PinGroup, type Thread } from '../../src/model';
+import {
+  humanUserKey,
+  pinGroups,
+  userKey,
+  type PinGroup,
+  type Thread,
+} from '../../src/model';
 import { AGENT, HUMAN, T0, T1, T3, message, sampleThread } from './threadFixtures';
 import { viewProject } from './threadViewFixtures';
 
 const p = viewProject();
 const BY = { name: 'Marina Alves', email: 'marina@exemplo.com' };
 const none = () => false;
+const BY_HUMAN = { kind: 'human' as const, ...BY };
 
 function on(id: string, anchor: Thread['anchor'], extra: Partial<Thread> = {}): Thread {
   return sampleThread({ id, anchor, ...extra });
@@ -88,6 +95,27 @@ describe('pinGroups', () => {
     expect(g).toMatchObject({ count: 1, label: 'AG 2', initials: 'AG', messages: 2 });
     const [h] = groups([on('c2', { kind: 'marking', id: 'a1' })]);
     expect(h).toMatchObject({ label: 'MA 3', initials: 'MA', messages: 3 });
+  });
+
+  it('with one thread, authorKey is the userKey of who opened it; with several, or none, null', () => {
+    const [one] = groups([
+      on('c1', { kind: 'marking', id: 'a2' }, { messages: waitsHuman }),
+    ]);
+    expect(one?.authorKey).toBe('human:marina@exemplo.com');
+    expect(humanUserKey(' Marina@Exemplo.com ')).toBe(one?.authorKey);
+    expect(userKey(BY_HUMAN)).toBe(humanUserKey(BY_HUMAN.email));
+    const agentOpened = [message('m1', T0, AGENT, 'a')];
+    const [agent] = groups([
+      on('c2', { kind: 'marking', id: 'a2' }, { messages: agentOpened }),
+    ]);
+    expect(agent?.authorKey).toBe('agent:Claude Code');
+    const [several] = groups([
+      on('c3', { kind: 'marking', id: 'a2' }, { messages: waitsAgent }),
+      on('c4', { kind: 'marking', id: 'a2' }, { messages: waitsAgent }),
+    ]);
+    expect(several?.authorKey).toBeNull();
+    const [empty] = groups([on('c5', { kind: 'marking', id: 'a2' }, { messages: [] })]);
+    expect(empty?.authorKey).toBeNull();
   });
 
   it('with several, the label is the count', () => {
