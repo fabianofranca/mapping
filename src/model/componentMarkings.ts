@@ -548,6 +548,28 @@ export function placementFitsSlot(
   slotId?: string,
   typeId?: string,
 ): boolean {
+  const { slot, outer } = slotRoom(p, catalog, targetId, measure, slotId, typeId);
+  if (!slot.hasSlot) return false;
+  // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
+  if (!containsRect(hugRoom(slot, outer), rect)) return false;
+  // Row or column layout: stuck to the component, the child may be inside the slot area and still
+  // on top of the last sibling (slot the size of the component): it also did not fit.
+  const { kids } = slot;
+  // In a grid, the new child must not cover any sibling (the neighboring cells stay free).
+  if (slot.flow === 'grid') return !kids.some((k) => rectsOverlap(k.rect, rect));
+  const last = kids.at(-1);
+  return slot.flow === 'none' || last === undefined || !rectsOverlap(last.rect, rect);
+}
+
+/** The slot of `targetId` and the rectangle of the component that holds it (the limit of an empty `hug` axis). */
+function slotRoom(
+  p: Project,
+  catalog: ComponentCatalog,
+  targetId: string,
+  measure: TextMeasurer,
+  slotId: string | undefined,
+  typeId: string | undefined,
+): { slot: SlotBox; outer: Rect } {
   const target = markingOf(p, targetId);
   const image =
     target.containerId === null ? null : findById(p.containers, target.containerId);
@@ -556,17 +578,82 @@ export function placementFitsSlot(
     parentHugAxes(p, catalog, target),
     image,
   );
+  return { slot, outer: target.rect };
+}
+
+/** A child already in the project, whose slot (`slot`, the stored one) and type tell where it should be. */
+export interface SlotChildRef {
+  readonly id: string;
+  readonly slot: string | undefined;
+  readonly typeId: string;
+}
+
+/**
+ * The children of the component with a slot `targetId` that did not end up in their slot, read from the project as
+ * it is (laid out): the same check as `placementFitsSlot`, made on the markings once they exist. Each child is judged
+ * as when it was created, against the siblings before it in the slot: the first one of an empty `hug` slot has the
+ * component as its limit, and the siblings it covers are the one right before it (a grid: any other). Each slot is
+ * read once, whatever the number of children, so a batch of creations does not read its siblings per child (stage
+ * #3596, decision 3). A child that is no longer in the project is not listed.
+ */
+export function childrenOutOfTheirSlot(
+  p: Project,
+  catalog: ComponentCatalog,
+  targetId: string,
+  measure: TextMeasurer,
+  children: readonly SlotChildRef[],
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  const markings = projectIndex(p).markings;
+  for (const [slotId, group] of groupBySlot(children)) {
+    const { slot, outer } = slotRoom(
+      p,
+      catalog,
+      targetId,
+      measure,
+      slotId,
+      group[0]!.typeId,
+    );
+    const order = new Map(slot.kids.map((kid, i) => [kid.id, i] as const));
+    for (const child of group) {
+      const rect = markings.get(child.id)?.rect;
+      const before = order.get(child.id) ?? slot.kids.length;
+      if (rect !== undefined && !childFits(slot, outer, before, child.id, rect)) {
+        out.add(child.id);
+      }
+    }
+  }
+  return out;
+}
+
+function groupBySlot(
+  children: readonly SlotChildRef[],
+): ReadonlyMap<string | undefined, readonly SlotChildRef[]> {
+  const groups = new Map<string | undefined, SlotChildRef[]>();
+  for (const child of children) {
+    const group = groups.get(child.slot);
+    if (group === undefined) groups.set(child.slot, [child]);
+    else group.push(child);
+  }
+  return groups;
+}
+
+/** One child against its slot, as `placementFitsSlot` judged it at creation: against the `before` siblings that precede it. */
+function childFits(
+  slot: SlotBox,
+  outer: Rect,
+  before: number,
+  id: string,
+  rect: Rect,
+): boolean {
   if (!slot.hasSlot) return false;
-  // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
-  const room = hugRoom(slot, target.rect);
+  const room = hugRoom(before === 0 ? { ...slot, kids: [] } : slot, outer);
   if (!containsRect(room, rect)) return false;
-  // Row or column layout: stuck to the component, the child may be inside the slot area and still
-  // on top of the last sibling (slot the size of the component): it also did not fit.
-  const { kids } = slot;
-  // In a grid, the new child must not cover any sibling (the neighboring cells stay free).
-  if (slot.flow === 'grid') return !kids.some((k) => rectsOverlap(k.rect, rect));
-  const last = kids.at(-1);
-  return slot.flow === 'none' || last === undefined || !rectsOverlap(last.rect, rect);
+  if (slot.flow === 'none') return true;
+  if (slot.flow === 'grid') {
+    return !slot.kids.some((k) => k.id !== id && rectsOverlap(k.rect, rect));
+  }
+  return before === 0 || !rectsOverlap(slot.kids[before - 1]!.rect, rect);
 }
 
 /** Does the target draw a component with a slot? (what `componentPlacement` uses to position the child) */

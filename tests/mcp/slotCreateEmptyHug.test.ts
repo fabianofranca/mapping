@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createdRects } from './createdRects';
 import { SCREEN, slotsWorkspace, type Workspace } from './slotsWorkspace';
 
 // F1 of #2511 (R16.12, R28.16): `create_marking` with `inside` + `slot` in a bar whose `actions` slot is empty
@@ -69,42 +70,41 @@ afterAll(async () => {
 
 describe('inside + slot in a bar with an empty actions slot', () => {
   it('the batch puts the actions child past the middle of the bar, fitting, and the nav child at its start', async () => {
-    const reply = await call('plan_changes', {
-      project: 'slots',
-      operations: [
-        {
-          op: 'add_container',
-          name: 'Batch screen',
-          width: 400,
-          height: 300,
-          background: '#DDEEFF',
-          as: '$c',
-        },
-        {
-          op: 'create_marking',
-          container: '$c',
-          rect: { x: 0, y: 0, width: 400, height: 56 },
-          annotation: { type: 'slots/bar' },
-          as: '$bar',
-        },
-        {
-          op: 'create_marking',
-          inside: '$bar',
-          slot: 'navigationIcon',
-          annotation: { type: 'slots/pin' },
-        },
-        {
-          op: 'create_marking',
-          inside: '$bar',
-          slot: 'actions',
-          annotation: { type: 'slots/pin' },
-        },
-      ],
-    });
+    const operations = [
+      {
+        op: 'add_container',
+        name: 'Batch screen',
+        width: 400,
+        height: 300,
+        background: '#DDEEFF',
+        as: '$c',
+      },
+      {
+        op: 'create_marking',
+        container: '$c',
+        rect: { x: 0, y: 0, width: 400, height: 56 },
+        annotation: { type: 'slots/bar' },
+        as: '$bar',
+      },
+      {
+        op: 'create_marking',
+        inside: '$bar',
+        slot: 'navigationIcon',
+        annotation: { type: 'slots/pin' },
+      },
+      {
+        op: 'create_marking',
+        inside: '$bar',
+        slot: 'actions',
+        annotation: { type: 'slots/pin' },
+      },
+    ];
+    const reply = await call('plan_changes', { project: 'slots', operations });
     expect(reply.errors).toBeUndefined();
-    const at = (line: string): number => Number(/\(x (-?\d+),/.exec(line)![1]);
-    expect(at(reply.summary[2])).toBeLessThan(60);
-    expect(at(reply.summary[3])).toBeGreaterThan(200);
+    // The summary line of a child of a slot cites only its size: the position is read from the laid-out result.
+    const rects = await createdRects(ws.base, 'slots', operations);
+    expect(rects.get(2)!.x).toBeLessThan(60);
+    expect(rects.get(3)!.x).toBeGreaterThan(200);
     expect(JSON.stringify(reply.warnings ?? [])).not.toMatch(/did not fit/);
   });
 
@@ -126,42 +126,40 @@ describe('inside + slot in a bar with an empty actions slot', () => {
   });
 
   it('a second child in a hug slot that already holds one warns that it did not fit instead of covering the title', async () => {
-    const reply = await call('plan_changes', {
-      project: 'slots',
-      operations: [
-        {
-          op: 'add_container',
-          name: 'Full slot screen',
-          width: 400,
-          height: 300,
-          background: '#DDEEFF',
-          as: '$c',
-        },
-        {
-          op: 'create_marking',
-          container: '$c',
-          rect: { x: 0, y: 0, width: 400, height: 56 },
-          annotation: { type: 'slots/bar' },
-          as: '$bar',
-        },
-        {
-          op: 'create_marking',
-          inside: '$bar',
-          slot: 'actions',
-          annotation: { type: 'slots/pin' },
-        },
-        {
-          op: 'create_marking',
-          inside: '$bar',
-          slot: 'actions',
-          annotation: { type: 'slots/pin' },
-        },
-      ],
-    });
+    const operations = [
+      {
+        op: 'add_container',
+        name: 'Full slot screen',
+        width: 400,
+        height: 300,
+        background: '#DDEEFF',
+        as: '$c',
+      },
+      {
+        op: 'create_marking',
+        container: '$c',
+        rect: { x: 0, y: 0, width: 400, height: 56 },
+        annotation: { type: 'slots/bar' },
+        as: '$bar',
+      },
+      {
+        op: 'create_marking',
+        inside: '$bar',
+        slot: 'actions',
+        annotation: { type: 'slots/pin' },
+      },
+      {
+        op: 'create_marking',
+        inside: '$bar',
+        slot: 'actions',
+        annotation: { type: 'slots/pin' },
+      },
+    ];
+    const reply = await call('plan_changes', { project: 'slots', operations });
     expect(reply.errors).toBeUndefined();
-    const at = (line: string): number => Number(/\(x (-?\d+),/.exec(line)![1]);
-    const second = at(reply.summary[3]);
-    const firstOk = at(reply.summary[2]) > 200;
+    const rects = await createdRects(ws.base, 'slots', operations);
+    const second = rects.get(3)!.x;
+    const firstOk = rects.get(2)!.x > 200;
     expect(firstOk).toBe(true);
     // Either it sits in the slot past the middle, or the batch says it did not fit: never silently over the title.
     expect(second > 200 || /did not fit/.test(JSON.stringify(reply.warnings ?? []))).toBe(

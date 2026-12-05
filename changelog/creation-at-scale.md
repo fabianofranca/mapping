@@ -4,6 +4,11 @@
 
 - Records opened with the epic; each phase adds its own item.
 
+## Alterado
+
+- The plan line of a marking created inside a component's slot cites only its size, read once the batch is laid out, and its "did not fit" warning is decided there too.
+
 ## Corrigido
 
 - Plain markings created through the MCP in a project with many materialized markings no longer slow down with the project.
+- Large batches of creations inside one component no longer grow with the square of the tree.
