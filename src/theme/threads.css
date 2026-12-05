@@ -62,17 +62,10 @@
   font: var(--t-text-small);
 }
 
-.thread-avatar {
-  display: inline-flex;
+.thread-avatar-empty {
   flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--size-control);
   height: var(--size-control);
-  border-radius: var(--radius-full);
-  background: var(--color-selection-muted);
-  color: var(--color-text);
-  font: var(--t-micro);
 }
 
 .thread-view {
