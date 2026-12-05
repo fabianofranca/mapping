@@ -92,6 +92,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 80 | R88 — Bringing a design system in: equivalents, DTCG and the core model | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`) and `REPO/tests/fixtures/dtcg/` (the shell copies them and makes edited copies with `jq`), the shell, `jq`, the MCP over stdio and `node`; no section 6, no app, no visual pass | 25 min |
 | 81 | R89 — Copy, paste and duplicate | `REPO/examples/full-example` (a folder copy with its `specs/` materialized), the shell, `python3`, Playwright over CDP with the clipboard permissions and the app; no MCP and no section 6; with its own visual pass | 20 min |
 | 82 | R90 — Reference libraries in the workspace | `REPO/libraries/` (the shell compares the installed folders with it), the commit's `setup.sh` against a fake release on `file://` (`workspaceAssets.mjs`, the built server and the signature extractor), `jq`, `python3`, `node`, the MCP over stdio; no section 6, no app, no network to `github.com`, no visual pass | 25 min |
+| 83 | R92 — Large project: the Tree window, page switches, the review and the save | `REPO` built (`npm run build` and `npm run build:mcp`) and `npm run perf:app -- --write` (the 14 MB project and its proposal of 200 creations), the shell, `jq`, Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); no MCP client and no section 6; with its own visual pass | 20 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -99,7 +100,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R90) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R92) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -305,7 +306,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R90) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R92) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A test that needs the owner.** If a test needs interaction from the owner (no cloud recipe does it) and **is not very relevant**, it goes to the **on-demand scripts (manual)** (end of this section), which the owner does by hand.
 - **A test that needs the owner and is very relevant.** If it needs interaction from the owner and **is very relevant** (risk of data loss, integrity of the `mapping.json`, security), the agent **does not decide alone**: it warns the owner, in the conversation and in the PR description, so they decide together; until they decide, the step stays where it is, marked as **pending decision**.
 
@@ -701,6 +702,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R90 -->
 
 - R90 uses a work folder `W90` (the workspace `ws` with only the commit's `mapping-mcp.js`, the fake release `fr` on `file://` and the workspaces `ws7`, `w10` and `w11` that `setup.sh` fills), the shell, `jq`, `python3`, `node` and the MCP client over stdio; no section 6, no app, no network to `github.com`. R90.7 builds `ws7`, which R90.8, R90.9 and R90.12 read; the other steps depend on no earlier one.
+
+<!-- /roteiros -->
+<!-- roteiros: R92 -->
+
+- R92 uses a work folder `W92` (the project `big` that `npm run perf:app -- --write` writes, with its proposal of 200 creations, opened with `select_folder`, and the screenshots in `shots/`), the shell, `jq`, Playwright over CDP and the app; no MCP client and no section 6. R92.8 and R92.10 change `big` on disk and read it with `jq`; the steps follow in sequence (R92.10 reads the rename of R92.8) and depend on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R62 -->
@@ -6169,9 +6175,64 @@ done
 
 R90 leaves `W90` and its folders; no other script uses them.
 
+### R92 — Large project: the Tree window, page switches, the review and the save
+
+**What it covers:** the stage "App speed on large projects" (#4083, LP1 to LP3): on the 14 MB project of `npm run perf:app` (12,100 markings on 5 pages, 2,000 arrows, the Material 3 library, an open proposal of 200 creations) the **Tree** draws only the rows in view (`data-rows` counts every row of the page, `data-drawn` the ones in the DOM), **Tab**, **Locate** and a selection made in the **List** keep working on it, a page switch (also in a review) no longer rebuilds tens of thousands of nodes, and the save keeps its checks while reusing the text of the unchanged items (`revision` + 1, the same counts on disk). **Rule to check at the end:** no page switch freezes the page for more than the caps below, and the file on disk has exactly what the screen said.
+
+**Setup.** The shell, `jq`, Playwright over CDP and the app (`select_folder` and `accept_permission_prompt` for the pickers and the permission prompt, as in R58), in **English (US)** at **1280×720**. No MCP client and no section 6: the project and its proposal come from `npm run perf:app -- --write`, which runs the commit's built MCP by itself. `REPO` is the Mapping clone at the commit under test and `W92` a work folder of its own. The steps follow in sequence and depend on no other script.
+
+```bash
+export W92=<working folder>/r92 && rm -rf "$W92" && mkdir -p "$W92/shots"
+(cd "$REPO" && npm run build > /dev/null && npm run build:mcp > /dev/null && npm run perf:app -- --write "$W92/big")
+cp "$W92/big/mapping.json" "$W92/base.json"
+jq -c '[.revision,(.markings|length),(.annotations|length),(.containers|length),(.arrows|length),(.pages|length)]' "$W92/big/mapping.json"
+ls "$W92/big/proposals"/*/proposal.json | wc -l
+# The in-page helpers: `page.evaluate` of this file's text once after the app loads (and again after a reload).
+cat > "$W92/helpers.js" <<'JS'
+(() => {
+  window.__lt ??= [];
+  if (!window.__ltObserver) {
+    window.__ltObserver = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) window.__lt.push(e.duration);
+    });
+    window.__ltObserver.observe({ type: 'longtask' });
+  }
+  const tree = () => document.querySelector('ul.tree');
+  window.r92 = {
+    start: () => { window.__lt.length = 0; },
+    longest: () => Math.max(0, ...window.__lt),
+    rows: () => Number(tree()?.getAttribute('data-rows')),
+    drawn: () => Number(tree()?.getAttribute('data-drawn')),
+    nodes: () => document.getElementsByTagName('*').length,
+    status: () => document.querySelector('.status-item[aria-live="polite"]')?.textContent ?? '',
+    // The Tree's last drawn row ends where the list ends (no spacer, no blank gap after it).
+    endsFlush: () => { const ul = tree(); const last = ul?.lastElementChild; return !!last && Math.abs(last.getBoundingClientRect().bottom - ul.getBoundingClientRect().bottom) < 1; },
+  };
+})();
+JS
+```
+
+The page picker is the toolbar button labeled "Page: …" (a list box) and its options are the list items; a **page switch** below is: `r92.start()`, click the picker, click the first option that is not the selected one, wait until the picker's label shows the new page, wait 600 ms, read `r92.longest()`. The Tree's scroller is `[data-window="tree"] [data-window-body]`. The caps are twice the median of `npm run perf:app -- --runs 3` on this epic's build, rounded up to the next 100 ms (the before values were 1,000 ms for a page switch and 2,500 ms in a review): **400 ms** and **500 ms**.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R92.1 | **Open.** **App:** `select_folder` `$W92/big` (**Open folder**), `accept_permission_prompt`; wait for the canvas. `page.evaluate` the text of `helpers.js`, then read `r92.rows()`, `r92.drawn()` and `r92.nodes()`. | **Screen:** the first page (20 containers) in the **Tree** and the canvas drawn; the project opens in **View**. **Page:** `r92.rows()` is **2,840** (more than 2,800), `r92.drawn()` is **80 or less** and `r92.nodes()` is under **5,000** (the Tree used to hold 57,661 nodes on this page). **Disk:** unchanged (`revision` 1). |
+| R92.2 | **Scroll to the end.** Set the Tree scroller's `scrollTop` to its `scrollHeight`, wait 500 ms, read `r92.drawn()` and `r92.endsFlush()`. Capture the Tree after setting `scrollTop` to half of `scrollHeight` (`$W92/shots/mid.png`), then scroll back to 0. | **Page:** `r92.drawn()` stays **80 or less** and `r92.endsFlush()` is `true`: the last row is drawn and nothing but it sits at the end of the list. **Screen (capture):** rows contiguous from the top of the window to its bottom, no blank band. |
+| R92.3 | **Tab past the window.** Focus the item button of the last row in view (`li[data-key] .tree-item`), then press **Tab** up to 90 times, after each press reading `document.activeElement` (the `li[data-key]` it sits in) and whether it is `document.body`. | **Screen:** focus walks down the rows, the window following it. **Page:** within 90 presses focus reaches a row that was not drawn at the start of the step (about 45 presses), it is **never** `document.body`, and `r92.drawn()` stays **80 or less**. |
+| R92.4 | **A selection from the List.** Click **List** in the window bar (or **Ctrl+Shift+4**), click the row `tr[data-marking="M19-19-3"]` (the last container's last group), then read `[aria-current="true"]` inside `ul.tree` and whether it is in the viewport. | **Screen:** the marking selected on the canvas and its row in the **Tree**, brought into view as the current one. **Page:** exactly one `[aria-current="true"]` in `ul.tree`, in view; `r92.drawn()` is **80 or less**. |
+| R92.5 | **Locate.** Set the Tree scroller's `scrollTop` to 0 and confirm no `ul.tree [aria-current="true"]` is drawn; click **Locate the selection in the tree**. | **Screen:** the Tree scrolls to the marking's row and the row's item has the focus ring. **Page:** `document.activeElement` is the `[aria-current="true"]` button, `r92.drawn()` is **80 or less**. |
+| R92.6 | **Collapse all, then open one container.** Close the **List** window (`[data-window="list"]`, **Close the List window**: it is not windowed and would weigh on the next steps). Click **Collapse all** and read `r92.rows()`; click the chevron of the first container (`li[data-key="image:I0"] .tree-toggle`) and read it again. | **Page:** `r92.rows()` is **20** (one row per container), then **54** after opening `I0`; `r92.drawn()` equals `r92.rows()` (the whole list is below the 300 rows from which the window applies). **Screen:** the containers as one level, then the first one opened. |
+| R92.7 | **Three page switches.** Make three **page switches** (see above), each time reading `r92.longest()`, `r92.rows()` and `r92.drawn()`. | **Time:** each `r92.longest()` under **400 ms**. **Page:** `r92.drawn()` is **80 or less** on each page and `r92.rows()` is that page's (2,840 on a page not collapsed in R92.6). |
+| R92.8 | **Rename and save.** Choose **Edit**. In the **Tree** select the first marking row (`li[data-key^="marking:"] .tree-item`), type `Renamed by R92` in the **Name** field of **Details** (`[data-window="details"] input[placeholder="No name"]`) and press **Enter**; wait until `r92.status()` reads **Saved** again. **Shell:** `jq -c '[.revision,(.markings\|length),(.annotations\|length),(.containers\|length),(.arrows\|length)]' "$W92/big/mapping.json"` and `jq -r '.markings[]\|select(.name=="Renamed by R92")\|.id' "$W92/big/mapping.json"`. | **Screen:** **Saving…**, then **Saved**; the new name in the **Tree** row. **Disk:** `[2,12100,17100,100,2000]` and one marking id: `revision` + 1, the name written and the counts unchanged. |
+| R92.9 | **The review.** Press **Ctrl+Shift+7** (focus outside text fields), click **Review** on "Perf: 200 creations" (the review bar shows its counts). Make a **page switch** and read `r92.longest()`, `r92.rows()` and `r92.drawn()`; read the **Both** button of the canvas view (`aria-pressed`); capture the Tree (`$W92/shots/both.png`). | **Time:** `r92.longest()` under **500 ms**. **Page:** `r92.drawn()` is **80 or less**; **Both** is pressed and, on the first page, `r92.rows()` is **2,880** (its 2,840 rows plus the 40 creations of its 20 containers). **Screen (capture):** the Tree with the proposal's rows in the **Both** view, rows contiguous. |
+| R92.10 | **Apply accepted and save.** Click **Accept all changes**, then **Apply accepted · N**; wait until `r92.status()` reads **Saved**. **Shell:** the same two `jq` of R92.8 (the second with `startswith("Created ")` in place of the name test) on `"$W92/big/mapping.json"`. | **Screen:** the applied toast; the review closes or stays on its summary, and **Saved** shows. **Disk:** `revision` 3, **12,300** markings (12,100 + 200), 17,100 annotations, 100 containers, 2,000 arrows, and 200 markings named `Created …`; "Renamed by R92" is still there. |
+| R92.11 | **Visual pass.** Look at `$W92/shots/mid.png` and `$W92/shots/both.png` (1280×720, light theme). | **Screen:** in `mid.png` the rows run contiguous from the top of the **Tree** window to its bottom, each with its chevron, item, lock and ⋯, no blank gap or doubled row where the window moved; in `both.png` the **Both** rows (created, changed and unchanged) sit contiguous with their marks, nothing clipped at 1280×720. |
+
+R92 leaves `W92` and the opened folder `big` (changed by R92.8 and R92.10); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R90) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R92) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 

@@ -2,6 +2,11 @@
 
 Stage #4083.
 
+## Adicionado
+
+- `npm run perf:app` measures the large project in the real app (a 14 MB `mapping.json` with 12,100 markings and 2,000 arrows; open, page switch, rename and autosave, review, apply) in Chromium and prints the longest task and the blocked time of each action; the record and the targets are in `docs/ARCHITECTURE.md#performance`.
+- Script R92 in `docs/TESTING.md` (large project: windowed tree, page switch, rename, review and apply), in block 4 of the tester's round.
+
 ## Alterado
 
 - The save of a large project is faster: `serialize` reuses the text of the markings, containers, arrows and annotations that did not change (and `serializeSpec` the text of an unchanged library), so a save after a small edit costs a fraction of a full serialization. The bytes of `mapping.json` on disk do not change. Budget in `npm run test:perf`: the re-serialization after one rename stays under 25% of a cold one.
