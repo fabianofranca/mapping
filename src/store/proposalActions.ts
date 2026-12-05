@@ -366,7 +366,9 @@ async function readPackSources(
       icons: parseIconSet(await blob.text()),
     };
   });
-  return read.filter((source): source is PackSource => source !== null);
+  // A file that holds no valid icons is left where it is: it gives the pack nothing, so it must not be removed
+  // at the end of the apply (it would be the only copy).
+  return read.filter((source): source is PackSource => source?.icons != null);
 }
 
 function parseIconSet(text: string): IconSet | null {

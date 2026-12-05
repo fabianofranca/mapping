@@ -247,6 +247,16 @@ describe('style, icon pack and annotation style changes', () => {
         related: [],
       } as never),
     ).toContain('would use the style “Base”, which would not exist');
+    // A style that exists nowhere is named by its kind, never by its internal id.
+    const text = issueText(names, {
+      code: 'style-missing',
+      id: 'A1',
+      otherId: 'st_1a2b3c',
+      changeIds: [],
+      related: [],
+    } as never);
+    expect(text).not.toContain('st_1a2b3c');
+    expect(text).toContain('would use the style “style”');
   });
 });
 // portuguese-guard:end

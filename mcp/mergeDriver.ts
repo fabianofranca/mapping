@@ -272,6 +272,30 @@ async function withSidePacks(
   return withPackIcons(project, texts);
 }
 
+/**
+ * A pack whose file one side could not give is unknown on every side: with content on the others it would show as
+ * "every icon removed" on that one, a bogus change (and a bogus conflict) the merge must not make.
+ */
+function withAgreedPacks(sides: Sides): Sides {
+  const unknown = new Set<string>();
+  for (const project of Object.values(sides)) {
+    for (const pack of project.iconPacks ?? [])
+      if (pack.icons === null) unknown.add(pack.id);
+  }
+  if (unknown.size === 0) return sides;
+  const blank = (project: Project): Project => ({
+    ...project,
+    iconPacks: project.iconPacks?.map((pack) =>
+      unknown.has(pack.id) ? { ...pack, icons: null } : pack,
+    ),
+  });
+  return {
+    base: blank(sides.base),
+    ours: blank(sides.ours),
+    theirs: blank(sides.theirs),
+  };
+}
+
 /** Reads the three sides with their libraries; or the line that says why the driver stops. */
 async function readSides(
   args: MergeDriverArgs,
@@ -291,7 +315,7 @@ async function readSides(
     const commit = withPacks ? (await commitsOf())[side] : null;
     sides[side] = await withSidePacks(one.project, git, commit, args.path);
   }
-  return { sides };
+  return { sides: withAgreedPacks(sides) };
 }
 
 // ---------------------------------------------------------------------------

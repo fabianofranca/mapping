@@ -1,3 +1,4 @@
+import type { Change } from '../../src/model';
 import { describe, expect, it } from 'vitest';
 import {
   PROPOSAL_FORMAT_VERSION,
@@ -107,6 +108,22 @@ describe('format version of a proposal with styles', () => {
     expect(PROPOSAL_FORMAT_VERSIONS).toContain(18);
     expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(18);
     expect(PROPOSAL_PERSPECTIVES_FORMAT_VERSION).toBe(17);
+  });
+
+  it('an annotation field update whose value has a `style` key does not ask for 18', () => {
+    const change = {
+      id: 'c1',
+      kind: 'update',
+      entity: 'annotation',
+      entityId: 'A1',
+      imageId: null,
+      markingId: 'M1',
+      field: 'values.extra',
+      from: { style: 'old' },
+      to: { style: 'bold' },
+    } as unknown as Change;
+    expect(usesStyles([change])).toBe(false);
+    expect(usesStyles([{ ...change, kind: 'create', field: null } as Change])).toBe(true);
   });
 
   it('a proposal that changes none of the three keeps the version it would have had', () => {

@@ -151,6 +151,14 @@ describe('apply a proposal with a style, an annotation style and an icon pack', 
     expect(JSON.parse((await h.root.read(TO)) ?? 'null')).toEqual(SET);
   });
 
+  it('a pack created without content whose waiting file is invalid applies empty and keeps the file (the only copy)', async () => {
+    const { h } = await open((pack) => ({ ...pack, icons: null }), '{ not json');
+    expect(await acceptAndApply(h)).toMatchObject({ ok: true });
+    await settle(h);
+    expect(h.session.store.project.value?.iconPacks?.[0]?.icons ?? null).toBeNull();
+    expect(await h.root.read(FROM)).toBe('{ not json');
+  });
+
   it('a pack with its content in the change applies even if the file is gone from the proposal folder', async () => {
     const { h } = await open(undefined, null);
     expect(await acceptAndApply(h)).toMatchObject({ ok: true });

@@ -7,7 +7,7 @@ import {
   proposalImagePath,
   proposalPackageDir,
 } from './proposal';
-import { isProposalIconPackFile } from './proposalStyles';
+import { createdIconPackFile } from './proposalStyles';
 import type { CatalogOptions } from './proposalApply';
 import { buildProposal } from './proposalChanges';
 import { changeImageFile } from './proposalView';
@@ -220,10 +220,8 @@ function packageDirOfChange(change: Proposal['changes'][number]): string | null 
  * icons: a file the commit could not read leaves `icons: null` and nothing to copy).
  */
 function packFileOfChange(change: Proposal['changes'][number]): string | null {
-  if (change.entity !== 'iconPack' || change.kind !== 'create') return null;
   if (!isRecord(change.to) || !isRecord(change.to.icons)) return null;
-  const file = change.to.file;
-  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
+  return createdIconPackFile(change);
 }
 
 /** The files one change needs next to the proposal: its image, the files of its package, the file of its icon pack. */

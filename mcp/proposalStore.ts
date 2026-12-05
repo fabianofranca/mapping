@@ -21,6 +21,7 @@ import {
   EPSILON,
   changeImageFile,
   imageCanvasRect,
+  createdIconPackFile,
   isProposalIconPackFile,
   packageDirOf,
   proposalIconPackPath,
@@ -774,13 +775,6 @@ export async function proposalFiles(
   return lists.flat();
 }
 
-/** `icons/<id>.json` of the icon pack a change creates; `null` for any other change. */
-function createdPackFile(c: Change): string | null {
-  if (c.entity !== 'iconPack' || c.kind !== 'create') return null;
-  const file = (c.to as { file?: unknown } | null)?.file;
-  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
-}
-
 /** The files the proposal's changes still cite: images, package folders and the files of created icon packs. */
 function citedFiles(p: Proposal): { files: Set<string>; packageDirs: string[] } {
   const files = new Set<string>();
@@ -793,7 +787,7 @@ function citedFiles(p: Proposal): { files: Set<string>; packageDirs: string[] } 
       const dir = typeof file === 'string' ? packageDirOf(file) : null;
       if (dir !== null) packageDirs.push(`${proposalDir(p.id)}/${dir}/`);
     }
-    const pack = createdPackFile(c);
+    const pack = createdIconPackFile(c);
     if (pack !== null) files.add(proposalIconPackPath(p.id, pack));
   }
   return { files, packageDirs };

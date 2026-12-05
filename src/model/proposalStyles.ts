@@ -66,8 +66,19 @@ export function usesStyles(changes: readonly Change[]): boolean {
       c.entity === 'style' ||
       c.entity === 'iconPack' ||
       (c.entity === 'annotation' &&
-        (c.field === 'style' || hasStyle(c.to) || hasStyle(c.from))),
+        (c.field === 'style' ||
+          (c.kind === 'create' && hasStyle(c.to)) ||
+          (c.kind === 'remove' && hasStyle(c.from)))),
   );
+}
+
+/** `icons/<id>.json` of the icon pack a change creates; `null` for any other change or an invalid file name. */
+export function createdIconPackFile(
+  c: Pick<Change, 'entity' | 'kind' | 'to'>,
+): string | null {
+  if (c.entity !== 'iconPack' || c.kind !== 'create') return null;
+  const file = isRecord(c.to) ? c.to.file : undefined;
+  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
 }
 
 // ---------------------------------------------------------------------------

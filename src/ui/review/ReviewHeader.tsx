@@ -172,7 +172,11 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
     case 'page-parent-mismatch':
       return t('review.issue.pageParent', params);
     case 'style-missing':
-      return t('review.issue.styleMissing', params);
+      // A style that exists nowhere has no name: say "style", never its id.
+      return t('review.issue.styleMissing', {
+        ...params,
+        other: entityName(names, issue.otherId ?? '') ?? kindText('style'),
+      });
     case 'style-type-mismatch':
       return t('review.issue.styleTypeMismatch', params);
     case 'style-on-free':

@@ -3,7 +3,7 @@ import { createSerialQueue, newestFirst, stampOr } from './serialQueue';
 import {
   canRemoveProposal,
   changeImageFile,
-  isProposalIconPackFile,
+  createdIconPackFile,
   isRecord,
   packageDirOf,
   proposalIconPackPath,
@@ -272,13 +272,6 @@ function isWaitingFilePath(path: string): boolean {
     isProposalPackagePath(path) ||
     isProposalIconPackPath(path)
   );
-}
-
-/** `icons/<id>.json` of the icon pack that the change creates, if it is one. */
-function createdPackFile(change: Change): string | null {
-  if (change.entity !== 'iconPack' || change.kind !== 'create') return null;
-  const file = isRecord(change.to) ? change.to.file : undefined;
-  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
 }
 
 export function createProposalStore(options: ProposalStoreOptions): ProposalStore {
@@ -710,7 +703,7 @@ async function readPending(
     if (Object.hasOwn(proposal.applied, change.id)) continue;
     const file = changeImageFile(change);
     if (file !== null) await read(proposalImagePath(id, file));
-    const pack = createdPackFile(change);
+    const pack = createdIconPackFile(change);
     if (pack !== null) await read(proposalIconPackPath(id, pack));
     const dir = specPackageDir(change);
     if (dir === null) continue;
