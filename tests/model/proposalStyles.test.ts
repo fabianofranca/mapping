@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ICONS_FORMAT,
-  ICONS_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_PERSPECTIVES_FORMAT_VERSION,
@@ -26,10 +24,14 @@ import {
   updateStyle,
   usesStyles,
   validateAccepted,
-  type IconSet,
   type Project,
   type Proposal,
 } from '../../src/model';
+import {
+  ICONS_FORMAT,
+  ICONS_FORMAT_VERSION,
+  type IconSet,
+} from '../../src/model/components/icons';
 import { currentValue } from '../../src/model/proposalValues';
 import { AT, changeOf, decided, propose, stateOf } from './proposalFixtures';
 import { addChip, addStyle, chipProject, counter } from './styleFixtures';
@@ -145,7 +147,8 @@ describe('building, writing, reading and applying', () => {
     expect(parsed.proposal.formatVersion).toBe(18);
 
     // The changes: the whole creations, the fields of the ones that existed, the annotation's `style`.
-    const style = (id: string, field?: string | null) => changeOf(proposal, 'style', id, field);
+    const style = (id: string, field?: string | null) =>
+      changeOf(proposal, 'style', id, field);
     expect(style('S1', null).kind).toBe('create');
     expect(style('S0', 'name').to).toBe('Primary');
     expect(style('S0', 'values.tint').from).toBe('#ff0000');
@@ -223,11 +226,7 @@ describe('building, writing, reading and applying', () => {
     base = addStyle(base, 'S0', { tint: '#ff0000' }, 'Base');
     base = createIconPack(base, { id: 'brand', name: 'Brand', icons: iconSet(['a']) });
     const after = deleteIconPack(deleteStyle(base, 'S0', { newId: ROW }), 'brand');
-    const result = applyAccepted(
-      base,
-      acceptAll(base, propose(base, after)),
-      AT,
-    );
+    const result = applyAccepted(base, acceptAll(base, propose(base, after)), AT);
     if (!result.ok) throw new Error(result.issues.map((i) => i.code).join());
     expect('styles' in result.project).toBe(false);
     expect('iconPacks' in result.project).toBe(false);
@@ -291,7 +290,10 @@ describe('the reader', () => {
   it('refuses each way of carrying a style under 18: entity, annotation field and annotation value', () => {
     const base = fixture();
     const cases: [Project, string][] = [
-      [createIconPack(base, { id: 'nine', name: 'Nine', icons: iconSet(['q']) }), 'iconPack'],
+      [
+        createIconPack(base, { id: 'nine', name: 'Nine', icons: iconSet(['q']) }),
+        'iconPack',
+      ],
       [detachStyle(base, 'A1', { newId: ROW }), 'annotation field'],
       [addChip(base, 'A2', { style: 'S2' }), 'annotation value'],
     ];
@@ -327,8 +329,9 @@ describe('the reader', () => {
       return errorsOf(raw);
     };
     const styleAt = index('style', 'S1', null);
-    expect(mutate(styleAt, (c) => (c.to = { id: 'S1', name: ' ', type: {}, values: {} })))
-      .not.toEqual([]);
+    expect(
+      mutate(styleAt, (c) => (c.to = { id: 'S1', name: ' ', type: {}, values: {} })),
+    ).not.toEqual([]);
     expect(mutate(styleAt, (c) => (c.imageId = 'I1')).join()).toContain(
       'project changes have neither imageId nor markingId',
     );
@@ -338,7 +341,10 @@ describe('the reader', () => {
       mutate(packAt, (c) => (c.to = { ...packValue, file: 'icons/other.json' })).join(),
     ).toContain('changes[');
     expect(
-      mutate(packAt, (c) => (c.to = { ...packValue, id: 'Bad Id', file: 'icons/Bad Id.json' })),
+      mutate(
+        packAt,
+        (c) => (c.to = { ...packValue, id: 'Bad Id', file: 'icons/Bad Id.json' }),
+      ),
     ).not.toEqual([]);
     expect(
       mutate(packAt, (c) => (c.to = { ...packValue, icons: { format: 'x' } })),
@@ -367,43 +373,71 @@ describe('the reader', () => {
   });
 });
 
+/** The proposal with exactly these decisions (the review's cascade is bypassed, as a hand-edited file could). */
+function withDecisions(
+  proposal: Proposal,
+  states: Readonly<Record<string, 'accepted' | 'rejected'>>,
+): Proposal {
+  return {
+    ...proposal,
+    decisions: Object.fromEntries(
+      Object.entries(states).map(([id, state]) => [id, { state, at: AT }]),
+    ),
+  };
+}
+
 describe('validation of the accepted set', () => {
   it('the annotation style accepted with the style creation rejected is blocked, with the changes behind it', () => {
     const base = fixture();
     const proposal = propose(base, afterEverything(base));
     const creation = changeOf(proposal, 'style', 'S1', null);
     const link = changeOf(proposal, 'annotation', 'A1', 'style');
-    const accepted = acceptAll(base, proposal);
-    const withoutStyle = decided(
-      accepted,
-      base,
-      { level: 'change', id: creation.id },
-      'rejected',
-    );
+    const withoutStyle = withDecisions(proposal, {
+      [creation.id]: 'rejected',
+      [link.id]: 'accepted',
+    });
     expect(stateOf(withoutStyle, creation.id)).toBe('rejected');
     expect(stateOf(withoutStyle, link.id)).toBe('accepted');
     const validation = validateAccepted(base, withoutStyle);
     expect(validation.ok).toBe(false);
     const issue = validation.issues.find((i) => i.code === 'style-missing');
     expect(issue).toBeDefined();
-    expect(issue?.changeIds).toContain(link.id);
+    expect(issue?.changeIds).toEqual([link.id]);
     expect(applyAccepted(base, withoutStyle, AT).ok).toBe(false);
     // Rejecting the link too resolves it.
-    const both = decided(withoutStyle, base, { level: 'change', id: link.id }, 'rejected');
+    const both = withDecisions(proposal, {
+      [creation.id]: 'rejected',
+      [link.id]: 'rejected',
+    });
     expect(validateAccepted(base, both).ok).toBe(true);
   });
 
-  it('the style creation points at the annotation changes that need it while undecided', () => {
+  it('the review cascade accepts the style creation along with the annotation that uses it', () => {
     const base = fixture();
     const proposal = propose(base, afterEverything(base));
     const creation = changeOf(proposal, 'style', 'S1', null);
     const link = changeOf(proposal, 'annotation', 'A1', 'style');
-    const onlyLink = decided(proposal, base, { level: 'change', id: link.id }, 'accepted');
+    const onlyLink = decided(
+      proposal,
+      base,
+      { level: 'change', id: link.id },
+      'accepted',
+    );
+    expect(stateOf(onlyLink, creation.id)).toBe('accepted');
+    expect(validateAccepted(base, onlyLink).ok).toBe(true);
+  });
+
+  it('the style creation is listed as related while it is undecided', () => {
+    const base = fixture();
+    const proposal = propose(base, afterEverything(base));
+    const creation = changeOf(proposal, 'style', 'S1', null);
+    const link = changeOf(proposal, 'annotation', 'A1', 'style');
+    const onlyLink = withDecisions(proposal, { [link.id]: 'accepted' });
     const issue = validateAccepted(base, onlyLink).issues.find(
       (i) => i.code === 'style-missing',
     );
     expect(issue?.changeIds).toEqual([link.id]);
-    expect(issue?.related).toContain(creation.id);
+    expect(issue?.related).toEqual([creation.id]);
   });
 
   it('a style removal accepted while the annotation still uses it is blocked', () => {
@@ -411,12 +445,21 @@ describe('validation of the accepted set', () => {
     const proposal = propose(base, deleteStyle(base, 'S0', { newId: ROW }));
     const removal = changeOf(proposal, 'style', 'S0', null);
     const link = changeOf(proposal, 'annotation', 'A1', 'style');
-    const only = decided(proposal, base, { level: 'change', id: removal.id }, 'accepted');
+    const only = withDecisions(proposal, { [removal.id]: 'accepted' });
     const validation = validateAccepted(base, only);
     expect(validation.ok).toBe(false);
     const issue = validation.issues.find((i) => i.code === 'style-missing');
-    expect(issue?.changeIds).toContain(removal.id);
-    expect(issue?.related).toContain(link.id);
+    expect(issue?.changeIds).toEqual([removal.id]);
+    expect(issue?.related).toEqual([link.id]);
+    // The review's own cascade accepts the detach with the removal.
+    const cascaded = decided(
+      proposal,
+      base,
+      { level: 'change', id: removal.id },
+      'accepted',
+    );
+    expect(stateOf(cascaded, link.id)).toBe('accepted');
+    expect(validateAccepted(base, cascaded).ok).toBe(true);
   });
 
   it('a duplicate style name or pack name is blocked by the invariants', () => {
@@ -428,7 +471,9 @@ describe('validation of the accepted set', () => {
     const rename = changeOf(proposal, 'style', 'S2', 'name');
     const clash = {
       ...proposal,
-      changes: proposal.changes.map((c) => (c.id === rename.id ? { ...c, to: 'Base' } : c)),
+      changes: proposal.changes.map((c) =>
+        c.id === rename.id ? { ...c, to: 'Base' } : c,
+      ),
     };
     const accepted = acceptAll(base, clash);
     const result = validateAccepted(base, accepted);

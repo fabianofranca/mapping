@@ -131,6 +131,7 @@ export * from './proposalReplacements';
 export * from './proposalReview';
 export * from './proposalApply';
 export * from './proposalPerspectives';
+export * from './proposalStyles';
 export * from './projectMerge';
 export * from './proposalOrder';
 export * from './membership';
