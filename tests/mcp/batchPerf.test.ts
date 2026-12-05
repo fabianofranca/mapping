@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runBatch } from '../../mcp/batch';
 import { batchReport, prepareBatch } from '../../mcp/changes';
 import { Roots } from '../../mcp/paths';
@@ -1146,6 +1146,10 @@ describe('MCP batch at scale', () => {
       'a repeat apply_specialization of an unchanged package costs a fraction of the first',
       OPTIONS,
       async () => {
+        // The package is copied just before the first batch: the clock is an hour ahead so its files are old enough to be
+        // cached (a package changed in the last two seconds never is).
+        const real = Date.now.bind(Date);
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + 3_600_000);
         const firsts: number[] = [];
         const seconds: number[] = [];
         for (let round = 0; round < 3; round++) {
@@ -1190,6 +1194,7 @@ describe('MCP batch at scale', () => {
           firsts.push(await batchMs());
           seconds.push(await batchMs());
         }
+        clock.mockRestore();
         const ratio = median(seconds) / median(firsts);
         console.info(
           `budget · repeat apply_specialization of material3-compose: first ${median(firsts).toFixed(0)} ms · repeat ${median(seconds).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${REPEAT_PACKAGE_RATIO}×)`,
