@@ -10,7 +10,9 @@ import { locale } from '../../../src/store/settings';
 
 const openReviewIn = vi.fn(() => true);
 const restoreHistoryVersion = vi.fn();
-const editor = { id: 'editor' };
+const editor = { open: {} };
+const viewEditor = { open: { history: {} } };
+let current: unknown = editor;
 
 const FULL = 'a'.repeat(40);
 const side = {
@@ -23,10 +25,11 @@ const side = {
 async function setup(options: { readOnly?: boolean } = {}) {
   vi.resetModules();
   openReviewIn.mockClear();
+  current = editor;
   restoreHistoryVersion.mockReset();
   vi.doMock('../../../src/store/historyRestore', () => ({ restoreHistoryVersion }));
   vi.doMock('../../../src/ui/review/useReviewCommands', () => ({ openReviewIn }));
-  vi.doMock('../../../src/ui/EditorContext', () => ({ useEditor: () => editor }));
+  vi.doMock('../../../src/ui/EditorContext', () => ({ useEditor: () => current }));
   const view = await import('../../../src/app/historyView');
   const { HistoryBarView } = await import('../../../src/ui/history/HistoryBar');
   const { RestoredReview } = await import('../../../src/ui/history/RestoredReview');
@@ -109,5 +112,21 @@ describe('Restore this version, from the button to the review', () => {
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
     expect(restoreHistoryVersion).not.toHaveBeenCalled();
+  });
+
+  it('opens no review in a hidden editor, nor in a History view; the shown project editor takes it', async () => {
+    const { view, RestoredReview } = await setup();
+    view.restoredProposal.value = 'restore-aaaaaaa';
+    render(<RestoredReview hidden />);
+    cleanup();
+    current = viewEditor;
+    render(<RestoredReview />);
+    cleanup();
+    expect(openReviewIn).not.toHaveBeenCalled();
+    expect(view.restoredProposal.value).toBe('restore-aaaaaaa');
+    current = editor;
+    render(<RestoredReview />);
+    await waitFor(() => expect(openReviewIn).toHaveBeenCalledTimes(1));
+    expect(view.restoredProposal.value).toBeNull();
   });
 });
