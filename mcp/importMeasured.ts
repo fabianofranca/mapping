@@ -16,7 +16,10 @@ interface TreeIo {
 }
 
 /** The operation's tree: inline `tree` or the `.json` of `file` (inside the roots). */
-export async function measuredTree(op: ImportOp, io: TreeIo): Promise<unknown> {
+export async function measuredTree(
+  op: Pick<ImportOp, 'tree' | 'file'>,
+  io: TreeIo,
+): Promise<unknown> {
   if ((op.tree === undefined) === (op.file === undefined)) {
     throw new ToolError(
       'invalid-arguments',

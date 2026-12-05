@@ -19,6 +19,7 @@ export const templatePtBR: {
   'model.library.specAmbiguous':
     'há {count} especializações no pacote ({files}): indique qual validar',
   'model.library.paramOutsideSignature': 'parâmetro fora da ficha: "{name}"',
+  'model.library.ignoreOutsideSignature': 'nome de ignore fora da ficha: "{name}"',
   'model.library.slotNotInComponent': 'slot não existe no componente: {id}',
   'model.library.slotParameterRepeated':
     'dois slots mapeiam para o mesmo parâmetro "{parameter}": {first} e {second}',
@@ -50,6 +51,8 @@ export const templatePtBR: {
   'model.library.previewNotTable':
     '"{key}" não é uma table do tipo "{typeId}"; o preview dele deve ser um valor simples',
   'model.library.inheritNoField': 'o tipo "{typeId}" não tem o campo "{key}"',
+  'model.library.inheritNotOffered':
+    'nenhum frame ou nó component da biblioteca oferece "{name}"',
   'model.library.inheritFieldKind':
     'o campo "{key}" é uma tabela ou referência e não pode herdar',
   'model.library.previewTableNotList':
@@ -934,6 +937,8 @@ export const templatePtBR: {
   'model.engine.iconStretched': 'ícone esticado: escala diferente nos dois eixos',
   'model.engine.iconUnknown': 'ícone desconhecido: {name}',
   'model.engine.componentUnavailable': 'componente indisponível: {id}',
+  'model.engine.inheritedMismatch':
+    'valor herdado não cabe no campo "{key}" ({kind}) de "{typeId}": {value}',
   'model.engine.contentTooBig': 'conteúdo maior que a caixa: {name}',
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',

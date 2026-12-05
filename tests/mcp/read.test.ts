@@ -1024,6 +1024,7 @@ describe('resources and instructions', () => {
       'mapping-docs://PLUGIN-FORMAT.md',
       'mapping-docs://SIGNATURE-FORMAT.md',
       'mapping-docs://SPEC-FORMAT.md',
+      'mapping-docs://TREE-FORMAT.md',
     ]);
     for (const file of [
       'AGENT-GUIDE.md',
@@ -1034,6 +1035,7 @@ describe('resources and instructions', () => {
       'PLUGIN-FORMAT.md',
       'SIGNATURE-FORMAT.md',
       'SPEC-FORMAT.md',
+      'TREE-FORMAT.md',
     ]) {
       const read = await mcp.client.readResource({ uri: `mapping-docs://${file}` });
       expect(read.contents[0]).toMatchObject({
@@ -1096,13 +1098,16 @@ describe('resources and instructions', () => {
       'get_project',
       'get_proposal',
       'get_proposal_review',
+      'get_reference_file',
       'get_specialization',
       'get_thread',
+      'get_tree',
       'import_icons',
       'list_components',
       'list_markings',
       'list_projects',
       'list_proposals',
+      'list_reference_libraries',
       'list_threads',
       'measure_component',
       'open_thread',
@@ -1159,6 +1164,8 @@ describe('resources and instructions', () => {
         'get_design_guidance',
         'search_components',
         'render_catalog',
+        'list_reference_libraries',
+        'get_reference_file',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');

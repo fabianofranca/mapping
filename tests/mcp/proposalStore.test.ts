@@ -30,7 +30,10 @@ import {
   listStored,
   newProposalReserve,
   newProposalReserveAt,
+  placeHolder,
   reservedContainers,
+  standInOwner,
+  type ReservedCreation,
   reservedImages,
   reviseStored,
   updateStored,
@@ -231,9 +234,10 @@ describe('reservedImages', () => {
   });
 });
 
-// Stage #2924: the canvas space that a held creation takes leaves out the containers that the same
-// proposal deletes (they are replaced, and a stand-in over them would block every other batch).
-describe('reservedContainers leaves out the containers the proposal deletes (#2924)', () => {
+// Stage #2924, moved to the disk in stage #3283: what a held creation reserves is its whole stand-in
+// and the ids of the containers the same proposal deletes (`deletes`); the batch carves the stand-in
+// against the rectangles it reads from the project it starts from (`placeHolder`).
+describe('reservedContainers names the containers the proposal deletes (#2924, #3283)', () => {
   const PAGE = 'pg';
   const box = (
     id: string,
@@ -282,39 +286,78 @@ describe('reservedContainers leaves out the containers the proposal deletes (#29
       (c) => c.entity === 'image' && c.kind === 'remove' && c.entityId === id,
     )!;
 
+  /**
+   * What the batch holds: each stand-in carved by the rectangles of `onDisk` that its `deletes`
+   * name (the containers the base still has), as `withReserved` does.
+   */
+  const carved = (
+    reserved: readonly ReservedCreation[],
+    onDisk: readonly ProjectContainer[],
+  ): ProjectContainer[] =>
+    reserved.flatMap(({ standIn, deletes }) =>
+      placeHolder(
+        standIn,
+        onDisk
+          .filter((c) => deletes.includes(c.id))
+          .map((c) => ({ pageId: c.pageId, rect: rectOf(c) })),
+      ),
+    );
+
+  /** The proposal that deletes `deleted` and creates `created`, held against `deleted` as on disk. */
+  const held = (
+    deleted: readonly ProjectContainer[],
+    created: readonly ProjectContainer[],
+  ): ProjectContainer[] => carved(reservedContainers(swap(deleted, created)), deleted);
+
+  it('a creation holds its whole stand-in and the ids the proposal deletes', () => {
+    const big: Rect = { x: 50, y: 50, width: 200, height: 200 };
+    const reserved = reservedContainers(swap([box('A', A)], [box('B', big)]));
+    expect(reserved).toHaveLength(1);
+    expect(reserved[0]!.deletes).toEqual(['A']);
+    // Whole, not split, and plain: only its place matters.
+    expect(reserved[0]!.standIn).toMatchObject({
+      id: 'B',
+      name: null,
+      parentId: null,
+      file: null,
+      background: '#FFFFFF',
+      pageId: PAGE,
+    });
+    expect(rectOf(reserved[0]!.standIn)).toEqual(big);
+  });
+
   it('a creation entirely inside the deleted container holds nothing', () => {
-    const proposal = swap(
-      [box('A', A)],
-      [box('B', { x: 110, y: 120, width: 50, height: 40 })],
-    );
-    expect(reservedContainers(proposal)).toEqual([]);
+    expect(
+      held([box('A', A)], [box('B', { x: 110, y: 120, width: 50, height: 40 })]),
+    ).toEqual([]);
     // The same place, and a deleted one that is scaled: its canvas rectangle is what counts.
-    expect(reservedContainers(swap([box('A', A)], [box('B', A)]))).toEqual([]);
+    expect(held([box('A', A)], [box('B', A)])).toEqual([]);
     const scaled = box('A', { x: 0, y: 0, width: 50, height: 50 });
-    const proposalScaled = swap(
-      [{ ...scaled, placement: { x: 0, y: 0, scale: 2 } }],
-      [box('B', { x: 10, y: 10, width: 60, height: 60 })],
-    );
-    expect(reservedContainers(proposalScaled)).toEqual([]);
+    expect(
+      held(
+        [{ ...scaled, placement: { x: 0, y: 0, scale: 2 } }],
+        [box('B', { x: 10, y: 10, width: 60, height: 60 })],
+      ),
+    ).toEqual([]);
   });
 
   it('a larger creation holds only what is outside the deleted one, in disjoint pieces', () => {
     const big: Rect = { x: 50, y: 50, width: 200, height: 200 };
-    const held = reservedContainers(swap([box('A', A)], [box('B', big)]));
-    expect(held.length).toBeGreaterThan(1);
-    expect(held.length).toBeLessThanOrEqual(4);
-    const rects = held.map(rectOf);
+    const pieces = held([box('A', A)], [box('B', big)]);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.length).toBeLessThanOrEqual(4);
+    const rects = pieces.map(rectOf);
     expect(rects.reduce((sum, r) => sum + area(r), 0)).toBe(area(big) - area(A));
     rects.forEach((r, i) => {
       expect(rectsOverlap(r, A)).toBe(false);
       rects.slice(i + 1).forEach((other) => expect(rectsOverlap(r, other)).toBe(false));
     });
     // Plain background containers on the creation's page; the first keeps the id, the others `~n`.
-    expect(held.map((c) => c.id)).toEqual([
+    expect(pieces.map((c) => c.id)).toEqual([
       'B',
-      ...held.slice(1).map((_, i) => `B~${i + 2}`),
+      ...pieces.slice(1).map((_, i) => `B~${i + 2}`),
     ]);
-    for (const c of held) {
+    for (const c of pieces) {
       expect(c).toMatchObject({
         name: null,
         parentId: null,
@@ -328,36 +371,44 @@ describe('reservedContainers leaves out the containers the proposal deletes (#29
 
   it('a partial overlap holds the rest of the creation', () => {
     const half: Rect = { x: 150, y: 150, width: 100, height: 100 };
-    const held = reservedContainers(swap([box('A', A)], [box('B', half)]));
-    expect(held.reduce((sum, c) => sum + area(rectOf(c)), 0)).toBe(7500);
-    held.forEach((c) => expect(rectsOverlap(rectOf(c), A)).toBe(false));
+    const pieces = held([box('A', A)], [box('B', half)]);
+    expect(pieces.reduce((sum, c) => sum + area(rectOf(c)), 0)).toBe(7500);
+    pieces.forEach((c) => expect(rectsOverlap(rectOf(c), A)).toBe(false));
   });
 
   it('a creation that only touches the deleted one, or is away from it, keeps its single stand-in', () => {
     const beside: Rect = { x: 200, y: 100, width: 100, height: 100 };
     const away: Rect = { x: 500, y: 500, width: 80, height: 60 };
     for (const rect of [beside, away]) {
-      const held = reservedContainers(swap([box('A', A)], [box('B', rect)]));
-      expect(held.map((c) => [c.id, rectOf(c)])).toEqual([['B', rect]]);
+      expect(held([box('A', A)], [box('B', rect)]).map((c) => [c.id, rectOf(c)])).toEqual(
+        [['B', rect]],
+      );
     }
   });
 
   it('a creation that sticks out of the deleted one by float noise holds no sliver', () => {
     // The rectangles overlap (more than EPSILON), but 1e-9 of width is not a place to hold.
-    const noisy = swap([box('A', A)], [box('B', { ...A, width: A.width + 1e-9 })]);
-    expect(reservedContainers(noisy)).toEqual([]);
+    expect(held([box('A', A)], [box('B', { ...A, width: A.width + 1e-9 })])).toEqual([]);
   });
 
-  it('a delete already applied, or on another page, subtracts nothing', () => {
+  it('a deleted container on another page, or gone from the base, carves nothing', () => {
+    const proposal = swap([box('A', A)], [box('B', A)]);
+    const reserved = reservedContainers(proposal);
+    // On another page than the stand-in's: its space is not the stand-in's.
+    const elsewhere = carved(reserved, [box('A', A, { pageId: 'other' })]);
+    expect(elsewhere.map((c) => [c.id, rectOf(c)])).toEqual([['B', A]]);
+    // No longer in the base (another proposal removed it): the creation holds its whole rectangle.
+    expect(carved(reserved, []).map((c) => [c.id, rectOf(c)])).toEqual([['B', A]]);
+    // On disk elsewhere than the proposal saw it: the current rectangle is what counts.
+    const moved = box('A', { x: 400, y: 400, width: 100, height: 100 });
+    expect(carved(reserved, [moved]).map((c) => [c.id, rectOf(c)])).toEqual([['B', A]]);
+  });
+
+  it('a delete already applied is not in deletes', () => {
     const proposal = swap([box('A', A)], [box('B', A)]);
     const del = changeOfDeleted(proposal, 'A');
     const applied = { ...proposal, applied: { [del.id]: { at: NOW } } };
-    expect(reservedContainers(applied).map((c) => [c.id, rectOf(c)])).toEqual([['B', A]]);
-
-    const elsewhere = swap([box('A', A, { pageId: 'other' })], [box('B', A)]);
-    expect(reservedContainers(elsewhere).map((c) => [c.id, rectOf(c)])).toEqual([
-      ['B', A],
-    ]);
+    expect(reservedContainers(applied)[0]!.deletes).toEqual([]);
   });
 
   it('a delete counts whatever its decision (the container stays on disk until applied)', () => {
@@ -365,20 +416,36 @@ describe('reservedContainers leaves out the containers the proposal deletes (#29
     const del = changeOfDeleted(proposal, 'A');
     for (const state of ['accepted', 'rejected'] as const) {
       const decided = { ...proposal, decisions: { [del.id]: { state, at: NOW } } };
-      expect(reservedContainers(decided)).toEqual([]);
+      expect(reservedContainers(decided)[0]!.deletes).toEqual(['A']);
     }
   });
 
-  it('the delete of another proposal subtracts nothing', () => {
+  it('the delete of another proposal is not in deletes', () => {
     const deleting = swap([box('A', A)], [], 'deleting');
     const creating = swap([], [box('B', A)], 'creating');
     const reserve = newProposalReserve([stored(deleting), stored(creating)], null);
-    expect(reserve.reservedContainers.map((c) => [c.id, rectOf(c)])).toEqual([['B', A]]);
-    // And the same proposal does subtract it.
+    expect(reserve.reservedContainers.map((c) => [c.standIn.id, c.deletes])).toEqual([
+      ['B', []],
+    ]);
+    // And the same proposal does name it.
     expect(
-      newProposalReserve([stored(swap([box('A', A)], [box('B', A)]))], null)
-        .reservedContainers,
-    ).toEqual([]);
+      newProposalReserve(
+        [stored(swap([box('A', A)], [box('B', A)]))],
+        null,
+      ).reservedContainers.map((c) => [c.standIn.id, c.deletes]),
+    ).toEqual([['B', ['A']]]);
+  });
+
+  it('a stand-in piece names its creation', () => {
+    expect(standInOwner('B~3')).toBe('B');
+    expect(standInOwner('B~12')).toBe('B');
+    expect(standInOwner('B')).toBe('B');
+    const uuid = '734d79b6-5799-496d-87b5-f91f0b214bb3';
+    expect(standInOwner(`${uuid}~2`)).toBe(uuid);
+    expect(standInOwner(uuid)).toBe(uuid);
+    // A tilde that is not the piece suffix stays.
+    expect(standInOwner('B~x')).toBe('B~x');
+    expect(standInOwner('B~2~3')).toBe('B~2');
   });
 });
 
@@ -394,13 +461,16 @@ describe('newProposalReserve', () => {
   it('an open proposal reserves its pending and accepted files and creations', () => {
     const reserve = newProposalReserve([stored(open())], null);
     expect([...reserve.reservedImages].sort()).toEqual([ACCEPTED, PENDING]);
-    expect(reserve.reservedContainers.map((c) => c.id).sort()).toEqual(['I1', 'I2']);
+    expect(reserve.reservedContainers.map((c) => c.standIn.id).sort()).toEqual([
+      'I1',
+      'I2',
+    ]);
   });
 
   it('with its id as `supersededId`, only the accepted ones stay reserved', () => {
     const reserve = newProposalReserve([stored(open())], 'prop-img');
     expect([...reserve.reservedImages]).toEqual([ACCEPTED]);
-    expect(reserve.reservedContainers.map((c) => c.id)).toEqual(['I1']);
+    expect(reserve.reservedContainers.map((c) => c.standIn.id)).toEqual(['I1']);
   });
 
   it('another id as `supersededId` changes nothing', () => {
@@ -426,7 +496,7 @@ describe('newProposalReserve', () => {
       null,
     );
     expect([...reserve.reservedImages]).toEqual([ACCEPTED]);
-    expect(reserve.reservedContainers.map((c) => c.id)).toEqual(['I1']);
+    expect(reserve.reservedContainers.map((c) => c.standIn.id)).toEqual(['I1']);
   });
 
   it('gathers every proposal and no stored proposal gives an empty reserve', () => {
@@ -467,7 +537,10 @@ describe('newProposalReserve', () => {
     writeFileSync(join(dir, 'proposals', 'broken', 'proposal.json'), '{ not json');
     const reserve = await newProposalReserveAt(roots, location);
     expect([...reserve.reservedImages].sort()).toEqual([ACCEPTED, PENDING]);
-    expect(reserve.reservedContainers.map((c) => c.id).sort()).toEqual(['I1', 'I2']);
+    expect(reserve.reservedContainers.map((c) => c.standIn.id).sort()).toEqual([
+      'I1',
+      'I2',
+    ]);
   });
 });
 

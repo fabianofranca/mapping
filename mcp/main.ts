@@ -3,6 +3,7 @@ import { format } from 'node:util';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { USAGE, UsageError, parseArgs } from './args';
 import { MAX_MESSAGE_BYTES } from './image/formats';
+import { installLibrary, registeredLibraries } from './libraryInstall';
 import { initShaper } from './image/harfbuzz';
 import { ImageServer } from './imageServer';
 import { runMergeDriver } from './mergeDriver';
@@ -98,6 +99,16 @@ async function main(): Promise<void> {
     const outcome = await runMergeDriver(options.mergeDriver);
     if (outcome.message !== null) process.stderr.write(`${outcome.message}\n`);
     process.exitCode = outcome.code;
+    return;
+  }
+  if (options.installLibrary) {
+    // The installer: one JSON line on stdout; a failure falls to the catch below (exit 1).
+    process.stdout.write(`${JSON.stringify(installLibrary(options.installLibrary))}\n`);
+    return;
+  }
+  if (options.registeredLibraries !== null) {
+    const ids = registeredLibraries(options.registeredLibraries);
+    process.stdout.write(ids.map((id) => `${id}\n`).join(''));
     return;
   }
   const roots = options.roots.map((root) => resolve(root));

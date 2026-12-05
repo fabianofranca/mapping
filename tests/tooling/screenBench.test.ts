@@ -248,6 +248,23 @@ describe('wrong-component share', () => {
     })),
   ];
 
+  it('typesOf reads the nodes of a create_tree, leaving its root out', async () => {
+    const m = await import('../../scripts/testing/screen-bench/metrics.mjs');
+    const tree = {
+      op: 'create_tree',
+      container: '$a',
+      tree: {
+        type: 'ui/screen',
+        children: [
+          { type: 'ui/button' },
+          { type: 'ui/column', children: [{ type: 'ui/text' }] },
+        ],
+      },
+    };
+    expect(m.typesOf([tree])).toEqual(['ui/button', 'ui/column', 'ui/text']);
+    expect(m.typesOf([tree], { roots: true })).toHaveLength(4);
+  });
+
   it('typesOf leaves the root out and counts the markings that sit inside one', async () => {
     const m = await metricsPromise;
     expect(m.typesOf(ops(['ui/button', 'ui/button', 'ui/text-field']))).toEqual([

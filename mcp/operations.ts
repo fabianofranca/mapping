@@ -728,6 +728,42 @@ export const operationSchema = z.discriminatedUnion('op', [
       .optional()
       .describe('Multiplier of the measured rectangles (default 1; 2 for a 2× capture).'),
   }),
+  z
+    .object({
+      op: z.literal('create_tree'),
+      container: item('Container')
+        .optional()
+        .describe(
+          "A new tree in this container: the root is created starting at `at` (the container's corner by default). Exactly one of `container` and `inside`.",
+        ),
+      inside: item('Marking')
+        .optional()
+        .describe(
+          "The marking that receives the tree, with the rules of `create_marking`'s `inside`: a component with a slot takes the root after its last child (the root node's `slot` picks the slot); an observation marking stores itself as the parent. Exactly one of `container` and `inside`.",
+        ),
+      at: z
+        .object({ x: z.number(), y: z.number() })
+        .optional()
+        .describe(
+          "Top-left corner of the root, in container pixels. With `container` it defaults to `{ x: 0, y: 0 }`; with `inside` an observation marking it is optional (without it the root is born centered in the target); with `inside` a component with a slot it is ignored, with an `ignored-argument` warning (the slot's layout decides).",
+        ),
+      tree: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe(
+          "The root node, inline: `{ type, values?, name?, slot?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
+        ),
+      file: z
+        .string()
+        .optional()
+        .describe(
+          'A `.json` whose content is the root node, inside the roots or the scratch folder (relative to the project folder or to a root, or absolute). Use `file` OR `tree`.',
+        ),
+    })
+    .strict()
+    .describe(
+      'A whole screen (or a part of one) in one operation: a tree of instances with their values and children, created as the list of `create_marking` operations with `inside` would create it, with one layout for the whole tree. The aliases of the nodes (`as`, `annotationAs`) are usable by the following operations. At most 1,000 nodes and 32 levels per tree; 5,000 nodes per batch in `plan_changes` and the renders, 1,000 in `propose_changes` and `revise_proposal`.',
+    ),
   z.object({
     op: z.literal('import_format'),
     format: z

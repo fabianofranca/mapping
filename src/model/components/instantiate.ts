@@ -140,7 +140,13 @@ import {
   mirrorMain,
   parseSizeSpec,
 } from './layoutValues';
-import { enclosingProvides, extendProvided, providingSlot } from './provided';
+import {
+  colorOffers,
+  enclosingProvides,
+  extendProvided,
+  fitInherited,
+  providingSlot,
+} from './provided';
 import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
 import { anchorFieldValues, type InstanceAnchor } from './anchor';
@@ -2030,7 +2036,7 @@ function createEngine(
       offeredBy(node.provide),
     ];
     for (const values of offered) {
-      provided = extendProvided(provided, values);
+      provided = extendProvided(provided, colorOffers(values));
       drawing = extendProvided(drawing, values);
     }
     const scopes = { provided, drawing };
@@ -2043,7 +2049,9 @@ function createEngine(
 
   /**
    * The field's value from the in-drawing scope (`inherit`, decision 5 of #3286): when the inner component maps
-   * the field to a name that the scope has. Text or a number, as is; a `table` or `ref` field never inherits.
+   * the field to a name that the scope has. The value must fit the field's type (`fitInherited`, decision 7 of
+   * #2405); one that does not is not taken (the field goes on to its default) and the engine warns. A `table`
+   * or `ref` field never inherits.
    */
   const inheritedValue = (
     node: ComponentNodeTemplate,
@@ -2056,7 +2064,17 @@ function createEngine(
     if (!Object.hasOwn(mapped, spec.key)) return undefined;
     const scope = scopesOf(node).drawing;
     const name = mapped[spec.key] as string;
-    return Object.hasOwn(scope, name) ? scope[name] : undefined;
+    if (!Object.hasOwn(scope, name)) return undefined;
+    const offered = scope[name] as string | number;
+    const fitted = fitInherited(spec, offered);
+    if (fitted === undefined)
+      warn('engine.inheritedMismatch', {
+        key: spec.key,
+        kind: spec.type,
+        typeId: entry.component.id,
+        value: offered,
+      });
+    return fitted;
   };
 
   /**
@@ -4948,9 +4966,9 @@ function createEngine(
       : { ...drawn.root, ...innerBlendOf(node, drawn.root) };
   };
 
-  /** What the slot offers to its children: each `provide` evaluated with this instance's values. */
+  /** What the slot offers to its children: each `provide` evaluated with this instance's values; only a color reaches `$provided`. */
   const provides = (): ProvidedValues | undefined =>
-    offeredBy(providingSlot(component)?.provide);
+    colorOffers(offeredBy(providingSlot(component)?.provide));
 
   const buildRoot = (box: Box): FrameNode =>
     filtered(

@@ -9,6 +9,7 @@ import {
   type SpecAnnotationType,
 } from '../src/model';
 import { ToolError } from './errors';
+import { referencePackage } from './referenceLibraries';
 import {
   MAX_EXAMPLE_JSON_BYTES,
   packageByPath,
@@ -40,6 +41,8 @@ export interface ComponentArgs {
   project?: string | undefined;
   specId?: string | undefined;
   path?: string | undefined;
+  /** A reference library embedded in the server (`list_reference_libraries`). */
+  reference?: string | undefined;
 }
 
 interface OpenedPackage {
@@ -48,16 +51,25 @@ interface OpenedPackage {
   readonly loaded: LoadedProject | null;
 }
 
+/** Exactly one of `project` + `specId`, `path` or `reference`; `specId` only goes with `project`. */
+function assertOneSelector(args: ComponentArgs): void {
+  const given = [args.reference, args.path, args.project].filter(
+    (value) => value !== undefined,
+  ).length;
+  if (given === 1) return;
+  throw new ToolError(
+    'invalid-arguments',
+    'provide exactly one of `project` + `specId` (the applied copy), `path` (the package folder or the specialization file) or `reference` (a reference library, see list_reference_libraries)',
+  );
+}
+
 export async function openPackage(
   roots: Roots,
   args: ComponentArgs,
 ): Promise<OpenedPackage> {
-  const byPath = args.path !== undefined;
-  if (byPath === (args.project !== undefined)) {
-    throw new ToolError(
-      'invalid-arguments',
-      'provide `project` + `specId` (the applied copy) or `path` (the package folder or the specialization file), not both',
-    );
+  assertOneSelector(args);
+  if (args.reference !== undefined) {
+    return { source: referencePackage(args.reference), loaded: null };
   }
   if (args.path !== undefined) {
     return { source: await packageByPath(roots, args.path), loaded: null };

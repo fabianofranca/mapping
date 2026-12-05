@@ -10,6 +10,8 @@ export const engineMessages = {
   'engine.iconStretched': 'stretched icon: different scale on the two axes',
   'engine.iconUnknown': 'unknown icon: {name}',
   'engine.componentUnavailable': 'component not available: {id}',
+  'engine.inheritedMismatch':
+    'inherited value does not fit the field "{key}" ({kind}) of "{typeId}": {value}',
   'engine.contentTooBig': 'content larger than the box: {name}',
   'engine.overflowIntended': 'overflow intended: {name}',
   'engine.textTooBig': 'text larger than the box: {name}',

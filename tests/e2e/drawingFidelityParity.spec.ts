@@ -326,6 +326,8 @@ for (const zoom of [1, 3]) {
   test(`the Scroll's scrollbar is drawn above the content block and without overlay it is hidden (${pct}%)`, async ({
     page,
   }) => {
+    // Four draws (two scenes, app and raster) at up to 300% take 27 to 44 s in CI, close to the 30 s default.
+    test.setTimeout(90_000);
     const over = await drawBoth(page, scrollWithBlock(true), {}, zoom);
     const under = await drawBoth(page, scrollWithBlock(false), {}, zoom);
     for (const side of ['app', 'png'] as const) {

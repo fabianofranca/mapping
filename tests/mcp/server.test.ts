@@ -24,4 +24,15 @@ describe('MCP server (in memory)', () => {
     });
     await client.close();
   });
+
+  it('the revise_proposal description names operationsFile', async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createServer({ roots: ['/root/a'] }).connect(serverSide);
+    const client = new Client({ name: 'teste', version: '0' });
+    await client.connect(clientSide);
+    const { tools } = await client.listTools();
+    const revise = tools.find((tool) => tool.name === 'revise_proposal');
+    expect(revise?.description).toContain('`operationsFile`');
+    await client.close();
+  });
 });

@@ -2159,7 +2159,7 @@ function checkFieldSources(
       const problem = sourcePathProblem(source.path, version, isExecutable);
       if (problem !== undefined) add('path', problem);
     } else if (isExecutable) {
-      add('path', 'required in a system declared in origins');
+      add('path', specMsg('spec.sourcePathRequired'));
     }
     const nameProblem = sourceNameProblem(source, version, isExecutable);
     if (nameProblem !== undefined) add('name', nameProblem);
@@ -2174,7 +2174,7 @@ function sourcePathProblem(
 ): string | SpecMsg | undefined {
   if (version < 4) return onlyFormat(4);
   if (version < PLAIN_SOURCES_VERSION && !isExecutable) {
-    return 'only allowed in a system declared in origins';
+    return specMsg('spec.sourceOnlyOrigins');
   }
   return fieldPathProblem(path);
 }
@@ -2186,8 +2186,7 @@ function sourceNameProblem(
   isExecutable: boolean,
 ): string | SpecMsg | undefined {
   if (source.name !== undefined || isExecutable) return undefined;
-  if (version < PLAIN_SOURCES_VERSION)
-    return 'required in a system that is not in origins';
+  if (version < PLAIN_SOURCES_VERSION) return specMsg('spec.sourceNameRequired');
   return source.path === undefined ? specMsg('spec.sourceNeedsNameOrPath') : undefined;
 }
 
@@ -2203,7 +2202,7 @@ function ignoreProblem(
 ): string | SpecMsg | undefined {
   if (version < 4) return onlyFormat(4);
   if (version >= PLAIN_SOURCES_VERSION || executable.has(source.system)) return undefined;
-  if (version < 16) return 'only allowed in a system declared in origins';
+  if (version < 16) return specMsg('spec.sourceOnlyOrigins');
   if (source.signature !== undefined) return undefined;
   return specMsg('spec.sourceIgnoreOriginsOrSignature');
 }
@@ -2224,11 +2223,7 @@ function checkTypeSources(
     if (source.slot !== undefined) {
       if (version < 4) addSpecIssue(ctx, [...at, 'slot'], onlyFormat(4));
       else if (version < PLAIN_SOURCES_VERSION && !executable.has(source.system)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [...at, 'slot'],
-          message: 'only allowed in a system declared in origins',
-        });
+        addSpecIssue(ctx, [...at, 'slot'], specMsg('spec.sourceOnlyOrigins'));
       }
     }
     if (source.ignore !== undefined) {

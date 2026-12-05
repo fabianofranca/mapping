@@ -5,7 +5,8 @@ import { mcpSources } from './sources';
 // Static guards on the server's writing (phase 8.5, M8): they scan all of `mcp/**/*.ts`, so
 // a new module in any subfolder that writes to disk or cites `mapping.json` fails here.
 // Changing the list is a decision: the server only writes the empty project, `proposals/`, the
-// conversations and (`import_icons`) the icons file of a library package.
+// conversations, (`import_icons`) the icons file of a library package and (`--install-library`, no server) the
+// installed official library with its registry.
 
 /** `node:fs` functions that change the disk (with or without `Sync`). */
 const WRITERS = [
@@ -34,7 +35,7 @@ describe('who writes to disk (mcp/**)', () => {
     expect(sources.map((s) => s.file)).toContain('image/codecs.ts');
   });
 
-  it('only paths.ts, createProject.ts, proposalStore.ts and threadStore.ts call functions that write, and only these', () => {
+  it('only paths.ts, createProject.ts, proposalStore.ts, threadStore.ts and libraryInstall.ts call functions that write, and only these', () => {
     const calls: Record<string, string[]> = {};
     for (const { file, code } of sources) {
       const names = [...new Set([...code.matchAll(WRITER_CALL)].map((m) => m[1]!))];
@@ -42,6 +43,8 @@ describe('who writes to disk (mcp/**)', () => {
     }
     expect(calls).toEqual({
       'createProject.ts': ['mkdir'],
+      // The installer of the official libraries (`--install-library`): the library folder, its registry and the backup.
+      'libraryInstall.ts': ['cp', 'mkdir', 'rename', 'rm', 'writeFile'],
       'paths.ts': ['mkdir', 'rename', 'rm', 'writeFile'],
       'proposalStore.ts': ['link', 'mkdir', 'rm', 'writeFile'],
       'threadStore.ts': ['mkdir'],

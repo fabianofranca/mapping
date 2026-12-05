@@ -53,7 +53,7 @@ import {
 } from './previewFonts';
 import { revisionReserve, toToolError } from './proposalRevise';
 import { newProposalReserveAt } from './proposalStore';
-import { resolveProposal, type ResolvedProposal } from './proposalRefs';
+import { parseProposalRef, resolveProposal, type ResolvedProposal } from './proposalRefs';
 import { renderContainer, renderMarking, type RenderOptions } from './renderImage';
 import type { ImageServer } from './imageServer';
 
@@ -441,6 +441,34 @@ async function previewBatch(
   };
 }
 
+/**
+ * The project the proposal's search starts from: the `project` the caller sent or, for a proposal code with no
+ * project of its own, the one of `ref` (so a code is not searched in every project). A proposal reference that
+ * names a project is checked against `ref` afterwards, and the mismatch is blamed on `ref`.
+ */
+function proposalProjectArg(args: OpenArgs): string | undefined {
+  if (args.project !== undefined) return args.project;
+  const own =
+    args.proposal === undefined ? null : parseProposalRef(args.proposal)?.project;
+  return own === null || own === undefined ? projectOfRef(args.ref) : undefined;
+}
+
+/** The item `ref` and the proposal must be in the same project (`project` was not sent, or it agrees with both). */
+async function checkProposalProject(
+  roots: Roots,
+  resolved: ResolvedProposal,
+  ref: string | undefined,
+): Promise<void> {
+  const fromRef = projectOfRef(ref);
+  if (fromRef === undefined) return;
+  const byRef = await findProject(roots, fromRef);
+  if (byRef.dir === resolved.location.dir) return;
+  throw new ToolError(
+    'project-mismatch',
+    `the proposal is from project "${resolved.location.name}", but \`ref\` is from project "${byRef.name}"`,
+  );
+}
+
 export async function openPreview(
   roots: Roots,
   now: () => number,
@@ -452,7 +480,8 @@ export async function openPreview(
   const resolved =
     args.proposal === undefined
       ? undefined
-      : await resolveProposal(roots, args.proposal, name);
+      : await resolveProposal(roots, args.proposal, proposalProjectArg(args));
+  if (resolved !== undefined) await checkProposalProject(roots, resolved, args.ref);
   if (resolved !== undefined && batch === undefined) {
     return previewProposal(roots, resolved);
   }
@@ -582,6 +611,27 @@ function targetOf(preview: Previewed, ref: string, kind: ItemKind): Target {
   return ref.startsWith('$')
     ? { id: aliasTarget(preview.aliases, ref, kind), alias: ref }
     : { id: citedItem(preview, ref, kind), alias: undefined };
+}
+
+/**
+ * The container or marking a preview call (`get_tree`) names, by reference or `$alias`: an alias knows its kind, a
+ * reference carries it, and a bare code is a container when one has it and a marking otherwise.
+ */
+export function containerOrMarkingOf(
+  preview: Previewed,
+  ref: string,
+): { readonly kind: 'i' | 'm'; readonly target: Target } {
+  const parsed = ref.startsWith('$') ? null : parseRef(ref);
+  const kind: 'i' | 'm' = ref.startsWith('$')
+    ? preview.aliases.get(ref)?.kind === 'i'
+      ? 'i'
+      : 'm'
+    : parsed?.kind === 'i' ||
+        (parsed?.kind === null &&
+          matchShortCode(preview.refs.project, 'i', parsed.code).length > 0)
+      ? 'i'
+      : 'm';
+  return { kind, target: targetOf(preview, ref, kind) };
 }
 
 /** The `alias`, `provisional` and `preview` fields of a previewed item, as the response carries them. */
