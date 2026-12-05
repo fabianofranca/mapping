@@ -4,3 +4,7 @@
 
 - Stage #4074 in progress: details are filled in as the phases land.
 - `npm run perf:mcp`: times the MCP server over stdio on a 14 MB project and the material3-compose package (`--runs <k>`, `--write <dir>`).
+
+## Alterado
+
+- The MCP parses a project once while its `mapping.json` and `specs/` copies do not change; repeated calls on a large project no longer reparse it.
