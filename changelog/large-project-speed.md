@@ -1,4 +1,4 @@
-# App stalls on large projects: Marking tree renders every row, save serializes whole project — [Não lançado] (épico `epic/large-project-speed`, PR #0, MCP 0.101.3 (provisional), schema unchanged)
+# App stalls on large projects: Marking tree renders every row, save serializes whole project — [Não lançado] (épico `epic/large-project-speed`, PR #4102, MCP 0.101.3 (provisional), schema unchanged)
 
 Stage #4083.
 
