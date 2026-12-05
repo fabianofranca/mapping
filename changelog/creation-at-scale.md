@@ -12,3 +12,4 @@
 
 - Plain markings created through the MCP in a project with many materialized markings no longer slow down with the project.
 - Large batches of creations inside one component no longer grow with the square of the tree.
+- Creations inside one component, plain creations in a project with many materialized markings, and `create_tree` stay within the growth budget (250 to 1,000 under 6×): a slot's siblings are read once per creation and a plain creation no longer waits for a layout flush.

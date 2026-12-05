@@ -52,18 +52,16 @@ const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
 /**
- * Stage #3560, decision 9 (BL2): 1,000 creations `inside` 40 boxes in a project of 10,000 markings. Measured in the
- * cloud at ~13 s (BL1's code: ~175 s, 175 ms per creation); cap = 3× the measurement. The 5 s ceiling of the stage is
- * not met: what is left is the layout of the Box's tree after every creation (a creation inside a component is not
- * blind, bug #3596), which grows with the tree.
+ * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): 1,000 creations `inside` 40 boxes in a project of
+ * 10,000 markings. A creation inside a slot is blind and reads its slot's siblings once, so it costs what a plain one
+ * costs plus its own placement: ~6.3 s measured locally (~13 s on BL2's code in the cloud); cap = 3× the measurement.
  */
-const BUDGET_1000_BOXES_MS = 40_000;
+const BUDGET_1000_BOXES_MS = 20_000;
 /**
- * Stage #3560, decision 9 (BL2): `plan_changes` of 4,000 creations `inside` 80 boxes in a project of 2,500 markings.
- * Measured in the cloud at ~75 s; cap = 3× the measurement (the 15 s ceiling of the stage is not met, same cause as
- * above: ~50 children per Box at the end).
+ * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): `plan_changes` of 4,000 creations `inside` 80
+ * boxes in a project of 2,500 markings, ~27 s measured locally (~75 s on BL2's code in the cloud); cap = 3× the measurement.
  */
-const BUDGET_TOOL_4000_BOXES_MS = 225_000;
+const BUDGET_TOOL_4000_BOXES_MS = 80_000;
 /**
  * Stage #3560, decision 10 (BL3): `render_container` of the same container with 1 and with 8 equal sibling containers (about
  * 200 materialized markings each). The render builds only the drawings of its container, so its time does not grow with the
