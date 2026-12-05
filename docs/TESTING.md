@@ -97,6 +97,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 85 | R87 — Restore a version from git | the shell with `git`, `unzip` and `jq` (it builds the repository `restaura-git` in `W87` from `REPO/examples/full-example.zip` and a version 2 of `data-model`), the MCP over stdio (without section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
 | 86 | R92 — Large project: the Tree window, page switches, the review and the save | `REPO` built (`npm run build` and `npm run build:mcp`) and `npm run perf:app -- --write` (the 14 MB project and its proposal of 200 creations), the shell, `jq`, Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); no MCP client and no section 6; with its own visual pass | 20 min |
 | 87 | R80 — Design audit: the `design` key of the plan and `audit_container` | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`; the shell copies them and makes `ui-tuned` and the batches with `jq`), `npm run build:mcp`, the shell, `jq`, Node, the MCP over stdio (no section 6); no app, no visual pass | 25 min |
+| 88 | R99 — The MCP on a large workspace | `REPO` built (`npm run build:mcp`) and `npm run perf:mcp -- --write` (the 14 MB project `big` and the package folder `m3c`), the shell, `python3`, Node and the MCP over stdio (without section 6); no app, no visual pass | 20 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -104,7 +105,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R92) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R99) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -310,7 +311,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R92) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R99) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A test that needs the owner.** If a test needs interaction from the owner (no cloud recipe does it) and **is not very relevant**, it goes to the **on-demand scripts (manual)** (end of this section), which the owner does by hand.
 - **A test that needs the owner and is very relevant.** If it needs interaction from the owner and **is very relevant** (risk of data loss, integrity of the `mapping.json`, security), the agent **does not decide alone**: it warns the owner, in the conversation and in the PR description, so they decide together; until they decide, the step stays where it is, marked as **pending decision**.
 
@@ -721,6 +722,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R92 -->
 
 - R92 uses a work folder `W92` (the project `big` that `npm run perf:app -- --write` writes, with its proposal of 200 creations, opened with `select_folder`, and the screenshots in `shots/`), the shell, `jq`, Playwright over CDP and the app; no MCP client and no section 6. R92.8 and R92.10 change `big` on disk and read it with `jq`; the steps follow in sequence (R92.10 reads the rename of R92.8) and depend on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R99 -->
+
+- R99 uses a work folder `W99` (the workspace `ws` that `npm run perf:mcp -- --write` writes: the project `big`, 14 MB, and the package folder `m3c`), the shell, `python3`, `node` and the MCP client over stdio; no section 6, no app. Each step runs its own client and depends on no earlier one, except R99.12, which reads what R99.4 and R99.6 left on `big` (a conversation file and one edited marking name).
 
 <!-- /roteiros -->
 <!-- roteiros: R81 -->
@@ -6824,9 +6830,74 @@ The page picker is the toolbar button labeled "Page: …" (a list box) and its o
 
 R92 leaves `W92` and the opened folder `big` (changed by R92.8 and R92.10); no other script uses them.
 
+### R99 — The MCP on a large workspace
+
+**What it covers:** the stage "The MCP on large workspaces" (#4074, MP1 to MP7; MCP minor, schema and formats unchanged) on the workspace that `npm run perf:mcp -- --write` writes: `big` (the 14 MB project of `perf:app`, 12,100 markings, 100 containers on 5 pages, no conversation) and `m3c` (a copy of `libraries/material3-compose`, a package folder, not a project). It checks, from the client's `time` lines and the response sizes: `tools/list` under its ceiling (the tool schemas carry the operation list once, with `$ref`), the project and the thread list read once and then served from the cache, a conversation opened on a marking showing up in the list, a project edited behind the server's back never served stale, `get_component` answering the compact default and the parts asked with `include`, the package flow of a batch (`plan_changes` and `render_container` with `apply_specialization` of a package) paying the package only once, a touched component file making the package validate again, `validate_library` at `level` 1 and at the default, and nothing written outside the one conversation file.
+
+**Setup.** The shell, `jq`, `python3`, Node and the stdio client from appendix A; no section 6, no app. `REPO` is the Mapping clone at the commit under test and `W99` a work folder of its own. The block runs once, at the start; to redo R99, delete `W99` first. Each call's time is the client's stderr line `time <tool> <ms> ms` (appendix A); the size of a response is the number of characters of its text. The steps depend on no earlier one, except R99.12, which reads what R99.4 (a conversation file on `big`) and R99.6 (one edited marking name) left.
+
+```bash
+export W99=<work folder>/r99 && rm -rf "$W99" && mkdir -p "$W99/img"
+(cd "$REPO" && npm run build:mcp > /dev/null && npm run perf:mcp -- --write "$W99/ws")
+cd "$W99"
+# One client run: the server's root is $W99/ws (big and m3c); the log of the times goes to stderr.
+mcp99() { WS="$W99" IMGDIR="$W99/img" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$1" -- "$REPO/dist-mcp/mapping-mcp.js" --root ws; }
+# The size of each response of a client output, in characters.
+sizes() { awk '/^=== /{if(n)print n, c; n=$0; c=0; next}{c+=length($0)+1}END{print n,c}' "$1" | grep -v instructions; }
+# What must not change: the project, its specs and the package, with their hashes.
+(cd ws && sha256sum big/mapping.json && find big/specs m3c -type f | sort | xargs sha256sum) > hashes.txt
+# The calls of the steps.
+cat > c2.json <<'EOJ'
+[{"name":"list_projects","args":{}},{"name":"list_projects","args":{}}]
+EOJ
+cat > c3.json <<'EOJ'
+[{"name":"list_threads","args":{"project":"big"}},{"name":"list_threads","args":{"project":"big"}}]
+EOJ
+cat > c4.json <<'EOJ'
+[{"name":"open_thread","args":{"project":"big","anchor":"mapping://big/m/M0-0","text":"R99 question"}},{"name":"list_threads","args":{"project":"big","awaiting":"any"}}]
+EOJ
+cat > c5.json <<'EOJ'
+[{"name":"get_project","args":{"project":"big"}},{"name":"get_project","args":{"project":"big"}},{"name":"get_container","args":{"ref":"mapping://big/i/I0"}},{"name":"get_container","args":{"ref":"mapping://big/i/I0"}}]
+EOJ
+cat > c6.json <<'EOJ'
+[{"name":"get_marking","args":{"ref":"mapping://big/m/M0-0"}},{"name":"wait_for_comment","args":{"project":"big"},"timeoutMs":10000},{"name":"get_marking","args":{"ref":"mapping://big/m/M0-0"}}]
+EOJ
+cat > c7.json <<'EOJ'
+[{"name":"get_component","args":{"reference":"material3-compose","type":"chip"}},{"name":"get_component","args":{"reference":"material3-compose","type":"chip","include":["component","code","examples"]}}]
+EOJ
+cat > c9.json <<'EOJ'
+[{"name":"plan_changes","args":{"project":"big","operations":[{"op":"apply_specialization","file":"m3c"}]}},{"name":"plan_changes","args":{"project":"big","operations":[{"op":"apply_specialization","file":"m3c"}]}},{"name":"render_container","args":{"project":"big","ref":"mapping://big/i/I0","operations":[{"op":"apply_specialization","file":"m3c"}]}},{"name":"render_container","args":{"project":"big","ref":"mapping://big/i/I0","operations":[{"op":"apply_specialization","file":"m3c"}]}}]
+EOJ
+cat > c10.json <<'EOJ'
+[{"name":"plan_changes","args":{"project":"big","operations":[{"op":"apply_specialization","file":"m3c"}]}},{"name":"plan_changes","args":{"project":"big","operations":[{"op":"apply_specialization","file":"m3c"}]}},{"name":"wait_for_comment","args":{"project":"big"},"timeoutMs":10000},{"name":"plan_changes","args":{"project":"big","operations":[{"op":"apply_specialization","file":"m3c"}]}}]
+EOJ
+cat > c11.json <<'EOJ'
+[{"name":"validate_library","args":{"path":"m3c","level":1}},{"name":"validate_library","args":{"path":"m3c"}},{"name":"validate_library","args":{"path":"m3c"}}]
+EOJ
+```
+
+The caps in the steps are **3× what the build of the stage measured** on a runner of this kind (`list_projects` 396 ms and then 33 ms, `get_project` 2,147 ms and then 53 ms, a first `plan_changes` of 7.5 to 8.5 s), written next to each one, because a runner is slower than the machine that measured; the times of the `before` column of `docs/ARCHITECTURE.md#performance` (the same calls without the caches: `list_projects` 495 and 459 ms, `get_project` 1,988 and 551 ms, `plan_changes` 5,821 and 5,166 ms) are what the second calls must stay well below. A call that fails its cap by a little on a slow runner is rerun once before it counts.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R99.1 | **The table of `perf:mcp` and the `tools/list` ceiling.** In the shell: `(cd "$REPO" && npm run perf:mcp 2>&1 \| tee "$W99/perf.txt")`, then `(cd "$REPO" && npx vitest run tests/mcp/toolSchemaSize.test.ts)`. | **Shell:** `perf.txt` has the table of calls (`tools/list`, `list_projects`, `list_threads`, `get_project`, `get_container`, `get_component`, `plan_changes`, `render_container` and `propose_changes`, each with its ms and bytes) and the second table with the eight largest tool schemas; the `tools/list` row is under **649,000** bytes (measured at 590,084) and no tool schema is above 80,000 bytes; `vitest` passes (the input schemas total 502,826 bytes, under the 553,000 ceiling). |
+| R99.2 | **`list_projects` twice.** In the client, `mcp99 c2.json 2> t2.txt > o2.txt`; read `t2.txt` and `sizes o2.txt`. | **Response:** the same text twice (`sizes` prints the same number, 613 characters), with `big` among the projects and `m3c` not (a package folder is not a project). **Time:** the first under **1.3 s** (measured at 396 ms); the second under **100 ms** (measured at 33 ms) and well below the first. |
+| R99.3 | **`list_threads` of `big`, no conversation.** `mcp99 c3.json 2> t3.txt > o3.txt`. | **Response:** both with `total` `0` and `threads` `[]` (110 characters). **Time:** the first under **50 ms** (measured at 10 ms) and the second under **50 ms** (measured at 3 ms): no thread file to read, so the 14 MB project is not loaded for it. |
+| R99.4 | **A conversation on a marking.** `mcp99 c4.json 2> t4.txt > o4.txt`; then `ls "$W99/ws/big/comments"`. | **Response:** `open_thread` says `opened` `true`, `status` `open`, `awaiting` `human`, `anchor.name` `Marking 0-0`; `list_threads` (with `awaiting` `any`) says `total` `1`, one thread with `subject` `R99 question` and `messages` `1`, the answer it gave before the stage. **Shell:** `ls` lists exactly one `.json` file. **Time:** `open_thread` under **1.6 s** (measured at 512 ms), `list_threads` under **150 ms** (measured at 40 ms). |
+| R99.5 | **`get_project` and `get_container` twice.** `mcp99 c5.json 2> t5.txt > o5.txt`; `sizes o5.txt`. | **Response:** each pair is the same text (8,555 and 12,920 characters), `get_project` with `counts.markings` `12100`. **Time:** the first `get_project` is the load of the 14 MB project, **under 7 s** (measured at 2.1 s); the second under **200 ms** (measured at 53 ms) and well below the first; the two `get_container` calls under **150 ms** each (measured at 44 and 50 ms). |
+| R99.6 | **The cache never serves a stale project.** Start the client in the background and edit the file while it waits: `mcp99 c6.json 2> t6.txt > o6.txt & pid=$!`, `until grep -q '^time get_marking' t6.txt; do sleep 0.3; done`, then `python3 - <<'EOP'` that reads `$W99/ws/big/mapping.json`, asserts `"Marking 0-0"` occurs exactly once, replaces it with `"Marking 0-B"` (the same size) and writes it back; `EOP`, `wait $pid`, `sha256sum ws/big/mapping.json > big-edited.txt`. | **Response:** the first `get_marking` has `name` `Marking 0-0` and the second `Marking 0-B` (`grep -c 'Marking 0-B' o6.txt` prints `1`), although the file has the same size: the server noticed the change on disk. **Time:** the second `get_marking` is the reload of the project, under **6 s** (measured at 1.7 s); `wait_for_comment` is cancelled after about 10 s (`{"cancelled": true, …}`). |
+| R99.7 | **`get_component` of a reference, by default.** `mcp99 c7.json 2> t7.txt > o7.txt`; `sizes o7.txt`; read the first response's fields in the output (`omitted`, `optionSets`, `fields`). | **Response (the first):** no `component` and no `code`; `omitted` with both (`[{"part":"component","bytes":22739},{"part":"code","bytes":53005}]`); `optionSets` with the color list once (one key, `containerColor`); `fields`, `examples`, `doc`, `size` and `sources` as before. The response is under **60,000** characters (measured at 35,393; before the stage 120,461). **Time:** under **500 ms** (measured at 155 ms). |
+| R99.8 | **`get_component` with `include`.** The second response of `c7.json`. | **Response:** `component.format` is `mapping-component`, `code` has the `compose` key, `examples` is there, and `omitted` is absent; about 118,900 characters. **Time:** under **250 ms** (measured at 64 ms). |
+| R99.9 | **The package flow of a batch.** `mcp99 c9.json 2> t9.txt > o9.txt`; read the four times and compare the `valid`, `issues` and `notices` of the two plans and the `note` of the two renders. | **Response:** both plans `valid` `true`, with the same `summary`, `issues` (`{"before":100,"after":0,"resolved":100,"new":[]}`) and `notices` (`{"new":[]}`), `changes.markings.updated` `2000`; both renders are `png`, `4000×4000`, with the same `note`. **Time:** the first plan under **26 s** (measured at 7.5 to 8.5 s, which validates the package); the second plan under **7 s** (measured at 2.1 s), and the first render and the second under **7 s** (measured at 2.2 and 2.1 s): the three are well below the first plan. |
+| R99.10 | **A touched component file validates the package again.** In the background, as in R99.6: `mcp99 c10.json 2> t10.txt > o10.txt & pid=$!`, `until [ "$(grep -c '^time plan_changes' t10.txt)" -ge 2 ]; do sleep 0.3; done`, `touch "$W99/ws/m3c/components/chip.json"`, `wait $pid`. | **Response:** the three plans are `valid` `true`, with the same `summary`. **Time:** the third plan, after the `touch`, is again close to the first one, under **20 s** (measured at 6.1 s against 8.5 s for the first), and well above the second (measured at 2.0 s). |
+| R99.11 | **`validate_library` at `level` 1 and at the default.** `mcp99 c11.json 2> t11.txt > o11.txt`; `sizes o11.txt`. | **Response:** the three `valid` `true`, with `errors` and `warnings` empty; the first has `summary.level` `1`, the other two `summary.level` `3`, all with `types` `50`, `components` `50`, `docs` `52`, `examples` `231`, `fonts` `2`. **Time:** the first under **1.2 s** (measured at 0.36 s), the second under **12 s** (measured at 3.7 s) and the third under **150 ms** (measured at 44 ms), served from the cache. |
+| R99.12 | **Nothing written.** In the shell: `(cd "$W99/ws" && sha256sum -c ../hashes.txt 2>&1 \| grep -v ': OK$')`, `sha256sum -c big-edited.txt`, `ls "$W99/ws" "$W99/ws/big"`. | **Shell:** the first prints only the line of `big/mapping.json` (`FAILED`: R99.6 edited it on purpose) and no other; `sha256sum -c big-edited.txt` says `OK` (the edited file is as R99.6 left it, so no step rewrote it); `ws` holds only `big` and `m3c` and `big` holds `comments`, `mapping.json` and `specs` (the one conversation file of R99.4, no `proposals/`, no `images/`). |
+
+R99 leaves `W99` (the workspace `ws`, with `big` edited by R99.6 and one conversation written by R99.4); no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R92) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R99) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
