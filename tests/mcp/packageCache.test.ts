@@ -12,7 +12,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import {
   addBackgroundContainer,
   addContainer,
@@ -60,7 +70,7 @@ const { createServer } = await import('../../mcp/server');
 const MATERIAL3 = 'tests/fixtures/material3';
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 const IMAGE = 'bbbbbbbb-0000-4000-8000-000000000001';
-const CONTAINER = 'mapping://vazio/i/bbbbbbbb';
+const CONTAINER = 'mapping://empty/i/bbbbbbbb';
 
 let base: string;
 let root: string;
@@ -85,7 +95,7 @@ const apply = (name: string) => ({
   file: `libs/${name}/material3`,
 });
 const plan = (name: string) =>
-  call('plan_changes', { project: 'vazio', operations: [apply(name)] });
+  call('plan_changes', { project: 'empty', operations: [apply(name)] });
 
 /** Every `warnings` list of a response, in order (the batch carries them per step). */
 function warningsOf(value: unknown): unknown[] {
@@ -125,9 +135,9 @@ function copyPackage(name: string): void {
 beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'mapping-pkgcache-'));
   root = join(base, 'raiz');
-  mkdirSync(join(root, 'projetos', 'vazio'), { recursive: true });
+  mkdirSync(join(root, 'projects', 'empty'), { recursive: true });
   writeFileSync(
-    join(root, 'projetos', 'vazio', 'mapping.json'),
+    join(root, 'projects', 'empty', 'mapping.json'),
     serialize(emptyProject()),
   );
   // A project with the version 1 applied (folder `specs/material3/`), for the `update_specialization` cases.
@@ -143,9 +153,9 @@ beforeAll(async () => {
     material3(1),
     { packageSpecName: 'material3.spec.json' },
   );
-  mkdirSync(join(root, 'projetos', 'aplicado', 'images'), { recursive: true });
-  writeFileSync(join(root, 'projetos', 'aplicado', 'mapping.json'), serialize(applied));
-  cpSync(MATERIAL3, join(root, 'projetos', 'aplicado', 'specs', 'material3'), {
+  mkdirSync(join(root, 'projects', 'applied', 'images'), { recursive: true });
+  writeFileSync(join(root, 'projects', 'applied', 'mapping.json'), serialize(applied));
+  cpSync(MATERIAL3, join(root, 'projects', 'applied', 'specs', 'material3'), {
     recursive: true,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -159,10 +169,16 @@ afterAll(async () => {
   rmSync(base, { recursive: true, force: true });
 });
 
+// The packages are copied just before each test: the clock is an hour ahead, so their files are old enough to be cached
+// (a package whose newest file is younger than `RACY_MS` is not, see the last test).
+let clock: MockInstance<() => number>;
 beforeEach(() => {
   validations.levels.length = 0;
   reads.paths.length = 0;
+  const real = Date.now.bind(Date);
+  clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + 3_600_000);
 });
+afterEach(() => clock.mockRestore());
 
 describe('the package cache of a batch', () => {
   it('two plan_changes with apply_specialization validate the package once, with the same warnings', async () => {
@@ -189,7 +205,7 @@ describe('the package cache of a batch', () => {
     validations.levels.length = 0;
     const rendered = await client.callTool({
       name: 'render_container',
-      arguments: { project: 'vazio', ref: CONTAINER, operations: [apply('render')] },
+      arguments: { project: 'empty', ref: CONTAINER, operations: [apply('render')] },
     });
     expect(rendered.isError).not.toBe(true);
     expect(validations.levels).toEqual([]);
@@ -199,7 +215,7 @@ describe('the package cache of a batch', () => {
     copyPackage('touched');
     ok(await plan('touched'));
     validations.levels.length = 0;
-    const later = new Date(Date.now() + 120_000);
+    const later = new Date(Date.now() - 3_000_000);
     utimesSync(component('touched'), later, later);
     ok(await plan('touched'));
     expect(levels(3)).toBe(1);
@@ -220,6 +236,16 @@ describe('the package cache of a batch', () => {
     writeFileSync(file, text.replace(/^(.)(.)/, '$2$1'));
     utimesSync(file, before.atime, before.mtime);
     ok(await plan('restored'));
+    expect(levels(3)).toBe(1);
+  });
+
+  it('a package changed within the last two seconds is not cached (a coarse file system may hide a same-size edit)', async () => {
+    copyPackage('racy');
+    clock.mockRestore();
+    ok(await plan('racy'));
+    validations.levels.length = 0;
+    // The stamps did not move, but the files are younger than the timestamp granularity of some file systems.
+    ok(await plan('racy'));
     expect(levels(3)).toBe(1);
   });
 
@@ -248,12 +274,12 @@ describe('the package cache of a batch', () => {
     validations.levels.length = 0;
     // Updating the project that has v1 applied: `previous` is the applied copy, another report.
     const first = ok(
-      await call('plan_changes', { project: 'aplicado', operations: [update] }),
+      await call('plan_changes', { project: 'applied', operations: [update] }),
     );
     expect(levels(3)).toBe(1);
     validations.levels.length = 0;
     const second = ok(
-      await call('plan_changes', { project: 'aplicado', operations: [update] }),
+      await call('plan_changes', { project: 'applied', operations: [update] }),
     );
     expect(validations.levels).toEqual([]);
     expect(second).toEqual(first);
@@ -268,7 +294,7 @@ describe('the package cache of a batch', () => {
     validations.levels.length = 0;
     const planned = ok(
       await call('plan_library_update', {
-        project: 'vazio',
+        project: 'empty',
         path: 'libs/planned/material3',
       }),
     );
@@ -278,7 +304,7 @@ describe('the package cache of a batch', () => {
     validations.levels.length = 0;
     ok(
       await call('plan_library_update', {
-        project: 'vazio',
+        project: 'empty',
         path: 'libs/planned/material3',
       }),
     );
@@ -309,7 +335,7 @@ describe('what the cache never keeps', () => {
     const cached = await readPackage(roots, 'libs/shared/material3', { raw: true });
     ok(
       await call('propose_changes', {
-        project: 'vazio',
+        project: 'empty',
         title: 'Apply the library',
         operations: [apply('shared')],
       }),

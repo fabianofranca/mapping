@@ -679,7 +679,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       name: addContainerName,
       width: addContainerWidth,
       height: addContainerHeight,
-      background: z.string(),
+      background: z.string().describe('Background color `#RRGGBB`.'),
       source: externalSource.optional(),
       center: containerCenter,
       page: rootPage,

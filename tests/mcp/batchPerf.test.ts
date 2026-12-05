@@ -115,7 +115,7 @@ const denseRect = (i: number) => ({
 const creations = (count: number) =>
   Array.from({ length: count }, (_, i) => ({
     op: 'create_marking',
-    container: 'mapping://grande/i/i0',
+    container: 'mapping://big/i/i0',
     rect: count > 2000 ? denseRect(i) : newRect(i),
   }));
 
@@ -125,7 +125,7 @@ const median = (xs: number[]) =>
 async function batchMs(project: Project, count: number): Promise<number> {
   const start = performance.now();
   const result = await runBatch(
-    { project, location: { name: 'grande' } } as never,
+    { project, location: { name: 'big' } } as never,
     creations(count) as never,
     {
       readSource: () => Promise.reject(new Error('no files')),
@@ -161,14 +161,14 @@ async function loadMaterializedLarge(
   const project = applySpecialization(buildLargeProject({ images }), parsed.spec, {
     packageSpecName: 'materialized-size.spec.json',
   });
-  const dir = join(root, 'grande');
+  const dir = join(root, 'big');
   mkdirSync(join(dir, 'specs'), { recursive: true });
   cpSync(MATERIALIZED_LIBRARY, join(dir, 'specs', 'materialized-size'), {
     recursive: true,
   });
   writeFileSync(join(dir, 'mapping.json'), serialize(project));
   const roots = new Roots([root]);
-  return loadProject(roots, await findProject(roots, 'grande'));
+  return loadProject(roots, await findProject(roots, 'big'));
 }
 
 const BATCH_IO = {
@@ -186,7 +186,7 @@ async function withBoxOf(loaded: LoadedProject, count: number): Promise<LoadedPr
       {
         op: 'create_marking',
         as: '$box',
-        container: 'mapping://grande/i/i0',
+        container: 'mapping://big/i/i0',
         annotation: { type: 'materialized-size/box' },
         rect: { x: 40, y: 2750, width: 120, height: 60 },
       },
@@ -243,7 +243,7 @@ async function withBoxes(
     Array.from({ length: count }, (_, i) => ({
       op: 'create_marking',
       as: `$box${i}`,
-      container: `mapping://grande/i/i${i % 10}`,
+      container: `mapping://big/i/i${i % 10}`,
       annotation: { type: 'materialized-size/box' },
       rect: { x: 5, y: 2750 + Math.floor(i / 10) * 20, width: 120, height: 60 },
     })) as never,
@@ -327,7 +327,7 @@ const TREE_AT = { x: 5, y: 2750 };
 const treeBatch = (count: number) => [
   {
     op: 'create_tree',
-    container: 'mapping://grande/i/i0',
+    container: 'mapping://big/i/i0',
     at: TREE_AT,
     tree: buildTree(count),
   },
@@ -340,7 +340,7 @@ function listBatch(count: number) {
     {
       op: 'create_marking',
       as: '$root',
-      container: 'mapping://grande/i/i0',
+      container: 'mapping://big/i/i0',
       annotation: { type: 'materialized-size/box' },
       rect: { x: TREE_AT.x, y: TREE_AT.y, width: 20, height: 20 },
     },
@@ -677,9 +677,9 @@ describe('MCP batch at scale', () => {
       async (count: number, cap: number) => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-batch-'));
         roots.push(root);
-        mkdirSync(join(root, 'grande'), { recursive: true });
+        mkdirSync(join(root, 'big'), { recursive: true });
         writeFileSync(
-          join(root, 'grande', 'mapping.json'),
+          join(root, 'big', 'mapping.json'),
           serialize(buildLargeProject({ images: 100 })),
         );
         const file = join(root, `batch-${count}.json`);
@@ -691,7 +691,7 @@ describe('MCP batch at scale', () => {
         const call = () =>
           client!.callTool({
             name: 'plan_changes',
-            arguments: { project: 'grande', operationsFile: file },
+            arguments: { project: 'big', operationsFile: file },
           });
         await call();
         const start = performance.now();
@@ -720,7 +720,7 @@ describe('MCP batch at scale', () => {
           await loadMaterializedLarge(root, 100),
           80,
         );
-        writeFileSync(join(root, 'grande', 'mapping.json'), serialize(loaded.project));
+        writeFileSync(join(root, 'big', 'mapping.json'), serialize(loaded.project));
         const file = join(root, 'boxes-4000.json');
         writeFileSync(file, JSON.stringify(insideCreations(boxes, 4000)));
         const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -733,7 +733,7 @@ describe('MCP batch at scale', () => {
         const result = await client.callTool(
           {
             name: 'plan_changes',
-            arguments: { project: 'grande', operationsFile: file },
+            arguments: { project: 'big', operationsFile: file },
           },
           undefined,
           { timeout: BUDGET_TOOL_4000_BOXES_MS },
@@ -812,7 +812,7 @@ describe('MCP batch at scale', () => {
         async () => {
           const observation = {
             project: buildLargeProject({ images: 400 }),
-            location: { name: 'grande' },
+            location: { name: 'big' },
           } as never as LoadedProject;
           await plainMs(observation); // warm-up
           await plainMs(loaded);
@@ -1108,9 +1108,9 @@ describe('MCP batch at scale', () => {
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-warm-'));
         roots.push(root);
-        mkdirSync(join(root, 'grande'));
+        mkdirSync(join(root, 'big'));
         writeFileSync(
-          join(root, 'grande', 'mapping.json'),
+          join(root, 'big', 'mapping.json'),
           serialize(buildLargeProject({ images: 400 })),
         );
         const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

@@ -175,6 +175,13 @@ const reportCache = new Lru<LibraryReport>(MAX_CACHED_PACKAGES);
 /** The key a cached package was stored under: the report cache builds on it (a package built by hand has none and is never cached). */
 const packageKeys = new WeakMap<ReadPackage, string>();
 
+/**
+ * A package with a file changed within this many milliseconds is read and validated on every call, never kept: a file system
+ * with coarse timestamps (HFS+, FAT, some network mounts) gives the same `mtime` and `ctime` to two writes of the same size
+ * in that window, so the key could not tell them apart (the "racy" entry of a git index).
+ */
+const RACY_MS = 2000;
+
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 
 /**
@@ -196,6 +203,12 @@ function packageKey(
   return sha1(
     [dir, specPath ?? '-', raw ? 'raw' : 'text', ignored.join('\0'), stamps].join('\n'),
   );
+}
+
+/** True when a file changed (or claims to have, a clock ahead) less than `RACY_MS` ago. */
+function isRacy(walked: readonly Walked[]): boolean {
+  const limit = Date.now() - RACY_MS;
+  return walked.some((f) => f.mtimeMs > limit || f.ctimeMs > limit);
 }
 
 /** `digest(previous)` by object: the applied copy is stable between calls, so its `JSON.stringify` runs once. */
@@ -316,7 +329,8 @@ export async function readPackage(
   const cached = packageCache.get(key);
   if (cached !== undefined) return cached;
   const read = await readWalked(dir, specPath, walked, ignored, options);
-  // A limit error threw above: only a package read whole is kept (decision 18).
+  // A limit error threw above: only a package read whole is kept (decision 18), and not one still being written.
+  if (isRacy(walked)) return read;
   packageKeys.set(read, key);
   packageCache.set(key, read);
   return read;

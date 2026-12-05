@@ -2,10 +2,9 @@
 
 ## Adicionado
 
-- Stage #4074 in progress: details are filled in as the phases land.
 - `get_component` takes `include` (`component`, `code`, `examples`) and answers `omitted` (what the default left out, with its bytes) and `optionSets` (a long option list shared by several fields, once; the fields carry `optionSet` and `optionCount`).
 - `npm run perf:mcp`: times the MCP server over stdio on a 14 MB project and the material3-compose package (`--runs <k>`, `--write <dir>`).
-- Script R99 ("The MCP on a large workspace") in `docs/TESTING.md`: 12 steps on the workspace `npm run perf:mcp -- --write` writes, with the caps and the measurement of the epic's build; it sits in block 2 of the full round.
+- Script R99 ("The MCP on a large workspace") in `docs/TESTING.md`: 12 steps on the workspace `npm run perf:mcp -- --write` writes, with the caps and the measurement of the epic's build; it sits in block 6 of the full round.
 
 ## Alterado
 

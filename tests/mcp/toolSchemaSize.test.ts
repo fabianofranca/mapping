@@ -31,7 +31,7 @@ interface ListedTool {
 async function listedTools(): Promise<ListedTool[]> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createServer({ roots: [] }).connect(serverSide);
-  const client = new Client({ name: 'teste', version: '0' });
+  const client = new Client({ name: 'test', version: '0' });
   await client.connect(clientSide);
   const { tools } = await client.listTools();
   await client.close();
