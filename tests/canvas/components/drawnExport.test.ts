@@ -9,6 +9,10 @@ import {
   IMAGE_WAIT_MS,
   renderDrawnExport,
 } from '../../../src/canvas/components/drawnExport';
+import {
+  clearEmbeddedImages,
+  loadEmbeddedImage,
+} from '../../../src/canvas/components/imageLoader';
 import type {
   PackageImageResult,
   RemoteImageResult,
@@ -73,6 +77,8 @@ interface Seen {
   mounted: string[];
   /** How many `Konva.Image` the stage holds (a placeholder has none). */
   images: number;
+  /** How many of them have no pixels yet (an embedded image still decoding). */
+  emptyImages: number;
 }
 
 /** Fakes the read: records what the stage looked like and returns a PNG. */
@@ -99,6 +105,7 @@ function fakeRead(): { seen: () => Seen; stages: Konva.Stage[] } {
         .map((g) => g.getAttr('markingId') as string | undefined)
         .filter((id): id is string => id !== undefined),
       images: (this.find('Image') as Konva.Image[]).length,
+      emptyImages: (this.find('Image') as Konva.Image[]).filter((n) => !n.image()).length,
     };
     return Promise.resolve(PNG);
   } as never);
@@ -368,4 +375,57 @@ describe('renderDrawnExport: images (decision 10)', () => {
 
 function shifted(d: LayerDrawing, x: number): FrameNode {
   return { ...d.root, transform: translate(x, 10) };
+}
+
+describe('renderDrawnExport: embedded and absent resolvers (review findings)', () => {
+  const src = 'data:image/png;base64,AAAA';
+  const embedded = (id: string): LayerDrawing =>
+    drawing(id, 'c1', 0, {}, [{ type: 'image', src, fit: 'fill' } as never]);
+
+  it('waits for an embedded `data:` image that is still decoding, then draws it', async () => {
+    vi.useFakeTimers();
+    clearEmbeddedImages();
+    const read = fakeRead();
+    // The image loader shares one `Image` per source: it is the element the drawing waits for.
+    const element = loadEmbeddedImage(src, { onLoad: () => undefined })!;
+    Object.defineProperty(element, 'naturalWidth', { value: 4 });
+    Object.defineProperty(element, 'naturalHeight', { value: 4 });
+    const done = vi.fn();
+    const pending = renderDrawnExport(request({ drawings: map(embedded('e')) }));
+    void pending.then(done);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(done).not.toHaveBeenCalled();
+    element.onload?.(new Event('load'));
+    const result = await pending;
+    expect(result.leftOut).toBe(false);
+    expect(read.seen().images).toBe(1);
+    expect(read.seen().emptyImages).toBe(0);
+    clearEmbeddedImages();
+  });
+
+  it('an embedded image that never decodes ends the wait at 10 s, with `leftOut`', async () => {
+    vi.useFakeTimers();
+    clearEmbeddedImages();
+    fakeRead();
+    const pending = renderDrawnExport(request({ drawings: map(embedded('e')) }));
+    await vi.advanceTimersByTimeAsync(IMAGE_WAIT_MS);
+    expect((await pending).leftOut).toBe(true);
+    clearEmbeddedImages();
+  });
+
+  it('without the resolvers the images are final placeholders: no wait and nothing left out', async () => {
+    vi.useFakeTimers();
+    fakeRead();
+    const result = await renderDrawnExport(
+      request({ drawings: map(imageDrawing('p'), packageDrawing()) }),
+    );
+    expect(result.leftOut).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+function packageDrawing(): LayerDrawing {
+  return drawing('pkg', 'c1', 50, { specId: 'spec' }, [
+    { type: 'image', src: 'package:img/a.png', fit: 'fill' } as never,
+  ]);
 }

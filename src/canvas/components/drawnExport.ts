@@ -81,12 +81,15 @@ export async function renderDrawnExport(
     bitmap = await addBackground(below, request);
     const above = new Konva.Layer({ listening: false, ...offset });
     stage.add(above);
-    const tracker = trackImages(request);
+    const tracker = trackImages(request, () => embeddedPending(above));
     layer = new ComponentLayerRenderer(above, {
       pixelSafe: true,
       ...(request.palette === undefined ? {} : { placeholder: request.palette }),
-      remoteImage: tracker.remote,
-      packageImage: tracker.package,
+      // Without a resolver `renderScene` has its own answer (`invalid`, a final placeholder): only wrap the given ones.
+      ...(request.remoteImage ? { remoteImage: tracker.remote } : {}),
+      ...(request.packageImage ? { packageImage: tracker.package } : {}),
+      // An embedded `data:` image finished decoding: its node is already updated, the wait can look again.
+      onImageLoaded: () => tracker.wake(),
     });
     const floating = request.floating;
     const placements: ReadonlyMap<string, Placement> =
@@ -143,38 +146,48 @@ async function addBackground(
 interface ImageTracker {
   readonly remote: (url: string) => RemoteImageResult;
   readonly package: (specId: string, asset: string) => PackageImageResult;
-  /** Some image is still `loading`. */
+  /** Some image is still `loading` (remote or package) or an embedded one is still decoding. */
   pending(): boolean;
-  /** An image is still `loading` or is `opaque`: it is drawn as the placeholder. */
+  /** An image is still pending or is `opaque`: it is drawn as the placeholder (or not yet drawn). */
   leftOut(): boolean;
+  /** Set by the wait: called when an embedded image finishes decoding. */
+  wake: () => void;
 }
 
-const NOT_GIVEN = { state: 'loading' } as const;
-
 /**
- * Wraps the two resolvers: the drawing calls them for every image of the drawings it mounts (the ones in the
- * region, no others), so the last state seen per image is exactly what the wait and `leftOut` need.
+ * Wraps the resolvers the caller gave: the drawing calls them for every image of the drawings it mounts (the ones in
+ * the region, no others), so the last state seen per image is exactly what the wait and `leftOut` need.
+ * `embeddedPending` tells whether an embedded `data:` image has no pixels yet (`renderScene` decodes it on its own).
  */
-function trackImages(request: DrawnExportRequest): ImageTracker {
-  const remoteStates = new Map<string, string>();
-  const packageKeys = new Map<string, string>();
+function trackImages(
+  request: DrawnExportRequest,
+  embeddedPending: () => boolean,
+): ImageTracker {
+  const states = new Map<string, string>();
   const remote = (url: string): RemoteImageResult => {
-    const result = request.remoteImage?.(url) ?? NOT_GIVEN;
-    remoteStates.set(url, typeof result === 'string' ? result : result.state);
+    const result = request.remoteImage!(url);
+    states.set(`remote\u0000${url}`, typeof result === 'string' ? result : result.state);
     return result;
   };
   const packaged = (specId: string, asset: string): PackageImageResult => {
-    const result = request.packageImage?.(specId, asset) ?? NOT_GIVEN;
-    packageKeys.set(`${specId}\u0000${asset}`, result.state);
+    const result = request.packageImage!(specId, asset);
+    states.set(`package\u0000${specId}\u0000${asset}`, result.state);
     return result;
   };
-  const states = (): string[] => [...remoteStates.values(), ...packageKeys.values()];
+  const pending = (): boolean =>
+    embeddedPending() || [...states.values()].includes('loading');
   return {
     remote,
     package: packaged,
-    pending: () => states().includes('loading'),
-    leftOut: () => states().some((state) => state === 'loading' || state === 'opaque'),
+    pending,
+    leftOut: () => pending() || [...states.values()].includes('opaque'),
+    wake: () => undefined,
   };
+}
+
+/** An embedded image whose `Konva.Image` has no pixels yet. */
+function embeddedPending(layer: Konva.Layer): boolean {
+  return (layer.find('Image') as KonvaImage[]).some((node) => !node.image());
 }
 
 /**
@@ -198,6 +211,7 @@ function waitForImages(
     const check = (): void => {
       if (!tracker.pending()) finish();
     };
+    tracker.wake = check;
     const remote = request.subscribeRemote?.((url) => {
       layer.refreshImages(new Set([url]));
       check();
