@@ -1,0 +1,110 @@
+# Project person format (`mapping-person`, `formatVersion` 1)
+
+A **person** is a profile of someone who works on the project: name, email, role, color and an optional photo. Profiles live in the project folder, one file per person, so they travel with it (git, a shared drive, the exported zip) and two people who create a profile at the same time on two machines never conflict. A profile **signs, it does not protect**: it is not a login, and anyone who opens the project may pick or edit any profile.
+
+The project format is in [`FORMAT.md`](FORMAT.md) and the conversation format is in [`COMMENT-FORMAT.md`](COMMENT-FORMAT.md).
+
+**The format is new** (stage #4146, "Project people"). `mapping.json` stays on schema 29 and the spec, component, proposal and conversation formats do not change. The MCP server neither reads nor writes `people/`: the agent keeps signing with its own name and has no profile.
+
+Validation (zod) and all the rules live in `src/model/` (`people.ts` and `peopleDirectory.ts`), as pure functions used by the app. This document is not served by the MCP.
+
+## Where it lives
+
+```
+my-project/
+├── mapping.json
+├── comments/
+└── people/
+    ├── 6f1d2c34-8a5b-4e07-9c13-52b0e7a4d918.json    # the person
+    ├── 6f1d2c34-8a5b-4e07-9c13-52b0e7a4d918.webp    # the photo (optional)
+    └── b0c47e92-1d3f-48a6-a5e1-9f8d2c63b7a0.json
+```
+
+- **One file per person**, at `people/<id>.json`. The photo, when there is one, sits next to it as `people/<id>.webp` or `people/<id>.jpg`.
+- The `id` is a UUID made by the app. It becomes a file name, so it follows the conversation id rule: only `[A-Za-z0-9._-]`, not starting with a dot (`PERSON_ID_RE`). The same `id` is in the file name and in the field.
+- **Outside `mapping.json`.** A profile does not enter undo, does not become a proposal and does not raise the schema.
+- `repairProject` (mechanical repair) and the session cleanup **never read** `people/`: nothing deletes a profile on its own.
+- Only the app session writes `people/` (as it does `comments/`).
+
+## Example
+
+```json
+{
+  "format": "mapping-person",
+  "formatVersion": 1,
+  "id": "6f1d2c34-8a5b-4e07-9c13-52b0e7a4d918",
+  "name": "Marina Alves",
+  "email": "marina@example.com",
+  "role": "Designer",
+  "color": "teal",
+  "photo": "6f1d2c34-8a5b-4e07-9c13-52b0e7a4d918.webp",
+  "createdAt": "2026-12-04T13:20:11.000Z",
+  "updatedAt": "2026-12-05T09:02:45.000Z",
+  "revision": 3
+}
+```
+
+## Root fields
+
+All fields are required; the empty value is `null`. Unknown fields are dropped on read (a new version of the format raises `formatVersion`).
+
+| Field                    | Type             | Rule                                                                                                      |
+| ------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `format`                 | string           | Always `"mapping-person"`.                                                                                |
+| `formatVersion`          | integer          | `1`. Any other value is an error.                                                                         |
+| `id`                     | string           | `[A-Za-z0-9._-]`, not starting with a dot (`PERSON_ID_RE`). The file name without `.json`.                |
+| `name`                   | string           | Not empty after trimming, at most 80 characters (`PERSON_NAME_MAX`).                                      |
+| `email`                  | string           | `something@something`, without spaces or a second `@`. Trimmed. Compared normalized (trimmed, lowercase). |
+| `role`                   | string or `null` | At most 60 characters (`PERSON_ROLE_MAX`). An empty text reads as `null`.                                 |
+| `color`                  | string           | One of `blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `purple` (`PERSON_COLORS`).             |
+| `photo`                  | string or `null` | The photo's file name in `people/`: `<id>.webp` or `<id>.jpg`.                                            |
+| `createdAt`, `updatedAt` | string           | ISO 8601; a date with an offset reads as UTC.                                                             |
+| `revision`               | integer          | At least 0. Raised by 1 on every write.                                                                   |
+
+## Validity rules
+
+Reading returns the errors with the exact path, as `parseThreadText` does (`path: message`). The texts are the real ones:
+
+| Case                           | Error                                                         |
+| ------------------------------ | ------------------------------------------------------------- |
+| Not valid JSON                 | `invalid JSON: <reason>`                                      |
+| Another `format`               | `format: must be "mapping-person"`                            |
+| Another `formatVersion`        | `formatVersion: must be 1`                                    |
+| Bad `id`                       | `id: invalid id; use [A-Za-z0-9._-], not starting with a dot` |
+| Empty `name`                   | `name: cannot be empty`                                       |
+| `name` too long                | `name: at most 80 characters`                                 |
+| Bad `email`                    | `email: invalid email; use something@something`               |
+| `role` too long                | `role: at most 60 characters`                                 |
+| Bad `createdAt` or `updatedAt` | `createdAt: invalid date; use ISO 8601 (UTC)`                 |
+| `photo` not named after the id | `photo: must be "<id>.webp" or "<id>.jpg"`                    |
+| Bad `revision`                 | `revision: …` (an integer of 0 or more)                       |
+
+An **unknown `color` is not an error**: it reads as the color derived from the email (`personColorFor`), so a newer palette does not break an older app. An invalid file is listed as a problem apart and does not take the other profiles down.
+
+The canonical text (`serializePerson`) has the keys in the order of the table, 2-space indentation and a line break at the end, so `parsePersonText(serializePerson(p))` gives `p` back.
+
+## The photo
+
+A square of 256×256 pixels, WebP (or JPEG when the browser does not encode WebP), drawn as a circle by the interface. The file name is in `photo`; "no photo" is `photo: null` with no file. The model only knows the name and the path (`personPhotoPath`); decoding, cropping and encoding live in the storage layer.
+
+## The email as key
+
+The email ties a profile to the messages (`author.email`), to git commits and to the device's memory of who it is. Creating or editing a profile refuses an email that another readable profile already has (`person-email-taken`).
+
+Two files with the same email (a git merge of two creations) are **both read**: lookups answer the one with the latest `updatedAt` (on a tie, the smaller `id`), and the People dialog marks both so one can be removed. Nothing merges or deletes them on its own.
+
+## The directory
+
+`peopleDirectory(people, threads)` (`src/model/peopleDirectory.ts`, memoized by the two lists) gives:
+
+- `profiles`: every readable profile, by name;
+- `authors`: the people who appear **only in conversations** (human messages and `resolved.by`) whose email matches no profile, with `profile: null` ("No profile"), named by their latest message. The agent is never a person;
+- `duplicates`: the groups of profiles that share an email, the answering profile (`winner`) first.
+
+`personFor(directory, email)` finds the profile that answers an email (case and spaces ignored). `faceOf(directory, author)` gives what to draw: the profile's **current** name, initials, color and photo path when the author's email has a profile (the name stored in a message does not win), and the stored name with the color derived from the email otherwise.
+
+## API in `src/model/`
+
+- `people.ts`: `PERSON_FORMAT`, `PERSON_FORMAT_VERSION`, `PEOPLE_DIR`, `PERSON_ID_RE`, `PERSON_NAME_MAX`, `PERSON_ROLE_MAX`, `PERSON_COLORS`, `personColorFor`, `isValidEmail`, `personFilePath`, `personPhotoPath`, `personSchema`, `parsePerson`, `parsePersonText`, `serializePerson`, `createPerson`, `updatePerson` and `PersonError`.
+- `peopleDirectory.ts`: `peopleDirectory`, `personFor` and `faceOf`.
+- `createPerson` starts at `revision` 0 with the color derived from the email unless one is given. `updatePerson` returns `revision + 1` with the new `updatedAt`, or **the same object** when nothing changes. Both throw `PersonError` with `invalid-person` (the errors above) or `person-email-taken` (when the profiles of the project are passed in `others`).
