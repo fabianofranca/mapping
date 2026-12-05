@@ -238,6 +238,19 @@ describe('get_project_at: compare', () => {
     );
   });
 
+  it('cites an item on both sides with the reference it has at the commit', async () => {
+    const data = await call(client, {
+      project: 'cadastro',
+      commit: 'HEAD~1',
+      compare: 'current',
+    });
+    const rename = data.compare!.changes.find(
+      (c) => c.kind === 'update' && c.entity === 'marking' && c.field === 'name',
+    );
+    const [, code] = /\/m\/([0-9a-f]+)$/.exec(String(rename?.target)) ?? [];
+    expect(code).toBe(uuidFor(TITLE_ID).replaceAll('-', '').slice(0, code!.length));
+  });
+
   it('is empty when the two sides are the same commit', async () => {
     const data = await call(client, {
       project: 'cadastro',
@@ -329,6 +342,27 @@ describe('get_project_at: errors', () => {
       compare: repo.before,
     });
     expect(compared.error).toMatchObject({ code: 'project-not-in-commit' });
+  });
+
+  it('project-not-in-commit, not git-unavailable, when the folder name has spaces', async () => {
+    const spaced = new GitFixture();
+    fixtures.push(spaced);
+    spaced.commit('Before the project', { 'README.md': 'x\n' });
+    spaced.commit('The project', {
+      'My Mappings/cadastro/mapping.json': textOf(source()),
+      ...Object.fromEntries(
+        [...specFiles(source())].map(([file, text]) => [
+          `My Mappings/cadastro/${file}`,
+          text,
+        ]),
+      ),
+    });
+    const at = await connectTo(spaced.dir);
+    const missing = await call(at, { project: 'cadastro', commit: 'HEAD~1' });
+    expect(missing.error).toMatchObject({ code: 'project-not-in-commit' });
+    const present = await call(at, { project: 'cadastro', commit: 'HEAD' });
+    expect(present.error).toBeUndefined();
+    expect(present.containers).toHaveLength(2);
   });
 
   it('not-a-repository for a project outside any git work tree', async () => {

@@ -57,14 +57,27 @@ async function loadAtCommit(
   signal: AbortSignal | undefined,
 ): Promise<LoadedProject> {
   const commit = openCommitReader(repo, info.hash, signal);
+  // Each file is read once: the stamp that tells the catalog cache a file is there shares the read with the text.
+  const texts = new Map<string, Promise<string | null>>();
+  const text = (file: string): Promise<string | null> => {
+    let read = texts.get(file);
+    if (read === undefined) {
+      read = commit.text(file);
+      texts.set(file, read);
+    }
+    return read;
+  };
   const reader: ProjectReader = {
-    text: (file) => commit.text(file),
-    // A commit never changes: its hash and the path identify the content.
-    stamp: async (file) => `git:${repo.toplevel}:${info.hash}:${repo.prefix}${file}`,
+    text,
+    // A commit never changes: its hash and the path identify the content; an absent file has no stamp.
+    stamp: async (file) =>
+      (await text(file)) === null
+        ? null
+        : `git:${repo.toplevel}:${info.hash}:${repo.prefix}${file}`,
   };
   try {
-    const text = await readMappingText(reader);
-    if (text === null) {
+    const mapping = await readMappingText(reader);
+    if (mapping === null) {
       const where = repo.prefix === '' ? "the repository's root" : repo.prefix;
       throw new ToolError(
         'project-not-in-commit',
@@ -72,7 +85,7 @@ async function loadAtCommit(
         { project: location.name, commit: info.hash, path: repo.prefix },
       );
     }
-    return await loadProject(roots, location, text, { fonts: false, reader });
+    return await loadProject(roots, location, mapping, { fonts: false, reader });
   } finally {
     commit.close();
   }
@@ -108,7 +121,9 @@ function compareView(
   args: Pick<ProjectAtArgs, 'limit' | 'offset'>,
 ): Json {
   const changes = computeChanges(at.project, other.project, { catalog: at.catalog });
-  const labels = ProposalLabels.ofRefs(new Refs(other), new Refs(at));
+  // The commit's own references first: an item on both sides is cited as it is at `commit`, and only a created
+  // item (it is on the other side only) takes the other side's.
+  const labels = ProposalLabels.ofRefs(new Refs(at), new Refs(other));
   const limit = Math.min(
     Math.max(Math.trunc(args.limit ?? DEFAULT_LIMIT), 1),
     MAX_COMPARE_LIMIT,

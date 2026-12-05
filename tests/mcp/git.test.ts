@@ -251,10 +251,13 @@ describe('the commit reader', () => {
           code: 'file-too-large',
           details: { file: 'over.bin' },
         });
-        // The reader is closed after a refusal: the caller opens another.
-        await expect(over.read('small.txt')).rejects.toMatchObject({
+        // Only that request is refused: the same reader goes on with the next file.
+        expect(await over.text('small.txt')).toBe('small\n');
+        await expect(over.read('over.bin')).rejects.toMatchObject({
           code: 'file-too-large',
         });
+        expect(await over.text('absent.txt')).toBeNull();
+        expect(await over.text('small.txt')).toBe('small\n');
       } finally {
         over.close();
       }
@@ -262,6 +265,26 @@ describe('the commit reader', () => {
       big.remove();
     }
   }, 60_000);
+
+  it('reads and misses files in folders and with names that hold spaces', async () => {
+    const spaced = new GitFixture();
+    try {
+      spaced.commit('spaces', { 'My Mappings/app one/specs/a b.json': 'spaced\n' });
+      const where = await locateRepo(join(spaced.dir, 'My Mappings', 'app one'));
+      expect(where.prefix).toBe('My Mappings/app one/');
+      const reader = openCommitReader(where, (await resolveCommit(where, 'HEAD')).hash);
+      try {
+        expect(await reader.text('specs/a b.json')).toBe('spaced\n');
+        // git echoes `<commit>:<folder with spaces>/<file> missing`: still just a missing file.
+        expect(await reader.text('mapping.json')).toBeNull();
+        expect(await reader.text('specs/c d.json')).toBeNull();
+      } finally {
+        reader.close();
+      }
+    } finally {
+      spaced.remove();
+    }
+  });
 
   it('stops when the request is aborted', async () => {
     const controller = new AbortController();

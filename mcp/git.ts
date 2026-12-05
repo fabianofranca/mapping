@@ -108,6 +108,9 @@ function runGit(
           if (error === null) return resolve({ stdout, stderr, code: 0 });
           const code = (error as NodeJS.ErrnoException).code;
           if (code === 'ENOENT') return reject(unavailable('missing'));
+          if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+            return reject(unavailable('failed', 'git printed more than it should'));
+          }
           if ('killed' in error && error.killed === true) {
             return reject(unavailable('timeout'));
           }
@@ -242,12 +245,17 @@ interface Header {
  * `ambiguous`) for none. A size above the limit is `file-too-large`; any other line is not git's answer.
  */
 function parseHeader(line: string, file: string): Header | 'missing' {
-  const parts = line.split(' ');
-  if (parts.length === 2 && (parts[1] === 'missing' || parts[1] === 'ambiguous')) {
-    return 'missing';
-  }
-  const size = Number(parts[2]);
-  if (parts.length !== 3 || !Number.isSafeInteger(size) || size < 0) {
+  // git echoes the object name it was asked for (`<commit>:<folder>/<file>`), which may hold spaces: the
+  // missing case is told by how the line ends, and an object's `<oid> <type> <size>` is read from the end.
+  if (line.endsWith(' missing') || line.endsWith(' ambiguous')) return 'missing';
+  const [oid, type, text] = line.split(' ');
+  const size = Number(text);
+  if (
+    oid === undefined ||
+    type === undefined ||
+    !Number.isSafeInteger(size) ||
+    size < 0
+  ) {
     throw unavailable('failed', `unexpected cat-file output: ${line.slice(0, 80)}`);
   }
   if (size > MAX_COMMIT_FILE_BYTES) {
@@ -256,12 +264,14 @@ function parseHeader(line: string, file: string): Header | 'missing' {
       limit: MAX_COMMIT_FILE_BYTES,
     });
   }
-  return { size, blob: parts[1] === 'blob' };
+  return { size, blob: type === 'blob' };
 }
 
 /** One `cat-file --batch` process: requests go in one at a time, answers come back in order. */
 class BatchReader implements CommitReader {
-  private readonly child: ChildProcessWithoutNullStreams;
+  private child: ChildProcessWithoutNullStreams;
+  /** Bumped when the process is replaced: the events of an old one are ignored. */
+  private generation = 0;
   /** The bytes of a header line still being read (a few dozen bytes). */
   private head: Buffer = Buffer.alloc(0);
   /** The chunks of the object being read, joined once when it is whole (no copy per chunk). */
@@ -273,40 +283,66 @@ class BatchReader implements CommitReader {
   private queue: Promise<unknown> = Promise.resolve();
   private failure: unknown = null;
   private closed = false;
-  private readonly stderr: Buffer[] = [];
+  private stderr: Buffer[] = [];
   private readonly onAbort = () => this.fail(new Cancelled());
   private readonly prefix: string;
 
   constructor(
-    repo: GitRepo,
+    private readonly repo: GitRepo,
     private readonly commit: string,
     private readonly signal: AbortSignal | undefined,
   ) {
-    this.child = spawn('git', [...BASE_ARGS, 'cat-file', '--batch'], {
-      cwd: repo.toplevel,
+    this.prefix = repo.prefix;
+    this.child = this.start();
+    if (signal?.aborted) this.fail(new Cancelled());
+    else signal?.addEventListener('abort', this.onAbort, { once: true });
+  }
+
+  /** Starts a `cat-file --batch` process and listens to it for as long as it is the current one. */
+  private start(): ChildProcessWithoutNullStreams {
+    const generation = ++this.generation;
+    const live = () => generation === this.generation;
+    const child = spawn('git', [...BASE_ARGS, 'cat-file', '--batch'], {
+      cwd: this.repo.toplevel,
       env: gitEnvironment(),
       windowsHide: true,
     });
-    this.prefix = repo.prefix;
-    this.child.stdout.on('data', (chunk: Buffer) => this.receive(chunk));
-    this.child.stderr.on('data', (chunk: Buffer) => this.stderr.push(chunk));
-    this.child.stdin.on('error', () => undefined);
-    this.child.on('error', (error: NodeJS.ErrnoException) =>
+    child.stdout.on('data', (chunk: Buffer) => live() && this.receive(chunk));
+    child.stderr.on('data', (chunk: Buffer) => live() && this.stderr.push(chunk));
+    child.stdin.on('error', () => undefined);
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      if (!live()) return;
       this.fail(
         error.code === 'ENOENT'
           ? unavailable('missing')
           : unavailable('failed', error.message),
-      ),
-    );
-    this.child.on('close', () => {
+      );
+    });
+    child.on('close', () => {
+      if (!live()) return;
       if (this.current !== null) {
         const detail = firstLine(Buffer.concat(this.stderr).toString('utf8'));
         this.fail(unavailable('failed', detail === '' ? 'cat-file ended early' : detail));
       }
       this.closed = true;
     });
-    if (signal?.aborted) this.fail(new Cancelled());
-    else signal?.addEventListener('abort', this.onAbort, { once: true });
+    return child;
+  }
+
+  /**
+   * Replaces the process after a request that left it in the middle of an object (a file over the limit): the
+   * next request starts clean, and what is left of the old object is never read.
+   */
+  private restart(): void {
+    const old = this.child;
+    this.head = Buffer.alloc(0);
+    this.body = [];
+    this.bodyLength = 0;
+    this.header = null;
+    this.stderr = [];
+    this.child = this.start();
+    old.stdin.end();
+    old.kill();
   }
 
   private clearTimer(): void {
@@ -364,7 +400,15 @@ class BatchReader implements CommitReader {
       }
       this.takeBody(waiting);
     } catch (error) {
-      this.fail(error);
+      // One file over the limit refuses that request only; anything else ends the reader.
+      if (error instanceof ToolError && error.code === 'file-too-large') {
+        this.current = null;
+        this.clearTimer();
+        waiting.reject(error);
+        this.restart();
+      } else {
+        this.fail(error);
+      }
     }
   }
 
