@@ -1,20 +1,20 @@
 {
   "format": "mapping-component",
-  "formatVersion": 2,
+  "formatVersion": 4,
   "id": "interface",
   "name": "Interface",
-  "description": "Class diagram card for Interface: colored header with stereotype, name and supertypes, and sections for properties and functions.",
+  "description": "Class diagram card for Interface: an accent bar, a kind chip, the name, the package and the supertypes, and sections for properties and functions; the drawing follows the light and dark modes.",
   "size": {
-    "width": 300,
-    "height": 230
+    "width": 240,
+    "height": 255
   },
   "minSize": {
-    "width": 180,
-    "height": 210
+    "width": 160,
+    "height": 72
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": 240,
+    "height": "hug"
   },
   "preview": {
     "outer": null,
@@ -54,22 +54,55 @@
     "layout": {
       "type": "column"
     },
-    "fill": "#FFFFFF",
-    "stroke": {
-      "color": "#E44857",
-      "width": 1
+    "fill": {
+      "$token": "card"
     },
-    "cornerRadius": 6,
+    "stroke": {
+      "color": {
+        "$token": "card-border"
+      },
+      "width": 1,
+      "align": "outside"
+    },
+    "cornerRadius": 12,
+    "shadow": [
+      {
+        "color": {
+          "$token": "shadow",
+          "alpha": 0.08
+        },
+        "x": 0,
+        "y": 1,
+        "blur": 3
+      },
+      {
+        "color": {
+          "$token": "shadow",
+          "alpha": 0.05
+        },
+        "x": 0,
+        "y": 8,
+        "blur": 24
+      }
+    ],
     "children": [
+      {
+        "type": "rect",
+        "name": "accent",
+        "height": 4,
+        "width": "fill",
+        "fill": {
+          "$token": "accent-interface"
+        }
+      },
       {
         "type": "frame",
         "name": "header",
         "layout": {
           "type": "column",
-          "gap": 2,
-          "padding": 8
+          "gap": 4,
+          "padding": [12, 14]
         },
-        "fill": "#E44857",
         "width": "fill",
         "height": "hug",
         "children": [
@@ -80,43 +113,63 @@
               "$field": "annotations"
             },
             "font": {
+              "family": {
+                "$token": "font-mono"
+              },
               "size": 11,
               "weight": 400,
-              "lineHeight": 14,
-              "italic": true
+              "lineHeight": 14
             },
-            "color": "#FFFFFF",
-            "opacity": 0.85,
+            "color": {
+              "$token": "accent-interface"
+            },
+            "width": "fill",
             "visible": {
               "$has": "annotations"
-            },
-            "width": "fill"
+            }
           },
           {
-            "type": "text",
-            "name": "stereotype",
-            "text": {
-              "$concat": [
-                {
-                  "$switch": "visibility",
-                  "cases": {
-                    "internal": "internal ",
-                    "protected": "protected ",
-                    "private": "private "
-                  },
-                  "default": ""
+            "type": "frame",
+            "name": "kind chip",
+            "layout": {
+              "type": "row",
+              "padding": [2, 8]
+            },
+            "fill": {
+              "$token": "accent-interface",
+              "alpha": 0.14
+            },
+            "cornerRadius": 6,
+            "width": "hug",
+            "height": "hug",
+            "children": [
+              {
+                "type": "text",
+                "name": "kind",
+                "text": {
+                  "$concat": [
+                    {
+                      "$switch": "visibility",
+                      "cases": {
+                        "internal": "internal ",
+                        "protected": "protected ",
+                        "private": "private "
+                      },
+                      "default": ""
+                    },
+                    "interface"
+                  ]
                 },
-                "«interface»"
-              ]
-            },
-            "font": {
-              "size": 12,
-              "weight": 400,
-              "lineHeight": 16
-            },
-            "color": "#FFFFFF",
-            "opacity": 0.85,
-            "width": "fill"
+                "font": {
+                  "size": 11,
+                  "weight": 700,
+                  "lineHeight": 14
+                },
+                "color": {
+                  "$token": "accent-interface"
+                }
+              }
+            ]
           },
           {
             "type": "text",
@@ -158,11 +211,13 @@
               ]
             },
             "font": {
-              "size": 14,
+              "size": 16,
               "weight": 700,
-              "lineHeight": 20
+              "lineHeight": 22
             },
-            "color": "#FFFFFF",
+            "color": {
+              "$token": "ink"
+            },
             "width": "fill"
           },
           {
@@ -176,12 +231,13 @@
               "weight": 400,
               "lineHeight": 14
             },
-            "color": "#FFFFFF",
-            "opacity": 0.85,
+            "color": {
+              "$token": "muted"
+            },
+            "width": "fill",
             "visible": {
               "$has": "package"
-            },
-            "width": "fill"
+            }
           },
           {
             "type": "repeat",
@@ -209,11 +265,16 @@
                     ]
                   },
                   "font": {
+                    "family": {
+                      "$token": "font-mono"
+                    },
                     "size": 12,
                     "weight": 400,
                     "lineHeight": 16
                   },
-                  "color": "#FFFFFF",
+                  "color": {
+                    "$token": "body"
+                  },
                   "width": "fill"
                 }
               ]
@@ -229,7 +290,9 @@
         "name": "properties divider",
         "height": 1,
         "width": "fill",
-        "fill": "#E4485740",
+        "fill": {
+          "$token": "divider"
+        },
         "visible": {
           "$has": "properties"
         }
@@ -239,7 +302,8 @@
         "name": "properties",
         "layout": {
           "type": "column",
-          "padding": 8
+          "gap": 6,
+          "padding": [10, 14]
         },
         "width": "fill",
         "height": "hug",
@@ -248,11 +312,26 @@
         },
         "children": [
           {
+            "type": "text",
+            "name": "properties label",
+            "text": "PROPERTIES",
+            "font": {
+              "size": 10,
+              "weight": 700,
+              "lineHeight": 12,
+              "letterSpacing": 1
+            },
+            "color": {
+              "$token": "soft"
+            },
+            "width": "fill"
+          },
+          {
             "type": "repeat",
             "name": "properties",
             "field": "properties",
             "direction": "column",
-            "gap": 2,
+            "gap": 3,
             "template": {
               "type": "frame",
               "name": "row",
@@ -287,18 +366,33 @@
                       {
                         "$field": "name"
                       },
-                      ": ",
                       {
-                        "$field": "type"
+                        "$if": {
+                          "$has": "type"
+                        },
+                        "then": {
+                          "$concat": [
+                            ": ",
+                            {
+                              "$field": "type"
+                            }
+                          ]
+                        },
+                        "else": ""
                       }
                     ]
                   },
                   "font": {
+                    "family": {
+                      "$token": "font-mono"
+                    },
                     "size": 12,
                     "weight": 400,
                     "lineHeight": 16
                   },
-                  "color": "#1F1F1F",
+                  "color": {
+                    "$token": "body"
+                  },
                   "width": "fill"
                 }
               ]
@@ -311,7 +405,9 @@
         "name": "functions divider",
         "height": 1,
         "width": "fill",
-        "fill": "#E4485740",
+        "fill": {
+          "$token": "divider"
+        },
         "visible": {
           "$has": "functions"
         }
@@ -321,7 +417,8 @@
         "name": "functions",
         "layout": {
           "type": "column",
-          "padding": 8
+          "gap": 6,
+          "padding": [10, 14]
         },
         "width": "fill",
         "height": "hug",
@@ -330,11 +427,26 @@
         },
         "children": [
           {
+            "type": "text",
+            "name": "functions label",
+            "text": "FUNCTIONS",
+            "font": {
+              "size": 10,
+              "weight": 700,
+              "lineHeight": 12,
+              "letterSpacing": 1
+            },
+            "color": {
+              "$token": "soft"
+            },
+            "width": "fill"
+          },
+          {
             "type": "repeat",
             "name": "functions",
             "field": "functions",
             "direction": "column",
-            "gap": 2,
+            "gap": 3,
             "template": {
               "type": "frame",
               "name": "row",
@@ -383,11 +495,16 @@
                     ]
                   },
                   "font": {
+                    "family": {
+                      "$token": "font-mono"
+                    },
                     "size": 12,
                     "weight": 400,
                     "lineHeight": 16
                   },
-                  "color": "#1F1F1F",
+                  "color": {
+                    "$token": "body"
+                  },
                   "width": "fill"
                 }
               ]
@@ -400,7 +517,9 @@
         "name": "description divider",
         "height": 1,
         "width": "fill",
-        "fill": "#E4485740",
+        "fill": {
+          "$token": "divider"
+        },
         "visible": {
           "$has": "kdoc"
         }
@@ -410,7 +529,10 @@
         "name": "description",
         "layout": {
           "type": "column",
-          "padding": 8
+          "padding": [10, 14]
+        },
+        "fill": {
+          "$token": "footer"
         },
         "width": "fill",
         "height": "hug",
@@ -429,7 +551,9 @@
               "weight": 400,
               "lineHeight": 14
             },
-            "color": "#555555",
+            "color": {
+              "$token": "muted"
+            },
             "width": "fill"
           }
         ]

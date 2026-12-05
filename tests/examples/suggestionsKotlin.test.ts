@@ -60,7 +60,7 @@ describe('Kotlin suggestions example zip', () => {
     const parsed = deserialize(read.files.mapping, undefined, read.files.specs);
     if (!parsed.ok) throw new Error(`invalid mapping.json: ${parsed.error.code}`);
     const p = parsed.project;
-    expect(p.specializations.map((s) => `${s.id}@${s.version}`)).toEqual(['kotlin@4']);
+    expect(p.specializations.map((s) => `${s.id}@${s.version}`)).toEqual(['kotlin@5']);
     const rowsOf = (id: string) => {
       const a = p.annotations.find((x) => x.id === id);
       expect(a?.type?.typeId).toBe('data-class');
