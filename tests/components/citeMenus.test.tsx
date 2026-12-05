@@ -14,6 +14,7 @@ import { KeyValueGrid } from '../../src/ui/KeyValueGrid';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { MarkingTree } from '../../src/ui/MarkingTree';
 import { TypedField } from '../../src/ui/TypedFields';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { ThreadView } from '../../src/ui/comments/ThreadView';
 import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
@@ -277,16 +278,16 @@ describe('pair (KeyValueGrid)', () => {
   });
 });
 
-describe('row (TableField)', () => {
+describe('row (BoundTable)', () => {
   function renderTable(harness: Harness) {
     renderLive(harness, (p: Project) => {
       const annotation = annotationOf(p, 'AC');
       const field = typeOfAnnotation(p, annotation)?.type.fields.find(
         (f) => f.key === 'attributes',
       );
-      if (!field) throw new Error('no table');
+      if (!field || field.type !== 'table') throw new Error('no table');
       return (
-        <TypedField
+        <BoundTable
           field={field}
           project={p}
           annotation={annotation}

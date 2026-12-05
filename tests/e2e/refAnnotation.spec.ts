@@ -321,8 +321,12 @@ for (const width of [1280, 900]) {
     await drawMarking(page, await canvasPoint(page, 2 / 3));
     await addAnnotationIn(page, 'Events');
     await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
-    await page.getByRole('button', { name: '+ Row' }).click();
-    await page.getByRole('button', { name: /^Choose: item/i }).click();
+    const tableWindow = page.locator('[data-window="table"]');
+    if (!(await tableWindow.isVisible()))
+      await page.locator('[data-strip-window="table"]').click();
+    await expect(tableWindow).toBeVisible();
+    await tableWindow.getByRole('button', { name: '+ Row' }).click();
+    await tableWindow.getByRole('button', { name: /^Choose: item/i }).click();
     await page.getByRole('dialog').getByRole('option').first().click();
 
     const ok = (await measureRefCells(page))[0]!;

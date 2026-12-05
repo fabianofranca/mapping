@@ -275,6 +275,9 @@ export const enUS = {
   'tableWindow.levelTable': 'Table: {name}',
   'tableWindow.openRows': '{count} rows ›',
   'tableWindow.openRowsOne': '1 row ›',
+  'tableWindow.edit': 'Edit table',
+  'tableWindow.moreRows': 'and {count} more',
+  'tableWindow.openRow': 'Open row {row} in the Table window',
   'window.bottomTabs': 'Bottom windows',
 
   'crumbs.label': 'Selection path',
@@ -1045,6 +1048,7 @@ export const enUS = {
   'typed.row': 'Row {n}',
   'typed.noRows': 'No rows.',
   'typed.rowsOne': '1 row',
+  'typed.rowsNone': 'No rows',
   'typed.rowsMany': '{count} rows',
   'typed.columnWidth': 'Width of column {name}',
   'typed.columnWidthHint':

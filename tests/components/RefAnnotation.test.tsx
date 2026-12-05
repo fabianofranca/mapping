@@ -15,6 +15,7 @@ import { ListView } from '../../src/ui/ListView';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { TypedField } from '../../src/ui/TypedFields';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { world } from '../model/refAnnotationFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
@@ -31,6 +32,17 @@ function setupField(key: string, project: Project = world()) {
     const annotation = annotationOf(p, 'AL');
     const field = typeOfAnnotation(p, annotation)?.type.fields.find((f) => f.key === key);
     if (!field) throw new Error(`field ${key} does not exist`);
+    // Cells are edited in the BoundTable (the Details only summarizes a table field).
+    if (field.type === 'table')
+      return (
+        <BoundTable
+          field={field}
+          project={p}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={onGoToAnnotation}
+        />
+      );
     return (
       <TypedField
         field={field}

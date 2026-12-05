@@ -35,6 +35,13 @@ async function selectNavigation(page: Page): Promise<void> {
     .click();
 }
 
+async function selectForm(page: Page): Promise<void> {
+  await page
+    .locator('.tree-label', { hasText: /^Form$/ })
+    .first()
+    .click();
+}
+
 async function openTable(page: Page) {
   const win = page.locator('[data-window="table"]');
   // The open list survives a reload: click the strip only when the window is closed.
@@ -119,6 +126,57 @@ test.describe('main flow at 1280x860', () => {
     await expect
       .poll(async () => Math.abs((await win.boundingBox())!.height - before))
       .toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe('Details summary of a table field at 1280x860', () => {
+  test.use({ viewport: { width: 1280, height: 860 } });
+
+  test('Details shows only the summary; a row name opens the window at that row', async ({
+    page,
+  }) => {
+    await openExample(page, ['tree', 'details']);
+    await selectForm(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    const summary = details.locator('.table-summary');
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText('1 row');
+    await expect(details.getByRole('button', { name: 'Edit table' })).toBeVisible();
+    // The cells are never edited in the Details.
+    await expect(summary.getByRole('textbox')).toHaveCount(0);
+    await expect(details.getByLabel('example (Row 1)')).toHaveCount(0);
+    await expect(page.locator('[data-window="table"]')).toHaveCount(0);
+
+    await details
+      .getByRole('button', { name: 'Open row email in the Table window' })
+      .click();
+    const win = await openTable(page);
+    const row = win.locator('[data-row-id="b4e15dbd-07a0-4e31-892d-8bbb66da9f7c"]');
+    await expect(row).toBeVisible();
+    await expect(row.locator(':focus')).toHaveCount(1);
+    await expect(summary).toHaveClass(/is-shown/);
+  });
+
+  test('a pending-cell link opens the window at the cell and focuses it', async ({
+    page,
+  }) => {
+    await openExample(page, ['tree', 'details']);
+    await selectForm(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    // A new row has its required `name` and `type` cells empty: a pending item.
+    await details.getByRole('button', { name: 'Edit table' }).click();
+    const win = await openTable(page);
+    await win.getByRole('button', { name: '+ Row' }).click();
+    await expect(win.locator('[data-row-id]')).toHaveCount(2);
+    // Moves the focus out of the window: the link must bring it back to the cell.
+    await details.getByRole('button', { name: 'Edit table' }).focus();
+    const link = details.locator('.issue-link').first();
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(win).toBeVisible();
+    const focused = win.locator('[data-row-id] :focus');
+    await expect(focused).toHaveCount(1);
+    await expect(focused).toHaveAttribute('aria-label', 'name (Row 2)');
   });
 });
 
