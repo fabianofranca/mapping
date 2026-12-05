@@ -1,0 +1,363 @@
+[
+  {
+    "op": "add_container",
+    "as": "$spacing",
+    "name": "Team \u2014 spacing",
+    "width": 360,
+    "height": 1100,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 72,
+      "width": 328,
+      "height": 98
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "First",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_off",
+    "rect": {
+      "x": 16,
+      "y": 72,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Second",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_off",
+    "rect": {
+      "x": 16,
+      "y": 126,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 200,
+      "width": 328,
+      "height": 160
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "One",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 16,
+      "y": 200,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Two",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 16,
+      "y": 256,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_c",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Three",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 16,
+      "y": 316,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 400,
+      "width": 328,
+      "height": 164
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_col",
+    "annotation": {
+      "type": "ui/column",
+      "values": {
+        "gap": "medium"
+      }
+    },
+    "inside": "$s_grp",
+    "rect": {
+      "x": 16,
+      "y": 400,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Inner one",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_grp_col"
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Inner two",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_grp_col"
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_c",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Outer",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_grp",
+    "rect": {
+      "x": 16,
+      "y": 520,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_edge",
+    "container": "$spacing",
+    "rect": {
+      "x": 8,
+      "y": 600,
+      "width": 328,
+      "height": 44
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_edge_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Crowded",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_edge",
+    "rect": {
+      "x": 8,
+      "y": 600,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 680,
+      "width": 328,
+      "height": 148
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Alpha",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 16,
+      "y": 680,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Bravo charlie",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 18,
+      "y": 732,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_c",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Delta",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 16,
+      "y": 784,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 860,
+      "width": 328,
+      "height": 96
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Save",
+        "variant": "primary"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 16,
+      "y": 860,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Publish",
+        "variant": "primary"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 16,
+      "y": 912,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "add_container",
+    "as": "$text",
+    "name": "Team \u2014 text",
+    "width": 360,
+    "height": 200,
+    "background": {
+      "$token": "on-surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_contrast",
+    "container": "$text",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Same as the background",
+        "role": "body"
+      }
+    },
+    "rect": {
+      "x": 16,
+      "y": 72,
+      "width": 328,
+      "height": 24
+    }
+  }
+]

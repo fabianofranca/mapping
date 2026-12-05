@@ -96,6 +96,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 84 | R91 — Export the drawn image of components and containers | `REPO/examples/full-example` (a folder copy with its `specs/` materialized), the shell, `python3`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 25 min |
 | 85 | R87 — Restore a version from git | the shell with `git`, `unzip` and `jq` (it builds the repository `restaura-git` in `W87` from `REPO/examples/full-example.zip` and a version 2 of `data-model`), the MCP over stdio (without section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
 | 86 | R92 — Large project: the Tree window, page switches, the review and the save | `REPO` built (`npm run build` and `npm run build:mcp`) and `npm run perf:app -- --write` (the 14 MB project and its proposal of 200 creations), the shell, `jq`, Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); no MCP client and no section 6; with its own visual pass | 20 min |
+| 87 | R80 — Design audit: the `design` key of the plan and `audit_container` | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`; the shell copies them and makes `ui-tuned` and the batches with `jq`), `npm run build:mcp`, the shell, `jq`, Node, the MCP over stdio (no section 6); no app, no visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -664,6 +665,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R79 -->
 
 - R79 uses a workspace of its own (`ws`, built by the commit's `setup.sh` in `W79`), the shell, `jq` and the MCP client over stdio; the steps follow in sequence (R79.1 builds the workspace) and depend on no other script nor section 6. Without the MCP, mark R79.2 to R79.8 "not executed (no MCP)".
+
+<!-- /roteiros -->
+<!-- roteiros: R80 -->
+
+- R80 uses a work folder `W80` with a workspace of its own (`ws`, the roots `projects` and `specializations`, the scratch folder `scratch`), copies of `ui` and `blocks`, the edited copy `ui-tuned`, batches written by the shell, the generator `scripts/testing/applied-project.mjs` (R80.10), `jq`, Node and the MCP client over stdio; the steps follow in sequence and depend on no other script nor section 6. No app, no visual pass. Without the MCP, mark the whole script "not executed (no MCP)".
 
 <!-- /roteiros -->
 
@@ -5663,6 +5669,222 @@ grep -n '^### Building a screen' "$REPO/docs/AGENT-GUIDE.md"
 | R79.9 | **The texts that reach the agent.** Run the R79.9 shell (the instructions that the client printed before the calls of R79.2, the installed skill and the agent guide). | **Response:** the `grep -c` of the instructions prints `1` (they name "Building a screen"); the skill has six `##` sections ("When to use", "The flow", "Design checklist", "From a reference image", "When the library lacks something" and "Findings inform, they never block") and eight numbered steps `### 1.` to `### 8.`; the guide has the line `### Building a screen`. |
 
 R79 leaves `ws` (with the projects `team-ui`, `finding-ui` and `team-blocks`), `img/` and the files in `W79`; no other script uses them.
+
+### R80 — Design audit: the `design` key of the plan and `audit_container`
+
+**What it covers:** the design audit stage (#3587, DA1 to DA7; MCP minor): the nine design checks (`spacing-off-scale`, `spacing-inconsistent`, `spacing-proximity`, `edge-crowded`, `alignment-near-miss`, `primary-action-count`, `contrast-low`, `text-too-small` and `type-scale`) next to the three accessibility ones, and a generator, `scripts/testing/applied-project.mjs`, for one project that needs a library already applied, the `design` key that `plan_changes`, `propose_changes` and `revise_proposal` add to their answer, the `audit_container` tool (a container on disk, a batch with `operationsFile` and `$alias`, an open proposal and a batch over a proposal; `drawingMode`, `checks` and `limit`), what the library decides (`design.rules` that turn a rule off, stop checking it or change its parameters) and what is skipped when an input cannot be known. It uses the two shared test libraries (`ui`, which declares `design`, and `blocks`, which declares nothing) and a copy of `ui` that changes three rules. It uses neither the app nor the browser.
+
+**Setup.** Only the shell, `jq`, Node and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`); section 6 is not needed. `REPO` is the Mapping clone (recipe 1 of appendix A); `W80` is the working folder and its `ws` folder is the server's workspace, with the roots `projects` and `specializations` and the scratch folder `scratch`. The libraries and the batches come from `REPO/tests/fixtures/screen-libraries/` (`ui/`, `blocks/` and `screens/`); the batch files get an `apply_specialization` put first by `jq`, so a project that starts empty gets the library in the same batch. The `path` of a library is the name of its folder inside the `specializations` root, and an `operationsFile` is a path inside `scratch`. The expected values are the ones `tests/mcp/designAuditFixtures.test.ts`, `tests/mcp/auditContainer.test.ts` and `tests/mcp/designPlan.test.ts` pin. The `$alias` of a container or a marking is how a batch that is not applied yet names it, and an alias is accepted only with `operationsFile`; an open proposal is cited by the reference it gave.
+
+```bash
+export W80=<working folder>/r80 && mkdir -p "$W80/ws/projects" "$W80/ws/specializations" "$W80/ws/scratch" && cd "$W80"
+npm --prefix "$REPO" run build:mcp
+export FX="$REPO/tests/fixtures/screen-libraries" S="$W80/ws/specializations" B="$W80/ws/scratch"
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--root\",\"specializations\",\"--scratch\",\"scratch\"]"
+cp -r "$FX/ui" "$FX/blocks" "$S/"
+# ui-tuned: ui with three rules changed by the library, each with its reason.
+cp -r "$FX/ui" "$S/ui-tuned"
+jq '.id="ui-tuned" | .design.rules += [{overrides:"color.text-contrast",off:true,reason:"The brand text is checked by hand."},{overrides:"spacing.scale",check:false,reason:"The scale is advice here."},{overrides:"spacing.proximity",params:{minRatio:3},reason:"Groups need a wide gap."}]' "$FX/ui/ui.spec.json" > "$S/ui-tuned/ui.spec.json"
+# The batches, each with the library applied first (the apply is left out of the one that goes to a project that has it).
+mk() { jq --arg lib "$1" '[{op:"apply_specialization",file:$lib}] + .' "$FX/screens/$2.operations.json" > "$B/$3.json"; }
+mk ui ui-team ui-team; mk ui ui-team-design ui-design; mk ui ui-team-finding ui-finding
+mk blocks blocks-team blocks-team; mk blocks blocks-team-design blocks-design
+jq 'map(select(.op!="apply_specialization"))' "$B/ui-design.json" > "$B/ui-design-noapply.json"
+jq 'map(if .as=="$text" then .background={"$token":"surface"} else . end)' "$B/ui-design-noapply.json" > "$B/ui-design-fixed.json"
+jq 'map(if .op=="apply_specialization" then .file="ui-tuned" else . end)' "$B/ui-design.json" | sed 's#"ui/#"ui-tuned/#g' > "$B/tuned-design.json"
+echo '[{"op":"add_container","as":"$only","name":"Only","width":200,"height":100,"background":"#FFFFFF"}]' > "$B/only-container.json"
+cat > "$B/plain-move.json" <<'EOF'
+[{"op":"add_container","as":"$page","name":"Page","width":400,"height":300,"background":"#FFFFFF"},
+ {"op":"create_marking","as":"$a","container":"$page","rect":{"x":8,"y":8,"width":100,"height":40},"name":"One"},
+ {"op":"create_marking","as":"$b","container":"$page","rect":{"x":12,"y":60,"width":100,"height":40},"name":"Two"},
+ {"op":"create_marking","as":"$c","container":"$page","rect":{"x":12,"y":120,"width":100,"height":40},"name":"Three"},
+ {"op":"update_marking","marking":"$b","rect":{"x":20,"y":70,"width":100,"height":40}}]
+EOF
+# Runs a calls file in the workspace; the responses go to the file given as the second argument.
+mcp() { WS="$W80/ws" IMGDIR="$W80" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$1" > "$2" 2> "${2%.txt}.err"; }
+# pick <out file> <n> '<expression over o>': the n-th response (from 0) as `o` (parsed JSON), the result as JSON.
+cat > pick.mjs <<'JS'
+import fs from 'node:fs';
+const [file, n, expr] = process.argv.slice(2);
+const part = fs.readFileSync(file, 'utf8').split(/^=== /m).slice(2)[Number(n)];
+let o = JSON.parse(part.slice(part.indexOf('\n') + 1))[0];
+try { o = JSON.parse(o); } catch { /* text stays a string */ }
+console.log(JSON.stringify(new Function('o', `return (${expr})`)(o)));
+JS
+# Short forms of the three expressions the steps repeat.
+FINDS='o.findings.map((f) => `${f.check}:${f.rule}:${f.severity}:${f.basis}`).join(" ")'
+SKIPS='o.skipped.map((s) => `${s.check}:${s.reason}`).join(" ")'
+```
+
+R80.1 and R80.2 plan the clean Team screen and the design batch in a project of their own (nothing is written):
+
+```bash
+cd "$W80" && cat > c1.json <<'EOF'
+[{"name":"create_project","args":{"path":"p1","name":"p1","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"p1","operationsFile":"scratch/ui-team.json"}},
+ {"name":"plan_changes","args":{"project":"p1","operationsFile":"scratch/ui-design.json"}}]
+EOF
+mcp c1.json o1.txt
+node pick.mjs o1.txt 1 '[o.valid, o.errors, "design" in o]'
+node pick.mjs o1.txt 2 '[o.valid, o.errors, o.design.must, o.design.should, o.design.checks, o.design.more, o.design.existing, o.design.skipped, o.design.containers.length]'
+node pick.mjs o1.txt 2 '[o.design.items.map((i) => `${i.check}:${i.severity}`), o.design.items[0].rule, o.design.items[0].markings[0].ref.slice(0, 15), o.design.hint]'
+node pick.mjs o1.txt 2 '(o.warnings || []).filter((w) => /^(spacing|edge|alignment|primary|contrast|text-too|type-scale)/.test(w.code)).length'
+```
+
+R80.3 and R80.4 give the full list of the design batch's two containers, in both drawing modes of `ui` and in one:
+
+```bash
+cd "$W80" && cat > c3.json <<'EOF'
+[{"name":"audit_container","args":{"project":"p1","ref":"$spacing","operationsFile":"scratch/ui-design.json"}},
+ {"name":"audit_container","args":{"project":"p1","ref":"$text","operationsFile":"scratch/ui-design.json"}},
+ {"name":"audit_container","args":{"project":"p1","ref":"$text","operationsFile":"scratch/ui-design.json","drawingMode":"dark"}}]
+EOF
+mcp c3.json o3.txt
+node pick.mjs o3.txt 0 "[$FINDS, $SKIPS, o.alias, o.provisional, o.preview, o.library.spec, o.library.basis, o.counts]"
+node pick.mjs o3.txt 0 'o.findings.map((f) => f.markings.map((m) => m.alias).join("+")).join(" | ")'
+node pick.mjs o3.txt 0 '[Object.keys(o.findings[0]), o.findings[0].markings[0].provisional, o.findings[0].markings[0].ref.slice(0, 11)]'
+node pick.mjs o3.txt 1 "[$FINDS, o.counts, o.drawingModes, o.findings[0].drawingModes, o.findings[0].measured.ratio, o.findings[0].expected]"
+node pick.mjs o3.txt 2 '[o.drawingModes, o.findings.map((f) => f.check), o.findings[0].drawingModes]'
+```
+
+R80.5 narrows with `checks` and `limit`, and sends an unknown check:
+
+```bash
+cd "$W80" && cat > c5.json <<'EOF'
+[{"name":"audit_container","args":{"project":"p1","ref":"$text","operationsFile":"scratch/ui-design.json","checks":["contrast-low"]}},
+ {"name":"audit_container","args":{"project":"p1","ref":"$spacing","operationsFile":"scratch/ui-design.json","limit":2}},
+ {"name":"audit_container","args":{"project":"p1","ref":"$spacing","operationsFile":"scratch/ui-design.json","checks":["nope"]}}]
+EOF
+mcp c5.json o5.txt
+node pick.mjs o5.txt 0 '[o.findings.map((f) => f.check), o.counts]'
+node pick.mjs o5.txt 1 '[o.findings.map((f) => f.check), o.more, o.counts.should]'
+node pick.mjs o5.txt 2 '[o.error.code, o.error.message, o.error.checks.length, o.error.checks.join(" ")]'
+```
+
+R80.6 and R80.7 plan and audit the same batches on `blocks`, which declares nothing:
+
+```bash
+cd "$W80" && cat > c6.json <<'EOF'
+[{"name":"create_project","args":{"path":"pb","name":"pb","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"pb","operationsFile":"scratch/blocks-team.json"}},
+ {"name":"audit_container","args":{"project":"pb","ref":"$spacing","operationsFile":"scratch/blocks-design.json"}},
+ {"name":"audit_container","args":{"project":"pb","ref":"$text","operationsFile":"scratch/blocks-design.json"}},
+ {"name":"audit_container","args":{"project":"pb","ref":"$size","operationsFile":"scratch/blocks-design.json"}}]
+EOF
+mcp c6.json o6.txt
+node pick.mjs o6.txt 1 '[o.valid, o.errors, o.design.must, o.design.should]'
+for n in 2 3 4; do node pick.mjs o6.txt $n "[o.name, $FINDS]"; done
+node pick.mjs o6.txt 2 '[o.library.spec, o.library.basis]'
+for n in 2 3 4; do node pick.mjs o6.txt $n "[$SKIPS, o.skipped[0].rule, o.skipped[0].inputs, o.skipped[0].message.includes('design.typography.roles')]"; done
+```
+
+R80.8 audits the design batch on `ui-tuned`, the library that changes three rules:
+
+```bash
+cd "$W80" && cat > c8.json <<'EOF'
+[{"name":"validate_library","args":{"path":"ui-tuned"}},
+ {"name":"create_project","args":{"path":"pt","name":"pt","root":"projects","notes":false}},
+ {"name":"audit_container","args":{"project":"pt","ref":"$spacing","operationsFile":"scratch/tuned-design.json"}},
+ {"name":"audit_container","args":{"project":"pt","ref":"$text","operationsFile":"scratch/tuned-design.json"}}]
+EOF
+mcp c8.json o8.txt
+node pick.mjs o8.txt 0 '[o.valid, o.errors, o.warnings]'
+node pick.mjs o8.txt 2 "[o.library.spec, o.findings.map((f) => f.check).join(' '), o.skipped.map((s) => [s.check, s.rule, s.reason, s.spec, s.libraryReason])]"
+node pick.mjs o8.txt 2 'o.findings.find((f) => f.check == "spacing-proximity") && [o.findings.find((f) => f.check == "spacing-proximity").expected, o.findings.find((f) => f.check == "spacing-proximity").changed]'
+node pick.mjs o8.txt 3 "[o.findings.length, $SKIPS]"
+```
+
+R80.9 proposes the design batch with a `must` finding, reads what is on disk and audits the open proposal:
+
+```bash
+cd "$W80" && cat > c9.json <<'EOF'
+[{"name":"create_project","args":{"path":"pp","name":"pp","root":"projects","notes":false}},
+ {"name":"propose_changes","args":{"project":"pp","title":"Design batch","description":"The text of the last container has the color of its background on purpose: it is a placeholder.","operationsFile":"scratch/ui-design.json"}}]
+EOF
+mcp c9.json o9.txt
+node pick.mjs o9.txt 1 '[o.proposed, o.valid, o.design.must, o.design.should, o.design.items[0].check]'
+REF=$(node pick.mjs o9.txt 1 'o.proposal.ref' | tr -d '"'); SP=$(node pick.mjs o9.txt 1 'o.created.find((c) => c.alias == "$spacing").ref' | tr -d '"'); TX=$(node pick.mjs o9.txt 1 'o.created.find((c) => c.alias == "$text").ref' | tr -d '"')
+echo "REF=$REF"; ls ws/projects/pp/proposals | wc -l; jq -c '[.revision, (.containers | length)]' ws/projects/pp/mapping.json
+cat > c9b.json <<EOF
+[{"name":"audit_container","args":{"project":"pp","ref":"$SP","proposal":"$REF"}},
+ {"name":"audit_container","args":{"project":"pp","ref":"$TX","proposal":"$REF"}}]
+EOF
+mcp c9b.json o9b.txt
+node pick.mjs o9b.txt 0 "[$FINDS, o.preview, o.provisional]"
+node pick.mjs o9b.txt 1 "[$FINDS, o.counts]"
+```
+
+R80.10 builds a project that already has `ui` applied (the shell generator, as the app leaves it after Apply), proposes the design batch, revises it with the background set back and audits the revised proposal:
+
+```bash
+cd "$W80" && node "$REPO/scripts/testing/applied-project.mjs" --library "$S/ui" --spec ui.spec.json --out ws/projects/ps
+cat > c10.json <<'EOF'
+[{"name":"propose_changes","args":{"project":"ps","title":"Design batch","description":"The text of the last container has the color of its background on purpose.","operationsFile":"scratch/ui-design-noapply.json"}}]
+EOF
+mcp c10.json o10.txt; node pick.mjs o10.txt 0 '[o.proposed, o.design.must, o.design.should]'
+REF=$(node pick.mjs o10.txt 0 'o.proposal.ref' | tr -d '"')
+cat > c10b.json <<EOF
+[{"name":"revise_proposal","args":{"project":"ps","ref":"$REF","operationsFile":"scratch/ui-design-fixed.json"}}]
+EOF
+mcp c10b.json o10b.txt
+node pick.mjs o10b.txt 0 '[o.revised, o.design.must, o.design.should, o.design.checks]'
+TX=$(node pick.mjs o10b.txt 0 'o.created.find((c) => c.alias == "$text").ref' | tr -d '"')
+cat > c10c.json <<EOF
+[{"name":"audit_container","args":{"project":"ps","ref":"$TX","proposal":"$REF"}}]
+EOF
+mcp c10c.json o10c.txt
+node pick.mjs o10c.txt 0 '[o.findings.length, o.counts]'
+```
+
+R80.11 plans and audits the known-finding batch (the touch targets):
+
+```bash
+cd "$W80" && cat > c11.json <<'EOF'
+[{"name":"create_project","args":{"path":"pf","name":"pf","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"pf","operationsFile":"scratch/ui-finding.json"}},
+ {"name":"audit_container","args":{"project":"pf","ref":"$finding","operationsFile":"scratch/ui-finding.json"}}]
+EOF
+mcp c11.json o11.txt
+node pick.mjs o11.txt 1 '[o.valid, "design" in o, o.warnings.filter((w) => w.code == "touch-target-small").map((w) => [w.rule, w.severity])]'
+node pick.mjs o11.txt 2 "[$FINDS, o.counts]"
+```
+
+R80.12 and R80.13 send the inputs the audit refuses or has nothing to say about:
+
+```bash
+cd "$W80" && cat > c12.json <<'EOF'
+[{"name":"create_project","args":{"path":"pe","name":"pe","root":"projects","notes":false}},
+ {"name":"audit_container","args":{"project":"pe","ref":"$f_bar","operationsFile":"scratch/ui-finding.json"}},
+ {"name":"render_container","args":{"project":"pe","ref":"$f_bar","operationsFile":"scratch/ui-finding.json"}},
+ {"name":"audit_container","args":{"project":"pe","ref":"$only","operationsFile":"scratch/only-container.json"}},
+ {"name":"create_project","args":{"path":"pn","name":"pn","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"pn","operationsFile":"scratch/plain-move.json"}},
+ {"name":"audit_container","args":{"project":"pn","ref":"$page","operationsFile":"scratch/plain-move.json"}}]
+EOF
+mcp c12.json o12.txt
+node pick.mjs o12.txt 1 'o.error'; node pick.mjs o12.txt 2 'o.error'
+node pick.mjs o12.txt 3 '[o.findings, o.counts, o.skipped.length, [...new Set(o.skipped.map((s) => s.reason))], o.hint]'
+node pick.mjs o12.txt 5 '[o.valid, o.errors, "design" in o, o.operations]'
+node pick.mjs o12.txt 6 '[o.findings, o.counts, o.skipped.length, [...new Set(o.skipped.map((s) => s.reason))]]'
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R80.1 | **A clean screen shows nothing.** Run the R80.1 shell (`create_project` `p1`, then `plan_changes` with `scratch/ui-team.json`, the Team batch of `ui`). | **Response:** `[true,null,false]`: `valid` is `true`, there is no `errors` and the answer has **no** `design` key. **Disk:** `projects/p1/mapping.json` still has `revision` 0. |
+| R80.2 | **The plan shows what the batch introduced.** Run the R80.2 shell (`plan_changes` with `scratch/ui-design.json`, the design batch of `ui`). | **Response:** `valid` `true`; `design` has `must` 1, `should` 6, `checks` `{"spacing-off-scale":1,"spacing-inconsistent":1,"spacing-proximity":1,"edge-crowded":1,"alignment-near-miss":1,"primary-action-count":1,"contrast-low":1}`, `more` 2, `existing` 0, `skipped` 0 and two `containers`; its 5 `items` are, in order, `contrast-low:must`, `spacing-off-scale`, `spacing-inconsistent`, `spacing-proximity` and `edge-crowded` (each `should`), the first with `rule` `color.text-contrast` and a marking `ref` that starts with `mapping://p1/m/`; the `hint` is exactly "`must`: fix it, or explain in the rationale why you kept it. `should`: fix it or explain it when it matters. Neither blocks a proposal. `audit_container` gives the full list and what was skipped."; the last `pick` prints `0` (no design check in `warnings`). |
+| R80.3 | **The full list.** Run the R80.3 shell (`audit_container` of `$spacing` and `$text` with `scratch/ui-design.json`: the two containers of the design batch; `text-too-small` and `type-scale` come with `blocks` in R80.6 and R80.7). | **Response, `$spacing`:** six findings in this order, `spacing-off-scale:spacing.scale:should:declared`, `spacing-inconsistent:spacing.consistent:should:undefined`, `spacing-proximity:spacing.proximity:should:undefined`, `edge-crowded:spacing.screen-margin:should:declared`, `alignment-near-miss:alignment.near-miss:should:undefined` and `primary-action-count:hierarchy.one-primary-action:should:declared` (so `basis` is `declared` on the scale, margin and primary-action findings only); `skipped` is empty; `alias` `$spacing`, `provisional` `true`, `preview` `{"operations":25,"revision":0}`, `library.spec` `ui` and `library.basis` `declared` on its four keys; `counts` has `must` 0 and `should` 6; the markings of the findings carry the aliases `$s_off_a+$s_off_b`, `$s_mix_b+$s_mix_c`, `$s_grp_col`, `$s_edge_a`, `$s_align_b` and `$s_pa_a+$s_pa_b`; each finding has the keys `check`, `rule`, `severity`, `markings`, `measured`, `expected`, `message` and `hint` (and `basis` and `origin` where they apply) and each marking is `provisional` with a `mapping://` reference. **Response, `$text`:** one finding, `contrast-low:color.text-contrast:must`, `measured.ratio` 1, `expected` `{"min":4.5}`; `counts` `{"must":1,"should":0,"checks":{"contrast-low":1}}`. |
+| R80.4 | **Light and dark.** In the answers of R80.3: `$text` with no `drawingMode`, and with `drawingMode` `dark`. | **Response:** with no mode, `drawingModes` is `[{"theme":"light"},{"theme":"dark"}]` and the `contrast-low` finding lists the same two modes (the text fails in both); with `drawingMode` `dark`, `drawingModes` is `[{"theme":"dark"}]` only and the finding lists that one mode. |
+| R80.5 | **`checks` and `limit`.** Run the R80.5 shell (`checks` `["contrast-low"]` on `$text`; `limit` 2 and `checks` `["nope"]` on `$spacing`). | **Response:** the first has only `contrast-low` (`counts.checks` `{"contrast-low":1}`); the second has two findings (`spacing-off-scale`, `spacing-inconsistent`), `more` 4 and `counts.should` 6 (the counts cover every finding); the third is `error.code` `invalid-arguments`, `message` "unknown check: nope" and `error.checks` with the twelve codes (`spacing-off-scale spacing-inconsistent spacing-proximity edge-crowded alignment-near-miss primary-action-count contrast-low text-too-small type-scale touch-target-small touch-target-overlap accessible-label-missing`). |
+| R80.6 | **A library with no metadata.** Run the R80.6 shell (`blocks`: `plan_changes` of the Team batch, then `audit_container` of `$spacing`, `$text` and `$size` of the design batch). | **Response:** the plan is `valid` `true` with no `errors`, and its `design` counts what the library cannot be asked about (`must` 6, `should` 29: its small gray copy and its 8-unit edges, read and judged right by `tests/mcp/designAuditFixtures.test.ts`); `$spacing` has six findings, `spacing-off-scale` with `basis` `components`, `edge-crowded` with `basis` `default` and `primary-action-count` with `basis` `types`, and none with `basis` `declared`; `$text` has one `contrast-low` and `$size` one `text-too-small` (`measured` size 10, `expected` min 12); `library.spec` is `blocks` and `library.basis` is `components` for `spacing.scale` and `typography.roles`, `default` for `spacing.screenMargin` and `types` for `actions.primary`, with no `declared` or `tokens`. |
+| R80.7 | **An input that cannot be known is skipped.** In the answers of R80.6, the `skipped` of the three containers. | **Response:** each `skipped` has exactly one entry, `type-scale:unknown-input`, with `rule` `typography.roles-only` and `inputs` `["typography.roles"]`; the `message` says the library declares no `design.typography.roles` and takes no sizes from its tokens, and names what it can declare (`design.typography.roles`, drafted by `get_design_guidance` with `draft: true`) (the last `pick` prints `true`). No error and no guess. |
+| R80.8 | **The library decides.** Run the R80.8 shell (`validate_library` of `ui-tuned`, then `audit_container` of `$spacing` and `$text` of the design batch written for it). | **Response:** `validate_library` is `valid` `true` with `errors` and `warnings` empty; `$spacing` has the findings `spacing-inconsistent spacing-proximity edge-crowded alignment-near-miss primary-action-count`, **no** `spacing-off-scale`; its `skipped` has `spacing-off-scale` with `reason` `not-audited`, `rule` `spacing.scale`, `spec` `ui-tuned` and `libraryReason` "The scale is advice here.", and `contrast-low` with `reason` `off`, `rule` `color.text-contrast` and `libraryReason` "The brand text is checked by hand."; the `spacing-proximity` finding has `expected` `{"minRatio":3}` and `changed` `{"spec":"ui-tuned","reason":"Groups need a wide gap."}`; `$text` has no finding and the same two skips. |
+| R80.9 | **A `must` finding does not block a proposal.** Run the R80.9 shell (project `pp`: `propose_changes` of `scratch/ui-design.json` with a title and a description that says why the text was kept; then `audit_container` with `proposal` and the references of the two containers). | **Response:** `proposed` `true`, `valid` `true`, a `proposal.ref` (`mapping://pp/p/<code>`) and `design` with `must` 1, `should` 6 and `contrast-low` first. **Disk:** `projects/pp/proposals/` has one folder and `mapping.json` has `revision` 0 and no container (`[0,0]`). **Audit:** the first answer has the six findings of R80.3 (`$spacing`), `preview.proposal` equal to the reference and no `provisional`; the second has the one `contrast-low` and `counts.must` 1. |
+| R80.10 | **The fix clears the finding.** Run the R80.10 shell (the generator builds `ps` with `ui` applied; `propose_changes` of the batch with no apply; `revise_proposal` with the batch that sets the text container's background to the `surface` token; `audit_container` of its text container with `proposal`). | **Response:** the proposal has `design` with `must` 1; the revision answers `revised` `true` and `design` with `must` 0, `should` 6 and the six spacing checks; the audit of the revised proposal's text container has no finding (`[0,{"must":0,"should":0,"checks":{}}]`). |
+| R80.11 | **The touch findings.** Run the R80.11 shell (`plan_changes` and `audit_container` with `scratch/ui-finding.json`, the known-finding batch of `ui`). | **Response:** the plan is `valid` `true` with no `design` key, and its `warnings` has two `touch-target-small` entries, each with `rule` `layout.touch-target` and `severity` `must` (their other keys as in R79.7); `audit_container` of `$finding` lists the same two as findings `touch-target-small:layout.touch-target:must` with `counts` `{"must":2,"should":0,"checks":{"touch-target-small":2}}`. |
+| R80.12 | **Errors and the empty case.** Run the R80.12 shell (`audit_container` and `render_container` of the alias of a marking, `$f_bar`; `audit_container` of a batch that only creates a container). | **Response:** the two errors are the same, `wrong-kind` with the message "the alias $f_bar is not a container"; the empty container has `findings` `[]`, `counts` all zero, 12 `skipped` entries all with `reason` `no-instances`, and the `hint` is the must/should sentence of R80.2 (without the `audit_container` sentence). |
+| R80.13 | **A mapping project is untouched.** In the same shell: `plan_changes` and `audit_container` of `scratch/plain-move.json` (a container with three markings with no component, and a batch that moves one of them). | **Response:** `plan_changes` is `valid` `true` with no `errors`, no `design` key and 5 operations; `audit_container` of `$page` has `findings` `[]`, `counts` all zero and 12 `skipped` entries all `no-instances`. |
+
+R80 leaves `ws` (with the projects `p1`, `pb`, `pt`, `pp`, `ps`, `pf`, `pe` and `pn`) and the files in `W80`; no other script uses them.
 
 ### R78 — Design guidance
 

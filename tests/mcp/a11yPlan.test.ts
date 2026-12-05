@@ -132,6 +132,9 @@ describe('plan_changes: touch-target-small in warnings', () => {
       minPx: { width: 132, height: 132 },
       density: 3,
       message: '36 × 40; minimum 44 × 44 units (132 × 132 px at 3x)',
+      // Stage #3587, decision 22: the touch codes of the plan name their rule and severity.
+      rule: 'layout.touch-target',
+      severity: 'must',
     });
     expect(warnings[0]!.annotation).toMatch(/\/a\//);
     expect(warnings[0]!.marking).toMatch(/\/m\//);
@@ -397,6 +400,8 @@ describe('plan_changes: touch-target-overlap in warnings', () => {
       overlapPx: { width: 4, height: 48 },
       density: 1,
       message: 'overlaps the touch area of IconC by 4 × 48 units (4 × 48 px at 1x)',
+      rule: 'layout.touch-target',
+      severity: 'must',
     });
     expect(warnings[0]!.other.marking).toBe(await refIn('IconC'));
     expect(warnings[0]!.marking).not.toBe(await refIn('IconC'));

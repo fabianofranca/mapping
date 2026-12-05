@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DESIGN_RULES, DESIGN_TOPICS, rulesOfTopic } from '../../../src/model/design';
+import { DESIGN_CHECKS } from '../../../src/model/design/audit';
 import { DESIGN_GUIDE, ruleGuide } from '../../../src/model/design/guide';
 import {
   MUST_SHOULD_SENTENCE,
@@ -115,6 +116,19 @@ describe('check', () => {
       const check = ruleGuide(rule.id)?.check ?? '';
       expect(check, `${rule.id} says "unknown"`).toContain('unknown');
       expect(check, `${rule.id} says "default"`).toContain('default');
+    }
+  });
+
+  // Stage #3587, decision 25: a rule that gained a check of the design audit says that the server checks it, with the
+  // code and the tool. The accessibility codes keep their own wording (decision 17).
+  it('a rule with a design check says the server checks it, with the code and audit_container', () => {
+    const own = DESIGN_CHECKS.map((c) => c.code).slice(0, 9);
+    for (const rule of DESIGN_RULES) {
+      for (const code of rule.audit.filter((c) => own.includes(c))) {
+        const check = ruleGuide(rule.id)?.check ?? '';
+        expect(check, `${rule.id} names audit_container`).toContain('`audit_container`');
+        expect(check, `${rule.id} names ${code}`).toContain(`\`${code}\``);
+      }
     }
   });
 });
