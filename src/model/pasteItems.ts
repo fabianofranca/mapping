@@ -18,6 +18,7 @@ import { markingCanvasRectOf, relocatedMarkings, settleFrom } from './hierarchyS
 import { addLayer } from './layers';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
+import { valuesDetached } from './styleResolve';
 import { withoutSlot } from './settleStructure';
 import {
   copySet,
@@ -754,6 +755,35 @@ function arranged(p: Project, copies: Copies, joining: Joining): Marking[] {
   return [...list, ...rest.flatMap((b) => b.markings), ...copies.extra];
 }
 
+/**
+ * The pasted annotation keeps its style when the target project has a style of that id and of the annotation's type.
+ * Otherwise it leaves the style and writes the style's linked values (as the snapshot kept them) into its own fields,
+ * so the look does not change and no link points at a missing style.
+ */
+function withLiveStyle(
+  p: Project,
+  snapshot: CopySnapshot,
+  a: Annotation,
+  ids: CopyIds,
+): Annotation {
+  if (a.style === undefined) return a;
+  const live = projectIndex(p).styles.get(a.style);
+  const type = a.type;
+  if (
+    live !== undefined &&
+    type !== null &&
+    live.type.specId === type.specId &&
+    live.type.typeId === type.typeId
+  ) {
+    return a;
+  }
+  const { style: styleId, ...rest } = a;
+  const source = snapshot.styles.find((s) => s.id === styleId);
+  const found = type === null ? null : findSpecType(p, type);
+  if (source === undefined || found === null || rest.values === null) return rest;
+  return { ...rest, values: valuesDetached(rest.values, found.type, source, ids.newId) };
+}
+
 /** The project with the copies inserted, structured and settled. */
 function inserted(
   p: Project,
@@ -763,6 +793,7 @@ function inserted(
   receive: Receive,
   rule: KeepRule,
   options: PasteOptions,
+  ids: CopyIds,
 ): Project {
   const layered = withLayers(p, snapshot);
   const provisional = {
@@ -773,7 +804,10 @@ function inserted(
       ...copies.blocks.flatMap((b) => b.markings),
       ...copies.extra,
     ],
-    annotations: [...layered.annotations, ...copies.annotations],
+    annotations: [
+      ...layered.annotations,
+      ...copies.annotations.map((a) => withLiveStyle(layered, snapshot, a, ids)),
+    ],
   };
   const joining = joiningOf(
     p,
@@ -846,7 +880,7 @@ function landed(
   const placed = placedMarkings(p, target, beside, receive, landing, converted);
   const copies = copiesOf(placed, snapshot, ids);
   return {
-    project: inserted(p, snapshot, copies, beside, receive, rule, options),
+    project: inserted(p, snapshot, copies, beside, receive, rule, options, ids),
     roots: copies.blocks.map((b) => ({ kind: 'm', id: b.rootId })),
   };
 }
@@ -1133,7 +1167,7 @@ function pastedGroup(
   const placed = placedGroup(p, snapshot, cx, newContainers);
   const copies = { ...copiesOf(placed, snapshot, ids), containers: pasted };
   return {
-    project: inserted(p, snapshot, copies, null, BESIDE, 'materialized', options),
+    project: inserted(p, snapshot, copies, null, BESIDE, 'materialized', options, ids),
     roots: pastedRoots(snapshot, copies, newContainers),
   };
 }

@@ -461,6 +461,13 @@ export const migrateFrom28To29: Migration = (data) => {
   return { ...data, layers, perspectives };
 };
 
+/**
+ * v29 → v30 (type styles and icon packs): only the version changes. `styles`, `iconPacks` and an annotation's `style` are
+ * optional (absent reads as none) and are written only when not empty; the new version exists so that an earlier app
+ * opens a file that uses them read-only, instead of dropping the keys when writing. It adds nothing.
+ */
+export const migrateFrom29To30: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -491,6 +498,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [26, migrateFrom26To27],
   [27, migrateFrom27To28],
   [28, migrateFrom28To29],
+  [29, migrateFrom29To30],
 ]);
 
 export type MigrationResult =

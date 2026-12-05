@@ -9,12 +9,16 @@ import {
   serialize,
   validateProject,
   type Arrow,
+  type JsonValue,
   type Marking,
   type Project,
+  type ProjectIconPack,
+  type Style,
 } from '../../src/model';
 import { idGen } from './specFixtures';
 import { r, raw, structureProject } from '../support/structureFixtures';
 import { image, marking, sampleProject } from './fixtures';
+import { libProject, libSpec } from './libraryMigrationFixtures';
 
 function repair(p: Project) {
   return repairProject(p, validateProject(p), idGen('NEW'));
@@ -703,5 +707,178 @@ describe('repairProject: arrow layouts of the perspectives (v28)', () => {
     const result = repair(broken([entry('R9')]));
     expect('arrows' in (result.project.perspectives[0] ?? {})).toBe(false);
     expect(validateProject(result.project)).toEqual([]);
+  });
+});
+
+// Type styles and icon packs (v30, stage #4147).
+describe('repairProject: type styles and icon packs', () => {
+  const button = { specId: 'lib', typeId: 'button' };
+  const badge = { specId: 'lib', typeId: 'badge' };
+  const style = (id: string, name: string, over: Partial<Style> = {}): Style => ({
+    id,
+    name,
+    type: button,
+    values: { label: 'OK' },
+    ...over,
+  });
+  const pack = (id: string, over: Partial<ProjectIconPack> = {}): ProjectIconPack => ({
+    id,
+    name: `Pack ${id}`,
+    file: `icons/${id}.json`,
+    icons: null,
+    ...over,
+  });
+  const base = (): Project =>
+    libProject(libSpec(1), [
+      { id: 'B1', type: 'button', values: { label: 'kept' } },
+      { id: 'G1', type: 'badge' },
+    ]);
+  const styled = (
+    styles: Style[],
+    onAnnotations: Record<string, string> = {},
+    iconPacks?: ProjectIconPack[],
+  ): Project => {
+    const p = base();
+    return {
+      ...p,
+      styles,
+      ...(iconPacks === undefined ? {} : { iconPacks }),
+      annotations: p.annotations.map((a) =>
+        onAnnotations[a.id] === undefined ? a : { ...a, style: onAnnotations[a.id] },
+      ),
+    };
+  };
+  const ann = (p: Project, id: string) => p.annotations.find((a) => a.id === id);
+
+  it('an annotation style that does not fit is cleared, the values stay, and it is recorded', () => {
+    const p = styled([style('S1', 'A')], { B1: 'S9', G1: 'S1' });
+    const free = {
+      ...p,
+      annotations: [
+        ...p.annotations,
+        { ...p.annotations[0]!, id: 'F1', type: null, values: null, style: 'S1' },
+      ],
+    };
+    const result = repair(free);
+    expect(result.unrepaired).toEqual([]);
+    expect(ann(result.project, 'B1')).not.toHaveProperty('style');
+    expect(ann(result.project, 'G1')).not.toHaveProperty('style');
+    expect(ann(result.project, 'F1')).not.toHaveProperty('style');
+    expect(ann(result.project, 'B1')?.values).toEqual(ann(free, 'B1')?.values);
+    expect(result.repaired).toEqual([
+      { action: 'style-cleared', code: 'style-missing', entity: 'annotation', id: 'B1' },
+      {
+        action: 'style-cleared',
+        code: 'style-type-mismatch',
+        entity: 'annotation',
+        id: 'G1',
+      },
+      {
+        action: 'style-cleared',
+        code: 'style-on-free',
+        entity: 'annotation',
+        id: 'F1',
+      },
+    ]);
+  });
+
+  it('a fitting style link is left alone', () => {
+    const p = styled([style('S1', 'A')], { B1: 'S1' });
+    expect(repair(p)).toEqual({ project: p, repaired: [], unrepaired: [] });
+  });
+
+  it('a second style with a repeated id gets a new id; the annotations keep the first', () => {
+    const p = styled([style('S1', 'A'), style('S1', 'B')], { B1: 'S1' });
+    const result = repair(p);
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.styles?.map((s) => s.id)).toEqual(['S1', 'NEW1']);
+    expect(result.project.styles?.map((s) => s.name)).toEqual(['A', 'B']);
+    expect(ann(result.project, 'B1')?.style).toBe('S1');
+    expect(result.repaired).toEqual([
+      { action: 'new-id', code: 'duplicate-id', entity: 'style', id: 'S1', name: 'B' },
+    ]);
+  });
+
+  it('empty, untrimmed and duplicate names are fixed; a duplicate is numbered', () => {
+    const p = styled([
+      style('S1', ''),
+      style('S2', '  Mine '),
+      style('S3', 'mine'),
+      style('S4', 'Mine', { type: badge, values: {} }),
+    ]);
+    const result = repair(p);
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.styles?.map((s) => s.name)).toEqual([
+      'button',
+      'Mine',
+      'mine (2)',
+      'Mine',
+    ]);
+    expect(result.repaired.map((r) => [r.code, r.id])).toEqual([
+      ['style-name-empty', 'S1'],
+      ['style-name-untrimmed', 'S2'],
+      ['style-duplicate-name', 'S3'],
+    ]);
+    expect(result.repaired.every((r) => r.action === 'renamed')).toBe(true);
+  });
+
+  it('style rows without ids (or repeating one) get ids; the others keep theirs', () => {
+    const rows: JsonValue = [
+      { _id: 'r1', col: 'a' },
+      { col: 'b' },
+      { _id: 'r1', col: 'c' },
+    ];
+    const result = repair(styled([style('S1', 'A', { values: { rows } })]));
+    expect(result.unrepaired).toEqual([]);
+    const fixed = result.project.styles?.[0]?.values.rows as { _id: string }[];
+    expect(fixed.map((r) => r._id)).toEqual(['r1', 'NEW1', 'NEW2']);
+    expect(result.repaired).toEqual([
+      { action: 'fixed', code: 'style-row-id', entity: 'style', id: 'S1', name: 'A' },
+    ]);
+  });
+
+  it('a ref key is dropped from a style, the other values stay', () => {
+    const p = styled([
+      style('S1', 'A', { type: badge, values: { text: 'x', target: null } }),
+    ]);
+    const result = repair(p);
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.styles?.[0]?.values).toEqual({ text: 'x' });
+    expect(result.repaired).toEqual([
+      { action: 'fixed', code: 'style-ref-value', entity: 'style', id: 'S1', name: 'A' },
+    ]);
+  });
+
+  it('an icon pack file is set to icons/<id>.json; empty and duplicate names are fixed', () => {
+    const p = styled([], {}, [
+      pack('a', { file: 'wrong.json', name: 'Icons' }),
+      pack('b', { name: ' ' }),
+      pack('c', { name: 'icons' }),
+    ]);
+    const result = repair(p);
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.iconPacks).toEqual([
+      pack('a', { name: 'Icons' }),
+      pack('b', { name: 'b' }),
+      pack('c', { name: 'icons (2)' }),
+    ]);
+    expect(result.repaired.map((r) => [r.action, r.code, r.id])).toEqual([
+      ['fixed', 'icon-pack-file', 'a'],
+      ['renamed', 'icon-pack-name-empty', 'b'],
+      ['renamed', 'icon-pack-duplicate-name', 'c'],
+    ]);
+  });
+
+  it('an icon pack with an invalid id or a repeated id stays unrepaired', () => {
+    const invalid = repair(styled([], {}, [pack('Bad')]));
+    expect(invalid.unrepaired.map((i) => [i.code, i.id])).toEqual([
+      ['icon-pack-id', 'Bad'],
+    ]);
+    expect(invalid.project.iconPacks).toEqual([pack('Bad')]);
+    const repeated = repair(styled([], {}, [pack('a'), pack('a', { name: 'Other' })]));
+    expect(repeated.unrepaired.map((i) => [i.code, i.id])).toEqual([
+      ['duplicate-id', 'a'],
+    ]);
+    expect(repeated.project.iconPacks).toHaveLength(2);
   });
 });

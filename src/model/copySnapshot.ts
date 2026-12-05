@@ -1,7 +1,14 @@
 import { fail } from './errors';
 import { descendantsOf } from './hierarchy';
 import { projectIndex } from './projectIndex';
-import type { Annotation, Layer, Marking, Project, ProjectContainer } from './types';
+import type {
+  Annotation,
+  Layer,
+  Marking,
+  Project,
+  ProjectContainer,
+  Style,
+} from './types';
 
 // The copy (stage #3249, decisions 1 and 5): what Ctrl+C takes. `copySet` decides the roots, what each carries and
 // the kind of the copy; `copySnapshot` freezes all of it with the annotations, the layers and the space each copied
@@ -45,6 +52,8 @@ export interface CopySnapshot extends CopySet {
   readonly annotations: readonly Annotation[];
   /** The layers of those annotations, as they were (a free layer may be gone by the time of the paste). */
   readonly layers: readonly Layer[];
+  /** The styles those annotations use, as they were: a paste into a project without them writes their values. */
+  readonly styles: readonly Style[];
   /** The space of each distinct origin of the copied roots (markings that lived in a container or on a page). */
   readonly spaces: readonly CopySpace[];
 }
@@ -202,6 +211,14 @@ function spacesOf(p: Project, roots: readonly CopyRef[]): CopySpace[] {
   return [...spaces.values()];
 }
 
+/** The styles the annotations use, in project order. */
+function stylesOf(p: Project, annotations: readonly Annotation[]): Style[] {
+  const used = new Set(
+    annotations.flatMap((a) => (a.style === undefined ? [] : [a.style])),
+  );
+  return (p.styles ?? []).filter((s) => used.has(s.id));
+}
+
 /**
  * The copy at the moment of Ctrl+C (decision 1): `copySet` plus the annotations of every copied marking, their
  * layers and the space of each root marking, so the paste can convert it after the original is gone.
@@ -215,6 +232,7 @@ export function copySnapshot(p: Project, refs: readonly CopyRef[]): CopySnapshot
     ...set,
     annotations,
     layers: p.layers.filter((l) => layerIds.has(l.id)),
+    styles: stylesOf(p, annotations),
     spaces: spacesOf(p, set.roots),
   };
 }

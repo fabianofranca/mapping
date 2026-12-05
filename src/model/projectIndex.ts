@@ -20,6 +20,7 @@ import type {
   Project,
   ProjectContainer,
   ProjectSpecialization,
+  Style,
 } from './types';
 
 // Project index (docs/ARCHITECTURE.md, "Performance"): maps by id and groupings built once
@@ -120,6 +121,12 @@ export interface ProjectIndex {
   readonly specLayers: ReadonlyMap<string, SpecLayer>;
   /** Project layer created from each specialization layer, by `typeKey(specId, layerId)`. */
   readonly layersBySpecLayer: ReadonlyMap<string, Layer>;
+  /** Type styles by id (v30). */
+  readonly styles: ReadonlyMap<string, Style>;
+  /** Type styles of each type, by `typeKey(specId, typeId)`, in project order (v30). */
+  readonly stylesByType: ReadonlyMap<string, readonly Style[]>;
+  /** The annotations that use each style, by style id, in project order (v30). */
+  readonly usersByStyle: ReadonlyMap<string, readonly Annotation[]>;
 }
 
 /** Composite specialization + id (type or layer) key of the index maps. */
@@ -415,6 +422,8 @@ const SHARED_PARTS: readonly (readonly [string, (p: Project) => unknown])[] = [
   ['variantsOf', (p) => p.containers],
   ['specTables', (p) => p.specializations],
   ['layersBySpecLayer', (p) => p.layers],
+  ['styles', (p) => p.styles],
+  ['stylesByType', (p) => p.styles],
 ];
 
 type Parts = Record<string, unknown>;
@@ -565,6 +574,26 @@ class LazyIndex implements ProjectIndex {
   }
   get layersBySpecLayer() {
     return this.memo('layersBySpecLayer', () => layersBySpecLayerOf(this.p.layers));
+  }
+  get styles() {
+    return this.memo('styles', () => byId(this.p.styles ?? []));
+  }
+  get stylesByType() {
+    return this.memo('stylesByType', () => {
+      const byType = new Map<string, Style[]>();
+      for (const s of this.p.styles ?? [])
+        push(byType, typeKey(s.type.specId, s.type.typeId), s);
+      return byType;
+    });
+  }
+  get usersByStyle() {
+    return this.memo('usersByStyle', () => {
+      const users = new Map<string, Annotation[]>();
+      for (const a of this.p.annotations) {
+        if (a.style !== undefined) push(users, a.style, a);
+      }
+      return users;
+    });
   }
 }
 

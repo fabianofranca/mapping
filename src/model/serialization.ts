@@ -119,6 +119,8 @@ function canonicalAnnotation(a: Annotation): Annotation {
     type: a.type && { specId: a.type.specId, typeId: a.type.typeId },
     values: a.values,
     entries: a.entries.map((e) => ({ id: e.id, key: e.key, value: e.value })),
+    // Written only when the annotation uses a style (v30); `null` is never written.
+    ...(a.style === undefined ? {} : { style: a.style }),
   };
 }
 
@@ -163,6 +165,22 @@ function fileWith(p: Project, large: LargeArrays): ProjectFile {
     ),
     ...(isEmptyMode(p.drawingMode) ? {} : { drawingMode: { ...p.drawingMode } }),
     ...(p.direction === undefined ? {} : { direction: p.direction }),
+    // Written only when not empty (v30).
+    ...(p.styles === undefined || p.styles.length === 0
+      ? {}
+      : {
+          styles: p.styles.map((s) => ({
+            id: s.id,
+            name: s.name,
+            type: { specId: s.type.specId, typeId: s.type.typeId },
+            values: s.values,
+          })),
+        }),
+    ...(p.iconPacks === undefined || p.iconPacks.length === 0
+      ? {}
+      : {
+          iconPacks: p.iconPacks.map((k) => ({ id: k.id, name: k.name, file: k.file })),
+        }),
     pages: p.pages.map((g) => ({ id: g.id, name: g.name })),
     layers: p.layers.map((l) => ({
       id: l.id,
@@ -535,7 +553,18 @@ function attachSpecs(
     if (parsed.spec.version !== ref.version) warn('version-mismatch');
     return { ...base, spec: parsed.spec };
   });
-  return { project: { ...data, specializations }, warnings };
+  // The packs' icons are loaded by whoever reads the `icons/` files (the storage); the model starts them as `null`.
+  const { iconPacks, ...rest } = data;
+  return {
+    project: {
+      ...rest,
+      specializations,
+      ...(iconPacks === undefined
+        ? {}
+        : { iconPacks: iconPacks.map((pack) => ({ ...pack, icons: null })) }),
+    },
+    warnings,
+  };
 }
 
 /**

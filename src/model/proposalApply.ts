@@ -447,9 +447,18 @@ function withField(
     case 'annotation': {
       const a = current as Annotation;
       if (field === 'type' && isRecord(to)) {
+        const type = (to.type ?? null) as unknown as AnnotationTypeRef | null;
+        // A style belongs to one type (v30): a new type leaves it, a same-type rewrite keeps it.
+        const sameType =
+          type !== null &&
+          a.type !== null &&
+          type.specId === a.type.specId &&
+          type.typeId === a.type.typeId;
+        const { style: _style, ...rest } = a;
+        void _style;
         return {
-          ...a,
-          type: (to.type ?? null) as unknown as AnnotationTypeRef | null,
+          ...(sameType ? a : rest),
+          type,
           values: (to.values ?? null) as TypedValues | null,
           entries: (to.entries ?? []) as unknown as Entry[],
         };
