@@ -13,8 +13,10 @@ import { emptyProject } from '../model/fixtures';
 // Icon pack actions (stage #4147, TS8, decisions 14 and 31): create, rename, add and remove icons, delete, and the
 // SVG import that feeds them. Each action is exactly one undo entry.
 
-const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" fill="none" stroke="#000000"/></svg>';
-const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="#000000"/></svg>';
+const CHECK =
+  '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" fill="none" stroke="#000000"/></svg>';
+const PLUS =
+  '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="#000000"/></svg>';
 
 function setup(initial: Project = emptyProject()) {
   const store = createProjectStore({ now: () => '2026-10-01T00:00:00.000Z' });
@@ -124,13 +126,17 @@ describe('icon pack actions — one undo entry each', () => {
     actions.createIconPack('Brand', iconsOf([{ file: 'check.svg', text: CHECK }]));
     expect(actions.renameIconPack('brand', 'Logos').ok).toBe(true);
     expect(current(store).iconPacks?.[0]?.name).toBe('Logos');
-    expect(actions.addIconPackIcons('brand', iconsOf([{ file: 'plus.svg', text: PLUS }])).ok).toBe(true);
+    expect(
+      actions.addIconPackIcons('brand', iconsOf([{ file: 'plus.svg', text: PLUS }])).ok,
+    ).toBe(true);
     expect(Object.keys(current(store).iconPacks?.[0]?.icons?.icons ?? {})).toEqual([
       'check',
       'plus',
     ]);
     expect(actions.removeIconPackIcons('brand', ['check']).ok).toBe(true);
-    expect(Object.keys(current(store).iconPacks?.[0]?.icons?.icons ?? {})).toEqual(['plus']);
+    expect(Object.keys(current(store).iconPacks?.[0]?.icons?.icons ?? {})).toEqual([
+      'plus',
+    ]);
     // The last icon cannot go: delete the pack instead.
     expect(actions.removeIconPackIcons('brand', ['plus'])).toMatchObject({
       ok: false,

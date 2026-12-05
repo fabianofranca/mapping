@@ -59,8 +59,7 @@ export function createIconPackActions({ store }: IconPackActionDeps): IconPackAc
     },
     renameIconPack: (id, name) => store.apply((p) => renameIconPack(p, id, name)),
     addIconPackIcons: (id, icons) => store.apply((p) => addPackIcons(p, id, icons)),
-    removeIconPackIcons: (id, names) =>
-      store.apply((p) => removePackIcons(p, id, names)),
+    removeIconPackIcons: (id, names) => store.apply((p) => removePackIcons(p, id, names)),
     deleteIconPack: (id) => store.apply((p) => deleteIconPack(p, id)),
   };
 }

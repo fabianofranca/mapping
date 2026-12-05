@@ -1059,7 +1059,8 @@ export const ptBR: Dictionary = {
   'styleWin.tabStyles': 'Estilos',
   'styleWin.tabIcons': 'Ícones',
   'styleWin.type': 'Tipo',
-  'styleWin.noTypes': 'Esta biblioteca não tem tipo com campo que um estilo possa definir.',
+  'styleWin.noTypes':
+    'Esta biblioteca não tem tipo com campo que um estilo possa definir.',
   'styleWin.new': 'Novo estilo',
   'styleWin.newName': 'Estilo {n}',
   'styleWin.copyName': 'Cópia de {name}',
@@ -1086,16 +1087,19 @@ export const ptBR: Dictionary = {
   'styleWin.copied': 'Copiado',
   'styleWin.copiedTip': 'A marcação copia este valor ao adotar o estilo.',
   'styleWin.clear': 'Limpar {field}',
-  'styleWin.invalid': 'Este valor não é mais válido para o campo e é descartado quando o estilo muda.',
+  'styleWin.invalid':
+    'Este valor não é mais válido para o campo e é descartado quando o estilo muda.',
   'styleWin.invalidFlag': 'Tem valores que não são mais válidos',
   'styleWin.preview': 'Prévia',
   'styleWin.previewFailed': 'Não foi possível desenhar a prévia.',
   'styleWin.orphans': 'Estilos de tipos que não existem mais',
-  'styleWin.orphanHint': 'Mantidos e inertes: a biblioteca não declara mais o tipo deles.',
+  'styleWin.orphanHint':
+    'Mantidos e inertes: a biblioteca não declara mais o tipo deles.',
   'styleWin.library': 'Da biblioteca',
   'styleWin.libraryAdd': 'Adicionar {name}',
   'styleWin.libraryNone': 'Todos os estilos de exemplo deste tipo já estão no projeto.',
-  'iconWin.hint': 'Um pacote pertence ao projeto; os ícones dele se escrevem pacote:nome.',
+  'iconWin.hint':
+    'Um pacote pertence ao projeto; os ícones dele se escrevem pacote:nome.',
   'iconWin.empty': 'O projeto ainda não tem pacotes de ícones.',
   'iconWin.newName': 'Nome do novo pacote',
   'iconWin.importNew': 'Importar arquivos SVG para um novo pacote',

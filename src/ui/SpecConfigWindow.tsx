@@ -121,7 +121,8 @@ function StylesTab({
   const current = types.find((r) => r.type.id === picked) ?? types[0];
   if (current === undefined) return <p class="muted">{t('styleWin.noTypes')}</p>;
   const ref: AnnotationTypeRef = { specId, typeId: current.type.id };
-  const styles = projectIndex(project).stylesByType.get(typeKey(specId, ref.typeId)) ?? [];
+  const styles =
+    projectIndex(project).stylesByType.get(typeKey(specId, ref.typeId)) ?? [];
   const style = styles.find((s) => s.id === selected) ?? styles[0];
   const orphans = (project.styles ?? []).filter(
     (s) => s.type.specId === specId && styleState(project, s).orphan,

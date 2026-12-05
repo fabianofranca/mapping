@@ -1,7 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Project, ProjectIconPack } from '../model';
-import { convertSvgFiles, type SvgFileError, type SvgSource } from '../store/iconPackActions';
+import {
+  convertSvgFiles,
+  type SvgFileError,
+  type SvgSource,
+} from '../store/iconPackActions';
 import { Button, IconButton, TextField } from './controls';
 import { Dialog } from './Dialog';
 import { useEditor } from './EditorContext';

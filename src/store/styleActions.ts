@@ -64,8 +64,9 @@ export function createStyleActions({ store, newId }: StyleActionDeps): StyleActi
       store.apply((p) => resetStyleField(p, annotationId, key)),
     resetStyle: (annotationId) => store.apply((p) => resetStyle(p, annotationId)),
     createStyle: (type, name, values = {}) =>
-      withNewId(newId, (id) => (p) =>
-        createStyle(p, { id, type, name, values }, { newId }),
+      withNewId(
+        newId,
+        (id) => (p) => createStyle(p, { id, type, name, values }, { newId }),
       ),
     renameStyle: (styleId, name) =>
       store.apply((p) => updateStyle(p, styleId, { name }, { newId })),

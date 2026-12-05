@@ -20,7 +20,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const BOLT = '<svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>';
-const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>';
+const STAR =
+  '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>';
 
 /** A chip project with the styles Alert (`S1`) and Calm (`S2`); the marking A1 uses Alert, A2 uses it too. */
 function project(): Project {
@@ -63,9 +64,9 @@ describe('SpecConfigWindow — Styles tab', () => {
 
   it('opens on the type it was asked for', () => {
     setup(project(), { typeId: 'other' });
-    expect((screen.getByRole('combobox', { name: 'Type' }) as HTMLSelectElement).value).toBe(
-      'other',
-    );
+    expect(
+      (screen.getByRole('combobox', { name: 'Type' }) as HTMLSelectElement).value,
+    ).toBe('other');
   });
 
   it('creates a style with a free name, in one undo entry', async () => {
@@ -134,7 +135,9 @@ describe('SpecConfigWindow — Styles tab', () => {
     const { harness, user } = setup(project());
     await user.click(screen.getByRole('button', { name: /Alert/ }));
     await user.click(
-      within(screen.getByRole('group', { name: 'size' })).getByRole('button', { name: 'm' }),
+      within(screen.getByRole('group', { name: 'size' })).getByRole('button', {
+        name: 'm',
+      }),
     );
     expect(styles(harness)[0]?.values.size).toBe('m');
     // The users store nothing for the linked field: they follow.
@@ -190,7 +193,9 @@ describe('SpecConfigWindow — Styles tab', () => {
       ],
     };
     const { harness, user } = setup(p);
-    const group = screen.getByRole('group', { name: 'Styles of types that no longer exist' });
+    const group = screen.getByRole('group', {
+      name: 'Styles of types that no longer exist',
+    });
     expect(within(group).getByText(/Ghost/)).toBeTruthy();
     await user.click(within(group).getByRole('button', { name: 'Delete Ghost' }));
     await user.click(
@@ -234,7 +239,8 @@ function upload(user: ReturnType<typeof userEvent.setup>, label: string, files: 
   return user.upload(input, files);
 }
 
-const svg = (name: string, text: string) => new File([text], name, { type: 'image/svg+xml' });
+const svg = (name: string, text: string) =>
+  new File([text], name, { type: 'image/svg+xml' });
 
 describe('SpecConfigWindow — Icons tab', () => {
   async function iconsTab(p: Project) {
@@ -277,7 +283,9 @@ describe('SpecConfigWindow — Icons tab', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Remove bolt' }));
-    expect(Object.keys(harness.project().iconPacks?.[0]?.icons?.icons ?? {})).toEqual(['star']);
+    expect(Object.keys(harness.project().iconPacks?.[0]?.icons?.icons ?? {})).toEqual([
+      'star',
+    ]);
     // The last icon cannot go: delete the pack instead.
     expect(
       (screen.getByRole('button', { name: 'Remove star' }) as HTMLButtonElement).disabled,
@@ -301,9 +309,7 @@ describe('SpecConfigWindow — Icons tab', () => {
     await user.type(screen.getByRole('textbox', { name: 'New pack name' }), 'Brand');
     await upload(user, 'Import SVG files into a new pack', [svg('bolt.svg', BOLT)]);
     await waitFor(() => expect(harness.project().iconPacks?.length).toBe(1));
-    expect(
-      harness.actions.setFieldValue('A1', 'glyph', 'brand:bolt').ok,
-    ).toBe(true);
+    expect(harness.actions.setFieldValue('A1', 'glyph', 'brand:bolt').ok).toBe(true);
     expect(ann(harness.project(), 'A1').values?.glyph).toBe('brand:bolt');
   });
 });

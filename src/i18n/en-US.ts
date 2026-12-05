@@ -1083,7 +1083,8 @@ export const enUS = {
   'styleWin.copied': 'Copied',
   'styleWin.copiedTip': 'A marking copies this value when it takes the style.',
   'styleWin.clear': 'Clear {field}',
-  'styleWin.invalid': 'This value is no longer valid for the field and is dropped when the style changes.',
+  'styleWin.invalid':
+    'This value is no longer valid for the field and is dropped when the style changes.',
   'styleWin.invalidFlag': 'Has values that are no longer valid',
   'styleWin.preview': 'Preview',
   'styleWin.previewFailed': 'The preview could not be drawn.',

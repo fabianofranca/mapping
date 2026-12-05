@@ -163,7 +163,7 @@ function TypedBody({
           project={project}
           annotation={annotation}
           readOnly={readOnly}
-          onConfigure={annotation.type === null ? undefined : configureStyles}
+          onConfigure={configureStyles}
         />
         <FieldDisplayItems
           items={display.items}
