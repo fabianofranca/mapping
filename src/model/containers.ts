@@ -294,6 +294,22 @@ export function nearestFreeSpotIn(
 }
 
 /**
+ * The rectangles of the non-floating canvas markings of the page (all pages when `pageId` is
+ * `undefined`): a new container that covered one would take it in by containment, so they are
+ * obstacles of its placement.
+ */
+function canvasMarkingRects(p: Project, pageId: string | undefined): Rect[] {
+  return p.markings
+    .filter(
+      (m) =>
+        m.containerId === null &&
+        !m.floating &&
+        (pageId === undefined || m.pageId === pageId),
+    )
+    .map((m) => m.rect);
+}
+
+/**
  * Free position nearest to `center` (canvas point where the image's
  * center should be). Tests the requested point and the fits against the edges
  * of the other images; one always exists (to the right of all).
@@ -309,9 +325,12 @@ export function placementNear(
   const w = size.width * scale;
   const h = size.height * scale;
   const wanted = { x: center.x - w / 2, y: center.y - h / 2 };
-  const others = containersOfPage(p, pageId)
-    .filter((i) => i.id !== excludeId)
-    .map((i) => imageCanvasRect(i, i.placement));
+  const others = [
+    ...containersOfPage(p, pageId)
+      .filter((i) => i.id !== excludeId)
+      .map((i) => imageCanvasRect(i, i.placement)),
+    ...canvasMarkingRects(p, pageId),
+  ];
   return snapPlacement({ ...nearestFreeSpot(others, w, h, wanted), scale });
 }
 
@@ -404,9 +423,10 @@ function placementBeside(
   const { scale } = reference.placement;
   const referenceRect = imageCanvasRect(reference, reference.placement);
   const wanted = { x: right(referenceRect) + IMAGE_GAP, y: referenceRect.y };
-  const obstacles = containersOfPage(p, reference.pageId).map((c) =>
-    imageCanvasRect(c, c.placement),
-  );
+  const obstacles = [
+    ...containersOfPage(p, reference.pageId).map((c) => imageCanvasRect(c, c.placement)),
+    ...canvasMarkingRects(p, reference.pageId),
+  ];
   return snapPlacement({
     ...nearestFreeSpot(obstacles, size.width * scale, size.height * scale, wanted),
     scale,

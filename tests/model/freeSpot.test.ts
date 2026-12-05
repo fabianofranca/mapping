@@ -9,6 +9,8 @@ import {
   nearestFreeSpotIn,
   placementNear,
   rectsOverlap,
+  addContainer,
+  imageCanvasRect,
   type Rect,
 } from '../../src/model';
 import { arrowBase } from './arrowFixtures';
@@ -56,12 +58,18 @@ describe('nearestFreeSpot', () => {
   it('is the same result as placementNear', () => {
     const p = arrowBase();
     const size = { width: 800, height: 600 };
-    const obstacles = p.containers.map((c) => ({
-      x: c.placement.x,
-      y: c.placement.y,
-      width: c.width * c.placement.scale,
-      height: c.height * c.placement.scale,
-    }));
+    const obstacles = [
+      ...p.containers.map((c) => ({
+        x: c.placement.x,
+        y: c.placement.y,
+        width: c.width * c.placement.scale,
+        height: c.height * c.placement.scale,
+      })),
+      // The non-floating canvas markings are obstacles too (CL1).
+      ...p.markings
+        .filter((m) => m.containerId === null && !m.floating)
+        .map((m) => m.rect),
+    ];
     for (const center of [
       { x: 500, y: 500 },
       { x: 2500, y: 400 },
@@ -211,5 +219,27 @@ describe('isFreeRect', () => {
     expect(isFreeRect(rect(49, 0, 50, 50), [rect(0, 0, 50, 50)], area)).toBe(false);
     expect(isFreeRect(rect(80, 0, 50, 50), [], area)).toBe(false);
     expect(isFreeRect(rect(80, 0, 50, 50), [], null)).toBe(true);
+  });
+});
+
+describe('addContainer near canvas markings (CL1, F2 of R46.9)', () => {
+  it('lands off a canvas marking, which keeps its canvas and rect after the settle', () => {
+    const p = arrowBase();
+    const note = p.markings.find((m) => m.id === 'H');
+    if (!note) throw new Error('H missing');
+    // The view center sits on the note H (400, 1300, 200, 100), clear of every container.
+    const next = addContainer(p, {
+      id: 'Z',
+      file: 'z.png',
+      width: 300,
+      height: 200,
+      center: { x: 500, y: 1350 },
+    });
+    const z = next.containers.find((c) => c.id === 'Z');
+    if (!z) throw new Error('Z missing');
+    expect(rectsOverlap(imageCanvasRect(z, z.placement), note.rect)).toBe(false);
+    const after = next.markings.find((m) => m.id === 'H');
+    expect(after?.containerId).toBeNull();
+    expect(after?.rect).toEqual(note.rect);
   });
 });
