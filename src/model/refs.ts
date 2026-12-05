@@ -203,7 +203,14 @@ export function refLabel(
   }
 }
 
-const SIMPLE_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'date', 'enum']);
+const SIMPLE_TYPES: ReadonlySet<string> = new Set([
+  'string',
+  'number',
+  'date',
+  'enum',
+  'color',
+  'icon',
+]);
 
 /** The specialization of a reference's source annotation (resolves `accepts.annotations`). */
 export interface AcceptContext {

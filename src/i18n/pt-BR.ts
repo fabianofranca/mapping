@@ -1012,6 +1012,14 @@ export const ptBR: Dictionary = {
   'typed.required': 'obrigatório',
   'typed.enumNone': '—',
   'typed.invalidNumber': 'Digite um número (use ponto ou vírgula para decimais).',
+  'typed.invalidColor': 'Digite uma cor no formato #RRGGBB (por exemplo #12ABEF).',
+  'typed.invalidIcon':
+    'Digite o nome de um ícone (letras, dígitos, - ou _) ou <pacote>:<nome>.',
+  'typed.colorPick': 'Escolher a cor de {name}',
+  'typed.iconNone': 'Nenhum',
+  'typed.iconSearch': 'Buscar ícones',
+  'typed.iconList': 'Ícones',
+  'typed.iconEmpty': 'Nenhum ícone corresponde à busca.',
   'typed.invalidValue': 'Valor inválido para este campo.',
   'suggestions.listLabel': 'Sugestões',
   'typed.unknownType':

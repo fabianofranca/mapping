@@ -12,6 +12,7 @@ import type {
 } from './componentFormat';
 import { formatNumber, toNumber, type ProvidedValues } from './expressions';
 import { componentSlots } from './slots';
+import { isColorValue, isIconValue } from '../specStyles';
 import { isFormatColor } from './tokens';
 
 export type { ProvidedValues };
@@ -88,7 +89,8 @@ export function colorOffers(
 
 /** What `fitInherited` needs of a field: its type and, for an `enum`, its options. */
 interface FieldShape {
-  readonly type: 'string' | 'number' | 'date' | 'enum' | 'table' | 'ref';
+  readonly type:
+    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
   readonly options?: readonly string[];
 }
 
@@ -96,7 +98,8 @@ interface FieldShape {
  * An inherited value (text or a number from the in-drawing scope) as the inner field's value, or `undefined`
  * when it does not fit the field's type (decision 7 of #2405): `number` takes a number or a numeric text
  * (as a number); `enum` takes one of its options, or a number whose text is one; `string` and `date` take a
- * text, and a number becomes its text. A `table` or `ref` field never inherits.
+ * text, and a number becomes its text; `color` and `icon` take only a text that is a `#RRGGBB` or an icon
+ * name (`fitStyled`), and a number is dropped. A `table` or `ref` field never inherits.
  */
 export function fitInherited(
   field: FieldShape,
@@ -107,7 +110,14 @@ export function fitInherited(
   if (field.type === 'enum') return field.options?.includes(text) ? text : undefined;
   if (field.type === 'string' || field.type === 'date')
     return typeof value === 'number' && !Number.isFinite(value) ? undefined : text;
-  return undefined;
+  return fitStyled(field.type, value);
+}
+
+/** A `color` field takes a `#RRGGBB` text and an `icon` field an icon name; anything else does not fit. */
+function fitStyled(type: FieldShape['type'], value: string | number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (type === 'color') return isColorValue(value) ? value : undefined;
+  return type === 'icon' && isIconValue(value) ? value : undefined;
 }
 
 /** The part of `scope` that the component reads; `NO_PROVIDED` if it reads nothing (the common case). */

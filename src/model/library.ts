@@ -30,7 +30,7 @@ import {
   type TokenKind,
   type WholeObject,
 } from './components/tokens';
-import { iconLiteralIssues, iconOptionIssues } from './libraryIcons';
+import { iconFieldIssues, iconLiteralIssues, iconOptionIssues } from './libraryIcons';
 import {
   parseSpecText,
   type Spec,
@@ -1588,6 +1588,7 @@ function level2(
 function iconOptionChecks(pkg: Package): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   eachType(pkg.spec, (type, base) => {
+    out.push(...iconFieldIssues(pkg.specPath, type, base, pkg.icons));
     if (type.component === undefined) return;
     const json = pkg.componentJson.get(pkg.resolve(type.component));
     const nodes: IconNodeRef[] = iconNodes(isRecord(json) ? json.template : undefined);

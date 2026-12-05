@@ -32,6 +32,7 @@ import {
   type ResolvedType,
   ownerRolesOf,
 } from './specLookup';
+import { isColorValue, isIconValue } from './specStyles';
 import type {
   Annotation,
   AnnotationTypeRef,
@@ -69,6 +70,10 @@ export function checkSimpleValue(
     case 'enum':
       if (typeof value !== 'string') return 'invalid-value';
       return field.options.includes(value) ? null : 'unknown-option';
+    case 'color':
+      return isColorValue(value) ? null : 'invalid-value';
+    case 'icon':
+      return isIconValue(value) ? null : 'invalid-value';
   }
 }
 

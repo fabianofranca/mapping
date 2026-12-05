@@ -27,7 +27,7 @@ export const specMessages = {
   'spec.keyReserved': 'a key cannot start with "_" (reserved)',
   'spec.platformIdInvalid': 'invalid platform id; use [a-z0-9-]+',
   'spec.fieldTypeInvalid':
-    '"{value}" is invalid; use "string", "number", "date", "enum", "table" or "ref"',
+    '"{value}" is invalid; use "string", "number", "date", "enum", "color", "icon", "table" or "ref"',
   'spec.dateInvalid': 'invalid date; use YYYY-MM-DD',
   'spec.dateNonexistent': 'nonexistent date',
   'spec.packagePathInvalid':
@@ -77,7 +77,7 @@ export const specMessages = {
   'spec.completionInsertBreak': 'insert cannot have a line break',
   // Fields and columns
   'spec.columnTypeNotAllowed':
-    '"{type}" is not allowed inside a table; use "string", "number", "date", "enum" or "ref"',
+    '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
@@ -392,6 +392,10 @@ export const specMessages = {
   'spec.usageOptionRepeated': 'the option "{option}" is already in "{level}"',
   'spec.usageRelatedMax': 'at most {max} related types',
   'spec.usageRelatedSelf': 'a type cannot be related to itself',
+  'spec.appearanceOnRef': 'a ref field takes no appearance: it is never part of a style',
+  'spec.styleListShape': 'must be a list of styles',
+  'spec.styleNameRepeated': 'the style "{name}" is repeated',
+  'spec.styleRefValue': 'a "ref" field takes no value in a style',
   'spec.designSeverity': 'must be "must" or "should"',
   'spec.zod.invalid_union': 'Invalid input: matches none of the accepted shapes',
   'spec.zod.invalid_key': 'Invalid key',

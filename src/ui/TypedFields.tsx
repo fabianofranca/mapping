@@ -30,6 +30,7 @@ import { RefPicker, type RefFieldDef } from './RefPicker';
 import { TableField } from './TableField';
 import { issueReason, labelTexts, refButtonName } from './typedText';
 import { useIssuesOf } from './useIssues';
+import { useIconSetOf } from './IconPickerField';
 import { useFollowRef } from './useFollowRef';
 
 export type { FieldContext } from './FieldEditors';
@@ -49,6 +50,7 @@ export function TypedField({
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
   const issues = useIssuesOf(annotation.id);
+  const iconSet = useIconSetOf(annotation.type?.specId);
 
   if (field.type === 'table') return <TableField field={field} {...ctx} />;
 
@@ -126,6 +128,7 @@ export function TypedField({
           readOnly={readOnly}
           invalid={issue !== undefined}
           linked={linked}
+          iconSet={iconSet}
           onSet={(next) => actions.setFieldValue(annotation.id, field.key, next)}
         />
       )}
