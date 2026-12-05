@@ -192,7 +192,44 @@ export async function listComponents(roots: Roots, args: ComponentArgs): Promise
   };
 }
 
-function fieldView(field: SpecAnnotationType['fields'][number]): Json {
+/** An `enum` list with at least this many options that two or more fields share moves to `optionSets`. */
+const OPTION_SET_MIN_OPTIONS = 20;
+
+type SpecField = SpecAnnotationType['fields'][number];
+
+/** The `enum` fields and columns of the type, in `fields` order (a column as `<table>.<column>`). */
+function enumLists(fields: readonly SpecField[], prefix: string): [string, string[]][] {
+  const lists: [string, string[]][] = [];
+  for (const field of fields) {
+    const key = prefix + field.key;
+    if (field.type === 'enum') lists.push([key, field.options]);
+    else if (field.type === 'table') lists.push(...enumLists(field.columns, `${key}.`));
+  }
+  return lists;
+}
+
+/**
+ * The long lists of `enum` options that two or more fields (or `table` columns) of the type
+ * repeat (decision 23 of #4074): list text → the key of the first field that has it.
+ */
+function sharedOptionSets(fields: readonly SpecField[]): Map<string, string> {
+  const first = new Map<string, string>();
+  const shared = new Map<string, string>();
+  for (const [key, options] of enumLists(fields, '')) {
+    if (options.length < OPTION_SET_MIN_OPTIONS) continue;
+    const signature = JSON.stringify(options);
+    const holder = first.get(signature);
+    if (holder === undefined) first.set(signature, key);
+    else shared.set(signature, holder);
+  }
+  return shared;
+}
+
+function fieldView(
+  field: SpecField,
+  shared: ReadonlyMap<string, string>,
+  sets: Record<string, string[]>,
+): Json {
   const base: Json = {
     key: field.key,
     label: field.label ?? field.key,
@@ -201,16 +238,32 @@ function fieldView(field: SpecAnnotationType['fields'][number]): Json {
     ...(field.description === undefined ? {} : { description: field.description }),
   };
   if (field.type === 'enum') {
-    base.options = field.options;
+    const holder = shared.get(JSON.stringify(field.options));
+    if (holder === undefined) base.options = field.options;
+    else {
+      sets[holder] = field.options;
+      base.optionSet = holder;
+      base.optionCount = field.options.length;
+    }
     if (field.default !== undefined) base.default = field.default;
   } else if (field.type === 'table') {
-    base.columns = field.columns.map((c) => fieldView(c));
+    base.columns = field.columns.map((c) => fieldView(c, shared, sets));
   } else if (field.type === 'ref') {
     base.accepts = field.accepts;
   } else if (field.default !== undefined) {
     base.default = field.default;
   }
   return base;
+}
+
+/** The fields of the type and the `optionSets` its long shared lists moved to (absent when none). */
+function fieldsView(fields: readonly SpecField[]): { fields: Json[]; optionSets?: Json } {
+  const shared = sharedOptionSets(fields);
+  const sets: Record<string, string[]> = {};
+  const views = fields.map((f) => fieldView(f, shared, sets));
+  return Object.keys(sets).length === 0
+    ? { fields: views }
+    : { fields: views, optionSets: sets };
 }
 
 /** The external example's JSON, when small; otherwise only the notice. */
@@ -401,11 +454,65 @@ function packageDocumentHint(missing: boolean, tooLarge: boolean, path: string) 
   return undefined;
 }
 
-/** `get_component`: everything about a library type. */
+/** The parts of `get_component` that `include` brings back (decision 21 of #4074). */
+export const COMPONENT_PARTS = ['component', 'code', 'examples'] as const;
+export type ComponentPart = (typeof COMPONENT_PARTS)[number];
+
+function includedParts(
+  include: readonly string[] | undefined,
+): ReadonlySet<ComponentPart> {
+  const parts = new Set<ComponentPart>();
+  for (const part of include ?? []) {
+    if (!(COMPONENT_PARTS as readonly string[]).includes(part)) {
+      throw new ToolError(
+        'invalid-arguments',
+        `include: unknown part "${part}"; use ${COMPONENT_PARTS.join(', ')}`,
+        { include, allowed: [...COMPONENT_PARTS] },
+      );
+    }
+    parts.add(part as ComponentPart);
+  }
+  return parts;
+}
+
+/** The examples with the external files' JSON (`full`), or the same entries without it. */
+async function examplesView(
+  source: PackageSource,
+  type: SpecAnnotationType,
+  full: boolean,
+): Promise<Json[]> {
+  const examples: Json[] = [];
+  for (const example of type.examples ?? []) {
+    const file =
+      example.file === undefined
+        ? {}
+        : full
+          ? await externalExample(source, example.file)
+          : { file: source.resolve(example.file) };
+    examples.push({
+      name: example.name,
+      ...(example.description === undefined ? {} : { description: example.description }),
+      ...(example.values === undefined ? {} : { values: example.values }),
+      ...(example.system === undefined ? {} : { system: example.system }),
+      ...file,
+    });
+  }
+  return examples;
+}
+
+const jsonBytes = (value: unknown): number => JSON.stringify(value).length;
+
+/**
+ * `get_component`: everything about a library type. It is compact by default: the component JSON,
+ * the `code` view and the external examples' JSON come with `include` (`omitted` says what was left
+ * out and how many bytes it would add), and a long option list that several fields share comes once
+ * in `optionSets` (decisions 21 to 23 of #4074).
+ */
 export async function getComponent(
   roots: Roots,
-  args: ComponentArgs & { type: string },
+  args: ComponentArgs & { type: string; include?: readonly string[] | undefined },
 ): Promise<Json> {
+  const include = includedParts(args.include);
   const { source, loaded: project } = await openPackage(roots, args);
   const { layerId, layerName, type } = findTypeEntry(source.spec, args.type);
   const loaded = await loadComponent(source, type);
@@ -417,16 +524,19 @@ export async function getComponent(
       ? await externalDocument(roots, source.spec, project, type.doc)
       : null;
   const doc = external ? external.text : packageDoc;
-  const examples: Json[] = [];
-  for (const example of type.examples ?? []) {
-    examples.push({
-      name: example.name,
-      ...(example.description === undefined ? {} : { description: example.description }),
-      ...(example.values === undefined ? {} : { values: example.values }),
-      ...(example.system === undefined ? {} : { system: example.system }),
-      ...(example.file === undefined ? {} : await externalExample(source, example.file)),
-    });
-  }
+  const hasExternalExample = (type.examples ?? []).some((e) => e.file !== undefined);
+  const examples = await examplesView(source, type, include.has('examples'));
+  const code =
+    type.code === undefined
+      ? undefined
+      : await packageCodeView(
+          source.spec,
+          type.code,
+          project === null
+            ? null
+            : { refs: new Refs(project), files: new LocalFileChecker(roots.workDir) },
+          packageSignatureReader(source),
+        );
   const hint =
     external?.hint ??
     (loaded === null && doc === null && type.doc === undefined
@@ -436,6 +546,15 @@ export async function getComponent(
         : docPath !== null && doc === null
           ? "the type's document is missing from the package; run validate_library"
           : undefined);
+  const omitted: { part: ComponentPart; bytes: number }[] = [];
+  if (loaded?.json !== undefined && !include.has('component'))
+    omitted.push({ part: 'component', bytes: jsonBytes(loaded.json) });
+  if (code !== undefined && !include.has('code'))
+    omitted.push({ part: 'code', bytes: jsonBytes(code) });
+  if (hasExternalExample && !include.has('examples')) {
+    const withJson = await examplesView(source, type, true);
+    omitted.push({ part: 'examples', bytes: jsonBytes(withJson) - jsonBytes(examples) });
+  }
   return {
     spec: { id: source.spec.id, name: source.spec.name, version: source.spec.version },
     type: type.id,
@@ -446,7 +565,7 @@ export async function getComponent(
     ...(type.usage === undefined ? {} : { usage: type.usage }),
     hasComponent: loaded?.component !== undefined,
     ...(loaded === null
-      ? { componentPath: null, component: null }
+      ? { componentPath: null, ...(include.has('component') ? { component: null } : {}) }
       : {
           componentPath: loaded.path,
           ...(loaded.component
@@ -455,29 +574,19 @@ export async function getComponent(
                 minSize: sizeView(loaded.component.minSize),
               }
             : { problem: loaded.problem }),
-          component: loaded.json ?? null,
+          ...(include.has('component') ? { component: loaded.json ?? null } : {}),
         }),
     docPath,
     doc,
     ...(typeof type.doc === 'object' ? { docRef: { ...type.doc } } : {}),
     ...(external ? { docExternal: external.view } : {}),
-    fields: type.fields.map(fieldView),
+    ...fieldsView(type.fields),
     ...slotsField(source.spec, type, loaded?.component),
     ...accessibilityField(source.spec, type),
     examples,
-    ...(type.code === undefined
-      ? {}
-      : {
-          code: await packageCodeView(
-            source.spec,
-            type.code,
-            project === null
-              ? null
-              : { refs: new Refs(project), files: new LocalFileChecker(roots.workDir) },
-            packageSignatureReader(source),
-          ),
-        }),
+    ...(code === undefined || !include.has('code') ? {} : { code }),
     sources: type.sources ?? [],
+    ...(omitted.length === 0 ? {} : { omitted }),
     ...(hint === undefined ? {} : { hint }),
   };
 }

@@ -3,9 +3,11 @@
 ## Adicionado
 
 - Stage #4074 in progress: details are filled in as the phases land.
+- `get_component` takes `include` (`component`, `code`, `examples`) and answers `omitted` (what the default left out, with its bytes) and `optionSets` (a long option list shared by several fields, once; the fields carry `optionSet` and `optionCount`).
 - `npm run perf:mcp`: times the MCP server over stdio on a 14 MB project and the material3-compose package (`--runs <k>`, `--write <dir>`).
 
 ## Alterado
 
 - The MCP parses a project once while its `mapping.json` and `specs/` copies do not change; repeated calls on a large project no longer reparse it.
 - `list_threads` answers at once when the project has no conversation; `list_projects` no longer loads the libraries' components. The thread tools load without fonts.
+- `get_component` is compact by default: the component JSON, the `code` view and the external examples' JSON come with `include`; a long option list shared by several fields comes once in `optionSets`.

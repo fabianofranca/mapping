@@ -535,10 +535,12 @@ describe('the `reference` selector on the component tools (stage #2861, RL2, dec
     const byReference = (await getComponent(roots, {
       reference: 'material3-compose',
       type: 'button',
+      include: ['code'],
     })) as Record<string, unknown>;
     const byPath = (await getComponent(roots, {
       path: 'libraries/material3-compose',
       type: 'button',
+      include: ['code'],
     })) as Record<string, unknown>;
     expect(byReference).toEqual(byPath);
     expect(typeof byReference.doc).toBe('string');
