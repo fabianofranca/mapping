@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { createEditorDerived } from '../../src/store/derived';
 import { setCanvasFilter, toggleDrawings } from '../../src/store/canvasFilter';
@@ -76,6 +76,25 @@ describe('Show on canvas: the eye', () => {
     // The dot is the accent one, not the alert one.
     act(() => setCanvasFilter(h.ui, { arrows: false }));
     expect(eye().querySelector('.icon-button-alert')).toBeNull();
+  });
+});
+
+describe('Show on canvas: layout reads', () => {
+  it('reads no computed style on mount nor on a re-render while the panel is closed', () => {
+    const spy = vi.spyOn(globalThis, 'getComputedStyle');
+    try {
+      const { h } = setup(true);
+      expect(noDialog()).toBeNull();
+      act(() => setCanvasFilter(h.ui, { names: false }));
+      expect(spy).not.toHaveBeenCalled();
+      // Opening reads it (the bar may hide the eye), and the panel opens and closes as before.
+      fireEvent.click(eye());
+      expect(dialog()).toBeTruthy();
+      fireEvent.click(eye());
+      expect(noDialog()).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
