@@ -411,7 +411,7 @@ function createLibrary(db: Db): LocalLibrary {
           ]);
         },
         async listPeople() {
-          const keys = await db.getAllKeysFromIndex('files', 'byProject', id);
+          const keys = await db.getAllKeys('files', prefixRange(id, `${PEOPLE_DIR}/`));
           const ids: string[] = [];
           for (const [, path] of keys) {
             if (!isPersonFilePath(path)) continue;

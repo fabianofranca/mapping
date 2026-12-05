@@ -27,6 +27,10 @@ export interface CroppedPhoto {
 
 /** Keeps the square inside the image: no larger than the shorter side, moved back in if it leaves. */
 function fitSquare(square: PhotoSquare, width: number, height: number): PhotoSquare {
+  // NaN would make `drawImage` draw nothing and a blank photo be stored as a valid one.
+  if (![square.x, square.y, square.size].every(Number.isFinite)) {
+    throw new Error('invalid photo square');
+  }
   const size = Math.max(1, Math.min(square.size, width, height));
   return {
     size,

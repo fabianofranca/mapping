@@ -115,6 +115,20 @@ describe('cropPersonPhoto', () => {
     expect(draws.at(-1)?.args).toEqual([100, 0, 600, 600, 0, 0, 256, 256]);
   });
 
+  it('rejects a square that is not a finite number instead of storing a blank photo', async () => {
+    for (const bad of [
+      { x: Number.NaN, y: 0, size: 100 },
+      { x: 0, y: Number.POSITIVE_INFINITY, size: 100 },
+      { x: 0, y: 0, size: Number.NaN },
+    ]) {
+      await expect(photo.cropPersonPhoto(new Blob(['x']), bad)).rejects.toThrow(
+        'invalid photo square',
+      );
+    }
+    expect(closed).toBe(3);
+    expect(draws).toEqual([]);
+  });
+
   it('rejects an image the browser cannot decode', async () => {
     vi.stubGlobal(
       'createImageBitmap',
