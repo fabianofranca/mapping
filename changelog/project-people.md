@@ -1,4 +1,4 @@
-# Project people — [Não lançado] (épico `epic/project-people`, PR #0, MCP 0.101.2 (provisional), schema unchanged)
+# Project people — [Não lançado] (épico `epic/project-people`, PR #4209, MCP 0.101.2 (provisional), schema unchanged)
 
 ## Adicionado
 
