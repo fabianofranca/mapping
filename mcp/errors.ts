@@ -26,6 +26,8 @@ export const MCP_ERROR_CODES = [
   'container-without-file',
   'dtcg-invalid',
   'duplicate-alias',
+  'duplicate-icon-pack',
+  'duplicate-style-name',
   'empty-message',
   'encode-failed',
   'file-too-large',

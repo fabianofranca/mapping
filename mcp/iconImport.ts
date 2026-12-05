@@ -6,6 +6,7 @@ import {
   parseIconsFile,
   parseIconsText,
   type IconDef,
+  type IconSet,
 } from '../src/model/components/icons';
 import { svgToIcon, type SvgColors } from '../src/model/components/svgIcon';
 import { SVG_MAX_BYTES } from '../src/model/components/svgXml';
@@ -465,8 +466,44 @@ export async function importIcons(roots: Roots, args: ImportIconsArgs): Promise<
   );
 }
 
+/** What a conversion of SVG files needs: the `svg` input and how to read it (the same as `import_icons`). */
+export type SvgConversionArgs = Pick<
+  ImportIconsArgs,
+  'svg' | 'name' | 'colors' | 'mirror' | 'ignoreFilters'
+>;
+
+/** The icons an `svg` input gives, as a new icons file, with the problems of each file. */
+export interface SvgIconsConversion {
+  /** A `mapping-icons` file (header, `viewBox` of the first icon, the icons in input order); no icons when all failed. */
+  readonly set: IconSet;
+  readonly errors: readonly Problem[];
+  readonly warnings: readonly Problem[];
+}
+
+/**
+ * Converts an `svg` input (a `.svg` file or a folder, in a root or a scratch folder) like `import_icons` does, into an
+ * icons file in memory: nothing is read from or written to a library package. Same checks and errors (extension, up to
+ * `MAX_SVG_FILES`, one problem per file in `errors`).
+ */
+export async function convertSvgInput(
+  roots: Roots,
+  args: SvgConversionArgs,
+): Promise<SvgIconsConversion> {
+  const sources = await readSvgSources(roots, args.svg, args.name);
+  const conversion = convertAll(sources, conversionOptions(args), undefined);
+  const merge = mergeIcons({}, conversion.converted, false);
+  const formatVersion = versionAfter(1, merge.written, args.mirror === true);
+  const set = {
+    format: ICONS_FORMAT,
+    formatVersion,
+    viewBox: conversion.viewBox,
+    icons: merge.icons,
+  } as unknown as IconSet;
+  return { set, errors: conversion.errors, warnings: conversion.warnings };
+}
+
 /** The options `svgToIcon` takes from the call's arguments. */
-function conversionOptions(args: ImportIconsArgs): SvgOptions {
+function conversionOptions(args: SvgConversionArgs): SvgOptions {
   return {
     colors: args.colors ?? 'auto',
     ...(args.mirror === true ? { mirror: true } : {}),

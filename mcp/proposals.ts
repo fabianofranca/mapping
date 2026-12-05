@@ -24,6 +24,7 @@ import type { Operation } from './operations';
 import type { Roots } from './paths';
 import { findProject, loadProject, type ProjectLocation } from './projects';
 import { ProposalRefs, lookupStored, resolveProposal } from './proposalRefs';
+import { proposalIconPackFiles } from './iconPackOps';
 import { Threads } from './threads';
 import {
   listStored,
@@ -186,13 +187,14 @@ export class Proposals {
     let superseded: Json | undefined;
     // The new proposal and the `superseded` mark of the previous one are one write in progress: a client that
     // disconnects in between does not leave the server to exit with two open proposals.
-    const { written, writtenPackage } = await trackWrite(async () => {
+    const { written, writtenPackage, writtenIconPack } = await trackWrite(async () => {
       const wrote = await writeNewProposal(
         this.roots,
         location,
         proposal,
         images,
         packageFiles,
+        proposalIconPackFiles(proposal.changes),
       );
       if (previous) {
         const outcome = await this.supersede(location, all, previous, proposal);
@@ -247,6 +249,7 @@ export class Proposals {
         ...(writtenPackage.length > 0
           ? { packages: packageFolders(proposal.id, writtenPackage) }
           : {}),
+        ...(writtenIconPack.length > 0 ? { iconPacks: writtenIconPack.slice() } : {}),
       },
       ...(superseded ? { superseded } : {}),
       ...(thread ? { thread } : {}),

@@ -199,8 +199,15 @@ import {
   requireTreePlace,
   type CreateTreeOp,
 } from './treeOps';
+import { applyIconPackOp, type IconPackInput } from './iconPackOps';
 import { applyPerspectiveOp, type PerspectiveContext } from './perspectiveOps';
 import { resolvePerspective } from './perspectives';
+import {
+  applyStyleOp,
+  resolveStyle,
+  withAnnotationStyle,
+  type StyleContext,
+} from './styleOps';
 import { importText, pluginOperations } from './formatImport';
 import {
   findFileFormat,
@@ -238,6 +245,8 @@ export interface BatchIo {
    * (`PrepareOptions.packagePath`) and then the project copy. Absent = only the files the batch carries.
    */
   readPackageBytes?(path: string): Promise<Uint8Array | null>;
+  /** Reads the `svg` and `file` inputs of the icon pack operations (the roots and scratch folders). Absent = they fail. */
+  readonly iconPacks?: IconPackInput;
   /** Files that already exist in `images/` on disk (`images/…`), so they are not overwritten. */
   readonly takenImageFiles: ReadonlySet<string>;
   /**
@@ -266,10 +275,13 @@ export interface BatchIo {
 }
 
 type AliasTarget =
-  | { readonly kind: 'layer' | 'page' | 'perspective' | ItemKind; readonly id: string }
+  | {
+      readonly kind: 'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | ItemKind;
+      readonly id: string;
+    }
   | RowAliasTarget;
 
-type CreatedKind = 'layer' | 'page' | 'perspective' | ItemKind;
+type CreatedKind = 'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | ItemKind;
 
 export interface CreatedItem {
   readonly index: number;
@@ -419,6 +431,8 @@ const KIND_LABEL: Record<CreatedKind, string> = {
   layer: 'a layer',
   page: 'a page',
   perspective: 'a perspective',
+  style: 'a style',
+  iconPack: 'an icon pack',
   ...KIND_WITH_ARTICLE,
 };
 
@@ -1139,6 +1153,18 @@ class Batch {
     return this.rules(() => resolvePage(this.refContext(), p, text));
   }
 
+  /** What the style operations resolve: a type like an annotation's `type`, a style by id or by the alias of a `create_style`. */
+  private styleContext(p: Project): StyleContext {
+    return {
+      type: (text) => this.type(text, p),
+      style: (text) =>
+        resolveStyle(p, text, (name) => {
+          const target = this.alias(name, 'style');
+          return 'id' in target ? target.id : '';
+        }),
+    };
+  }
+
   /** What the perspective operations resolve: a perspective by id, name or alias, a root by reference, id or alias. */
   private perspectiveContext(p: Project): PerspectiveContext {
     return {
@@ -1481,6 +1507,14 @@ class Batch {
       case 'remove_from_perspective':
       case 'move_in_perspective':
         return applyPerspectiveOp(op, p, this.perspectiveContext(p));
+      case 'create_icon_pack':
+      case 'update_icon_pack':
+      case 'delete_icon_pack':
+        return applyIconPackOp(op, p, this.io.iconPacks);
+      case 'create_style':
+      case 'update_style':
+      case 'delete_style':
+        return applyStyleOp(op, p, this.styleContext(p));
       case 'apply_specialization': {
         const loaded = await this.loadSpec({ file: op.file }, 'apply', p);
         const { spec } = loaded;
@@ -2711,11 +2745,13 @@ class Batch {
     const made = this.rules(() =>
       createBatchMarking(this.markingContext(rowAliases), p, op),
     );
-    const { project, marking: created, typeRef, notes } = made;
+    const { marking: created, typeRef, notes } = made;
+    const styled = this.withStyle(made.project, made.annotationId, op.annotation?.style);
+    const { project } = styled;
     const label = this.createdMarkingLabel(p, project, created, made.componentName);
     const tail = `${op.rect === undefined ? ', initial size of the component' : ''}${
       op.source ? `, ${sourceLabel(toSource(op.source))}` : ''
-    })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}`;
+    })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.change ? ` and ${styled.change}` : ''}`;
     // A child of a slot cites only its size, read once the batch is laid out (stage #3596, decision 2): its position
     // depends on the siblings the layout has not placed yet, and reading it here would lay out the target's whole tree.
     const slotLine = (size: Size) =>
@@ -2804,13 +2840,27 @@ class Batch {
     }
   }
 
+  /** The `style` argument of an annotation operation, applied once the annotation has its values (`mcp/styleOps.ts`). */
+  private withStyle(
+    p: Project,
+    annotationId: string | null | undefined,
+    style: string | null | undefined,
+  ): { project: Project; change: string } {
+    if (!annotationId) {
+      return { project: p, change: '' };
+    }
+    return withAnnotationStyle(p, annotationId, style, this.styleContext(p));
+  }
+
   private createAnnotation(op: Extract<Operation, { op: 'create_annotation' }>): Step {
     const {
-      project,
+      project: built,
       annotationId: id,
       ownerId,
       rowAliases,
     } = this.rules(() => createBatchAnnotation(this.annotationRefs(), this.p, op));
+    const styled = this.withStyle(built, id, op.style);
+    const { project } = styled;
     const ownerAnnotation = ownerId
       ? projectIndex(project).annotations.get(ownerId)
       : undefined;
@@ -2824,7 +2874,7 @@ class Batch {
     )!.name;
     return {
       project,
-      description: `Create the annotation ${this.annotationLabel(project, id)} in the layer "${layerName}"${owner}`,
+      description: `Create the annotation ${this.annotationLabel(project, id)} in the layer "${layerName}"${owner}${styled.change ? `, ${styled.change}` : ''}`,
       created: [{ kind: 'a', id }],
       rowAliases,
     };
@@ -2832,9 +2882,12 @@ class Batch {
 
   private updateAnnotation(op: Extract<Operation, { op: 'update_annotation' }>): Step {
     const label = this.annotationLabel(this.p, this.item(op.annotation, 'a'));
-    const { project, changes, rowAliases, roleCleared } = this.rules(() =>
-      updateBatchAnnotation(this.annotationRefs(), this.p, op),
-    );
+    const made = this.rules(() => updateBatchAnnotation(this.annotationRefs(), this.p, op));
+    const { changes, rowAliases, roleCleared } = made;
+    // The values of the step are in the project already: the style applies after them (see `style` in update_annotation).
+    const styled = this.withStyle(made.project, made.annotationId, op.style);
+    const { project } = styled;
+    if (styled.change) changes.push(styled.change);
     return {
       project,
       description: `Change the annotation ${label}: ${changes.join(', ') || 'nothing'}`,
@@ -2932,6 +2985,7 @@ export function changeCounts(before: Project, after: Project): Record<string, un
     platformRepos: count(repos(before), repos(after)),
     docRepos: count(docRepos(before), docRepos(after)),
     perspectives: perspectiveCounts(before, after),
+    iconPacks: count(before.iconPacks ?? [], after.iconPacks ?? []),
   };
 }
 

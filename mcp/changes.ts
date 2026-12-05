@@ -38,6 +38,7 @@ import {
   type ReservedCreation,
 } from './proposalStore';
 import { MAX_WRITE_TREE_NODES, treeHint } from './treeOps';
+import { convertSvgInput } from './iconImport';
 import { readSpecInput } from './library';
 import {
   loadProject,
@@ -135,6 +136,8 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
     a: index.annotations,
     page: new Map(refs.project.pages.map((g) => [g.id, g])),
     perspective: new Map(refs.project.perspectives.map((x) => [x.id, x])),
+    style: new Map((refs.project.styles ?? []).map((x) => [x.id, x])),
+    iconPack: new Map((refs.project.iconPacks ?? []).map((x) => [x.id, x])),
   };
   return result.created
     .filter(
@@ -156,6 +159,10 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
         const page = refs.project.pages.find((g) => g.id === item.id)!;
         return { ...base, kind: 'page', id: page.id, name: page.name };
       }
+      if (item.kind === 'style') {
+        const made = index.styles.get(item.id)!;
+        return { ...base, kind: 'style', id: made.id, name: made.name };
+      }
       if (item.kind === 'perspective') {
         const perspective = refs.project.perspectives.find((x) => x.id === item.id)!;
         return {
@@ -164,6 +171,10 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
           id: perspective.id,
           name: perspective.name,
         };
+      }
+      if (item.kind === 'iconPack') {
+        const pack = (refs.project.iconPacks ?? []).find((x) => x.id === item.id)!;
+        return { ...base, kind: 'iconPack', id: pack.id, name: pack.name };
       }
       const kind = item.kind;
       const isArrow = index.arrows.has(item.id);
@@ -275,6 +286,11 @@ export async function prepareBatch(
     readSource: (path) => readSource(roots, location.dir, path),
     readSpecInput: (path) => readSpec(roots, location.dir, path),
     readProjectText: (path) => readText(roots, location.dir, path),
+    iconPacks: {
+      convertSvg: (args) => convertSvgInput(roots, args),
+      readText: async (path) =>
+        new TextDecoder().decode((await readSource(roots, location.dir, path)).bytes),
+    },
     readPackageBytes: packageBytesReader(roots, location.dir, options.packagePath),
     takenImageFiles: taken,
     diskProject: loaded.project,
