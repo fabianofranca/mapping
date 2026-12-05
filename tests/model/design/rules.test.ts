@@ -135,8 +135,9 @@ describe('DESIGN_RULES', () => {
     const withParams = DESIGN_RULES.filter((r) => Object.keys(r.params).length > 0);
     expect(Object.fromEntries(withParams.map((r) => [r.id, r.params]))).toEqual({
       'spacing.proximity': { minRatio: 1.5 },
+      'spacing.consistent': { maxDifference: 4 },
       'spacing.vertical-rhythm': { maxGaps: 3 },
-      'alignment.near-miss': { maxOffset: 3 },
+      'alignment.near-miss': { maxOffset: 3, minOffset: 1 },
       'alignment.center-short-only': { maxLines: 2 },
       'hierarchy.one-primary-action': { max: 1 },
       'hierarchy.text-levels': { max: 3 },
