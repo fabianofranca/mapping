@@ -7,7 +7,7 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose 32 KiB over that of `main`, from 3260416 to 3293184, by the budget rule; above the limits, `bug` #4223 and #4294 for the owner to review.
+- The `dist/index.html` ceiling rose 16 KiB over that of `main`, from 3276800 to 3293184, by the budget rule; above the limits, `bug` #4223 and #4294 for the owner to review.
 - The grids of `table` fields have resizable columns that start from their content (drag the header border, double-click to fit, left and right arrows with focus), and an `enum` cell is a select (#4118).
 - The Details show a `table` field as a summary (the row count, up to 8 row names and **Edit table**) and no longer edit its cells: a row name, a pending-item link on a cell, a citation of a row and a conversation anchored at a row open the Table window at that row (#4118).
 
