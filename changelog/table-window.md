@@ -13,4 +13,5 @@
 
 ## Corrigido
 
+- In the Table window, the column header of a table stays in view while its pane scrolls down (the grid is no longer its own scroll container), and keeps scrolling sideways with the columns (#4118).
 - A `table` field hidden by a condition stays visible while one of its rows has a pending item, and an extension that answers an empty text or list no longer keeps a hidden field (#3086).

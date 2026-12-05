@@ -101,6 +101,15 @@
   overflow: auto;
 }
 
+/*
+ * The pane body scrolls both axes, so the grid does not: with its own `overflow-x`, the grid would
+ * be the sticky header's scroll container and the header would leave the view when the pane
+ * scrolls down. The header and the rows span the explicit tracks and scroll sideways with them.
+ */
+.table-pane-body .data-grid {
+  overflow: visible;
+}
+
 .table-pane .is-current-row {
   background: var(--color-selection);
 }
