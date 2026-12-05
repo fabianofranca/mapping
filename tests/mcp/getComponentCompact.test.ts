@@ -34,7 +34,9 @@ const get = (type: string, include?: string[]): Promise<Json> =>
     type,
     ...(include === undefined ? {} : { include }),
   });
-const size = (value: unknown): number => JSON.stringify(value).length;
+const size = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
+/** UTF-16 units: how the sizes of "What was measured" of #4074 were counted. */
+const chars = (value: unknown): number => JSON.stringify(value).length;
 
 // Sizes of the reference library's responses on `main` (the numbers of "What was measured" of #4074).
 const MAIN_SIZE: Record<string, number> = {
@@ -61,7 +63,7 @@ describe('get_component compact by default (the reference material3-compose)', (
     '%s: at most half of its size on main',
     async (type) => {
       const answer = await get(type);
-      expect(size(answer)).toBeLessThanOrEqual(MAIN_SIZE[type]! / 2);
+      expect(chars(answer)).toBeLessThanOrEqual(MAIN_SIZE[type]! / 2);
     },
   );
 
@@ -127,7 +129,7 @@ describe('get_component compact by default (the reference material3-compose)', (
         ),
       );
       // The size on main is the compact answer, plus the parts, with every list expanded.
-      const expanded = {
+      const expanded: Json & { fields: FieldView[] } = {
         ...full,
         fields: expand(
           full.fields as FieldView[],
@@ -136,7 +138,7 @@ describe('get_component compact by default (the reference material3-compose)', (
       };
       delete expanded.optionSets;
       delete expanded.omitted;
-      expect(size(expanded)).toBe(MAIN_SIZE[type]);
+      expect(chars(expanded)).toBe(MAIN_SIZE[type]);
       expect(rebuilt.fields).toEqual(expanded.fields);
       expect(full.omitted).toBeUndefined();
     },
@@ -175,7 +177,12 @@ describe('get_component through the tool, with a library on disk', () => {
     button.examples = [
       ...(button.examples ?? []),
       { name: 'External', system: 'sdui', file: 'examples/settings.sdui.json' },
+      { name: 'Accents', system: 'sdui', file: 'examples/accents.json' },
     ];
+    writeFileSync(
+      join(lib, 'examples/accents.json'),
+      JSON.stringify({ text: 'ação é útil' }),
+    );
     // A type with no component, with a 20-option list shared by a field and a table column.
     const options = Array.from({ length: 20 }, (_, i) => `option-${i}`);
     const plain = types.find((t) => t.id === 'm3-card')!;
@@ -241,8 +248,8 @@ describe('get_component through the tool, with a library on disk', () => {
       JSON.parse(readFileSync(join(base, 'lib/examples/settings.sdui.json'), 'utf8')),
     );
     const part = compact.omitted!.find((o) => o.part === 'examples')!;
-    const without = withExamples.examples.map((e) => ({ ...e }));
-    expect(part.bytes).toBe(size(without) - size(compact.examples));
+    // Bytes, not UTF-16 units: the `accents.json` example has non-ASCII text.
+    expect(part.bytes).toBe(size(withExamples.examples) - size(compact.examples));
     expect(compact.omitted!.map((o) => o.part)).toEqual(['component', 'examples']);
   });
 

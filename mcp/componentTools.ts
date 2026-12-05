@@ -470,6 +470,11 @@ function includedParts(
         { include, allowed: [...COMPONENT_PARTS] },
       );
     }
+    if (parts.has(part as ComponentPart)) {
+      throw new ToolError('invalid-arguments', `include: "${part}" is repeated`, {
+        include,
+      });
+    }
     parts.add(part as ComponentPart);
   }
   return parts;
@@ -500,7 +505,8 @@ async function examplesView(
   return examples;
 }
 
-const jsonBytes = (value: unknown): number => JSON.stringify(value).length;
+const jsonBytes = (value: unknown): number =>
+  Buffer.byteLength(JSON.stringify(value), 'utf8');
 
 /**
  * `get_component`: everything about a library type. It is compact by default: the component JSON,
