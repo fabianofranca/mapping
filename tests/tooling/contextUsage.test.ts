@@ -677,8 +677,8 @@ describe('CM1 — flow texts that use the measure (decisions 5 to 10)', () => {
       '`pkill -f chrome` (it kills the shell itself and makes Chrome restore tabs)',
     );
     expect(cloud).toContain('(for example, the 25,000 cut or a missing excerpt)');
-    // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice) and to 34,000 in AF7 of #2035 (script R44 in the block table widened its column) and to 34,300 in CX3 of #2783 (the tester gate of "How to act").
-    expect(cloud.length).toBeLessThanOrEqual(35_400);
+    // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice) and to 34,000 in AF7 of #2035 (script R44 in the block table widened its column) and to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 35,550 in CL1 of #3995 (the "Never" bullet on deleting projects also covers a copy the round created) and to 35,600 in the SM1 sync of git-restore (R87 in block 1 widens the blocks table).
+    expect(cloud.length).toBeLessThanOrEqual(35_600);
   });
 
   it('CL1.5: the hardened measure catches the text that goes back to the old measure (mutation)', () => {

@@ -7,6 +7,8 @@ import {
   type DrawingModeMap,
   type Project,
 } from '../src/model';
+import { tokenAxes, type TokenSelection } from '../src/model/components/tokens';
+import type { Spec } from '../src/model';
 import { ToolError } from './errors';
 
 // The drawing mode as the MCP takes it (stage #1900, NV3, decisions 16 and 17): a map axis -> entry, the
@@ -85,4 +87,33 @@ export function effectiveModeMap(
       return entry === undefined ? [] : [[axis, entry]];
     }),
   );
+}
+
+/**
+ * The selection a `drawingMode` draws a library in (`render_catalog`, decision 19 of stage #3588), checked against the
+ * token axes of that library alone, not the project's: a string is that entry on every axis that has it, a map must
+ * list axes and entries the library declares. Anything else is `invalid-arguments` with the library's axes in
+ * `drawingAxes` (empty for a library with no tokens). Absent = the default entry of each axis.
+ */
+export function libraryDrawingMode(
+  spec: Spec,
+  input: DrawingModeInput | undefined,
+): TokenSelection | undefined {
+  if (input === undefined) return undefined;
+  const axes = tokenAxes(spec.tokens);
+  const undeclared = (what: string): ToolError =>
+    new ToolError(
+      'invalid-arguments',
+      `drawing mode not declared by the library ${spec.id}: ${what}`,
+      { drawingMode: input, drawingAxes: axesJson(axes) },
+    );
+  if (typeof input === 'string') {
+    const selection = selectionFromString(axes, input);
+    if (selection === null) throw undeclared(input);
+    return selection;
+  }
+  for (const [axis, entry] of Object.entries(input)) {
+    if (axes.get(axis)?.includes(entry) !== true) throw undeclared(`${axis}: ${entry}`);
+  }
+  return input;
 }

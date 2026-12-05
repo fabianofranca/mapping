@@ -155,3 +155,40 @@ describe('Catalog: the drawing mode', () => {
     expect(draw('dark')).toBe(draw());
   });
 });
+
+// FC4 (#3588, decision 19): the drawing takes a selection of token axes, not only the `mode` axis.
+describe('Catalog: the drawing in a selection of axes', () => {
+  const ui = folderCatalog('tests/fixtures/screen-libraries/ui');
+  const text = findEntry(ui, 'text');
+
+  it('gives the surface of an entry of an axis that is not `mode`', () => {
+    expect(catalogSurface(ui, { theme: 'dark' })?.toUpperCase()).toBe('#121212');
+    expect(catalogSurface(ui, { theme: 'light' })?.toUpperCase()).toBe('#FFFFFF');
+    expect(catalogSurface(ui, undefined)?.toUpperCase()).toBe('#FFFFFF');
+  });
+
+  it('draws the entry of the axis the selection names', () => {
+    expect(text).toBeDefined();
+    const fill = (mode?: string | Record<string, string>): string => {
+      const drawing = exampleDrawing(
+        ui,
+        text!,
+        undefined,
+        approximateMeasurer,
+        undefined,
+        mode,
+      )!;
+      return JSON.stringify(drawing.root);
+    };
+    expect(fill({ theme: 'dark' })).not.toBe(fill({ theme: 'light' }));
+    expect(fill({ theme: 'light' })).toBe(fill());
+    // A string is still the entry of the `mode` axis: this library has none, so it draws the default.
+    expect(fill('dark')).toBe(fill());
+  });
+
+  it('keeps one themed component per selection, whatever the order of its keys', () => {
+    const a = drawEntry(text!, {}, approximateMeasurer, undefined, { theme: 'dark' })!;
+    const b = drawEntry(text!, {}, approximateMeasurer, undefined, { theme: 'dark' })!;
+    expect(JSON.stringify(a.root)).toBe(JSON.stringify(b.root));
+  });
+});
