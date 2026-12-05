@@ -1,0 +1,126 @@
+import { signal } from '@preact/signals';
+import {
+  annotationsOf,
+  fieldOf,
+  tableRows,
+  typeOfAnnotation,
+  type Annotation,
+  type Project,
+} from '../model';
+import { readSetting, writeSetting } from '../utils/safeStorage';
+import {
+  clampLocation,
+  schemaOfField,
+  type TableLocation,
+  type TableView,
+} from './tableNavigation';
+import type { Selection } from './ui';
+
+// UI state of the Table window (decisions 9 and 10 of #4118): where it is, whether it follows the
+// selection and the view. The location is never in `mapping.json` nor in the undo history and is
+// not persisted; the view is stored in `mapping.tableWindow`.
+
+const VIEW_KEY = 'mapping.tableWindow';
+
+function readView(): TableView {
+  const text = readSetting(VIEW_KEY);
+  if (text === null) return 'two';
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const view =
+      parsed !== null && typeof parsed === 'object'
+        ? (parsed as { view?: unknown }).view
+        : null;
+    return view === 'columns' ? 'columns' : 'two';
+  } catch {
+    // Corrupted value: the default applies.
+    return 'two';
+  }
+}
+
+export const tableLocation = signal<TableLocation | null>(null);
+
+/** On at every load: it is not stored. */
+export const follow = signal(true);
+
+export const tableView = signal<TableView>(readView());
+
+export function setTableLocation(location: TableLocation | null): void {
+  tableLocation.value = location;
+}
+
+export function setFollow(on: boolean): void {
+  follow.value = on;
+}
+
+export function setTableView(view: TableView): void {
+  tableView.value = view;
+  writeSetting(VIEW_KEY, JSON.stringify({ view }));
+}
+
+function firstTableField(project: Project, annotation: Annotation): string | null {
+  const type = typeOfAnnotation(project, annotation)?.type;
+  return type?.fields.find((f) => f.type === 'table')?.key ?? null;
+}
+
+/**
+ * The first table of an item: the first typed annotation with a `table` field, in the Details
+ * card order (the project's layers, then `annotationsOf`), at its first `table` field (the type's
+ * field order), level 1 with no row. `null` when there is none.
+ */
+export function firstTableLocation(
+  project: Project,
+  itemId: string,
+): TableLocation | null {
+  for (const layer of project.layers) {
+    for (const annotation of annotationsOf(project, itemId, layer.id)) {
+      const fieldKey = firstTableField(project, annotation);
+      if (fieldKey !== null)
+        return { annotationId: annotation.id, fieldKey, steps: [], rowId: null };
+    }
+  }
+  return null;
+}
+
+/**
+ * The location after the primary selection changes: the shown annotation stays when it belongs
+ * to the new item, else the item's first table; `null` for a container, nothing selected or an
+ * item with no `table` field.
+ */
+export function locationForSelection(
+  project: Project,
+  selection: Selection,
+  current: TableLocation | null,
+): TableLocation | null {
+  if (!selection || selection.kind === 'image') return null;
+  const shown = current
+    ? project.annotations.find((a) => a.id === current.annotationId)
+    : undefined;
+  if (current && shown?.markingId === selection.id) return current;
+  return firstTableLocation(project, selection.id);
+}
+
+/** Applies `locationForSelection` while the window follows the selection. */
+export function followSelection(project: Project, selection: Selection): void {
+  if (!follow.value) return;
+  tableLocation.value = locationForSelection(project, selection, tableLocation.value);
+}
+
+/**
+ * After a project change (undo, external reload): the steps and the row that left are cut. A
+ * location whose annotation or field is gone becomes `null` (the window then says so).
+ */
+export function clampTableLocation(project: Project): void {
+  const location = tableLocation.value;
+  if (!location) return;
+  const annotation = project.annotations.find((a) => a.id === location.annotationId);
+  const type = annotation ? typeOfAnnotation(project, annotation)?.type : undefined;
+  const field = type ? fieldOf(type, location.fieldKey) : null;
+  if (!annotation || field?.type !== 'table') {
+    tableLocation.value = null;
+    return;
+  }
+  const rows = tableRows(annotation.values?.[location.fieldKey]);
+  const next = clampLocation(location, schemaOfField(field), rows);
+  if (next !== location) tableLocation.value = next;
+}
