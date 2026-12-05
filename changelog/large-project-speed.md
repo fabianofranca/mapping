@@ -14,3 +14,4 @@ Stage #4083.
 - **Canvas bar's panel:** the filter popover no longer reads computed styles while it is closed, so each render of the bar stops forcing a layout.
 - The `dist/index.html` ceiling went up 16 KiB, from 3,211,264 to 3,227,648 bytes, by the budget rule; above the limits, `bug` #4154 for the owner to review
 - MCP 0.101.3 (patch): `src/model/serialization.ts` enters the bundle, with no change in behavior.
+- Test script text fixes from the round (docs only): R85.3 expects the accepted count to rise by the row plus its dependencies; R92.10's second `jq` tolerates a marking without a name; R30.13 expects `schemaVersion` 29; R30.12 falls back to empty canvas above the box; R92.9 reads the 2,880 rows on a page not collapsed in R92.6; R0.4b says to choose **Edit** before the Delete.
