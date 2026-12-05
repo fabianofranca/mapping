@@ -63,6 +63,24 @@ export const historyEnUS = {
   'history.restore.descriptionNoAuthor': 'Restored from commit {hash} ({date}).',
   'history.restore.descriptionUnreadable':
     'The image {file} could not be read at that commit, so it was not restored.',
+  // Restoring a version from the History view (stage #3229, GR3)
+  'history.restore.action': 'Restore this version',
+  'history.restore.actionHash': 'Restore {hash}',
+  'history.restore.tip.running': 'A restore is already running.',
+  'history.restore.tip.readOnly':
+    'This project is read-only, so a version cannot be restored.',
+  'history.restore.status.running': 'Restoring…',
+  'history.restore.status.same': 'This version is the same as the project.',
+  'history.restore.error.read-only': 'This project is read-only. Nothing was restored.',
+  'history.restore.error.save-failed':
+    "Couldn't save the project first. Nothing was restored.",
+  'history.restore.error.write-failed':
+    "Couldn't write the restore proposal. Nothing was changed.",
+  'history.restore.error.exists':
+    'Another proposal took the name of this restore. Try again.',
+  'history.restore.error.not-found': "Couldn't find this commit in the repository.",
+  'history.restore.error.unexpected':
+    "Couldn't restore this version. Nothing was changed.",
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -122,5 +140,23 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.restore.descriptionNoAuthor': 'Restaurado do commit {hash} ({date}).',
   'history.restore.descriptionUnreadable':
     'A imagem {file} não pôde ser lida nesse commit e não foi restaurada.',
+  'history.restore.action': 'Restaurar esta versão',
+  'history.restore.actionHash': 'Restaurar {hash}',
+  'history.restore.tip.running': 'Já há uma restauração em andamento.',
+  'history.restore.tip.readOnly':
+    'Este projeto é somente leitura, então não dá para restaurar uma versão.',
+  'history.restore.status.running': 'Restaurando…',
+  'history.restore.status.same': 'Esta versão é igual ao projeto.',
+  'history.restore.error.read-only':
+    'Este projeto é somente leitura. Nada foi restaurado.',
+  'history.restore.error.save-failed':
+    'Não foi possível salvar o projeto antes. Nada foi restaurado.',
+  'history.restore.error.write-failed':
+    'Não foi possível gravar a proposta de restauração. Nada foi alterado.',
+  'history.restore.error.exists':
+    'Outra proposta tomou o nome desta restauração. Tente de novo.',
+  'history.restore.error.not-found': 'Não foi possível achar este commit no repositório.',
+  'history.restore.error.unexpected':
+    'Não foi possível restaurar esta versão. Nada foi alterado.',
 };
 // portuguese-guard:end
