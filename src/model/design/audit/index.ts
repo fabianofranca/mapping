@@ -7,6 +7,7 @@ import {
   INPUT_SKIPS,
   runnerOf,
   orderFindings,
+  runOf,
   type CheckInput,
   type DesignCheck,
 } from './checks';
@@ -105,20 +106,25 @@ function planOf(check: DesignCheck, library: DesignLibrary | null): Plan {
     : { rules: active };
 }
 
-/** The findings of the runners of the checks that run, in the order of the checks. */
+/** The findings of the runners of the checks that run, in the order of the checks, and the skips they found. */
 function runChecks(
   base: Omit<CheckInput, 'rules'>,
   plans: readonly {
     readonly check: DesignCheck;
     readonly rules: Readonly<Record<string, ActiveRule>>;
   }[],
-): DesignFinding[] {
-  const out: DesignFinding[] = [];
+): { findings: DesignFinding[]; skipped: DesignSkip[] } {
+  const findings: DesignFinding[] = [];
+  const skipped: DesignSkip[] = [];
   for (const { check, rules } of plans) {
     if (ACCESSIBILITY_CHECKS.has(check.code)) continue;
-    out.push(...(runnerOf(check.code)?.({ ...base, rules }) ?? []));
+    const run = runnerOf(check.code)?.({ ...base, rules });
+    if (run === undefined) continue;
+    const result = runOf(run);
+    findings.push(...result.findings);
+    skipped.push(...result.skipped);
   }
-  return out;
+  return { findings, skipped };
 }
 
 /** The accessibility findings of the checks that run (decision 17). */
@@ -141,6 +147,13 @@ function accessibilityOf(
   return accessibilityFindings(project, containerId, drawings, rules).filter((f) =>
     codes.has(f.check),
   );
+}
+
+/** The skips in the order of `DESIGN_CHECKS` (stable inside a check). */
+function inCheckOrder(skipped: readonly DesignSkip[]): DesignSkip[] {
+  const rank = (s: DesignSkip): number =>
+    DESIGN_CHECKS.findIndex((c) => c.code === s.check);
+  return [...skipped].sort((a, b) => rank(a) - rank(b));
 }
 
 /** Two findings with the same key are one: the first stays (decision 6). */
@@ -184,12 +197,17 @@ export function auditContainer(
     if (skip !== undefined) skipped.push(skip);
     else if ('rules' in plan) plans.push({ check, rules: plan.rules });
   }
+  const ran = runChecks(base, plans);
   const found = [
-    ...runChecks(base, plans),
+    ...ran.findings,
     ...accessibilityOf(project, containerId, context.drawings, plans),
   ];
   const findings = withoutRepeats(orderFindings(found, context.drawings));
-  return { findings, skipped, library: audit };
+  return {
+    findings,
+    skipped: inCheckOrder([...skipped, ...ran.skipped]),
+    library: audit,
+  };
 }
 
 export * from './siblings';

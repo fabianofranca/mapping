@@ -118,9 +118,9 @@ the library's folder in the workspace (`tests/mcp/screenLibraries.test.ts` shows
 | `screens/ui-team.operations.json`              | The screen **Team** (a title bar, a search field, three members, one main action) and its three states, below. |
 | `screens/ui-team-overflow.operations.json`     | Team with one value changed, so that `plan_changes` gives exactly one `component-overflow`.                    |
 | `screens/ui-team-finding.operations.json`      | The known finding: two `link`s in a `column` with `gap` `none`.                                                |
-| `screens/ui-team-design.operations.json`       | The design batch: one finding of each of the six geometry checks of the design audit (below).                  |
+| `screens/ui-team-design.operations.json`       | The design batch: one finding of each of the six geometry checks and one contrast finding (below).             |
 | `screens/blocks-team.operations.json`          | The same Team screen in the `blocks` vocabulary, and its three states.                                         |
-| `screens/blocks-team-design.operations.json`   | The design batch of `blocks`, the same six findings with the values of its own scale, margin and actions.      |
+| `screens/blocks-team-design.operations.json`   | The design batch of `blocks`: the same six findings with its own values, a contrast and a text-size finding.   |
 | `screens/blocks-team-overflow.operations.json` | `blocks` Team with one value changed, so that `plan_changes` gives exactly one `component-overflow`.           |
 
 **Team and its states.** The main container has the alias `$team` (`Team`, 360 × 800, background token
@@ -174,14 +174,39 @@ Two details to keep when editing them. A gap above the largest step of the scale
 (8 in `blocks`, 32 in `ui`), so the off-scale gap of `blocks` is 4, not 10. And a `column` with the default `gap`
 has 8 inside, so the `ui` group sets `gap` `medium` to leave the ratio below 1.5.
 
-**Team and the geometry checks.** The clean Team of `ui` gives no finding of the six checks, in the `light` and
-the `dark` drawing mode (the checks read geometry, which the mode does not change); its one main action is the only
-primary action of the screen. The Team of `blocks` gives no `alignment-near-miss` and no `primary-action-count`. The Team of `blocks` is
+**The text checks in the design batch (stage #3587, DA4).** Each batch gains containers of its own for the text
+checks, so a text finding never lands on the spacing frames. Neither library allows all three checks to fire, and the
+batches do not force them:
+
+| Container (`Team — …`) | Check            | `ui`                                                                        | `blocks`                                                                |
+| ---------------------- | ---------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `text`                 | `contrast-low`   | a `text` whose color (`on-surface`) is the container's background (ratio 1) | a `copy` in `#20242B` on a `#20242B` background (ratio 1)               |
+| `size`                 | `text-too-small` | none: the smallest role (`caption`) is 12 units, the minimum                | a `copy` with `scale` `small` (10 units) on `#FFFFFF`                   |
+| (none)                 | `type-scale`     | none: the five sizes are the five roles, and the library allows five        | none: it draws four sizes (10, 12, 15 and 16), and the rule allows four |
+
+So `ui` gives one finding of the three (the contrast one) and `blocks` two. The `type-scale` count and the size of a
+text outside the roles are pinned in `tests/model/design/audit/typography.test.ts`, where the texts are built by
+hand. The `blocks` spacing frames sit on `#FFFFFF` (the Team screen keeps `#F2F3F5`): the library's literal blue
+(`#2D6CDF`) on that gray is 4.38:1, so the outlined actions of the six frames would each give a contrast finding. The
+fixture screen was the wrong party there: the check is right and the white background removes a finding the batch
+does not want to pin.
+
+**Team and the nine checks.** The clean Team of `ui` gives no finding of the nine checks, in the `light` and
+the `dark` drawing mode (geometry and text sizes do not change with the mode; the contrast is read in both drawings in
+one audit, as `audit_container` reads it); its one main action is the only primary action of the screen. The Team of `blocks` gives no `alignment-near-miss` and no `primary-action-count`. The Team of `blocks` is
 pinned as it comes out and each finding was read and found right: its components carry a literal 8-unit padding
 inside a 1280-unit pane, where the default screen margin is 24, so every part that spans the pane is
 `edge-crowded` on both sides (the `action`, which hugs its caption, on the left only), and the `stack` of entries
 has 6 inside and 8 outside (1.33, below 1.5), so `spacing-proximity` holds once on the main screen. Neither is a
 defect of the check or of the fixture: they are what `blocks`, a library that declares nothing, deserves.
+
+The text checks give it findings too, each one read and judged right. Its secondary text (the `input` caption, the
+`entry` detail and the `tag`) is drawn at 10 units in a literal gray (`#6b7280`): below the 12 units of the guide
+(`text-too-small`) and at 4.35:1 on the screen's `#f2f3f5`, below 4.5 (`contrast-low`). That is four texts on the main
+screen (the search caption and the three details) and the search caption on the loading state. The outlined `action`
+of the error state, "Try again", is the literal blue `#2d6cdf` on the same gray, 4.38:1 (`contrast-low`). The empty
+state has none. The sizes it draws are four, so `type-scale` counts nothing and its role part is skipped with
+`unknown-input`, because the library declares no type roles.
 
 ## The helper
 

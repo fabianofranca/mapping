@@ -5,7 +5,7 @@
     "name": "Team \u2014 spacing",
     "width": 1280,
     "height": 800,
-    "background": "#F2F3F5"
+    "background": "#FFFFFF"
   },
   {
     "op": "create_marking",
@@ -325,6 +325,58 @@
       "y": 592,
       "width": 8,
       "height": 8
+    }
+  },
+  {
+    "op": "add_container",
+    "as": "$text",
+    "name": "Team \u2014 text",
+    "width": 1280,
+    "height": 200,
+    "background": "#20242B"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_contrast",
+    "container": "$text",
+    "annotation": {
+      "type": "blocks/copy",
+      "values": {
+        "words": "Same as the background",
+        "scale": "normal"
+      }
+    },
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 400,
+      "height": 16
+    }
+  },
+  {
+    "op": "add_container",
+    "as": "$size",
+    "name": "Team \u2014 size",
+    "width": 1280,
+    "height": 200,
+    "background": "#FFFFFF"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_small",
+    "container": "$size",
+    "annotation": {
+      "type": "blocks/copy",
+      "values": {
+        "words": "Fine print",
+        "scale": "small"
+      }
+    },
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 400,
+      "height": 14
     }
   }
 ]

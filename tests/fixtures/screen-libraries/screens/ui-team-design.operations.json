@@ -331,5 +331,33 @@
       "width": 8,
       "height": 8
     }
+  },
+  {
+    "op": "add_container",
+    "as": "$text",
+    "name": "Team \u2014 text",
+    "width": 360,
+    "height": 200,
+    "background": {
+      "$token": "on-surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_contrast",
+    "container": "$text",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Same as the background",
+        "role": "body"
+      }
+    },
+    "rect": {
+      "x": 16,
+      "y": 72,
+      "width": 328,
+      "height": 24
+    }
   }
 ]

@@ -20,6 +20,8 @@ export interface DrawnRun {
   readonly size: number;
   readonly weight: number;
   readonly color: string;
+  /** The inline box behind the run (a highlight), when the run has one. */
+  readonly background?: string;
 }
 
 /** A visible text of a drawing. */
@@ -48,7 +50,7 @@ export interface DrawnText {
 }
 
 /** What the walk carries down: the node's origin in container units. */
-interface Origin {
+export interface Origin {
   readonly x: number;
   readonly y: number;
 }
@@ -88,6 +90,7 @@ function drawnRun(run: SceneTextRun): DrawnRun {
     size: run.fontSize,
     weight: run.fontWeight,
     color: run.color,
+    ...(run.background === undefined ? {} : { background: run.background }),
   };
 }
 
@@ -126,7 +129,7 @@ function drawnText(node: TextNode, at: Origin): DrawnText | null {
 }
 
 /** The node's origin in container units: the parent's plus the node's own translation. */
-function originOf(node: SceneNode, parent: Origin): Origin {
+export function originOf(node: SceneNode, parent: Origin): Origin {
   return { x: parent.x + node.transform[4], y: parent.y + node.transform[5] };
 }
 
@@ -146,7 +149,7 @@ function collect(node: SceneNode, at: Origin, out: DrawnText[]): void {
  * the translation divided by the scale is where the marking sits in units; a root with no scale (density 1) is
  * already in units.
  */
-function rootOrigin(drawing: ComponentDrawing): Origin {
+export function rootOrigin(drawing: ComponentDrawing): Origin {
   const [scale, , , , e, f] = drawing.root.transform;
   const density = scale > 0 ? scale : 1;
   return { x: e / density, y: f / density };

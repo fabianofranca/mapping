@@ -65,13 +65,16 @@ async function emptyProjectIn(base: string, roots: Roots): Promise<LoadedProject
 /**
  * Runs the fixture batch `file` of the library on an empty project and audits every container it created.
  * `checks` narrows the run like `DesignAuditContext.checks`; `mode` is the project's drawing mode the audit reads
- * (`{ theme: 'dark' }`), applied after the batch. A batch that has an error fails the call.
+ * (`{ theme: 'dark' }`), applied after the batch; `extraModes` are further modes whose drawings the contrast check
+ * reads too (decision 19: the drawings of a second mode, as `audit_container` reads them). A batch that has an error
+ * fails the call.
  */
 export async function runFixture(
   lib: ScreenLibrary,
   file: string,
   checks?: readonly string[],
   mode?: DrawingModeSelection,
+  extraModes: readonly DrawingModeSelection[] = [],
 ): Promise<FixtureRun> {
   const base = mkdtempSync(join(tmpdir(), 'mapping-design-audit-'));
   try {
@@ -95,6 +98,13 @@ export async function runFixture(
       ...(result.fonts === undefined ? {} : { fonts: result.fonts }),
     };
     const drawings = projectDrawings(after);
+    const modes = extraModes.map((extra) => ({
+      mode: extra,
+      drawings: projectDrawings({
+        ...after,
+        project: setProjectDrawingMode(project, extra),
+      }),
+    }));
     const created = result.created.filter((c) => c.kind === 'i');
     const containers = created.map(({ id }) => ({
       containerId: id,
@@ -102,6 +112,7 @@ export async function runFixture(
       audit: auditContainer(project, id, {
         drawings,
         catalog: result.catalog,
+        ...(modes.length === 0 ? {} : { modes }),
         ...(checks === undefined ? {} : { checks }),
       }),
     }));

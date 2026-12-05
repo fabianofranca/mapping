@@ -63,7 +63,15 @@ describe('DESIGN_CHECKS', () => {
     expect(designCheck('nope')).toBeUndefined();
   });
 
-  it('registers the runners of the spacing (DA2), alignment and primary-action (DA3) checks; the other new codes follow in DA4', () => {
+  it('registers a runner for every new code (the accessibility ones run through the adapter)', () => {
+    const accessibility = [
+      'touch-target-small',
+      'touch-target-overlap',
+      'accessible-label-missing',
+    ];
+    expect([...CHECK_RUNNERS.keys()]).toEqual(
+      DESIGN_CHECKS.map((c) => c.code).filter((code) => !accessibility.includes(code)),
+    );
     expect([...CHECK_RUNNERS.keys()]).toEqual([
       'spacing-off-scale',
       'spacing-inconsistent',
@@ -71,6 +79,9 @@ describe('DESIGN_CHECKS', () => {
       'edge-crowded',
       'alignment-near-miss',
       'primary-action-count',
+      'contrast-low',
+      'text-too-small',
+      'type-scale',
     ]);
   });
 });
