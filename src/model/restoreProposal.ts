@@ -226,6 +226,38 @@ function packFileOfChange(change: Proposal['changes'][number]): string | null {
   return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
 }
 
+/** The files one change needs next to the proposal: its image, the files of its package, the file of its icon pack. */
+function copiesOfChange(
+  proposal: Proposal,
+  change: Proposal['changes'][number],
+  cited: ReadonlySet<string>,
+  plan: ImagePlan,
+  specFiles: readonly string[],
+): RestoreCopy[] {
+  const copies: RestoreCopy[] = [];
+  const file = changeImageFile(change);
+  if (file !== null && !cited.has(fileNameKey(file))) {
+    copies.push({
+      from: plan.renamed.get(file) ?? file,
+      to: proposalImagePath(proposal.id, file),
+    });
+  }
+  const pack = packFileOfChange(change);
+  if (pack !== null)
+    copies.push({ from: pack, to: proposalIconPackPath(proposal.id, pack) });
+  const dir = packageDirOfChange(change);
+  if (dir === null) return copies;
+  const prefix = `${dir}/`;
+  for (const path of specFiles) {
+    if (!path.startsWith(prefix)) continue;
+    copies.push({
+      from: path,
+      to: `${proposalPackageDir(proposal.id, dir)}/${path.slice(prefix.length)}`,
+    });
+  }
+  return copies;
+}
+
 /** Step 5: the files the proposal needs next to it. */
 function copiesOf(
   proposal: Proposal,
@@ -236,23 +268,9 @@ function copiesOf(
   const cited = new Set<string>();
   for (const c of current.containers) if (c.file !== null) cited.add(fileNameKey(c.file));
   const copies = new Map<string, RestoreCopy>();
-  const add = (from: string, to: string) => {
-    if (!copies.has(to)) copies.set(to, { from, to });
-  };
   for (const change of proposal.changes) {
-    const file = changeImageFile(change);
-    if (file !== null && !cited.has(fileNameKey(file))) {
-      add(plan.renamed.get(file) ?? file, proposalImagePath(proposal.id, file));
-    }
-    const pack = packFileOfChange(change);
-    if (pack !== null) add(pack, proposalIconPackPath(proposal.id, pack));
-    const dir = packageDirOfChange(change);
-    if (dir === null) continue;
-    const prefix = `${dir}/`;
-    for (const path of specFiles) {
-      if (path.startsWith(prefix)) {
-        add(path, `${proposalPackageDir(proposal.id, dir)}/${path.slice(prefix.length)}`);
-      }
+    for (const copy of copiesOfChange(proposal, change, cited, plan, specFiles)) {
+      if (!copies.has(copy.to)) copies.set(copy.to, copy);
     }
   }
   return [...copies.values()];
