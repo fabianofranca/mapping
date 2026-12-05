@@ -110,6 +110,8 @@ function createBareAndSimpleClones() {
   mkdirSync(path.join(seed, 'state'), { recursive: true });
   mkdirSync(path.join(seed, 'handoffs'), { recursive: true });
   writeFileSync(path.join(seed, 'state', 'queue.json'), '[]\n');
+  writeFileSync(path.join(seed, 'state', 'meta.json'), '[{}]\n');
+  writeFileSync(path.join(seed, 'state', 'log.json'), '[]\n');
   writeFileSync(
     path.join(seed, 'handoffs', 'supervisor.md'),
     '# Supervisor Handoff\n\nline-1\n',
@@ -611,6 +613,26 @@ describe('painel.py push', () => {
     );
     expect(badRemote.status).toBe(2);
     expect(badRemote.stderr).toMatch(/git push failed/i);
+  });
+  it('renders README.md when the push carries state, not for handoffs only; a render error aborts', () => {
+    const { cloneA } = createBareAndSimpleClones();
+    const readme = path.join(cloneA, 'README.md');
+    writeFileSync(readme, 'stale\n');
+    writeFileSync(path.join(cloneA, 'state', 'queue.json'), '[{"issue":"#42"}]\n');
+    const push = (paths: string) =>
+      runPainel('push', cloneA, '--message', 'chore: x', '--paths', paths);
+    expect(push('state').status).toBe(0);
+    const rendered = runPainel('render-md', path.join(cloneA, 'state')).stdout;
+    expect(readFileSync(readme, 'utf8')).toBe(rendered);
+    writeFileSync(readme, 'edited\n');
+    writeFileSync(path.join(cloneA, 'handoffs', 'supervisor.md'), 'line-2\n');
+    expect(push('handoffs').status).toBe(0);
+    expect(readFileSync(readme, 'utf8')).toBe('edited\n');
+    const head = git(cloneA, 'rev-parse', 'HEAD');
+    writeFileSync(path.join(cloneA, 'state', 'meta.json'), '{not json');
+    const bad = push('state');
+    expect(bad.status).toBe(2);
+    expect(git(cloneA, 'rev-parse', 'HEAD')).toBe(head);
   });
 });
 

@@ -13,7 +13,7 @@
     "formatVersion": {
       "enum": [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-        24, 25, 26, 27, 28, 29
+        24, 25, 26, 27, 28, 29, 30
       ]
     },
     "id": {
@@ -625,6 +625,99 @@
             "items": {
               "type": "string",
               "minLength": 1
+            }
+          }
+        },
+        "usage": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "description": "formatVersion 30: when to use the type. Optional, outside the version contract. A type without it is never an error. In an earlier version it is an error (checked by the app validator, which trims every text before it checks it, and which also checks that emphasis names an enum field of the type and its options, and that related names other types of the specialization).",
+          "properties": {
+            "when": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "description": "What the type is for and when to choose it."
+            },
+            "whenNot": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "description": "When another type is the right one."
+            },
+            "aliases": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "The other names people ask for the type by; distinct after trimming and case and accent folding.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              }
+            },
+            "emphasis": {
+              "description": "How prominent an instance is: a level for the type itself, or an enum field of the type with the options that give each level (at least one level; an option in one place only).",
+              "oneOf": [
+                {
+                  "enum": ["high", "medium", "low"]
+                },
+                {
+                  "type": "object",
+                  "required": ["field"],
+                  "additionalProperties": false,
+                  "anyOf": [
+                    {
+                      "required": ["high"]
+                    },
+                    {
+                      "required": ["medium"]
+                    },
+                    {
+                      "required": ["low"]
+                    }
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "high": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "medium": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "low": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "related": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true,
+              "description": "Ids of other types of the same specialization, in any layer, never the type itself.",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },

@@ -1,4 +1,4 @@
-import { nameWords, singular, synonymsOf } from '../vocabulary';
+import { nameWords, singular, STOP_WORDS, synonymsOf } from '../vocabulary';
 
 /**
  * The search of `get_design_guidance({ query })` (stage #3585, decision 20). Lexical, pure, no
@@ -22,34 +22,6 @@ export interface DesignSearchMatch<E extends DesignSearchEntry = DesignSearchEnt
   readonly entry: E;
   readonly score: number;
 }
-
-const STOP_WORDS = [
-  'a',
-  'an',
-  'and',
-  'are',
-  'be',
-  'between',
-  'do',
-  'does',
-  'for',
-  'how',
-  'i',
-  'in',
-  'is',
-  'many',
-  'much',
-  'my',
-  'of',
-  'on',
-  'or',
-  'should',
-  'the',
-  'to',
-  'what',
-  'which',
-  'with',
-];
 
 // `nameWords` gives singular words, so the stop words are compared in the same form.
 const STOP = new Set(STOP_WORDS.map(singular));
