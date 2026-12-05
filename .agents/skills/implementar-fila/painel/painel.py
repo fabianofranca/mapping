@@ -53,6 +53,18 @@ a row, a `concluída` or `recusada` row, the same stage twice, a citation `toca`
 A `row '#X' plan=` whose `toca=` changes drops every entry of `#X` (log `pairs of #X dropped: ficha changed`; another field changed keeps them); every
 write prunes the entries with a `concluída` or `recusada` row, one in `meta.merged` or one that left the queue; `import` carries the entries whose two rows
 it imports. A verdict does not hold what the schema rule (`schema com #N`) or the exclusive stage hold.
+`check conflicts:` (decisions 9 and 12 of #4097): `show` prints, right after `drenando para a exclusiva:`, `check conflicts: #E with #N: <c1>, <c2>; #F with #M: <c3>`
+(or `none`), and `apply`, a lone `row` that writes `stage` or `status` and `merged` print it right after `começar agora:` when it is not `none`: the pairs the
+coordinator's classifier must check in this cycle (then `pair … --checking`, and a `free`/`real` verdict per citation). A candidate is listed when its `vagas:`
+reason is a file hold (`arquivo X com #N`); it lists **every** started stage (or one that starts now ahead of it) it still conflicts with, in queue order, and for each
+pair **every** shared counted citation of the candidate (after the markers, `APPEND_ONLY`, the ignored citations and the `free` releases), not only the one `vagas:`
+names. Never listed, with every pair of that candidate: a `?` on either side, an exclusive stage on either side, or a pair that decision 5 excludes (a common or unknown
+`formato=`, both change the schema), because no verdict can free it. A pair with a `real` citation still shared, or a `--checking` less than `CHECKING_MINUTES` (60) minutes old
+(`checkingAt`, against `--now`), is left out; a verdict on one citation clears `checkingAt`, so the others come back at the next write. `freed`: the write that starts a
+candidate (`row '#E' status="em andamento"`, the one that stamps `cedo`) also stamps the row field `freed` = `#N:<citation>:append` (a marker freed that citation
+against `#N`) or `#N:<citation>:pair` (a pair verdict did), space-separated, what would have held it without them; by hand only `freed=` (empty) is accepted, `import`
+carries it and `reentra` clears it. `show '#n'` prints `freed:` and, per entry of `meta.conflictPairs` that names the row, `pair with #N: free <c>; real <c>; checking since
+<time>; evidence: <text>`.
 `exclusive=sim` on the row (`exclusive=` clears it) makes the stage start only with the queue
 free of any started and not merged stage (`exclusiva (espera a fila esvaziar)`). Once started and not yet merged, it holds all
 the others in any state (`em andamento`, `aguardando` with `started`, `esperando dono`, `falhou`), and the reason says the
@@ -308,10 +320,11 @@ HOLD_EMPTY_QUEUE = "ordem do dono (só com a fila vazia)"  # becomes exclusive=s
 HOLD_PAUSED = "pausada pelo dono"  # the transition's drain: `import` erases it, `upgrade` leaves it
 IMPORT_STATUS = ["aguardando", "em andamento", "esperando dono", "falhou", "esperando entrega"]
 IMPORT_FIELDS = ["issue", "title", "kind", "plan", "phases", "phasesTotal", "phasesDone", "stage", "step", "pr",
-                 "started", "hold", "cedo"]
+                 "started", "hold", "cedo", "freed"]
 OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase waiting for the owner in its chat
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
 OWNER_RECHECK_MINUTES = 60  # the hourly check rereads the phase waiting for the owner
+CHECKING_MINUTES = 60  # a pair a classifier is reading (`pair --checking`) stays out of `check conflicts:` this long, then it is listed again (decision 9 of #4097)
 OWNER_DEADLINE_MINUTES = 240  # with no answer from the owner by here, the coordinator interrupts the question
 IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "sessions"]
 DEFAULT_PARALELO = 2
@@ -340,6 +353,9 @@ QUEUE_EMPTY = {
     # The eligible holders (`#S #T`, separated by spaces) an early-start stage waits for before its tester; written by `row` itself
     # when the stage starts with the reason `começa cedo`, cleared (`cedo=`) when the sync with `main` is merged; empty: not early.
     "cedo": "",
+    # What would have held the stage without a marker or a pair verdict (`#N:<citation>:append|pair`, space-separated); written by `row` itself in
+    # the write that starts the stage (decision 12 of #4097), by hand only `freed=` (empty); empty: nothing was freed.
+    "freed": "",
     # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
     "toolPin": "",
     # Per-epic code review state, written by the coordinator: `pending` (queue the `code_review` job), `closing` (the closing
@@ -665,6 +681,8 @@ def validate_row_pairs(pairs, issue):
             validate_choice(k, pairs[k], allowed)
     if pairs.get("cedo"):
         raise Erro("cedo is written by painel.py when the stage starts early; by hand only `cedo=` (empty) is accepted")
+    if pairs.get("freed"):
+        raise Erro("freed is written by painel.py when the stage starts; by hand only `freed=` (empty) is accepted")
     if "phases" in pairs:
         validate_phases(pairs["phases"])
 
@@ -674,14 +692,21 @@ RECONCILE_EXCLUDE_BUSY = ()
 
 def stamp_early_start(s, pairs, row):
     """Decision 3 of #2373: a candidate that starts (`status=em andamento`) with the reason `começa cedo` gets `cedo` = its holders,
-    computed by `slots_plan` on the state before the write; an explicit `cedo=` in the same call wins."""
-    if pairs.get("status") != "em andamento" or "cedo" in pairs:
+    computed by `slots_plan` on the state before the write; an explicit `cedo=` in the same call wins. The same write stamps `freed`
+    (decision 12 of #4097): what a marker or a pair verdict freed; an explicit `freed=` wins."""
+    if pairs.get("status") != "em andamento":
         return
     if row is None or row["status"] != "aguardando" or row.get("started"):
         return
-    why, _, early = slots_plan(
-        s.get("queue"), s.get("meta")[0], exclude_busy=RECONCILE_EXCLUDE_BUSY
-    )[3].get(row["issue"], ("", "", []))
+    q, meta = s.get("queue"), s.get("meta")[0]
+    _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY)
+    if "freed" not in pairs:
+        marks = freed_marks(row, taking_of(q, starting, row), meta)
+        if marks:
+            pairs["freed"] = " ".join(marks)
+    if "cedo" in pairs:
+        return
+    why, _, early = reasons.get(row["issue"], ("", "", []))
     if why.startswith(STARTS_EARLY):
         pairs["cedo"] = " ".join(early)
 
@@ -776,11 +801,12 @@ def cmd_row(a):
     s.commit()
     if BATCH is None and ("stage" in pairs or "status" in pairs):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
+        print_check_conflicts(s)
         print_phases_to_start(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo", "freed")
 
 
 def cmd_reentra(a):
@@ -2095,6 +2121,7 @@ def cmd_merged(a):
     s.commit()
     if BATCH is None:
         print_starting(s)
+        print_check_conflicts(s)
 
 
 PAIR_FIELDS = ("free", "real", "evidence")
@@ -6135,6 +6162,7 @@ def cmd_apply(a):
         BATCH.deferred = False
         BATCH.flush()
         print_starting(BATCH)
+        print_check_conflicts(BATCH)
         print_phases_to_start(BATCH)
     finally:
         BATCH = None
@@ -6562,16 +6590,34 @@ def released_pairs(meta):
     return {k: frozenset(e["free"]) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free")}
 
 
+def pair_excluded(a, b):
+    """Is the marker ignored for these two `plan_side`s (decision 5 of #4097)? Both change the schema, or the formats are unknown or share a family."""
+    return bool((a[3] and b[3]) or families_excluded(a[2], b[2]))
+
+
+def pair_skip(a, b, free=()):
+    """`skip(x, y)` of a stage pair for `first_conflict`: a shared pair of citations does not count when either side marks its citation as an addition
+    (decision 4 of #4097) or when either citation is one the pair's verdict freed (`free`, decision 8). `None` when neither can apply."""
+    marked = not pair_excluded(a, b)
+    if not marked and not free:
+        return None
+    adds_a, adds_b = a[1], b[1]
+    return lambda x, y: x in free or y in free or (marked and (x in adds_a or y in adds_b))
+
+
 def side_conflict(a, b, free=()):
     """The one comparison of every stage reader (decision 6 of #4097): `first_conflict` of two `plan_side`s, where a shared pair of citations
     does not count when either side marks its citation as an addition (decision 4) or when either citation is one the pair's verdict freed
     (`free`, decision 8: the citations of `meta.conflictPairs` for these two stages, `released_pairs`). The markers are ignored for a pair
-    that both change the schema or whose formats are unknown or share a family (`format_pair_excluded`, decision 5); a verdict is not."""
-    (cites_a, adds_a, fams_a, schema_a), (cites_b, adds_b, fams_b, schema_b) = a, b
-    marked = not ((schema_a and schema_b) or families_excluded(fams_a, fams_b))
-    if not marked and not free:
-        return first_conflict(cites_a, cites_b)
-    return first_conflict(cites_a, cites_b, skip=lambda x, y: x in free or y in free or (marked and (x in adds_a or y in adds_b)))
+    that both change the schema or whose formats are unknown or share a family (`pair_excluded`, decision 5); a verdict is not."""
+    return first_conflict(a[0], b[0], skip=pair_skip(a, b, free))
+
+
+def shared_citations(a, b, skip=None):
+    """`[(x, y)]` of every counted citation of `a` that touches the same place as a counted one of `b` (not only the first one `first_conflict`
+    returns), `skip` as in `first_conflict`; `?` is the caller's business."""
+    return [(x, y) for x in a[0] if not is_append_only(x) for y in b[0]
+            if not is_append_only(y) and same_target(x, y) and not (skip and skip(x, y))]
 
 
 def dep_state(plan):
@@ -6950,6 +6996,85 @@ def slots_plan(q, meta, exclude_busy=()):
     return " · ".join(parts), now_list, parts, reasons, front
 
 
+def taking_of(q, starting, r):
+    """The stages candidate `r` is compared with, as `slots_plan` builds its `taking`: every started row, and the ones that start now ahead of it."""
+    return [o for o in q if is_started(o) or (o["issue"] in starting and o["order"] < r["order"])]
+
+
+def pair_settled(entry, shared):
+    """Has the pair's entry in `meta.conflictPairs` taken it out of `check conflicts:`? A `real` citation still shared (either side), or a
+    `--checking` stamped less than CHECKING_MINUTES ago (decision 9 of #4097)."""
+    if not entry:
+        return False
+    real = set(entry.get("real") or [])
+    if any(x in real or y in real for x, y in shared):
+        return True
+    at = entry.get("checkingAt")
+    return bool(at) and minutes_since(at) < CHECKING_MINUTES
+
+
+def candidate_checks(r, taking, meta):
+    """`[(holder issue, [citations])]` the classifier must check for candidate `r` (decision 9 of #4097), in queue order: for every stage of `taking` it
+    still conflicts with (after the markers and the `free` releases), every shared counted citation of `r`, unless the pair is settled
+    (`pair_settled`). `None` when a verdict cannot free `r`: a `?` or an exclusive stage on either side, or a pair excluded by decision 5."""
+    mine = plan_side(r.get("plan", ""))
+    entries = meta.get("conflictPairs") or {}
+    released = released_pairs(meta)
+    out = []
+    for o in sorted(taking, key=lambda x: x["order"]):
+        other = plan_side(o.get("plan", ""))
+        key = pair_key(r["issue"], o["issue"])
+        skip = pair_skip(mine, other, released.get(key, ()))
+        if not first_conflict(mine[0], other[0], skip=skip):
+            continue
+        if "?" in mine[0] or "?" in other[0] or o.get("exclusive") == "sim" or pair_excluded(mine, other):
+            return None
+        shared = shared_citations(mine, other, skip)
+        if not pair_settled(entries.get(key), shared):
+            out.append((o["issue"], list(dict.fromkeys(x for x, _ in shared))))
+    return out
+
+
+def conflict_checks(q, meta):
+    """`[(candidate, holder, [citations])]` of `check conflicts:` (decision 9 of #4097): the candidates whose `vagas:` reason is a file hold, in queue order."""
+    _, starting, _, reasons, _ = slots_plan(q, meta)
+    out = []
+    for r in sorted((r for r in q if r["issue"] in reasons), key=lambda x: x["order"]):
+        if not reasons[r["issue"]][0].startswith("arquivo ") or r.get("exclusive") == "sim":
+            continue
+        out += [(r["issue"], n, cites) for n, cites in candidate_checks(r, taking_of(q, starting, r), meta) or []]
+    return out
+
+
+def conflict_checks_text(q, meta):
+    """`#E with #N: <c1>, <c2>; #F with #M: <c3>`, or `none`."""
+    return "; ".join(f"{e} with {n}: {', '.join(c)}" for e, n, c in conflict_checks(q, meta)) or "none"
+
+
+def print_check_conflicts(s):
+    """`check conflicts:` after a write, as `começar agora:` (decision 9 of #4097): the pairs the coordinator's classifier must check in this cycle; silent when `none`."""
+    text = conflict_checks_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("check conflicts: " + text)
+
+
+def freed_marks(r, taking, meta):
+    """`["#N:<citation>:append|pair"]` for row `r` (decision 12 of #4097): every counted citation it shares with a stage of `taking` that only a marker
+    (`append`) or a pair verdict (`pair`) keeps from holding it; the evidence for tuning the rule, written in the write that starts the stage."""
+    mine = plan_side(r.get("plan", ""))
+    released = released_pairs(meta)
+    out = []
+    for o in sorted(taking, key=lambda x: x["order"]):
+        other = plan_side(o.get("plan", ""))
+        raw = shared_citations(mine, other)
+        free = released.get(pair_key(r["issue"], o["issue"]), ())
+        held = {x for x, _ in shared_citations(mine, other, pair_skip(mine, other, free))}
+        for x in dict.fromkeys(x for x, _ in raw if x not in held):
+            marked = not pair_excluded(mine, other) and all(x in mine[1] or y in other[1] for a, y in raw if a == x)
+            out.append(f"{o['issue']}:{x}:" + ("append" if marked else "pair"))
+    return out
+
+
 # --- queue graph (stage #1761) ---
 
 
@@ -7313,6 +7438,24 @@ def show_row(r):
             print(f"  {k}: {v}")
 
 
+def pair_verdict_text(entry):
+    """One pair entry of `meta.conflictPairs` in words: `free <c1>, <c2>; real <c3>; checking since <time>; evidence: <text>`."""
+    parts = [f"{k} {', '.join(entry[k])}" for k in ("free", "real") if entry.get(k)]
+    if entry.get("checkingAt"):
+        parts.append(f"checking since {entry['checkingAt']}")
+    if entry.get("evidence"):
+        parts.append(f"evidence: {entry['evidence']}")
+    return "; ".join(parts)
+
+
+def print_pair_verdicts(meta, issue):
+    """The pair verdicts of a row for `show '#n'` (decision 12 of #4097), one `pair with #N: …` line per entry, in pair order."""
+    for key, entry in sorted((meta.get("conflictPairs") or {}).items(), key=lambda kv: [issue_order(i) for i in kv[0].split()]):
+        ends = key.split()
+        if issue in ends:
+            print(f"  pair with {ends[1] if ends[0] == issue else ends[0]}: {pair_verdict_text(entry)}")
+
+
 def slugify(title):
     """Slug of a `##`: lowercase, without accents (NFKD, without the marks), `-` per sequence outside [a-z0-9], no `-` at the ends."""
     text = unicodedata.normalize("NFKD", title)
@@ -7527,6 +7670,7 @@ def cmd_show(a):
         if row is None:
             raise Erro(f"{a.issue} não está na fila")
         show_row(row)
+        print_pair_verdicts((m or [{}])[0], row["issue"])
         print_questions((m or [{}])[0], row["issue"])
         return
     print(f"fila: {len(q)} linhas")
@@ -7538,6 +7682,7 @@ def cmd_show(a):
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
+    print("check conflicts: " + conflict_checks_text(q, meta))
     print("phases to start: " + phases_to_start_text(q, meta))
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
