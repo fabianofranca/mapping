@@ -12,7 +12,11 @@ describe('tester-api.yml', () => {
   });
 
   it('keeps inputs and the key out of run bodies', () => {
-    expect(yml).not.toMatch(/^\s+run: .*\$\{\{ *(inputs|secrets)\./m);
+    expect(yml).not.toMatch(/^\s+run: [^|>\n].*\$\{\{ *(inputs|secrets)\./m);
+    const blocks = yml.split(/^\s+run: [|>]\n/m).slice(1);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks)
+      expect(b.split(/^\s{0,8}(?:- |\w)/m)[0]).not.toMatch(/\$\{\{/);
     expect(yml).toMatch(/ANTHROPIC_API_KEY: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/);
   });
 
