@@ -14,6 +14,7 @@ import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { MarkingTree } from '../../src/ui/MarkingTree';
 import { SelectionPanel } from '../../src/ui/SelectionPanel';
 import { sampleProject } from '../model/fixtures';
+import { r, raw, structureProject } from '../support/structureFixtures';
 import { createHarness, renderLive, type Harness } from './harness';
 
 // Stage 3a.2: "Copy reference" and "Copy crop" in the menus of the Tree, of the Details and of the
@@ -118,6 +119,7 @@ describe('Tree row menu', () => {
       `${t('copy.item')}Ctrl+C`,
       `${t('copy.paste')}Ctrl+V`,
       `${t('copy.duplicate')}Ctrl+D`,
+      t('export.image.action'),
       t('cite.insert'),
       t('comments.comment'),
       `${t('multi.wrap')}Ctrl+G`,
@@ -276,6 +278,7 @@ describe('canvas context menu', () => {
       `${t('copy.item')}Ctrl+C`,
       `${t('copy.paste')}Ctrl+V`,
       `${t('copy.duplicate')}Ctrl+D`,
+      t('export.image.action'),
       t('cite.insert'),
       `${t('multi.wrap')}Ctrl+G`,
       // Move to page (PG2): a root with a single page shows it disabled, with the hint.
@@ -332,13 +335,29 @@ describe('"Export image…" in the canvas menu', () => {
     expect((item as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('is not offered for an image container', async () => {
+  it('is offered for a container, with or without a file', async () => {
     const harness = createHarness(sampleProject());
     renderMenu(harness);
-    const menu = await openOn(harness, 'I1', 'i');
-    expect(
-      within(menu).queryByRole('menuitem', { name: t('export.image.action') }),
-    ).toBeNull();
+    const item = exportItem(await openOn(harness, 'I1', 'i'));
+    expect((item as HTMLButtonElement).disabled).toBe(false);
+    expect(item.getAttribute('title')).toBeNull();
+  });
+
+  it('is disabled, with the reason, for a container that is only in the proposal', async () => {
+    const harness = createHarness(sampleProject());
+    renderMenu(harness);
+    const item = exportItem(await openOn(harness, 'I-NEW', 'i'));
+    expect((item as HTMLButtonElement).disabled).toBe(true);
+    expect(item.getAttribute('title')).toBe(t('export.image.notInProject'));
+  });
+
+  it('is enabled for a component on the canvas', async () => {
+    const harness = createHarness(
+      structureProject([raw('C1', r(0, 0, 100, 50), { container: null })], ['C1']),
+    );
+    renderMenu(harness);
+    const item = exportItem(await openOn(harness, 'C1'));
+    expect((item as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('is disabled, with the reason, for markings of different images', async () => {
@@ -361,10 +380,10 @@ describe('"Export image…" in the canvas menu', () => {
     expect((item as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('is disabled with the "no image" reason for a canvas marking', async () => {
+  it('is disabled with the "not drawn" reason for a plain canvas marking', async () => {
     const harness = createHarness(sampleProject());
     harness.actions.setMarkingLocked('M2', false);
-    // A marking on the canvas (no container): there is no image to export.
+    // A plain marking on the canvas (no container, not a component): nothing is drawn.
     harness.store.apply((p) => ({
       ...p,
       markings: p.markings.map((m) => (m.id === 'M4' ? { ...m, containerId: null } : m)),
@@ -372,7 +391,7 @@ describe('"Export image…" in the canvas menu', () => {
     renderMenu(harness);
     const item = exportItem(await openOn(harness, 'M4'));
     expect((item as HTMLButtonElement).disabled).toBe(true);
-    expect(item.getAttribute('title')).toBe(t('export.image.noImage'));
+    expect(item.getAttribute('title')).toBe(t('export.image.notDrawn'));
   });
 
   it('exports on click and closes the menu', async () => {

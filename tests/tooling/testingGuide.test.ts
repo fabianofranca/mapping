@@ -504,7 +504,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
   });
 
@@ -573,7 +573,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
   });
 
@@ -649,11 +649,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R90');
+      expect(prompt).toContain('R0 to R91');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R90.');
+      expect(prompt).toContain('R5, R8 and R9 to R91.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
@@ -1445,7 +1445,7 @@ describe('lean docs/TESTING-NUVEM.md and TESTING-NUVEM-CONSULTA.md (#1533, TE1)'
   const cloud = read('docs/TESTING-NUVEM.md');
   const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
 
-  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore) and to 35,400 in SM2 of #3436 (R74 in block 1 widens the blocks table again) and to 35,550 in CL1 of #3995 (the "Never" bullet on deleting projects also covers a copy the round created) and to 35,600 in the SM1 sync of git-restore (R87 in block 1 widens the blocks table).
+  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore) and to 35,400 in SM2 of #3436 (R74 in block 1 widens the blocks table again) and to 35,550 in CL1 of #3995 (the "Never" bullet on deleting projects also covers a copy the round created) and to 35,600 in the closing of #4056 (R75 moves to block 1 and widens the blocks table) and to its final value in the closing of git-restore (R87 returns to block 5 and R91 joins block 4).
   it('TESTING-NUVEM.md has up to 35,600 characters', () => {
     expect(cloud.length).toBeLessThanOrEqual(35_600);
   });
