@@ -142,7 +142,25 @@ async function documentsOf(source: PackageSource): Promise<Map<string, string>> 
   return found;
 }
 
-async function libraryOf(source: PackageSource): Promise<SearchLibrary> {
+/** A source whose `read` answers each path once: types that share a component file or a document read it once. */
+function memoized(source: PackageSource): PackageSource {
+  const reads = new Map<string, Promise<string | null>>();
+  return {
+    ...source,
+    read: (path) => {
+      let pending = reads.get(path);
+      if (pending === undefined) {
+        pending = source.read(path);
+        reads.set(path, pending);
+      }
+      return pending;
+    },
+  };
+}
+
+/** The library as the search reads it; the files of the package are read once per call. */
+export async function libraryOf(opened: PackageSource): Promise<SearchLibrary> {
+  const source = memoized(opened);
   return {
     spec: source.spec,
     components: await componentsOf(source),
@@ -255,7 +273,7 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export const SEARCH_COMPONENTS_DESCRIPTION =
   'Finds the library types for a purpose, in one call: ask in words ("the main action of the screen", "a field to type an email") and get the candidates of every library in scope, ranked, each with why it matched (`why`: the words and where they matched, with the weight), when to use it (`when`, `whenNot`, `related`), the field `values` that answer the question, what it needs to be instantiated (`slots`, `required`, `examples`, `hasDoc`) and `appliesIn`. ' +
-  "It reads each type's name, its `usage` (when, aliases, emphasis), its role, its description, its fields and options, its slots, the headings and first paragraph of its package document and its examples, and a neutral vocabulary for the role (button, switch, textbox…), the kind (list-item, divider, chip…) and the emphasis (main, secondary, quiet…) of a question. Every role, kind and emphasis the server inferred says so in `source` (`declared` or `inferred`): an inferred value is a guess, say so when you rely on it. It never refuses a library: a library with no `usage`, no description, no document or no package only gives poorer answers, and `libraries[].usage` says how many of its types declare `usage` (`declared`, `of`, `missing`) and what to declare. " +
+  "It reads each type's name, its `usage` (when, aliases, emphasis), its role, its description, its fields and options (the columns of a `table` field too), its slots, the headings and first paragraph of its package document and its examples, and a neutral vocabulary for the role (button, switch, textbox…), the kind (list-item, divider, chip…) and the emphasis (main, secondary, quiet…) of a question. Every role, kind and emphasis the server inferred says so in `source` (`declared` or `inferred`): an inferred value is a guess, say so when you rely on it. It never refuses a library: a library with no `usage`, no description, no document or no package only gives poorer answers, and `libraries[].usage` says how many of its types declare `usage` (`declared`, `of`, `missing`) and what to declare. " +
   'Libraries in scope: `project` (every applied specialization, in the applied order), `project` + `specId` (one), or `path` (a package folder or a specialization file inside the roots, for a library not applied yet). At least one of `query` (1 to 200 characters) and the filters `role`, `kind`, `emphasis` (`high`, `medium`, `low`), `containerClasses` (`{ "<set>": "<class>" }`, as `effectiveClasses` of get_container: leaves out a type whose `appliesIn` names the set without the class) and `layer` (a layer id); with filters and no `query` the matches come in library and file order with score 0. `limit` is 1 to 20, default 5; `more` counts what it left out. With no match: `matches: []`, `unmatched` (the words nothing matched) and a `hint`. Each library entry with matches carries `sheet`: the ready arguments of the `render_catalog` call that draws its matches in rank order (`{ path }` or `{ project, specId }`, and `types` as `{ type, values? }`), so you can search, then look, in two calls: pass it to render_catalog unchanged. Only the types with a component are searched. Read-only. Errors: `invalid-arguments` (the scope, no `query` and no filter, an unknown `role`, `kind` or `emphasis` with the valid ones in `available`, a `query` or `limit` out of range), `not-found` for a `specId` that is not applied.';
 
 export function registerComponentSearchTools(

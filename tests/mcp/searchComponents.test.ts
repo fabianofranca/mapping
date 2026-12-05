@@ -10,6 +10,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NO_MATCH_HINT, NO_USAGE_HINT } from '../../src/model';
+import { libraryOf } from '../../mcp/componentSearch';
+import type { PackageSource } from '../../mcp/library';
+import { makeSpec } from '../model/componentSearch/support';
 import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries';
 import { acceptAllAndApply, errorOf, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
@@ -588,5 +591,47 @@ describe('the sheet block (decision 20)', () => {
     const result = await search({ path: 'specializations/ui', query: 'xyzzy plugh' });
     expect(result.matches).toEqual([]);
     for (const library of result.libraries) expect(library.sheet).toBeUndefined();
+  });
+});
+
+describe('the reads of a library (D5)', () => {
+  it('reads each component file and each document once per call, even when types share them', async () => {
+    const reads: string[] = [];
+    const source: PackageSource = {
+      spec: makeSpec([
+        { id: 'one', name: 'One', doc: 'docs/shared.md' },
+        { id: 'two', name: 'Two', doc: 'docs/shared.md' },
+        { id: 'three', name: 'Three', component: 'other.json', doc: 'docs/three.md' },
+      ]),
+      dir: '/package',
+      specPath: 'spec.json',
+      read: async (path) => {
+        reads.push(path);
+        return path.endsWith('.md') ? '# Heading\n\nA paragraph.' : null;
+      },
+      resolve: (ref) => ref,
+    };
+    const library = await libraryOf(source);
+    expect([...reads].sort()).toEqual([
+      'c.json',
+      'docs/shared.md',
+      'docs/three.md',
+      'other.json',
+    ]);
+    expect([...(library.documents ?? new Map()).keys()].sort()).toEqual([
+      'one',
+      'three',
+      'two',
+    ]);
+  });
+});
+
+describe('a query of stop words only (D4, decision 14)', () => {
+  it('is not an argument error: no match and the hint', async () => {
+    const result = await search({ path: 'specializations/ui', query: 'the of how is' });
+    expect(result.matches).toEqual([]);
+    expect(result.interpreted).toEqual([]);
+    expect(result.unmatched).toEqual([]);
+    expect(result.hint).toBe(NO_MATCH_HINT);
   });
 });
