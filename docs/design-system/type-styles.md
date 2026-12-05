@@ -2,4 +2,11 @@
 
 ## Pendências
 
-None yet.
+### ColorField and IconPickerField: new field controls (phase TS1)
+
+Two field controls of the Details panel, built only from `src/ui/controls/` and the tokens, are not in the design system artifact yet:
+
+- `ColorField` (the `color` field type, `formatVersion` 31): a color swatch plus a hex `TextField` (`#RRGGBB`, upper case on write), built like `MarkingColorField`.
+- `IconPickerField` (the `icon` field type): a button that opens a popover grid of the library's icons, with a search `TextField` and a "None" choice; it lists the library's set only (project packs come in a later phase).
+
+Both also serve as the cell editor of a `color` or `icon` column of a `table`. Each needs a guide entry (anatomy, states: empty, filled, invalid value, unknown icon placeholder, disabled) and a preview.

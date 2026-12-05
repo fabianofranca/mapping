@@ -2,11 +2,14 @@ import type { IconNodeRef, IconSet } from './components/icons';
 import type { LibraryIssue } from './library';
 import { libraryIssue } from './libraryIssue';
 import type { SpecAnnotationType } from './spec';
+import { isLibraryIconName } from './specStyles';
 import { isRecord } from './isRecord';
 
 // Icon checks in the library (CF7). Pure; `library.ts` calls these functions with what it
 // already read. Level 2: every LITERAL name of an `icon` node exists in the set declared in `icons`.
-// Level 3: an `enum` field read by the `name` of the node whose `options` are not in the set warns.
+// Level 3: an `enum` field read by the `name` of the node whose `options` are not in the set warns; so does
+// an `icon` field's `default` (or a column's) and an example style's icon value (formatVersion 31) that is not in
+// the set. A `<pack>:<name>` value belongs to a project pack and is not checked against the library's set.
 
 /** An icon name written directly (text) in the `name` expression, with its path. */
 export interface NameLiteral {
@@ -107,4 +110,110 @@ export function iconOptionIssues(
     });
   });
   return out;
+}
+
+/** Whether `value` is a library icon name (no pack prefix) that the set does not have. */
+const outsideSet = (set: IconSet, value: unknown): value is string =>
+  typeof value === 'string' &&
+  isLibraryIconName(value) &&
+  !Object.hasOwn(set.icons, value);
+
+interface IconFieldLike {
+  readonly key: string;
+  readonly type: string;
+  readonly default?: unknown;
+  readonly columns?: readonly IconFieldLike[];
+}
+
+function defaultIssues(
+  specPath: string,
+  field: IconFieldLike,
+  at: string,
+  set: IconSet,
+): LibraryIssue[] {
+  if (field.type !== 'icon' || !outsideSet(set, field.default)) return [];
+  return [
+    libraryIssue('warning', specPath, `${at}.default`, 'library.iconDefaultMissing', {
+      name: field.default,
+      key: field.key,
+    }),
+  ];
+}
+
+/** The `icon` cells of a style's table rows (the column keys that are icons), outside the set. */
+function styleRowIssues(
+  specPath: string,
+  column: { readonly field: IconFieldLike; readonly style: string; readonly at: string },
+  rows: unknown,
+  set: IconSet,
+): LibraryIssue[] {
+  if (!Array.isArray(rows)) return [];
+  const icons = (column.field.columns ?? []).filter((c) => c.type === 'icon');
+  return rows.flatMap((row, ri) =>
+    icons.flatMap((icon) => {
+      const value: unknown = isRecord(row) ? row[icon.key] : undefined;
+      if (!outsideSet(set, value)) return [];
+      return [
+        libraryIssue(
+          'warning',
+          specPath,
+          `${column.at}[${ri}].${icon.key}`,
+          'library.iconStyleMissing',
+          {
+            name: value,
+            key: icon.key,
+            style: column.style,
+          },
+        ),
+      ];
+    }),
+  );
+}
+
+function styleIssues(
+  specPath: string,
+  type: SpecAnnotationType,
+  base: string,
+  set: IconSet,
+): LibraryIssue[] {
+  const fields = new Map<string, IconFieldLike>(type.fields.map((f) => [f.key, f]));
+  return (type.styles ?? []).flatMap((style, si) =>
+    Object.entries(style.values).flatMap(([key, value]) => {
+      const field = fields.get(key);
+      const at = `${base}.styles[${si}].values.${key}`;
+      if (field?.type === 'table') {
+        return styleRowIssues(specPath, { field, style: style.name, at }, value, set);
+      }
+      if (field?.type !== 'icon' || !outsideSet(set, value)) return [];
+      return [
+        libraryIssue('warning', specPath, at, 'library.iconStyleMissing', {
+          name: value,
+          key,
+          style: style.name,
+        }),
+      ];
+    }),
+  );
+}
+
+/**
+ * Level 3 (formatVersion 31): the `default` of an `icon` field or column and the icon values of the type's
+ * example styles that are not in the set. Without a readable set nothing can be checked.
+ */
+export function iconFieldIssues(
+  specPath: string,
+  type: SpecAnnotationType,
+  base: string,
+  set: IconSet | undefined,
+): LibraryIssue[] {
+  if (set === undefined) return [];
+  const defaults = type.fields.flatMap((field, fi) => [
+    ...defaultIssues(specPath, field, `${base}.fields[${fi}]`, set),
+    ...(field.type === 'table'
+      ? field.columns.flatMap((column, ci) =>
+          defaultIssues(specPath, column, `${base}.fields[${fi}].columns[${ci}]`, set),
+        )
+      : []),
+  ]);
+  return [...defaults, ...styleIssues(specPath, type, base, set)];
 }

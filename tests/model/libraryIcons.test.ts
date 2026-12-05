@@ -134,6 +134,66 @@ describe('validateLibrary: icon set', () => {
   });
 });
 
+describe('validateLibrary: icon fields and styles (formatVersion 31)', () => {
+  const TYPE = 'layers[0].annotationTypes[0]';
+
+  /** The icons spec at 31 with an `icon` field, a table with an icon column and one style. */
+  const spec31 = (icon: string, style: string, cell = 'check'): string => {
+    const json = JSON.parse(read(SPEC)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    json.formatVersion = 31;
+    json.layers[0].annotationTypes[0].fields.push(
+      { key: 'glyph', type: 'icon', default: icon, codeOnly: true },
+      {
+        key: 'rows',
+        type: 'table',
+        codeOnly: true,
+        columns: [{ key: 'mark', type: 'icon', default: cell }],
+      },
+    );
+    json.layers[0].annotationTypes[0].styles = [
+      { name: 'Loud', values: { glyph: style, rows: [{ mark: style }] } },
+    ];
+    return JSON.stringify(json);
+  };
+  const run = (text: string) => validateLibrary({ files: pack({ [SPEC]: text }) });
+
+  it('names in the set and <pack>:<name> values give no warning', () => {
+    expect(brief(run(spec31('check', 'brand:bolt')).issues)).toEqual([]);
+  });
+
+  it('a default outside the set is a warning at the default', () => {
+    const report = run(spec31('cloud', 'check'));
+    expect(report.ok).toBe(true);
+    expect(brief(report.warnings)).toContain(
+      `warning ${SPEC} ${TYPE}.fields[2].default: the default "cloud" of the icon field "glyph" is not in the icon set; the drawing falls back to the placeholder`,
+    );
+  });
+
+  it('a column default outside the set is a warning at the column default', () => {
+    expect(brief(run(spec31('check', 'check', 'cloud')).warnings)).toContain(
+      `warning ${SPEC} ${TYPE}.fields[3].columns[0].default: the default "cloud" of the icon field "mark" is not in the icon set; the drawing falls back to the placeholder`,
+    );
+  });
+
+  it('a style value outside the set is a warning at the value, in a field and in a table row', () => {
+    const warnings = brief(run(spec31('check', 'cloud')).warnings);
+    expect(warnings).toContain(
+      `warning ${SPEC} ${TYPE}.styles[0].values.glyph: the icon "cloud" of the field "glyph" in the style "Loud" is not in the icon set; the drawing falls back to the placeholder`,
+    );
+    expect(warnings).toContain(
+      `warning ${SPEC} ${TYPE}.styles[0].values.rows[0].mark: the icon "cloud" of the field "mark" in the style "Loud" is not in the icon set; the drawing falls back to the placeholder`,
+    );
+  });
+
+  it('level 2 does not give them', () => {
+    const report = validateLibrary({
+      files: pack({ [SPEC]: spec31('cloud', 'cloud') }),
+      level: 2,
+    });
+    expect(report.warnings).toEqual([]);
+  });
+});
+
 describe('catalog and library load the icon set', () => {
   const spec = (() => {
     const parsed = parseSpecText(read(SPEC));

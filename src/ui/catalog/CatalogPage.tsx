@@ -59,6 +59,8 @@ const TYPE_LABEL = {
   number: 'catalog.page.type.number',
   date: 'catalog.page.type.date',
   enum: 'catalog.page.type.enum',
+  color: 'catalog.page.type.color',
+  icon: 'catalog.page.type.icon',
   table: 'catalog.page.type.table',
   ref: 'catalog.page.type.ref',
 } as const;

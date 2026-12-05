@@ -12,6 +12,7 @@ import type {
 } from './componentFormat';
 import { formatNumber, toNumber, type ProvidedValues } from './expressions';
 import { componentSlots } from './slots';
+import { isColorValue, isIconValue } from '../specStyles';
 import { isFormatColor } from './tokens';
 
 export type { ProvidedValues };
@@ -88,7 +89,8 @@ export function colorOffers(
 
 /** What `fitInherited` needs of a field: its type and, for an `enum`, its options. */
 interface FieldShape {
-  readonly type: 'string' | 'number' | 'date' | 'enum' | 'table' | 'ref';
+  readonly type:
+    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
   readonly options?: readonly string[];
 }
 
@@ -107,6 +109,10 @@ export function fitInherited(
   if (field.type === 'enum') return field.options?.includes(text) ? text : undefined;
   if (field.type === 'string' || field.type === 'date')
     return typeof value === 'number' && !Number.isFinite(value) ? undefined : text;
+  if (field.type === 'color')
+    return typeof value === 'string' && isColorValue(value) ? value : undefined;
+  if (field.type === 'icon')
+    return typeof value === 'string' && isIconValue(value) ? value : undefined;
   return undefined;
 }
 

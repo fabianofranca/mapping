@@ -43,6 +43,8 @@ const EXCEPTIONS: Record<string, string> = {
     'the schema declares the column with the shape of the field, but a column of a column does not exist',
   'spec:layers[].annotationTypes[].fields[].columns[].codeOnly':
     'the schema declares the column with the shape of the field, but codeOnly is only valid on a top-level field (a column refuses it)',
+  'spec:layers[].annotationTypes[].fields[].columns[].appearance':
+    'the schema declares the column with the shape of the field, but appearance is only valid on a top-level field (a column refuses it)',
   'spec:layers[].annotationTypes[].accessibility.parts[].touchTarget':
     'a part has no touch target: the key is accepted by the shape only to be rejected at its exact path',
   'spec:fonts[].style':
@@ -80,6 +82,15 @@ const MISSING_TODAY: string[] = [
   // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
   // tests/model/specUsage.test.ts and script R81.
   'spec:layers[].annotationTypes[].usage',
+  // `color` and `icon` fields and columns, `appearance` on a field and `styles` on a type (formatVersion 31, stage
+  // #4147, TS1; decision 9): no distributed library or example adopts them in this stage (TS9 makes them adopt them
+  // and removes these entries). Covered by tests/model/specStyles.test.ts and tests/fixtures/ (TS1).
+  'spec:layers[].annotationTypes[].fields[].appearance',
+  'spec:layers[].annotationTypes[].fields[].columns[].type=color',
+  'spec:layers[].annotationTypes[].fields[].columns[].type=icon',
+  'spec:layers[].annotationTypes[].fields[].type=color',
+  'spec:layers[].annotationTypes[].fields[].type=icon',
+  'spec:layers[].annotationTypes[].styles',
   // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
   // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by

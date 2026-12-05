@@ -151,6 +151,10 @@ export const templatePtBR: {
     'o ícone "{name}" não pode ser conferido: a especialização não declara icons',
   'model.library.iconOptionMissing':
     'a opção "{option}" do campo "{key}" não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconDefaultMissing':
+    'o padrão "{name}" do campo de ícone "{key}" não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconStyleMissing':
+    'o ícone "{name}" do campo "{key}" no estilo "{style}" não está no conjunto de ícones; o desenho cai no reservado',
   'model.library.draw.defaults':
     'tipo "{typeId}", os valores padrão, tamanho inicial {size}: {reason}',
   'model.library.draw.defaultsMode':
@@ -435,6 +439,11 @@ export const templatePtBR: {
   'model.spec.usageOptionRepeated': 'a opção "{option}" já está em "{level}"',
   'model.spec.usageRelatedMax': 'no máximo {max} tipos relacionados',
   'model.spec.usageRelatedSelf': 'um tipo não pode ser relacionado a ele mesmo',
+  'model.spec.appearanceOnRef':
+    'um campo ref não tem aparência: nunca faz parte de um estilo',
+  'model.spec.styleListShape': 'deve ser uma lista de estilos',
+  'model.spec.styleNameRepeated': 'o estilo "{name}" está repetido',
+  'model.spec.styleRefValue': 'um campo "ref" não recebe valor em um estilo',
   'model.spec.designSeverity': 'deve ser "must" ou "should"',
   'model.spec.containerClassKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.containerClassIdInvalid': 'id inválido; use [a-z0-9-]+',

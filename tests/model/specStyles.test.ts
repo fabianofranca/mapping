@@ -107,7 +107,10 @@ describe('formatVersion 31: color and icon field types', () => {
     };
     expect(issuesOf(spec(31, edit('#12abef')))).toEqual([]);
     for (const bad of ['blue', '#12ABE', '#12ABEFF', 3]) {
-      expect(messageAt(spec(31, edit(bad)), `${TYPE}.fields[0].default`), String(bad)).toBeDefined();
+      expect(
+        messageAt(spec(31, edit(bad)), `${TYPE}.fields[0].default`),
+        String(bad),
+      ).toBeDefined();
     }
   });
 
@@ -119,7 +122,10 @@ describe('formatVersion 31: color and icon field types', () => {
       expect(issuesOf(spec(31, edit(good))), good).toEqual([]);
     }
     for (const bad of ['Check', 'two words', ':bolt', 'a:b:c', '', 4]) {
-      expect(messageAt(spec(31, edit(bad)), `${TYPE}.fields[1].default`), String(bad)).toBeDefined();
+      expect(
+        messageAt(spec(31, edit(bad)), `${TYPE}.fields[1].default`),
+        String(bad),
+      ).toBeDefined();
     }
   });
 
@@ -155,7 +161,9 @@ describe('formatVersion 31: appearance on a field', () => {
   });
 
   it('is an error on a ref field and on a table column, at its path', () => {
-    expect(messageAt(spec(31, on(4, true)), `${TYPE}.fields[4].appearance`)).toBeDefined();
+    expect(
+      messageAt(spec(31, on(4, true)), `${TYPE}.fields[4].appearance`),
+    ).toBeDefined();
     expect(
       messageAt(
         spec(31, (s) => {
@@ -167,7 +175,9 @@ describe('formatVersion 31: appearance on a field', () => {
   });
 
   it('a non-boolean value is refused', () => {
-    expect(messageAt(spec(31, on(0, 'yes')), `${TYPE}.fields[0].appearance`)).toBeDefined();
+    expect(
+      messageAt(spec(31, on(0, 'yes')), `${TYPE}.fields[0].appearance`),
+    ).toBeDefined();
   });
 
   it('below 31 it is refused at the exact path, even false', () => {
@@ -235,9 +245,14 @@ describe('formatVersion 31: example styles', () => {
   it('table rows are validated per column and have no _id', () => {
     const rows = (value: unknown) =>
       withStyles([{ name: 'A', values: { rows: [value] } }]);
-    expect(issuesOf(spec(31, rows({ cellTint: '#000000', cellIcon: 'check' })))).toEqual([]);
+    expect(issuesOf(spec(31, rows({ cellTint: '#000000', cellIcon: 'check' })))).toEqual(
+      [],
+    );
     expect(
-      messageAt(spec(31, rows({ cellTint: 'red' })), `${TYPE}.styles[0].values.rows[0].cellTint`),
+      messageAt(
+        spec(31, rows({ cellTint: 'red' })),
+        `${TYPE}.styles[0].values.rows[0].cellTint`,
+      ),
     ).toBeDefined();
   });
 
@@ -251,11 +266,19 @@ describe('formatVersion 31: example styles', () => {
   });
 
   it('an empty name, a ref value, an unknown field and an unknown key are errors at their paths', () => {
-    expect(messageAt(spec(31, withStyles([style({ name: ' ' })])), `${TYPE}.styles[0].name`)).toBeDefined();
+    expect(
+      messageAt(spec(31, withStyles([style({ name: ' ' })])), `${TYPE}.styles[0].name`),
+    ).toBeDefined();
     const values = (v: Json) => withStyles([{ name: 'A', values: v }]);
-    expect(messageAt(spec(31, values({ target: null })), `${TYPE}.styles[0].values.target`)).toBeDefined();
-    expect(messageAt(spec(31, values({ nope: 'x' })), `${TYPE}.styles[0].values.nope`)).toBeDefined();
-    expect(messageAt(spec(31, values({ tint: 'red' })), `${TYPE}.styles[0].values.tint`)).toBeDefined();
+    expect(
+      messageAt(spec(31, values({ target: null })), `${TYPE}.styles[0].values.target`),
+    ).toBeDefined();
+    expect(
+      messageAt(spec(31, values({ nope: 'x' })), `${TYPE}.styles[0].values.nope`),
+    ).toBeDefined();
+    expect(
+      messageAt(spec(31, values({ tint: 'red' })), `${TYPE}.styles[0].values.tint`),
+    ).toBeDefined();
     expect(
       messageAt(spec(31, withStyles([style({ extra: 1 })])), `${TYPE}.styles[0]`),
     ).toBeDefined();
@@ -275,7 +298,9 @@ describe('formatVersion 31: example styles', () => {
     const parsed = parseSpec(spec(31));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    const keys = styleableFields(parsed.spec.layers[0]!.annotationTypes[0]!).map((f) => f.key);
+    const keys = styleableFields(parsed.spec.layers[0]!.annotationTypes[0]!).map(
+      (f) => f.key,
+    );
     expect(keys).toEqual(['tint', 'glyph', 'label', 'size', 'rows']);
   });
 
@@ -292,7 +317,9 @@ describe('formatVersion 31: the JSON Schema', () => {
   it('accepts color, icon, appearance and styles', () => {
     const value = spec(31, (s) => {
       field(s, 2).appearance = true;
-      withStyles([{ name: 'A', values: { tint: '#000000', rows: [{ cellIcon: 'check' }] } }])(s);
+      withStyles([
+        { name: 'A', values: { tint: '#000000', rows: [{ cellIcon: 'check' }] } },
+      ])(s);
     });
     expect(jsonValidator.safeParse(value).success).toBe(true);
   });
@@ -305,6 +332,8 @@ describe('formatVersion 31: the JSON Schema', () => {
         }),
       ).success,
     ).toBe(false);
-    expect(jsonValidator.safeParse(spec(31, withStyles([{ name: 'A' }]))).success).toBe(false);
+    expect(jsonValidator.safeParse(spec(31, withStyles([{ name: 'A' }]))).success).toBe(
+      false,
+    );
   });
 });
