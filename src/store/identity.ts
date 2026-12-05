@@ -1,5 +1,11 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
-import { isValidEmail, peopleDirectory, personFor, type Person } from '../model';
+import {
+  isValidEmail,
+  normalizeEmail,
+  peopleDirectory,
+  personFor,
+  type Person,
+} from '../model';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // The person's identity on this device (Comments stage, decision 10): name and email, through
@@ -168,6 +174,11 @@ export interface ProjectIdentity {
   readonly needsChoice: ReadonlySignal<boolean>;
   /** Signs as the profile; with `remember`, the device keeps the email for the project, otherwise it forgets it. */
   choosePerson(person: Person, remember: boolean): void;
+  /**
+   * A profile was edited (`before` → `saved`): when it is the chosen one, keep signing as it and
+   * re-key the device's memory by its new email (kept or not, as it was before).
+   */
+  profileEdited(before: Person, saved: Person): void;
   /** Signs as an author who has no profile (nothing is written to the project). */
   chooseAuthor(author: Identity, remember: boolean): void;
   /** "Just read for now": no identity in this session; the dialog does not open again. */
@@ -181,6 +192,8 @@ export interface ProjectIdentity {
 export function createProjectIdentity(options: ProjectIdentityOptions): ProjectIdentity {
   const { projectId, remember, people, device } = options;
   const stored = remember ? rememberedChoice(projectId) : null;
+  // Whether the device keeps the choice (what `choosePerson` and `chooseAuthor` were told last).
+  let kept = stored !== null;
   const chosen = signal<Chosen>(
     stored === null
       ? { kind: 'none' }
@@ -218,21 +231,33 @@ export function createProjectIdentity(options: ProjectIdentityOptions): ProjectI
     if (keepIt) rememberMe(projectId, email, name);
     else forgetMe(projectId);
   };
+  const choosePerson = (person: Person, keepIt: boolean) => {
+    kept = keepIt;
+    chosen.value = {
+      kind: 'email',
+      email: person.email,
+      name: null,
+      personId: person.id,
+    };
+    keep(person.email, keepIt);
+  };
+  const isChosenProfile = (before: Person): boolean => {
+    const c = chosen.value;
+    if (c.kind !== 'email' || c.name !== null) return false;
+    if (c.personId !== null) return c.personId === before.id;
+    return normalizeEmail(c.email) === normalizeEmail(before.email);
+  };
   return {
     effective,
     needsChoice,
-    choosePerson(person, keepIt) {
-      chosen.value = {
-        kind: 'email',
-        email: person.email,
-        name: null,
-        personId: person.id,
-      };
-      keep(person.email, keepIt);
+    choosePerson,
+    profileEdited(before, saved) {
+      if (isChosenProfile(before)) choosePerson(saved, kept);
     },
     chooseAuthor(author, keepIt) {
       const email = author.email.trim();
       const name = author.name.trim();
+      kept = keepIt;
       chosen.value = { kind: 'email', email, name, personId: null };
       keep(email, keepIt, name);
     },

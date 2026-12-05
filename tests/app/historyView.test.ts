@@ -260,7 +260,11 @@ describe('restoring a version', () => {
   const full = 'a'.repeat(40);
   const source = { ...side('aaaaaaa'), hash: full, subject: 'Old format' };
 
-  async function setup(restore: (...args: unknown[]) => unknown, readOnly = false) {
+  async function setup(
+    restore: (...args: unknown[]) => unknown,
+    readOnly = false,
+    effective: { name: string; email: string } | null = null,
+  ) {
     vi.resetModules();
     vi.doMock('../../src/store/historyRestore', () => ({
       restoreHistoryVersion: vi.fn(restore),
@@ -269,9 +273,13 @@ describe('restoring a version', () => {
     const view = await import('../../src/app/historyView');
     const base = {
       kind: 'folder',
-      session: { store: { readOnly: signal(readOnly) } },
+      session: {
+        store: { readOnly: signal(readOnly) },
+        who: { effective: signal(effective) },
+      },
     } as unknown as OpenProject;
-    return { ...view, base, repo: {} as never };
+    const { restoreHistoryVersion } = await import('../../src/store/historyRestore');
+    return { ...view, base, repo: {} as never, restoreHistoryVersion };
   }
 
   it('a snapshot restores its commit, a comparison its Before; the working copy and an empty Before restore nothing', async () => {
@@ -297,6 +305,31 @@ describe('restoring a version', () => {
     await h.restoreFromHistory(h.base, h.repo, source);
     expect(h.restoredProposal.value).toBe('restore-aaaaaaa');
     expect(h.restoreStatus.value).toEqual({ status: 'idle' });
+  });
+
+  it('attributes the restore to the project identity, not to the Settings one', async () => {
+    const ana = { name: 'Ana', email: 'ana@example.com' };
+    const h = await setup(async () => ({ ok: true, proposalId: 'p' }), false, ana);
+    const { setIdentity } = await import('../../src/store/identity');
+    setIdentity('Bob', 'bob@example.com');
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoreHistoryVersion).toHaveBeenCalledWith(
+      h.base.session,
+      h.repo,
+      source,
+      'Ana',
+    );
+    // Signed in as nobody: the Settings identity of the device does not stand in.
+    const none = await setup(async () => ({ ok: true, proposalId: 'p' }));
+    const again = await import('../../src/store/identity');
+    again.setIdentity('Bob', 'bob@example.com');
+    await none.restoreFromHistory(none.base, none.repo, source);
+    expect(none.restoreHistoryVersion).toHaveBeenCalledWith(
+      none.base.session,
+      none.repo,
+      source,
+      null,
+    );
   });
 
   it('closes the History view on success, as "Back to the project"', async () => {

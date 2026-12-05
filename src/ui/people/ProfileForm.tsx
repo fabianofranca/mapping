@@ -151,6 +151,11 @@ function startingValues({ person, prefill }: ProfileFormProps): Values {
   return { name: prefill?.name ?? '', email: prefill?.email ?? '', role: '' };
 }
 
+/** A picked file whose crop square is not known yet (the picture is still decoding). */
+function isDecoding(photo: PhotoChoice): boolean {
+  return photo.file !== null && photo.square === null;
+}
+
 /** Whether a photo shows: the one chosen, or the stored one that was not removed. */
 function showsPhoto(person: Person | undefined, photo: PhotoChoice): boolean {
   return photo.file !== null || (person?.photo != null && !photo.removed);
@@ -176,7 +181,10 @@ function useProfileState(props: ProfileFormProps) {
     else if (outcome.error === 'person-email-taken') setTaken(true);
     else setFailure(generalError(outcome.error));
   };
+  // Saving waits for the decoded picture: otherwise the photo would be dropped without a word.
+  const decoding = isDecoding(photo);
   const submit = async () => {
+    if (decoding) return;
     setSubmitted(true);
     setFailure(null);
     if (Object.keys(errors).length > 0) return;
@@ -213,6 +221,7 @@ function useProfileState(props: ProfileFormProps) {
       setFailure('profile.error.photoUnreadable');
     },
     saving,
+    decoding,
     submit,
     failure,
     taken,
@@ -385,7 +394,7 @@ export function ProfileForm(props: ProfileFormProps) {
         </p>
       )}
       <div class="profile-actions">
-        <Button variant="primary" type="submit" disabled={form.saving}>
+        <Button variant="primary" type="submit" disabled={form.saving || form.decoding}>
           {props.submitLabel}
         </Button>
         <Button onClick={props.onCancel}>{t('common.cancel')}</Button>

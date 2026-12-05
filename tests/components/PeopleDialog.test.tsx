@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/pr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleProject } from '../model/fixtures';
 import { sampleThread } from '../model/threadFixtures';
-import { clearIdentity } from '../../src/store/identity';
+import { clearIdentity, rememberedEmail } from '../../src/store/identity';
 import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { PeopleDialog } from '../../src/ui/people/PeopleDialog';
+import { PeopleDialog, ProfileDialog } from '../../src/ui/people/PeopleDialog';
 import { createHarness, type Harness } from './harness';
 
 // The People dialog (stage #4146, PE5, decision 16).
@@ -159,5 +159,45 @@ describe('PeopleDialog', () => {
     expect(screen.getByText('Ana Souza')).toBeTruthy();
     expect(screen.getByText('Carlos Dias')).toBeTruthy();
     expect(screen.queryAllByRole('button', { name: /^Actions for/ }).length).toBe(0);
+  });
+});
+
+describe('ProfileDialog (the person menu)', () => {
+  function mountProfile(harness: Harness, personId: string | null, onClose = vi.fn()) {
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <ProfileDialog personId={personId} onClose={onClose} />
+      </EditorContext.Provider>,
+    );
+    return onClose;
+  }
+
+  it('editing the signed-in profile email keeps the device signed in and re-keys the memory', async () => {
+    const harness = createHarness(sampleProject());
+    const ana = await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    const { who } = harness.context.session;
+    who.choosePerson(ana, true);
+    const projectId = harness.project().project.id;
+    expect(rememberedEmail(projectId)).toBe('ana@example.com');
+    const onClose = mountProfile(harness, ana.id);
+    fireEvent.input(screen.getByLabelText('Email'), {
+      target: { value: 'ana@new.example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(rememberedEmail(projectId)).toBe('ana@new.example.com');
+    expect(who.effective.value?.email).toBe('ana@new.example.com');
+  });
+
+  it('does not turn into "Create profile" when the profile was removed meanwhile', async () => {
+    const harness = createHarness(sampleProject());
+    const ana = await addPerson(harness, 'Ana Souza', 'ana@example.com');
+    const { session } = harness.context;
+    await session.people.remove(ana.id);
+    const onClose = mountProfile(harness, ana.id);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Create profile' })).toBeNull();
+    expect(session.people.list.value).toEqual([]);
+    expect(rememberedEmail(harness.project().project.id)).toBeNull();
   });
 });

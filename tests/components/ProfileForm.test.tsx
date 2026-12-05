@@ -177,4 +177,32 @@ describe('ProfileForm', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(people.list.value[0]?.photo).toBeNull();
   });
+  it('keeps saving off while the picked photo is still decoding, so the photo is never dropped', async () => {
+    let decoded: (bitmap: {
+      width: number;
+      height: number;
+      close: () => void;
+    }) => void = () => undefined;
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => new Promise((resolve) => (decoded = resolve))),
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:big');
+    URL.revokeObjectURL = vi.fn();
+    const user = userEvent.setup();
+    const { people, onSaved } = mount();
+    await user.type(name(), 'Marina Alves');
+    await user.type(email(), 'marina@example.com');
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['x'], 'big.jpg', { type: 'image/jpeg' }));
+    expect(submit().disabled).toBe(true);
+    // Enter in a field submits the form too: it must not save without the photo.
+    fireEvent.submit(submit().closest('form') as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(people.list.value).toHaveLength(0);
+    // Once the picture is decoded the square is known and saving is allowed again.
+    decoded({ width: 200, height: 100, close: () => undefined });
+    await waitFor(() => expect(submit().disabled).toBe(false));
+  });
 });

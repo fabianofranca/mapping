@@ -23,3 +23,7 @@
 
 - Closing the History or Diagnostics window with the X while the History view is open returns focus to its strip button instead of leaving it on the page body: the focus return looked for the window's hidden copy (CL1, stage #4146).
 - The **Edit profile** and **Create your profile** dialogs with the photo crop now fit a 720 px high window: the crop stage shrinks in a short window and its hint uses the dialog's width, so **Save** and **Cancel** stay inside without scrolling (CL1, stage #4146).
+- Editing your own profile's email no longer signs you out: the device's remembered choice follows the new email, also after a reload (closing review of stage #4146).
+- Saving a profile while the picked photo is still being read no longer drops the photo silently: Save waits until the photo is ready (closing review of stage #4146).
+- Restoring a version from the History is attributed to the person signed in the project, not to the Settings identity of the device (closing review of stage #4146).
+- "Edit my profile" no longer turns into "Create profile" when that profile was removed on another machine meanwhile: the dialog closes (closing review of stage #4146).

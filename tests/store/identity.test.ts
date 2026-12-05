@@ -253,4 +253,47 @@ describe('the effective identity of the open project (decision 12)', () => {
     });
     expect(who.needsChoice.value).toBe(false);
   });
+  it("re-keeps the remembered email when the signed-in profile's email is edited", async () => {
+    const first = await make([ANA, BIA]);
+    first.who.choosePerson(ANA, true);
+    const edited = { ...ANA, email: 'ana.souza@example.com' };
+    first.list.value = [edited, BIA];
+    first.who.profileEdited(ANA, edited);
+    expect(first.mod.rememberedEmail('p1')).toBe('ana.souza@example.com');
+    expect(first.who.effective.value?.email).toBe('ana.souza@example.com');
+    // After a reload the device still finds the profile.
+    const again = await make([edited, BIA]);
+    expect(again.who.effective.value).toEqual({
+      name: 'Ana Souza',
+      email: 'ana.souza@example.com',
+    });
+    expect(again.who.needsChoice.value).toBe(false);
+  });
+
+  it('follows an email edit of a profile that was only remembered by email (after a reload)', async () => {
+    const first = await make([ANA]);
+    first.who.choosePerson(ANA, true);
+    const again = await make([ANA]);
+    const edited = { ...ANA, email: 'ana.souza@example.com' };
+    again.list.value = [edited];
+    expect(again.who.effective.value).toBeNull();
+    again.who.profileEdited(ANA, edited);
+    expect(again.who.effective.value?.email).toBe('ana.souza@example.com');
+    expect(again.mod.rememberedEmail('p1')).toBe('ana.souza@example.com');
+  });
+
+  it('an email edit keeps an ephemeral choice ephemeral and ignores other profiles', async () => {
+    const { mod, who, list } = await make([ANA, BIA]);
+    who.choosePerson(ANA, false);
+    const editedBia = { ...BIA, email: 'bia.new@example.com' };
+    list.value = [ANA, editedBia];
+    who.profileEdited(BIA, editedBia);
+    expect(who.effective.value?.email).toBe(ANA.email);
+    expect(mod.rememberedEmail('p1')).toBeNull();
+    const editedAna = { ...ANA, email: 'ana.souza@example.com' };
+    list.value = [editedAna, editedBia];
+    who.profileEdited(ANA, editedAna);
+    expect(who.effective.value?.email).toBe('ana.souza@example.com');
+    expect(mod.rememberedEmail('p1')).toBeNull();
+  });
 });

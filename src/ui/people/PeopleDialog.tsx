@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   nameInitials,
@@ -146,7 +146,9 @@ function ProfileStep({
   readonly mode: Extract<Mode, { kind: 'edit' | 'create' }>;
   readonly onBack: () => void;
 }) {
+  const { session } = useEditor();
   const editing = mode.kind === 'edit';
+  const before = mode.kind === 'edit' ? mode.person : null;
   return (
     <Dialog
       title={t(editing ? 'people.editTitle' : 'people.createTitle')}
@@ -160,7 +162,10 @@ function ProfileStep({
         submitLabel={t(editing ? 'people.save' : 'people.create')}
         autoFocusName
         onCancel={onBack}
-        onSaved={onBack}
+        onSaved={(saved) => {
+          if (before) session.who.profileEdited(before, saved);
+          onBack();
+        }}
       />
     </Dialog>
   );
@@ -292,7 +297,8 @@ export function PeopleDialog({ onClose }: PeopleDialogProps) {
 
 /**
  * One profile in its own dialog (the person menu): `personId` edits that profile; `null` creates
- * the signed-in person's profile, filled in with the Settings identity, and signs as it.
+ * the signed-in person's profile, filled in with the Settings identity, and signs as it. A profile
+ * that no longer exists (removed on another machine) closes the dialog: it never falls into create mode.
  */
 export function ProfileDialog({
   personId,
@@ -305,6 +311,11 @@ export function ProfileDialog({
   const person = personId === null ? undefined : session.people.get(personId);
   const settings = identity.value;
   const who = session.who;
+  const gone = personId !== null && !person;
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+  if (gone) return null;
   return (
     <Dialog
       title={t(person ? 'people.editTitle' : 'people.createTitle')}
@@ -319,7 +330,8 @@ export function ProfileDialog({
         autoFocusName
         onCancel={onClose}
         onSaved={(saved) => {
-          if (!person) who.choosePerson(saved, true);
+          if (person) who.profileEdited(person, saved);
+          else who.choosePerson(saved, true);
           onClose();
         }}
       />
