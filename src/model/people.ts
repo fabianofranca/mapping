@@ -79,26 +79,26 @@ export function personPhotoPath(person: Pick<Person, 'photo'>): string | null {
 // ---------------------------------------------------------------------------
 // Validation (zod)
 
-const isoDate = z.iso
+const isoDate = /* @__PURE__ */ z.iso
   .datetime({ offset: true, error: 'invalid date; use ISO 8601 (UTC)' })
   .transform(normalizeIsoDate);
 
-const personId = z
+const personId = /* @__PURE__ */ z
   .string()
   .regex(PERSON_ID_RE, 'invalid id; use [A-Za-z0-9._-], not starting with a dot');
 
-const personName = z
+const personName = /* @__PURE__ */ z
   .string()
   .trim()
   .min(1, 'cannot be empty')
   .max(PERSON_NAME_MAX, `at most ${PERSON_NAME_MAX} characters`);
 
-const personEmail = z
+const personEmail = /* @__PURE__ */ z
   .string()
   .trim()
   .refine(isValidEmail, 'invalid email; use something@something');
 
-const personRole = z
+const personRole = /* @__PURE__ */ z
   .string()
   .trim()
   .max(PERSON_ROLE_MAX, `at most ${PERSON_ROLE_MAX} characters`)
@@ -109,7 +109,7 @@ function isPersonColor(value: string): value is PersonColor {
   return (PERSON_COLORS as readonly string[]).includes(value);
 }
 
-export const personSchema = z
+export const personSchema = /* @__PURE__ */ z
   .object({
     format: z.literal(PERSON_FORMAT, { error: `must be "${PERSON_FORMAT}"` }),
     formatVersion: z.literal(PERSON_FORMAT_VERSION, {
