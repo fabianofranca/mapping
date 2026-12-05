@@ -273,7 +273,10 @@ export function registerTools(
           locations.map(async (location) => {
             try {
               return projectSummary(
-                await loadProject(roots, location, undefined, { fonts: false }),
+                await loadProject(roots, location, undefined, {
+                  fonts: false,
+                  catalog: false,
+                }),
               );
             } catch (error) {
               if (!(error instanceof ToolError)) throw error;
