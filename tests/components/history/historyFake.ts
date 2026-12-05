@@ -48,6 +48,7 @@ export function entry(
 export interface FakeHistory extends GitHistory {
   readonly set: {
     connection(value: HistoryConnection): void;
+    refreshing(value: boolean): void;
     rows(value: readonly HistoryEntry[]): void;
     done(value: boolean): void;
     shallow(value: boolean): void;
@@ -57,6 +58,7 @@ export interface FakeHistory extends GitHistory {
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
+    refresh: ReturnType<typeof vi.fn>;
     pick: ReturnType<typeof vi.fn>;
     allow: ReturnType<typeof vi.fn>;
     loadMore: ReturnType<typeof vi.fn>;
@@ -76,8 +78,10 @@ export function fakeHistory(
   const summaries = signal<ReadonlyMap<string, RowSummary>>(new Map());
   const uncommitted = signal<UncommittedState>({ status: 'none' });
   const selection = signal<HistorySelection>({ kind: 'none' });
+  const refreshing = signal(false);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
+    refresh: vi.fn(() => Promise.resolve()),
     pick: vi.fn(() => Promise.resolve()),
     allow: vi.fn(() => Promise.resolve()),
     loadMore: vi.fn(() => Promise.resolve()),
@@ -94,6 +98,7 @@ export function fakeHistory(
     uncommitted,
     selection,
     target: signal(null),
+    refreshing,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -101,6 +106,7 @@ export function fakeHistory(
     spies,
     set: {
       connection: (v: HistoryConnection) => (connection.value = v),
+      refreshing: (v: boolean) => (refreshing.value = v),
       rows: (v: readonly HistoryEntry[]) => (rows.value = v),
       done: (v: boolean) => (done.value = v),
       shallow: (v: boolean) => (shallow.value = v),
