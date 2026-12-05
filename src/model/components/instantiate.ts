@@ -151,6 +151,7 @@ import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
 import { anchorFieldValues, type InstanceAnchor } from './anchor';
 import { containerFieldValues, type InstanceContainer } from './container';
+import { styleFieldValues, type InstanceStyle } from './style';
 import { ownDirection, resolveDirections } from './direction';
 import { collectFramePins, pinAt, type FramePins } from './drawingPins';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
@@ -370,6 +371,12 @@ export interface InstantiateOptions {
    */
   readonly container?: InstanceContainer;
   /**
+   * The style of the marking's annotation (v4, stage #4147): what the template and the `sizing` read through
+   * `$style.name`. Absent = no style (no annotation, as in the Catalog and the Playground, or an annotation with none):
+   * the field stays empty. The inner instance of a `component` node receives it.
+   */
+  readonly style?: InstanceStyle;
+  /**
    * Draw the slots hidden by their `visible` (and the frames of the template that hold one) as if they were
    * visible: the pass that tells where a hidden slot would be (#1978), so a child stays assigned to it. The
    * scene is only read for the slots' boxes, never drawn.
@@ -440,6 +447,7 @@ const nestedKey = (
     JSON.stringify(options.provided ?? null),
     JSON.stringify(options.inDrawing ?? null),
     JSON.stringify(options.container ?? null),
+    options.style?.name ?? '',
     JSON.stringify(values),
     what,
   ].join('|');
@@ -862,6 +870,7 @@ function createEngine(
     [DIRECTION_FIELD]: rootDirection,
     ...anchorFieldValues(options.anchor),
     ...containerFieldValues(options.container),
+    ...styleFieldValues(options.style),
     ...providedFields(options.provided),
     [sizeKey('width')]: instanceSize.width,
     [sizeKey('height')]: instanceSize.height,
@@ -2214,6 +2223,7 @@ function createEngine(
       ...(options.tokenNamed === undefined ? {} : { tokenNamed: options.tokenNamed }),
       direction: dirOf(node),
       ...(options.container === undefined ? {} : { container: options.container }),
+      ...(options.style === undefined ? {} : { style: options.style }),
       nestingDepth: componentDepth + 1,
       nestedMemo,
       ...(options.reportIntended === true ? { reportIntended: true } : {}),
@@ -2231,6 +2241,7 @@ function createEngine(
         ...plan.values,
         [DIRECTION_FIELD]: dirOf(node),
         ...containerFieldValues(options.container),
+        ...styleFieldValues(options.style),
         ...providedFields(innerScope(node)),
       },
       innerTokens(node),

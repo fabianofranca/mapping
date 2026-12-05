@@ -109,6 +109,7 @@ export function fitComponentSize(
     anchor: options.anchor,
     direction: options.direction,
     container: options.container,
+    style: options.style,
   });
   const auto = { ...followedAxes(resolved), ...fit.auto };
   const kinds = {
@@ -138,6 +139,7 @@ export function fitComponentSize(
     anchor: options.anchor,
     direction: options.direction,
     container: options.container,
+    style: options.style,
   };
   const floor = (name: SizingAxis, value: number): number => {
     if (kinds[name] === 'keep') return value;

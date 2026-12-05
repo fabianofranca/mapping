@@ -3,6 +3,8 @@ import type { InstanceContainer } from './components/container';
 import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
 import { projectIndex } from './projectIndex';
+import { STYLE_NAME_FIELD } from './components/expressions';
+import { resolvedPlain, styleOf } from './styleResolve';
 import type {
   AnchorSide,
   FieldRow,
@@ -21,6 +23,7 @@ import {
   type ResolvedRef,
 } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
+import { findSpecType } from './specLookup';
 import { isEmptyValue } from './typed';
 import type { Annotation, JsonValue, Project, Rect } from './types';
 
@@ -60,6 +63,17 @@ function rowText(target: Extract<ResolvedRef, { kind: 'row' }>): string {
   return typeof value === 'string' && value !== '' ? value : `#${target.index + 1}`;
 }
 
+/** The stored value of the target field, as its annotation means it: a typed target follows its style (stage #4147). */
+function targetValue(
+  p: Project,
+  target: Extract<ResolvedRef, { kind: 'field' }>,
+): JsonValue | undefined {
+  const { annotation, key } = target;
+  const type = annotation.type === null ? null : findSpecType(p, annotation.type);
+  if (type === null || annotation.style === undefined) return annotation.values?.[key];
+  return resolvedPlain(p, annotation, type.type)[key] ?? annotation.values?.[key];
+}
+
 /** Value of an already resolved reference for the field's `key`; warnings go to `warnings`. */
 function refValue(
   p: Project,
@@ -87,7 +101,7 @@ function refValue(
     case 'row':
       return rowText(target);
     case 'field': {
-      const raw = target.annotation.values?.[target.key];
+      const raw = targetValue(p, target);
       // The target is another reference: it is not followed (one level only).
       if (
         target.field?.type === 'ref' ||
@@ -152,7 +166,9 @@ function tableValue(
  * row's label). A target that is another `ref` is not followed (`reference through more than one
  * level: <field>`); a target in the annotation itself is a cycle (`reference cycle: <field>`); a
  * target that does not exist becomes `null` (`broken reference: <field>`). The same holds for the
- * cell of a table `ref` column, with the field written `table[2].column`.
+ * cell of a table `ref` column, with the field written `table[2].column`. The values are the resolved ones (a linked field
+ * stored empty follows the annotation's style, `resolvedValues`), and an annotation with a style also carries the
+ * reserved `$style.name`.
  */
 export function drawingValues(
   p: Project,
@@ -160,7 +176,11 @@ export function drawingValues(
   type: SpecAnnotationType,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
 ): DrawingValues {
-  const raw = annotation.values ?? {};
+  // What the annotation means: a linked field it stores empty follows its style (an annotation with none reads its own).
+  const raw: Record<string, JsonValue | undefined> =
+    annotation.style === undefined
+      ? (annotation.values ?? {})
+      : resolvedPlain(p, annotation, type);
   const values: Record<string, FieldValue> = {};
   const warnings: ModelMessage[] = [];
   for (const field of type.fields) {
@@ -176,6 +196,9 @@ export function drawingValues(
       values[field.key] = simpleValue(field, value);
     }
   }
+  // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
+  const style = styleOf(p, annotation);
+  if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
   return { values, warnings };
 }
 

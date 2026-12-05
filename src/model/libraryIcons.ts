@@ -52,6 +52,9 @@ export function nameFields(expr: unknown): string[] {
   return nested.flatMap(nameFields);
 }
 
+/** The name of a project icon pack's icon: `<pack>:<name>`. */
+const PACK_ICON_NAME = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-_]*$/;
+
 /**
  * Level 2: every literal name of an `icon` node exists in the set. Without `icons` declared in the
  * specialization the name cannot be checked and the node would only draw a placeholder: an error too.
@@ -65,6 +68,8 @@ export function iconLiteralIssues(
   const out: LibraryIssue[] = [];
   for (const node of nodes) {
     for (const literal of nameLiterals(node.name, node.path)) {
+      // `<pack>:<name>` is an icon of a project's icon pack: the library cannot know it (stage #4147, decision 22).
+      if (PACK_ICON_NAME.test(literal.value)) continue;
       if (set !== undefined && Object.hasOwn(set.icons, literal.value)) continue;
       // Declared set but unreadable: the file's error was already given at level 1.
       if (iconsPath !== undefined && set === undefined) continue;

@@ -20,6 +20,7 @@ import {
   typeOfAnnotation,
   type ResolvedType,
 } from './specLookup';
+import { resolvedPlain } from './styleResolve';
 import { checkSimpleValue, isEmptyValue } from './typed';
 import { typeAppliesTo, type SpecRefAccepts } from './spec';
 import type { Annotation, JsonValue, Project } from './types';
@@ -191,7 +192,9 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
   const resolved = typeOfAnnotation(p, a);
   if (!resolved) return [{ code: 'unknown-type' }];
   const { type } = resolved;
-  const values = a.values;
+  const stored = a.values;
+  // What the fields mean: a linked field that follows its style is filled by it (decision 22).
+  const values = resolvedPlain(p, a, type);
 
   if (!layer || !layer.spec || layer.spec.specId !== a.type.specId) {
     issues.push({ code: 'layer-mismatch' });
@@ -204,7 +207,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
   }
   issues.push(...containerClassIssues(p, a, resolved));
 
-  for (const key of Object.keys(values)) {
+  for (const key of Object.keys(stored)) {
     if (!fieldOf(type, key)) issues.push({ code: 'unknown-field', key });
   }
 

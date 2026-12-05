@@ -16,6 +16,7 @@ import type {
 } from './componentFormat';
 import { type InstanceAnchor, anchorFieldValues } from './anchor';
 import { type InstanceContainer, containerFieldValues } from './container';
+import { type InstanceStyle, styleFieldValues } from './style';
 import { DIRECTION_FIELD, evaluate, evaluateCondition, isEmpty } from './expressions';
 import { type ResolvedTokens, substituteTokens } from './tokens';
 import { describeValue, isIntrinsicSize, parseSizeSpec } from './layoutValues';
@@ -53,6 +54,8 @@ function plainSpec(value: unknown): InstanceSizeSpec | undefined {
 export interface ReservedValues {
   readonly anchor?: InstanceAnchor | undefined;
   readonly container?: InstanceContainer | undefined;
+  /** The annotation's style (`$style.name`); absent in a preview and on an annotation with none. */
+  readonly style?: InstanceStyle | undefined;
   readonly direction?: Direction | undefined;
 }
 
@@ -63,6 +66,7 @@ function withReserved(values: FieldValues, reserved: ReservedValues): FieldValue
     [DIRECTION_FIELD]: reserved.direction ?? 'ltr',
     ...anchorFieldValues(reserved.anchor),
     ...containerFieldValues(reserved.container),
+    ...styleFieldValues(reserved.style),
   };
 }
 
