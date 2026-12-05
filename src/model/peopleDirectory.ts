@@ -1,6 +1,6 @@
 import { personColorFor, personPhotoPath, type Person, type PersonColor } from './people';
 import type { Thread, ThreadAuthor } from './thread';
-import { initials, normalizeEmail } from './threadUsers';
+import { initials, nameInitials, normalizeEmail } from './threadUsers';
 
 // The people directory (stage #4146, decision 9): the readable profiles plus the authors who appear
 // only in conversations. Pure and memoized by the people list and the thread list, so the UI reads it
@@ -179,7 +179,7 @@ export function faceOf(directory: PeopleDirectory, author: ThreadAuthor): Face {
   if (profile) {
     return {
       name: profile.name,
-      initials: initials({ kind: 'human', name: profile.name, email: profile.email }),
+      initials: nameInitials(profile.name),
       color: profile.color,
       photoPath: personPhotoPath(profile),
       profile,
