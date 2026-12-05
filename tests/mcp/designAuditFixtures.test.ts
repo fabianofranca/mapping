@@ -3,36 +3,161 @@ import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries
 import { auditFixture, runFixture } from './designAuditSupport';
 
 // The design audit on the fixture screens of the shared libraries (stage #3587, decision 27). The checks that need
-// a runner (spacing, contrast, type) have none yet in this phase, so only the accessibility codes can appear.
+// a runner (contrast, type, alignment) have none yet in this phase, so only the accessibility codes and the four
+// spacing codes can appear.
 
 const ACCESSIBILITY_CODES = [
   'touch-target-small',
   'touch-target-overlap',
   'accessible-label-missing',
 ];
+const SPACING_CODES = [
+  'spacing-off-scale',
+  'spacing-inconsistent',
+  'spacing-proximity',
+  'edge-crowded',
+] as const;
+
+const countByCheck = (findings: readonly { check: string }[]): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const f of findings) counts[f.check] = (counts[f.check] ?? 0) + 1;
+  return counts;
+};
+
+const KNOWN_CODES = [...ACCESSIBILITY_CODES, ...SPACING_CODES];
 
 describe.each(SCREEN_LIBRARIES)(
   'the design audit on the fixture screens of $id',
   (lib: ScreenLibrary) => {
-    it('Team audits with no error, picks the library and gives only accessibility findings', async () => {
+    it('Team audits with no error, picks the library and gives only the codes of this phase', async () => {
       const containers = await auditFixture(lib, lib.screens.team);
       expect(containers).toHaveLength(4);
       for (const { containerId, audit } of containers) {
         expect(audit.library.spec, containerId).toBe(lib.id);
         expect(
-          audit.findings.every((f) => ACCESSIBILITY_CODES.includes(f.check)),
+          audit.findings.every((f) => KNOWN_CODES.includes(f.check)),
           JSON.stringify(audit.findings),
         ).toBe(true);
         expect(audit.skipped.every((s) => s.reason !== 'no-instances')).toBe(true);
       }
     });
 
-    it('Team has no must finding of accessibility on its main screen', async () => {
-      const [main] = await auditFixture(lib, lib.screens.team);
-      expect(main!.audit.findings).toEqual([]);
+    it('Team has no accessibility finding on any of its screens', async () => {
+      for (const { audit } of await auditFixture(lib, lib.screens.team)) {
+        expect(
+          audit.findings.filter((f) => ACCESSIBILITY_CODES.includes(f.check)),
+        ).toEqual([]);
+      }
     });
   },
 );
+
+const ui = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
+const blocks = SCREEN_LIBRARIES.find((l) => l.id === 'blocks')!;
+
+describe('the clean Team of the rich library', () => {
+  it.each([
+    ['light', { theme: 'light' }],
+    ['dark', { theme: 'dark' }],
+  ])('gives no finding of the four spacing checks in %s', async (_name, mode) => {
+    const { containers } = await runFixture(ui, ui.screens.team, undefined, mode);
+    expect(containers).toHaveLength(4);
+    for (const { name, audit } of containers) {
+      expect(
+        audit.findings.filter((f) => KNOWN_CODES.includes(f.check)),
+        name,
+      ).toEqual([]);
+    }
+  });
+});
+
+// The Team of `blocks` is pinned as observed, each finding read and judged right: the library's components
+// carry a literal 8-unit padding and the pane is 1280 units wide, where the default screen margin is 24, so
+// every part that spans the pane is crowded on its two sides and the `action` on its left side; the `stack` of
+// entries has 6 inside and 8 outside, 1.33 times and below the ratio of 1.5.
+describe('the Team of the bare library, as observed', () => {
+  it('gives edge-crowded findings at 8 units from a 24-unit default margin and one proximity finding', async () => {
+    const { containers } = await runFixture(blocks, blocks.screens.team, [
+      ...SPACING_CODES,
+    ]);
+    expect(containers.map((c) => countByCheck(c.audit.findings))).toEqual([
+      { 'spacing-proximity': 1, 'edge-crowded': 7 },
+      { 'edge-crowded': 5 },
+      { 'edge-crowded': 6 },
+      { 'edge-crowded': 5 },
+    ]);
+    for (const { audit } of containers) {
+      for (const f of audit.findings.filter((x) => x.check === 'edge-crowded')) {
+        expect(f.measured).toMatchObject({ distance: 8 });
+        expect(f.expected).toEqual({ margin: 24 });
+        expect(f.basis).toBe('default');
+      }
+    }
+    const [main] = containers;
+    const proximity = main!.audit.findings.find((f) => f.check === 'spacing-proximity');
+    expect(proximity!.measured).toEqual({ inside: 6, outside: 8, ratio: 1.33 });
+    expect(proximity!.expected).toEqual({ minRatio: 1.5 });
+  });
+});
+
+describe.each(SCREEN_LIBRARIES)('the spacing batch of $id', (lib: ScreenLibrary) => {
+  const file = lib.screens.design;
+
+  it('gives exactly one finding of each of the four checks, on the markings its group holds', async () => {
+    const { containers, project } = await runFixture(lib, file, [...SPACING_CODES]);
+    expect(containers).toHaveLength(1);
+    const { audit } = containers[0]!;
+    expect(audit.library.spec).toBe(lib.id);
+    expect(audit.skipped).toEqual([]);
+    expect(countByCheck(audit.findings)).toEqual({
+      'spacing-off-scale': 1,
+      'spacing-inconsistent': 1,
+      'spacing-proximity': 1,
+      'edge-crowded': 1,
+    });
+    const labelOf = (id: string): string | undefined => {
+      const a = project.annotations.find((x) => x.markingId === id);
+      const value = a?.values?.label ?? a?.values?.caption;
+      return typeof value === 'string' ? value : undefined;
+    };
+    const by = (check: string): string[] =>
+      audit.findings
+        .find((f) => f.check === check)!
+        .markings.map((id) => labelOf(id) ?? 'group');
+    expect(by('spacing-off-scale')).toEqual(['First', 'Second']);
+    expect(by('spacing-inconsistent')).toEqual(['Two', 'Three']);
+    expect(by('edge-crowded')).toEqual(['Crowded']);
+    expect(by('spacing-proximity')).toHaveLength(1);
+  });
+
+  it('measures each finding against the library: scale, gaps, ratio and margin', async () => {
+    const { containers } = await runFixture(lib, file, [...SPACING_CODES]);
+    const find = (check: string) =>
+      containers[0]!.audit.findings.find((f) => f.check === check)!;
+    const off = find('spacing-off-scale');
+    const rich = lib.id === 'ui';
+    expect(off.measured).toEqual({ gap: rich ? 10 : 4, axis: 'vertical', count: 1 });
+    expect(off.expected).toEqual({
+      nearest: rich
+        ? {
+            below: { value: 8, token: 'space-8' },
+            above: { value: 12, token: 'space-12' },
+          }
+        : { below: { value: 2 }, above: { value: 6 } },
+    });
+    expect(find('spacing-inconsistent').measured).toEqual({
+      gaps: rich ? [12, 16] : [6, 8],
+      axis: 'vertical',
+    });
+    expect(find('spacing-proximity').measured).toEqual(
+      rich
+        ? { inside: 16, outside: 16, ratio: 1 }
+        : { inside: 6, outside: 8, ratio: 1.33 },
+    );
+    expect(find('edge-crowded').measured).toEqual({ side: 'left', distance: 8 });
+    expect(find('edge-crowded').expected).toEqual({ margin: rich ? 16 : 24 });
+  });
+});
 
 describe('the known finding batch of the rich library', () => {
   const ui = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;

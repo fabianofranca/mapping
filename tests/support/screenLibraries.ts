@@ -35,6 +35,8 @@ export interface ScreenLibrary {
     readonly team: string;
     readonly overflow: string;
     readonly finding?: string;
+    /** The Team screen with exactly one finding of each of the four spacing checks (stage #3587). */
+    readonly design: string;
   };
 }
 
@@ -49,6 +51,7 @@ export const SCREEN_LIBRARIES: readonly ScreenLibrary[] = [
       team: `${SCREEN_LIBRARIES_DIR}/screens/ui-team.operations.json`,
       overflow: `${SCREEN_LIBRARIES_DIR}/screens/ui-team-overflow.operations.json`,
       finding: `${SCREEN_LIBRARIES_DIR}/screens/ui-team-finding.operations.json`,
+      design: `${SCREEN_LIBRARIES_DIR}/screens/ui-team-design.operations.json`,
     },
   },
   {
@@ -60,6 +63,7 @@ export const SCREEN_LIBRARIES: readonly ScreenLibrary[] = [
     screens: {
       team: `${SCREEN_LIBRARIES_DIR}/screens/blocks-team.operations.json`,
       overflow: `${SCREEN_LIBRARIES_DIR}/screens/blocks-team-overflow.operations.json`,
+      design: `${SCREEN_LIBRARIES_DIR}/screens/blocks-team-design.operations.json`,
     },
   },
 ];

@@ -1,7 +1,13 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { serialize, type ComponentDrawings, type Project } from '../../src/model';
+import {
+  serialize,
+  setProjectDrawingMode,
+  type ComponentDrawings,
+  type DrawingModeSelection,
+  type Project,
+} from '../../src/model';
 import { auditContainer, type DesignAudit } from '../../src/model/design/audit';
 import { runBatch, type BatchIo } from '../../mcp/batch';
 import { projectDrawings } from '../../mcp/drawings';
@@ -58,12 +64,14 @@ async function emptyProjectIn(base: string, roots: Roots): Promise<LoadedProject
 
 /**
  * Runs the fixture batch `file` of the library on an empty project and audits every container it created.
- * `checks` narrows the run like `DesignAuditContext.checks`. A batch that has an error fails the call.
+ * `checks` narrows the run like `DesignAuditContext.checks`; `mode` is the project's drawing mode the audit reads
+ * (`{ theme: 'dark' }`), applied after the batch. A batch that has an error fails the call.
  */
 export async function runFixture(
   lib: ScreenLibrary,
   file: string,
   checks?: readonly string[],
+  mode?: DrawingModeSelection,
 ): Promise<FixtureRun> {
   const base = mkdtempSync(join(tmpdir(), 'mapping-design-audit-'));
   try {
@@ -78,9 +86,11 @@ export async function runFixture(
     };
     const result = await runBatch(loaded, batchOf(lib, file), io);
     if (result.errors.length > 0) throw new Error(JSON.stringify(result.errors));
+    const project =
+      mode === undefined ? result.project : setProjectDrawingMode(result.project, mode);
     const after: LoadedProject = {
       ...loaded,
-      project: result.project,
+      project,
       catalog: result.catalog,
       ...(result.fonts === undefined ? {} : { fonts: result.fonts }),
     };
@@ -88,14 +98,14 @@ export async function runFixture(
     const created = result.created.filter((c) => c.kind === 'i');
     const containers = created.map(({ id }) => ({
       containerId: id,
-      name: result.project.containers.find((c) => c.id === id)?.name ?? '',
-      audit: auditContainer(result.project, id, {
+      name: project.containers.find((c) => c.id === id)?.name ?? '',
+      audit: auditContainer(project, id, {
         drawings,
         catalog: result.catalog,
         ...(checks === undefined ? {} : { checks }),
       }),
     }));
-    return { project: result.project, drawings, containers };
+    return { project, drawings, containers };
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
