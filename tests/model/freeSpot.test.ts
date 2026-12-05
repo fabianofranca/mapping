@@ -10,10 +10,12 @@ import {
   placementNear,
   rectsOverlap,
   addContainer,
+  createMarking,
   imageCanvasRect,
   type Rect,
 } from '../../src/model';
 import { arrowBase } from './arrowFixtures';
+import { emptyProject } from './fixtures';
 
 // The "free spot" cores extracted from `placementNear` and `placeFloatingNear` (v16): they receive
 // the obstacles and also serve the arrival of perspectives.
@@ -58,18 +60,12 @@ describe('nearestFreeSpot', () => {
   it('is the same result as placementNear', () => {
     const p = arrowBase();
     const size = { width: 800, height: 600 };
-    const obstacles = [
-      ...p.containers.map((c) => ({
-        x: c.placement.x,
-        y: c.placement.y,
-        width: c.width * c.placement.scale,
-        height: c.height * c.placement.scale,
-      })),
-      // The non-floating canvas markings are obstacles too (CL1).
-      ...p.markings
-        .filter((m) => m.containerId === null && !m.floating)
-        .map((m) => m.rect),
-    ];
+    const obstacles = p.containers.map((c) => ({
+      x: c.placement.x,
+      y: c.placement.y,
+      width: c.width * c.placement.scale,
+      height: c.height * c.placement.scale,
+    }));
     for (const center of [
       { x: 500, y: 500 },
       { x: 2500, y: 400 },
@@ -241,5 +237,24 @@ describe('addContainer near canvas markings (CL1, F2 of R46.9)', () => {
     const after = next.markings.find((m) => m.id === 'H');
     expect(after?.containerId).toBeNull();
     expect(after?.rect).toEqual(note.rect);
+  });
+});
+
+describe('addContainer and canvas markings (CL1, scope of the rule)', () => {
+  it('a marking at least as large as the new container is not an obstacle (it may hold it)', () => {
+    const p = createMarking(emptyProject(), {
+      id: 'G',
+      containerId: null,
+      rect: { x: 0, y: 0, width: 5000, height: 5000 },
+    });
+    const next = addContainer(p, {
+      id: 'Z',
+      file: 'z.png',
+      width: 100,
+      height: 100,
+      center: { x: 2500, y: 2500 },
+    });
+    // G holds the container: it stays its parent, not pushed away.
+    expect(next.containers.find((c) => c.id === 'Z')?.parentId).toBe('G');
   });
 });
