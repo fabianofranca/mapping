@@ -22,8 +22,11 @@ import {
   tableView,
 } from '../../store/tableWindow';
 import type { Selection } from '../../store/ui';
+import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { annotationLabel, arrowText, markingLabel } from '../labels';
+import { OpenMarkContext } from '../review/ChangeMark';
+import { useReviewItemExtension, useShownReviewItem } from '../review/reviewItem';
 import { ToolWindow } from '../ToolWindow';
 import { BoundTable } from './BoundTable';
 import { findTableCell } from './tableFocus';
@@ -98,17 +101,33 @@ function useFocusRequest(root: RefObject<HTMLDivElement | null>): void {
   });
 }
 
+/**
+ * What the window shows: the project in view and the selection it follows. In a review (TW5) it
+ * follows the item the Details show, read-only, over that item's project, with the review's marks.
+ */
+function useSource() {
+  const { ui, review } = useEditor();
+  const reviewing = review.proposalId.value !== null;
+  const reviewed = useShownReviewItem();
+  const item = reviewing ? reviewed : null;
+  const { ext, openMark } = useReviewItemExtension(item);
+  const project = item?.project ?? review.derived.shownProject.value;
+  const selection: Selection = item
+    ? { kind: item.arrow ? 'arrow' : item.kind, id: item.id }
+    : ui.selection.value;
+  return { project, selection, ext, openMark, reviewing };
+}
+
 export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
-  const { store, ui, review } = useEditor();
-  const project = review.derived.shownProject.value;
-  const selection = ui.selection.value;
+  const { store } = useEditor();
+  const { project, selection, ext, openMark, reviewing } = useSource();
   const location = tableLocation.value;
   const body = useRef<HTMLDivElement>(null);
   useLocationSync(project, selection);
   useFocusRequest(body);
   if (!project) return null;
 
-  const readOnly = store.locked.value || panel.busy;
+  const readOnly = store.locked.value || panel.busy || reviewing;
   const shown = location
     ? shownOf(project, location.annotationId, location.fieldKey)
     : null;
@@ -123,41 +142,47 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
 
   return (
     <ToolWindow id="table">
-      <div class="table-window" ref={body}>
-        {location && shown ? (
-          <TableNavigator
-            annotationName={ownerName(project, shown.annotation)}
-            tables={tables}
-            location={location}
-            view={tableView.value}
-            onLocation={setTableLocation}
-            actions={actions}
-            bindLevel={(_level, index) => {
-              if (index !== 0) return null;
-              const field = shown.fields.find((f) => f.key === location.fieldKey);
-              if (!field) return null;
-              return {
-                render: (ctx) => (
-                  <BoundTable
-                    field={field}
-                    annotation={shown.annotation}
-                    project={project}
-                    readOnly={readOnly}
-                    onGoToAnnotation={panel.onGoToAnnotation}
-                    subTables={ctx.subTables}
-                    chrome="pane"
-                  />
-                ),
-              };
-            }}
-          />
-        ) : (
-          <>
-            <div class="table-bar table-bar-end">{actions}</div>
-            <p class="table-window-empty">{emptyText(selection, location !== null)}</p>
-          </>
-        )}
-      </div>
+      <DetailsExtensionContext.Provider value={ext}>
+        <OpenMarkContext.Provider value={openMark}>
+          <div class="table-window" ref={body}>
+            {location && shown ? (
+              <TableNavigator
+                annotationName={ownerName(project, shown.annotation)}
+                tables={tables}
+                location={location}
+                view={tableView.value}
+                onLocation={setTableLocation}
+                actions={actions}
+                bindLevel={(_level, index) => {
+                  if (index !== 0) return null;
+                  const field = shown.fields.find((f) => f.key === location.fieldKey);
+                  if (!field) return null;
+                  return {
+                    render: (ctx) => (
+                      <BoundTable
+                        field={field}
+                        annotation={shown.annotation}
+                        project={project}
+                        readOnly={readOnly}
+                        onGoToAnnotation={panel.onGoToAnnotation}
+                        subTables={ctx.subTables}
+                        chrome="pane"
+                      />
+                    ),
+                  };
+                }}
+              />
+            ) : (
+              <>
+                <div class="table-bar table-bar-end">{actions}</div>
+                <p class="table-window-empty">
+                  {emptyText(selection, location !== null)}
+                </p>
+              </>
+            )}
+          </div>
+        </OpenMarkContext.Provider>
+      </DetailsExtensionContext.Provider>
     </ToolWindow>
   );
 }

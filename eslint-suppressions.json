@@ -636,7 +636,7 @@
   },
   "src/ui/review/ReviewPanel.tsx": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/ui/review/changeText.ts": {

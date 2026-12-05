@@ -95,9 +95,9 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
             )}
           </span>
           {field.description && <HelpTip name={label} text={field.description} />}
-          {mark}
         </>
       )}
+      {mark}
       <span class="table-field-count">
         {rows.length === 1
           ? t('typed.rowsOne')
@@ -125,7 +125,7 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
  */
 export function TableEditor({ onAddRow, chrome = 'field', ...grid }: TableEditorProps) {
   const { field, rows, readOnly, annotationId } = grid;
-  const review = useReviewParts(field.key, annotationId, chrome);
+  const review = useReviewParts(field.key, annotationId);
   const gridRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const addRow = useAddRow(onAddRow, readOnly, gridRef);
@@ -159,14 +159,10 @@ export function TableEditor({ onAddRow, chrome = 'field', ...grid }: TableEditor
   );
 }
 
-/** The review extension's parts (mark, area below the head, note); empty outside the Details. */
-function useReviewParts(
-  key: string,
-  annotationId: string | undefined,
-  chrome: 'field' | 'pane',
-) {
+/** The review extension's parts (mark, area below the head, note); empty outside a review. */
+function useReviewParts(key: string, annotationId: string | undefined) {
   const inherited = useDetailsExtension();
-  if (!inherited || annotationId === undefined || chrome !== 'field') {
+  if (!inherited || annotationId === undefined) {
     return { mark: null, below: null, note: null };
   }
   const slot = `values.${key}`;
