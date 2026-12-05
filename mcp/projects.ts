@@ -533,6 +533,8 @@ export function drawingKeyOfLoaded(loaded: LoadedProject): string | undefined {
 export interface LoadOptions {
   /** Interprets the fonts of the libraries (default). `false` in tools that only count (`list_projects`). */
   readonly fonts?: boolean;
+  /** Reads the libraries' components (default). `false` gives `EMPTY_CATALOG` (`list_projects` only counts). */
+  readonly catalog?: boolean;
   /**
    * Reads `mapping.json` and the `specs/` files from here instead of the working folder (`get_project_at`
    * reads a commit). With a reader the fonts are not loaded and the drawing has no key (nothing is memoized
@@ -714,7 +716,10 @@ export async function loadProject(
     given,
     options.reader === undefined,
   );
-  const catalog = await loadCatalogFrom(reader, result.project);
+  const catalog =
+    options.catalog === false
+      ? EMPTY_CATALOG
+      : await loadCatalogFrom(reader, result.project);
   // A snapshot from another reader (a commit) has no fonts and no drawing key: nothing is memoized by revision.
   const withFonts = options.fonts !== false && options.reader === undefined;
   const drawingKey = withFonts
