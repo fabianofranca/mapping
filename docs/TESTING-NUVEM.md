@@ -131,7 +131,7 @@ The full round (R0 to R92) runs in **simultaneous sessions, one per block of the
 | 2     | R0, section 6, R25, R52, R68 and R79                                                                      | 176   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78 and R77                                             | 198   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91, R92 and visual pass   | 218   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R81                                                  | 172   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R81 and R87                                             | 186   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                              | 210   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88 and R90                                             | 196   |
 | 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76, R86 and R89               | 201   |

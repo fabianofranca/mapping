@@ -77,6 +77,6 @@
     "Raised to 3,211,264 (3,136 KiB) by the budget rule (2026-12-04, epic `copy-paste`): excess of 20512 bytes, growth of 26464 bytes over `main`. Above the limits: excess above 14 KiB; raises since the owner review above 64 KiB.",
     "Raised to 3,227,648 (3,152 KiB) by the budget rule (2026-12-04, epic `component-search`): excess of 5657 bytes, growth of 12549 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,244,032 (3,168 KiB) by the budget rule (2026-12-05, epic `component-search`): excess of 2211 bytes, growth of 18727 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
-    "Raised to 3,260,416 (3,184 KiB) by the budget rule (2026-12-05, epic `large-project-speed`): excess of 4006 bytes, growth of 7611 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
+    "Raised to 3,260,416 (3,184 KiB) by the budget rule (2026-12-05, epic `git-restore`): excess of 8009 bytes, growth of 11614 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
 }

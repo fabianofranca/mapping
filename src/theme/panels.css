@@ -1450,6 +1450,19 @@ button.tree-toggle:hover {
   white-space: nowrap;
 }
 
+.history-bar-status {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-bar-status[role='alert'] {
+  color: var(--color-danger);
+}
+
 .history-bar-note {
   flex: 0 100 auto;
   display: inline-flex;

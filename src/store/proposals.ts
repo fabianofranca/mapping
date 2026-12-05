@@ -20,7 +20,14 @@ import {
   type LoadedProposals,
   type ProposalProblem,
 } from '../storage/loadProposals';
-import type { ProjectStorage } from '../storage/types';
+import {
+  isProposalImagePath,
+  isProposalPackagePath,
+  proposalIdOfPath,
+  type ProjectStorage,
+} from '../storage/types';
+import { FOLDER_CONCURRENCY } from '../storage/folderConcurrency';
+import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
 
 // The change proposals of the open project (stage 4): the in-memory list, reading the
@@ -77,6 +84,19 @@ export type RemoveProposalError =
 export type RemoveProposalResult =
   | { readonly ok: true; readonly proposal: Proposal }
   | { readonly ok: false; readonly error: RemoveProposalError };
+
+/** Why `ProposalStore.create` refused or failed. */
+export type CreateProposalError =
+  /** A proposal with that id is already in the list, has a problem, or has a folder in `proposals/`. */
+  | 'exists'
+  /** A file does not go to `proposals/<id>/images/…` or `proposals/<id>/specs/<folder>/…` of this proposal. */
+  | 'invalid-path'
+  /** The storage could not write the folder (it was removed again). */
+  | 'write-failed';
+
+export type CreateProposalResult =
+  | { readonly ok: true; readonly proposal: Proposal }
+  | { readonly ok: false; readonly error: CreateProposalError };
 
 export type MutationOutcome<T, E extends string> =
   | { readonly ok: true; readonly proposal: Proposal; readonly value: T }
@@ -166,6 +186,20 @@ export interface ProposalStore {
     id: string,
     mutation: Mutation<T, E>,
   ): Promise<MutationOutcome<T, E>>;
+  /**
+   * Creates a proposal the app itself built (the restore of a version from git, stage #3229), in the
+   * same queue as the other writes. `files` are the files that wait next to it, by project path
+   * (`proposals/<id>/images/…` and `proposals/<id>/specs/<folder>/…`, nothing else): they are
+   * written first and `proposal.json` last, like the MCP does, so a folder without `proposal.json`
+   * never looks like a proposal; if any write fails the whole `proposals/<id>/` is removed. It
+   * refuses `exists` if the id is taken and `invalid-path` for a file outside this proposal's
+   * folder, writing nothing in both. On success the proposal is in the list (as written, with
+   * `revision` 0) and `onChanged` runs, with no `added` notice: the person asked for it.
+   */
+  create(
+    proposal: Proposal,
+    files?: ReadonlyMap<string, Blob>,
+  ): Promise<CreateProposalResult>;
   /**
    * Deletes the proposal from the storage (the whole `proposals/<id>/`) and from the list, in the same queue:
    * rereads the file first and refuses if it became open again (the agent may have reopened
@@ -414,6 +448,50 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
     return { ok: true, proposal: entry.proposal };
   };
 
+  /** Is the id taken: known, a problem, or a folder already in the storage (the MCP may have just made it)? */
+  const idTaken = async (id: string): Promise<boolean> => {
+    if (known.has(id) || problemMap.has(id)) return true;
+    return (await storage.listProposals()).includes(id);
+  };
+
+  const createNow = async (
+    proposal: Proposal,
+    files: ReadonlyMap<string, Blob>,
+  ): Promise<CreateProposalResult> => {
+    const { id } = proposal;
+    for (const path of files.keys()) {
+      const mine = proposalIdOfPath(path) === id;
+      if (!mine || !(isProposalImagePath(path) || isProposalPackagePath(path))) {
+        return { ok: false, error: 'invalid-path' };
+      }
+    }
+    try {
+      if (await idTaken(id)) return { ok: false, error: 'exists' };
+    } catch (e) {
+      reportError('proposals.list', e);
+      return { ok: false, error: 'write-failed' };
+    }
+    const text = serializeProposal(proposal);
+    try {
+      await mapLimit([...files], FOLDER_CONCURRENCY, ([path, data]) =>
+        storage.writeImage(path, data),
+      );
+      await storage.writeProposal(id, text);
+    } catch (e) {
+      reportError('proposals.create', e);
+      try {
+        await storage.removeProposal(id);
+      } catch (cleanup) {
+        reportError('proposals.create.cleanup', cleanup);
+      }
+      return { ok: false, error: 'write-failed' };
+    }
+    known.set(id, { proposal, text, stamp: await stampOf(id) });
+    publish();
+    options.onChanged?.();
+    return { ok: true, proposal };
+  };
+
   /**
    * The final proposals (`applied`, `withdrawn` and `rejected`) already read with a known stamp: the cycle
    * check does not reread them (the MCP does not rewrite an applied proposal). `open` and `superseded` (which still
@@ -555,6 +633,8 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
     notices,
     get: (id) => known.get(id)?.proposal ?? null,
     mutate: (id, mutation) => enqueueWrite(() => runMutation(id, mutation)),
+    create: (proposal, files = new Map()) =>
+      enqueueWrite(() => createNow(proposal, files)),
     remove: (id, onRemoved) => enqueueWrite(() => removeNow(id, onRemoved)),
     scan: (scanOptions) => enqueue(() => scanNow(scanOptions?.full !== false)),
     writing: () => writes > 0,
