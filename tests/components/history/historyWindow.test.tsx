@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
-import { HistoryWindow } from '../../../src/ui/history/HistoryWindow';
+import {
+  HistoryRefreshButton,
+  HistoryWindow,
+} from '../../../src/ui/history/HistoryWindow';
 import { formatFullDate } from '../../../src/ui/review/format';
 import { HASHES, entry, fakeHistory, readySummary } from './historyFake';
 
@@ -281,5 +284,129 @@ describe('the connection notices (decisions 1, 2 and 14)', () => {
     render(<HistoryWindow history={history} />);
     expect(document.querySelector('[data-history-key]')).toBeNull();
     expect(screen.getByText(t('history.connecting'))).toBeTruthy();
+  });
+});
+
+describe('refreshing (stage #3742, decisions 4 to 6)', () => {
+  it('mounting a ready window calls refresh(), and an idle one connects instead', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    expect(history.spies.refresh).toHaveBeenCalledTimes(1);
+    expect(history.spies.connect).not.toHaveBeenCalled();
+    cleanup();
+    const idle = fakeHistory({ connection: { status: 'idle' } });
+    render(<HistoryWindow history={idle} />);
+    expect(idle.spies.connect).toHaveBeenCalledTimes(1);
+    expect(idle.spies.refresh).not.toHaveBeenCalled();
+  });
+
+  it('a focus event refreshes while mounted, and not after unmount', () => {
+    const history = readyHistory();
+    const view = render(<HistoryWindow history={history} />);
+    history.spies.refresh.mockClear();
+    window.dispatchEvent(new Event('focus'));
+    expect(history.spies.refresh).toHaveBeenCalledTimes(1);
+    act(() => view.unmount());
+    window.dispatchEvent(new Event('focus'));
+    expect(history.spies.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('a visible document refreshes, a hidden one does not, and only while ready', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    history.spies.refresh.mockClear();
+    const state = vi.spyOn(document, 'visibilityState', 'get');
+    state.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(history.spies.refresh).not.toHaveBeenCalled();
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(history.spies.refresh).toHaveBeenCalledTimes(1);
+    act(() => history.set.connection({ status: 'error' }));
+    window.dispatchEvent(new Event('focus'));
+    expect(history.spies.refresh).toHaveBeenCalledTimes(1);
+    state.mockRestore();
+  });
+
+  it('Try again in the error state forces a refresh, before Connect repository…', () => {
+    const history = fakeHistory({ connection: { status: 'error' } });
+    render(<HistoryWindow history={history} />);
+    const retry = screen.getByRole('button', { name: t('history.retry') });
+    const connect = screen.getByRole('button', { name: t('history.connect') });
+    expect(
+      retry.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(retry);
+    expect(history.spies.refresh).toHaveBeenCalledWith({ force: true });
+  });
+
+  it('the other notices have no Try again', () => {
+    const history = fakeHistory({ connection: { status: 'no-repo' } });
+    render(<HistoryWindow history={history} />);
+    expect(screen.queryByRole('button', { name: t('history.retry') })).toBeNull();
+  });
+});
+
+describe('the focus never falls on body (stage #3742, CL1, F2)', () => {
+  it('goes to Try again when the error notice replaces the rows while body has it', async () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    rowButton(HASHES[0]).focus();
+    // Refresh (outside this window) had the focus and left the DOM: it is on body.
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    act(() => history.set.connection({ status: 'error' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: t('history.retry') }),
+    );
+  });
+
+  it('leaves a focus the user put elsewhere alone', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    outside.focus();
+    act(() => history.set.connection({ status: 'error' }));
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it('goes to the first row when the rows return after Try again', () => {
+    const history = fakeHistory({ connection: { status: 'error' } });
+    history.set.rows(rows());
+    render(<HistoryWindow history={history} />);
+    const retry = screen.getByRole('button', { name: t('history.retry') });
+    expect(document.activeElement).toBe(retry);
+    // Try again is clicked, the notice goes away with the focus (body), and the rows return.
+    act(() => history.set.connection({ status: 'connecting' }));
+    expect(document.activeElement).toBe(document.body);
+    act(() => history.set.connection({ status: 'ready' }));
+    expect(document.activeElement).toBe(rowButton(HASHES[0]));
+  });
+
+  it('goes to the window itself when the rows return with none to focus', () => {
+    const history = fakeHistory({ connection: { status: 'error' } });
+    render(<HistoryWindow history={history} />);
+    act(() => history.set.connection({ status: 'ready' }));
+    expect(document.activeElement).toBe(document.querySelector('.history-window'));
+  });
+});
+
+describe('the Refresh header action (decision 5)', () => {
+  it('shows only when ready, forces a refresh, and is disabled while one runs', () => {
+    const history = readyHistory();
+    render(<HistoryRefreshButton history={history} />);
+    const button = () =>
+      document.querySelector<HTMLButtonElement>('[data-history-refresh]');
+    expect(button()).toBeTruthy();
+    fireEvent.click(button() as HTMLButtonElement);
+    expect(history.spies.refresh).toHaveBeenCalledWith({ force: true });
+    act(() => history.set.refreshing(true));
+    expect(button()?.disabled).toBe(true);
+    act(() => history.set.refreshing(false));
+    expect(button()?.disabled).toBe(false);
+    act(() => history.set.connection({ status: 'error' }));
+    expect(button()).toBeNull();
   });
 });
