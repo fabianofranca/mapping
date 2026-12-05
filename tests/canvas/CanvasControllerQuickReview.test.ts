@@ -171,9 +171,9 @@ describe('CanvasController: quick review', () => {
 
   it('the ghost lays no flat fill over the drawings: no ghost-fill node, the body and inner stay', () => {
     const t = setup();
-    expect(
-      t.ghost().find((n: Konva.Node) => n.name().startsWith('ghost-fill-')),
-    ).toEqual([]);
+    expect(t.ghost().find((n: Konva.Node) => n.name().startsWith('ghost-fill-'))).toEqual(
+      [],
+    );
     expect(t.ghost().findOne('.ghost-body-M9')).toBeDefined();
     expect(t.ghost().findOne('.ghost-body-inner-M9')).toBeDefined();
     expect(t.ghost().findOne('.ghost-body-M2')).toBeDefined();
