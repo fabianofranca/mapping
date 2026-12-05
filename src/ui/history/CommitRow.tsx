@@ -18,10 +18,41 @@ interface RowProps {
   readonly onSelect: (additive: boolean) => void;
 }
 
+/** The row menu's "Restore this version": absent when the row has nothing to restore. */
+export interface RowRestore {
+  readonly onRestore: () => void;
+  /** Why the item is off, or `null` when it can run. */
+  readonly blockedBy: 'running' | 'read-only' | null;
+}
+
 interface CommitRowProps extends RowProps {
   readonly entry: HistoryEntry;
   readonly summary: RowSummary | undefined;
   readonly onChanges: () => void;
+  readonly restore?: RowRestore;
+}
+
+/** The menu items of a commit row: "Changes in this commit" and, when it can, "Restore this version". */
+function rowItems(onChanges: () => void, restore: RowRestore | undefined) {
+  const changes = { label: t('history.row.changes'), onSelect: onChanges };
+  if (!restore) return [changes];
+  const { blockedBy } = restore;
+  return [
+    changes,
+    {
+      label: t('history.restore.action'),
+      onSelect: restore.onRestore,
+      disabled: blockedBy !== null,
+      title:
+        blockedBy === null
+          ? undefined
+          : t(
+              blockedBy === 'running'
+                ? 'history.restore.tip.running'
+                : 'history.restore.tip.readOnly',
+            ),
+    },
+  ];
 }
 
 /** The text a summary shows: "…" while it is computed, or why the commit cannot be read. */
@@ -88,6 +119,7 @@ export function CommitRow({
   selected,
   onSelect,
   onChanges,
+  restore,
 }: CommitRowProps) {
   const { name, timestamp } = entry.commit.author;
   const when = formatFullDate(new Date(timestamp * 1000).toISOString(), locale.value);
@@ -125,7 +157,7 @@ export function CommitRow({
       <ActionMenu
         label={t('history.row.menu', { name: hash })}
         disabled={unreadable}
-        items={[{ label: t('history.row.changes'), onSelect: onChanges }]}
+        items={rowItems(onChanges, unreadable ? undefined : restore)}
       />
     </li>
   );

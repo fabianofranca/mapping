@@ -211,6 +211,25 @@ function describeError(error: DeserializeError): string {
   }
 }
 
+/**
+ * Where a project's files are read from: the working folder (the default) or a git commit (`get_project_at`,
+ * stage #3229). `text` is the file's text or `null` when it is not there; `stamp` is a key that changes
+ * whenever the file's content could (`null` = unreadable or absent), so the interpreted `specs/` files can be
+ * cached. A commit never changes, so its stamp is the commit and the path.
+ */
+export interface ProjectReader {
+  text(file: string): Promise<string | null>;
+  stamp(file: string): Promise<string | null>;
+}
+
+/** The reader of a project's working folder: what every tool but `get_project_at` reads. */
+export function folderReader(roots: Roots, dir: string): ProjectReader {
+  return {
+    text: (file) => readText(roots, dir, file),
+    stamp: async (file) => (await fileStamp(roots, dir, file))?.stamp ?? null,
+  };
+}
+
 export async function readText(
   roots: Roots,
   dir: string,
@@ -272,21 +291,18 @@ const digest = (value: unknown): string =>
 
 /** The components of a specialization in a folder: from the cache, or read and interpreted. */
 async function loadSpecCatalog(
-  roots: Roots,
-  dir: string,
+  reader: ProjectReader,
   applied: Project['specializations'][number],
   spec: Spec,
   onDisk: (path: string) => string = (path) => path,
 ): Promise<SpecComponents> {
   const paths = componentPaths(spec, applied.file);
-  const stamps = await Promise.all(
-    paths.map((path) => fileStamp(roots, dir, onDisk(path))),
-  );
+  const stamps = await Promise.all(paths.map((path) => reader.stamp(onDisk(path))));
   const key = [
     digest(spec),
     applied.file,
     applied.version,
-    ...stamps.map((s) => s?.stamp ?? '-'),
+    ...stamps.map((s) => s ?? '-'),
   ].join('|');
   const cached = catalogCache.get(key);
   if (cached !== undefined) return cached;
@@ -294,7 +310,7 @@ async function loadSpecCatalog(
   let complete = true;
   for (const [i, path] of paths.entries()) {
     try {
-      const text = await readText(roots, dir, onDisk(path));
+      const text = await reader.text(onDisk(path));
       if (text !== null) texts.set(path, text);
       else if (stamps[i] !== null) complete = false;
     } catch {
@@ -315,9 +331,18 @@ async function loadSpecCatalog(
  * the path of a component file (`specs/<folder>/…`) to where it is read in the project folder: the
  * identity by default; a render preview points the package a proposal brings to `proposals/<id>/…`.
  */
-export async function loadCatalog(
+export function loadCatalog(
   roots: Roots,
   dir: string,
+  project: Project,
+  onDisk?: (path: string) => string,
+): Promise<ComponentCatalog> {
+  return loadCatalogFrom(folderReader(roots, dir), project, onDisk);
+}
+
+/** `loadCatalog` over any reader (the working folder or a commit). */
+async function loadCatalogFrom(
+  reader: ProjectReader,
   project: Project,
   onDisk?: (path: string) => string,
 ): Promise<ComponentCatalog> {
@@ -325,7 +350,7 @@ export async function loadCatalog(
   for (const applied of project.specializations) {
     const { spec } = applied;
     if (!spec || spec.formatVersion < 4) continue;
-    catalog.set(applied.id, await loadSpecCatalog(roots, dir, applied, spec, onDisk));
+    catalog.set(applied.id, await loadSpecCatalog(reader, applied, spec, onDisk));
   }
   return catalog.size === 0 ? EMPTY_CATALOG : catalog;
 }
@@ -506,6 +531,12 @@ export function drawingKeyOfLoaded(loaded: LoadedProject): string | undefined {
 export interface LoadOptions {
   /** Interprets the fonts of the libraries (default). `false` in tools that only count (`list_projects`). */
   readonly fonts?: boolean;
+  /**
+   * Reads `mapping.json` and the `specs/` files from here instead of the working folder (`get_project_at`
+   * reads a commit). With a reader the fonts are not loaded and the drawing has no key (nothing is memoized
+   * by revision): the project is a snapshot to read, not one to draw.
+   */
+  readonly reader?: ProjectReader;
 }
 
 /** What was interpreted: the model and the hash of the files it came from (`mapping.json` and the `specs/` copies). */
@@ -518,7 +549,7 @@ interface Parsed {
  * Interprets the `mapping.json` once: the JSON serves to find the `specs/` copies to read and the
  * model (`deserializeParsed`).
  */
-async function parseMapping(roots: Roots, dir: string, text: string): Promise<Parsed> {
+async function parseMapping(reader: ProjectReader, text: string): Promise<Parsed> {
   const specs = new Map<string, string>();
   let raw: unknown;
   try {
@@ -527,7 +558,7 @@ async function parseMapping(roots: Roots, dir: string, text: string): Promise<Pa
     return { result: { ok: false, error: { code: 'invalid-json' } }, contentHash: '' };
   }
   for (const file of referencedSpecFilesOf(raw)) {
-    const specText = await readText(roots, dir, file);
+    const specText = await reader.text(file);
     if (specText !== null) specs.set(file, specText);
   }
   const contentHash = [
@@ -535,6 +566,35 @@ async function parseMapping(roots: Roots, dir: string, text: string): Promise<Pa
     ...[...specs].map(([file, t]) => `${file}:${fnv1a(t)}`),
   ].join(',');
   return { result: deserializeParsed(raw, undefined, specs), contentHash };
+}
+
+/** The text of the project's `mapping.json` through a reader, or `null` when it is not there. */
+export function readMappingText(reader: ProjectReader): Promise<string | null> {
+  return reader.text(MAPPING_FILE);
+}
+
+/** The text of `mapping.json` (the caller's, or read), interpreted; `invalid-project` when it cannot be read or does not load. */
+async function readParsed(
+  reader: ProjectReader,
+  location: ProjectLocation,
+  given: string | undefined,
+): Promise<{ result: Extract<DeserializeResult, { ok: true }>; contentHash: string }> {
+  const text = given ?? (await reader.text(MAPPING_FILE));
+  if (text === null) {
+    throw new ToolError(
+      'invalid-project',
+      `could not read ${MAPPING_FILE} of ${location.name}`,
+      { project: location.name },
+    );
+  }
+  const { result, contentHash } = await parseMapping(reader, text);
+  if (!result.ok) {
+    throw new ToolError('invalid-project', describeError(result.error), {
+      project: location.name,
+      reason: result.error,
+    });
+  }
+  return { result, contentHash };
 }
 
 /** Reads the project from the folder: `mapping.json` and the `specs/` copies, validated by `src/model/`. */
@@ -545,24 +605,12 @@ export async function loadProject(
   given?: string,
   options: LoadOptions = {},
 ): Promise<LoadedProject> {
-  const text = given ?? (await readText(roots, location.dir, MAPPING_FILE));
-  if (text === null) {
-    throw new ToolError(
-      'invalid-project',
-      `could not read ${MAPPING_FILE} of ${location.name}`,
-      { project: location.name },
-    );
-  }
-  const { result, contentHash } = await parseMapping(roots, location.dir, text);
-  if (!result.ok) {
-    throw new ToolError('invalid-project', describeError(result.error), {
-      project: location.name,
-      reason: result.error,
-    });
-  }
-  const catalog = await loadCatalog(roots, location.dir, result.project);
-  const keyed = options.fonts !== false;
-  const drawingKey = keyed
+  const reader = options.reader ?? folderReader(roots, location.dir);
+  const { result, contentHash } = await readParsed(reader, location, given);
+  const catalog = await loadCatalogFrom(reader, result.project);
+  // A snapshot from another reader (a commit) has no fonts and no drawing key: nothing is memoized by revision.
+  const withFonts = options.fonts !== false && options.reader === undefined;
+  const drawingKey = withFonts
     ? await drawingKeyOf(roots, location.dir, result.project, contentHash)
     : undefined;
   if (drawingKey !== undefined) keyedProjects.set(result.project, drawingKey);
@@ -574,8 +622,8 @@ export async function loadProject(
     migratedFrom: result.migratedFrom,
     specWarnings: result.specWarnings,
     catalog,
-    ...(options.fonts === false
-      ? {}
-      : { fonts: await loadFontBook(roots, location.dir, result.project) }),
+    ...(withFonts
+      ? { fonts: await loadFontBook(roots, location.dir, result.project) }
+      : {}),
   };
 }

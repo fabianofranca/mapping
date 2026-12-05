@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
+import { t } from '../../src/i18n';
 import { useEditorDialogs } from '../../src/app/useEditorDialogs';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { createHarness, type Harness } from '../components/harness';
@@ -8,8 +9,8 @@ import { sampleProject } from '../model/fixtures';
 
 afterEach(cleanup);
 
-function setup() {
-  const harness: Harness = createHarness(sampleProject());
+function setup(project = sampleProject()) {
+  const harness: Harness = createHarness(project);
   const wrapper = ({ children }: { children?: ComponentChildren }) => (
     <EditorContext.Provider value={harness.context}>{children}</EditorContext.Provider>
   );
@@ -69,5 +70,19 @@ describe('useEditorDialogs: requesting deletion', () => {
     harness.actions.setMarkingLocked('M2', true);
     act(() => hook.result.current.requestDeleteImage(image('I1')));
     expect(hook.result.current.current).toMatchObject({ kind: 'deleteImage' });
+  });
+
+  it('image in a perspective other than Full: refuses with the "Full only" hint, no dialog, nothing deleted', () => {
+    const base = sampleProject();
+    const { harness, hook, image } = setup({
+      ...base,
+      perspectives: [{ id: 'V', name: 'View', items: [{ root: 'I1', x: 0, y: 0 }] }],
+    });
+    harness.context.session.perspective.open('V');
+    const revision = harness.project().containers.length;
+    act(() => hook.result.current.requestDeleteImage(image('I1')));
+    expect(hook.result.current.current).toBeNull();
+    expect(harness.ui.toast.value).toBe(t('perspective.principalOnly'));
+    expect(harness.project().containers).toHaveLength(revision);
   });
 });
