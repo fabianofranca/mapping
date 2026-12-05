@@ -145,6 +145,8 @@ A field can also name a token of the project: a type whose component reads `$tok
 
 **A design that shows an element over the content** (a scrollbar over a list, a badge over a card) is modeled in the type's component with a node marked `overlay: true`, not by changing the markings: it is drawn above the child markings in the PNG of `render_marking` and `render_container`, so check the proposal's preview with those tools. A translucent bar that blurs what is under it (a header) takes `backdropBlur` in the component; the PNG blurs everything below it, image included, while the app only blurs the component drawings.
 
+**The summary line of a child of a slot cites only its size.** A `create_marking` with `inside` a component's slot is placed by the slot's layout once the whole batch is laid out, so its line in `steps`/`summary` reads `(<w>×<h>, placed by the slot's layout, …)` with the size it ends with and no `x`/`y`; its "did not fit" warning is decided at the end of the batch too. To read where a child went, use `get_marking` (after the proposal is applied) or a render (`render_container` or `render_marking` with the same `operations`), never the plan text.
+
 ### The flow
 
 1. **Read the project** (`get_project`, `list_markings`, `get_marking`, `get_specialization`). In re-exports, look for what already exists with `find_by_source` (see "Re-exports").

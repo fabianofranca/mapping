@@ -306,15 +306,20 @@ function sceneOfSlots(
   drawn: ReturnType<typeof componentForDrawing>,
   measure: TextMeasurer,
   drawings: ComponentDrawings | undefined,
+  /** `false`: the caller reads only the boxes, so the children are not assigned (`kids` comes back empty). */
+  withKids = true,
 ): SlotScene {
   // A `screen` component takes its children whole (the drawing has no slot plan for it): no slot box.
   if (drawn.component.screen !== undefined)
     return { boxes: new Map(), revealed: new Map(), kids: new Map() };
-  const kids = childrenOf(p, container.id);
-  const byId = new Map(kids.map((kid) => [kid.id, kid]));
   const known = drawings?.get(container.id);
-  const own = (ids: readonly string[]): readonly Marking[] =>
-    ids.flatMap((id) => byId.get(id) ?? []);
+  let byId: ReadonlyMap<string, Marking> | undefined;
+  const own = (ids: readonly string[]): readonly Marking[] => {
+    const index = (byId ??= new Map(
+      childrenOf(p, container.id).map((kid) => [kid.id, kid]),
+    ));
+    return ids.flatMap((id) => index.get(id) ?? []);
+  };
   // A hidden slot with no child is not listed in `known`: with fewer listed slots than the template has, the
   // revealed boxes come from the probe below.
   const listsAll = known?.slots.length === componentSlots(drawn.component).length;
@@ -360,19 +365,35 @@ function sceneOfSlots(
       revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
       kids: new Map(known.slots.map((s) => [s.id, own(s.children)])),
     };
+  if (!withKids) {
+    return {
+      boxes,
+      revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
+      kids: new Map(),
+    };
+  }
+  const kids = childrenOf(p, container.id);
+  // A child's type only matters to a slot that lists what it `accepts`: without one, no child's type is looked up.
+  const typed = inputs.some((input) => input.accepts !== undefined);
   const assignment = assignSlots(
     inputs,
     kids.map((kid) => ({
       id: kid.id,
       rect: kid.rect,
-      typeId: markingComponent(p, catalog, kid.id)?.type.id,
+      typeId: typed ? markingComponent(p, catalog, kid.id)?.type.id : undefined,
       slot: kid.slot,
     })),
   );
+  const kidById = new Map(kids.map((kid) => [kid.id, kid]));
   return {
     boxes,
     revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
-    kids: new Map([...assignment.children].map(([id, ids]) => [id, own(ids)])),
+    kids: new Map(
+      [...assignment.children].map(([id, ids]) => [
+        id,
+        ids.flatMap((kidId) => kidById.get(kidId) ?? []),
+      ]),
+    ),
   };
 }
 
@@ -424,6 +445,8 @@ function slotArea(
   slotId?: string,
   drawings?: ComponentDrawings,
   typeId?: string,
+  /** `false`: only the area and `hasSlot` are read, not `kids` (the children are not assigned). */
+  withKids = true,
 ): SlotBox {
   const container = markingOf(p, containerId);
   const none = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -446,15 +469,37 @@ function slotArea(
   const mc = markingComponent(p, catalog, containerId);
   const drawn = drawnWithSlots(p, mc, container.containerId);
   if (mc === null || drawn === null) return whole;
-  const scene = sceneOfSlots(p, catalog, container, mc, drawn, measure, drawings);
+  const scene = sceneOfSlots(
+    p,
+    catalog,
+    container,
+    mc,
+    drawn,
+    measure,
+    drawings,
+    withKids,
+  );
   const key = slotToUse(p, mc, scene, slotId, typeId);
   const slot = componentSlots(drawn.component).find((s) => slotKey(s) === key);
   const box =
     key === undefined ? undefined : (scene.boxes.get(key) ?? scene.revealed.get(key));
   if (slot === undefined || box === undefined) return whole;
+  return slotBoxOf(p, container, mc, drawn, slot, box, scene) ?? whole;
+}
+
+/** The `SlotBox` of one slot of a drawn component (`null` when less than a pixel of it is left). */
+function slotBoxOf(
+  p: Project,
+  container: Marking,
+  mc: MarkingComponent,
+  drawn: NonNullable<ReturnType<typeof drawnWithSlots>>,
+  slot: ReturnType<typeof componentSlots>[number],
+  box: Rect,
+  scene: SlotScene,
+): SlotBox | null {
   const hug = slotHugAxes(slot);
   const area = wholePixels(hugged(box, hug, container.rect), container.rect);
-  if (area === null) return whole;
+  if (area === null) return null;
   const values = withContainer(
     drawingValues(p, mc.annotation, mc.type).values,
     drawn.container,
@@ -548,6 +593,28 @@ export function placementFitsSlot(
   slotId?: string,
   typeId?: string,
 ): boolean {
+  const { slot, outer } = slotRoom(p, catalog, targetId, measure, slotId, typeId);
+  if (!slot.hasSlot) return false;
+  // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
+  if (!containsRect(hugRoom(slot, outer), rect)) return false;
+  // Row or column layout: stuck to the component, the child may be inside the slot area and still
+  // on top of the last sibling (slot the size of the component): it also did not fit.
+  const { kids } = slot;
+  // In a grid, the new child must not cover any sibling (the neighboring cells stay free).
+  if (slot.flow === 'grid') return !kids.some((k) => rectsOverlap(k.rect, rect));
+  const last = kids.at(-1);
+  return slot.flow === 'none' || last === undefined || !rectsOverlap(last.rect, rect);
+}
+
+/** The slot of `targetId` and the rectangle of the component that holds it (the limit of an empty `hug` axis). */
+function slotRoom(
+  p: Project,
+  catalog: ComponentCatalog,
+  targetId: string,
+  measure: TextMeasurer,
+  slotId: string | undefined,
+  typeId: string | undefined,
+): { slot: SlotBox; outer: Rect } {
   const target = markingOf(p, targetId);
   const image =
     target.containerId === null ? null : findById(p.containers, target.containerId);
@@ -556,17 +623,85 @@ export function placementFitsSlot(
     parentHugAxes(p, catalog, target),
     image,
   );
+  return { slot, outer: target.rect };
+}
+
+/** A child already in the project, whose slot (`slot`, the stored one) and type tell where it should be. */
+export interface SlotChildRef {
+  readonly id: string;
+  readonly slot: string | undefined;
+  readonly typeId: string;
+}
+
+/**
+ * The children of the component with a slot `targetId` that did not end up in their slot, read from the project as
+ * it is (laid out): the same check as `placementFitsSlot`, made on the markings once they exist. Each child is judged
+ * as when it was created, against the siblings before it in the slot: the first one of an empty `hug` slot has the
+ * component as its limit, and the siblings it covers are the one right before it (a grid: any other). Each slot is
+ * read once, whatever the number of children, so a batch of creations does not read its siblings per child (stage
+ * #3596, decision 3). A child that is no longer in the project is not listed.
+ */
+export function childrenOutOfTheirSlot(
+  p: Project,
+  catalog: ComponentCatalog,
+  targetId: string,
+  measure: TextMeasurer,
+  children: readonly SlotChildRef[],
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  const markings = projectIndex(p).markings;
+  for (const [slotId, group] of groupBySlot(children)) {
+    const { slot, outer } = slotRoom(
+      p,
+      catalog,
+      targetId,
+      measure,
+      slotId,
+      group[0]!.typeId,
+    );
+    const order = new Map(slot.kids.map((kid, i) => [kid.id, i] as const));
+    for (const child of group) {
+      const rect = markings.get(child.id)?.rect;
+      const before = order.get(child.id) ?? slot.kids.length;
+      if (rect !== undefined && !childFits(slot, outer, before, child.id, rect)) {
+        out.add(child.id);
+      }
+    }
+  }
+  return out;
+}
+
+function groupBySlot(
+  children: readonly SlotChildRef[],
+): ReadonlyMap<string | undefined, readonly SlotChildRef[]> {
+  const groups = new Map<string | undefined, SlotChildRef[]>();
+  for (const child of children) {
+    const group = groups.get(child.slot);
+    if (group === undefined) groups.set(child.slot, [child]);
+    else group.push(child);
+  }
+  return groups;
+}
+
+/** One child against its slot, as `placementFitsSlot` judged it at creation: against the `before` siblings that precede it. */
+function childFits(
+  slot: SlotBox,
+  outer: Rect,
+  before: number,
+  id: string,
+  rect: Rect,
+): boolean {
   if (!slot.hasSlot) return false;
-  // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
-  const room = hugRoom(slot, target.rect);
+  const room = hugRoom(before === 0 ? { ...slot, kids: [] } : slot, outer);
   if (!containsRect(room, rect)) return false;
-  // Row or column layout: stuck to the component, the child may be inside the slot area and still
-  // on top of the last sibling (slot the size of the component): it also did not fit.
-  const { kids } = slot;
-  // In a grid, the new child must not cover any sibling (the neighboring cells stay free).
-  if (slot.flow === 'grid') return !kids.some((k) => rectsOverlap(k.rect, rect));
-  const last = kids.at(-1);
-  return slot.flow === 'none' || last === undefined || !rectsOverlap(last.rect, rect);
+  if (slot.flow === 'none') return true;
+  if (slot.flow === 'grid') {
+    // Only the siblings before it: one created after it may cover it, and that one is the one that did not fit.
+    return !slot.kids
+      .slice(0, before)
+      .some((k) => k.id !== id && rectsOverlap(k.rect, rect));
+  }
+  return before === 0 || !rectsOverlap(slot.kids[before - 1]!.rect, rect);
 }
 
 /** Does the target draw a component with a slot? (what `componentPlacement` uses to position the child) */
@@ -577,7 +712,15 @@ export function hasComponentSlot(
   measure: TextMeasurer,
   slotId?: string,
 ): boolean {
-  return slotArea(p, catalog, targetId, measure, slotId).hasSlot;
+  // The children only matter to a slot with a `max` (the count of a full slot): without one they are not assigned.
+  const mc = markingComponent(p, catalog, targetId);
+  const counted =
+    mc !== null &&
+    typeSlots(p, mc.specId, mc.typeId, mc.component).some(
+      (slot) => slot.max !== undefined,
+    );
+  return slotArea(p, catalog, targetId, measure, slotId, undefined, undefined, counted)
+    .hasSlot;
 }
 
 type PlacementArgs = Pick<
