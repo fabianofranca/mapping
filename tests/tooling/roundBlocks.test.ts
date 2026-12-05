@@ -35,6 +35,7 @@ import { describe, expect, it } from 'vitest';
 // RL5 of #2861 raised the ceiling by 9,000 (265,000 -> 274,000): R90 (12 steps, about 17.7 thousand characters) did not fit any of the 8 blocks of 265,000 (block 7 and block 3, the roomiest, measured 273,405 and 273,500 with it); R90 went to block 7.
 // SM1 of #3590 (merge of main into the epic of #3590) raised it by 10,000 (265,000 -> 275,000): R77 (from the epic, 10 steps, about 19 thousand characters) did not fit any block of 265,000 after R88, R89 and R37.31 to R37.33 from main grew them; it went to block 3, the roomiest, which measures 274,890 with it (block 8 would measure 276,241).
 // Closing of #3590 reconciled the two: the epic needs the larger one (275,000), which also fits what RL5 needs.
+// PD1 of #4072 added R12.12b (1 step) to block 3, which measured 275,869 and fits under the 277,000 ceiling that main raised (SM1 of #3283); the ceiling stays at main's.
 // SM1 of #3283 (merge of main into the epic of #3283) raised the ceiling by 2,000 (275,000 -> 277,000): R90 (from main) joined block 7 with the epic's growth of R88 and took it to 276,443; block 7 now has 196 steps.
 // SM2 of #3742 (second merge of main into the epic of #3742, at the closing) keeps the 277,000 of main: it covers the 268,000 that HR3 needed; block 6 with R37.34 to R37.37 from main and R84.20 to R84.22 from the epic is checked by the table test below.
 const MAX_BLOCK_GUIDE_CHARS = 277_000;
