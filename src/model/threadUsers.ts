@@ -23,15 +23,19 @@ export function userLabel(author: ThreadAuthor): string {
   return author.name.trim();
 }
 
-/** Initials: the first letter of the first and of the last word of the name; the agent is always `AG`. */
-export function initials(author: ThreadAuthor): string {
-  if (author.kind === 'agent') return 'AG';
-  const words = author.name.trim().split(/\s+/).filter(Boolean);
+/** Initials of a name: the first letter of the first and of the last word. `?` for an empty name. */
+export function nameInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
   const first = words[0];
   const last = words[words.length - 1];
   if (first === undefined || last === undefined) return '?';
   const letter = (w: string) => (Array.from(w)[0] ?? '').toUpperCase();
   return words.length === 1 ? letter(first) : `${letter(first)}${letter(last)}`;
+}
+
+/** Initials of an author: those of the name; the agent is always `AG`. */
+export function initials(author: ThreadAuthor): string {
+  return author.kind === 'agent' ? 'AG' : nameInitials(author.name);
 }
 
 export interface ThreadUser {
