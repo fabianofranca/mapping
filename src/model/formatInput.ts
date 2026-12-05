@@ -23,6 +23,7 @@ import { projectIndex } from './projectIndex';
 import { formatAnyRef } from './refGrammar';
 import { parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
+import { resolvedPlain } from './styleResolve';
 import type { Spec, SpecColumn, SpecField } from './spec';
 import type {
   Annotation,
@@ -111,10 +112,18 @@ function rowCodesOf(
   const cacheKey = `${annotation.id}\0${key}`;
   let codes = ctx.rowCodes.get(cacheKey);
   if (codes === undefined) {
-    codes = shortCodesFor(tableRows(annotation.values?.[key]).map((r) => r._id));
+    codes = shortCodesFor(tableRows(resolvedOf(ctx, annotation)[key]).map((r) => r._id));
     ctx.rowCodes.set(cacheKey, codes);
   }
   return codes;
+}
+
+/** The meaning of the annotation's fields (a linked field that follows a style carries the style's value). */
+function resolvedOf(ctx: Context, annotation: Annotation): Record<string, JsonValue> {
+  const type = annotation.type
+    ? findSpecType(ctx.project, annotation.type)?.type
+    : undefined;
+  return type ? resolvedPlain(ctx.project, annotation, type) : (annotation.values ?? {});
 }
 
 function refOf(ctx: Context, kind: ItemKind, id: string): string {
@@ -198,7 +207,7 @@ function rowsOf(
   annotation: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
-  const rows = tableRows(annotation.values?.[field.key]);
+  const rows = tableRows(resolvedOf(ctx, annotation)[field.key]);
   const codes = rowCodesOf(ctx, annotation, field.key);
   const code = shortCode(ctx.project, 'a', annotation.id);
   return rows.map((row) => ({
@@ -226,9 +235,10 @@ function fieldsOf(
     : [];
   const values: Record<string, JsonValue> = {};
   const rows: Record<string, FormatInputRow[]> = {};
+  const resolved = resolvedOf(ctx, annotation);
   for (const field of fields) {
     if (field.type === 'table') rows[field.key] = rowsOf(ctx, annotation, field);
-    else values[field.key] = cellValue(ctx, field, annotation.values?.[field.key]);
+    else values[field.key] = cellValue(ctx, field, resolved[field.key]);
   }
   return { values, rows };
 }

@@ -12,6 +12,7 @@ import {
 } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField, SpecSimpleColumn } from './spec';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
+import { resolvedPlain } from './styleResolve';
 import { checkSimpleValue, isEmptyValue, valueText } from './typed';
 import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
 
@@ -67,9 +68,11 @@ export function annotationShortLabel(
   if (type === null) return a.name ?? texts.untitled;
   const label = instanceLabel(p, a);
   if (label) return `${type} ${label}`;
-  const fields = typeOfAnnotation(p, a)?.type.fields ?? [];
+  const found = typeOfAnnotation(p, a);
+  const fields = found?.type.fields ?? [];
+  const resolved = found ? resolvedPlain(p, a, found.type) : undefined;
   for (const f of fields) {
-    const value = a.values?.[f.key];
+    const value = resolved?.[f.key];
     if (f.type === 'string' && typeof value === 'string' && value !== '') {
       return `${type} ${value}`;
     }
@@ -163,7 +166,7 @@ export function typedDisplayLines(
   const resolved = typeOfAnnotation(p, a);
   const type = resolved?.type;
   if (!resolved || !type || !a.values) return [];
-  const values = a.values;
+  const values = resolvedPlain(p, a, type);
   const lines: DisplayLine[] = [];
   for (const field of type.fields) {
     const { key } = field;

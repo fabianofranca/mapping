@@ -17,6 +17,7 @@ import {
   type Project,
   type Signature,
 } from '../../src/model';
+import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 import { ANDROID_REPO, codeProject, idGen, layerOf, withSpecRepo } from './specFixtures';
 import { a11yMcpLibrary, a11yMcpProject, withAndroid } from '../mcp/a11yProject';
 import { slotsLibrary, slotsProject } from '../mcp/slotsProject';
@@ -650,5 +651,42 @@ describe('codeBlueprint with accessibility', () => {
   it('a type that declares no accessibility keeps the node as it was (no key at all)', () => {
     const plain = codeBlueprint(withIcon(), 'MCI', 'android').root.annotations[0]!;
     expect('accessibility' in plain).toBe(false);
+  });
+});
+
+describe('codeBlueprint with type styles', () => {
+  const codeSpec = () =>
+    chipSpec((spec) => {
+      spec.platforms = [{ id: 'web', name: 'Web', language: 'typescript' }];
+      const chip = spec.layers[0].annotationTypes[0];
+      chip.code = {
+        web: {
+          symbol: 'Chip',
+          path: 'src/Chip.ts',
+          params: { weight: 'weight', size: 'size' },
+        },
+      };
+    });
+  const build = (override?: boolean) => {
+    let p = addStyle(chipProject(codeSpec()), 'S1', { weight: 7, size: 'm' });
+    p = addChip(p, 'A1', { style: 'S1' });
+    if (override) p = setFieldValue(p, 'A1', 'weight', 9);
+    const { root } = codeBlueprint(p, 'M1', 'web');
+    return root.annotations[0]!;
+  };
+
+  it('the arguments and values carry what the style gives a linked field', () => {
+    const a = build();
+    expect(a.params.map((x) => [x.key, x.value])).toEqual([
+      ['size', 'm'],
+      ['weight', 7],
+    ]);
+    expect(a.values).toMatchObject({ weight: 7, size: 'm' });
+  });
+
+  it('an override wins over the style', () => {
+    const a = build(true);
+    expect(a.params.find((x) => x.key === 'weight')?.value).toBe(9);
+    expect(a.values.weight).toBe(9);
   });
 });
