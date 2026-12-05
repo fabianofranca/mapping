@@ -1,4 +1,4 @@
-# Queue panel: `painel.py push` renders the README with the default paths — [Não lançado] (épico `epic/push-readme-default-paths`, PR #0, MCP unchanged, schema v29 unchanged)
+# Queue panel: `painel.py push` renders the README with the default paths — 2026-12-05 (épico `epic/push-readme-default-paths`, PR #4218, MCP unchanged, schema v29 unchanged)
 
 ## Corrigido
 
