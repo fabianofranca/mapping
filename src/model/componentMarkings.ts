@@ -696,7 +696,10 @@ function childFits(
   if (!containsRect(room, rect)) return false;
   if (slot.flow === 'none') return true;
   if (slot.flow === 'grid') {
-    return !slot.kids.some((k) => k.id !== id && rectsOverlap(k.rect, rect));
+    // Only the siblings before it: one created after it may cover it, and that one is the one that did not fit.
+    return !slot.kids
+      .slice(0, before)
+      .some((k) => k.id !== id && rectsOverlap(k.rect, rect));
   }
   return before === 0 || !rectsOverlap(slot.kids[before - 1]!.rect, rect);
 }

@@ -412,8 +412,10 @@ export interface PlacementRequest {
   readonly slot?: string | undefined;
   /** The type of the new child (none: only the slots without `accepts` accept it). */
   readonly typeId?: string | undefined;
-  /** How many children each slot has now (absent: none), to know which ones are full. */
-  /** Children per slot. Only `max` reads it: `hasComponentSlot` skips the assignment of the children when no slot has one. */
+  /**
+   * How many children each slot has now (absent: none), to know which ones are full. Only `max` reads it:
+   * `hasComponentSlot` skips the assignment of the children when no slot has one.
+   */
   readonly counts?: ReadonlyMap<string, number> | undefined;
 }
 
