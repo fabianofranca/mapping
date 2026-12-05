@@ -8,3 +8,8 @@
 
 - The `dist/index.html` ceiling rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, a `bug` for the owner to review.
 - The grids of `table` fields have resizable columns that start from their content (drag the header border, double-click to fit, left and right arrows with focus), and an `enum` cell is a select (#4118).
+- The Details show a `table` field as a summary (the row count, up to 8 row names and **Edit table**) and no longer edit its cells: a row name, a pending-item link on a cell, a citation of a row and a conversation anchored at a row open the Table window at that row (#4118).
+
+## Corrigido
+
+- A `table` field hidden by a condition stays visible while one of its rows has a pending item, and an extension that answers an empty text or list no longer keeps a hidden field (#3086).

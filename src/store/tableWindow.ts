@@ -1,7 +1,8 @@
-import { signal } from '@preact/signals';
+import { batch, signal } from '@preact/signals';
 import {
   annotationsOf,
   fieldOf,
+  projectIndex,
   tableRows,
   typeOfAnnotation,
   type Annotation,
@@ -14,7 +15,7 @@ import {
   type TableLocation,
   type TableView,
 } from './tableNavigation';
-import type { Selection } from './ui';
+import type { EditorUi, Selection } from './ui';
 
 // UI state of the Table window (decisions 9 and 10 of #4118): where it is, whether it follows the
 // selection and the view. The location is never in `mapping.json` nor in the undo history and is
@@ -123,4 +124,62 @@ export function clampTableLocation(project: Project): void {
   const rows = tableRows(annotation.values?.[location.fieldKey]);
   const next = clampLocation(location, schemaOfField(field), rows);
   if (next !== location) tableLocation.value = next;
+}
+
+/** A request for the window to move focus to a row's cell once it draws the row. */
+export interface TableFocus {
+  /** The column whose cell takes the focus; `null`: the row's first cell. */
+  readonly column: string | null;
+}
+
+/** The pending focus request; the Table window consumes it (`TableWindow`). Never persisted. */
+export const tableFocus = signal<TableFocus | null>(null);
+
+export function clearTableFocus(): void {
+  if (tableFocus.value !== null) tableFocus.value = null;
+}
+
+/** The location of a `table` field of an annotation, level 1 with no row. */
+export function fieldLocation(annotationId: string, fieldKey: string): TableLocation {
+  return { annotationId, fieldKey, steps: [], rowId: null };
+}
+
+/**
+ * Whether `key` is a `table` field of the annotation, so the Table window can show it (decision
+ * 14 of #4118: a link to anything else keeps going to the Details).
+ */
+export function isTableField(
+  project: Project,
+  annotationId: string,
+  key: string,
+): boolean {
+  const annotation = projectIndex(project).annotations.get(annotationId);
+  const type = annotation ? typeOfAnnotation(project, annotation)?.type : undefined;
+  return type !== undefined && fieldOf(type, key)?.type === 'table';
+}
+
+/**
+ * An explicit way into the Table window (decision 14 of #4118): selects the item that owns the
+ * annotation and sets the location, even with follow off. With `focus`, the window also moves
+ * focus to the cell of the row once it draws it. It does not open the window: the UI callers
+ * open it with `showAndFocusToolWindow('table', target)`. `false` when the annotation is gone.
+ */
+export function revealTableRow(
+  ui: EditorUi,
+  project: Project,
+  location: TableLocation,
+  focus: TableFocus | null,
+): boolean {
+  const annotation = projectIndex(project).annotations.get(location.annotationId);
+  if (!annotation) return false;
+  const onArrow = projectIndex(project).arrows.has(annotation.markingId);
+  batch(() => {
+    ui.selection.value = {
+      kind: onArrow ? 'arrow' : 'marking',
+      id: annotation.markingId,
+    };
+    tableLocation.value = location;
+    tableFocus.value = location.rowId === null ? null : focus;
+  });
+  return true;
 }

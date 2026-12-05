@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseSpecText, type Project } from '../../src/model';
+import { parseSpecText, typeOfAnnotation, type Project } from '../../src/model';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { goToAnnotation } from '../../src/store/ui';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { cadastroProject } from '../model/specFixtures';
 import { openAnnotationMenu } from './annotationMenu';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
@@ -292,9 +293,31 @@ describe('Detalhes — KeyValueGrid', () => {
   });
 });
 
+/** Renders the grid (BoundTable) of the `attributes` table of the annotation `AC`. */
+function renderTable() {
+  const harness = createHarness(cadastroProject());
+  renderLive(harness, (p) => {
+    const annotation = annotationOf(p, 'AC');
+    const field = typeOfAnnotation(p, annotation)?.type.fields.find(
+      (f) => f.key === 'attributes' && f.type === 'table',
+    );
+    if (!field || field.type !== 'table') throw new Error('no table');
+    return (
+      <BoundTable
+        field={field}
+        annotation={annotation}
+        project={p}
+        readOnly={false}
+        onGoToAnnotation={() => undefined}
+      />
+    );
+  });
+  return { harness, user: userEvent.setup() };
+}
+
 describe('Detalhes — DataGrid', () => {
   it('Alt+Enter in the table creates a row', async () => {
-    const { harness, user } = renderAnnotation('AC');
+    const { harness, user } = renderTable();
     // pt-BR kept: shared fixture data asserted by tests/model (specFixtures)
     screen.getByLabelText('example (email)').focus();
     await user.keyboard('{Alt>}{Enter}{/Alt}');
@@ -303,12 +326,19 @@ describe('Detalhes — DataGrid', () => {
   });
 
   it('numbered rows, with the row name', () => {
-    renderAnnotation('AC');
+    renderTable();
     // pt-BR kept: shared fixture data asserted by tests/model (specFixtures)
     const table = screen.getByRole('table', { name: 'attributes' });
     const [, row] = within(table).getAllByRole('row');
     expect(row?.textContent).toContain('1');
     expect(row?.textContent).toContain('email');
+  });
+
+  it('the Details shows the table as a summary with the row name', () => {
+    renderAnnotation('AC');
+    expect(screen.getByText(t('typed.rowsOne'))).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Open row / })).toHaveLength(1);
+    expect(screen.getByText('email')).toBeTruthy();
   });
 });
 

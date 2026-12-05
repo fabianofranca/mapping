@@ -276,6 +276,9 @@ export const ptBR: Dictionary = {
   'tableWindow.levelTable': 'Tabela: {name}',
   'tableWindow.openRows': '{count} linhas ›',
   'tableWindow.openRowsOne': '1 linha ›',
+  'tableWindow.edit': 'Editar tabela',
+  'tableWindow.moreRows': 'e mais {count}',
+  'tableWindow.openRow': 'Abrir a linha {row} na janela Tabela',
   'window.bottomTabs': 'Janelas inferiores',
 
   'crumbs.label': 'Caminho da seleção',
@@ -1047,6 +1050,7 @@ export const ptBR: Dictionary = {
   'typed.row': 'Linha {n}',
   'typed.noRows': 'Nenhuma linha.',
   'typed.rowsOne': '1 linha',
+  'typed.rowsNone': 'Nenhuma linha',
   'typed.rowsMany': '{count} linhas',
   'typed.columnWidth': 'Largura da coluna {name}',
   'typed.columnWidthHint':

@@ -1,4 +1,5 @@
-import { useEffect } from 'preact/hooks';
+import type { RefObject } from 'preact';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { EditorPanelProps } from '../../app/EditorPanel';
 import { t } from '../../i18n';
 import {
@@ -12,9 +13,11 @@ import {
 import { schemaOfField, subTableColumns } from '../../store/tableNavigation';
 import {
   clampTableLocation,
+  clearTableFocus,
   follow,
   followSelection,
   setTableLocation,
+  tableFocus,
   tableLocation,
   tableView,
 } from '../../store/tableWindow';
@@ -23,6 +26,7 @@ import { useEditor } from '../EditorContext';
 import { annotationLabel, arrowText, markingLabel } from '../labels';
 import { ToolWindow } from '../ToolWindow';
 import { BoundTable } from './BoundTable';
+import { findTableCell } from './tableFocus';
 import { TableNavigator, type TableTable } from './TableNavigator';
 import { TableWindowActions } from './TableWindowActions';
 
@@ -72,12 +76,36 @@ function useLocationSync(project: Project | null, selection: Selection): void {
   }, [project, selection, following]);
 }
 
+/**
+ * A pending focus request (`revealTableRow`, decision 14 of #4118): once the window draws the row,
+ * its cell takes the focus. The request is consumed in the commit that draws it, so it never
+ * outlives the row.
+ */
+function useFocusRequest(root: RefObject<HTMLDivElement | null>): void {
+  const request = tableFocus.value;
+  const location = tableLocation.value;
+  useLayoutEffect(() => {
+    if (request === null || !root.current) return;
+    if (location?.rowId) {
+      findTableCell(
+        root.current,
+        location.fieldKey,
+        location.rowId,
+        request.column,
+      )?.focus();
+    }
+    clearTableFocus();
+  });
+}
+
 export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const { store, ui, review } = useEditor();
   const project = review.derived.shownProject.value;
   const selection = ui.selection.value;
   const location = tableLocation.value;
+  const body = useRef<HTMLDivElement>(null);
   useLocationSync(project, selection);
+  useFocusRequest(body);
   if (!project) return null;
 
   const readOnly = store.locked.value || panel.busy;
@@ -95,7 +123,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
 
   return (
     <ToolWindow id="table">
-      <div class="table-window">
+      <div class="table-window" ref={body}>
         {location && shown ? (
           <TableNavigator
             annotationName={ownerName(project, shown.annotation)}

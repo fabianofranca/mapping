@@ -11,6 +11,7 @@ import { IncompleteView } from '../../src/ui/IncompleteView';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { NoticesView } from '../../src/ui/NoticesView';
 import { StatusBar } from '../../src/ui/StatusBar';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedField } from '../../src/ui/TypedFields';
 import { issueMessage, issueReason } from '../../src/ui/typedText';
 import { a11yPut, a11yRows, a11yWorld } from '../model/accessibilityProject';
@@ -155,7 +156,7 @@ describe('the pending item in the field and in the Incomplete window', () => {
       const field = typeOfAnnotation(q, annotation)?.type.fields.find(
         (f) => f.key === 'items',
       );
-      if (!field) throw new Error('no field');
+      if (!field || field.type !== 'table') throw new Error('no field');
       return (
         <>
           <TypedField
@@ -165,12 +166,21 @@ describe('the pending item in the field and in the Incomplete window', () => {
             readOnly={false}
             onGoToAnnotation={vi.fn()}
           />
+          <BoundTable
+            field={field}
+            annotation={annotation}
+            project={q}
+            readOnly={false}
+            onGoToAnnotation={vi.fn()}
+          />
           <IncompleteView onGoToAnnotation={vi.fn()} />
         </>
       );
     });
     const message = 'Missing accessible label on the part Tab, row 2';
-    // The cell (`label` column of the row) carries it as its title and is invalid; the window lists it.
+    // The Details summary marks the pending row with a warning icon (the row has no cell editor there).
+    expect(document.querySelector('.table-summary [role="img"]')).not.toBeNull();
+    // The cell (`label` column of the row) in the grid carries it as its title and is invalid; the window lists it.
     const cell = document.querySelector('[data-focus="items:R2:label"]');
     expect(cell?.querySelector('[title]')?.getAttribute('title')).toBe(message);
     expect(cell?.querySelector('[aria-invalid="true"]')).not.toBeNull();
