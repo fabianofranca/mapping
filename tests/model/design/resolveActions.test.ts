@@ -198,3 +198,62 @@ describe('actions.primary: unknown', () => {
     expect(primaryOf({ types: [] }).source).toBe('unknown');
   });
 });
+
+describe('actions.primary: the profile of the type (stage #3588, FC2, decision 8)', () => {
+  it('a declared usage.emphasis wins over the field the names suggest', () => {
+    const result = primaryOf({
+      formatVersion: 30,
+      types: [
+        {
+          id: 'press',
+          role: 'button',
+          fields: [
+            enumField('variant', ['primary', 'ghost']),
+            enumField('look', ['loud', 'quiet']),
+          ],
+          usage: { emphasis: { field: 'look', high: ['loud'], low: ['quiet'] } },
+        },
+      ],
+    });
+    expect(result).toEqual({
+      source: 'types',
+      primary: [{ type: 'press', where: { look: ['loud'] } }],
+    });
+  });
+
+  it('a type with the level high and no field is a primary action', () => {
+    const result = primaryOf({
+      formatVersion: 30,
+      types: [
+        { id: 'fab', role: 'button', usage: { emphasis: 'high' } },
+        { id: 'chip-button', role: 'button', usage: { emphasis: 'low' } },
+      ],
+    });
+    expect(result).toEqual({ source: 'types', primary: [{ type: 'fab' }] });
+  });
+
+  it('a declared field without a high option gives nothing', () => {
+    const result = primaryOf({
+      formatVersion: 30,
+      types: [
+        {
+          id: 'press',
+          role: 'button',
+          fields: [enumField('look', ['loud', 'quiet'])],
+          usage: { emphasis: { field: 'look', low: ['quiet'] } },
+        },
+      ],
+    });
+    expect(result).toEqual({ source: 'unknown', primary: [] });
+  });
+
+  it('action-bar is not a button', () => {
+    const result = primaryOf({
+      types: [
+        { id: 'action-bar', fields: [enumField('variant', ['primary', 'ghost'])] },
+        { id: 'title-bar', fields: [enumField('variant', ['primary', 'ghost'])] },
+      ],
+    });
+    expect(result).toEqual({ source: 'unknown', primary: [] });
+  });
+});

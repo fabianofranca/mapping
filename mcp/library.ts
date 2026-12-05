@@ -303,6 +303,8 @@ export function libraryCounts(spec: Spec): Json {
   const types = spec.layers.flatMap((layer) => layer.annotationTypes);
   return {
     components: types.filter((t) => t.component !== undefined).length,
+    // The types with a component that say when to use them (`usage`); a type without it is never a problem.
+    usage: types.filter((t) => t.component !== undefined && t.usage !== undefined).length,
     docs: types.filter((t) => t.doc !== undefined).length + (spec.documents ?? []).length,
     examples:
       types.reduce((sum, t) => sum + (t.examples ?? []).length, 0) +

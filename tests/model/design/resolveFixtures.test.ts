@@ -176,10 +176,13 @@ describe('ui with the design removed in memory', () => {
     ]);
   });
 
-  it('takes the primary action from the types: button where variant is primary', () => {
+  it('takes the primary actions from the types: what its design section declares', () => {
     expect(resolved.actions).toEqual({
       source: 'types',
-      primary: [{ type: 'button', where: { variant: ['primary'] } }],
+      primary: [
+        { type: 'button', where: { variant: ['primary'] } },
+        { type: 'floating-action' },
+      ],
     });
   });
 
@@ -193,7 +196,12 @@ describe('ui with the design removed in memory', () => {
     expect(draft.design).toEqual({
       spacing: { scale: { $tokens: 'space' } },
       typography: { roles: { $tokens: 'type' } },
-      actions: { primary: [{ type: 'button', where: { variant: ['primary'] } }] },
+      actions: {
+        primary: [
+          { type: 'button', where: { variant: ['primary'] } },
+          { type: 'floating-action' },
+        ],
+      },
     });
     expect(draft.missing).toEqual(['spacing.screenMargin']);
   });
