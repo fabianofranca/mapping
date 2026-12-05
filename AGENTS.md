@@ -26,8 +26,8 @@ npm run test:coverage # vitest with a coverage report (coverage/), no performanc
 npm run test:durations # regenerates tests/support/durations.json (per-file times that balance the 4 CI shards)
 npm run test:perf # only the performance budgets (no coverage; CI runs it separately)
 npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; runs in CI after test:perf
-npm run perf:canvas # measures the canvas in a real Chromium against dist/index.html (2,000 and 5,000 markings; options in `scripts/perf/canvas.mjs` and `docs/ARCHITECTURE.md`); outside CI; locally like `test:e2e` below
-npm run perf:app # measures the app on the 14 MB, 5-page project: open, page switch, review and save; outside CI (needs `npm run build` and `npm run build:mcp`; `-- --runs 3`, `-- --write <folder>`)
+npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, run like `test:e2e`
+npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run test:e2e  # Playwright against dist/index.html; runs in CI (locally: npm run build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
 npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server, stage 3a)
 npm run dev:viewer # demo of the embeddable viewer in a React host (viewer/demo)

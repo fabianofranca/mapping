@@ -699,16 +699,16 @@ Applies to every image that enters through the app (file, camera, paste, drag an
     100 s. Settling and editing stay in the `test:perf` budgets.
 - **Large project in the app** (stage #4083; `npm run perf:app`, `scripts/perf/app.mjs`; outside CI, like `perf:canvas`): the production `dist/index.html` in headless Chromium (1440×900, `en-US`, OPFS and a stubbed `showDirectoryPicker`), driven with CSS locators only (`getByRole` scans the DOM in the page's main thread), on `perfAppProject` (`scripts/perf/project.ts`: 14 MB `mapping.json`, 12,100 markings, 17,100 annotations, 100 containers on 5 pages, 2,000 arrows inside the containers, the Material 3 library) with an open proposal of 200 creations written through `dist-mcp/mapping-mcp.js` (`propose_changes` over stdio). A `longtask` `PerformanceObserver` gives, per action, the longest long task and the total blocked time; the table also prints the DOM nodes and the rows the Marking tree draws (`data-drawn`). Options: `--runs <k>` (the median of k runs), `--write <folder>` (only writes the project and the proposal, for script R92) and `--profile <folder>` (a CPU profile per action). Cloud containers vary, so the ratios hold more than the absolute values. Before (`main` at `0a7120f9`, the Tree rendering every row: 2,840 `.tree-row` elements, 57,661 DOM nodes) and after (this epic, median of `--runs 3`, longest long task / total blocked, in ms):
 
-  | Action | Before | After | Target |
-  | --- | --- | --- | --- |
-  | Open the project | 800 / 2,100 | 293 / 1,392 | none |
-  | Switch page | 800–1,000 / 1,100–1,350 | 158 / 317 | longest ≤ 300: met |
-  | Switch page, Tree closed | 160–200 / 300–400 | 194 / 380 | none |
-  | Switch page in a review | 2,400–2,500 / 2,800 | 224 / 429 | longest ≤ 500: met |
-  | Enter the review | 750 / 1,000 | 357 / 762 | none |
-  | Accept all changes | 140 / 200 | 111 / 111 | none |
-  | Rename + autosave | 200–300 / 600–800 | 85 / 219 | total blocked ≤ 300: met |
-  | Apply accepted + save | 360 / 1,100 | 100 / 233 | none |
+  | Action                   | Before                  | After       | Target                   |
+  | ------------------------ | ----------------------- | ----------- | ------------------------ |
+  | Open the project         | 800 / 2,100             | 293 / 1,392 | none                     |
+  | Switch page              | 800–1,000 / 1,100–1,350 | 158 / 317   | longest ≤ 300: met       |
+  | Switch page, Tree closed | 160–200 / 300–400       | 194 / 380   | none                     |
+  | Switch page in a review  | 2,400–2,500 / 2,800     | 224 / 429   | longest ≤ 500: met       |
+  | Enter the review         | 750 / 1,000             | 357 / 762   | none                     |
+  | Accept all changes       | 140 / 200               | 111 / 111   | none                     |
+  | Rename + autosave        | 200–300 / 600–800       | 85 / 219    | total blocked ≤ 300: met |
+  | Apply accepted + save    | 360 / 1,100             | 100 / 233   | none                     |
 
   The Tree keeps 42 to 54 rows in the DOM against 2,840, and the DOM goes from 57,661 nodes to 1,238 at open (2,616 in a review). The three targets are met, so the closing opens no `roadmap` issue for them. What is left on top of the open (293 ms longest, 1.4 s blocked) and of entering the review (357 ms longest) is the component layout and `deserialize` + validation that the stage left out; no CPU profile was taken after the change, and the closing decides whether they deserve an issue. Script R92 holds the gain in the cloud: its caps are twice these medians, rounded up to the next 100 ms.
 

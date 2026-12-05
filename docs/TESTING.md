@@ -6212,7 +6212,7 @@ cat > "$W92/helpers.js" <<'JS'
 JS
 ```
 
-The page picker is `button[aria-haspopup="listbox"][aria-label^="Page:"]` and its options `[role="option"]`; a **page switch** below is: `r92.start()`, click the picker, click the first option that is not `[aria-selected="true"]`, wait until the picker's `aria-label` changes, wait 600 ms, read `r92.longest()`. The Tree's scroller is `[data-window="tree"] [data-window-body]`. The caps are twice the median of `npm run perf:app -- --runs 3` on this epic's build, rounded up to the next 100 ms (the before values were 1,000 ms for a page switch and 2,500 ms in a review): **400 ms** and **500 ms**.
+The page picker is the toolbar button labeled "Page: …" (a list box) and its options are the list items; a **page switch** below is: `r92.start()`, click the picker, click the first option that is not the selected one, wait until the picker's label shows the new page, wait 600 ms, read `r92.longest()`. The Tree's scroller is `[data-window="tree"] [data-window-body]`. The caps are twice the median of `npm run perf:app -- --runs 3` on this epic's build, rounded up to the next 100 ms (the before values were 1,000 ms for a page switch and 2,500 ms in a review): **400 ms** and **500 ms**.
 
 | Step | Action | Expected |
 | --- | --- | --- |
