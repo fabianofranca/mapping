@@ -7,13 +7,31 @@ import { MAX_BASE64_TEXT } from './image/formats';
 
 const ALIAS = /^\$[A-Za-z0-9_-]+$/;
 
-const alias = z
-  .string()
-  .regex(ALIAS, 'alias: "$" followed by letters, numbers, "_" or "-"')
-  .optional()
-  .describe(
-    'Temporary alias (e.g. "$door") to cite the created item in the following operations of this batch.',
-  );
+/** The ids given in this module load: a second schema with the same id would silently replace the first. */
+const usedIds = new Set<string>();
+
+/**
+ * Gives a schema an id in zod's global registry, keeping its description (stage #4074, decision 26):
+ * the SDK's `toJSONSchema` then writes it once per tool, in `definitions`, and every use is a `$ref`.
+ * An id is used once per module load (the registry is global, so a module loaded twice in one process,
+ * as a test may do, registers the same ids again and only replaces the entries).
+ */
+const shared = <T extends z.ZodType>(schema: T, id: string): T => {
+  if (usedIds.has(id)) throw new Error(`Schema id used twice: ${id}`);
+  usedIds.add(id);
+  return schema.meta({ ...z.globalRegistry.get(schema), id });
+};
+
+const alias = shared(
+  z
+    .string()
+    .regex(ALIAS, 'alias: "$" followed by letters, numbers, "_" or "-"')
+    .optional()
+    .describe(
+      'Temporary alias (e.g. "$door") to cite the created item in the following operations of this batch.',
+    ),
+  'Alias',
+);
 
 const item = (what: string) =>
   z
@@ -22,11 +40,19 @@ const item = (what: string) =>
       `${what}: reference (\`mapping://project/m/3f2a9c1e\`, \`m/3f2a9c1e\`), full id or alias \`$name\` created earlier in the batch.`,
     );
 
-const perspective = z
-  .string()
-  .describe(
-    'Perspective ("For everyone" ones, see `perspectives` in get_project): id, name (case-insensitive) or alias `$name` of an `add_perspective` earlier in the batch.',
-  );
+/** `item('Container')`, one definition: the container of every container operation. */
+const containerItem = shared(item('Container'), 'ContainerRef');
+/** `item('Marking')`, one definition. */
+const markingItem = shared(item('Marking'), 'MarkingRef');
+
+const perspective = shared(
+  z
+    .string()
+    .describe(
+      'Perspective ("For everyone" ones, see `perspectives` in get_project): id, name (case-insensitive) or alias `$name` of an `add_perspective` earlier in the batch.',
+    ),
+  'PerspectiveRef',
+);
 
 const layer = z
   .string()
@@ -37,88 +63,118 @@ const page = z
   .describe('Page: id, name (case-insensitive) or alias `$name` of an `add_page`.');
 
 /** `page` of the operations that create a root (container, canvas marking, floating one). */
-const rootPage = page
-  .optional()
-  .describe(
-    'Page of the new root (id, name or alias `$name` of an `add_page` earlier in the batch). Required when the project has more than one page, unless another argument already says it (`container`, `near`, `beside`, `inside`); with a single page it is that one. See `pages` in get_project.',
-  );
+const rootPage = shared(
+  page
+    .optional()
+    .describe(
+      'Page of the new root (id, name or alias `$name` of an `add_page` earlier in the batch). Required when the project has more than one page, unless another argument already says it (`container`, `near`, `beside`, `inside`); with a single page it is that one. See `pages` in get_project.',
+    ),
+  'RootPage',
+);
 
 const int = z.number().int();
-const rect = z
-  .object({ x: int, y: int, width: int, height: int })
-  .describe(
-    'Rectangle in whole pixels of the container (with a file: of the original image, with the EXIF orientation).',
-  );
+const rect = shared(
+  z
+    .object({ x: int, y: int, width: int, height: int })
+    .describe(
+      'Rectangle in whole pixels of the container (with a file: of the original image, with the EXIF orientation).',
+    ),
+  'Rect',
+);
 
 const name = z.string().nullable().describe('Name; empty or `null` removes the name.');
 
-const externalSource = z
-  .object({
-    system: z.string().describe('Source system (free text, e.g. "figma").'),
-    id: z.string().describe('Id of the element in the source system.'),
-    url: z
-      .string()
-      .nullable()
-      .optional()
-      .describe('Link to the element at the source (optional).'),
-  })
-  .nullable()
-  .describe(
-    'External identity of the element, so re-exports recognize the same item (see find_by_source). `null` clears it.',
-  );
+const externalSource = shared(
+  z
+    .object({
+      system: z.string().describe('Source system (free text, e.g. "figma").'),
+      id: z.string().describe('Id of the element in the source system.'),
+      url: z
+        .string()
+        .nullable()
+        .optional()
+        .describe('Link to the element at the source (optional).'),
+    })
+    .nullable()
+    .describe(
+      'External identity of the element, so re-exports recognize the same item (see find_by_source). `null` clears it.',
+    ),
+  'ExternalSource',
+);
 
 const imageSource = {
-  file: z
-    .string()
-    .optional()
-    .describe(
-      'Image file (PNG, JPEG or WebP) inside the roots: relative to the project folder or to a root, or absolute.',
-    ),
-  base64: z
-    .string()
-    .max(MAX_BASE64_TEXT)
-    .optional()
-    .describe(
-      'Image content in base64 (accepts the `data:image/…;base64,` prefix), up to 16 MB of image; for larger ones, use `file`.',
-    ),
-  fileName: z
-    .string()
-    .optional()
-    .describe(
-      'File name in `images/` (the extension becomes .webp if the image is optimized). Default: the name of `file` or `img-YYYYMMDD-HHMMSS`.',
-    ),
+  file: shared(
+    z
+      .string()
+      .optional()
+      .describe(
+        'Image file (PNG, JPEG or WebP) inside the roots: relative to the project folder or to a root, or absolute.',
+      ),
+    'ImageFile',
+  ),
+  base64: shared(
+    z
+      .string()
+      .max(MAX_BASE64_TEXT)
+      .optional()
+      .describe(
+        'Image content in base64 (accepts the `data:image/…;base64,` prefix), up to 16 MB of image; for larger ones, use `file`.',
+      ),
+    'ImageBase64',
+  ),
+  fileName: shared(
+    z
+      .string()
+      .optional()
+      .describe(
+        'File name in `images/` (the extension becomes .webp if the image is optimized). Default: the name of `file` or `img-YYYYMMDD-HHMMSS`.',
+      ),
+    'ImageFileName',
+  ),
 };
 
-const entries = z
-  .array(
-    z.object({
-      key: z.string(),
-      value: z.string(),
-      id: z.string().optional().describe('Id of an existing pair (keeps the identity).'),
-    }),
+const entries = shared(
+  z
+    .array(
+      z.object({
+        key: z.string(),
+        value: z.string(),
+        id: z
+          .string()
+          .optional()
+          .describe('Id of an existing pair (keeps the identity).'),
+      }),
+    )
+    .describe(
+      'Key-value pairs of the free-form annotation (they replace all of them). A pair with the same key as an existing one keeps the id, so references to it stay valid.',
+    ),
+  'AnnotationEntries',
+);
+
+const values = shared(
+  z
+    .record(z.string(), z.json())
+    .describe(
+      "Values of the typed annotation's fields, by `key` (see get_specialization). `null` clears. " +
+        '`table` field: the list of rows, which replaces the table (`{"_id": "…"}` keeps an existing row; `"_as": "$row"` gives the row an alias). ' +
+        '`ref` field: `{"annotation": <annotation>, "entry": <key or id of the pair>}` (pair of a free-form annotation), ' +
+        '`{"annotation": <annotation>, "key": <table field>, "row": <id, alias or index of the row>}` or `{"annotation": <annotation>, "key": <field>}` or just `{"annotation": <annotation>}` (the whole annotation; the field needs `accepts.annotations`). ' +
+        'A key that is not a field of the type fails with `unknown-field`.',
+    ),
+  'AnnotationValues',
+);
+
+const owner = shared(
+  item(
+    'Owner annotation (same marking; another layer, or the same one for a typed annotation whose type accepts it)',
   )
-  .describe(
-    'Key-value pairs of the free-form annotation (they replace all of them). A pair with the same key as an existing one keeps the id, so references to it stay valid.',
-  );
-
-const values = z
-  .record(z.string(), z.json())
-  .describe(
-    "Values of the typed annotation's fields, by `key` (see get_specialization). `null` clears. " +
-      '`table` field: the list of rows, which replaces the table (`{"_id": "…"}` keeps an existing row; `"_as": "$row"` gives the row an alias). ' +
-      '`ref` field: `{"annotation": <annotation>, "entry": <key or id of the pair>}` (pair of a free-form annotation), ' +
-      '`{"annotation": <annotation>, "key": <table field>, "row": <id, alias or index of the row>}` or `{"annotation": <annotation>, "key": <field>}` or just `{"annotation": <annotation>}` (the whole annotation; the field needs `accepts.annotations`). ' +
-      'A key that is not a field of the type fails with `unknown-field`.',
-  );
-
-const owner = item(
-  'Owner annotation (same marking; another layer, or the same one for a typed annotation whose type accepts it)',
-)
-  .nullable()
-  .optional()
-  .describe(
-    'Owner annotation (link, e.g. the onClick of a Button): reference, id or alias; `null` removes the link.',
-  );
+    .nullable()
+    .optional()
+    .describe(
+      'Owner annotation (link, e.g. the onClick of a Button): reference, id or alias; `null` removes the link.',
+    ),
+  'OwnerRef',
+);
 
 const arrowStyle = z.enum(['straight', 'curve', 'elbow']);
 
@@ -136,31 +192,34 @@ const noPoints = z
  * `side`, `align` or `offset` takes the component's defaults (`anchor` at its root; without them, `top`,
  * `center` and 0).
  */
-const anchorShape = z
-  .object({
-    to: item('Anchor target marking (in the same space)'),
-    side: z
-      .enum(ANCHOR_SIDES)
-      .optional()
-      .describe(
-        "Side of the target where the marking sits: `top`, `bottom`, `start` or `end` (the last two follow the reading direction: in `rtl`, `start` is the right side). Absent: the component's `anchor.side`, otherwise `top`.",
-      ),
-    align: z
-      .enum(ANCHOR_ALIGNS)
-      .optional()
-      .describe(
-        "Alignment along that side: `start`, `center` or `end` (the marking's edge along the side), or `corner-start` / `corner-end` (the marking's CENTER on the anchor's corner, kept there when the marking grows: a Badge on a bare icon; `top` + `corner-end` is the top-end corner, the right one in `ltr` and the left one in `rtl`; `offset.main` then moves outward from the corner). Absent: the component's `anchor.align`, otherwise `center`.",
-      ),
-    offset: z
-      .object({ main: z.number().finite(), cross: z.number().finite() })
-      .optional()
-      .describe(
-        "Offset in container pixels (on the canvas, canvas units): `main` is the distance from the target's edge (negative overlaps) and `cross` moves along the side. Absent: the component's `anchor.offset` (in units × `density`), otherwise 0.",
-      ),
-  })
-  .describe(
-    "Anchor: the marking sits against another one in the same space (`to`). It only links the two (the component's drawing reads the target's side and position through `$anchor.*`); `snap_to_anchor` actually snaps it. Moving the target takes the anchored marking along; resizing the target does not.",
-  );
+const anchorShape = shared(
+  z
+    .object({
+      to: item('Anchor target marking (in the same space)'),
+      side: z
+        .enum(ANCHOR_SIDES)
+        .optional()
+        .describe(
+          "Side of the target where the marking sits: `top`, `bottom`, `start` or `end` (the last two follow the reading direction: in `rtl`, `start` is the right side). Absent: the component's `anchor.side`, otherwise `top`.",
+        ),
+      align: z
+        .enum(ANCHOR_ALIGNS)
+        .optional()
+        .describe(
+          "Alignment along that side: `start`, `center` or `end` (the marking's edge along the side), or `corner-start` / `corner-end` (the marking's CENTER on the anchor's corner, kept there when the marking grows: a Badge on a bare icon; `top` + `corner-end` is the top-end corner, the right one in `ltr` and the left one in `rtl`; `offset.main` then moves outward from the corner). Absent: the component's `anchor.align`, otherwise `center`.",
+        ),
+      offset: z
+        .object({ main: z.number().finite(), cross: z.number().finite() })
+        .optional()
+        .describe(
+          "Offset in container pixels (on the canvas, canvas units): `main` is the distance from the target's edge (negative overlaps) and `cross` moves along the side. Absent: the component's `anchor.offset` (in units × `density`), otherwise 0.",
+        ),
+    })
+    .describe(
+      "Anchor: the marking sits against another one in the same space (`to`). It only links the two (the component's drawing reads the target's side and position through `$anchor.*`); `snap_to_anchor` actually snaps it. Moving the target takes the anchored marking along; resizing the target does not.",
+    ),
+  'Anchor',
+);
 
 /** The drawing mode argument: a map axis → entry, a string (the entry of every declared axis that has it) or `null`. */
 const drawingModeValue = z.union([z.string(), z.record(z.string(), z.string())]);
@@ -168,45 +227,60 @@ const drawingModeValue = z.union([z.string(), z.record(z.string(), z.string())])
 /** `#RRGGBB` or `{ "$token": "<name>" }` (stage #1900, NV4): the background of a container without a file. */
 const backgroundValue = z.union([z.string(), z.object({ $token: z.string() }).strict()]);
 
-const drawingModeField = drawingModeValue
-  .nullable()
-  .optional()
-  .describe(
-    'Drawing mode of the container: a map axis → entry (`{ "theme": "dark", "contrast": "high" }`, names `[a-z0-9][a-z0-9-]*`; it replaces the whole map, the axes it leaves out follow the project\'s), or a string (`dark`: that entry on every declared axis of the applied specializations that has it; `invalid-arguments` with the declared axes in `drawingAxes` when none has it), or `null` (goes back to following the project\'s). It picks the values of the specializations\' `tokens`; `get_project` lists the declared axes (`drawingAxes`). Absent does not change.',
-  );
+const drawingModeField = shared(
+  drawingModeValue
+    .nullable()
+    .optional()
+    .describe(
+      'Drawing mode of the container: a map axis → entry (`{ "theme": "dark", "contrast": "high" }`, names `[a-z0-9][a-z0-9-]*`; it replaces the whole map, the axes it leaves out follow the project\'s), or a string (`dark`: that entry on every declared axis of the applied specializations that has it; `invalid-arguments` with the declared axes in `drawingAxes` when none has it), or `null` (goes back to following the project\'s). It picks the values of the specializations\' `tokens`; `get_project` lists the declared axes (`drawingAxes`). Absent does not change.',
+    ),
+  'DrawingModeField',
+);
 
 /** `ltr`/`rtl`, `null` (removes) or absent (does not change): the field shared by the container and the project. */
 const readingDirectionField = z.enum(READING_DIRECTIONS).nullable().optional();
 
-const directionField = readingDirectionField.describe(
-  "`direction`: reading direction that pins the container (`ltr`, `rtl`; `null` follows the project; absent does not change). In `rtl`, the component's rows, grids and `start`/`end` positions are mirrored.",
+const directionField = shared(
+  readingDirectionField.describe(
+    "`direction`: reading direction that pins the container (`ltr`, `rtl`; `null` follows the project; absent does not change). In `rtl`, the component's rows, grids and `start`/`end` positions are mirrored.",
+  ),
+  'DirectionField',
 );
 
-const densityField = z
-  .number()
-  .nullable()
-  .optional()
-  .describe(
-    "Density: how many image pixels one component unit is worth (dp, pt, px at 1x), from 0.5 to 8; 3 for a 1080 px capture of a 360 dp phone (image width ÷ width of the finished size). The component's `size` and `minSize` are in units and the `rect` in pixels (`rect` = units × `density`). `null` goes back to 1 (in `update_container`); absent does not change.",
-  );
+const densityField = shared(
+  z
+    .number()
+    .nullable()
+    .optional()
+    .describe(
+      "Density: how many image pixels one component unit is worth (dp, pt, px at 1x), from 0.5 to 8; 3 for a 1080 px capture of a 360 dp phone (image width ÷ width of the finished size). The component's `size` and `minSize` are in units and the `rect` in pixels (`rect` = units × `density`). `null` goes back to 1 (in `update_container`); absent does not change.",
+    ),
+  'DensityField',
+);
 
-const classesField = z
-  .record(z.string(), z.string().nullable())
-  .nullable()
-  .optional()
-  .describe(
-    'Container classes the container is in: a map `set id → class id` of the CHOSEN sets (`containerClasses` without `by` in `get_specialization`), e.g. `{ "platform": "android" }`. In `update_container` a set not named stays as it is, `null` for a set removes it and `classes: null` removes them all; absent does not change. A set that is computed (`by`), one no applied specialization declares or a class the set does not declare is `invalid-arguments` (`chosenSets` lists the sets and their classes). A computed set follows the container\'s size ÷ `density` by itself (see `effectiveClasses` in `get_container`).',
-  );
+const classesField = shared(
+  z
+    .record(z.string(), z.string().nullable())
+    .nullable()
+    .optional()
+    .describe(
+      'Container classes the container is in: a map `set id → class id` of the CHOSEN sets (`containerClasses` without `by` in `get_specialization`), e.g. `{ "platform": "android" }`. In `update_container` a set not named stays as it is, `null` for a set removes it and `classes: null` removes them all; absent does not change. A set that is computed (`by`), one no applied specialization declares or a class the set does not declare is `invalid-arguments` (`chosenSets` lists the sets and their classes). A computed set follows the container\'s size ÷ `density` by itself (see `effectiveClasses` in `get_container`).',
+    ),
+  'ClassesField',
+);
 
 const variantOfText =
   'Links the container as a variant of another one (the same screen in another size or state): a container reference, id or alias `$name`. The link is symmetric, with no main container; two groups merge. The same container, or one already in its group, is `invalid-arguments` (`variantError` says which); an unknown one is `not-found`. It says nothing about the page or the class.';
 
 /** Fields of `update_container` (and of the old `update_image`). */
 const updateContainerFields = {
-  variantOf: item('Container')
-    .nullable()
-    .optional()
-    .describe(`${variantOfText} \`null\` leaves the group; absent does not change.`),
+  variantOf: shared(
+    containerItem
+      .nullable()
+      .optional()
+      .describe(`${variantOfText} \`null\` leaves the group; absent does not change.`),
+    'UpdateContainerVariantOf',
+  ),
   name: name.optional(),
   source: externalSource.optional(),
   x: z.number().optional().describe('Position on the canvas (canvas units).'),
@@ -215,11 +289,14 @@ const updateContainerFields = {
     .number()
     .optional()
     .describe('Canvas units per container pixel (displayed size).'),
-  markingColor: z
-    .string()
-    .nullable()
-    .optional()
-    .describe('Border color of the markings (#RRGGBB) or `null` (theme color).'),
+  markingColor: shared(
+    z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Border color of the markings (#RRGGBB) or `null` (theme color).'),
+    'UpdateContainerMarkingColor',
+  ),
   locked: z.boolean().optional().describe('Lock or unlock the container.'),
   drawingMode: drawingModeField,
   direction: directionField,
@@ -229,33 +306,45 @@ const updateContainerFields = {
     .boolean()
     .optional()
     .describe("Lock (or unlock) all the container's markings."),
-  background: backgroundValue
-    .optional()
-    .describe(
-      'Only on a container without a file (plain background): new background, a color `#RRGGBB` or `{ "$token": "<name>" }` (a color token of the applied specializations, name `[a-z0-9][a-z0-9-]*`; resolved in the container\'s drawing mode; a token no applied specialization declares as a color is `invalid-arguments`, with the declared ones in `colorTokens`). On a container with a file it fails with `container-has-file`.',
-    ),
-  width: int
-    .min(1)
-    .max(20000)
-    .optional()
-    .describe(
-      'Only on a container without a file (plain background): new width in pixels (the markings must stay inside). On a container with a file it fails with `container-has-file`.',
-    ),
-  height: int
-    .min(1)
-    .max(20000)
-    .optional()
-    .describe(
-      'Only on a container without a file (plain background): new height in pixels (the markings must stay inside). On a container with a file it fails with `container-has-file`.',
-    ),
+  background: shared(
+    backgroundValue
+      .optional()
+      .describe(
+        'Only on a container without a file (plain background): new background, a color `#RRGGBB` or `{ "$token": "<name>" }` (a color token of the applied specializations, name `[a-z0-9][a-z0-9-]*`; resolved in the container\'s drawing mode; a token no applied specialization declares as a color is `invalid-arguments`, with the declared ones in `colorTokens`). On a container with a file it fails with `container-has-file`.',
+      ),
+    'UpdateContainerBackground',
+  ),
+  width: shared(
+    int
+      .min(1)
+      .max(20000)
+      .optional()
+      .describe(
+        'Only on a container without a file (plain background): new width in pixels (the markings must stay inside). On a container with a file it fails with `container-has-file`.',
+      ),
+    'UpdateContainerWidth',
+  ),
+  height: shared(
+    int
+      .min(1)
+      .max(20000)
+      .optional()
+      .describe(
+        'Only on a container without a file (plain background): new height in pixels (the markings must stay inside). On a container with a file it fails with `container-has-file`.',
+      ),
+    'UpdateContainerHeight',
+  ),
 };
 
 /** Fields of `replace_container` (and of the old `replace_image`): the new image file. */
 const replaceContainerFields = {
   ...imageSource,
-  source: externalSource
-    .optional()
-    .describe('New source of the container; if omitted, the current source is kept.'),
+  source: shared(
+    externalSource
+      .optional()
+      .describe('New source of the container; if omitted, the current source is kept.'),
+    'ReplaceContainerSource',
+  ),
   confirmAspectChange: z
     .boolean()
     .optional()
@@ -263,6 +352,48 @@ const replaceContainerFields = {
       'Required if the aspect ratio changes: the markings are rescaled and marked "needs review".',
     ),
 };
+
+/** The one line of a legacy operation (stage #4074, decision 27): where to go instead. */
+const legacyOp = (current: string): string =>
+  `Old, accepted with a \`deprecated-op\` warning: use \`${current}\` (see the guide).`;
+
+/** Fields shared by `add_container` and the old `add_image` and `add_blank_image`. */
+const addContainerName = shared(
+  z
+    .string()
+    .optional()
+    .describe(
+      'Name of the container (default: the file name, or no name on a background-only container; the app shows "Container").',
+    ),
+  'AddContainerName',
+);
+const addContainerWidth = shared(
+  int
+    .min(1)
+    .max(20000)
+    .describe(
+      'Background-only container: width in pixels (1 to 20000; e.g. 390 on a phone). With `file`/`base64` the width comes from the file and `width` does not apply.',
+    ),
+  'AddContainerWidth',
+);
+const addContainerHeight = shared(
+  int
+    .min(1)
+    .max(20000)
+    .describe(
+      'Background-only container: height in pixels (1 to 20000; e.g. 844 on a phone). With `file`/`base64` the height comes from the file and `height` does not apply.',
+    ),
+  'AddContainerHeight',
+);
+const containerCenter = shared(
+  z
+    .object({ x: z.number(), y: z.number() })
+    .optional()
+    .describe(
+      'Canvas point near which the container is placed (default: to the right of the other containers).',
+    ),
+  'ContainerCenter',
+);
 
 export const operationSchema = z.discriminatedUnion('op', [
   // Project
@@ -509,39 +640,20 @@ export const operationSchema = z.discriminatedUnion('op', [
     direction: directionField,
     density: densityField,
     classes: classesField,
-    variantOf: item('Container').optional().describe(variantOfText),
-    name: z
-      .string()
-      .optional()
-      .describe(
-        'Name of the container (default: the file name, or no name on a background-only container; the app shows "Container").',
-      ),
-    width: int
-      .min(1)
-      .max(20000)
-      .optional()
-      .describe(
-        'Background-only container: width in pixels (1 to 20000; e.g. 390 on a phone). With `file`/`base64` the width comes from the file and `width` does not apply.',
-      ),
-    height: int
-      .min(1)
-      .max(20000)
-      .optional()
-      .describe(
-        'Background-only container: height in pixels (1 to 20000; e.g. 844 on a phone). With `file`/`base64` the height comes from the file and `height` does not apply.',
-      ),
-    background: backgroundValue
-      .optional()
-      .describe(
-        'Background-only container: color `#RRGGBB` or `{ "$token": "<name>" }` (a color token of the applied specializations, resolved in the container\'s drawing mode; undeclared: `invalid-arguments` with `colorTokens`; a specialization preset\'s `containers[].background` is passed as written). With `file`/`base64` the container has the image as its content and `background` does not apply.',
-      ),
+    variantOf: containerItem.optional().describe(variantOfText),
+    name: addContainerName,
+    width: addContainerWidth.optional(),
+    height: addContainerHeight.optional(),
+    background: shared(
+      backgroundValue
+        .optional()
+        .describe(
+          'Background-only container: color `#RRGGBB` or `{ "$token": "<name>" }` (a color token of the applied specializations, resolved in the container\'s drawing mode; undeclared: `invalid-arguments` with `colorTokens`; a specialization preset\'s `containers[].background` is passed as written). With `file`/`base64` the container has the image as its content and `background` does not apply.',
+        ),
+      'AddContainerBackground',
+    ),
     source: externalSource.optional(),
-    center: z
-      .object({ x: z.number(), y: z.number() })
-      .optional()
-      .describe(
-        'Canvas point near which the container is placed (default: to the right of the other containers).',
-      ),
+    center: containerCenter,
     beside: item('Reference container')
       .optional()
       .describe(
@@ -549,75 +661,58 @@ export const operationSchema = z.discriminatedUnion('op', [
       ),
     page: rootPage,
   }),
-  z.object({
-    // Old, accepted with a warning: use `add_container` with `file`.
-    op: z.literal('add_image'),
-    as: alias,
-    ...imageSource,
-    name: z
-      .string()
-      .optional()
-      .describe("Old: use `add_container` with `file`. Name (default: the file's)."),
-    source: externalSource.optional(),
-    center: z
-      .object({ x: z.number(), y: z.number() })
-      .optional()
-      .describe(
-        'Canvas point near which the container is placed (default: to the right of the others).',
-      ),
-    page: rootPage,
-  }),
-  z.object({
-    // Old, accepted with a warning: use `add_container` with `width`, `height` and `background`.
-    op: z.literal('add_blank_image'),
-    as: alias,
-    name: z
-      .string()
-      .optional()
-      .describe('Old: use `add_container`. Name of the container (default: no name).'),
-    width: int
-      .min(1)
-      .max(20000)
-      .describe('Width of the container in pixels (1 to 20000; e.g. 390 on a phone).'),
-    height: int
-      .min(1)
-      .max(20000)
-      .describe('Height of the container in pixels (1 to 20000; e.g. 844 on a phone).'),
-    background: z.string().describe('Background color `#RRGGBB`.'),
-    source: externalSource.optional(),
-    center: z
-      .object({ x: z.number(), y: z.number() })
-      .optional()
-      .describe(
-        'Canvas point near which the container is placed (default: to the right of the others).',
-      ),
-    page: rootPage,
-  }),
+  z
+    .object({
+      op: z.literal('add_image'),
+      as: alias,
+      ...imageSource,
+      name: addContainerName,
+      source: externalSource.optional(),
+      center: containerCenter,
+      page: rootPage,
+    })
+    .describe(legacyOp('add_container')),
+  z
+    .object({
+      op: z.literal('add_blank_image'),
+      as: alias,
+      name: addContainerName,
+      width: addContainerWidth,
+      height: addContainerHeight,
+      background: z.string(),
+      source: externalSource.optional(),
+      center: containerCenter,
+      page: rootPage,
+    })
+    .describe(legacyOp('add_container')),
   z.object({
     op: z.literal('update_container'),
-    container: item('Container'),
+    container: containerItem,
     ...updateContainerFields,
   }),
-  z.object({
-    // Old, accepted with a warning: use `update_container` (the `image` argument became `container`).
-    op: z.literal('update_image'),
-    image: item('Container'),
-    ...updateContainerFields,
-  }),
+  z
+    .object({
+      op: z.literal('update_image'),
+      image: containerItem,
+      ...updateContainerFields,
+    })
+    .describe(legacyOp('update_container')),
   z.object({
     op: z.literal('replace_container'),
-    container: item('Container'),
+    container: containerItem,
     ...replaceContainerFields,
   }),
-  z.object({
-    // Old, accepted with a warning: use `replace_container`.
-    op: z.literal('replace_image'),
-    image: item('Container'),
-    ...replaceContainerFields,
-  }),
-  z.object({ op: z.literal('delete_container'), container: item('Container') }),
-  // Old, accepted with a warning: use `delete_container`.
-  z.object({ op: z.literal('delete_image'), image: item('Container') }),
+  z
+    .object({
+      op: z.literal('replace_image'),
+      image: containerItem,
+      ...replaceContainerFields,
+    })
+    .describe(legacyOp('replace_container')),
+  z.object({ op: z.literal('delete_container'), container: containerItem }),
+  z
+    .object({ op: z.literal('delete_image'), image: containerItem })
+    .describe(legacyOp('delete_container')),
   // Markings
   z.object({
     op: z.literal('create_marking'),
@@ -625,12 +720,12 @@ export const operationSchema = z.discriminatedUnion('op', [
     annotationAs: alias.describe(
       'Temporary alias (e.g. "$button") to cite the annotation created by `annotation` in the following operations.',
     ),
-    container: item('Container')
+    container: containerItem
       .optional()
       .describe(
         'Container where the marking is created. Omitted (and without the old `image`): canvas marking, with `rect` in canvas units.',
       ),
-    image: item('Container')
+    image: containerItem
       .optional()
       .describe('Old: use `container`. Accepted with a warning.'),
     near: item('Container or marking')
@@ -698,7 +793,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('import_measured'),
-    container: item('Container').describe(
+    container: containerItem.describe(
       "Container where the markings are created (reference, id or alias `$name`). The tree's rectangles are in its pixels, after `scale` and `offset`.",
     ),
     system: z
@@ -731,7 +826,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   z
     .object({
       op: z.literal('create_tree'),
-      container: item('Container')
+      container: containerItem
         .optional()
         .describe(
           "A new tree in this container: the root is created starting at `at` (the container's corner by default). Exactly one of `container` and `inside`.",
@@ -783,7 +878,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         "A file inside the roots (relative to the project folder or to a root, or absolute) with the format's extension; any other extension or a path outside the roots is `invalid-path`, before it is read. Use `file` OR `text`.",
       ),
-    container: item('Container')
+    container: containerItem
       .optional()
       .describe(
         'Container the file is about (reference, id, name or alias `$name`): required by a format with scope `container`, ignored with a warning by one with scope `project`.',
@@ -812,7 +907,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('move_marking'),
-    marking: item('Marking'),
+    marking: markingItem,
     index: int
       .min(0)
       .describe(
@@ -839,7 +934,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('update_marking'),
-    marking: item('Marking'),
+    marking: markingItem,
     name: name.optional(),
     source: externalSource.optional(),
     anchor: anchorShape
@@ -919,7 +1014,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('create_annotation'),
     as: alias,
-    marking: item('Marking'),
+    marking: markingItem,
     type: z
       .string()
       .optional()
@@ -973,7 +1068,15 @@ export const operationSchema = z.discriminatedUnion('op', [
       'Annotation to delete (with the ones linked to it).',
     ),
   }),
+  // The id (stage #4074, decision 26): the input schema of each tool carries the operation once,
+  // in `definitions`, and `$ref`s to it. The registry is global and keyed by id, so a module loaded
+  // twice in one process (a test) registers the same id again with no error.
 ]);
+
+// The id (stage #4074, decision 26): the input schema of each tool carries the operation once, in
+// `definitions`, and `$ref`s to it. Registered on this very schema, once per module load.
+usedIds.add('Operation');
+z.globalRegistry.add(operationSchema, { id: 'Operation' });
 
 export type Operation = z.infer<typeof operationSchema>;
 export type OperationName = Operation['op'];
