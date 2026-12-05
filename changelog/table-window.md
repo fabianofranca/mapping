@@ -1,4 +1,4 @@
-# Table tool window — [Não lançado] (épico `epic/table-window`, PR #0, MCP unchanged, schema v29 unchanged)
+# Table tool window — [Não lançado] (épico `epic/table-window`, PR #4210, MCP unchanged, schema v29 unchanged)
 
 ## Adicionado
 
