@@ -32,6 +32,16 @@ Append-only citations (decisions 1 to 5 of #2314): `APPEND_ONLY` is the fixed li
 those start together (`vagas:`, `começar agora:`, `conflito` and the graph's waves all read `first_conflict`). Only the comparison changes:
 `toca` still validates them, the ficha keeps them, and `toca=?` still conflicts with every started stage, including a candidate whose
 citations are all append-only or ignored. An old whole-document citation (`docs/MCP.md`) is not append-only.
+The `(append)` marker (decisions 1 to 6 of #4097): a note after a citation's path, as `(novo)` (`tests/x.test.ts (append)`, `docs/FLOW.md#fix-phase (append)`;
+`(new, append)` also counts, any letter case), says the phase only adds new lines there. At the stage level a citation is an addition only when **every**
+occurrence of it in the `toca=` carries the marker (`append_cites`, read by the same `split_toca_marked` as the citations). Two stages that share a
+citation are not held by it when **either** side marks it (`side_conflict`, built on `first_conflict`: both add, or one adds to what the other changes);
+a second, unmarked shared citation still holds and the reason names it. The markers are ignored for a pair whose formats are unknown (no `formato=`,
+`?`) or share a family (`format_pair_excluded`) and for a pair that both change the schema, and `toca=?` still conflicts with everything. Every
+stage reader goes through `side_conflict` (`vagas:`, `começar agora:`, the early start, the graph's waves and arrows, `conflito`): in `conflito` the
+checked `toca` counts as raising no format family and no schema change, and a `--com` stage as unknown. `toca` accepts the marker as a note; `phase-plan` does not
+read it (two phases that share a marked citation still need an `**After:**` path) and a standalone `(append)` item is a loose note, listed in
+`fichas a refazer:`.
 `exclusive=sim` on the row (`exclusive=` clears it) makes the stage start only with the queue
 free of any started and not merged stage (`exclusiva (espera a fila esvaziar)`). Once started and not yet merged, it holds all
 the others in any state (`em andamento`, `aguardando` with `started`, `esperando dono`, `falhou`), and the reason says the
@@ -6062,6 +6072,7 @@ STARTS_EARLY = "começa cedo"  # the early start (#2373): the same reason with t
 EARLY_STAGES = ("Testador", "Correção", "Fechamento")  # the stages of a started row that open the early start (decision 1)
 FORMAT_FAMILIES = ("spec", "component", "proposal", "comment", "signature", "icons")  # the families of `formato=` (decision 8)
 EXCLUSIVE_WAITS = "exclusiva (espera a fila esvaziar)"  # the exclusive stage that waits for the queue to empty (and drains, if at the front)
+APPEND_MARK = "append"  # the note after a citation of `toca=` that marks an addition (decision 1 of #4097)
 STARTS_NOW = "começa"  # the reason of the candidate that `slots_plan` makes start now (the graph puts it in wave 0)
 
 
@@ -6118,9 +6129,11 @@ def split_depth0(raw):
 
 
 def scan_item(item):
-    """(text, is_note) of one comma item (decision 7 of #2562): a balanced `(...)` group at depth 0 preceded by a space is a note after the
-    path and leaves `text`; an item made only of such groups (`(novo (ver #12))`, `(n)(m)`) is a standalone note (`is_note`, `text` empty)."""
-    kept, outside, groups, i = [], [], 0, 0
+    """(text, is_note, marked) of one comma item (decision 7 of #2562): a balanced `(...)` group at depth 0 preceded by a space is a note after the
+    path and leaves `text`; an item made only of such groups (`(novo (ver #12))`, `(n)(m)`) is a standalone note (`is_note`, `text` empty).
+    `marked` is the `(append)` marker (decisions 1 and 3 of #4097): one of the notes after the path is `append` or lists it (`(new, append)`),
+    in any letter case; it is read from the same groups that leave `text`, so a group glued to the path (`x.ts(append)`) is no marker."""
+    kept, outside, groups, notes, i = [], [], 0, [], 0
     while i < len(item):
         end = group_end(item, i) if item[i] == "(" else -1
         if end < 0:
@@ -6131,22 +6144,32 @@ def scan_item(item):
         groups += 1
         if not (i > 0 and item[i - 1].isspace()):
             kept.append(item[i:end + 1])
+        else:
+            notes.append(item[i + 1:end])
         i = end + 1
     if groups and not "".join(outside).strip():
-        return "", True
-    return "".join(kept), False
+        return "", True, False
+    marked = any(part.strip().lower() == APPEND_MARK for note in notes for part in note.split(","))
+    return "".join(kept), False, marked
 
 
-def split_toca(raw):
-    """([citation texts], [standalone notes]) of a raw `toca=`: the single reading `norm_toca` and `loose_notes` share (decision 7 of #2562)."""
+def split_toca_marked(raw):
+    """([(citation text, marked)], [standalone notes]) of a raw `toca=`: the single reading `norm_toca`, `loose_notes` and `append_cites` share
+    (decision 7 of #2562; `marked` is the `(append)` marker of decision 1 of #4097)."""
     cites, notes = [], []
     for item in split_depth0(raw):
-        text, is_note = scan_item(item)
+        text, is_note, marked = scan_item(item)
         if is_note:
             notes.append(item.strip())
         else:
-            cites.append(text)
+            cites.append((text, marked))
     return cites, notes
+
+
+def split_toca(raw):
+    """([citation texts], [standalone notes]) of a raw `toca=`: `split_toca_marked` without the markers."""
+    cites, notes = split_toca_marked(raw)
+    return [t for t, _ in cites], notes
 
 
 def loose_notes(raw):
@@ -6170,11 +6193,30 @@ def norm_toca(raw):
     for x in (norm_path(t) for t in split_toca(raw)[0]):
         if not x:
             continue
-        if x in IGNORED_EXACT or x.startswith(IGNORED_PREFIXES):
+        if is_ignored(x):
             ignored += 1
             continue
         out.append(x)
     return out if out or not ignored else ["?"]
+
+
+def is_ignored(x):
+    """Is the normalized citation one that never counts (IGNORED_PREFIXES, IGNORED_EXACT)?"""
+    return x in IGNORED_EXACT or x.startswith(IGNORED_PREFIXES)
+
+
+def append_cites(raw):
+    """The normalized citations of a raw `toca=` that are additions for the stage (decisions 1 and 3 of #4097): every occurrence of the
+    citation in the list carries the `(append)` marker. A citation cited twice, once marked and once not, is not one. Empty for `None`,
+    `""` and `?`; the ignored citations never count (as in `norm_toca`)."""
+    if raw is None or raw.strip() in ("", "?"):
+        return set()
+    marks = {}
+    for text, marked in split_toca_marked(raw)[0]:
+        x = norm_path(text)
+        if x and not is_ignored(x):
+            marks[x] = marks.get(x, True) and marked
+    return {x for x, every in marks.items() if every}
 
 
 def only_ignored(raw):
@@ -6368,9 +6410,10 @@ def is_regenerated(cite):
     return cite.partition("#")[0] in REGENERATED
 
 
-def first_conflict(mine, other, between_phases=False):
+def first_conflict(mine, other, between_phases=False, skip=None):
     """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count,
-    and between the phases of one stage (`between_phases`) neither do the REGENERATED ones."""
+    and between the phases of one stage (`between_phases`) neither do the REGENERATED ones. `skip(x, y)` (the stage comparison of
+    `side_conflict`, decision 4 of #4097) drops a shared pair; `phase-plan` never passes it."""
     if "?" in mine or "?" in other:  # before the filter: an empty list (only notes or append-only citations) does not escape a started `?`
         return "?"
 
@@ -6379,9 +6422,26 @@ def first_conflict(mine, other, between_phases=False):
 
     for x in (c for c in mine if counts(c)):
         for y in (c for c in other if counts(c)):
-            if same_target(x, y):
+            if same_target(x, y) and not (skip and skip(x, y)):
                 return x
     return None
+
+
+@functools.lru_cache(maxsize=None)
+def plan_side(plan):
+    """What the stage comparison reads from a ficha: `(citations, additions, format families, changes the schema)` (decisions 3 to 5 of #4097).
+    Memoized by the ficha text (every `slots_plan` pass reads each started row again); callers never change the lists and sets it returns."""
+    return toca_list(plan), append_cites(plan_field(plan, "toca")), format_families(plan), changes_schema(plan)
+
+
+def side_conflict(a, b):
+    """The one comparison of every stage reader (decision 6 of #4097): `first_conflict` of two `plan_side`s, where a shared pair of citations
+    does not count when either side marks its citation as an addition (decision 4). The markers are ignored for a pair that both change
+    the schema or whose formats are unknown or share a family (`format_pair_excluded`, decision 5)."""
+    (cites_a, adds_a, fams_a, schema_a), (cites_b, adds_b, fams_b, schema_b) = a, b
+    if (schema_a and schema_b) or families_excluded(fams_a, fams_b):
+        return first_conflict(cites_a, cites_b)
+    return first_conflict(cites_a, cites_b, skip=lambda x, y: x in adds_a or y in adds_b)
 
 
 def dep_state(plan):
@@ -6458,7 +6518,11 @@ def format_families(plan):
 
 def format_pair_excluded(mine, other):
     """A pair is out of the early start when either side is unknown or they share a family (decision 8 of #2373)."""
-    a, b = format_families(mine), format_families(other)
+    return families_excluded(format_families(mine), format_families(other))
+
+
+def families_excluded(a, b):
+    """`format_pair_excluded` on the families themselves (`format_families`: a set, or None when unknown)."""
     return a is None or b is None or bool(a & b)
 
 
@@ -6646,12 +6710,13 @@ def refused_issues(q):
     return {r["issue"] for r in q if r["status"] == "recusada"}
 
 
-def file_conflicts(mine, taking):
-    """`[(started row, citation)]` of every stage of `taking` that `mine` touches the same place as (decision 2 of #2373: all of them,
-    not only the first)."""
+def file_conflicts(plan, taking):
+    """`[(started row, citation)]` of every stage of `taking` that the ficha `plan` touches the same place as (decision 2 of #2373: all of
+    them, not only the first), by `side_conflict` (the `(append)` marker, decision 6 of #4097)."""
+    mine = plan_side(plan)
     out = []
     for o in taking:
-        c = first_conflict(mine, toca_list(o.get("plan", "")))
+        c = side_conflict(mine, plan_side(o.get("plan", "")))
         if c:
             out.append((o, c))
     return out
@@ -6730,7 +6795,7 @@ def slots_plan(q, meta, exclude_busy=()):
             why = exclusive_block(r, taking, front)
             if why == EXCLUSIVE_WAITS and not decided:
                 front = r["issue"]
-        conflicts = file_conflicts(toca_list(plan), taking) if not why else []
+        conflicts = file_conflicts(plan, taking) if not why else []
         if conflicts:
             why, holder, early = file_block(r, conflicts)
         if not why:
@@ -6830,16 +6895,15 @@ def unplannable(r):
 
 
 def wave_key(r):
-    """What the wave check reads from a row, computed once per round: (skips the check, `toca=` citations, changes the schema)."""
-    plan = r.get("plan", "")
-    return unplannable(r), toca_list(plan), changes_schema(plan)
+    """What the wave check reads from a row, computed once per round: (skips the check, its `plan_side`)."""
+    return unplannable(r), plan_side(r.get("plan", ""))
 
 
 def wave_conflict(a, b):
-    """Two `wave_key`s that cannot share a wave: a file in common (`first_conflict`) or both change the schema (decision 1 of #2293)."""
+    """Two `wave_key`s that cannot share a wave: a file in common (`side_conflict`) or both change the schema (decision 1 of #2293)."""
     if a[0] or b[0]:
         return False
-    return first_conflict(a[1], b[1]) is not None or (a[2] and b[2])
+    return side_conflict(a[1], b[1]) is not None or (a[1][3] and b[1][3])
 
 
 def pack_round(rows):
@@ -6884,18 +6948,18 @@ def assign_waves(rows, wave, deps):
 def file_blockers(mine, earlier):
     """`(files, schemas)` of the earlier nodes that `mine` (a `wave_key`) shares a file or the schema with (decision 4 of #2293).
 
-    `files` is `[(#N, "arquivo <citation> com #N")]`, the citation being the one `first_conflict` returns; `schemas` is
+    `files` is `[(#N, "arquivo <citation> com #N")]`, the citation being the one `side_conflict` returns; `schemas` is
     `[(#N, "schema com #N")]` of the nodes that share only the schema (a pair with a file in common is listed once, as in `schema_block`,
     which runs only without a file conflict). `earlier` is `[(#N, wave_key, wave)]` by wave, then `order`. A wave 0 node always counts (the
     slots read the started ones whatever their ficha); a later one counts only when plannable (decision 2 of #2293)."""
     files, schemas = [], []
-    for issue, (skip, toca, schema), w in earlier:
+    for issue, (skip, side), w in earlier:
         if skip and w:
             continue
-        cite = first_conflict(mine[1], toca)
+        cite = side_conflict(mine[1], side)
         if cite:
             files.append((issue, f"arquivo {cite} com {issue}"))
-        elif mine[2] and schema:
+        elif mine[1][3] and side[3]:
             schemas.append((issue, f"schema com {issue}"))
     return files, schemas
 
@@ -7271,35 +7335,37 @@ def cmd_phase_plan(a):
 
 
 def conflict_others(d):
-    """[(#N, status, citations)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
+    """[(#N, status, plan_side)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
     (`is_started`) and the ones it makes start now. Read-only."""
     q, m = load(d, "queue"), load(d, "meta")
     starting = slots_plan(q, m[0] if m else {})[1]
     out = []
     for r in q:
         if is_started(r):
-            out.append((r["issue"], r["status"], toca_list(r.get("plan", ""))))
+            out.append((r["issue"], r["status"], plan_side(r.get("plan", ""))))
         elif r["issue"] in starting:
-            out.append((r["issue"], "começa agora", toca_list(r.get("plan", ""))))
+            out.append((r["issue"], "começa agora", plan_side(r.get("plan", ""))))
     return out
 
 
 def parse_com(items):
-    """`--com "#N=<toca>"` → [(#N, citations)]; without the `=` or with the number outside `#N` it is a usage error."""
+    """`--com "#N=<toca>"` → [(#N, plan_side)]; without the `=` or with the number outside `#N` it is a usage error. A `--com` stage has an
+    unknown format and an unknown schema (decision 5 of #4097): the markers of both sides are ignored on that pair."""
     out = []
     for item in items or []:
         num, sep, cites = item.partition("=")
         if not sep:
             raise Erro(f"--com '{item}' invalid (use \"#N=<toca>\")")
-        out.append((norm_issue(num), norm_toca(cites)))
+        out.append((norm_issue(num), (norm_toca(cites), append_cites(cites), None, True)))
     return out
 
 
 def conflict_lines(mine, others):
-    """One `conflito: <citation> com #N (<status>)` line per stage of `others` that touches the same place."""
+    """One `conflito: <citation> com #N (<status>)` line per stage of `others` that touches the same place (`side_conflict`); `mine` is a
+    `plan_side`."""
     out = []
-    for n, status, cites in others:
-        cite = first_conflict(mine, cites)
+    for n, status, side in others:
+        cite = side_conflict(mine, side)
         if cite:
             out.append(f"conflito: {cite} com {n} ({status})")
     return out
@@ -7314,8 +7380,8 @@ def cmd_conflito(a):
         print("\n".join(bad))
         return 2
     others = conflict_others(a.pasta) if a.pasta else []
-    others += [(n, "fora do painel", cites) for n, cites in extra]
-    found = conflict_lines(mine, others)
+    others += [(n, "fora do painel", side) for n, side in extra]
+    found = conflict_lines((mine, append_cites(a.toca), set(), False), others)  # the checked toca raises no format family and no schema change (decision 5 of #4097)
     print("\n".join(found) if found else "livre")
     return 1 if found else 0
 
