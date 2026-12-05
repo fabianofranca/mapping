@@ -8,5 +8,6 @@ Stage #4056.
 
 ## Alterado
 
+- A new container (image paste or add) is placed off the page's canvas markings, so a canvas note under the view center is no longer taken into it by containment (`placementNear` and `placementBeside`).
 - "Export image…" draws components (also over the container's file) and exports containers and canvas components, with no mapping overlays; a region over a file with no component keeps the same crop.
 - MCP patch 0.101.2: `src/model/imageExport.ts` (the export targets of the model) enters the bundle with no change in behavior.

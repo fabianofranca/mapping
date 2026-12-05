@@ -294,6 +294,32 @@ export function nearestFreeSpotIn(
 }
 
 /**
+ * The rectangles of the non-floating canvas markings of the page (all pages when `pageId` is
+ * `undefined`) that a new container of `width` × `height` would take in by containment: the
+ * obstacles of an image's placement. A marking at least as large as the container is not one (the
+ * container may be dropped inside it, as a child), and neither is any when `avoid` is false (a
+ * background container may wrap canvas markings on purpose).
+ */
+function canvasMarkingRects(
+  p: Project,
+  pageId: string | undefined,
+  width: number,
+  height: number,
+  avoid: boolean,
+): Rect[] {
+  if (!avoid) return [];
+  return p.markings
+    .filter(
+      (m) =>
+        m.containerId === null &&
+        !m.floating &&
+        (pageId === undefined || m.pageId === pageId) &&
+        !(m.rect.width >= width && m.rect.height >= height),
+    )
+    .map((m) => m.rect);
+}
+
+/**
  * Free position nearest to `center` (canvas point where the image's
  * center should be). Tests the requested point and the fits against the edges
  * of the other images; one always exists (to the right of all).
@@ -305,13 +331,17 @@ export function placementNear(
   center: { readonly x: number; readonly y: number },
   excludeId?: string,
   pageId?: string,
+  avoidCanvasMarkings = false,
 ): Placement {
   const w = size.width * scale;
   const h = size.height * scale;
   const wanted = { x: center.x - w / 2, y: center.y - h / 2 };
-  const others = containersOfPage(p, pageId)
-    .filter((i) => i.id !== excludeId)
-    .map((i) => imageCanvasRect(i, i.placement));
+  const others = [
+    ...containersOfPage(p, pageId)
+      .filter((i) => i.id !== excludeId)
+      .map((i) => imageCanvasRect(i, i.placement)),
+    ...canvasMarkingRects(p, pageId, w, h, avoidCanvasMarkings),
+  ];
   return snapPlacement({ ...nearestFreeSpot(others, w, h, wanted), scale });
 }
 
@@ -398,15 +428,23 @@ function placementBeside(
   p: Project,
   size: { readonly width: number; readonly height: number },
   besideId: string,
+  avoidCanvasMarkings: boolean,
 ): Placement {
   const reference = p.containers.find((c) => c.id === besideId);
   if (!reference) fail('not-found', besideId);
   const { scale } = reference.placement;
   const referenceRect = imageCanvasRect(reference, reference.placement);
   const wanted = { x: right(referenceRect) + IMAGE_GAP, y: referenceRect.y };
-  const obstacles = containersOfPage(p, reference.pageId).map((c) =>
-    imageCanvasRect(c, c.placement),
-  );
+  const obstacles = [
+    ...containersOfPage(p, reference.pageId).map((c) => imageCanvasRect(c, c.placement)),
+    ...canvasMarkingRects(
+      p,
+      reference.pageId,
+      size.width * scale,
+      size.height * scale,
+      avoidCanvasMarkings,
+    ),
+  ];
   return snapPlacement({
     ...nearestFreeSpot(obstacles, size.width * scale, size.height * scale, wanted),
     scale,
@@ -441,11 +479,14 @@ function newContainerPlacement(
     readonly beside?: string;
   },
   pageId: string,
+  avoidCanvasMarkings: boolean,
 ): Placement {
-  if (args.beside !== undefined) return placementBeside(p, size, args.beside);
+  if (args.beside !== undefined) {
+    return placementBeside(p, size, args.beside, avoidCanvasMarkings);
+  }
   const scale = INITIAL_IMAGE_SIZE / Math.max(size.width, size.height);
   return args.center
-    ? placementNear(p, size, scale, args.center, undefined, pageId)
+    ? placementNear(p, size, scale, args.center, undefined, pageId, avoidCanvasMarkings)
     : placementAtRight(p, scale, undefined, pageId);
 }
 
@@ -490,7 +531,7 @@ export function addContainer(
     background: null,
     width: args.width,
     height: args.height,
-    placement: newContainerPlacement(p, args, args, pageId),
+    placement: newContainerPlacement(p, args, args, pageId, true),
     ...(classes === undefined ? {} : { classes }),
     ...(args.variantGroup == null
       ? {}
@@ -543,7 +584,7 @@ export function addBackgroundContainer(
     background,
     width: args.width,
     height: args.height,
-    placement: newContainerPlacement(p, args, args, pageId),
+    placement: newContainerPlacement(p, args, args, pageId, false),
     ...(classes === undefined ? {} : { classes }),
     ...(args.variantGroup == null
       ? {}
