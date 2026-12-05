@@ -18,6 +18,35 @@ import { useReviewCommands } from './useReviewCommands';
 // note). Empty text deletes the note; a new field that stays empty disappears. The
 // decisions and notes live in the proposal: nothing here keeps state outside it.
 
+// A mouse press elsewhere blurs the field in the middle of the click. Hiding an empty field then
+// shifts the layout between mouse-down and mouse-up and the click is lost (R13.13). While a
+// pointer is down the hide waits for its release (after the click is dispatched).
+let pointerDown = false;
+let pointerWatch = false;
+function watchPointer() {
+  if (pointerWatch || typeof document === 'undefined') return;
+  pointerWatch = true;
+  const set = (down: boolean) => () => {
+    pointerDown = down;
+  };
+  document.addEventListener('pointerdown', set(true), true);
+  document.addEventListener('pointerup', set(false), true);
+  document.addEventListener('pointercancel', set(false), true);
+}
+function afterPointerRelease(run: () => void) {
+  if (!pointerDown) {
+    run();
+    return;
+  }
+  const release = () => {
+    document.removeEventListener('pointerup', release, true);
+    document.removeEventListener('pointercancel', release, true);
+    setTimeout(run, 0);
+  };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+}
+
 interface NoteAreaProps {
   readonly target: ReviewTarget;
   readonly note: ProposalNote | null;
@@ -40,6 +69,7 @@ function NoteArea({
 }: NoteAreaProps) {
   const { review } = useEditor();
   const { report } = useReviewCommands();
+  watchPointer();
   const [text, setText] = useState(note?.text ?? '');
   const area = useRef<HTMLTextAreaElement>(null);
   // The field leaves the DOM with the focus inside it (the decision swaps the card and remounts
@@ -73,7 +103,7 @@ function NoteArea({
     } else if (!empty) {
       void review.addNote(target, value).then(check);
     }
-    if (!leaving.current) onSettled(empty);
+    if (!leaving.current) afterPointerRelease(() => onSettled(empty));
   };
   return (
     <TextArea
