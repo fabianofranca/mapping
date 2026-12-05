@@ -69,7 +69,6 @@ export function useIconSetOf(specId: string | undefined): IconSet | undefined {
   }, [text]);
 }
 
-
 /** A block of the grid: the library's set or one pack, with the prefix its values carry (`<pack>:`). */
 interface IconSection {
   readonly key: string;

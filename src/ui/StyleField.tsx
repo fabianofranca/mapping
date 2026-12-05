@@ -5,6 +5,8 @@ import {
   resolvedValues,
   styleOf,
   styleOverrides,
+  styleableFields,
+  typeOfAnnotation,
   typeKey,
   type Annotation,
   type Project,
@@ -55,6 +57,7 @@ export function StyleField({
   const { actions } = useEditor();
   const id = useId();
   const style = styleOf(project, annotation);
+  const type = typeOfAnnotation(project, annotation)?.type;
   const changes = style === undefined ? 0 : styleOverrides(project, annotation).length;
   const choose = (value: string, reset: () => void) => {
     if (value === CONFIGURE) {
@@ -64,6 +67,7 @@ export function StyleField({
     } else if (value === NONE) actions.detachStyle(annotation.id);
     else actions.applyStyle(annotation.id, value);
   };
+  if (type === undefined || styleableFields(type).length === 0) return null;
   return (
     <Property label={t('style.label')} for={id} fieldKey="$style">
       <Select
