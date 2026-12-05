@@ -1,12 +1,14 @@
 import type { Marking, Project } from '../../types';
 import { DESIGN_RULES, type DesignSeverity } from '../rules';
+import { edgeCrowded } from './margin';
 import type { ActiveRule, DesignLibrary } from './scope';
+import { spacingInconsistent, spacingOffScale, spacingProximity } from './spacing';
 import { findingKey, type DesignAuditContext, type DesignFinding } from './types';
 
 // The check list (stage #3587, decision 2): one code per check, in a fixed order, each with the rule ids it
 // enforces. A code is append-only, like a rule id. The `audit` lists of `DESIGN_RULES` carry the same codes (a
 // test compares the two both ways). The runners are registered per code, apart: a check with no runner gives
-// nothing, so DA2 to DA4 fill the nine new ones without touching this list.
+// nothing, so each phase fills its own checks without touching this list.
 
 export interface DesignCheck {
   readonly code: string;
@@ -51,10 +53,15 @@ export interface CheckInput {
 export type CheckRunner = (input: CheckInput) => readonly DesignFinding[];
 
 /**
- * The registered runners, by check code. Empty for the nine new codes until DA2 to DA4 fill them; the
- * accessibility ones run through the adapter of `accessibility.ts`, not here.
+ * The registered runners, by check code: the four spacing checks of DA2 (the other new codes follow in DA3 and DA4);
+ * the accessibility ones run through the adapter of `accessibility.ts`, not here.
  */
-export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map();
+export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map([
+  ['spacing-off-scale', spacingOffScale],
+  ['spacing-inconsistent', spacingInconsistent],
+  ['spacing-proximity', spacingProximity],
+  ['edge-crowded', edgeCrowded],
+]);
 
 /** The runner of a code, or `undefined` (the check then gives nothing). */
 export function runnerOf(code: string): CheckRunner | undefined {
