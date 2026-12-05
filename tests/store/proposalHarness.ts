@@ -12,6 +12,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
+import { loadPeople } from '../../src/storage/loadPeople';
 import { loadProject } from '../../src/storage/loadProject';
 import { loadProposals } from '../../src/storage/loadProposals';
 import { loadThreads } from '../../src/storage/loadThreads';
@@ -83,6 +84,10 @@ export interface HarnessOptions {
    * same copy, reopened"; `null` opens a storage without the field.
    */
   readonly copyId?: string | null;
+  /** Opens the project read-only (a project read from a place that cannot be written). */
+  readonly readOnly?: boolean;
+  /** After each write of a proposal, a conversation or a profile (the "not exported" mark). */
+  readonly onChanged?: () => void;
 }
 
 /** A folder with a project and proposals, the session open over it and the review state. */
@@ -105,6 +110,9 @@ export async function openHarness(options: HarnessOptions = {}) {
     loadedText: loaded.text,
     ...(options.skipProposals ? {} : { proposals: await loadProposals(storage) }),
     threads: await loadThreads(storage),
+    people: await loadPeople(storage),
+    ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }),
+    ...(options.onChanged === undefined ? {} : { onChanged: options.onChanged }),
     prepareImage: () => Promise.reject(new Error('no images here')),
     now: () => REVIEW_AT,
     newId: () => `id-${++n}`,

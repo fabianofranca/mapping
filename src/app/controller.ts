@@ -39,6 +39,7 @@ import {
 import { prepareImage, readImageSize } from '../storage/imageImport';
 import { loadProject, type InconsistentLoad } from '../storage/loadProject';
 import { loadProposals } from '../storage/loadProposals';
+import { loadPeople } from '../storage/loadPeople';
 import { loadThreads } from '../storage/loadThreads';
 import type { SnapshotStorage } from '../storage/git/snapshotStorage';
 import { loadLibraryIssues, type LibraryIssues } from '../storage/specPackage';
@@ -264,6 +265,7 @@ async function openLoaded(
     localPerspectives: { store: localStore, initial: localInitial },
     proposals: await loadProposals(storage),
     threads: await loadThreads(storage),
+    people: await loadPeople(storage),
     prepareImage,
     // Wrote the `mapping.json` (with content that has not yet left in a zip), a `proposal.json` or a
     // thread (`comments/`):
