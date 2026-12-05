@@ -48,10 +48,11 @@ const STRIP_BUTTON_ATTR = 'data-strip-window';
 const CANVAS_AREA_ATTR = 'data-canvas-area';
 
 /**
- * The window's element. With the History view open the project's editor stays mounted and
- * hidden, so there can be two copies: the one outside a `hidden` ancestor wins.
+ * The drawn section of a tool window, or `null` while it is closed. With the History view open the
+ * project's editor stays mounted and hidden, so there can be two copies: the one outside a
+ * `hidden` ancestor wins.
  */
-function windowElement(id: ToolWindowId): HTMLElement | null {
+export function windowElement(id: ToolWindowId): HTMLElement | null {
   const all = document.querySelectorAll<HTMLElement>(`[data-window="${id}"]`);
   for (const el of all) if (!el.closest('[hidden]')) return el;
   return all[0] ?? null;
@@ -144,8 +145,15 @@ export function toggleToolWindowFocus(id: ToolWindowId): void {
  * it schedules runs in a microtask before this one. It is one of the two documented exceptions to the
  * `useFocusRequest` idiom (module function, no component; `docs/ARCHITECTURE.md`,
  * "Focus and keyboard").
+ *
+ * With a `target`, focus goes to the element it returns (read once the window is drawn: a cell of
+ * the Table window, decision 14 of #4118) instead of the window or its tab; a target that is not
+ * drawn falls back to them.
  */
-export function showAndFocusToolWindow(id: ToolWindowId): void {
+export function showAndFocusToolWindow(
+  id: ToolWindowId,
+  target?: () => HTMLElement | null,
+): void {
   // Switching tabs in the already open bottom window: focus goes to the active tab (decision 3), not to the
   // section, wherever it comes from (tab, content or canvas).
   const switchesBottomTab =
@@ -155,7 +163,13 @@ export function showAndFocusToolWindow(id: ToolWindowId): void {
         other !== id && WINDOW_SIDE[other] === 'bottom' && isToolWindowOpen(other),
     );
   openToolWindow(id);
-  queueMicrotask(() => (switchesBottomTab ? focusActiveTab(id) : focusToolWindow(id)));
+  queueMicrotask(() => {
+    const el = target?.();
+    if (el) el.focus();
+    if (el && document.activeElement === el) return;
+    if (switchesBottomTab) focusActiveTab(id);
+    else focusToolWindow(id);
+  });
 }
 
 /**

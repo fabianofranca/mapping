@@ -52,6 +52,12 @@ interface AnnotationEditorProps {
   readonly readOnly: boolean;
 }
 
+/** What an extension answered counts only when it draws something: not `''`, `[]` or `false`. */
+function hasContent(c: unknown): boolean {
+  if (c === undefined || c === null || c === false || c === '') return false;
+  return !(Array.isArray(c) && c.length === 0);
+}
+
 /** Confirmation of a deletion that breaks references (annotation or tuple). */
 type PendingDelete =
   | { readonly kind: 'annotation'; readonly brokenRefs: number; readonly linked: number }
@@ -133,13 +139,13 @@ function TypedBody({
   }
   const ctx = { project: fieldProject, annotation, readOnly, onGoToAnnotation };
   const { type } = resolved;
-  const hasContent = (c: unknown) => c !== undefined && c !== null && c !== false;
-  // A hidden field still shows with a pending item of its own, a review mark or text below it.
+  // A hidden field still shows with a pending item of its own (a `table` field also with one on
+  // a row, #3086), a review mark or text below it.
   const keep = new Set(
     type.fields
       .filter(
         (f) =>
-          issues.some((i) => i.key === f.key && i.rowId === undefined) ||
+          issues.some((i) => i.key === f.key) ||
           hasContent(ext?.mark(annotation.id, `values.${f.key}`)) ||
           hasContent(ext?.below(annotation.id, `values.${f.key}`)),
       )
@@ -228,7 +234,6 @@ export function AnnotationEditor({
     : undefined;
   const ownerMark = ext?.mark(annotation.id, 'parentAnnotationId');
   const ownerBelow = ext?.below(annotation.id, 'parentAnnotationId');
-  const hasContent = (c: unknown) => c !== undefined && c !== null && c !== false;
   /** The field only appears when it has something to offer or to explain. */
   const showOwner =
     owners.length > 0 ||

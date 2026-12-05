@@ -51,6 +51,15 @@ export interface RefCellProps {
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }
 
+/** The text a `ref` cell shows: the target's label, "Choose…" or "broken reference". */
+export function refCellText(project: Project, value: JsonValue | undefined): string {
+  if (value == null || value === '') return t('ref.choosePlaceholder');
+  const ref = parseRefValue(value);
+  return ref && resolveRef(project, ref)
+    ? refLabel(project, ref, labelTexts())
+    : t('ref.broken');
+}
+
 export function RefCell({
   project,
   annotation,
@@ -72,11 +81,7 @@ export function RefCell({
   const target = ref ? resolveRef(project, ref) : null;
   const hasValue = value != null && value !== '';
   const broken = hasValue && !target;
-  const text = !hasValue
-    ? t('ref.choosePlaceholder')
-    : ref && target
-      ? refLabel(project, ref, labelTexts())
-      : t('ref.broken');
+  const text = refCellText(project, value);
   const layer = target
     ? projectIndex(project).layers.get(target.annotation.layerId)
     : undefined;

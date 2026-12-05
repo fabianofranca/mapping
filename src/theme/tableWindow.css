@@ -1,0 +1,32 @@
+/* Table window (TW3): the body never scrolls as a whole; its panes do. */
+.table-window {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Maximized: the window takes the editor center, leaving a strip of canvas. */
+.editor-center.is-bottom-maximized > .canvas-area {
+  flex: 0 0 var(--size-table-canvas-peek);
+  min-height: var(--size-table-canvas-peek);
+}
+
+.editor-center.is-bottom-maximized > .tool-window-bottom {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.table-window-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+/* The actions row of an empty window (no path to share the row with). */
+.table-bar-end {
+  justify-content: flex-end;
+  padding: var(--space-1);
+}

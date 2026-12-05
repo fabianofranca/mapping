@@ -5,11 +5,13 @@ import {
   type Project,
 } from '../../model';
 import type { RevealTarget } from '../../store/reveal';
+import { fieldLocation, isTableField } from '../../store/tableWindow';
 import { selectThread } from '../../store/threadUi';
 import { expandSections, goToAnnotation } from '../../store/ui';
 import type { EditorContextValue } from '../EditorContext';
 import { openReviewIn } from '../review/useReviewCommands';
 import { navigateTo } from '../pageNavigation';
+import { openTableAt } from '../table/tableFocus';
 
 // Click on a citation chip (Comments stage, CM5): leads to the target reusing what the
 // rest of the app already does (selection, go to the annotation, pick the thread, open the review).
@@ -25,7 +27,10 @@ function goToLayer(editor: EditorContextValue, project: Project, id: string): vo
   expandSections(ui, [{ kind: 'annotations' }, { kind: 'layer', id }]);
 }
 
-/** Field and row focus the annotation's field; the pair only the annotation. */
+/**
+ * Field focuses the annotation's field; a row of a `table` field opens the Table window at the
+ * row, and any other row focuses the field; the pair only the annotation.
+ */
 function goToPart(
   editor: EditorContextValue,
   project: Project,
@@ -33,6 +38,16 @@ function goToPart(
 ): void {
   const annotation = projectIndex(project).annotations.get(target.annotationId);
   if (!annotation) return;
+  // A row of a `table` field lives in the Table window (decision 14 of #4118).
+  if (target.kind === 'row' && isTableField(project, annotation.id, target.key)) {
+    openTableAt(
+      editor,
+      project,
+      { ...fieldLocation(annotation.id, target.key), rowId: target.rowId },
+      null,
+    );
+    return;
+  }
   const field = target.kind === 'entry' ? null : target.key;
   goToAnnotation(editor.ui, annotation, field, project);
 }

@@ -5,7 +5,14 @@ import { fixtureZip } from './proposalFixture';
 // any one of them active; the header actions never cover another tab.
 
 const SHOTS = process.env.LAYOUT_SHOTS ?? '';
-const TABS = ['List', 'Incomplete', 'Diagnostics', 'Proposals', 'Comments'] as const;
+const TABS = [
+  'List',
+  'Incomplete',
+  'Diagnostics',
+  'Proposals',
+  'Comments',
+  'Table',
+] as const;
 // Shortcut of each tab (Ctrl+Shift+N).
 const KEYS: Record<(typeof TABS)[number], string> = {
   List: '4',
@@ -13,6 +20,8 @@ const KEYS: Record<(typeof TABS)[number], string> = {
   Diagnostics: '6',
   Proposals: '7',
   Comments: '0',
+  // Table has no shortcut: it opens from the strip.
+  Table: '',
 };
 
 async function open(page: Page): Promise<void> {
@@ -30,11 +39,12 @@ async function open(page: Page): Promise<void> {
 }
 
 for (const width of [900, 1280]) {
-  test(`the six bottom window tabs stay in view at ${width} px`, async ({ page }) => {
+  test(`the seven bottom window tabs stay in view at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await open(page);
     for (const active of TABS) {
-      await page.keyboard.press(`Control+Shift+${KEYS[active]}`);
+      if (KEYS[active]) await page.keyboard.press(`Control+Shift+${KEYS[active]}`);
+      else await page.locator(`[data-strip-window="${active.toLowerCase()}"]`).click();
       const tablist = page
         .getByRole('tablist')
         .filter({ has: page.getByRole('tab', { name: 'Diagnostics' }) });
@@ -64,7 +74,7 @@ for (const width of [900, 1280]) {
 }
 
 // CL1 (1.1): the counter does not stick to the label (4px gap, `--space-1`) and, in the worst case (counter
-// on the tabs with a label, the Notices one with 2 digits), the six tabs stay whole at 900 and 1280 px.
+// on the tabs with a label, the Notices one with 2 digits), the seven tabs stay whole at 900 and 1280 px.
 const MIN_GAP = 4;
 
 for (const width of [900, 1280]) {
@@ -147,7 +157,7 @@ for (const width of [900, 1280]) {
         };
       });
       const gaps = edges.slice(1).map((e, i) => e.left - edges[i]!.right);
-      const compact = ['Notices', 'Diagnostics'].map((name) => {
+      const compact = ['Notices', 'Diagnostics', 'Table'].map((name) => {
         const tab = tabs.find((x) =>
           (x.getAttribute('aria-label') ?? '').startsWith(name),
         )!;

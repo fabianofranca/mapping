@@ -398,3 +398,39 @@ describe('closing by the window shortcut focuses the canvas', () => {
     expect(active()?.hasAttribute('data-canvas-area')).toBe(true);
   });
 });
+
+describe('showAndFocusToolWindow with a target (TW4, decision 14 of #4118)', () => {
+  const cell = () => screen.queryByRole('button', { name: 'control table' });
+
+  it('puts the focus on the target, not on the window, and records the opener', async () => {
+    render(<Shell />);
+    const background = screen.getByRole('button', { name: 'background' });
+    background.focus();
+    showAndFocusToolWindow('table', cell);
+    await settle();
+    expect(isToolWindowOpen('table')).toBe(true);
+    expect(active()).toBe(control('table'));
+    // The opener was recorded: closing the window returns the focus to it.
+    closeToolWindow('table');
+    await settle();
+    expect(active()).toBe(background);
+  });
+
+  it('a target that is not drawn falls back to the window itself', async () => {
+    render(<Shell />);
+    showAndFocusToolWindow('table', () => null);
+    await settle();
+    expect(active()).toBe(document.querySelector('[data-window="table"]'));
+  });
+
+  it('with the window already open, it moves the focus to the target', async () => {
+    render(<Shell />);
+    showToolWindow('table');
+    await settle();
+    const background = screen.getByRole('button', { name: 'background' });
+    background.focus();
+    showAndFocusToolWindow('table', cell);
+    await settle();
+    expect(active()).toBe(control('table'));
+  });
+});

@@ -278,6 +278,11 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-toolbar': '40px',
   'size-tw-header': '32px',
   'size-statusbar': '26px',
+  /** Table window grid columns (decision 11 of #4118): resize limits, the header border's hit area and the canvas strip left when the window is maximized. */
+  'size-table-col-min': '64px',
+  'size-table-col-max': '640px',
+  'size-table-col-hit': '16px',
+  'size-table-canvas-peek': '160px',
   'size-stripe': '40px',
   /** Color bar at the left of an annotation in the interactive guide. */
   'size-accent-bar': '4px',

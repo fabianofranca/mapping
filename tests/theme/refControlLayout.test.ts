@@ -71,44 +71,24 @@ describe('ref cell of the table', () => {
   });
 });
 
-// CD6 (finding 1.1 of #1372, R24.15): at 900 px the `item` column ended up at 40 px (the text breaks at
-// any point, so the minimum of the `1fr` column was ~0) and the label fell to 3 lines ("Plu/gin/A").
-// The floor alone (96 px) made the table scroll horizontally; the cell with the reference field gets
-// 0.85 of the token and the text inputs of the table 0.5 (CL1, 4.3; they were 0.75), which fits in the 900 px Details (e2e in refAnnotation).
-describe('reference column of the table at narrow width', () => {
-  it('the cell with ref-cell has a width floor by the column token', () => {
-    const cell = rule('.data-grid .grid-cell-value:has(> .ref-cell)');
-    expect(cell).toMatch(/min-width:\s*calc\(var\(--size-grid-col-min\)\s*\*\s*0\.85\)/);
-  });
-});
-
-// CL1 (finding 4.3 of #1533, R24.15): at 900×720, with Tree, Layers and Details open, the Details
-// have 220 px of useful width and the `plugins` table (text + reference) measured 234 px of scroll
-// (the text column asked for 0.75 of the token, 72 px). Sum of the floors of the two columns + the three
-// fixed columns (handle, index and remove) has to fit in the 220 px, with no horizontal bar.
-describe('text and reference table fits in the 900 px Details', () => {
-  const token = Number(
-    /'size-grid-col-min':\s*'(\d+)px'/.exec(
-      readFileSync('src/theme/tokens.ts', 'utf8'),
-    )?.[1],
-  );
-  const factor = (selector: string): number =>
-    Number(
-      /calc\(var\(--size-grid-col-min\)\s*\*\s*([\d.]+)\)/.exec(rule(selector))?.[1],
-    );
-
-  it('the summed floors (with the cell padding) stay below 220 px', () => {
-    const input = factor('.data-grid .grid-cell-value .input') * token;
-    const ref = factor('.data-grid .grid-cell-value:has(> .ref-cell)') * token;
-    const fixed = 24 + 24 + 28; // size-target-min x2 e control-height
-    const rest = 4.4; // borders and padding, from the earlier measure of 234 px: 234 - 76 - 72 - 81.6
-    expect(fixed + rest + input + ref).toBeLessThanOrEqual(220);
+// TW2 (#4128): the columns' widths come from the content and the user (saved, or fitted by
+// `TableGrid`, 64 px at least), so the cells carry no width floor of their own: the old floors
+// (0.85 and 0.5 of `--size-grid-col-min`, from CD6 and CL1) made a narrowed column overflow its
+// track. What does not fit ends in an ellipsis (a text field) or wraps (a reference cell).
+describe('cells of the table take the column width the grid gives them', () => {
+  it('no width floor from the grid-column token on the cells', () => {
+    expect(css).not.toMatch(/\.data-grid[^{]*\{[^}]*--size-grid-col-min/);
   });
 
-  // CL2 (finding A2, R24.15): the floor of the text field (0.5 of the token) fits in 220 px, but the text that
-  // goes past it came out cut without warning ("primeii" instead of "primeiro"). As in the Tree name
-  // (5.1), what does not fit ends in an ellipsis; the field hint (`title`) carries the whole value.
-  it('text that goes past the field floor ends in an ellipsis, not cut without warning', () => {
+  it('the reference cell shrinks with its column', () => {
+    expect(rule('.data-grid .grid-cell-value')).toMatch(/min-width:\s*0/);
+    expect(rule('.data-grid .grid-cell-value .ref-cell')).toMatch(/min-width:\s*0/);
+  });
+
+  // CL2 (finding A2, R24.15): the text that goes past the field was cut without warning ("primeii"
+  // instead of "primeiro"). As in the Tree name (5.1), what does not fit ends in an ellipsis; the
+  // field hint (`title`) carries the whole value.
+  it('text that goes past the field ends in an ellipsis, not cut without warning', () => {
     expect(rule('.data-grid .grid-cell-value .input')).toMatch(
       /text-overflow:\s*ellipsis/,
     );

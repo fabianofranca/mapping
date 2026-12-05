@@ -8,12 +8,14 @@ import {
   typeOfAnnotation,
   validTypedOwners,
   type Annotation,
+  type AnnotationIssue,
   type AnnotationTypeRef,
   type Layer,
   type Marking,
   type Project,
   type SpecAnnotationType,
 } from '../model';
+import { fieldLocation, isTableField } from '../store/tableWindow';
 import {
   goToAnnotation,
   isSectionCollapsed,
@@ -26,9 +28,10 @@ import { useDetailsExtension, type DetailsExtension } from './DetailsExtension';
 import { Dialog } from './Dialog';
 import { DialogSlotContext, useDialogSlot } from './focus';
 import { Section } from './DetailsSection';
-import { useEditor } from './EditorContext';
+import { useEditor, type EditorContextValue } from './EditorContext';
 import { Icon } from './icons';
 import { LayerPalette } from './LayerPalette';
+import { openTableAt } from './table/tableFocus';
 import { Popover } from './Popover';
 import { CommitInput } from './CommitInput';
 import { startComposing } from '../store/threadUi';
@@ -601,6 +604,28 @@ function FreeLayerMenu({
 }
 
 /**
+ * The link of a pending item: one on a table row and cell opens the Table window there, with the
+ * focus on the cell (decision 14 of #4118); the others take focus to the field in the Details (a
+ * `table` field with no row: the summary's "Edit table").
+ */
+function goToIssue(
+  editor: EditorContextValue,
+  project: Project,
+  annotation: Annotation,
+  issue: AnnotationIssue,
+): void {
+  if (
+    issue.rowId !== undefined &&
+    issue.key !== undefined &&
+    isTableField(project, annotation.id, issue.key)
+  ) {
+    const location = { ...fieldLocation(annotation.id, issue.key), rowId: issue.rowId };
+    if (openTableAt(editor, project, location, issue.column ?? null)) return;
+  }
+  goToAnnotation(editor.ui, annotation, issueFocusKey(issue), project);
+}
+
+/**
  * Pending items of the marking : each reason is a link that opens the
  * layer and the annotation and takes focus to the field.
  */
@@ -611,7 +636,7 @@ function IssuesNotice({
   readonly project: Project;
   readonly groups: readonly { layer: Layer; annotations: readonly Annotation[] }[];
 }) {
-  const { ui } = useEditor();
+  const editor = useEditor();
   const issues = useIssues();
   const items = groups.flatMap(({ layer, annotations }) =>
     annotations.flatMap((annotation) =>
@@ -638,9 +663,7 @@ function IssuesNotice({
             <button
               type="button"
               class="issue-link"
-              onClick={() =>
-                goToAnnotation(ui, annotation, issueFocusKey(issue), project)
-              }
+              onClick={() => goToIssue(editor, project, annotation, issue)}
             >
               <span class="layer-dot" aria-hidden="true" />
               {t('issue.item', {

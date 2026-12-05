@@ -89,7 +89,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `PerspectiveDialogs` | `src/ui/NewPerspectiveDialog.tsx`, `ManagePerspectivesDialog.tsx`, `DeletePerspectiveDialog.tsx` | guide only, no preview |
 | `PerspectivesSection` | `src/ui/PerspectivesSection.tsx`, `ArrivalNotice.tsx` | guide only, no preview |
 | `ContainerVariantsSection` | `src/ui/ContainerVariantsSection.tsx` | guide only, no preview; the `.variants-*` rules are in `src/theme/details.css`. |
-| `ToolWindow` | `src/ui/ToolWindow.tsx` | Sizes in `src/ui/toolWindowLayout.ts`; assembly in `src/app/EditorWindows.tsx`. |
+| `ToolWindow` | `src/ui/ToolWindow.tsx` | Sizes in `src/ui/toolWindowLayout.ts`; assembly in `src/app/EditorWindows.tsx`. The Table window (TW3) is the eighth bottom tab, compact, with a Maximize/Restore action (`tableMaximized`, CSS only) that sits at the end of the path row with Follow selection, because the header has room for the close button only at 900 px. |
 | `ToolStripButton` | `src/ui/ToolStrip.tsx` | It is the `StripButton`, not exported; metadata in `src/ui/toolWindowMeta.ts`. |
 | `NarrowWindow` | `src/app/NarrowWindow.tsx` | Exports `NarrowWindowNotice` and `useNarrowWindow`; limit in `src/theme/breakpoints.ts`. |
 | `Home` | `src/app/Home.tsx` | Rows of the recent projects in `src/app/recentRows.ts`. |
@@ -116,7 +116,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `TreeRow` | `src/ui/MarkingTree.tsx` | Row of the Tree; window in `src/ui/TreeWindow.tsx`. |
 | `KeyValueGrid` | `src/ui/KeyValueGrid.tsx` |  |
 | `PropertyGrid` | `src/ui/PropertyGrid.tsx` |  |
-| `DataGrid` | `src/ui/TableField.tsx`, `src/ui/ListView.tsx` | Two uses under one name: the `table` field of Details and the List as a table. `LayerCell` and `MarkingCell` (button of the first column) are exported from `ListView.tsx` and also used by `IncompleteView.tsx` and `NoticesView.tsx`. |
+| `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx`, `src/ui/ListView.tsx` | Two uses under one name: the `table` field of Details and the List as a table. `LayerCell` and `MarkingCell` (button of the first column) are exported from `ListView.tsx` and also used by `IncompleteView.tsx` and `NoticesView.tsx`. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as a summary (`TableField`: label, row count, **Edit table**, up to 8 row-name buttons, the warning icon on a row with a pending item, the `is-shown` accent border while the window shows the field), with no cell editing. |
 | `RefCell` | `src/ui/RefCell.tsx`, `src/ui/RefPicker.tsx` | Picker in `compact` mode. |
 | `ReferenceField` | `src/ui/TypedFields.tsx`, `src/ui/RefPicker.tsx` | `RefField` is an internal function of `TypedFields.tsx`. |
 | `InconsistentProjectDialog` | `src/ui/InconsistentProjectDialog.tsx` | Opened by `src/app/Home.tsx`. |
@@ -251,8 +251,8 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 | `src/ui/PerspectivePicker.tsx` | perspective trigger | select look (`.menu-trigger`) |
 | `src/ui/ZoomField.tsx` | zoom field | shows the value and goes back to 100% |
 | `src/ui/TypedFields.tsx`, `src/ui/RefCell.tsx` | `ref` field and cell | reference field with a select look (`.ref-control`) |
-| `src/ui/TypedForm.tsx`, `src/ui/TableField.tsx` | disabled `ref` field (type form and table column without a picker) | the same `.ref-control` |
-| `src/ui/TableField.tsx` | row handle | drag handle (`.grid-grip`) |
+| `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (type form and table column without a picker) | the same `.ref-control` |
+| `src/ui/table/TableGrid.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/catalog/CatalogView.tsx` | type or document in the list | list option (`.catalog-entry`) |
 | `src/ui/review/ChangeMark.tsx` | change marker | opens the change popover and carries the shortcuts A, R and Backspace (`.change-mark`) |
 | `src/ui/review/ReviewBar.tsx` | "N invalid set(s)" | clickable problem badge (`.flag.flag-danger`) |

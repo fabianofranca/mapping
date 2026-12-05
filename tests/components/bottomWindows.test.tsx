@@ -214,6 +214,7 @@ describe('bottom window: tabs and strip', () => {
       t('diagnostics.title'),
       t('proposals.title'),
       t('comments.title'),
+      t('tableWindow.title'),
     ]);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
     await userEvent.click(tabs[1]!);
@@ -272,6 +273,30 @@ describe('bottom window: tabs and strip', () => {
     // List keeps no icon.
     const list = screen.getByRole('tab', { name: t('view.list') });
     expect(list.querySelector('svg.icon')).toBeNull();
+  });
+
+  it('the strip has a Table button; opening it selects the Table tab (compact, no shortcut number)', async () => {
+    const harness = createHarness(sampleProject());
+    const { container } = withContext(
+      harness,
+      <>
+        <ToolStrip side="left" />
+        <ToolWindow id="table">
+          <p>content</p>
+        </ToolWindow>
+      </>,
+    );
+    showToolWindow('list');
+    const button = container.querySelector<HTMLElement>('[data-strip-window="table"]');
+    expect(button).toBeTruthy();
+    expect(button!.getAttribute('aria-keyshortcuts')).toBeNull();
+    await userEvent.click(button!);
+    expect(isToolWindowOpen('table')).toBe(true);
+    const tab = screen.getByRole('tab', { name: t('tableWindow.title') });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(tab.querySelector('.tab-label')?.textContent).toBe(t('tableWindow.title'));
+    expect(tab.querySelector('svg.icon')).toBeTruthy();
+    hideToolWindow('table');
   });
 
   it('a new error lights the dot on the strip and the tab; viewing the window clears it', async () => {

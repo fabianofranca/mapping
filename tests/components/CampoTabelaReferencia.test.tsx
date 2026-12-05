@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setTableCell, typeOfAnnotation, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { TypedField } from '../../src/ui/TypedFields';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { R1, build } from '../model/refColumnFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
@@ -23,6 +24,17 @@ function setup(project: Project, annotationId: string, fieldKey: string) {
       (f) => f.key === fieldKey,
     );
     if (!field) throw new Error(`field ${fieldKey} does not exist`);
+    // Cells are edited in the BoundTable (the Details only summarizes a table field).
+    if (field.type === 'table')
+      return (
+        <BoundTable
+          field={field}
+          project={p}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={vi.fn()}
+        />
+      );
     return (
       <TypedField
         field={field}
@@ -71,7 +83,7 @@ describe('RefPicker', () => {
   });
 });
 
-describe('TableField: row delete confirmation', () => {
+describe('BoundTable: row delete confirmation', () => {
   it('39: the row name comes from the current row (by _id), also after an external reload', async () => {
     const linked = setTableCell(build(), 'AL', 'alvos', 'L1', 'alvo', R1);
     // Row without a name: the text uses "Row N".

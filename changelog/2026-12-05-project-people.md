@@ -13,6 +13,7 @@
 
 ## Alterado
 
+- The ceiling of `dist/index.html` rose another 16 KiB, from 3325952 to 3342336, by the budget rule, after the second closing sync with `main` (the `table-window` epic entered it; main is 3286844 bytes, the epic 3337701); above the limits, `bug` #4319 for the owner to review
 - The ceiling of `dist/index.html` rose 32 KiB, from 3293184 to 3325952, by the budget rule, after the closing sync with `main` (main grew to 3260602 bytes; the epic is 3311018); above the limits, `bug` #4316 for the owner to review
 - The ceiling of `dist/index.html` rose 32 KiB, from 3260416 to 3293184, by the budget rule; above the limits, `bug` #4272 for the owner to review
 - Settings › Identity now signs only in projects without people and fills in a new profile; the conversations read the effective identity of the open project (PE4, stage #4146).
