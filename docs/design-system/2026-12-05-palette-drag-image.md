@@ -6,7 +6,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-05: versão 140 (`1796435065-51c7`, before it `1796381881-8237`). The `CatalogWindow` guide (`project/components/CatalogWindow/README.md`) got a "Imagem de arrastar da Paleta" note (what the chip shows, the tokens it uses, centered under the cursor, `aria-hidden`, off-screen and removed after `dragstart`, contrast from the `tokens.json` ratios) and its "No código" line cites `PaletteDragGhost.tsx`, `.palette-drag-ghost` and the two tests; the `CatalogWindow` preview (`preview.html`) got a section with three chips (plain type, container type with the icon, long name), card height 1180 → 1340; the index only changed `lastChange`. No token, icon or other component file changed.
+Gravado no artefato **Mapping** on 2026-12-05: version 140 (`1796435065-51c7`, before it `1796381881-8237`). The `CatalogWindow` guide (`project/components/CatalogWindow/README.md`) got a note on the Palette drag image (what the chip shows, the tokens it uses, centered under the cursor, `aria-hidden`, off-screen and removed after `dragstart`, contrast from the `tokens.json` ratios) and its code-references line cites `PaletteDragGhost.tsx`, `.palette-drag-ghost` and the two tests; the `CatalogWindow` preview (`preview.html`) got a section on the drag image with three chips (plain type, container type with the icon, long name), card height 1180 → 1340; the index only changed `lastChange`. No token, icon or other component file changed.
 
 ## Ficou sem gravar
 
