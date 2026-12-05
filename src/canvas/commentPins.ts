@@ -27,6 +27,24 @@ export function pinGlyphExtra(pin: PinMetrics): number {
   return pin.glyph + pin.glyphGap;
 }
 
+/** The face's diameter (screen px): the pin's height less half the side padding, a hair of the pin's color around it. */
+export function pinFaceSize(pin: PinMetrics): number {
+  return pin.height - pin.pad / 2;
+}
+
+/**
+ * What the opener's face adds to the pin's width, after the glyph's: the label starts where the face
+ * ends plus the gap (`pinFaceX + pinFaceSize + glyphGap`), so the two never overlap.
+ */
+export function pinFaceExtra(pin: PinMetrics): number {
+  return pinFaceX(pin) + pinFaceSize(pin) + pin.glyphGap - pinGlyphExtra(pin);
+}
+
+/** Where the face starts (screen px from the pin's left): right after the state glyph and its gap. */
+export function pinFaceX(pin: PinMetrics): number {
+  return (pin.height - pin.glyph) / 2 + pin.glyph + pin.glyphGap;
+}
+
 /** `corner`: the pin sits outside the item, with its lower-left corner at the upper-right corner. */
 export type PinAlign = 'corner' | 'center';
 
@@ -36,14 +54,29 @@ export interface PinPlace {
   readonly group: PinGroup;
   readonly origin: Point;
   readonly align: PinAlign;
+  /** The opener's decoded photo (a group of one conversation whose opener has one); else `null`. */
+  readonly face: ImageBitmap | null;
+}
+
+/** The text of the pin: with a face, only the message count (the face takes the initials' place). */
+export function pinLabel(place: Pick<PinPlace, 'group' | 'face'>): string {
+  const { group } = place;
+  return place.face !== null && group.messages !== null
+    ? String(group.messages)
+    : group.label;
 }
 
 /**
  * Pin width (screen px): grows with the label and, when there is one, with the state glyph (the draft
- * has none: `glyph` false), never less than the height.
+ * has none: `glyph` false) and with the opener's face (`face` true), never less than the height.
  */
-export function pinWidth(label: string, pin: PinMetrics, glyph = true): number {
-  const extra = glyph ? pinGlyphExtra(pin) : 0;
+export function pinWidth(
+  label: string,
+  pin: PinMetrics,
+  glyph = true,
+  face = false,
+): number {
+  const extra = (glyph ? pinGlyphExtra(pin) : 0) + (face ? pinFaceExtra(pin) : 0);
   return Math.max(pin.height, label.length * pin.charWidth + 2 * pin.pad + extra);
 }
 
@@ -113,16 +146,20 @@ function placeOf(
   }
 }
 
+const NO_FACES: ReadonlyMap<string, ImageBitmap> = new Map();
+
 /**
  * The frame's pins, in group order. A hidden marking, an arrow without both ends in
  * view and an item that disappeared have no pin. `principal`: `false` with a perspective open, where the
  * thread on a canvas point (outside a container) does not appear; the default is the Main one.
+ * `faces`: the decoded photos by author key (`userKey`); a group of one conversation takes its opener's.
  */
 export function pinPlaces(
   project: Project,
   groups: readonly PinGroup[],
   visibility: ReadonlyMap<string, MarkingVisibility>,
   principal = true,
+  faces: ReadonlyMap<string, ImageBitmap> = NO_FACES,
 ): readonly PinPlace[] {
   if (groups.length === 0) return [];
   const arrowLabels = new Map<string, Point>();
@@ -134,14 +171,16 @@ export function pinPlaces(
   const places: PinPlace[] = [];
   for (const group of groups) {
     const place = placeOf(project, group.host, visibility, arrowLabels, principal);
-    if (place) places.push({ key: group.hostKey, group, ...place });
+    if (!place) continue;
+    const face = group.authorKey === null ? null : (faces.get(group.authorKey) ?? null);
+    places.push({ key: group.hostKey, group, face, ...place });
   }
   return places;
 }
 
 /** The pin's box in canvas units, with a fixed size in screen pixels (`zoom`). */
 export function pinBox(place: PinPlace, zoom: number, pin: PinMetrics): Rect {
-  const width = pinWidth(place.group.label, pin) / zoom;
+  const width = pinWidth(pinLabel(place), pin, true, place.face !== null) / zoom;
   const height = pin.height / zoom;
   return place.align === 'corner'
     ? { x: place.origin.x, y: place.origin.y - height, width, height }
