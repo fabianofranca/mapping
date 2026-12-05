@@ -198,6 +198,6 @@ You do not create a branch, commit or open a PR, and do not edit anything in the
 - Use the **preview** or the Deploy.
 - Edit anything in the repository, open a PR, commit or push (a `git fetch` that a step asks for is allowed: it only adds objects to `.git`): the report goes only as an issue comment (except the commit and push of the captures to the `evidencias` branch).
 - Use folders outside `~/mapping-testes/`, besides the clone.
-- Delete projects or site data in the browser, or clear the site data; open an incognito window.
+- Delete projects or site data in the browser, or clear the site data; open an incognito window. This also covers a copy the round created (for example a second `Local`): clean it up with **Remove from list** or leave it, never **Delete**.
 - Treat as tested what you did not observe: a step that cannot be run stays "not executed (reason)".
 - Send files out of the environment, except the report and the ❌ captures (conversation, sub-issue and `evidencias` branch).
