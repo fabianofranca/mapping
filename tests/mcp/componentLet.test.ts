@@ -265,6 +265,7 @@ describe('get_component of a component with let and $var', () => {
       await mcp.call<{ component: { template: Doc } | null }>('get_component', {
         path: 'libraries/valid',
         type: 'card',
+        include: ['component'],
       }),
     );
     const template = got.component?.template as Doc;

@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "perf:canvas": "node scripts/perf/canvas.mjs",
     "perf:app": "node scripts/perf/app.mjs",
+    "perf:mcp": "node scripts/perf/mcp.mjs",
     "lint": "eslint . && prettier --check .",
     "lint:ci": "eslint . --cache --cache-location .cache/eslint/ && prettier --check . --cache --cache-location .cache/prettier",
     "format": "prettier --write .",

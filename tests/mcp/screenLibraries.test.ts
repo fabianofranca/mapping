@@ -91,7 +91,7 @@ describe.each(SCREEN_LIBRARIES)(
       const root_ = ok(
         await mcp.call<{ type: string; componentPath: string; component: unknown }>(
           'get_component',
-          { path, type: lib.rootType },
+          { path, type: lib.rootType, include: ['component'] },
         ),
       );
       expect(root_.type).toBe(lib.rootType);

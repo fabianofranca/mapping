@@ -670,6 +670,7 @@ describe('list_components and get_component', () => {
       await mcp.call<Component>('get_component', {
         path: 'lib/material3',
         type: 'm3-button',
+        include: ['component'],
       }),
     );
     expect(got).toMatchObject({ type: 'm3-button', hasComponent: true });
@@ -758,6 +759,7 @@ describe('list_components and get_component', () => {
       await mcp.call<Component>('get_component', {
         path: 'no-component',
         type: type.id,
+        include: ['component'],
       }),
     );
     expect(got.hasComponent).toBe(false);

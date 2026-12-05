@@ -273,7 +273,10 @@ export function registerTools(
           locations.map(async (location) => {
             try {
               return projectSummary(
-                await loadProject(roots, location, undefined, { fonts: false }),
+                await loadProject(roots, location, undefined, {
+                  fonts: false,
+                  catalog: false,
+                }),
               );
             } catch (error) {
               if (!(error instanceof ToolError)) throw error;
@@ -1634,12 +1637,21 @@ export function registerTools(
     'get_component',
     {
       description:
-        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources`, `usage` (formatVersion 30: when to use the type, when not, its other names, its emphasis and the types it is confused with, as written; the key is absent when the type does not declare it) and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId`, the package `path` or a `reference` (exactly one; a reference has no project, so no `localFile`). A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
+        "What to know about a library type to build screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (`values`, or `system` + `file`), `sources`, `usage` (formatVersion 30: when to use the type, when not, its other names, its emphasis and the types it is confused with, as written; the key is absent when the type does not declare it), `slots`, `accessibility`, `size` and `minSize`. The response is compact by default: it leaves out the component JSON (`component`), the `code` view (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone) and the JSON of the external examples (the `json` of an example with `system` + `file`, when small), and `omitted` lists each part left out with the `bytes` it would add (a part the type does not have is not listed). Ask for them with `include`, an array of `component`, `code` and `examples`: read `component` for the layout detail the fields and `size` do not give (`gap`, `padding`, the sizes of the parts), `code` to write the instantiation, `examples` to copy an external example. A long `enum` option list that two or more fields (or `table` columns) share, 20 options or more, comes once in `optionSets` (key: the first field that has it, a column as `<table>.<column>`), and each field that uses it carries `optionSet` (that key) and `optionCount` in place of `options`. `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId`, the package `path` or a `reference` (exactly one; a reference has no project, so no `localFile`). A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
       inputSchema: {
         ...packageArgs,
         type: z
           .string()
           .describe('Id of the annotation type (or the name), see list_components.'),
+        include: z
+          .array(z.enum(['component', 'code', 'examples']))
+          .refine((parts) => new Set(parts).size === parts.length, {
+            message: 'each part at most once',
+          })
+          .optional()
+          .describe(
+            'The parts the compact default leaves out: `component` (the component JSON), `code` (the instantiation code per platform) and `examples` (the JSON of the external examples). Each at most once; absent or empty, none of them (see `omitted` in the response).',
+          ),
       },
       annotations: READ_ONLY,
     },

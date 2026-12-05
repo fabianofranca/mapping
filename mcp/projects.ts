@@ -286,8 +286,20 @@ export async function fileStamp(
   }
 }
 
-const digest = (value: unknown): string =>
-  createHash('sha1').update(JSON.stringify(value)).digest('hex');
+/** The native sha1 of a text, in hex (stage #4074, decision 9). */
+export const sha1 = (text: string): string =>
+  createHash('sha1').update(text).digest('hex');
+
+/** `digest(spec)` by `Spec` object: the parse cache keeps the object stable, so the `JSON.stringify` runs once (decision 10). */
+const digests = new WeakMap<Spec, string>();
+const digest = (spec: Spec): string => {
+  let found = digests.get(spec);
+  if (found === undefined) {
+    found = sha1(JSON.stringify(spec));
+    digests.set(spec, found);
+  }
+  return found;
+};
 
 /** The components of a specialization in a folder: from the cache, or read and interpreted. */
 async function loadSpecCatalog(
@@ -453,16 +465,6 @@ export function drawingImageResolver(roots: Roots, loaded: LoadedProject): Image
   return loaded.packageImages ?? packageImageResolver(roots, loaded);
 }
 
-/** FNV-1a (32 bits) of a text, in hex: enough to tell a changed file apart. */
-export function fnv1a(text: string): string {
-  let hash = 0x811c9dc5;
-  for (const byte of Buffer.from(text, 'utf8')) {
-    hash ^= byte;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16);
-}
-
 /** The hash of each component file, by path, size and `mtime` (P4: `loadProject` no longer rereads every load). */
 const hashCache = new StampCache<string>();
 
@@ -489,7 +491,7 @@ async function componentHash(roots: Roots, dir: string, path: string): Promise<s
     const cached = found === null ? undefined : hashCache.get(found.stamp);
     if (cached !== undefined) return cached;
     const text = await readText(roots, dir, path);
-    const hash = text === null ? '-' : fnv1a(text);
+    const hash = text === null ? '-' : sha1(text);
     if (found !== null && text !== null) hashCache.set(found.stamp, hash);
     return hash;
   } catch {
@@ -531,6 +533,8 @@ export function drawingKeyOfLoaded(loaded: LoadedProject): string | undefined {
 export interface LoadOptions {
   /** Interprets the fonts of the libraries (default). `false` in tools that only count (`list_projects`). */
   readonly fonts?: boolean;
+  /** Reads the libraries' components (default). `false` gives `EMPTY_CATALOG` (`list_projects` only counts). */
+  readonly catalog?: boolean;
   /**
    * Reads `mapping.json` and the `specs/` files from here instead of the working folder (`get_project_at`
    * reads a commit). With a reader the fonts are not loaded and the drawing has no key (nothing is memoized
@@ -543,6 +547,8 @@ export interface LoadOptions {
 interface Parsed {
   readonly result: DeserializeResult;
   readonly contentHash: string;
+  /** The `specs/` copies read, by file (`null`: not there), with `mapping.json`'s text what a cache hit compares. */
+  readonly specs: ReadonlyMap<string, string | null>;
 }
 
 /**
@@ -551,21 +557,119 @@ interface Parsed {
  */
 async function parseMapping(reader: ProjectReader, text: string): Promise<Parsed> {
   const specs = new Map<string, string>();
+  const read = new Map<string, string | null>();
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { result: { ok: false, error: { code: 'invalid-json' } }, contentHash: '' };
+    return {
+      result: { ok: false, error: { code: 'invalid-json' } },
+      contentHash: '',
+      specs: read,
+    };
   }
   for (const file of referencedSpecFilesOf(raw)) {
     const specText = await reader.text(file);
+    read.set(file, specText);
     if (specText !== null) specs.set(file, specText);
   }
   const contentHash = [
-    fnv1a(text),
-    ...[...specs].map(([file, t]) => `${file}:${fnv1a(t)}`),
+    sha1(text),
+    ...[...specs].map(([file, t]) => `${file}:${sha1(t)}`),
   ].join(',');
-  return { result: deserializeParsed(raw, undefined, specs), contentHash };
+  return { result: deserializeParsed(raw, undefined, specs), contentHash, specs: read };
+}
+
+/** What `readParsed` returns and the parse cache keeps: a project that loaded, with the texts it came from. */
+interface ParsedProject {
+  readonly result: Extract<DeserializeResult, { ok: true }>;
+  readonly contentHash: string;
+  readonly text: string;
+  readonly specs: ReadonlyMap<string, string | null>;
+}
+
+/** Projects the parse cache holds (stage #4074, decision 8): the least recently used leaves first. */
+const PARSE_CACHE_SIZE = 8;
+/** By the project's real folder; `Map` order is the use order (oldest first). Only the working-folder reader uses it. */
+const parseCache = new Map<string, ParsedProject>();
+/** The parse under way for a folder: loads of the same `mapping.json` text share it. */
+const parsesInFlight = new Map<
+  string,
+  { text: string; promise: Promise<ParsedProject> }
+>();
+
+/** Every `specs/` copy `entry` named read again and equal to the cached text (`===`; a missing one still missing): the hit is the text, not a stamp. */
+async function specsUnchanged(
+  reader: ProjectReader,
+  entry: ParsedProject,
+): Promise<boolean> {
+  const texts = await Promise.all(
+    [...entry.specs.keys()].map((file) => reader.text(file)),
+  );
+  return [...entry.specs.values()].every((cached, i) => texts[i] === cached);
+}
+
+/** Puts `entry` last in the use order and keeps at most `PARSE_CACHE_SIZE`. */
+function remember(dir: string, entry: ParsedProject): void {
+  parseCache.delete(dir);
+  parseCache.set(dir, entry);
+  while (parseCache.size > PARSE_CACHE_SIZE) {
+    const oldest = parseCache.keys().next();
+    if (oldest.done === true) break;
+    parseCache.delete(oldest.value);
+  }
+}
+
+/** Parses `text`, throwing `invalid-project` when it does not load; a failure is never cached. */
+async function parseProject(
+  reader: ProjectReader,
+  location: ProjectLocation,
+  text: string,
+): Promise<ParsedProject> {
+  const { result, contentHash, specs } = await parseMapping(reader, text);
+  if (!result.ok) {
+    throw new ToolError('invalid-project', describeError(result.error), {
+      project: location.name,
+      reason: result.error,
+    });
+  }
+  return { result, contentHash, text, specs };
+}
+
+/**
+ * The parse of the working folder's project, from the cache when `mapping.json`'s text and every `specs/`
+ * copy are equal to the cached ones, and shared with a load already parsing the same text (decisions 6 to 8).
+ */
+async function parseCached(
+  reader: ProjectReader,
+  location: ProjectLocation,
+  text: string,
+): Promise<ParsedProject> {
+  const dir = location.dir;
+  const cached = parseCache.get(dir);
+  if (cached?.text === text && (await specsUnchanged(reader, cached))) {
+    remember(dir, cached);
+    return cached;
+  }
+  // From here to `parsesInFlight.set` nothing is awaited: two loads cannot both start a parse.
+  const flying = parsesInFlight.get(dir);
+  if (flying?.text === text) {
+    const shared = await flying.promise;
+    if (await specsUnchanged(reader, shared)) return shared;
+    const reparsed = await parseProject(reader, location, text);
+    remember(dir, reparsed);
+    return reparsed;
+  }
+  const promise = parseProject(reader, location, text);
+  const entry = { text, promise };
+  parsesInFlight.set(dir, entry);
+  try {
+    const parsed = await promise;
+    remember(dir, parsed);
+    return parsed;
+  } finally {
+    if (parsesInFlight.get(dir) === entry) parsesInFlight.delete(dir);
+  }
 }
 
 /** The text of the project's `mapping.json` through a reader, or `null` when it is not there. */
@@ -573,11 +677,15 @@ export function readMappingText(reader: ProjectReader): Promise<string | null> {
   return reader.text(MAPPING_FILE);
 }
 
-/** The text of `mapping.json` (the caller's, or read), interpreted; `invalid-project` when it cannot be read or does not load. */
+/**
+ * The text of `mapping.json` (the caller's, or read), interpreted; `invalid-project` when it cannot be read or does not load.
+ * Only the working-folder reader uses the parse cache: `cache` is false for another reader (`get_project_at`).
+ */
 async function readParsed(
   reader: ProjectReader,
   location: ProjectLocation,
   given: string | undefined,
+  cache: boolean,
 ): Promise<{ result: Extract<DeserializeResult, { ok: true }>; contentHash: string }> {
   const text = given ?? (await reader.text(MAPPING_FILE));
   if (text === null) {
@@ -587,13 +695,9 @@ async function readParsed(
       { project: location.name },
     );
   }
-  const { result, contentHash } = await parseMapping(reader, text);
-  if (!result.ok) {
-    throw new ToolError('invalid-project', describeError(result.error), {
-      project: location.name,
-      reason: result.error,
-    });
-  }
+  const { result, contentHash } = cache
+    ? await parseCached(reader, location, text)
+    : await parseProject(reader, location, text);
   return { result, contentHash };
 }
 
@@ -606,8 +710,16 @@ export async function loadProject(
   options: LoadOptions = {},
 ): Promise<LoadedProject> {
   const reader = options.reader ?? folderReader(roots, location.dir);
-  const { result, contentHash } = await readParsed(reader, location, given);
-  const catalog = await loadCatalogFrom(reader, result.project);
+  const { result, contentHash } = await readParsed(
+    reader,
+    location,
+    given,
+    options.reader === undefined,
+  );
+  const catalog =
+    options.catalog === false
+      ? EMPTY_CATALOG
+      : await loadCatalogFrom(reader, result.project);
   // A snapshot from another reader (a commit) has no fonts and no drawing key: nothing is memoized by revision.
   const withFonts = options.fonts !== false && options.reader === undefined;
   const drawingKey = withFonts
