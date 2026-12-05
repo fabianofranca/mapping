@@ -14,7 +14,10 @@ import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ImageCompare } from '../../../src/ui/review/ImageCompare';
-import { ReviewCanvasControls } from '../../../src/ui/review/ReviewCanvasControls';
+import {
+  ReviewCanvasControls,
+  ReviewLegend,
+} from '../../../src/ui/review/ReviewCanvasControls';
 import { isMergeProposal } from '../../../src/ui/review/mergeText';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
@@ -92,6 +95,26 @@ describe('the views', () => {
       fireEvent.keyDown(document.body, { key: 'p' });
     });
     expect(h.review.view.value).toBe('before');
+  });
+
+  it('the legend of a merge review names Both / Ours / Theirs in its views line', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    act(() => {
+      h.ui.reviewLegend.value = true;
+    });
+    render(
+      <EditorContext.Provider value={h.context}>
+        <ReviewLegend />
+      </EditorContext.Provider>,
+    );
+    const notes = [...document.querySelectorAll('.review-legend p.muted')].map(
+      (p) => p.textContent,
+    );
+    expect(notes[0]).toBe(
+      'Marks show only in Both; Ours and Theirs show the project without them.',
+    );
   });
 
   it('pt-BR: Ambos / Nosso / Deles', async () => {

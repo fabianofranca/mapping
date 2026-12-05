@@ -58,7 +58,6 @@ describe('quickGhost', () => {
     expect(ghost.review.view).toBe('after');
     expect(ghost.review.markings.get('M9')).toEqual({
       line: 'created',
-      dim: false,
       badges: ['created'],
     });
     expect(ghost.items).toBe(1);
