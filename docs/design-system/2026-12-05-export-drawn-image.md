@@ -6,7 +6,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-05: versão 141. Guia do `Menu` (`components/Menu/README.md`): "Exportar imagem…" também em container (menu de contexto do canvas e ⋯ da Árvore) e a dica do desabilitado `export.image.notDrawn` numa marcação do canvas que não é componente; prévia do `Menu` sem mudança (não desenha esse item); sem mudança de cor ou token.
+Gravado no artefato **Mapping** on 2026-12-05: version 141. Guide of the `Menu` (`components/Menu/README.md`): the "Export image…" item now also appears on a container (canvas context menu and the ⋯ of the Tree row), and the disabled tooltip `export.image.notDrawn` on a canvas marking that is not a component is listed; the `Menu` preview is unchanged (it does not draw this item); no color or token changed.
 
 ## Ficou sem gravar
 
