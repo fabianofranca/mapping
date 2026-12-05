@@ -1,0 +1,196 @@
+import type { ComponentChildren, RefObject } from 'preact';
+import { useRef } from 'preact/hooks';
+import { ariaKeys, SHORTCUT_LABELS } from '../../app/shortcuts';
+import { t } from '../../i18n';
+import { fieldLabel, type JsonValue, type SpecField, type TableRow } from '../../model';
+import type { ActionResult } from '../../store/history';
+import type { TableWidthScope } from '../../store/tableColumns';
+import { Button, HelpTip } from '../controls';
+import { useDetailsExtension } from '../DetailsExtension';
+import { isNewRowKey } from '../KeyValueGrid';
+import { useFocusRequest } from '../focus';
+import { TableGrid, type TableGridProps } from './TableGrid';
+
+// DS 2.0 DataGrid for `table` fields: the field's head over `TableGrid` (numbered # column, drag
+// handle, in-cell editing, a ⋯ menu per row, resizable columns).
+
+type TableFieldDef = Extract<SpecField, { type: 'table' }>;
+
+export interface TableEditorProps {
+  readonly field: TableFieldDef;
+  readonly rows: readonly TableRow[];
+  readonly readOnly: boolean;
+  /**
+   * Where the columns' widths are saved (the specialization and type of the field's owner);
+   * without it the widths hold only while the table is open.
+   */
+  readonly widthKey?: TableWidthScope | undefined;
+  /** Adds an empty row; `false` if it did not fit. */
+  readonly onAddRow: () => boolean;
+  readonly onSetCell: (rowId: string, column: string, value: JsonValue) => ActionResult;
+  readonly onMoveRow: (rowId: string, toIndex: number) => unknown;
+  readonly onRemoveRow: (rowId: string) => unknown;
+  /** How many references break when the row is removed (> 0 asks for confirmation). */
+  readonly brokenByRemoving?: TableGridProps['brokenByRemoving'];
+  /** Reason for a cell's pending item (the cell becomes invalid). */
+  readonly cellIssue?: TableGridProps['cellIssue'];
+  /** Note below the row (received references). */
+  readonly rowNote?: TableGridProps['rowNote'];
+  /** Annotation of the Details: connects the review extension point (absent outside them). */
+  readonly annotationId?: string;
+  /** The text a cell shows, for the columns' fit (a `ref` column's label). */
+  readonly cellText?: TableGridProps['cellText'];
+  /**
+   * Draws the cell of a `ref` column (needs the project, which the editor does not have). Without it
+   * (the creation form), the cell shows the unavailable selector.
+   */
+  readonly renderRefCell?: TableGridProps['renderRefCell'];
+  /**
+   * `linkedRef` of a `string` column (needs the project): returns the targets and the joint
+   * write of the cell. Without it (the creation form), only the fixed suggestions apply.
+   */
+  readonly linkedCell?: TableGridProps['linkedCell'];
+  /**
+   * Extra items in the row's ⋯ menu (Copy reference, Cite, Comment), only in the Details. With
+   * them the menu also opens in read-only mode (move and remove stay disabled).
+   */
+  readonly rowMenuItems?: TableGridProps['rowMenuItems'];
+  /** Cells that open a sub-table of the row, after the value columns. */
+  readonly subTables?: TableGridProps['subTables'];
+  /**
+   * `field` (default): the field's head (label, help, count, "+ Row"); `pane`: a slim toolbar
+   * (count and "+ Row") for the Table window, whose path and tabs already name the table.
+   */
+  readonly chrome?: 'field' | 'pane';
+}
+
+interface HeadProps {
+  readonly field: TableFieldDef;
+  readonly rows: readonly TableRow[];
+  readonly readOnly: boolean;
+  readonly chrome: 'field' | 'pane';
+  /** Review extension mark, drawn in the field's head (Details only). */
+  readonly mark: ComponentChildren;
+  readonly addButton: RefObject<HTMLButtonElement | null>;
+  readonly onAdd: () => void;
+}
+
+/** The head over the grid: label, help and mark (`field`), the count and the "+ Row" button. */
+function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: HeadProps) {
+  const label = fieldLabel(field);
+  return (
+    <div class="table-field-head">
+      {chrome === 'field' && (
+        <>
+          <span class="props-label">
+            {label}
+            {field.required && (
+              <span
+                class="required"
+                title={t('typed.required')}
+                aria-label={t('typed.required')}
+              >
+                {t('typed.requiredMark')}
+              </span>
+            )}
+          </span>
+          {field.description && <HelpTip name={label} text={field.description} />}
+          {mark}
+        </>
+      )}
+      <span class="table-field-count">
+        {rows.length === 1
+          ? t('typed.rowsOne')
+          : t('typed.rowsMany', { count: rows.length })}
+      </span>
+      <Button
+        size="sm"
+        class="button-link"
+        title={`${t('typed.addRow')}  ${SHORTCUT_LABELS.newRow}`}
+        aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.newRow)}
+        disabled={readOnly}
+        buttonRef={addButton}
+        onClick={onAdd}
+      >
+        {t('typed.addRow')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * `table` field editor, independent of the project: the field's head (label, count, "+ Row") over
+ * a `TableGrid`, which receives the rows and returns the edits through callbacks. Used by the
+ * Details and the Table window (`BoundTable`) and by `TypedForm`.
+ */
+export function TableEditor({ onAddRow, chrome = 'field', ...grid }: TableEditorProps) {
+  const { field, rows, readOnly, annotationId } = grid;
+  const review = useReviewParts(field.key, annotationId, chrome);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const addRow = useAddRow(onAddRow, readOnly, gridRef);
+
+  return (
+    <div
+      class="props-wide table-field"
+      data-focus={field.key}
+      data-field={annotationId === undefined ? undefined : field.key}
+      // In the Details the annotation card already carries `data-annotation`; the pane has no card.
+      data-annotation={chrome === 'pane' ? annotationId : undefined}
+      onKeyDown={(e) => {
+        if (!isNewRowKey(e)) return;
+        e.preventDefault();
+        addRow();
+      }}
+    >
+      <TableHead
+        field={field}
+        rows={rows}
+        readOnly={readOnly}
+        chrome={chrome}
+        mark={review.mark}
+        addButton={addButton}
+        onAdd={addRow}
+      />
+      {review.below}
+      <TableGrid {...grid} gridRef={gridRef} emptyFocus={addButton} />
+      {review.note && <p class="muted table-field-note">{review.note}</p>}
+    </div>
+  );
+}
+
+/** The review extension's parts (mark, area below the head, note); empty outside the Details. */
+function useReviewParts(
+  key: string,
+  annotationId: string | undefined,
+  chrome: 'field' | 'pane',
+) {
+  const inherited = useDetailsExtension();
+  if (!inherited || annotationId === undefined || chrome !== 'field') {
+    return { mark: null, below: null, note: null };
+  }
+  const slot = `values.${key}`;
+  return {
+    mark: inherited.mark(annotationId, slot),
+    below: inherited.below(annotationId, slot),
+    note: inherited.tableRows(annotationId, key)?.note ?? null,
+  };
+}
+
+/** Adds a row and focuses its first cell, in the commit that draws it. */
+function useAddRow(
+  onAddRow: () => boolean,
+  readOnly: boolean,
+  gridRef: RefObject<HTMLDivElement | null>,
+) {
+  const requestFocus = useFocusRequest();
+  return () => {
+    if (readOnly || !onAddRow()) return;
+    requestFocus(() => {
+      const all = gridRef.current?.querySelectorAll<HTMLElement>('[data-drag-row]');
+      return all?.[all.length - 1]?.querySelector<HTMLElement>(
+        '[data-cell-value] input, [data-cell-value] select, [data-cell-value] button',
+      );
+    });
+  };
+}

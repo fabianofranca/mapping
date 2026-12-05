@@ -554,11 +554,6 @@
       "count": 3
     }
   },
-  "src/ui/TableField.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/ui/TypedFields.tsx": {
     "complexity": {
       "count": 2

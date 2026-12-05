@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import {
   WINDOW_SIDE,
   conversationWindowHeight,
+  isBottomMaximized,
   resetConversationWindowHeight,
   resetToolWindowSize,
   resizeConversationWindow,
@@ -71,10 +72,12 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
   const side = WINDOW_SIDE[id];
   const title = toolWindowMeta(id).title();
   const size = side === 'bottom' ? toolWindowSizes.value.bottom : 0;
+  // Maximized Table: the CSS decides the height.
+  const maximized = id === 'table' && isBottomMaximized();
   return (
     <section
       class={`tool-window tool-window-${side}${stacked ? ' tool-window-stacked' : ''}`}
-      style={windowStyle(side, size, stacked)}
+      style={maximized ? undefined : windowStyle(side, size, stacked)}
       aria-label={title}
       data-side={side}
       data-window={id}
@@ -152,7 +155,14 @@ function ToolResizer({
 }) {
   const onPointerDown = (e: PointerEvent) => {
     const space = spaceFor(e.currentTarget as HTMLElement, side);
-    const from = side === 'bottom' ? toolWindowSizes.peek().bottom : sideWidth(side);
+    // From a maximized state the drag starts at the drawn height, not the stored one.
+    const drawn = (e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();
+    const from =
+      side === 'bottom'
+        ? isBottomMaximized() && drawn
+          ? drawn.height
+          : toolWindowSizes.peek().bottom
+        : sideWidth(side);
     const origin = side === 'bottom' ? e.clientY : e.clientX;
     startDrag(e, (move) => {
       const delta = (side === 'bottom' ? move.clientY : move.clientX) - origin;

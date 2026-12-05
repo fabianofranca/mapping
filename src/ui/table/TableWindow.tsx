@@ -1,0 +1,135 @@
+import { useEffect } from 'preact/hooks';
+import type { EditorPanelProps } from '../../app/EditorPanel';
+import { t } from '../../i18n';
+import {
+  fieldOf,
+  tableRows,
+  typeOfAnnotation,
+  type Annotation,
+  type Project,
+  type SpecField,
+} from '../../model';
+import { schemaOfField, subTableColumns } from '../../store/tableNavigation';
+import {
+  clampTableLocation,
+  follow,
+  followSelection,
+  setTableLocation,
+  tableLocation,
+  tableView,
+} from '../../store/tableWindow';
+import type { Selection } from '../../store/ui';
+import { useEditor } from '../EditorContext';
+import { annotationLabel, arrowText, markingLabel } from '../labels';
+import { ToolWindow } from '../ToolWindow';
+import { BoundTable } from './BoundTable';
+import { TableNavigator, type TableTable } from './TableNavigator';
+import { TableWindowActions } from './TableWindowActions';
+
+// The Table window (TW3, decisions 9, 10 and 18 of #4118): the table the location points to, kept
+// on the selection while it follows it. Level 1 is the shared `BoundTable`; deeper levels are
+// read-only until #4119.
+
+type TableFieldDef = Extract<SpecField, { type: 'table' }>;
+
+interface Shown {
+  readonly annotation: Annotation;
+  readonly fields: readonly TableFieldDef[];
+}
+
+function shownOf(project: Project, annotationId: string, fieldKey: string): Shown | null {
+  const annotation = project.annotations.find((a) => a.id === annotationId);
+  const type = annotation ? typeOfAnnotation(project, annotation)?.type : undefined;
+  if (!annotation || !type || fieldOf(type, fieldKey)?.type !== 'table') return null;
+  const fields = type.fields.filter((f): f is TableFieldDef => f.type === 'table');
+  return { annotation, fields };
+}
+
+function ownerName(project: Project, annotation: Annotation): string {
+  const marking = project.markings.find((m) => m.id === annotation.markingId);
+  if (marking) return markingLabel(project, marking);
+  const arrow = project.arrows.find((a) => a.id === annotation.markingId);
+  return arrow ? arrowText(project, arrow) : annotationLabel(annotation);
+}
+
+function emptyText(selection: Selection, gone: boolean): string {
+  if (gone) return t('tableWindow.emptyGone');
+  return selection && selection.kind !== 'image'
+    ? t('tableWindow.emptyNoTable')
+    : t('tableWindow.emptyNoSelection');
+}
+
+/** Keeps the location on the selection and on the project (undo, external reload). */
+function useLocationSync(project: Project | null, selection: Selection): void {
+  const following = follow.value;
+  useEffect(() => {
+    if (!project) return;
+    const location = tableLocation.peek();
+    // A location whose table is gone stays, so the window can say so.
+    if (location && shownOf(project, location.annotationId, location.fieldKey))
+      clampTableLocation(project);
+    followSelection(project, selection);
+  }, [project, selection, following]);
+}
+
+export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
+  const { store, ui, review } = useEditor();
+  const project = review.derived.shownProject.value;
+  const selection = ui.selection.value;
+  const location = tableLocation.value;
+  useLocationSync(project, selection);
+  if (!project) return null;
+
+  const readOnly = store.locked.value || panel.busy;
+  const shown = location
+    ? shownOf(project, location.annotationId, location.fieldKey)
+    : null;
+  const tables: TableTable[] =
+    shown?.fields.map((f) => ({
+      schema: schemaOfField(f),
+      rows: tableRows(shown.annotation.values?.[f.key]),
+    })) ?? [];
+  const showView = tables.some((x) => subTableColumns(x.schema).length > 0);
+  // Not in the header: beside the eight tabs it has room for the close button only at 900 px.
+  const actions = <TableWindowActions showView={showView} />;
+
+  return (
+    <ToolWindow id="table">
+      <div class="table-window">
+        {location && shown ? (
+          <TableNavigator
+            annotationName={ownerName(project, shown.annotation)}
+            tables={tables}
+            location={location}
+            view={tableView.value}
+            onLocation={setTableLocation}
+            actions={actions}
+            bindLevel={(_level, index) => {
+              if (index !== 0) return null;
+              const field = shown.fields.find((f) => f.key === location.fieldKey);
+              if (!field) return null;
+              return {
+                render: (ctx) => (
+                  <BoundTable
+                    field={field}
+                    annotation={shown.annotation}
+                    project={project}
+                    readOnly={readOnly}
+                    onGoToAnnotation={panel.onGoToAnnotation}
+                    subTables={ctx.subTables}
+                    chrome="pane"
+                  />
+                ),
+              };
+            }}
+          />
+        ) : (
+          <>
+            <div class="table-bar table-bar-end">{actions}</div>
+            <p class="table-window-empty">{emptyText(selection, location !== null)}</p>
+          </>
+        )}
+      </div>
+    </ToolWindow>
+  );
+}
