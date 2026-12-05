@@ -34,7 +34,7 @@ export function spaceFor(el: Element | null, side: ToolWindowSide): LayoutSpace 
 
 /** Focuses the tool window (its section is focusable), if it is drawn. */
 export function focusToolWindow(id: ToolWindowId): void {
-  document.querySelector<HTMLElement>(`[data-window="${id}"]`)?.focus();
+  windowElement(id)?.focus();
 }
 
 /**
@@ -47,8 +47,14 @@ const openers = new Map<ToolWindowId, Element>();
 const STRIP_BUTTON_ATTR = 'data-strip-window';
 const CANVAS_AREA_ATTR = 'data-canvas-area';
 
+/**
+ * The window's element. With the History view open the project's editor stays mounted and
+ * hidden, so there can be two copies: the one outside a `hidden` ancestor wins.
+ */
 function windowElement(id: ToolWindowId): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-window="${id}"]`);
+  const all = document.querySelectorAll<HTMLElement>(`[data-window="${id}"]`);
+  for (const el of all) if (!el.closest('[hidden]')) return el;
+  return all[0] ?? null;
 }
 
 function focusIfOutside(el: Element | null | undefined, scope: Element): boolean {

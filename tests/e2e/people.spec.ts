@@ -175,3 +175,31 @@ test('the person menu opens the People dialog, edits a profile and removes it', 
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(people.getByText('No profiles yet', { exact: false })).toBeVisible();
 });
+
+test('the profile dialog with the photo crop fits at 720 px high, Save and Cancel inside', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await openFolder(page, true);
+  await dialog(page).getByRole('button', { name: "I'm new here…" }).click();
+  const form = page.getByRole('dialog', { name: 'Create your profile' });
+  await form.locator('input[type="file"]').setInputFiles({
+    name: 'face.png',
+    mimeType: 'image/png',
+    buffer: PNG_2X1,
+  });
+  await expect(form.getByRole('slider')).toBeVisible();
+  const box = await form.boundingBox();
+  const cancel = await form.getByRole('button', { name: 'Cancel' }).boundingBox();
+  const save = await form
+    .getByRole('button', { name: 'Create profile and continue' })
+    .boundingBox();
+  for (const b of [cancel, save]) {
+    expect(b!.y + b!.height).toBeLessThanOrEqual(box!.y + box!.height);
+  }
+  // Nothing scrolls: the body shows all of its content.
+  const scrolls = await form
+    .locator('.dialog-body')
+    .evaluate((el) => el.scrollHeight - el.clientHeight > 1);
+  expect(scrolls).toBe(false);
+});
