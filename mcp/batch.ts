@@ -643,7 +643,13 @@ class Batch {
           throw new ToolError('duplicate-alias', `alias repeated in the batch: ${alias}`);
         }
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
-        if (!isBlindOperation(op, (ref) => this.isUnanchoredTarget(ref)))
+        if (
+          !isBlindOperation(
+            op,
+            (ref) => this.isUnanchoredTarget(ref),
+            () => this.hasNoAnchoredMarking(),
+          )
+        )
           await this.layOutPending();
         const projectBefore = this.p;
         const step = await this.apply(op);
@@ -770,6 +776,15 @@ class Batch {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Whether no marking of the project is anchored. The layout moves an anchored marking along with its anchor, so only
+   * without one is the rectangle a plain creation settles against already final (stage #3596, CS3).
+   */
+  private hasNoAnchoredMarking(): boolean {
+    // A scan, not the index: this runs before every creation, and a version's index is not built for it.
+    return !this.p.markings.some((m) => m.anchor != null);
   }
 
   /**
