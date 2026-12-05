@@ -12,7 +12,9 @@ import {
   questionUnits,
   searchComponents,
   type ComponentFile,
+  type ComponentMatch,
   type EmphasisLevel,
+  type LibraryCoverage,
   type SearchLibrary,
   type SearchRequest,
 } from '../src/model';
@@ -194,6 +196,42 @@ function requestOf(args: ComponentSearchArgs): SearchRequest {
   };
 }
 
+interface SheetItem {
+  readonly type: string;
+  readonly values?: Readonly<Record<string, string>>;
+}
+
+/** The matches of one library, in rank order, as the `types` of a `render_catalog` call. */
+function sheetTypes(matches: readonly ComponentMatch[], spec: string): SheetItem[] {
+  const prefix = `${spec}/`;
+  return matches
+    .filter((match) => match.type.startsWith(prefix))
+    .map((match) => ({
+      type: match.type.slice(prefix.length),
+      ...(match.values === undefined ? {} : { values: match.values }),
+    }));
+}
+
+/**
+ * Each library entry whose matches are not empty gains `sheet` (decision 20 of stage #3588): the arguments of the
+ * `render_catalog` call that draws its matches in rank order, so the agent searches, then looks, in two calls.
+ */
+function withSheets(
+  libraries: readonly LibraryCoverage[],
+  matches: readonly ComponentMatch[],
+  args: ComponentSearchArgs,
+): Json[] {
+  return libraries.map((library) => {
+    const types = sheetTypes(matches, library.spec);
+    if (types.length === 0) return { ...library };
+    const scope =
+      args.path !== undefined
+        ? { path: args.path }
+        : { project: args.project, specId: library.spec };
+    return { ...library, sheet: { ...scope, types } };
+  });
+}
+
 /** The tool: validates the arguments, opens the libraries in scope and builds the answer. */
 export async function componentSearch(
   roots: Roots,
@@ -208,7 +246,7 @@ export async function componentSearch(
     unmatched: result.unmatched,
     matches: result.matches,
     more: result.more,
-    libraries: result.libraries,
+    libraries: withSheets(result.libraries, result.matches, args),
     ...(result.hint === undefined ? {} : { hint: result.hint }),
   };
 }
@@ -218,7 +256,7 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 export const SEARCH_COMPONENTS_DESCRIPTION =
   'Finds the library types for a purpose, in one call: ask in words ("the main action of the screen", "a field to type an email") and get the candidates of every library in scope, ranked, each with why it matched (`why`: the words and where they matched, with the weight), when to use it (`when`, `whenNot`, `related`), the field `values` that answer the question, what it needs to be instantiated (`slots`, `required`, `examples`, `hasDoc`) and `appliesIn`. ' +
   "It reads each type's name, its `usage` (when, aliases, emphasis), its role, its description, its fields and options, its slots, the headings and first paragraph of its package document and its examples, and a neutral vocabulary for the role (button, switch, textbox…), the kind (list-item, divider, chip…) and the emphasis (main, secondary, quiet…) of a question. Every role, kind and emphasis the server inferred says so in `source` (`declared` or `inferred`): an inferred value is a guess, say so when you rely on it. It never refuses a library: a library with no `usage`, no description, no document or no package only gives poorer answers, and `libraries[].usage` says how many of its types declare `usage` (`declared`, `of`, `missing`) and what to declare. " +
-  'Libraries in scope: `project` (every applied specialization, in the applied order), `project` + `specId` (one), or `path` (a package folder or a specialization file inside the roots, for a library not applied yet). At least one of `query` (1 to 200 characters) and the filters `role`, `kind`, `emphasis` (`high`, `medium`, `low`), `containerClasses` (`{ "<set>": "<class>" }`, as `effectiveClasses` of get_container: leaves out a type whose `appliesIn` names the set without the class) and `layer` (a layer id); with filters and no `query` the matches come in library and file order with score 0. `limit` is 1 to 20, default 5; `more` counts what it left out. With no match: `matches: []`, `unmatched` (the words nothing matched) and a `hint`. Only the types with a component are searched. Read-only. Errors: `invalid-arguments` (the scope, no `query` and no filter, an unknown `role`, `kind` or `emphasis` with the valid ones in `available`, a `query` or `limit` out of range), `not-found` for a `specId` that is not applied.';
+  'Libraries in scope: `project` (every applied specialization, in the applied order), `project` + `specId` (one), or `path` (a package folder or a specialization file inside the roots, for a library not applied yet). At least one of `query` (1 to 200 characters) and the filters `role`, `kind`, `emphasis` (`high`, `medium`, `low`), `containerClasses` (`{ "<set>": "<class>" }`, as `effectiveClasses` of get_container: leaves out a type whose `appliesIn` names the set without the class) and `layer` (a layer id); with filters and no `query` the matches come in library and file order with score 0. `limit` is 1 to 20, default 5; `more` counts what it left out. With no match: `matches: []`, `unmatched` (the words nothing matched) and a `hint`. Each library entry with matches carries `sheet`: the ready arguments of the `render_catalog` call that draws its matches in rank order (`{ path }` or `{ project, specId }`, and `types` as `{ type, values? }`), so you can search, then look, in two calls: pass it to render_catalog unchanged. Only the types with a component are searched. Read-only. Errors: `invalid-arguments` (the scope, no `query` and no filter, an unknown `role`, `kind` or `emphasis` with the valid ones in `available`, a `query` or `limit` out of range), `not-found` for a `specId` that is not applied.';
 
 export function registerComponentSearchTools(
   server: McpServer,

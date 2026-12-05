@@ -98,6 +98,7 @@ export {
 } from './libraryImages';
 export * from './bundledLibrary';
 export * from './catalog';
+export * from './catalogSheet';
 export * from './specVersions';
 export * from './libraryMigrations';
 export * from './typed';

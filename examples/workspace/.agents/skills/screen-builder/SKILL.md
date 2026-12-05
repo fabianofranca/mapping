@@ -40,7 +40,7 @@ Write down, before choosing any component: the sections in reading order, the on
 
 ### 4. Choose the components
 
-For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn`. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
+For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn`. When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
 
 - Prefer the type whose document says it is meant for the job.
 - Never style a generic type to look like another.
@@ -148,16 +148,16 @@ Resources:
 
 - **The reference inside the project.** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared. `density` says how many image pixels one unit has in a real capture at 2x or 3x. `beside` makes the new container be born next to another one, at the same scale. An image that stays only a file can simply be read.
 - **Looking at it.** `get_container_file` returns the whole image. `get_marking_image` returns the crop of one marking (with `padding`), the whole container with the marking outlined (`mode: "context"`), or the marking with its direct children outlined and a legend (`outlineChildren`).
+- **Searching the library.** `search_components` answers which types of the library play a role: `query` in words, also filtered by `role`, `kind` and `emphasis`, and each match says why it matched.
+- **Seeing the candidates side by side.** `render_catalog` draws the candidates of a search (the `sheet` block of its answer), or a whole library, in numbered cells, so a cell can be named by its number; its legend says where each cell is in the image.
 - **Marking an area.** A plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; who contains whom comes from the geometry. A free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value, with the keys you and the user choose.
 - **Pointing from one marking to another.** `create_arrow` links two markings, also of two containers of the same page, with an optional `name`. `get_marking` lists the arrows that leave and reach a marking, and removing either end removes the arrow.
 - **Seeing where two drawings differ.** `render_container` with `compare` draws two sides and returns the regions whose pixels differ; `compare.ref` takes another container of the same project as the other side. It is an exact pixel difference at the call's `zoom`: it says where the pixels differ, not whether the structure is the same.
 
-Later: a sheet of candidates drawn side by side, and a screen built from an intent tree (with the tree of an existing screen as a read), will each add a resource here.
-
 Tips:
 
 - A component screen is built with `inside`, not with rectangles traced over the pixels.
-- When the reference comes from another design system, the role of each part usually says more than its look.
+- When the reference comes from another design system, the role and the structure of each part usually say more than the color or the exact look.
 - The rationale of the proposal is a good place to say what had no equivalent and what was left out.
 
 ## When the library lacks something

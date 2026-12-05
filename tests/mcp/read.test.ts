@@ -1112,6 +1112,7 @@ describe('resources and instructions', () => {
       'plan_tokens_import',
       'post_message',
       'propose_changes',
+      'render_catalog',
       'render_container',
       'render_marking',
       'resolve',
@@ -1157,6 +1158,7 @@ describe('resources and instructions', () => {
         'get_proposal_review',
         'get_design_guidance',
         'search_components',
+        'render_catalog',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');

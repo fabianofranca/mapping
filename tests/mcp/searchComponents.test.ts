@@ -41,7 +41,15 @@ interface Match {
   hasDoc: boolean;
 }
 
+interface Sheet {
+  path?: string;
+  project?: string;
+  specId?: string;
+  types: { type: string; values?: Record<string, string> }[];
+}
+
 interface Library {
+  sheet?: Sheet;
   spec: string;
   name: string;
   components: number;
@@ -279,6 +287,7 @@ describe('a library by path (decision 14)', () => {
         name: expect.any(String),
         components: 27,
         usage: { declared: 27, of: 27, missing: [] },
+        sheet: { path: 'specializations/ui', types: [{ type: 'chip' }] },
       },
     ]);
   });
@@ -509,5 +518,75 @@ describe('the tool is read-only', () => {
     expect(
       readFileSync(join(root, 'specializations', 'blocks', BLOCKS.specFile), 'utf8'),
     ).toBe(before);
+  });
+});
+
+// FC4 (decision 20): each library entry with matches carries the ready arguments of the `render_catalog` call that
+// draws its matches in rank order.
+describe('the sheet block (decision 20)', () => {
+  /** The cells of the sheet a search hands over, by calling `render_catalog` with the block unchanged. */
+  async function drawn(sheet: Sheet) {
+    const call = await mcp.call<{ cells: { n: number; type: string; values?: Json }[] }>(
+      'render_catalog',
+      sheet as unknown as Json,
+    );
+    return ok(call);
+  }
+
+  it('by path: `{ path }` and the matches in rank order, each with its values', async () => {
+    const result = await search({
+      path: 'specializations/ui',
+      query: 'the main action of the screen',
+    });
+    const [library] = result.libraries as [Library];
+    expect(library.sheet).toBeDefined();
+    expect(library.sheet).toMatchObject({ path: 'specializations/ui' });
+    expect(library.sheet!.specId).toBeUndefined();
+    expect(library.sheet!.types.map((t) => `ui/${t.type}`)).toEqual(typesOf(result));
+    const button = library.sheet!.types.find((t) => t.type === 'button')!;
+    expect(button.values).toEqual({ variant: 'primary' });
+    // A match with no values gives a bare type.
+    for (const [i, entry] of library.sheet!.types.entries()) {
+      const match = result.matches[i] as Match;
+      if (match.values === undefined) expect(entry.values).toBeUndefined();
+    }
+  });
+
+  it('passes unchanged to render_catalog and gives one cell per match, in order', async () => {
+    const result = await search({
+      path: 'specializations/ui',
+      query: 'the main action of the screen',
+    });
+    const [library] = result.libraries as [Library];
+    const sheet = await drawn(library.sheet!);
+    expect(sheet.cells.map((c) => `ui/${c.type}`)).toEqual(typesOf(result));
+    expect(sheet.cells.map((c) => c.n)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('by project: `{ project, specId }`, one block per library that has matches', async () => {
+    const project = await projectWith('ui', 'blocks');
+    const result = await search({
+      project,
+      query: 'the main action of the screen',
+      limit: 20,
+    });
+    const withSheet = result.libraries.filter((l) => l.sheet !== undefined);
+    expect(withSheet.length).toBeGreaterThan(0);
+    for (const library of withSheet) {
+      expect(library.sheet).toMatchObject({ project, specId: library.spec });
+      expect(library.sheet!.path).toBeUndefined();
+      const ids = typesOf(result)
+        .filter((t) => t.startsWith(`${library.spec}/`))
+        .map((t) => t.split('/')[1]);
+      expect(library.sheet!.types.map((t) => t.type)).toEqual(ids);
+      const sheet = await drawn(library.sheet!);
+      expect(sheet.cells.map((c) => c.type)).toEqual(ids);
+    }
+  });
+
+  it('a library without matches has no sheet', async () => {
+    const result = await search({ path: 'specializations/ui', query: 'xyzzy plugh' });
+    expect(result.matches).toEqual([]);
+    for (const library of result.libraries) expect(library.sheet).toBeUndefined();
   });
 });
