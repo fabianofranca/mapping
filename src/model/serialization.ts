@@ -215,7 +215,9 @@ export function canonicalFile(p: Project): ProjectFile {
 
 /**
  * Per-item text of the large arrays, keyed by the item object: the model is immutable, so an item that did not
- * change keeps its identity across versions and its text is written once. Each entry is the item's
+ * change keeps its identity across versions and its text is written once. **Precondition:** an item (or a spec, for
+ * `specText`) is never mutated in place after it was serialized; a mutated one would be written with its old text.
+ * A change always goes through a new object. Each entry is the item's
  * `JSON.stringify(canonical, null, 2)` with every line after the first already indented for its place in the array
  * (4 spaces, the array being a key of the root object); the first line is indented by the separator of the join.
  *
