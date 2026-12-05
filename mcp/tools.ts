@@ -47,6 +47,7 @@ import { registerThreadTools } from './threadTools';
 import { findBySourceResult, findTypesBySourceResult } from './sourceTools';
 import { getComponent, getLibraryDocument, listComponents } from './componentTools';
 import { measureComponent } from './measureComponent';
+import { MAX_COMPARE_LIMIT, getProjectAt } from './projectAt';
 import { importIcons } from './iconImport';
 import { listPackageFiles, validateLibraryTool } from './library';
 import { exportFormat } from './formatTools';
@@ -362,6 +363,52 @@ export function registerTools(
         const loaded = await loadProject(roots, await findProject(roots, project));
         return projectDetail(new Refs(loaded), page);
       }),
+  );
+
+  server.registerTool(
+    'get_project_at',
+    {
+      description:
+        'A project as it was at a git commit: the same summary get_project gives (containers, layers, specializations, counts, pages, pending items…), read from the commit with every schema migration, plus `commit` (`hash`, `short`, `subject`, `author`, `date`), `readOnly` (the file at the commit is from a newer schema than this server) and `migratedFrom` (the schema version it was written in, when below the current one). `commit` is any revision git accepts (a hash, a branch, a tag, `HEAD~3`); one that starts with `-` or holds a line break is `invalid-arguments`, one git does not know is `commit-not-found` (in a shallow clone the commit may only be missing: `git fetch --unshallow`). The project must be inside a git work tree (`not-a-repository`) and have a `mapping.json` at that commit (`project-not-in-commit`); one that does not load there is `invalid-project`; a file above 64 MiB is `file-too-large`; no `git` on the server\'s machine (or one that fails or takes more than 10 s) is `git-unavailable`. Every reference in the answer (`mapping://<project>/<m|i|a|l>/<code>`) denotes the item as it is at that commit: the code is the item id\'s first characters, so it names the same item in the working folder when it still exists. With `compare` (`"current"`, the saved project in the working folder, or another revision) the answer also has `compare`: `to` (`"current"` or the commit), `counts` (`total`, `create`, `update`, `remove`), and the `changes` that take the project at `commit` to that one, in the shape get_proposal gives them (`id`, `kind`, `entity`, `target`, `field`, `from`, `to`, `ref`) without a review state, paged by `limit` (default 200, at most 1000) and `offset` (`total`, `returned`, and `truncated` with `nextOffset` when more remain). Libraries are not migrated for the comparison: a library whose version differs shows as it is. The fonts of the libraries are not loaded and an item\'s detail, an image or a package file at a commit are not served: use `git show <commit>:<path>` for those. Nothing is written, to the project or to git.',
+      inputSchema: {
+        project: projectArg,
+        commit: z
+          .string()
+          .min(1)
+          .describe(
+            'The commit to read the project at: a hash, a branch, a tag or any revision git resolves to a commit (`HEAD~1`).',
+          ),
+        page: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Only the containers of this page (id or name; see `pages`), as in get_project.',
+          ),
+        compare: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            '`"current"` (the saved project in the working folder) or another revision: lists the changes from the project at `commit` to it.',
+          ),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_COMPARE_LIMIT)
+          .optional()
+          .describe('Changes per page of `compare` (default 200).'),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('How many changes of `compare` to skip.'),
+      },
+      annotations: READ_ONLY,
+    },
+    (args, extra) => respond(() => getProjectAt(roots, args, extra.signal)),
   );
 
   const previewArgs = {

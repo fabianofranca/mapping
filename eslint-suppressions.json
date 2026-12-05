@@ -519,11 +519,6 @@
       "count": 1
     }
   },
-  "src/ui/MarkingTree.tsx": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/ui/MultiSelectionPanel.tsx": {
     "complexity": {
       "count": 1

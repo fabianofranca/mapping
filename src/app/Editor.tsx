@@ -35,6 +35,7 @@ import { CompareDialog, ReviewLegend } from '../ui/review/ReviewCanvasControls';
 import { useExitReview } from './useExitReview';
 import { Button } from '../ui/controls';
 import { HistoryBar } from '../ui/history/HistoryBar';
+import { RestoredReview } from '../ui/history/RestoredReview';
 
 export function Editor({
   open,
@@ -153,6 +154,8 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
           commands={commands}
         />
         <ReviewOrHistoryBar reviewing={reviewing} onExit={exitReview} />
+        {/* The open project's editor, once shown: opens the review of a restore just written. */}
+        <RestoredReview hidden={hidden} />
         <EditorWindows
           panel={panel}
           onSelect={onSelect}
