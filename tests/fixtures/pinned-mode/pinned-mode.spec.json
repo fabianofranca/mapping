@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 30,
+  "formatVersion": 31,
   "id": "pinned-mode",
   "name": "Pinned drawing mode",
   "version": 1,

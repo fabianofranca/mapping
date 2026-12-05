@@ -109,11 +109,14 @@ export function fitInherited(
   if (field.type === 'enum') return field.options?.includes(text) ? text : undefined;
   if (field.type === 'string' || field.type === 'date')
     return typeof value === 'number' && !Number.isFinite(value) ? undefined : text;
-  if (field.type === 'color')
-    return typeof value === 'string' && isColorValue(value) ? value : undefined;
-  if (field.type === 'icon')
-    return typeof value === 'string' && isIconValue(value) ? value : undefined;
-  return undefined;
+  return fitStyled(field.type, value);
+}
+
+/** A `color` field takes a `#RRGGBB` text and an `icon` field an icon name; anything else does not fit. */
+function fitStyled(type: FieldShape['type'], value: string | number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (type === 'color') return isColorValue(value) ? value : undefined;
+  return type === 'icon' && isIconValue(value) ? value : undefined;
 }
 
 /** The part of `scope` that the component reads; `NO_PROVIDED` if it reads nothing (the common case). */
