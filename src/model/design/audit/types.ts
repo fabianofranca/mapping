@@ -1,4 +1,5 @@
 import type { ComponentDrawings } from '../../componentDrawings';
+import type { ComponentCatalog } from '../../componentCatalog';
 import type { DrawingModeMap as DrawingMode } from '../../types';
 import type { DesignSeverity } from '../rules';
 
@@ -95,6 +96,11 @@ export interface ModeDrawings {
 export interface DesignAuditContext {
   /** The component drawings of the project, as `accessibilityAudit` takes them; a marking without one is not audited. */
   readonly drawings: ComponentDrawings;
+  /**
+   * The component catalog the drawings came from: the slot layouts (`componentSlots`) decide whether the gaps of a
+   * set came from the library (`origin: 'slot'`). Without it every set is `placed`.
+   */
+  readonly catalog?: ComponentCatalog;
   /** The other drawing modes of decision 19: each one's drawings. Without it, only the effective mode is read. */
   readonly modes?: readonly ModeDrawings[];
   /** Narrows the run to these check codes; absent runs every check. */
