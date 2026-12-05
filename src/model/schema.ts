@@ -275,9 +275,6 @@ const specializationSchema = z.object({
   file: z.string().min(1),
 });
 
-/** Pattern of an icon pack id (v30); the pack's file is `icons/<id>.json`. */
-export const ICON_PACK_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
-
 /** A type style (v30): the check of `values` against the type's fields is `invariants.ts` and `styles.ts`. */
 export const styleSchema = z.object({
   id,
@@ -286,11 +283,14 @@ export const styleSchema = z.object({
   values: z.record(z.string(), jsonValue),
 });
 
-/** An icon pack as written (v30); the content of `file` lives in `icons/`. */
+/**
+ * An icon pack as written (v30); the content of `file` lives in `icons/`. The id pattern, the file name and the
+ * name are invariants (`styleInvariants.ts`), so a bad one is reported and repaired instead of refusing the file.
+ */
 export const iconPackSchema = z.object({
-  id: z.string().regex(ICON_PACK_ID_PATTERN),
+  id: z.string(),
   name: z.string(),
-  file: z.string().min(1),
+  file: z.string(),
 });
 
 /** A list that is not written when empty: an empty one reads as absent. */
