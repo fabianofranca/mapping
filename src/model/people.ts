@@ -284,7 +284,8 @@ function sameContent(a: Person, b: Person): boolean {
 /**
  * Applies the patch and returns `revision + 1` with `updatedAt` = `at`; with nothing changed it
  * returns the same object (as `threadOps` does). `invalid-person` on an invalid result;
- * `person-email-taken` when the email changes to one that another profile in `others` has.
+ * `person-email-taken` when the email changes to one that another profile in `others` has; without
+ * `others` the email is not checked, so a caller that edits the email must pass the project's profiles.
  */
 export function updatePerson(
   person: Person,

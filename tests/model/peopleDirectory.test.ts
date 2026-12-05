@@ -110,6 +110,23 @@ describe('peopleDirectory', () => {
     expect(dir.authors).toEqual([]);
   });
 
+  it('compares dates as instants, not as text (a date with no milliseconds)', () => {
+    const a = person({ id: 'p-a', name: 'A', updatedAt: '2026-12-04T13:20:11Z' });
+    const b = person({ id: 'p-b', name: 'B', updatedAt: '2026-12-04T13:20:11.500Z' });
+    expect(personFor(peopleDirectory([a, b], []), 'marina@example.com')?.id).toBe('p-b');
+    const threads = [
+      thread('t1', [
+        { ...message('m1', '2026-12-04T13:20:11Z', human('Carla Old', 'carla@x.com')) },
+        {
+          ...message('m2', '2026-12-04T13:20:11.500Z', human('Carla New', 'carla@x.com')),
+        },
+      ]),
+    ];
+    expect(peopleDirectory([], threads).authors.map((x) => x.name)).toEqual([
+      'Carla New',
+    ]);
+  });
+
   it('is memoized by the two lists', () => {
     const people = [person()];
     const threads = [sampleThread()];

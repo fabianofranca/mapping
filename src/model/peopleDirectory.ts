@@ -56,7 +56,7 @@ function compareText(a: string, b: string): number {
 
 /** The winner first: latest `updatedAt`, then the smaller `id`. */
 function compareAnswering(a: Person, b: Person): number {
-  return compareText(b.updatedAt, a.updatedAt) || compareText(a.id, b.id);
+  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || compareText(a.id, b.id);
 }
 
 function compareByName(a: { name: string }, b: { name: string }): number {
@@ -84,7 +84,8 @@ function noteAuthor(seen: Map<string, Seen>, email: string, name: string, at: st
   if (key === '') return;
   const prev = seen.get(key);
   // The name follows the latest message; on a tie the later one in input order.
-  if (!prev || at >= prev.at) seen.set(key, { name: name.trim(), at });
+  if (!prev || Date.parse(at) >= Date.parse(prev.at))
+    seen.set(key, { name: name.trim(), at });
 }
 
 function conversationAuthors(threads: readonly Thread[]): Map<string, Seen> {
@@ -131,7 +132,9 @@ const cache = new WeakMap<
 
 /**
  * The directory of the project, memoized by the two lists (the same arrays give the same object).
- * A new array with the same content builds a new directory.
+ * A new array with the same content builds a new directory. The lists are immutable: a caller
+ * passes a new array after every change and never mutates one in place (a mutated array keeps
+ * answering the cached directory).
  */
 export function peopleDirectory(
   people: readonly Person[],
