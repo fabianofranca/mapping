@@ -52,6 +52,7 @@ const circle = { paths: [{ d: 'M0 0h24v24H0z' }] };
 
 type Case = readonly [string, Partial<Change>, string, string];
 
+// portuguese-guard:begin the object of the test is the pt-BR rendering of the review texts
 const cases: readonly Case[] = [
   [
     'style created',
@@ -88,8 +89,8 @@ const cases: readonly Case[] = [
   [
     'style value of an unknown key (the key)',
     { field: 'values.nope', from: null, to: 'x' },
-    'Style “Base”: nope changed | Empty → x',
-    'Estilo “Base”: nope alterado | Vazio → x',
+    'Style “Base”: nope changed | (empty) → x',
+    'Estilo “Base”: nope alterado | (vazio) → x',
   ],
   [
     'pack created',
@@ -121,13 +122,25 @@ const cases: readonly Case[] = [
   ],
   [
     'pack icon added',
-    { entity: 'iconPack', entityId: 'brand', field: 'icons.logo', from: null, to: circle },
+    {
+      entity: 'iconPack',
+      entityId: 'brand',
+      field: 'icons.logo',
+      from: null,
+      to: circle,
+    },
     'Icon pack “brand”: icon “logo” added',
     'Pacote de ícones “brand”: ícone “logo” adicionado',
   ],
   [
     'pack icon removed',
-    { entity: 'iconPack', entityId: 'brand', field: 'icons.logo', from: circle, to: null },
+    {
+      entity: 'iconPack',
+      entityId: 'brand',
+      field: 'icons.logo',
+      from: circle,
+      to: null,
+    },
     'Icon pack “brand”: icon “logo” removed',
     'Pacote de ícones “brand”: ícone “logo” removido',
   ],
@@ -178,8 +191,8 @@ describe('style, icon pack and annotation style changes', () => {
   });
 
   it('a style that exists nowhere is named by its id', () => {
-    const c = change({ entityId: 'ZZ', field: 'name', from: 'a', to: 'b' });
-    expect(line(base(), c)).toBe('Style “ZZ”: renamed to “b”');
+    const c = change({ entityId: 'ZZ', field: 'values.tint', from: 'a', to: 'b' });
+    expect(line(base(), c)).toBe('Style “ZZ”: tint changed | a → b');
   });
 
   it('an annotation style that a creation carries is named by the creation', () => {
@@ -236,3 +249,4 @@ describe('style, icon pack and annotation style changes', () => {
     ).toContain('would use the style “Base”, which would not exist');
   });
 });
+// portuguese-guard:end

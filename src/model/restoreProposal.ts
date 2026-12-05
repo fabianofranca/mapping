@@ -1,7 +1,13 @@
 import { fileNameKey, uniqueImageFile } from './containers';
 import { isRecord } from './isRecord';
 import { packageDirOf } from './libraryPackage';
-import { type Proposal, proposalImagePath, proposalPackageDir } from './proposal';
+import {
+  type Proposal,
+  proposalIconPackPath,
+  proposalImagePath,
+  proposalPackageDir,
+} from './proposal';
+import { isProposalIconPackFile } from './proposalStyles';
 import type { CatalogOptions } from './proposalApply';
 import { buildProposal } from './proposalChanges';
 import { changeImageFile } from './proposalView';
@@ -209,6 +215,17 @@ function packageDirOfChange(change: Proposal['changes'][number]): string | null 
   return typeof file === 'string' ? packageDirOf(file) : null;
 }
 
+/**
+ * `icons/<id>.json` of an icon pack the change creates, when the commit has the file (the pack came with its
+ * icons: a file the commit could not read leaves `icons: null` and nothing to copy).
+ */
+function packFileOfChange(change: Proposal['changes'][number]): string | null {
+  if (change.entity !== 'iconPack' || change.kind !== 'create') return null;
+  if (!isRecord(change.to) || !isRecord(change.to.icons)) return null;
+  const file = change.to.file;
+  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
+}
+
 /** Step 5: the files the proposal needs next to it. */
 function copiesOf(
   proposal: Proposal,
@@ -227,6 +244,8 @@ function copiesOf(
     if (file !== null && !cited.has(fileNameKey(file))) {
       add(plan.renamed.get(file) ?? file, proposalImagePath(proposal.id, file));
     }
+    const pack = packFileOfChange(change);
+    if (pack !== null) add(pack, proposalIconPackPath(proposal.id, pack));
     const dir = packageDirOfChange(change);
     if (dir === null) continue;
     const prefix = `${dir}/`;

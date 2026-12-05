@@ -5,10 +5,12 @@ import {
   buildMergeProposal,
   changeImageFile,
   deserialize,
+  isProposalIconPackFile,
   mergeProjects,
   packageDirOf,
   packageWithinLimits,
   serialize,
+  withPackIcons,
   type Change,
   type JsonValue,
   type MergeKept,
@@ -61,6 +63,12 @@ import {
 // image and package files from that commit into the new `proposals/<id>/` folder, and the
 // change's `file` points to the copy's final name (decisions 9 to 13). With no theirs commit, or a
 // file git cannot give, they stay in `kept` as before.
+//
+// Icon packs (stage #4147, TS5): the content of a pack is in its own file `icons/<id>.json`, not in
+// `mapping.json`, so the driver reads each side's pack files from that side's commit (`withSidePacks`)
+// to compare them. A side with no commit keeps its packs with no content (`icons: null`): the
+// changes of an `icons.<name>` of such a pack are not seen. A pack creation in the proposal brings
+// theirs' pack file along, like a package file.
 
 export interface DriverOutcome {
   /** The process exit code: 0 merged with nothing left to review, 1 otherwise. */
@@ -244,6 +252,26 @@ function lazyCommits(
 
 type Sides = Record<'base' | 'ours' | 'theirs', Project>;
 
+/**
+ * The project with the content of each icon pack read from `commit` (the pack files are not in `mapping.json`);
+ * a pack git cannot give stays with no content. With no commit, or no pack, it is the project itself.
+ */
+async function withSidePacks(
+  project: Project,
+  git: GitContext,
+  commit: string | null,
+  path: string,
+): Promise<Project> {
+  if (commit === null || (project.iconPacks ?? []).length === 0) return project;
+  const texts = new Map<string, string>();
+  for (const pack of project.iconPacks ?? []) {
+    if (!isProposalIconPackFile(pack.file)) continue;
+    const blob = await blobAt(git, commit, posix.join(dirname(path), pack.file));
+    if (blob !== null) texts.set(pack.file, blob.toString('utf8'));
+  }
+  return withPackIcons(project, texts);
+}
+
 /** Reads the three sides with their libraries; or the line that says why the driver stops. */
 async function readSides(
   args: MergeDriverArgs,
@@ -259,7 +287,9 @@ async function readSides(
   for (const side of ['base', 'ours', 'theirs'] as const) {
     const one = readSide(side, texts[side], libraries.specs[side]);
     if ('reason' in one) return one;
-    sides[side] = one.project;
+    const withPacks = (one.project.iconPacks ?? []).length > 0;
+    const commit = withPacks ? (await commitsOf())[side] : null;
+    sides[side] = await withSidePacks(one.project, git, commit, args.path);
   }
   return { sides };
 }
@@ -267,7 +297,11 @@ async function readSides(
 // ---------------------------------------------------------------------------
 // Theirs' files for the merge proposal (decisions 9 to 11)
 
-const NO_FILES: MergeProposalFiles = { images: new Map(), packages: new Map() };
+const NO_FILES: MergeProposalFiles = {
+  images: new Map(),
+  packages: new Map(),
+  iconPacks: new Map(),
+};
 
 /** `images/<stem>-<id>.<ext>`: the name theirs' image has inside the proposal (and, once accepted, in the project). */
 function copiedImageName(file: string, containerId: string): string {
@@ -309,6 +343,31 @@ async function copyPackage(
 }
 
 /**
+ * Theirs' pack files (`icons/<id>.json`) of the pack creations, read from its commit; `null` when one cannot be
+ * read, or the pack has no content in theirs (nothing to copy: the creation then stays kept).
+ */
+async function copyIconPacks(
+  git: GitContext,
+  commit: string,
+  project: string,
+  conflicts: readonly Change[],
+): Promise<Map<string, Uint8Array> | null> {
+  const iconPacks = new Map<string, Uint8Array>();
+  for (const c of conflicts) {
+    if (c.entity !== 'iconPack' || c.kind !== 'create') continue;
+    const to = c.to as { file?: unknown; icons?: unknown } | null;
+    const file = to?.file;
+    if (typeof file !== 'string' || !isProposalIconPackFile(file) || to?.icons == null) {
+      return null;
+    }
+    const blob = await blobAt(git, commit, posix.join(project, file));
+    if (blob === null) return null;
+    iconPacks.set(file, blob);
+  }
+  return iconPacks;
+}
+
+/**
  * Theirs' files the changes need, read from its commit, and the changes with each image's `file`
  * pointing to the copy's name; `null` when one file cannot be read (the changes then stay kept).
  */
@@ -339,12 +398,17 @@ async function copyTheirsFiles(
     if (copied === null) return null;
     for (const [file, data] of copied) packages.set(file, data);
   }
-  return { conflicts: rewritten, files: { images, packages } };
+  const iconPacks = await copyIconPacks(git, commit, project, conflicts);
+  if (iconPacks === null) return null;
+  return { conflicts: rewritten, files: { images, packages, iconPacks } };
 }
 
 /** Does the merge keep something a proposal could carry if theirs' files came with it? */
 const wantsFiles = (result: MergeResult): boolean =>
-  result.kept.some((k) => k.entity === 'specialization' || k.entity === 'image');
+  result.kept.some(
+    (k) =>
+      k.entity === 'specialization' || k.entity === 'image' || k.entity === 'iconPack',
+  );
 
 interface Planned {
   readonly result: MergeResult;

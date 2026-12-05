@@ -3,8 +3,10 @@ import { createSerialQueue, newestFirst, stampOr } from './serialQueue';
 import {
   canRemoveProposal,
   changeImageFile,
+  isProposalIconPackFile,
   isRecord,
   packageDirOf,
+  proposalIconPackPath,
   proposalImagePath,
   proposalPackageDir,
   serializeProposal,
@@ -21,6 +23,7 @@ import {
   type ProposalProblem,
 } from '../storage/loadProposals';
 import {
+  isProposalIconPackPath,
   isProposalImagePath,
   isProposalPackagePath,
   proposalIdOfPath,
@@ -89,7 +92,10 @@ export type RemoveProposalResult =
 export type CreateProposalError =
   /** A proposal with that id is already in the list, has a problem, or has a folder in `proposals/`. */
   | 'exists'
-  /** A file does not go to `proposals/<id>/images/…` or `proposals/<id>/specs/<folder>/…` of this proposal. */
+  /**
+   * A file does not go to `proposals/<id>/images/…`, `proposals/<id>/specs/<folder>/…` or
+   * `proposals/<id>/icons/<pack>.json` of this proposal.
+   */
   | 'invalid-path'
   /** The storage could not write the folder (it was removed again). */
   | 'write-failed';
@@ -189,7 +195,8 @@ export interface ProposalStore {
   /**
    * Creates a proposal the app itself built (the restore of a version from git, stage #3229), in the
    * same queue as the other writes. `files` are the files that wait next to it, by project path
-   * (`proposals/<id>/images/…` and `proposals/<id>/specs/<folder>/…`, nothing else): they are
+   * (`proposals/<id>/images/…`, `proposals/<id>/specs/<folder>/…` and `proposals/<id>/icons/<pack>.json`,
+   * nothing else): they are
    * written first and `proposal.json` last, like the MCP does, so a folder without `proposal.json`
    * never looks like a proposal; if any write fails the whole `proposals/<id>/` is removed. It
    * refuses `exists` if the id is taken and `invalid-path` for a file outside this proposal's
@@ -230,7 +237,8 @@ export interface ProposalStore {
   dismissNotice(id: string, kind?: ProposalNoticeKind): void;
   /**
    * Files to export: the proposals as they are on disk and the files awaiting
-   * acceptance (images and library packages from `proposals/<id>/specs/`).
+   * acceptance (images, library packages from `proposals/<id>/specs/` and icon pack files from
+   * `proposals/<id>/icons/`).
    */
   collect(): Promise<{
     readonly proposals: Map<string, string>;
@@ -255,6 +263,22 @@ function specPackageDir(change: Change): string | null {
   if (change.entity !== 'specialization' || change.kind === 'remove') return null;
   const file = isRecord(change.to) ? change.to.file : undefined;
   return typeof file === 'string' ? packageDirOf(file) : null;
+}
+
+/** A file that may wait in a proposal folder: an image, a library package file or an icon pack file. */
+function isWaitingFilePath(path: string): boolean {
+  return (
+    isProposalImagePath(path) ||
+    isProposalPackagePath(path) ||
+    isProposalIconPackPath(path)
+  );
+}
+
+/** `icons/<id>.json` of the icon pack that the change creates, if it is one. */
+function createdPackFile(change: Change): string | null {
+  if (change.entity !== 'iconPack' || change.kind !== 'create') return null;
+  const file = isRecord(change.to) ? change.to.file : undefined;
+  return typeof file === 'string' && isProposalIconPackFile(file) ? file : null;
 }
 
 export function createProposalStore(options: ProposalStoreOptions): ProposalStore {
@@ -461,7 +485,7 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
     const { id } = proposal;
     for (const path of files.keys()) {
       const mine = proposalIdOfPath(path) === id;
-      if (!mine || !(isProposalImagePath(path) || isProposalPackagePath(path))) {
+      if (!mine || !isWaitingFilePath(path)) {
         return { ok: false, error: 'invalid-path' };
       }
     }
@@ -674,7 +698,7 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
   };
 }
 
-/** Reads (through `read`) the images and package files of the changes not yet applied. */
+/** Reads (through `read`) the images, package files and icon pack files of the changes not yet applied. */
 async function readPending(
   storage: ProjectStorage,
   id: string,
@@ -686,6 +710,8 @@ async function readPending(
     if (Object.hasOwn(proposal.applied, change.id)) continue;
     const file = changeImageFile(change);
     if (file !== null) await read(proposalImagePath(id, file));
+    const pack = createdPackFile(change);
+    if (pack !== null) await read(proposalIconPackPath(id, pack));
     const dir = specPackageDir(change);
     if (dir === null) continue;
     const from = `${proposalPackageDir(id, dir)}/`;

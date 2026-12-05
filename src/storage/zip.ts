@@ -9,6 +9,7 @@ import {
   isIconPackPath,
   isImageFileName,
   isProposalFilePath,
+  isProposalIconPackPath,
   isProposalImagePath,
   isProposalPackagePath,
   isSpecPackagePath,
@@ -36,8 +37,9 @@ export interface ProjectFiles {
   /** Change proposals: `proposals/<id>/proposal.json` → text (as is, not validated). */
   readonly proposals: ReadonlyMap<string, string>;
   /**
-   * Files waiting for a proposal to be accepted: images (`proposals/<id>/images/…`) and
-   * library packages (`proposals/<id>/specs/<folder>/…`) → contents.
+   * Files waiting for a proposal to be accepted: images (`proposals/<id>/images/…`),
+   * library packages (`proposals/<id>/specs/<folder>/…`) and icon packs (`proposals/<id>/icons/<pack>.json`)
+   * → contents.
    */
   readonly proposalImages: ReadonlyMap<string, Blob>;
   /**
@@ -96,7 +98,7 @@ async function readProposalRow(relative: string, entry: JSZipEntry) {
   if (isProposalImagePath(relative)) {
     return { relative, text: null, image: await imageBlob(entry, relative) };
   }
-  if (!isProposalPackagePath(relative)) return null;
+  if (!isProposalPackagePath(relative) && !isProposalIconPackPath(relative)) return null;
   return { relative, text: null, image: new Blob([await entry.async('arraybuffer')]) };
 }
 
