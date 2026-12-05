@@ -345,10 +345,16 @@ describe('baseline of the calls to the folder (fixed project)', () => {
     const listings =
       entriesOf(opened.root.dirs.get('proposals')) +
       entriesOf(opened.root.dirs.get('comments'));
-    const limit = 3 + 2 * openProposals + openThreads + listings;
+    // A project without `people/` pays one lookup of the absent folder per cycle (another machine
+    // may create it); one with `people/` pays its listing and the stamp of each file, like `comments/`.
+    const people = opened.root.dirs.get('people');
+    const peopleCalls = people ? entriesOf(people) * 2 : 1;
+    const limit = 3 + 2 * openProposals + openThreads + listings + peopleCalls;
     register(opened, 'sync', since, limit);
-    // No folder is resolved again (the `proposals/` and `comments/` handles are stored).
-    expect(opened.resolved.length - since.resolved).toBe(0);
+    // No stored folder is resolved again (the `proposals/` and `comments/` handles are stored);
+    // only the absent `people/` is looked for again each cycle.
+    const resolvedNow = opened.resolved.slice(since.resolved);
+    expect(resolvedNow).toEqual(people ? [] : ['people']);
   });
 
   it('full sync (the focus): also looks at the final proposals and the images', async () => {
