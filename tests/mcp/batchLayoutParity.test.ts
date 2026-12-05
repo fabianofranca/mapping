@@ -25,18 +25,20 @@ import { projectWithLayer } from '../support/projectWithLayer';
 
 // Parity of the batch's layout (stage #3560, decision 7): the batch lays out the materialized trees at its flushes
 // (before an operation that is not on the blind list, and at the end), and `layoutEach: true` (test only) lays out after
-// every operation, as the batch did before. The two modes must give the same `project`, `errors`, `steps`, `created`,
-// `deprecations` and `rolesCleared` on the whole corpus; a case that differs takes that operation (or that argument
+// every operation, as the batch did before. The two modes must give the same `project`, `errors`, `steps`, `warnings`
+// (the library warnings and the deprecations, where the notes of an operation, such as a slot child's "did not fit", go),
+// `created`, `deprecations` and `rolesCleared` on the whole corpus; a case that differs takes that operation (or that argument
 // condition) off the blind list in `mcp/batchLayoutFlush.ts`. The expected results never change.
 
 const FIXTURES = resolve('tests/fixtures');
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 
-type LibraryName = 'materialized-size' | 'slot-fill' | 'material3';
+type LibraryName = 'materialized-size' | 'slot-fill' | 'material3' | 'structure';
 const SPEC_FILE: Record<LibraryName, string> = {
   'materialized-size': 'materialized-size.spec.json',
   'slot-fill': 'slot-fill.spec.json',
   material3: 'material3.spec.json',
+  structure: 'structure.spec.json',
 };
 
 // Created at load: the cases cite the folder of the updated library.
@@ -65,6 +67,20 @@ beforeAll(async () => {
     writeFileSync(join(dir, 'mapping.json'), serialize(projectWith(library)));
     loaded.set(library, await loadProject(roots, await findProject(roots, library)));
   }
+  // The tile gets a component minimum in this copy only (the shared fixture has none), as in `structure.test.ts`.
+  const tileFile = join(
+    base,
+    'structure',
+    'specs',
+    'structure',
+    'components',
+    'tile.json',
+  );
+  const tile = JSON.parse(readFileSync(tileFile, 'utf8')) as Record<string, unknown>;
+  writeFileSync(
+    tileFile,
+    JSON.stringify({ ...tile, minSize: { width: 40, height: 20 } }, null, 2),
+  );
   // A newer version of `materialized-size` whose box has another padding and whose label has another default text.
   const updated = join(base, 'updated', 'materialized-size');
   cpSync(join(FIXTURES, 'materialized-size'), updated, { recursive: true });
@@ -193,6 +209,8 @@ interface Case {
   readonly operations: Operation[];
   /** Errors the corpus expects (the failing operations are part of what must match). */
   readonly errors?: number;
+  /** The operations that carry a "did not fit" warning (the notes of the deprecations), in both modes. */
+  readonly didNotFit?: readonly number[];
 }
 
 const CASES: Case[] = [
@@ -789,6 +807,97 @@ const CASES: Case[] = [
       }),
     ],
   },
+
+  // The creations inside a component's slot are blind (stage #3596, decisions 1 to 4): their line and their fit warning
+  // come from the batch's laid-out result, so both modes give the same text.
+  {
+    name: 'three labels in one box created one after another',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      box('$box'),
+      labelIn('$a', '$box', 'One'),
+      labelIn('$b', '$box', LONG),
+      labelIn('$c', '$box', 'Three'),
+    ],
+  },
+  {
+    name: 'a clipping strip of four tiles warns for the third and the fourth',
+    library: 'structure',
+    operations: [
+      SCREEN,
+      op({
+        op: 'create_marking',
+        as: '$s',
+        container: '$screen',
+        name: 'Strip',
+        annotation: { type: 'structure/strip' },
+        rect: { x: 20, y: 230, width: 200, height: 60 },
+      }),
+      ...['S1', 'S2', 'S3', 'S4'].map((name) =>
+        op({
+          op: 'create_marking',
+          as: `$${name}`,
+          container: '$screen',
+          inside: '$s',
+          name,
+          annotation: { type: 'structure/tile' },
+        }),
+      ),
+    ],
+    didNotFit: [4, 5],
+  },
+  {
+    name: 'a slot child deleted later in the same batch',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      labelIn('$c', '$box', 'Short lived'),
+      op({ op: 'delete_marking', marking: '$c' }),
+    ],
+  },
+  {
+    name: 'a slot child whose text a later update_annotation grows',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      box('$box'),
+      labelIn('$a', '$box', 'Ok', '$aText'),
+      labelIn('$b', '$box', 'Beside it'),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+    ],
+  },
+  {
+    name: 'a creation inside an anchored materialized target',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      box('$box'),
+      labelIn('$a', '$box', LONG, '$aText'),
+      op({
+        op: 'create_marking',
+        as: '$tip',
+        container: '$screen',
+        annotation: sized('box'),
+        anchor: { to: '$box' },
+      }),
+      labelIn('$b', '$tip', 'In the anchored box'),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: 'Ok' } }),
+      labelIn('$c', '$tip', 'Another'),
+    ],
+  },
+  {
+    name: 'a create_tree after blind creations in the same box',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      box('$box'),
+      labelIn('$a', '$box', 'One'),
+      labelIn('$b', '$box', LONG),
+      tree({ inside: '$box', tree: TREE_B }),
+      labelIn('$c', '$box', 'After the tree'),
+    ],
+  },
 ];
 
 async function both(
@@ -811,8 +920,17 @@ describe('the deferred layout equals the per-operation layout', () => {
     expect(each.errors.length, JSON.stringify(each.errors)).toBe(c.errors ?? 0);
     expect(deferred.errors).toEqual(each.errors);
     expect(deferred.steps).toEqual(each.steps);
+    expect(deferred.libraryWarnings).toEqual(each.libraryWarnings);
     expect(deferred.created).toEqual(each.created);
     expect(deferred.deprecations).toEqual(each.deprecations);
+    if (c.didNotFit !== undefined) {
+      const fit = (r: BatchResult) =>
+        r.deprecations
+          .filter((d) => d.message.includes('did not fit'))
+          .map((d) => d.index);
+      expect(fit(each)).toEqual(c.didNotFit);
+      expect(fit(deferred)).toEqual(c.didNotFit);
+    }
     expect(deferred.rolesCleared).toEqual(each.rolesCleared);
     expect(deferred.project).toEqual(each.project);
   });
