@@ -14,6 +14,11 @@ import { createServer } from '../../mcp/server';
 const TOTAL_CEILING = 553_000;
 /** Measured after MP6 (stage #4074, decision 29): the ceiling above is that figure + 10%. */
 const MEASURED_AFTER_MP6 = 502_826;
+/**
+ * The whole `tools/list` response (`JSON.stringify({ tools }).length`, the `tools/list` row of
+ * `npm run perf:mcp`): descriptions included, 590,084 after MP6 (776,432 on the phase's base).
+ */
+const LIST_CEILING = 649_000;
 /** No single tool's input schema goes past this. */
 const TOOL_CEILING = 80_000;
 
@@ -86,6 +91,7 @@ describe('tools/list input schemas (stage #4074, MP6)', () => {
     // The ceiling is the measurement + 10% (and under the stage's 560,000).
     expect(TOTAL_CEILING).toBeLessThanOrEqual(Math.ceil(MEASURED_AFTER_MP6 * 1.1));
     expect(TOTAL_CEILING).toBeLessThan(560_000);
+    expect(JSON.stringify({ tools }).length).toBeLessThanOrEqual(LIST_CEILING);
   });
 
   it('no tool input schema is above 80,000 bytes', async () => {
