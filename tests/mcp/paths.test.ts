@@ -219,6 +219,75 @@ describe('Roots with scratch folders (input files)', () => {
       );
     });
 
+    // Stage #3283 (decision 8): the retry without the first segment never guesses between two folders.
+    describe('two folders of the same base name', () => {
+      let other: string;
+      let both: Roots;
+
+      beforeEach(() => {
+        other = join(base, 'elsewhere', 'scratch');
+        mkdirSync(other, { recursive: true });
+        both = new Roots([root], base, [scratch, other]);
+      });
+
+      it('that both hold the file are ambiguous-path, with both absolute paths', async () => {
+        writeFileSync(join(scratch, 'batch.json'), 'first');
+        writeFileSync(join(other, 'batch.json'), 'second');
+        const error = await both.resolveInputFile('scratch/batch.json').catch((e) => e);
+        expect(error).toMatchObject({
+          code: 'ambiguous-path',
+          details: {
+            path: 'scratch/batch.json',
+            candidates: [join(scratch, 'batch.json'), join(other, 'batch.json')],
+          },
+        });
+        expect(error.message).toContain('scratch/batch.json');
+      });
+
+      it('where only one holds the file, resolve to that one', async () => {
+        writeFileSync(join(other, 'batch.json'), 'second');
+        expect(await both.resolveInputFile('scratch/batch.json')).toMatchObject({
+          real: join(other, 'batch.json'),
+          scratch: true,
+        });
+        rmSync(join(other, 'batch.json'));
+        writeFileSync(join(scratch, 'batch.json'), 'first');
+        expect((await both.resolveInputFile('scratch/batch.json')).real).toBe(
+          join(scratch, 'batch.json'),
+        );
+      });
+
+      it('two configured folders that are links to the same real folder are one holder', async () => {
+        const link = join(base, 'linked', 'scratch');
+        mkdirSync(join(base, 'linked'));
+        symlinkSync(scratch, link);
+        writeFileSync(join(scratch, 'batch.json'), 'first');
+        const linked = new Roots([root], base, [scratch, link]);
+        expect(await linked.resolveInputFile('scratch/batch.json')).toMatchObject({
+          real: join(scratch, 'batch.json'),
+          scratch: true,
+        });
+      });
+
+      it('the path as written keeps its order, whatever the retry would find', async () => {
+        mkdirSync(join(root, 'scratch'));
+        writeFileSync(join(root, 'scratch', 'batch.json'), 'literal');
+        writeFileSync(join(scratch, 'batch.json'), 'first');
+        writeFileSync(join(other, 'batch.json'), 'second');
+        expect((await both.resolveInputFile('scratch/batch.json')).real).toBe(
+          join(root, 'scratch', 'batch.json'),
+        );
+      });
+
+      it('an absolute path is never ambiguous', async () => {
+        writeFileSync(join(scratch, 'batch.json'), 'first');
+        writeFileSync(join(other, 'batch.json'), 'second');
+        expect((await both.resolveInputFile(join(other, 'batch.json'))).real).toBe(
+          join(other, 'batch.json'),
+        );
+      });
+    });
+
     it('a missing file is path-not-found with the path as given; the bare folder name is no file', async () => {
       const error = await roots.resolveInputFile('scratch/missing.json').catch((e) => e);
       expect(error).toMatchObject({

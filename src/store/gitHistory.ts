@@ -77,6 +77,15 @@ export interface GitHistory {
   pick(): Promise<void>;
   /** "Allow reading the repository": renews the permission, only from a click, then connects. */
   allow(): Promise<void>;
+  /**
+   * Brings the list up to the repository on disk (a new commit, a branch switch, a repack) without
+   * closing the open view. While `connecting`, it is the attach in progress; in a state that is not
+   * `ready`, it is `connect()`; `ready` reads the repository's stamp and reloads only when it
+   * changed, or always with `force`. Calls made while a reload runs share it.
+   */
+  refresh(options?: { readonly force?: boolean }): Promise<void>;
+  /** `true` from the start of a reload to its swap or failure (a stamp check alone does not set it). */
+  readonly refreshing: ReadonlySignal<boolean>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -213,6 +222,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   let generation = 0;
   let disposed = false;
   let loadingMore: Promise<void> | null = null;
+  /** The repository's stamp at the last attach or reload; `null` when it could not be read. */
+  let stamp: string | null = null;
+  let attaching: Promise<void> | null = null;
+  let reloading: Promise<void> | null = null;
+  const refreshing = signal(false);
 
   const summaryCache = new Map<string, RowSummary>();
   const projectCache = new Map<string, Project>();
@@ -298,8 +312,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const pump = async (): Promise<void> => {
     const mine = generation;
     for (;;) {
+      // Stale first: a swap refilled the queue for the new repository, which is not this pump's.
+      if (disposed || mine !== generation) return;
       const entry = queue.shift();
-      if (entry === undefined || disposed || mine !== generation) return;
+      if (entry === undefined) return;
       let summary: RowSummary;
       try {
         summary = await summarize(entry);
@@ -357,16 +373,18 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return loadingMore;
   };
 
-  /** `HEAD` as a side: its commit, and the project folder's tree in it. */
-  const resolveHead = async (): Promise<HistorySource | null> => {
-    if (repo === null) return null;
-    const { hash } = await repo.readHead();
+  /** `HEAD` of a repository as a side: its commit, and the project folder's tree in it. */
+  const resolveHeadOf = async (
+    from: GitRepo,
+    folder: readonly string[],
+  ): Promise<HistorySource | null> => {
+    const { hash } = await from.readHead();
     if (hash === null) return null;
-    const commit = await repo.readCommit(hash);
+    const commit = await from.readCommit(hash);
     if (commit === null) return null;
     return {
       id: shortHash(hash),
-      tree: await resolveProjectTree(repo, commit.tree, path),
+      tree: await resolveProjectTree(from, commit.tree, folder),
       author: commit.author.name,
       at: isoOf(commit.author.timestamp),
     };
@@ -446,7 +464,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     });
   };
 
-  const attach = async (result: RepoFolderResult): Promise<void> => {
+  const attachNow = async (result: RepoFolderResult): Promise<void> => {
     reset();
     if (result.status !== 'ok') {
       connection.value = { status: result.status };
@@ -464,7 +482,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       repo = opened.repo;
       path = result.path;
       walk = createHistoryWalk(repo, path);
-      head = await resolveHead();
+      // Read before HEAD: a commit made while the rest loads shows as a changed stamp later.
+      stamp = await stampOf(repo);
+      head = await resolveHeadOf(repo, path);
       if (mine !== generation || disposed) return;
       connection.value = { status: 'ready' };
       scheduleUncommitted();
@@ -473,6 +493,199 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       reportError('history.connect', error);
       if (mine === generation) connection.value = { status: 'error' };
     }
+  };
+
+  /** The attach in progress, so `refresh()` can hand it back while `connecting`. */
+  const attach = (result: RepoFolderResult): Promise<void> => {
+    const run = attachNow(result).finally(() => {
+      if (attaching === run) attaching = null;
+    });
+    attaching = run;
+    return run;
+  };
+
+  /** The stamp of a repository, or `null` when it cannot be read (the next refresh reloads). */
+  const stampOf = async (from: GitRepo): Promise<string | null> => {
+    try {
+      return await from.stamp();
+    } catch (error) {
+      reportError('history.stamp', error);
+      return null;
+    }
+  };
+
+  /** What the selection keeps after a reload: the keys still listed, `working` while HEAD stayed. */
+  const keptSelection = (
+    entries: readonly HistoryEntry[],
+    headMoved: boolean,
+  ): HistorySelection => {
+    const listed = new Set(entries.map((e) => e.hash));
+    const current = selection.peek();
+    if (current.kind === 'changes') {
+      return listed.has(current.key) ? current : { kind: 'none' };
+    }
+    if (current.kind === 'none') return current;
+    const keys = current.keys.filter((k) =>
+      k === WORKING_ID ? !headMoved : listed.has(k),
+    );
+    return keys.length === 0 ? { kind: 'none' } : { kind: 'rows', keys };
+  };
+
+  /** A reload ended in a state the window cannot show the list in: as an attach ends today. */
+  const failReload = (state: HistoryConnection): void => {
+    reset();
+    connection.value = state;
+  };
+
+  /** Pages of a new walk, until it lists as many rows as before (at least one page) or ends. */
+  const readPages = async (
+    from: HistoryWalk,
+    wanted: number,
+  ): Promise<{ entries: HistoryEntry[]; done: boolean; shallow: boolean }> => {
+    const entries: HistoryEntry[] = [];
+    let page: Awaited<ReturnType<HistoryWalk['nextPage']>>;
+    do {
+      page = await from.nextPage();
+      entries.push(...page.entries);
+    } while (!page.done && page.entries.length > 0 && entries.length < wanted);
+    return {
+      entries,
+      done: page.done || page.entries.length === 0,
+      shallow: page.shallow,
+    };
+  };
+
+  /**
+   * The repository read again into local values: a new `GitRepo`, its stamp, `HEAD` and the walk's
+   * pages. `null` when a newer attach or `dispose()` made it stale; a connection state when the
+   * folder cannot be used any more. Nothing here touches what the window shows.
+   */
+  const readFresh = async (
+    mine: number,
+    wanted: number,
+  ): Promise<Reloaded | HistoryConnection | null> => {
+    const located = await deps.folders.locate(deps.projectId, deps.projectHandle);
+    if (mine !== generation || disposed) return null;
+    if (located.status !== 'ok') return { status: located.status };
+    const opened = await openRepoAt(located.root, deps.inflate);
+    if (mine !== generation || disposed) return null;
+    if ('refused' in opened) return opened.refused;
+    const next = opened.repo;
+    const nextStamp = await next.stamp();
+    const nextHead = await resolveHeadOf(next, located.path);
+    const nextWalk = createHistoryWalk(next, located.path);
+    const pages = await readPages(nextWalk, wanted);
+    if (mine !== generation || disposed) return null;
+    return {
+      repo: next,
+      path: located.path,
+      walk: nextWalk,
+      head: nextHead,
+      stamp: nextStamp,
+      entries: pages.entries,
+      done: pages.done,
+      shallow: pages.shallow,
+    };
+  };
+
+  /** Reads the repository again, then swaps it in whole (decision 3). */
+  const reloadNow = async (): Promise<void> => {
+    const mine = generation;
+    refreshing.value = true;
+    try {
+      const fresh = await readFresh(mine, rows.peek().length);
+      if (fresh === null) return;
+      if ('status' in fresh) failReload(fresh);
+      else swapIn(fresh);
+    } catch (error) {
+      reportError('history.refresh', error);
+      if (mine === generation && !disposed) failReload({ status: 'error' });
+    } finally {
+      refreshing.value = false;
+    }
+  };
+
+  interface Reloaded {
+    readonly repo: GitRepo;
+    readonly path: readonly string[];
+    readonly walk: HistoryWalk;
+    readonly head: HistorySource | null;
+    readonly stamp: string;
+    readonly entries: readonly HistoryEntry[];
+    readonly done: boolean;
+    readonly shallow: boolean;
+  }
+
+  const swapIn = (next: Reloaded): void => {
+    const headMoved = next.head?.id !== head?.id;
+    // The old repository's work is dropped: its summaries and pages would read the old packs.
+    generation++;
+    queue.length = 0;
+    loadingMore = null;
+    repo = next.repo;
+    path = next.path;
+    walk = next.walk;
+    head = next.head;
+    stamp = next.stamp;
+    const kept = new Map<string, RowSummary>();
+    const listed = new Set(next.entries.map((e) => e.hash));
+    for (const [hash, summary] of summaries.peek()) {
+      if (summary.status === 'ready' && listed.has(hash)) kept.set(hash, summary);
+    }
+    const nextSelection = keptSelection(next.entries, headMoved);
+    batch(() => {
+      rows.value = next.entries;
+      done.value = next.done;
+      shallow.value = next.shallow;
+      summaries.value = kept;
+      selection.value = nextSelection;
+      // Counts against the old HEAD are stale; they come back with the recomputation below.
+      if (headMoved) uncommitted.value = { status: 'none' };
+      if (!(nextSelection.kind === 'rows' && nextSelection.keys.includes(WORKING_ID))) {
+        workingAtClick.value = null;
+      }
+    });
+    enqueue(next.entries);
+    scheduleUncommitted();
+  };
+
+  let connecting: Promise<void> | null = null;
+  /** One connect at a time, from the folder lookup on; a lookup that throws ends in `error`. */
+  const connect = (): Promise<void> => {
+    if (connecting !== null) return connecting;
+    const run = (async () => {
+      try {
+        await attach(await deps.folders.locate(deps.projectId, deps.projectHandle));
+      } catch (error) {
+        reportError('history.connect', error);
+        if (!disposed) connection.value = { status: 'error' };
+      }
+    })().finally(() => {
+      if (connecting === run) connecting = null;
+    });
+    connecting = run;
+    return run;
+  };
+
+  /** One reload at a time: calls made meanwhile share it. */
+  const refresh = (options: { readonly force?: boolean } = {}): Promise<void> => {
+    const status = connection.peek().status;
+    if (status === 'connecting') return attaching ?? Promise.resolve();
+    if (status !== 'ready') return connect();
+    if (reloading !== null) return reloading;
+    const mine = generation;
+    const run = (async () => {
+      if (options.force !== true && repo !== null) {
+        const now = await stampOf(repo);
+        if (mine !== generation || disposed) return;
+        if (now !== null && now === stamp) return;
+      }
+      await reloadNow();
+    })().finally(() => {
+      if (reloading === run) reloading = null;
+    });
+    reloading = run;
+    return run;
   };
 
   const rowKeys = (): readonly string[] => [
@@ -576,8 +789,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
 
   return {
     connection,
-    connect: async () =>
-      attach(await deps.folders.locate(deps.projectId, deps.projectHandle)),
+    connect,
+    refresh,
+    refreshing,
     async pick() {
       const result = await deps.folders.pick(deps.projectId, deps.projectHandle);
       if (result.status === 'cancelled') return;
@@ -611,7 +825,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     target,
     async idle() {
       for (;;) {
-        const work = [loadingMore, pumping, uncommittedWork].filter(
+        const work = [loadingMore, pumping, uncommittedWork, reloading].filter(
           (w): w is Promise<void> => w !== null,
         );
         if (work.length === 0) return;

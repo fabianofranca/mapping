@@ -375,6 +375,15 @@ async function planMerge(
   return { result: { ...again, conflicts: copied.conflicts }, files: copied.files };
 }
 
+/** Git's add/add: both branches created the file, so `%O` is empty. With no base there is nothing to merge by entity: ours stays. */
+function noCommonBase(texts: Texts, path: string): DriverOutcome | null {
+  if (texts.base.trim() !== '') return null;
+  return {
+    code: 1,
+    message: line(path, 'no common base (both branches created this file); ours stays'),
+  };
+}
+
 /** Merges what the three files hold; see the file's header. */
 async function merge(
   args: MergeDriverArgs,
@@ -384,6 +393,8 @@ async function merge(
   const { path } = args;
   const read = await readTexts(args);
   if ('reason' in read) return { code: 1, message: line(path, read.reason) };
+  const noBase = noCommonBase(read.texts, path);
+  if (noBase !== null) return noBase;
   const commitsOf = lazyCommits(args, read.texts, git);
   const sides = await readSides(args, git, read.texts, commitsOf);
   if ('reason' in sides) return { code: 1, message: line(path, sides.reason) };
@@ -397,10 +408,19 @@ async function merge(
       ),
     };
   }
-  const { result, files } = planned;
+  return writeOutcome(planned, now, args, path, resolve(git.cwd, dirname(path)));
+}
+
+/** Writes the proposal (when something conflicts) and then `%A`; the summary line and the exit code. */
+async function writeOutcome(
+  { result, files }: Planned,
+  now: Date,
+  args: MergeDriverArgs,
+  path: string,
+  projectDir: string,
+): Promise<DriverOutcome> {
   // The proposal first: with zero conflicts there is none (a merge proposal with no changes is
   // not written), and a failure here leaves `%A` untouched.
-  const projectDir = resolve(git.cwd, dirname(path));
   const id =
     result.conflicts.length > 0
       ? await writeMergeProposal(

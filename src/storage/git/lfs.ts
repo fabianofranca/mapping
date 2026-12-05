@@ -4,7 +4,8 @@
 // canvas shows its usual "Missing image" placeholder. Only reading: nothing is fetched.
 
 const VERSION_LINE = 'version https://git-lfs.github.com/spec/v1';
-const MAX_POINTER_BYTES = 1024;
+/** A pointer is about 130 bytes; a blob over this size is never one. */
+export const MAX_POINTER_BYTES = 1024;
 const OID_RE = /^oid sha256:([0-9a-f]{64})\r?$/m;
 const SIZE_RE = /^size (\d+)\r?$/m;
 const decoder = new TextDecoder();
@@ -44,7 +45,12 @@ export interface LfsTracker {
    * object is not in the clone. It remembers each pointer it saw, for `report`.
    */
   resolve(bytes: Uint8Array): Promise<Uint8Array | null>;
-  /** The pointers seen by `resolve` so far. */
+  /**
+   * Records whether the LFS object a pointer names is in the clone, without reading its bytes (the
+   * report only needs to know it exists). Bytes that are not a pointer are ignored.
+   */
+  check(bytes: Uint8Array): Promise<void>;
+  /** The pointers seen by `resolve` and `check` so far. */
   report(): LfsReport;
 }
 
@@ -60,6 +66,11 @@ export function createLfsTracker(
       const file = await readGitFile(lfsObjectPath(pointer.oid));
       present.set(pointer.oid, file !== null);
       return file === null ? null : new Uint8Array(await file.arrayBuffer());
+    },
+    async check(bytes) {
+      const pointer = parseLfsPointer(bytes);
+      if (!pointer) return;
+      present.set(pointer.oid, (await readGitFile(lfsObjectPath(pointer.oid))) !== null);
     },
     report() {
       let missing = 0;
