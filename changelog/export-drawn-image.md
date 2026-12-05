@@ -8,4 +8,5 @@ Stage #4056.
 
 ## Alterado
 
+- "Export image…" draws components (also over the container's file) and exports containers and canvas components, with no mapping overlays; a region over a file with no component keeps the same crop.
 - MCP patch 0.101.2: `src/model/imageExport.ts` (the export targets of the model) enters the bundle with no change in behavior.

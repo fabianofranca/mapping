@@ -81,7 +81,7 @@ describe('Tree row ⋯ menu', () => {
     expect(harness.ui.canvasMenu.value).toBeNull();
   });
 
-  it('has no "Export image…" on the container row', async () => {
+  it('has "Export image…" on the container row, enabled', async () => {
     setup();
     const user = userEvent.setup();
     await user.click(
@@ -90,9 +90,8 @@ describe('Tree row ⋯ menu', () => {
       }),
     );
     const menu = screen.getByRole('menu');
-    expect(
-      within(menu).queryByRole('menuitem', { name: t('export.image.action') }),
-    ).toBeNull();
+    const item = within(menu).getByRole('menuitem', { name: t('export.image.action') });
+    expect((item as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

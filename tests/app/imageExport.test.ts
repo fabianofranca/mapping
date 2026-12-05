@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { exportMarkingIds, exportMarkingsImage } from '../../src/app/imageExport';
+import {
+  exportContainerImage,
+  exportMarkingIds,
+  exportMarkingsImage,
+} from '../../src/app/imageExport';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { selectItems } from '../../src/store/ui';
 import { clearReportedErrors, reportedErrors, reportError } from '../../src/utils/report';
+import { addBackgroundContainer } from '../../src/model';
 import { createHarness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
+import { r, raw, structureProject } from '../support/structureFixtures';
 
 const share = vi.hoisted(() => ({
   canSaveWithPicker: vi.fn(() => true),
@@ -15,6 +21,11 @@ const share = vi.hoisted(() => ({
 vi.mock('../../src/storage/share', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/storage/share')>()),
   ...share,
+}));
+const drawn = vi.hoisted(() => ({ renderDrawnExport: vi.fn() }));
+vi.mock('../../src/canvas/components/drawnExport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/canvas/components/drawnExport')>()),
+  ...drawn,
 }));
 const crop = vi.hoisted(() => ({ cropToPng: vi.fn() }));
 vi.mock('../../src/storage/imageCrop', async (importOriginal) => ({
@@ -45,6 +56,7 @@ beforeEach(() => {
     },
   );
   crop.cropToPng.mockResolvedValue(png);
+  drawn.renderDrawnExport.mockResolvedValue({ blob: png, leftOut: false });
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -188,5 +200,112 @@ describe('exportMarkingsImage', () => {
     harness.actions.setMarkingLocked('M2', true);
     await exportMarkingsImage(harness.context, ['M2']);
     expect(crop.cropToPng).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Stage #4056, DI3: the drawn path (decisions 5 to 12).
+describe('the drawn export', () => {
+  /** A container without a file ("Fundo", 400×300, white) with a component `C1` inside, and one on the canvas. */
+  function withComponents() {
+    const p = structureProject(
+      [
+        raw('C1', r(10, 20, 100, 50), { container: 'B1' }),
+        raw('CV', r(3000, 3000, 80, 40), { container: null }),
+        raw('P1', r(200, 100, 50, 50), { container: 'B1' }),
+      ],
+      ['C1', 'CV'],
+    );
+    return addBackgroundContainer(p, {
+      id: 'B1',
+      name: 'Fundo',
+      width: 400,
+      height: 300,
+      background: '#FFFFFF',
+      center: { x: 8000, y: 8000 },
+    });
+  }
+
+  it('a container without a file draws: color and drawings, named after the container', async () => {
+    const harness = createHarness(withComponents());
+    await exportContainerImage(harness.context, 'B1');
+    expect(share.saveBlobWithPicker.mock.calls[0]?.[0]).toBe('Fundo.png');
+    expect(crop.cropToPng).not.toHaveBeenCalled();
+    const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
+    expect(request.region).toEqual({ x: 0, y: 0, width: 400, height: 300 });
+    expect(request.background).toEqual({ kind: 'color', color: expect.any(String) });
+    expect(request.spaceId).toBe('B1');
+    expect(harness.ui.toast.value).toBe(t('export.image.done'));
+  });
+
+  it('a container with a file and a component inside the region draws over the file', async () => {
+    const { harness, readImage } = setup();
+    // The sample project has no component catalog: hand the export the drawing of a component over the file.
+    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+      new Map([['M2', { markingId: 'M2', containerId: 'I1' }]]) as never,
+    );
+    await exportContainerImage(harness.context, 'I1');
+    expect(readImage).toHaveBeenCalledWith('images/lateral.jpg');
+    expect(crop.cropToPng).not.toHaveBeenCalled();
+    const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
+    expect(request.background).toEqual({ kind: 'file', data: source });
+  });
+
+  it('a region over a file with no drawing keeps the byte-for-byte crop', async () => {
+    const { harness } = setup();
+    await exportMarkingsImage(harness.context, ['M2']);
+    expect(drawn.renderDrawnExport).not.toHaveBeenCalled();
+    expect(crop.cropToPng).toHaveBeenCalledWith(
+      source,
+      { x: 1200, y: 1200, width: 400, height: 200 },
+      null,
+    );
+  });
+
+  it('a canvas component draws with no background, named after the page', async () => {
+    const harness = createHarness(withComponents());
+    await exportMarkingsImage(harness.context, ['CV']);
+    const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
+    expect(request.background).toBeNull();
+    expect(request.spaceId).toBeNull();
+    expect(request.region).toEqual({ x: 3000, y: 3000, width: 80, height: 40 });
+    expect(share.saveBlobWithPicker.mock.calls[0]?.[0]).toBe('Page-1-cv.png');
+  });
+
+  it('adds the remote-images sentence to the outcome toast', async () => {
+    const harness = createHarness(withComponents());
+    drawn.renderDrawnExport.mockResolvedValue({ blob: png, leftOut: true });
+    await exportContainerImage(harness.context, 'B1');
+    expect(harness.ui.toast.value).toBe(
+      `${t('export.image.done')} ${t('export.image.remoteLeftOut')}`,
+    );
+  });
+
+  it('a failed drawing gives one Diagnostics entry on each path', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Download path: the export reports.
+    share.canSaveWithPicker.mockReturnValue(false);
+    drawn.renderDrawnExport.mockRejectedValue(new Error('draw'));
+    const harness = createHarness(withComponents());
+    clearReportedErrors();
+    await exportContainerImage(harness.context, 'B1');
+    expect(reportedErrors.value.map((e) => e.context)).toEqual(['export.image']);
+    expect(harness.ui.toast.value).toBe(t('export.image.failed'));
+    // Picker path: the picker reports (as `export.saveWrite`) and the export adds nothing.
+    share.canSaveWithPicker.mockReturnValue(true);
+    share.saveBlobWithPicker.mockImplementation(
+      async (_n: string, _m: string, data: Promise<Blob>) => {
+        try {
+          await data;
+          return 'saved';
+        } catch (e) {
+          reportError('export.saveWrite', e);
+          return 'failed';
+        }
+      },
+    );
+    clearReportedErrors();
+    await exportContainerImage(harness.context, 'B1');
+    expect(reportedErrors.value.map((e) => e.context)).toEqual(['export.saveWrite']);
+    errorLog.mockRestore();
   });
 });
