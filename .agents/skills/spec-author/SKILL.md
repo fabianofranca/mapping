@@ -651,6 +651,8 @@ The current format version is 30. **Only raise to 9 if some type uses `variants`
 
 - `version` is an integer ≥ 1. New specialization: `1`. Update of an already applied one: one more than the applied one (`update_specialization` requires a greater version). Never change the `id` in an update: it is the identity.
 
+The `params`, `off` and `check: false` of a rule change in the library's `design` section (`design.rules[]` with `overrides`, `formatVersion` 29) now steer the design audit of `audit_container`: `params` replaces the numbers a check reads, `off` turns the rule off and `check: false` asks the audit not to check it, and the audit answers with the change in a finding's `changed` or in `skipped`, each with the `reason` you wrote, so write a reason that a reviewer reading the audit can accept.
+
 ## Validate before delivering
 
 The validation is the same as the app's import, with the exact path of the error (`layers[0].annotationTypes[2].fields[1].default: …`). **Library (v4):** validate the **whole folder** (see "Validate the library" below), not only the file. Run it, fix the pointed-out part, run again, until **zero errors**. For each **warning** (a declared and unused platform, a platform with `path` and without `repo`, a type without `code` in a specialization with platforms, an old `format`), either fix it or explain in the delivery why it stays; the `ignored-field` warning (`codeRef` field) is always fixed, by removing the field.

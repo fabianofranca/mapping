@@ -1,0 +1,328 @@
+import {
+  DESIGN_CHECKS,
+  auditContainer,
+  declaredDrawingAxes,
+  designRule,
+  draftDesign,
+  effectiveContainerClasses,
+  effectiveDensity,
+  libraryOf,
+  projectIndex,
+  ruleState,
+  setContainerDrawingMode,
+  unitsOf,
+  type DesignAudit,
+  type DesignValueKey,
+  type DrawingModeMap,
+  type ModeDrawings,
+  type Project,
+} from '../src/model';
+import { MUST_SHOULD_SENTENCE } from '../src/model/design/guideText';
+import { checkpoint } from './cancel';
+import {
+  drawingModeToPin,
+  effectiveModeMap,
+  type DrawingModeInput,
+} from './drawingModeInput';
+import { projectDrawings } from './drawings';
+import { ToolError } from './errors';
+import type { Refs } from './items';
+import { countsView, findingView, skipView, type MarkingNames } from './designAuditViews';
+import { drawingKeyOfLoaded, type LoadedProject } from './projects';
+import {
+  hasPreview,
+  openContainerSide,
+  previewFields,
+  type Previewed,
+  type PreviewArgs,
+} from './renderPreview';
+import type { Roots } from './paths';
+
+// `audit_container` (stage #3587, DA5, decisions 18, 19 and 24): the design audit of one container, as it is on
+// disk or as it would be after a batch, an open proposal or a batch over a proposal. Read-only. The checks live in
+// `src/model/design/audit/`; this file builds what they read (the drawings of the effective mode and of the others
+// the contrast check judges), runs them and shapes the answer in `designAuditViews.ts`.
+
+type Json = Record<string, unknown>;
+
+export const DEFAULT_LIMIT = 50;
+export const MAX_LIMIT = 200;
+
+export interface AuditContainerArgs extends PreviewArgs {
+  readonly drawingMode?: DrawingModeInput | undefined;
+  readonly checks?: readonly string[] | undefined;
+  readonly limit?: number | undefined;
+}
+
+/** What `audit_container` reads on disk: the container the reference names, with the refs of its project. */
+export interface OnDiskContainer {
+  readonly refs: Refs;
+  readonly id: string;
+}
+
+const invalid = (message: string, details: Record<string, unknown> = {}) =>
+  new ToolError('invalid-arguments', message, details);
+
+const CHECK_CODES: readonly string[] = DESIGN_CHECKS.map((c) => c.code);
+
+/** The arguments that need no project: a list of known check codes and a `limit` from 1 to 200. */
+function checkedArguments(args: AuditContainerArgs): { limit: number } {
+  const unknown = (args.checks ?? []).filter((code) => !CHECK_CODES.includes(code));
+  if (unknown.length > 0) {
+    throw invalid(`unknown check: ${unknown.join(', ')}`, {
+      unknown,
+      checks: [...CHECK_CODES],
+    });
+  }
+  const limit = args.limit ?? DEFAULT_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    throw invalid(`\`limit\` is a whole number from 1 to ${MAX_LIMIT}`);
+  }
+  return { limit };
+}
+
+/** The other modes of decision 19: each other entry of each declared axis, the rest left as in `effective`. */
+function otherModes(
+  project: Project,
+  effective: Readonly<Record<string, string>>,
+): DrawingModeMap[] {
+  const out: DrawingModeMap[] = [];
+  for (const [axis, entries] of declaredDrawingAxes(project)) {
+    for (const entry of entries) {
+      if (entry !== effective[axis]) out.push({ ...effective, [axis]: entry });
+    }
+  }
+  return out;
+}
+
+/** The loaded project read in `mode` for this container (its pin overrides the project's), or as it is without one. */
+function loadedIn(
+  loaded: LoadedProject,
+  containerId: string,
+  mode: DrawingModeMap,
+): LoadedProject {
+  if (Object.keys(mode).length === 0) return loaded;
+  return {
+    ...loaded,
+    project: setContainerDrawingMode(loaded.project, containerId, mode),
+  };
+}
+
+/** The result of an audit, memoized by project state (decision 24): the plan and a later read do not repeat it. */
+const MEMO_ENTRIES = 16;
+interface MemoEntry {
+  readonly audit: DesignAudit;
+  readonly modes: readonly DrawingModeMap[];
+}
+const memo = new Map<string, MemoEntry>();
+
+interface Run {
+  readonly audit: DesignAudit;
+  /** The modes the audit read, each a map over every declared axis. */
+  readonly modes: readonly Readonly<Record<string, string>>[];
+  /** The mode that applies to the container (the one the finding `{}` stands for). */
+  readonly effective: Readonly<Record<string, string>>;
+}
+
+/** The mode the audit reads: the effective one of the container, with the argument's pinned axes on top. */
+function modeOf(
+  project: Project,
+  containerId: string,
+  args: AuditContainerArgs,
+): { effective: Readonly<Record<string, string>>; pinned: boolean } {
+  const base = effectiveModeMap(project, containerId);
+  if (args.drawingMode === undefined) return { effective: base, pinned: false };
+  return {
+    effective: { ...base, ...drawingModeToPin(project, args.drawingMode) },
+    pinned: true,
+  };
+}
+
+/** The key of one audit in the memo; `undefined` when the project state has none (a preview). */
+function memoKeyOf(
+  stateKey: string | undefined,
+  containerId: string,
+  mode: { effective: Readonly<Record<string, string>>; pinned: boolean },
+  args: AuditContainerArgs,
+): string | undefined {
+  if (stateKey === undefined) return undefined;
+  return [
+    stateKey,
+    containerId,
+    JSON.stringify(mode.effective),
+    mode.pinned ? 'pinned' : '',
+    args.checks === undefined ? '*' : [...args.checks].sort().join(','),
+  ].join('|');
+}
+
+/** Does the container's library keep the contrast rule on? A rule turned off or not audited never reads another mode. */
+function contrastRuleActive(project: Project, containerId: string): boolean {
+  const rule = designRule('color.text-contrast');
+  return (
+    rule === undefined ||
+    ruleState(libraryOf(project, containerId), rule).state === 'active'
+  );
+}
+
+/** The drawings of the other modes the contrast check reads (none with a pinned mode or without that check). */
+async function otherDrawings(
+  loaded: LoadedProject,
+  containerId: string,
+  mode: { effective: Readonly<Record<string, string>>; pinned: boolean },
+  args: AuditContainerArgs,
+  signal: AbortSignal | undefined,
+): Promise<ModeDrawings[]> {
+  const wantsContrast = args.checks === undefined || args.checks.includes('contrast-low');
+  if (mode.pinned || !wantsContrast || !contrastRuleActive(loaded.project, containerId)) {
+    return [];
+  }
+  const out: ModeDrawings[] = [];
+  for (const other of otherModes(loaded.project, mode.effective)) {
+    await checkpoint(signal);
+    out.push({
+      mode: other,
+      drawings: projectDrawings(loadedIn(loaded, containerId, other)),
+    });
+  }
+  return out;
+}
+
+function remember(key: string | undefined, entry: MemoEntry): void {
+  if (key === undefined) return;
+  memo.delete(key);
+  memo.set(key, entry);
+  if (memo.size > MEMO_ENTRIES) memo.delete(memo.keys().next().value!);
+}
+
+async function runAudit(
+  loaded: LoadedProject,
+  containerId: string,
+  args: AuditContainerArgs,
+  stateKey: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<Run> {
+  const mode = modeOf(loaded.project, containerId, args);
+  const key = memoKeyOf(stateKey, containerId, mode, args);
+  const hit = key === undefined ? undefined : memo.get(key);
+  if (hit !== undefined) {
+    return {
+      audit: hit.audit,
+      modes: [mode.effective, ...hit.modes],
+      effective: mode.effective,
+    };
+  }
+  // Without a pinned mode the project already draws in the container's effective mode: reuse its memoized drawings.
+  const main = mode.pinned ? loadedIn(loaded, containerId, mode.effective) : loaded;
+  const modes = await otherDrawings(loaded, containerId, mode, args, signal);
+  await checkpoint(signal);
+  const audit = auditContainer(main.project, containerId, {
+    drawings: projectDrawings(main),
+    catalog: loaded.catalog,
+    ...(modes.length === 0 ? {} : { modes }),
+    ...(args.checks === undefined ? {} : { checks: args.checks }),
+  });
+  const others = modes.map((m) => m.mode);
+  remember(key, { audit, modes: others });
+  return { audit, modes: [mode.effective, ...others], effective: mode.effective };
+}
+
+/** The four values of the library and where each came from (`source`); every one `default` without a library. */
+function libraryView(refs: Refs, spec: string | null): Json {
+  const keys: readonly DesignValueKey[] = [
+    'spacing.scale',
+    'spacing.screenMargin',
+    'typography.roles',
+    'actions.primary',
+  ];
+  const applied = refs.project.specializations.find((s) => s.id === spec);
+  if (spec === null || applied?.spec == null) {
+    return { spec, basis: Object.fromEntries(keys.map((k) => [k, 'default'])) };
+  }
+  const { sources } = draftDesign(applied.spec, refs.loaded.catalog.get(spec)?.byType);
+  return { spec, basis: Object.fromEntries(keys.map((k) => [k, sources[k]])) };
+}
+
+/** The markings a preview creates and the alias the batch gave them. */
+function namesOf(preview: Previewed): MarkingNames {
+  const known = projectIndex(preview.before).markings;
+  const created = new Set<string>();
+  for (const id of projectIndex(preview.refs.project).markings.keys()) {
+    if (!known.has(id)) created.add(id);
+  }
+  const alias = new Map<string, string>();
+  for (const [name, target] of preview.aliases) {
+    if (target.kind === 'm' && 'id' in target) alias.set(target.id, name);
+  }
+  return { created, alias };
+}
+
+/** The key of a project state on disk (`undefined` for a state that is not keyed, such as a preview). */
+function stateKeyOf(loaded: LoadedProject): string | undefined {
+  const key = drawingKeyOfLoaded(loaded);
+  return key === undefined ? undefined : `${loaded.location.dir}|${key}`;
+}
+
+const oneDecimal = (n: number): number => Number(n.toFixed(1));
+
+/** The answer of `audit_container` for a container of `refs`, from the audit `run`. */
+function answer(
+  refs: Refs,
+  containerId: string,
+  run: Run,
+  limit: number,
+  names: MarkingNames | undefined,
+): Json {
+  const container = projectIndex(refs.project).containers.get(containerId)!;
+  const density = effectiveDensity(refs.project, containerId);
+  const { findings, skipped, library } = run.audit;
+  const shown = findings.slice(0, limit);
+  return {
+    ref: refs.ref('i', containerId),
+    name: refs.imageLabel(containerId),
+    size: {
+      width: oneDecimal(unitsOf(container.width, density)),
+      height: oneDecimal(unitsOf(container.height, density)),
+    },
+    density,
+    classes: effectiveContainerClasses(refs.project, containerId),
+    library: libraryView(refs, library.spec),
+    drawingModes: run.modes,
+    counts: countsView(findings),
+    findings: shown.map((f) => findingView(refs, names, run.effective, f)),
+    more: findings.length - shown.length,
+    skipped: skipped.map(skipView),
+    hint: MUST_SHOULD_SENTENCE,
+  };
+}
+
+/**
+ * `audit_container`. `onDisk` finds the container of a reference in the project on disk (the same refusals as
+ * `render_container`); with a `proposal`, `operations` or `operationsFile` the container is the one of the previewed
+ * project, cited by reference or `$alias`, and the answer carries `alias`, `provisional` and `preview` as the render does.
+ */
+export async function auditContainerTool(
+  roots: Roots,
+  now: () => number,
+  args: AuditContainerArgs,
+  onDisk: (ref: string, project: string | undefined) => Promise<OnDiskContainer>,
+  signal?: AbortSignal,
+): Promise<Json> {
+  const { limit } = checkedArguments(args);
+  if (!hasPreview(args)) {
+    const { refs, id } = await onDisk(args.ref, args.project);
+    const run = await runAudit(refs.loaded, id, args, stateKeyOf(refs.loaded), signal);
+    return answer(refs, id, run, limit, undefined);
+  }
+  const { preview, target, container } = await openContainerSide(
+    roots,
+    now,
+    args,
+    signal,
+  );
+  const run = await runAudit(preview.refs.loaded, container.id, args, undefined, signal);
+  return {
+    ...answer(preview.refs, container.id, run, limit, namesOf(preview)),
+    ...previewFields(preview, target, 'i'),
+    ...(preview.warning === undefined ? {} : { warning: preview.warning }),
+  };
+}

@@ -42,6 +42,7 @@ import { Proposals } from './proposals';
 import { Threads, resolveExtended } from './threads';
 import { registerCatalogSheetTool } from './catalogSheet';
 import { registerComponentSearchTools } from './componentSearch';
+import { registerDesignAuditTools } from './designAuditTools';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
 import { findBySourceResult, findTypesBySourceResult } from './sourceTools';
@@ -963,6 +964,20 @@ export function registerTools(
         return renderContainer(roots, item.refs, container, options, images);
       }),
   );
+
+  registerDesignAuditTools(server, {
+    roots,
+    respond,
+    refArg,
+    optionalProjectArg,
+    previewArgs,
+    drawingModeArg,
+    previewNote: PREVIEW_NOTE,
+    onDisk: async (ref, project) => {
+      const { item } = await containerOf(ref, project);
+      return { refs: item.refs, id: item.id };
+    },
+  });
 
   server.registerTool(
     'get_image_file',
