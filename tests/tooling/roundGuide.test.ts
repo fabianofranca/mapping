@@ -90,7 +90,7 @@ describe('round-guide.mjs (TS1, decision 7)', () => {
   });
 
   it('a nonexistent test script fails with the list of the existing ones', async () => {
-    await expect(build(['R99'])).rejects.toThrow(/R99[\s\S]*R0[\s\S]*R17/);
+    await expect(build(['R999'])).rejects.toThrow(/R999[\s\S]*R0[\s\S]*R17/);
   });
 
   it('the CLI writes to --out and a nonexistent test script exits with code 2', () => {
@@ -101,7 +101,7 @@ describe('round-guide.mjs (TS1, decision 7)', () => {
       expect(readFileSync(out, 'utf8')).toMatch(/^### R2 /m);
       let status = 0;
       try {
-        execFileSync('node', [SCRIPT, 'R99'], { stdio: 'pipe' });
+        execFileSync('node', [SCRIPT, 'R999'], { stdio: 'pipe' });
       } catch (error) {
         status = (error as { status: number }).status;
       }
@@ -186,8 +186,8 @@ describe('round-guide.mjs: passages marked by test script (RB1, decisions 1 and 
   });
 
   it('a marker with a nonexistent test script fails', async () => {
-    const bad = FIXTURE.replace('R2 R3 -->', 'R2 R99 -->');
-    await expect(buildFrom(bad, ['R1'])).rejects.toThrow(/R99/);
+    const bad = FIXTURE.replace('R2 R3 -->', 'R2 R999 -->');
+    await expect(buildFrom(bad, ['R1'])).rejects.toThrow(/R999/);
   });
 
   it('a marker without a closing fails', async () => {
@@ -764,10 +764,10 @@ describe('round-guide.mjs: base, index and excerpts (#1232, GL1)', () => {
         'R22.99 is not in the round guide; R22 has R22.1 to R22.24 (25 steps)',
       );
       expect(() => guideExcerpt(guide, ['R22.1-R22.99'])).toThrow(/R22\.99 is not in/);
-      expect(() => guideExcerpt(guide, ['R99'])).toThrow(
-        /R99 is not in the round guide.*R0, R12, R22.*round-guide\.mjs.*Grep.*docs\/TESTING\.md/s,
+      expect(() => guideExcerpt(guide, ['R999'])).toThrow(
+        /R999 is not in the round guide.*R0, R12, R22.*round-guide\.mjs.*Grep.*docs\/TESTING\.md/s,
       );
-      expect(() => guideExcerpt(guide, ['R99.1'])).toThrow(/R99\.1 is not in/);
+      expect(() => guideExcerpt(guide, ['R999.1'])).toThrow(/R999\.1 is not in/);
       expect(() => guideExcerpt(guide, ['R22.5-R22.3'])).toThrow(/Invalid range/);
       expect(() => guideExcerpt(guide, ['R22.1-R12.2'])).toThrow(
         /Step range across different scripts/,
@@ -1101,7 +1101,7 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
 
   it('a nonexistent test script throws', async () => {
     const { planFaixas } = await loadFaixas();
-    expect(() => planFaixas(GUIDE, ['R99'])).toThrow(/R99/);
+    expect(() => planFaixas(GUIDE, ['R999'])).toThrow(/R999/);
   });
 
   it('the CLI prints one line per batch, in the order of the guide; without an item it exits with 2', () => {
