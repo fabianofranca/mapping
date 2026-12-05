@@ -217,6 +217,34 @@ describe('buildRestoreProposal: images', () => {
     expect(build.proposal.description).toContain('Unreadable: images/frente.jpg');
   });
 
+  it("an unreadable image of a container the project still has keeps the current file and its size, not the commit's", () => {
+    const snapshot: Project = {
+      ...sampleProject(),
+      containers: sampleProject().containers.map((c) =>
+        c.id === 'I2' ? { ...c, width: 1024, height: 768 } : c,
+      ),
+    };
+    const current = renameMarking(
+      {
+        ...sampleProject(),
+        containers: sampleProject().containers.map((c) =>
+          c.id === 'I2' ? { ...c, file: 'images/other.jpg', width: 800, height: 600 } : c,
+        ),
+      },
+      'M1',
+      'Renamed',
+    );
+    const build = restored(
+      buildRestoreProposal(
+        input(current, snapshot, { unreadable: new Set(['images/frente.jpg']) }),
+      ),
+    );
+    expect(build.proposal.changes.some((c) => c.entity === 'image')).toBe(false);
+    const after = applyAll(current, build.proposal).containers.find((c) => c.id === 'I2');
+    expect(after?.file).toBe('images/other.jpg');
+    expect([after?.width, after?.height]).toEqual([800, 600]);
+  });
+
   it('with the unreadable image as the only difference there is nothing to restore', () => {
     const current: Project = {
       ...sampleProject(),

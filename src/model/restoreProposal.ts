@@ -178,7 +178,11 @@ function alignImages(
     if (cited.has(key)) return c;
     if (input.unreadable.has(file)) {
       listed.push(file);
-      return { ...c, file: currentById.get(c.id)?.file ?? null };
+      // The container keeps the current image whole: its file and the size that file has.
+      const now = currentById.get(c.id);
+      return now === undefined
+        ? { ...c, file: null }
+        : { ...c, file: now.file, width: now.width, height: now.height };
     }
     if (!takenKeys.has(key)) return c;
     const free = uniqueImageFile(
