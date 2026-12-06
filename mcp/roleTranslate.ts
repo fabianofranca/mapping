@@ -112,12 +112,11 @@ export async function translateRolesTool(
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export const TRANSLATE_ROLES_DESCRIPTION =
-  'Translates a role tree into the types of the libraries in scope and returns the tree ready for `create_tree`. A role tree is a tree of nodes that say what each part is, not which type draws it: a node has a `role` (an accessibility role), a `kind` (a component kind such as `screen`, `list`, `list-item`, `row`), an `emphasis` (`high`, `medium`, `low`), a `query` (words), `otherwise` (up to three alternatives for when no type fits) or, when the caller already chose the type, a `type` (`<specId>/<typeId>`), plus `name` and `children`; any other key is a problem of its node. The format is in mapping-docs://TREE-FORMAT.md, "Role trees". ' +
-  "Node by node, from the root down, the first type of the libraries in scope that has the node's role and kind, fits the parent's slots and has a slot when the node has children becomes its type; `emphasis` and `query` order the candidates and never exclude one. " +
-  'The answer: `trees` (`[{ tree, nodes, from }]`: each `tree` is input of `create_tree`, `from` the path of its root in your tree), `mapped` (one entry per node kept: `node`, `to`, `type`, `source`, which says whether the type was `declared` by the library, `inferred` from its words, found by `structure` or `given` by you; `emphasis` with `asked` and `applied`; `alternatives`; `substituteFor` when an `otherwise` alternative was used), `unmapped` (a node no type fits: its `reason`, up to three `candidates`, and `childrenTo`, the node in the answer that received its children), `types` (each type used with its fields and slots, to fill the content without reading each type), `counts`, `libraries`, and a `hint` when `unmapped` is not empty. ' +
-  'A substitute is used only when the caller declares one with `otherwise`, and the answer marks it. The tool chooses no layout, invents no content (the content is filled in the returned tree, by the caller) and fills no role the library lacks: a role with no type, a library with nothing declared and a `type` nobody has are entries of `unmapped`, never an error. ' +
-  'Pass exactly one of `tree` (inline) and `file` (a `.json` inside the roots or the scratch folder whose content is the root node). Libraries in scope: `project` (every applied specialization, in the applied order), `project` + `specId` (one), or `path` (a package folder or a specialization file inside the roots). `containerClasses` (`{ "<set>": "<class>" }`) leaves out the types whose `appliesIn` names the set without the class. ' +
-  'Read-only: nothing is written. Errors: `invalid-arguments` (the scope; neither or both of `tree` and `file`; a role tree with mistakes: `details.problems` lists every one with its `node`, and `details.available` lists the roles and kinds when one was unknown), `not-found` for a `specId` that is not applied, and the file errors of `create_tree` for a `file`.';
+  'Translates a role tree into the types of the libraries in scope and returns the trees `create_tree` takes. A role tree says what each part is, not which type draws it: a node has `role`, `kind`, `emphasis`, `query`, `otherwise` (up to three alternatives) or a `type` already chosen, plus `name` and `children` (mapping-docs://TREE-FORMAT.md, "Role trees"). ' +
+  'Returns `trees` (`tree`, `nodes`, `from`), `mapped` (each node kept: its `type` and `source`: `declared`, `inferred`, `structure` or `given`), `unmapped` (a node no type fits: `reason`, `candidates`, `childrenTo`), `types` (fields and slots of the types used), `counts`, `libraries` and a `hint` when `unmapped` is not empty. ' +
+  'A substitute is used only when the caller wrote it in `otherwise`, and the answer marks it (`substituteFor`). The content is filled in the returned tree; the tool chooses no layout and invents no content. A role the library lacks is in `unmapped`, never an error. ' +
+  'Exactly one of `tree` and `file`. Libraries in scope: `project` (every applied specialization), `project` + `specId` (one) or `path` (a package folder or specialization file inside the roots). Read-only: nothing is written. ' +
+  'Errors: `invalid-arguments` (the scope; `tree` and `file`; a role tree with mistakes: every one in `details.problems` with its `node`, `details.available` lists the roles and kinds), `not-found` (a `specId` not applied), and the `file` errors of `create_tree`.';
 
 export function registerRoleTranslateTools(
   server: McpServer,
@@ -132,20 +131,18 @@ export function registerRoleTranslateTools(
         tree: z
           .record(z.string(), z.unknown())
           .optional()
-          .describe(
-            'The role tree, inline: its root node `{ role?, kind?, emphasis?, query?, otherwise?, type?, name?, children? }`. Use `tree` OR `file`, never both.',
-          ),
+          .describe('The role tree, inline: its root node. Use `tree` OR `file`.'),
         file: z
           .string()
           .optional()
           .describe(
-            'A `.json` whose content is the root node of the role tree, inside the roots or the scratch folder (relative to the project folder or to a root, or absolute). Use `file` OR `tree`.',
+            'A `.json` with the root node, inside the roots or the scratch folder. Use `file` OR `tree`.',
           ),
         project: z
           .string()
           .optional()
           .describe(
-            'Project (name or folder): every applied specialization is in scope, or one with `specId`.',
+            'Project: every applied specialization is in scope, or one with `specId`.',
           ),
         specId: z
           .string()
@@ -157,14 +154,12 @@ export function registerRoleTranslateTools(
           .string()
           .optional()
           .describe(
-            'A package folder or a specialization file inside the roots, for a library not applied yet. Not with `project` or `specId`.',
+            'A package folder or specialization file inside the roots. Not with `project`.',
           ),
         containerClasses: z
           .record(z.string(), z.string())
           .optional()
-          .describe(
-            'The classes of the container the screen goes in, set id → class id (as `effectiveClasses` of get_container).',
-          ),
+          .describe('`{ "<set>": "<class>" }` of the container, as `effectiveClasses`.'),
       },
       annotations: READ_ONLY,
     },
