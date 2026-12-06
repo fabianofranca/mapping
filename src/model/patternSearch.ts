@@ -119,7 +119,11 @@ function whyOfPattern(texts: Texts, units: readonly QueryUnit[]): MatchWhy[] {
 function whyOfScreen(name: readonly string[], units: readonly QueryUnit[]): MatchWhy[] {
   return units
     .filter((unit) => textMatches(unit.words, name))
-    .map((unit): MatchWhy => ({ words: unit.text, in: 'name', weight: SCREEN_NAME_WEIGHT }));
+    .map((unit): MatchWhy => ({
+      words: unit.text,
+      in: 'name',
+      weight: SCREEN_NAME_WEIGHT,
+    }));
 }
 
 // ---------------------------------------------------------------------------------------
@@ -271,7 +275,9 @@ export function summarizePattern(
 ): PatternFacts | PatternFailure {
   const read = readPatternFile(text);
   if (read.file === null) {
-    return { error: describeProblem(read.problems[0] ?? { path: '', message: 'invalid' }) };
+    return {
+      error: describeProblem(read.problems[0] ?? { path: '', message: 'invalid' }),
+    };
   }
   return {
     root: qualifiedType(specId, read.file.tree.type),

@@ -129,7 +129,9 @@ function checkArguments(args: ComponentSearchArgs): void {
 }
 
 /** The component file of each type that loads; a file that is missing or does not load is skipped. */
-export async function componentsOf(source: PackageSource): Promise<Map<string, ComponentFile>> {
+export async function componentsOf(
+  source: PackageSource,
+): Promise<Map<string, ComponentFile>> {
   const found = new Map<string, ComponentFile>();
   for (const layer of source.spec.layers) {
     for (const type of layer.annotationTypes) {
@@ -184,7 +186,10 @@ export async function libraryOf(opened: PackageSource): Promise<SearchLibrary> {
 export interface PackageScope {
   readonly sources: PackageSource[];
   /** By `project`: the loaded project and the file of the applied copy behind each source. */
-  readonly project?: { readonly loaded: LoadedProject; readonly files: readonly string[] };
+  readonly project?: {
+    readonly loaded: LoadedProject;
+    readonly files: readonly string[];
+  };
 }
 
 /**
@@ -192,7 +197,10 @@ export interface PackageScope {
  * (decision 9 of #3588, decision 16 of #3591). The scope, the `not-found` of a `specId` and the copy that is
  * missing or invalid are the same for every tool that takes these arguments.
  */
-export async function packagesInScope(roots: Roots, args: ScopeArgs): Promise<PackageScope> {
+export async function packagesInScope(
+  roots: Roots,
+  args: ScopeArgs,
+): Promise<PackageScope> {
   if (args.path !== undefined)
     return { sources: [await packageByPath(roots, args.path)] };
   const location = await findProject(roots, args.project!);
@@ -237,7 +245,10 @@ async function librariesInScope(roots: Roots, args: ComponentSearchArgs): Promis
   const sheets = new Set<string>();
   for (const [i, source] of sources.entries()) {
     // `render_catalog` draws only a copy that is a package folder: a single file gets no `sheet`.
-    if ((await listPackageFiles(roots, project.loaded.location.dir, project.files[i]!)) !== null)
+    if (
+      (await listPackageFiles(roots, project.loaded.location.dir, project.files[i]!)) !==
+      null
+    )
       sheets.add(source.spec.id);
   }
   return { libraries, sheets };

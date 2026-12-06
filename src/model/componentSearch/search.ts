@@ -131,7 +131,10 @@ function passesFilters(entry: SearchEntry, request: SearchRequest): boolean {
     request.emphasis === undefined || hasEmphasis(profile, request.emphasis),
     request.layer === undefined || entry.layerId === request.layer,
   ];
-  return checks.every(Boolean) && appliesInAllows(entry.type.appliesIn, request.containerClasses);
+  return (
+    checks.every(Boolean) &&
+    appliesInAllows(entry.type.appliesIn, request.containerClasses)
+  );
 }
 
 /** An empty `containerClasses` filters nothing, so it is not a filter. */
