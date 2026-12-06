@@ -36,6 +36,7 @@
       "Bash(gh api -X POST repos/fabianofranca/mapping/pulls -f:*)",
       "Bash(gh api -X PATCH repos/fabianofranca/mapping/pulls/:*)",
       "Bash(gh api -X POST repos/fabianofranca/mapping/actions/runs/*/rerun-failed-jobs)",
+      "Bash(gh api -X POST repos/fabianofranca/mapping/actions/workflows/tester-api.yml/dispatches:*)",
       "Artifact",
       "mcp__claude-code-remote__archive_session"
     ],
