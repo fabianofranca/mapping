@@ -8,4 +8,5 @@
 
 ## Adicionado
 
-- Stage #4339 in progress: details are filled in as the phases land.
+- `npm run perf:catalog`: measures the Catalog on an 80-component library (open the library from the home screen, open the Catalog window, tap a component, switch library, an external change) in a real Chromium, with `--runs`, `--write`, `--cpu` and `--profile`; outside CI.
+- Test script R101, "Large library in the Catalog": the tester opens the library and the project written by `npm run perf:catalog -- --write` and checks the validation line, the list, the page and the Gallery on it, with times read in the page.
