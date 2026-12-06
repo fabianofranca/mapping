@@ -23,3 +23,4 @@
 ## Corrigido
 
 - A change to a style in a batch or a proposal now re-lays out the markings whose annotation follows it (the layout delta of the previews and of the batch had not looked at the styles, so a style that changed a size-giving field left its users at the old size).
+- Script wording of R96.14 and R96.16 of `docs/TESTING.md`: a tag added from the Palette starts with the component's `preview.label` (`New`), not the field's `default` (`Tag`); the expected names now say so, and a test pins both starts (CL2).
