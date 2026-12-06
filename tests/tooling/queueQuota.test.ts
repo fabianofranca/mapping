@@ -58,7 +58,9 @@ function quotaLogs(): string[] {
 function showLines(now = NOW): string[] {
   const r = runAt(now, 'show', dir);
   expect(r.status).toBe(0);
-  return r.stdout.split('\n').filter((l) => l.startsWith('quota'));
+  return r.stdout
+    .split('\n')
+    .filter((l) => l.startsWith('quota') && !l.startsWith('quota pauses:'));
 }
 
 function compact(raw: string): string {
