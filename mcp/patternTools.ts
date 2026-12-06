@@ -113,17 +113,28 @@ function factsOf(loaded: Loaded): PatternFacts | PatternFailure {
   return summarizePattern(loaded.text, loaded.candidate.specId);
 }
 
+/** What the library wrote about a pattern, key by key as written (an absent key stays absent). */
+function declared(pattern: SpecPattern): Json {
+  const out: Json = {};
+  if (pattern.description !== undefined) out.description = pattern.description;
+  if (pattern.when !== undefined) out.when = pattern.when;
+  if (pattern.whenNot !== undefined) out.whenNot = pattern.whenNot;
+  if (pattern.aliases !== undefined) out.aliases = pattern.aliases;
+  if (pattern.appliesIn !== undefined) out.appliesIn = pattern.appliesIn;
+  return out;
+}
+
 /** The entry of a pattern, as `list_patterns` writes it (`score` and `why` only with a question). */
-function entryOf(ranked: Ranked<PatternCandidate>, loaded: Loaded, asking: boolean): Json {
+function entryOf(
+  ranked: Ranked<PatternCandidate>,
+  loaded: Loaded,
+  asking: boolean,
+): Json {
   const { specId, pattern } = ranked.item;
   return {
     id: qualifiedId(specId, pattern),
     name: pattern.name,
-    ...(pattern.description === undefined ? {} : { description: pattern.description }),
-    ...(pattern.when === undefined ? {} : { when: pattern.when }),
-    ...(pattern.whenNot === undefined ? {} : { whenNot: pattern.whenNot }),
-    ...(pattern.aliases === undefined ? {} : { aliases: pattern.aliases }),
-    ...(pattern.appliesIn === undefined ? {} : { appliesIn: pattern.appliesIn }),
+    ...declared(pattern),
     ...factsOf(loaded),
     hasDoc: pattern.doc !== undefined,
     ...(asking ? { score: ranked.score, why: ranked.why } : {}),
@@ -198,7 +209,8 @@ export async function listPatterns(roots: Roots, args: ListPatternsArgs): Promis
   checkListArguments(args);
   const { sources, project } = await packagesInScope(roots, args);
   const loaded = await loadPatterns(sources);
-  const screens = project === undefined ? [] : screensOf(new Refs(project.loaded), args.specId);
+  const screens =
+    project === undefined ? [] : screensOf(new Refs(project.loaded), args.specId);
   const ranking = rankPatterns(
     loaded.map((l) => l.candidate),
     screens,
@@ -235,7 +247,9 @@ export async function listPatterns(roots: Roots, args: ListPatternsArgs): Promis
 
 /** The pattern an id names: `<specId>/<patternId>`, or the bare id when only one library in scope has it. */
 function findPattern(loaded: readonly Loaded[], id: string): Loaded {
-  const available = loaded.map((l) => qualifiedId(l.candidate.specId, l.candidate.pattern));
+  const available = loaded.map((l) =>
+    qualifiedId(l.candidate.specId, l.candidate.pattern),
+  );
   const slash = id.indexOf('/');
   const matches = loaded.filter((l) => {
     const { specId, pattern } = l.candidate;
@@ -248,9 +262,12 @@ function findPattern(loaded: readonly Loaded[], id: string): Loaded {
       available,
     });
   if (matches.length > 1)
-    throw invalid(`the id ${id} is in more than one library: write <specId>/<patternId>`, {
-      matches: matches.map((l) => qualifiedId(l.candidate.specId, l.candidate.pattern)),
-    });
+    throw invalid(
+      `the id ${id} is in more than one library: write <specId>/<patternId>`,
+      {
+        matches: matches.map((l) => qualifiedId(l.candidate.specId, l.candidate.pattern)),
+      },
+    );
   return matches[0]!;
 }
 
@@ -293,7 +310,8 @@ function invalidLibrary(id: string, problems: readonly Problem[]): ToolError {
 /** The tool: finds the pattern, checks its file and returns its tree and states in the form `create_tree` takes. */
 export async function getPattern(roots: Roots, args: GetPatternArgs): Promise<Json> {
   checkScope(args);
-  if (args.id.trim() === '') throw invalid('`id` is the pattern id, `<specId>/<patternId>`');
+  if (args.id.trim() === '')
+    throw invalid('`id` is the pattern id, `<specId>/<patternId>`');
   const { sources } = await packagesInScope(roots, args);
   const found = findPattern(await loadPatterns(sources), args.id);
   const { specId, pattern } = found.candidate;
@@ -310,11 +328,7 @@ export async function getPattern(roots: Roots, args: GetPatternArgs): Promise<Js
   return {
     id,
     name: pattern.name,
-    ...(pattern.description === undefined ? {} : { description: pattern.description }),
-    ...(pattern.when === undefined ? {} : { when: pattern.when }),
-    ...(pattern.whenNot === undefined ? {} : { whenNot: pattern.whenNot }),
-    ...(pattern.aliases === undefined ? {} : { aliases: pattern.aliases }),
-    ...(pattern.appliesIn === undefined ? {} : { appliesIn: pattern.appliesIn }),
+    ...declared(pattern),
     file: pattern.file,
     ...(found.candidate.document === undefined ? {} : { doc: found.candidate.document }),
     root: qualifiedType(specId, file.tree.type),
@@ -344,7 +358,7 @@ export const LIST_PATTERNS_DESCRIPTION =
 
 export const GET_PATTERN_DESCRIPTION =
   "Reads one screen pattern of a library: the entry as the library wrote it (`name`, `description`, `when`, `whenNot`, `aliases`, `appliesIn`, `file`), the text of its document in `doc` (when it has one), `root`, `nodes`, the `tree` and each state (`states`: `id`, `name`, `tree`, `nodes`). A pattern is the library's example of a screen, not a rule. Every node `type` is written `<specId>/<typeId>`, also when the file wrote it bare, so `tree` and the tree of each state are input of `create_tree` in a project where the library is applied. " +
-  "`id` is `<specId>/<patternId>` (as `list_patterns` writes it) or the bare pattern id when only one library in scope has it. Libraries in scope: `project` (every applied specialization), `project` + `specId` (one) or `path` (a package folder or a specialization file inside the roots). Read-only: it writes nothing and it does not create the screen. Errors: `invalid-arguments` (the scope; the bare id of two libraries, with their ids in `matches`), `not-found` (an id nobody has, with the ids that exist in `available`; a `specId` that is not applied) and `invalid-library` when the pattern file has an error (the issues, with `file`, `path` and `message`).";
+  '`id` is `<specId>/<patternId>` (as `list_patterns` writes it) or the bare pattern id when only one library in scope has it. Libraries in scope: `project` (every applied specialization), `project` + `specId` (one) or `path` (a package folder or a specialization file inside the roots). Read-only: it writes nothing and it does not create the screen. Errors: `invalid-arguments` (the scope; the bare id of two libraries, with their ids in `matches`), `not-found` (an id nobody has, with the ids that exist in `available`; a `specId` that is not applied) and `invalid-library` when the pattern file has an error (the issues, with `file`, `path` and `message`).';
 
 export function registerPatternTools(server: McpServer, deps: PatternToolDeps): void {
   const { roots, respond } = deps;

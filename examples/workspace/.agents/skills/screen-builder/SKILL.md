@@ -44,7 +44,7 @@ The library and the project may already hold a structure the plan can start from
 - `get_pattern({ project, id })` returns one pattern's tree and the tree of each state, in the form `create_tree` takes: on `ui`, `ui/team-list` and its `empty`, `loading` and `error` states.
 - `get_tree` with the `ref` of a project screen returns its tree the same way.
 
-The guide's "Sources of structure for a screen" says what each one reads and returns.
+`list_patterns` and `get_pattern` read the library and never choose, convert or create anything. The guide's "Sources of structure for a screen" says what each one reads and returns.
 
 ### 4. Choose the components
 
