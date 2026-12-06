@@ -8,6 +8,8 @@ import {
   type Project,
   type Spec,
   type SpecMigrationStep,
+  type Style,
+  type TypedValues,
 } from '../../src/model';
 import {
   annotationOf,
@@ -1377,5 +1379,157 @@ describe('add-field', () => {
     expect(out.losses.map((l) => [l.annotationId, l.field, l.value])).toEqual([
       ['B1', 'label', 'OK'],
     ]);
+  });
+});
+
+describe('styles of the specialization', () => {
+  const style = (
+    id: string,
+    typeId: string,
+    values: TypedValues,
+    specId = 'lib',
+  ): Style => ({
+    id,
+    name: id,
+    type: { specId, typeId },
+    values,
+  });
+  const withStyles = (styles: Style[]): Project => ({
+    ...libProject(libSpec(1), [{ id: 'B1', type: 'button' }]),
+    styles,
+  });
+  const stylesOf = (p: Project) => p.styles ?? [];
+
+  it('rename-type moves a style to the new type id; other types and specializations stay', () => {
+    const p = withStyles([
+      style('S1', 'button', { label: 'OK' }),
+      style('S2', 'badge', { text: 'x' }),
+      style('S3', 'button', { label: 'other' }, 'other'),
+    ]);
+    const out = run(p, nextWith({ op: 'rename-type', from: 'button', to: 'cta' }));
+    expect(stylesOf(out.project)).toEqual([
+      style('S1', 'cta', { label: 'OK' }),
+      stylesOf(p)[1],
+      stylesOf(p)[2],
+    ]);
+  });
+
+  it('remove-type removes the style of the type, in both modes', () => {
+    const p = withStyles([
+      style('S1', 'button', { label: 'OK' }),
+      style('S2', 'badge', { text: 'x' }),
+      style('S3', 'button', {}, 'other'),
+    ]);
+    for (const mode of ['delete', 'convert'] as const) {
+      const out = run(p, nextWith({ op: 'remove-type', type: 'button', mode }));
+      expect(stylesOf(out.project).map((s) => s.id)).toEqual(['S2', 'S3']);
+    }
+  });
+
+  it('rename-field and remove-field rewrite the style values like an annotation', () => {
+    const p = withStyles([
+      style('S1', 'button', { label: 'OK', size: 3 }),
+      style('S2', 'button', { label: 'X' }, 'other'),
+    ]);
+    const renamed = run(
+      p,
+      nextWith({ op: 'rename-field', type: 'button', from: 'label', to: 'title' }),
+    );
+    expect(stylesOf(renamed.project)[0]?.values).toEqual({ title: 'OK', size: 3 });
+    expect(stylesOf(renamed.project)[1]).toBe(stylesOf(p)[1]);
+    const removed = run(
+      p,
+      nextWith({ op: 'remove-field', type: 'button', field: 'label' }),
+    );
+    expect(stylesOf(removed.project)[0]?.values).toEqual({ size: 3 });
+    expect(stylesOf(removed.project)[1]).toBe(stylesOf(p)[1]);
+  });
+
+  it('map-values swaps an old option in a style', () => {
+    const p = withStyles([
+      style('S1', 'button', { style: 'primary' }),
+      style('S2', 'button', { style: 'text' }),
+    ]);
+    const out = run(
+      p,
+      nextWith({
+        op: 'map-values',
+        type: 'button',
+        field: 'style',
+        values: { primary: 'filled' },
+      }),
+    );
+    expect(stylesOf(out.project).map((s) => s.values.style)).toEqual(['filled', 'text']);
+  });
+
+  it('copy-field copies into the style, and keeps `from`', () => {
+    const chip = chipType({
+      requiresOwner: false,
+      fields: [
+        { key: 'leadingIcon', type: 'enum', options: ['star', 'heart'] },
+        { key: 'avatarIcon', type: 'enum', options: ['star', 'heart'] },
+      ],
+    });
+    const spec = (version: number, over: Partial<Spec> = {}) =>
+      libSpec(version, { c: [buttonType()], e: [chip] }, over);
+    const p: Project = {
+      ...libProject(spec(1), []),
+      styles: [style('S1', 'chip', { leadingIcon: 'star' })],
+    };
+    const next = spec(2, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            { op: 'copy-field', type: 'chip', from: 'leadingIcon', to: 'avatarIcon' },
+          ],
+        },
+      ],
+    });
+    const out = run(p, next);
+    expect(stylesOf(out.project)[0]?.values).toEqual({
+      leadingIcon: 'star',
+      avatarIcon: 'star',
+    });
+  });
+
+  it('add-field and fill-field do not add a key to a style', () => {
+    const p = withStyles([style('S1', 'button', { label: 'OK' })]);
+    const added = run(p, nextWith({ op: 'add-field', type: 'button', field: 'label' }));
+    expect(stylesOf(added.project)).toEqual(stylesOf(p));
+    const filled = run(
+      p,
+      nextWith({ op: 'fill-field', type: 'button', field: 'size', default: 1 }),
+    );
+    expect(stylesOf(filled.project)).toEqual(stylesOf(p));
+    expect(stylesOf(filled.project)[0]?.values).not.toHaveProperty('size');
+  });
+
+  it('a project with no styles comes back without a styles key', () => {
+    const p = libProject(libSpec(1), [{ id: 'B1', type: 'button' }]);
+    const out = run(p, nextWith({ op: 'rename-type', from: 'button', to: 'cta' }));
+    expect(out.project).not.toHaveProperty('styles');
+    expect(
+      run(p, nextWith({ op: 'add-field', type: 'button', field: 'label' })).project,
+    ).toBe(p);
+  });
+
+  it('updateSpecialization carries the styles through the steps of the chain', () => {
+    const p = withStyles([style('S1', 'button', { label: 'OK' })]);
+    const next = libSpec(2, undefined, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            { op: 'rename-type', from: 'button', to: 'cta' },
+            { op: 'rename-field', type: 'cta', from: 'label', to: 'title' },
+          ],
+        },
+      ],
+    });
+    const out = updateSpecialization(p, next, { newId: idGen('N') });
+    expect(stylesOf(out)).toEqual([style('S1', 'cta', { title: 'OK' })]);
   });
 });

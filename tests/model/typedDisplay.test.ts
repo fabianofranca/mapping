@@ -7,11 +7,13 @@ import {
   ownerTypesOf,
   removeTableRow,
   renameAnnotation,
+  setFieldValue,
   typedDisplayLines,
   updateEntry,
   type Project,
 } from '../../src/model';
 import { cadastroProject, codeProject } from './specFixtures';
+import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 
 function annotation(p: Project, id: string) {
   const a = p.annotations.find((x) => x.id === id);
@@ -145,5 +147,40 @@ describe('display without the removed code field (stage 9)', () => {
       ),
     };
     expect(texts(leftover, 'AS', 'full')).toEqual(['nome: Cadastro', 'rota: /cadastro']);
+  });
+});
+
+describe('typed display with type styles', () => {
+  const styled = () => {
+    const spec = chipSpec((s) => {
+      const fields = s.layers[0].annotationTypes[0].fields as {
+        key: string;
+        required?: boolean;
+      }[];
+      for (const f of fields) if (f.key === 'weight') f.required = true;
+    });
+    let p = addStyle(chipProject(spec), 'S1', { weight: 7, size: 'm' });
+    p = addChip(p, 'A1', { style: 'S1' });
+    return p;
+  };
+
+  it('shows the style value of a linked field the annotation stores empty', () => {
+    const p = styled();
+    const lines = typedDisplayLines(p, annotation(p, 'A1'), { tables: 'summary' });
+    const weight = lines.find((l) => l.key === 'weight');
+    expect(weight).toMatchObject({ kind: 'value', text: '7', alert: false });
+    expect(lines.find((l) => l.key === 'size')).toMatchObject({ text: 'm' });
+  });
+
+  it('shows the override over the style', () => {
+    const p = setFieldValue(styled(), 'A1', 'weight', 9);
+    const lines = typedDisplayLines(p, annotation(p, 'A1'), { tables: 'summary' });
+    expect(lines.find((l) => l.key === 'weight')).toMatchObject({ text: '9' });
+  });
+
+  it('short label uses the resolved first text value', () => {
+    let p = addStyle(chipProject(), 'S2', { caption: 'Hi' });
+    p = addChip(p, 'A2', { style: 'S2' });
+    expect(annotationShortLabel(p, annotation(p, 'A2'))).toBe('Chip Hi');
   });
 });

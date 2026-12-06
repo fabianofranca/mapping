@@ -5,12 +5,16 @@ import {
   createMarking,
   validateProject,
   type Arrow,
+  type JsonValue,
   type Marking,
   type Project,
+  type ProjectIconPack,
+  type Style,
 } from '../../src/model';
 import { imageCanvasRect, rectsOverlap } from '../../src/model/geometry';
 import { r, raw, structureProject } from '../support/structureFixtures';
 import { sampleProject } from './fixtures';
+import { libProject, libSpec } from './libraryMigrationFixtures';
 
 function codes(p: Project) {
   return validateProject(p).map((i) => `${i.code}:${i.id}`);
@@ -749,6 +753,169 @@ describe('invariant validator: arrow layouts of the perspectives (v28)', () => {
         name: 'View',
         otherId: 'R1',
       },
+    ]);
+  });
+});
+
+// Type styles and icon packs (v30, stage #4147).
+describe('type styles and icon packs', () => {
+  const button = { specId: 'lib', typeId: 'button' };
+  const badge = { specId: 'lib', typeId: 'badge' };
+  const style = (id: string, name: string, over: Partial<Style> = {}): Style => ({
+    id,
+    name,
+    type: button,
+    values: { label: 'OK' },
+    ...over,
+  });
+  const pack = (id: string, over: Partial<ProjectIconPack> = {}): ProjectIconPack => ({
+    id,
+    name: `Pack ${id}`,
+    file: `icons/${id}.json`,
+    icons: null,
+    ...over,
+  });
+  const base = () =>
+    libProject(libSpec(1), [
+      { id: 'B1', type: 'button' },
+      { id: 'G1', type: 'badge' },
+    ]);
+  const withStyles = (styles: Style[], iconPacks?: ProjectIconPack[]): Project => ({
+    ...base(),
+    styles,
+    ...(iconPacks === undefined ? {} : { iconPacks }),
+  });
+  const withStyleOn = (id: string, annotationId: string, styles: Style[]): Project => {
+    const p = withStyles(styles);
+    return {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === annotationId ? { ...a, style: id } : a,
+      ),
+    };
+  };
+  const issues = (p: Project) =>
+    validateProject(p).map((i) => `${i.entity}:${i.code}:${i.id}`);
+
+  it('a fully valid project with styles and icon packs has no issues', () => {
+    const p = withStyleOn('S1', 'B1', [
+      style('S1', 'Primary'),
+      style('S2', 'Primary', { type: badge, values: { text: 'x' } }),
+    ]);
+    expect(validateProject({ ...p, iconPacks: [pack('mi'), pack('a-1')] })).toEqual([]);
+  });
+
+  it('duplicate-id: a second style with the same id', () => {
+    expect(issues(withStyles([style('S1', 'A'), style('S1', 'B')]))).toEqual([
+      'style:duplicate-id:S1',
+    ]);
+  });
+
+  it('style-name-empty and style-name-untrimmed', () => {
+    expect(issues(withStyles([style('S1', '')]))).toEqual(['style:style-name-empty:S1']);
+    expect(issues(withStyles([style('S1', '   ')]))).toEqual([
+      'style:style-name-empty:S1',
+    ]);
+    expect(issues(withStyles([style('S1', ' A ')]))).toEqual([
+      'style:style-name-untrimmed:S1',
+    ]);
+  });
+
+  it('style-duplicate-name: per type, ignoring case and accents; another type is fine', () => {
+    expect(issues(withStyles([style('S1', 'Café'), style('S2', 'CAFE')]))).toEqual([
+      'style:style-duplicate-name:S2',
+    ]);
+    expect(
+      issues(
+        withStyles([
+          style('S1', 'Primary'),
+          style('S2', 'Primary', { type: badge, values: {} }),
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('style-row-id: a row without a text _id or repeating one; the key is the otherId', () => {
+    const rows = (value: JsonValue) =>
+      withStyles([style('S1', 'A', { values: { rows: value } })]);
+    expect(validateProject(rows([{ col: 'x' }]))).toEqual([
+      { code: 'style-row-id', entity: 'style', id: 'S1', name: 'A', otherId: 'rows' },
+    ]);
+    expect(issues(rows([{ _id: 1, col: 'x' }]))).toEqual(['style:style-row-id:S1']);
+    expect(
+      issues(
+        rows([
+          { _id: 'r', col: 'x' },
+          { _id: 'r', col: 'y' },
+        ]),
+      ),
+    ).toEqual(['style:style-row-id:S1']);
+    expect(
+      issues(
+        rows([
+          { _id: 'r1', col: 'x' },
+          { _id: 'r2', col: 'y' },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('style-ref-value: only a ref field of a type an applied specialization declares', () => {
+    expect(
+      issues(withStyles([style('S1', 'A', { type: badge, values: { target: null } })])),
+    ).toEqual(['style:style-ref-value:S1']);
+    const unknownType = style('S2', 'A', {
+      type: { specId: 'lib', typeId: 'gone' },
+      values: { target: null },
+    });
+    const unknownSpec = style('S3', 'A', {
+      type: { specId: 'other', typeId: 'badge' },
+      values: { target: null },
+    });
+    expect(issues(withStyles([unknownType, unknownSpec]))).toEqual([]);
+  });
+
+  it('style-missing, style-type-mismatch and style-on-free on the annotation', () => {
+    expect(issues(withStyleOn('S9', 'B1', [style('S1', 'A')]))).toEqual([
+      'annotation:style-missing:B1',
+    ]);
+    expect(issues(withStyleOn('S1', 'G1', [style('S1', 'A')]))).toEqual([
+      'annotation:style-type-mismatch:G1',
+    ]);
+    const p = withStyles([style('S1', 'A')]);
+    const free = {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'B1' ? { ...a, type: null, values: null, style: 'S1' } : a,
+      ),
+    };
+    expect(issues(free)).toEqual(['annotation:style-on-free:B1']);
+  });
+
+  it('a style of a type no specialization declares, or a value its field refuses, is valid', () => {
+    const gone = style('S1', 'A', { type: { specId: 'lib', typeId: 'gone' } });
+    const refused = style('S2', 'B', { values: { size: 'not a number', nope: 1 } });
+    expect(validateProject(withStyles([gone, refused]))).toEqual([]);
+  });
+
+  it('icon packs: duplicate-id, icon-pack-id, icon-pack-file and the names', () => {
+    const packs = (...list: ProjectIconPack[]) => issues(withStyles([], list));
+    expect(packs(pack('a'), pack('a', { name: 'Other' }))).toEqual([
+      'icon-pack:duplicate-id:a',
+    ]);
+    for (const id of ['A', '-a', '', 'a_b', 'a b']) {
+      expect(packs(pack(id, { file: `icons/${id}.json` }))).toContain(
+        `icon-pack:icon-pack-id:${id}`,
+      );
+    }
+    for (const file of ['icons/b.json', 'icons/a.json ', 'a.json', 'icons/a.JSON']) {
+      expect(packs(pack('a', { file }))).toEqual(['icon-pack:icon-pack-file:a']);
+    }
+    expect(packs(pack('a', { name: '  ' }))).toEqual([
+      'icon-pack:icon-pack-name-empty:a',
+    ]);
+    expect(packs(pack('a', { name: 'Icons' }), pack('b', { name: 'ICONS' }))).toEqual([
+      'icon-pack:icon-pack-duplicate-name:b',
     ]);
   });
 });

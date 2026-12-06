@@ -1,14 +1,17 @@
 import JSZip from 'jszip';
 import { COMMENTS_DIR, PEOPLE_DIR, PROPOSALS_DIR } from '../model';
 import {
+  ICONS_DIR,
   IMAGES_DIR,
   MAPPING_FILE,
   SPECS_DIR,
   imageMimeType,
+  isIconPackPath,
   isImageFileName,
   isPersonFilePath,
   isPersonPhotoPath,
   isProposalFilePath,
+  isProposalIconPackPath,
   isProposalImagePath,
   isProposalPackagePath,
   isSpecPackagePath,
@@ -31,11 +34,14 @@ export interface ProjectFiles {
    * when writing, `specs` prevails. Absent = none.
    */
   readonly specAssets?: ReadonlyMap<string, Blob>;
+  /** Icon pack files (v30): `icons/<id>.json` → text (as is, not validated). Absent = none. */
+  readonly iconPacks?: ReadonlyMap<string, string>;
   /** Change proposals: `proposals/<id>/proposal.json` → text (as is, not validated). */
   readonly proposals: ReadonlyMap<string, string>;
   /**
-   * Files waiting for a proposal to be accepted: images (`proposals/<id>/images/…`) and
-   * library packages (`proposals/<id>/specs/<folder>/…`) → contents.
+   * Files waiting for a proposal to be accepted: images (`proposals/<id>/images/…`),
+   * library packages (`proposals/<id>/specs/<folder>/…`) and icon packs (`proposals/<id>/icons/<pack>.json`)
+   * → contents.
    */
   readonly proposalImages: ReadonlyMap<string, Blob>;
   /**
@@ -100,8 +106,15 @@ async function readProposalRow(relative: string, entry: JSZipEntry) {
   if (isProposalImagePath(relative)) {
     return { relative, text: null, image: await imageBlob(entry, relative) };
   }
-  if (!isProposalPackagePath(relative)) return null;
+  if (!isProposalPackagePath(relative) && !isProposalIconPackPath(relative)) return null;
   return { relative, text: null, image: new Blob([await entry.async('arraybuffer')]) };
+}
+
+/** The `iconPacks` key of the files: absent when the zip has no icon pack. */
+function iconPacksEntry(rows: readonly (readonly [string, string])[]): {
+  iconPacks?: ReadonlyMap<string, string>;
+} {
+  return rows.length > 0 ? { iconPacks: new Map(rows) } : {};
 }
 
 /** `people/<id>.json` as text, `people/<id>.(webp|jpg|png)` as the photo's bytes; else `null`. */
@@ -144,21 +157,27 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
   const { mappingPath, mappingEntry } = found;
   const root = mappingPath.slice(0, -MAPPING_FILE.length);
 
-  const [imageRows, specRows, proposalRows, threadRows, peopleRows] = await Promise.all([
-    readUnder(zip, root, IMAGES_DIR, async (relative, entry) =>
-      isImageFileName(relative)
-        ? ([relative, await imageBlob(entry, relative)] as const)
-        : null,
-    ),
-    readUnder(zip, root, SPECS_DIR, readSpecRow),
-    readUnder(zip, root, PROPOSALS_DIR, readProposalRow),
-    readUnder(zip, root, COMMENTS_DIR, async (relative, entry) =>
-      isThreadFilePath(relative)
-        ? ([relative, await entry.async('string')] as const)
-        : null,
-    ),
-    readUnder(zip, root, PEOPLE_DIR, readPersonRow),
-  ]);
+  const [imageRows, specRows, iconRows, proposalRows, threadRows, peopleRows] =
+    await Promise.all([
+      readUnder(zip, root, IMAGES_DIR, async (relative, entry) =>
+        isImageFileName(relative)
+          ? ([relative, await imageBlob(entry, relative)] as const)
+          : null,
+      ),
+      readUnder(zip, root, SPECS_DIR, readSpecRow),
+      readUnder(zip, root, ICONS_DIR, async (relative, entry) =>
+        isIconPackPath(relative)
+          ? ([relative, await entry.async('string')] as const)
+          : null,
+      ),
+      readUnder(zip, root, PROPOSALS_DIR, readProposalRow),
+      readUnder(zip, root, COMMENTS_DIR, async (relative, entry) =>
+        isThreadFilePath(relative)
+          ? ([relative, await entry.async('string')] as const)
+          : null,
+      ),
+      readUnder(zip, root, PEOPLE_DIR, readPersonRow),
+    ]);
   const images = new Map(imageRows);
   const specs = new Map<string, string>();
   const specAssets = new Map<string, Blob>();
@@ -181,6 +200,7 @@ export async function readProjectZip(data: Blob): Promise<ReadZipResult> {
       images,
       specs,
       ...(specAssets.size > 0 ? { specAssets } : {}),
+      ...iconPacksEntry(iconRows),
       proposals,
       proposalImages,
       threads,
@@ -200,7 +220,7 @@ async function addPeople(
   }
 }
 
-/** Produces the zip with `mapping.json`, `images/`, `specs/`, `proposals/`, `comments/`, `people/` at the root. */
+/** Produces the zip with `mapping.json`, `images/`, `specs/`, `icons/`, `proposals/`, `comments/`, `people/` at the root. */
 export async function writeProjectZip(files: ProjectFiles): Promise<Blob> {
   const zip = new JSZip();
   zip.file(MAPPING_FILE, files.mapping);
@@ -208,6 +228,7 @@ export async function writeProjectZip(files: ProjectFiles): Promise<Blob> {
     zip.file(path, await blob.arrayBuffer());
   }
   for (const [path, text] of files.specs) zip.file(path, text);
+  for (const [path, text] of files.iconPacks ?? []) zip.file(path, text);
   for (const [path, text] of files.proposals) zip.file(path, text);
   for (const [path, text] of files.threads ?? []) zip.file(path, text);
   await addPeople(zip, files.people);

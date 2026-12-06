@@ -1,3 +1,4 @@
+import { meaningValues } from './annotationValues';
 import { chosenCase } from './codeVariants';
 import type { ComponentDrawings } from './componentDrawings';
 import { effectiveDensity } from './density';
@@ -413,7 +414,7 @@ function auditAnnotation(
   overlaps: readonly TouchTargetOverlapFinding[],
   blockers: ReadonlyMap<string, AuditNeighbor>,
 ): AnnotationAudit | null {
-  const values = a.values ?? {};
+  const values = meaningValues(p, a) ?? {};
   const drawing = ctx.drawings?.get(a.markingId);
   const inactive = drawing?.annotationId === a.id ? drawing.inactiveFields : undefined;
   const issues = [
@@ -436,7 +437,11 @@ function resolvedOf(p: Project, a: Annotation): ResolvedType | null {
   const type = a.type && a.values ? typeOfAnnotation(p, a) : null;
   const resolved = (type && resolveSpec(type.spec).get(type.type.id)) ?? null;
   if (resolved?.variants === undefined) return resolved;
-  const kase = chosenCase(resolved.variants, a.values, resolved.variants.fields);
+  const kase = chosenCase(
+    resolved.variants,
+    meaningValues(p, a) ?? a.values,
+    resolved.variants.fields,
+  );
   return kase === undefined ? resolved : { ...resolved, ...kase };
 }
 
@@ -937,7 +942,7 @@ export function annotationAccessibility(
 ): AnnotationAccessibility | null {
   const resolved = resolvedOf(p, a);
   if (!resolved) return null;
-  const values = a.values ?? {};
+  const values = meaningValues(p, a) ?? {};
   const parts = [...partInstances(resolved.parts, values, inactive)].map(partOfInstance);
   const out: AnnotationAccessibility = {
     ...(resolved.role === undefined ? {} : { role: resolved.role }),

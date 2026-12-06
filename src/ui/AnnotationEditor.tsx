@@ -36,6 +36,7 @@ import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
 import { KeyValueGrid } from './KeyValueGrid';
 import { annotationLabel } from './labels';
 import { Property, PropertyGrid } from './PropertyGrid';
+import { StyleField } from './StyleField';
 import { TypedField } from './TypedFields';
 import {
   annotationDisplayName,
@@ -99,7 +100,11 @@ function TypedBody({
   readonly readOnly: boolean;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }) {
-  const { actions, review, ui } = useEditor();
+  const { actions, review, ui, configureStyles: request } = useEditor();
+  // "Configure styles…" of the Style row opens the configuration window on the annotation's type (stage #4147, TS8).
+  const configureStyles = () => {
+    request.value = annotation.type;
+  };
   const ext = useDetailsExtension();
   const issues = useIssuesOf(annotation.id);
   // "Show" lists every hidden field until the selection changes (local state, per annotation).
@@ -160,6 +165,12 @@ function TypedBody({
   return (
     <>
       <PropertyGrid>
+        <StyleField
+          project={project}
+          annotation={annotation}
+          readOnly={readOnly}
+          onConfigure={configureStyles}
+        />
         <FieldDisplayItems
           items={display.items}
           isCollapsed={(id) => isSectionCollapsed(ui, groupSection(id))}

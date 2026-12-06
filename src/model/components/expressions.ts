@@ -170,9 +170,25 @@ export function isContainerFieldShape(name: string): boolean {
   return /^[a-z0-9-]+$/.test(name.slice(CONTAINER_PREFIX.length));
 }
 
-/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`). */
+/** The prefix of the style pseudo-fields (`$style.name`; v4, stage #4147). */
+export const STYLE_PREFIX = '$style.';
+
+/** The one style pseudo-field: the name of the annotation's style (empty without one). */
+export const STYLE_NAME_FIELD = '$style.name';
+
+/** Is the name that of a style pseudo-field (valid or not: the prefix is enough)? */
+export function isStyleFieldName(name: string): boolean {
+  return name.startsWith(STYLE_PREFIX);
+}
+
+/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`). */
 export function isReservedFieldName(name: string): boolean {
-  return name === INDEX_FIELD || isAnchorFieldName(name) || isContainerFieldName(name);
+  return (
+    name === INDEX_FIELD ||
+    isAnchorFieldName(name) ||
+    isContainerFieldName(name) ||
+    isStyleFieldName(name)
+  );
 }
 
 /** The rows of the `table` field as the engine receives them (non-object items are left out). */

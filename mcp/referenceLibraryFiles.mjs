@@ -118,6 +118,14 @@ export const REFERENCE_LIBRARIES = [
     installable: false,
   },
   {
+    id: 'type-styles',
+    kind: 'example',
+    source: 'examples/libraries/type-styles',
+    shows:
+      'Styles of a type: a Tag with `color` and `icon` fields, `appearance` (linked or copied), two example styles and the Styles section of its document.',
+    installable: false,
+  },
+  {
     id: 'sdui',
     kind: 'example',
     source: 'examples/specs/sdui.json',

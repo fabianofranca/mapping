@@ -270,6 +270,31 @@
   color: var(--color-text);
 }
 
+/* Type styles (stage #4147, TS7): the Style row's summary and the mark under a field that reads its style */
+.style-summary,
+.style-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font: var(--t-text-small);
+}
+
+.style-mark {
+  padding: 0 var(--space-1);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
+.style-dot {
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
 .props-text {
   padding-top: var(--space-1);
   overflow-wrap: anywhere;
@@ -1757,4 +1782,130 @@ button.layer-group-label:hover {
 .hidden-fields-text {
   font: var(--t-text-small);
   color: var(--color-text-muted);
+}
+
+/* `color` field: swatch (with the native picker over it) + hex text */
+.color-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.color-input > .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.color-input > .field-error {
+  flex-basis: 100%;
+}
+
+.color-input-swatch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.color-input-chip {
+  width: var(--size-control);
+  height: var(--size-control);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+}
+
+.color-input-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color-input-native:disabled {
+  cursor: default;
+}
+
+.color-input-swatch:has(.color-input-native:focus-visible) .color-input-chip {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* `icon` field: trigger button and the popover grid */
+.icon-picker-trigger {
+  gap: var(--space-1-5);
+  max-width: 100%;
+}
+
+.icon-picker-trigger.is-invalid {
+  border-color: var(--color-danger);
+}
+
+.icon-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-glyph {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: calc(var(--size-touch) * 7);
+  max-width: 100%;
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-touch), 1fr));
+  gap: var(--space-1);
+  max-height: calc(var(--size-touch) * 5);
+  overflow-y: auto;
+}
+
+.icon-picker-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-touch);
+  padding: var(--space-1);
+  color: var(--color-text);
+  font: var(--t-text-small);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.icon-picker-option .icon-glyph {
+  width: var(--size-toolbar);
+  height: var(--size-icon);
+}
+
+.icon-picker-option:hover {
+  background: var(--color-hover);
+}
+
+.icon-picker-option[aria-selected='true'] {
+  border-color: var(--color-accent);
+}
+
+.icon-picker-option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.icon-picker-empty {
+  grid-column: 1 / -1;
+  margin: 0;
 }

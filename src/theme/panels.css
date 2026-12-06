@@ -876,6 +876,10 @@ button.tree-toggle:hover {
   min-height: var(--row-height);
 }
 
+.library-type-style {
+  padding-inline-start: var(--space-3);
+}
+
 .library-type-main {
   /* The name and the container icon stay on the same line; the name wraps instead of being cut, and the
      Add button drops to the line below when it does not fit beside it (CL1, 1.1). */

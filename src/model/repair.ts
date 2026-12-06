@@ -14,6 +14,7 @@ import {
 import { IMAGE_GAP } from './containers';
 import { DEFAULT_PAGE_NAME } from './migrations';
 import { withoutSlot } from './settleStructure';
+import { repairStyles, STYLE_REPAIRABLE } from './styleRepair';
 import {
   pageNameKey,
   perspectiveNameKey,
@@ -47,7 +48,9 @@ export type RepairAction =
   | 'page-set'
   | 'page-cleared'
   | 'decorative-cleared'
-  | 'slot-cleared';
+  | 'slot-cleared'
+  | 'style-cleared'
+  | 'fixed';
 
 export interface RepairRecord {
   readonly action: RepairAction;
@@ -116,8 +119,10 @@ const REPAIRABLE: ReadonlySet<InvariantCode> = new Set<InvariantCode>([
  * would be ambiguous.
  */
 function isRepairable(issue: InvariantIssue): boolean {
-  if (issue.code === 'duplicate-id') return issue.entity === 'perspective';
-  return REPAIRABLE.has(issue.code);
+  if (issue.code === 'duplicate-id') {
+    return issue.entity === 'perspective' || issue.entity === 'style';
+  }
+  return REPAIRABLE.has(issue.code) || STYLE_REPAIRABLE.has(issue.code);
 }
 
 /**
@@ -161,6 +166,7 @@ export function repairProject(
   let current = issues;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     if (!current.some(isRepairable)) break;
+    p = repairStyles(p, current, newId, repaired);
     p = repairRound(p, current, newId, repaired, pageName);
     current = validateProject(p);
   }

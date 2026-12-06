@@ -8,6 +8,7 @@ import type {
   SpecRefAccepts,
   SpecRefColumn,
 } from './spec';
+import { meaningValues } from './annotationValues';
 import { resolveTypeItems } from './specChildren';
 import { fieldOf, getSpec, sharesTag, typeOfAnnotation } from './specLookup';
 import type {
@@ -154,7 +155,7 @@ export function refTargetText(p: Project, ref: RefValue): string | null {
       return rowLabel ? text(target.row[rowLabel]) : null;
     }
     case 'field':
-      return text(target.annotation.values?.[target.key]);
+      return text(meaningValues(p, target.annotation)?.[target.key]);
   }
 }
 
@@ -162,7 +163,7 @@ export function refTargetText(p: Project, ref: RefValue): string | null {
 export function instanceLabel(p: Project, a: Annotation): string | null {
   if (a.name) return a.name;
   const labelField = typeOfAnnotation(p, a)?.type.labelField;
-  const value = labelField ? a.values?.[labelField] : null;
+  const value = labelField ? meaningValues(p, a)?.[labelField] : null;
   return nonEmptyString(value) ? value : null;
 }
 
@@ -203,7 +204,14 @@ export function refLabel(
   }
 }
 
-const SIMPLE_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'date', 'enum']);
+const SIMPLE_TYPES: ReadonlySet<string> = new Set([
+  'string',
+  'number',
+  'date',
+  'enum',
+  'color',
+  'icon',
+]);
 
 /** The specialization of a reference's source annotation (resolves `accepts.annotations`). */
 export interface AcceptContext {

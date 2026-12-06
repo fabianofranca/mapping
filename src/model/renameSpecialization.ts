@@ -18,7 +18,7 @@ function renamedFile(file: string, from: string, to: string): string {
 /**
  * Renames the applied specialization `from` to `to`: its entry (`id`, `file` and the parsed copy's
  * `id`), each layer's `spec.specId` (and its `layerId` when it equals `from`, the library's own
- * layer) and each annotation's `type.specId`. Annotations of other
+ * layer) and each annotation's and each style's `type.specId`. Annotations of other
  * specializations and free ones keep their identity. `spec-already-applied` if `to` is already
  * applied, `not-found` if `from` is not; nothing changes then.
  */
@@ -50,5 +50,13 @@ export function renameSpecialization(p: Project, from: string, to: string): Proj
     annotations: p.annotations.map((a) =>
       a.type?.specId === from ? { ...a, type: { ...a.type, specId: to } } : a,
     ),
+    // The type styles of its types follow the id (v30); the annotations cite a style by its own id.
+    ...(p.styles === undefined
+      ? {}
+      : {
+          styles: p.styles.map((st) =>
+            st.type.specId === from ? { ...st, type: { ...st.type, specId: to } } : st,
+          ),
+        }),
   };
 }

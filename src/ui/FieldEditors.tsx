@@ -5,13 +5,17 @@ import {
   type Backlink,
   type JsonValue,
   type Project,
+  type ProjectIconPack,
   type SpecSimpleColumn,
   projectIndex,
   refPathText,
 } from '../model';
+import type { IconSet } from '../model/components/icons';
 import type { ActionResult } from '../store/history';
 import type { AnnotationLocation } from '../store/ui';
 import { Segmented, Select, TextArea, TextField } from './controls';
+import { ColorField } from './ColorField';
+import { IconPickerField } from './IconPickerField';
 import { markingLabel } from './labels';
 import type { SpecCompletion } from '../model/specCompletion';
 import {
@@ -297,6 +301,10 @@ export interface SimpleEditorProps {
   readonly title?: string;
   /** Saves the value (`null` clears). */
   readonly onSet: (value: JsonValue) => ActionResult;
+  /** The library's icon set, for an `icon` field or column (without it the icon is typed). */
+  readonly iconSet?: IconSet;
+  /** The project's icon packs, offered next to the library's set (decision 32 of #4147). */
+  readonly iconPacks?: readonly ProjectIconPack[];
   /**
    * How an `enum` is drawn: `auto` (the default) is a segmented control up to 3 options and a
    * list above; `select` is always a list (the table grids, where the segmented control would set
@@ -326,6 +334,8 @@ export function SimpleEditor({
   onSet,
   enumControl = 'auto',
   linked,
+  iconSet,
+  iconPacks,
 }: SimpleEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const report = (result: ActionResult) => {
@@ -408,6 +418,36 @@ export function SimpleEditor({
             const next = e.currentTarget.value;
             report(onSet(next === '' ? null : next));
           }}
+        />
+      );
+      break;
+    case 'color':
+      editor = (
+        <ColorField
+          id={id}
+          label={label}
+          value={text === '' ? null : text}
+          required={required}
+          readOnly={readOnly}
+          invalid={bad}
+          title={fullTitle}
+          onSet={onSet}
+        />
+      );
+      break;
+    case 'icon':
+      editor = (
+        <IconPickerField
+          id={id}
+          label={label}
+          value={text === '' ? null : text}
+          iconSet={iconSet}
+          iconPacks={iconPacks}
+          required={required}
+          readOnly={readOnly}
+          invalid={bad}
+          title={fullTitle}
+          onSet={onSet}
         />
       );
       break;

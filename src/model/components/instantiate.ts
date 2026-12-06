@@ -104,9 +104,11 @@ import { clampGrayscale, grayscaleNode } from './grayscale';
 import {
   DEFAULT_ICON_VIEWBOX,
   resolveIcon,
+  withIconPacks,
   type IconClip,
   type IconDef,
   type IconGradient,
+  type IconPackSource,
   type IconPath,
   type IconSet,
 } from './icons';
@@ -151,6 +153,7 @@ import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
 import { anchorFieldValues, type InstanceAnchor } from './anchor';
 import { containerFieldValues, type InstanceContainer } from './container';
+import { styleFieldValues, type InstanceStyle } from './style';
 import { ownDirection, resolveDirections } from './direction';
 import { collectFramePins, pinAt, type FramePins } from './drawingPins';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
@@ -326,6 +329,11 @@ export interface InstantiateOptions {
    */
   readonly icons?: IconSet;
   /**
+   * The project's icon packs: a nested `component` node draws with its own icon set plus these (the outer's set,
+   * packs included, is `icons`; a pack icon is `<packId>:<name>`). Absent = no packs for the inner components.
+   */
+  readonly iconPacks?: readonly IconPackSource[];
+  /**
    * Inherited color (v4): what the ancestors' slots offer, already resolved, by name; the
    * template's `$provided` reads it (with `default` when missing). Absent = no ancestor offers anything.
    */
@@ -369,6 +377,12 @@ export interface InstantiateOptions {
    * fields stay empty. The inner instance of a `component` node and the `fallback` of a slot receive it.
    */
   readonly container?: InstanceContainer;
+  /**
+   * The style of the marking's annotation (v4, stage #4147): what the template and the `sizing` read through
+   * `$style.name`. Absent = no style (no annotation, as in the Catalog and the Playground, or an annotation with none):
+   * the field stays empty. The inner instance of a `component` node receives it.
+   */
+  readonly style?: InstanceStyle;
   /**
    * Draw the slots hidden by their `visible` (and the frames of the template that hold one) as if they were
    * visible: the pass that tells where a hidden slot would be (#1978), so a child stays assigned to it. The
@@ -440,6 +454,7 @@ const nestedKey = (
     JSON.stringify(options.provided ?? null),
     JSON.stringify(options.inDrawing ?? null),
     JSON.stringify(options.container ?? null),
+    options.style?.name ?? '',
     JSON.stringify(values),
     what,
   ].join('|');
@@ -862,6 +877,7 @@ function createEngine(
     [DIRECTION_FIELD]: rootDirection,
     ...anchorFieldValues(options.anchor),
     ...containerFieldValues(options.container),
+    ...styleFieldValues(options.style),
     ...providedFields(options.provided),
     [sizeKey('width')]: instanceSize.width,
     [sizeKey('height')]: instanceSize.height,
@@ -2201,7 +2217,11 @@ function createEngine(
     node: ComponentNodeTemplate,
     idPath: string,
   ): InstantiateOptions => {
-    const icons = options.icons ?? original.resolvedIcons;
+    // The inner component reads its own icon set (with the project's packs), never the outer's.
+    const icons = withIconPacks(
+      componentPlan(node)?.component.resolvedIcons,
+      options.iconPacks ?? [],
+    );
     const drawingPin = innerPin(node);
     return {
       measure: options.measure,
@@ -2209,11 +2229,13 @@ function createEngine(
       tokens: innerTokens(node),
       ...(drawingPin === undefined ? {} : { drawingPin }),
       ...(icons === undefined ? {} : { icons }),
+      ...(options.iconPacks === undefined ? {} : { iconPacks: options.iconPacks }),
       provided: innerScope(node),
       inDrawing: scopesOf(node).drawing,
       ...(options.tokenNamed === undefined ? {} : { tokenNamed: options.tokenNamed }),
       direction: dirOf(node),
       ...(options.container === undefined ? {} : { container: options.container }),
+      ...(options.style === undefined ? {} : { style: options.style }),
       nestingDepth: componentDepth + 1,
       nestedMemo,
       ...(options.reportIntended === true ? { reportIntended: true } : {}),
@@ -2231,6 +2253,7 @@ function createEngine(
         ...plan.values,
         [DIRECTION_FIELD]: dirOf(node),
         ...containerFieldValues(options.container),
+        ...styleFieldValues(options.style),
         ...providedFields(innerScope(node)),
       },
       innerTokens(node),

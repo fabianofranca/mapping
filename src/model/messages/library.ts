@@ -155,6 +155,10 @@ export const libraryMessages = {
     'the icon "{name}" cannot be checked: the specialization does not declare icons',
   'library.iconOptionMissing':
     'the option "{option}" of the field "{key}" is not in the icon set; the drawing falls back to the placeholder',
+  'library.iconDefaultMissing':
+    'the default "{name}" of the icon field "{key}" is not in the icon set; the drawing falls back to the placeholder',
+  'library.iconStyleMissing':
+    'the icon "{name}" of the field "{key}" in the style "{style}" is not in the icon set; the drawing falls back to the placeholder',
   // Drawing proof, at the size the case's marking has once materialized: one code per case (default values,
   // preview, example), with and without mode.
   // The inner message (the engine's warning, with a code) goes into `{reason}`.

@@ -14,6 +14,7 @@ import { instanceLabel, parseRefValue, refLabel, resolveRef, tableRows } from '.
 import type { SpecCode, SpecField } from './spec';
 import type { Signature } from './signatures/types';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
+import { resolvedPlain } from './styleResolve';
 import { isEmptyValue } from './typed';
 import type { Annotation, JsonValue, Marking, Project, Rect, WholeRef } from './types';
 
@@ -344,7 +345,7 @@ export function codeBlueprint(
   ): BlueprintAnnotation => {
     seen.add(a.id);
     const here = new Set(path).add(a.id);
-    const values = a.values ?? {};
+    const values = resolvedPlain(p, a, resolved.type);
     const code = codeFor(resolved, platformId, values, options.signatures);
     const fields = resolved.type.fields;
     const mine = slotted?.annotationId === a.id ? slotted : null;
@@ -446,7 +447,12 @@ export function codeBlueprint(
     }
     const resolved = typeOfAnnotation(p, drawn);
     const code = resolved
-      ? codeFor(resolved, platformId, drawn.values, options.signatures)
+      ? codeFor(
+          resolved,
+          platformId,
+          resolvedPlain(p, drawn, resolved.type),
+          options.signatures,
+        )
       : null;
     if (code === null) return null;
     const args: BlueprintSlotArg[] = [];

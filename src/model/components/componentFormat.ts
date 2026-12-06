@@ -1261,7 +1261,8 @@ export interface ComponentFile {
 /** What a `component` node needs to know about a field of the inner type (`values` fills it). */
 export interface ResolvedComponentField {
   readonly key: string;
-  readonly type: 'string' | 'number' | 'date' | 'enum' | 'table' | 'ref';
+  readonly type:
+    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
   readonly required: boolean;
   /** The field's `default`: what the inner drawing gets when the node's `values` does not give it. */
   readonly default?: FieldValue;

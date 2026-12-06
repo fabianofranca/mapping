@@ -25,6 +25,14 @@ import { formatDensity } from '../density';
 import { imageLabel, markingLabel } from '../labels';
 import { labelTexts } from '../typedText';
 import { joinParts } from './format';
+import {
+  annotationStyleValueText,
+  iconPackName,
+  styleChangeText,
+  styleName,
+  styleOrPackName,
+  styleTitleIsEnough,
+} from './styleText';
 
 // Texts of the changes in review (titles, before/after values and the one-line
 // summary). Presentation only: what each change is comes from the model (`Change`) and the values,
@@ -354,6 +362,7 @@ const FIELD_KEYS: Readonly<Record<string, TranslationKey>> = {
   'annotation.parentRole': 'review.field.role',
   'annotation.markingId': 'review.field.marking',
   'annotation.layerId': 'review.field.layer',
+  'annotation.style': 'review.field.style',
   'annotation.type': 'review.field.type',
   'layer.name': 'review.field.name',
   'layer.color': 'review.field.color',
@@ -373,6 +382,8 @@ const ENTITY_KEYS = {
   page: 'review.entity.page',
   project: 'review.entity.project',
   perspective: 'review.entity.perspective',
+  style: 'review.entity.style',
+  iconPack: 'review.entity.iconPack',
 } as const satisfies Record<Change['entity'], TranslationKey>;
 
 /** The entity type in full ("Layer"). */
@@ -402,6 +413,8 @@ export function entityName(names: ReviewNames, id: string): string | null {
     const named =
       p.pages.find((g) => g.id === id) ?? p.perspectives.find((x) => x.id === id);
     if (named) return named.name;
+    const styled = styleOrPackName(p, id);
+    if (styled !== null) return styled;
     // Without the copy in `specs/` (`spec: null`), the name may be in the proposal itself.
     const spec = index.specializations.get(id)?.spec;
     if (spec) return spec.name;
@@ -444,7 +457,7 @@ export function valueFieldLabel(names: ReviewNames, c: Change, key: string): str
 /** Name of the change's object when it is an item or a page (no spec, repository or layer). */
 function itemSubject(
   names: ReviewNames,
-  entity: 'image' | 'marking' | 'arrow' | 'page' | 'project',
+  entity: 'image' | 'marking' | 'arrow' | 'page' | 'project' | 'style' | 'iconPack',
   id: string,
 ): string | null {
   switch (entity) {
@@ -456,6 +469,10 @@ function itemSubject(
       return arrowName(names, id);
     case 'page':
       return pageName(names, id, true);
+    case 'style':
+      return styleName(names, id);
+    case 'iconPack':
+      return iconPackName(names, id);
     case 'project':
       return null;
   }
@@ -482,6 +499,11 @@ function coord(value: JsonValue | undefined, key: 'x' | 'y'): number {
 /** Name of the perspective a perspective change is about; `null` for any other change. */
 export function changePerspectiveName(names: ReviewNames, c: Change): string | null {
   return c.entity === 'perspective' ? perspectiveName(names, c.entityId) : null;
+}
+
+/** The title of the changes that tell it all: the six perspective texts and the style and icon pack ones (#4147). */
+function wholeTitleText(names: ReviewNames, c: Change): string | null {
+  return perspectiveChangeText(names, c) ?? styleChangeText(names, c);
 }
 
 /** The text of a perspective change (stage #2802, decision 16); `null` when it is not one of the six. */
@@ -531,8 +553,8 @@ function subjectName(names: ReviewNames, c: Change): string | null {
 
 /** Title of a change ("Position", "Annotation onClick created", "style"). */
 export function changeTitle(names: ReviewNames, c: Change): string {
-  const perspectiveText = perspectiveChangeText(names, c);
-  if (perspectiveText !== null) return perspectiveText;
+  const wholeText = wholeTitleText(names, c);
+  if (wholeText !== null) return wholeText;
   const entity = t(ENTITY_KEYS[c.entity]);
   const subject = subjectName(names, c);
   // "Repository" is masculine in Portuguese: "criado", "removido", "atualizado".
@@ -866,6 +888,10 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
       return projectSummary(value);
     case 'perspective':
       return perspectiveName(names, c.entityId);
+    case 'style':
+      return styleName(names, c.entityId);
+    case 'iconPack':
+      return iconPackName(names, c.entityId);
   }
 }
 
@@ -909,6 +935,10 @@ export function valueParts(
   if (field.startsWith(VALUES_FIELD_PREFIX)) {
     const typedParts = typedValueParts(names, value);
     if (typedParts) return typedParts;
+  }
+  if (field === 'style' && c.entity === 'annotation') {
+    const named = annotationStyleValueText(names, value);
+    if (named !== null) return [{ text: named }];
   }
   if (field === 'markingId' && typeof value === 'string') {
     return [{ text: markingName(names, value) }];
@@ -964,8 +994,8 @@ export const partsText = (parts: readonly ValuePart[]) =>
 
 /** One-line summary of the change: "y 476 → 532", "primary → secondary", "new". */
 export function changeSummary(names: ReviewNames, c: Change): string {
-  // The title of a perspective change already says it all.
-  if (perspectiveChangeText(names, c) !== null) return '';
+  // The title of a perspective, style or icon pack change already says it all (a style value keeps its summary).
+  if (wholeTitleText(names, c) !== null && styleTitleIsEnough(c)) return '';
   if (c.kind === 'create') return partsText(valueParts(names, c, c.to));
   if (c.kind === 'remove') return partsText(valueParts(names, c, c.from));
   const from = valueParts(names, c, c.from, c.to);

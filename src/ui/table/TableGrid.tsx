@@ -110,6 +110,10 @@ export interface TableGridProps {
    * them the menu also opens in read-only mode (move and remove stay disabled).
    */
   readonly rowMenuItems?: (row: TableRow) => readonly ActionMenuItem[];
+  /** The library's icon set, for the cells of an `icon` column. */
+  readonly iconSet?: SimpleEditorProps['iconSet'];
+  /** The project's icon packs, for the cells of an `icon` column. */
+  readonly iconPacks?: SimpleEditorProps['iconPacks'];
   /** The grid element, for the owner's focus requests (the new row's first cell). */
   readonly gridRef?: RefObject<HTMLDivElement | null>;
   /** Where focus goes when the confirmation closes and no row is left (the "+ Row" button). */
@@ -495,7 +499,8 @@ function ValueCell({
   readonly column: SpecColumn;
   readonly name: string;
 }) {
-  const { field, readOnly, cellIssue, linkedCell, onSetCell } = ctx.props;
+  const { field, readOnly, cellIssue, linkedCell, iconSet, iconPacks, onSetCell } =
+    ctx.props;
   const issue = cellIssue?.(row, column.key);
   const label = `${fieldLabel(column)} (${name})`;
   return (
@@ -521,6 +526,8 @@ function ValueCell({
           title={issue}
           enumControl="select"
           linked={linkedCell?.(row, column)}
+          iconSet={iconSet}
+          iconPacks={iconPacks}
           onSet={(next) => onSetCell(row._id, column.key, next)}
         />
       )}

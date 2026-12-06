@@ -1,0 +1,136 @@
+/* The configuration window: Styles and Icons tabs (stage #4147, TS8) */
+.style-window,
+.icon-packs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.style-window-bar,
+.style-detail-head,
+.icon-pack-new,
+.icon-pack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.style-window-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.style-list,
+.icon-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.style-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  text-align: start;
+}
+
+.style-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.style-flag {
+  color: var(--color-danger);
+  font: var(--t-text-small);
+}
+
+.style-detail,
+.style-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.style-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.style-field-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.style-field-label {
+  flex: 1;
+  min-width: 0;
+  font: var(--t-text-small);
+  overflow-wrap: anywhere;
+}
+
+.style-field-invalid {
+  margin: 0;
+  color: var(--color-danger);
+  font: var(--t-text-small);
+}
+
+.style-values-title,
+.style-preview-title {
+  margin: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.style-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.style-library,
+.style-orphans {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.style-orphans ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.style-orphan,
+.icon-pack-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.icon-pack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

@@ -192,7 +192,7 @@ describe('buildReferenceArchive (decision 6)', () => {
 });
 
 describe('list_reference_libraries (decision 9)', () => {
-  it('lists the 15 references, the official first and then the examples in id order', () => {
+  it('lists the 16 references, the official first and then the examples in id order', () => {
     const { libraries, hint } = listed();
     expect(libraries.map((library) => [library.id, library.kind])).toEqual([
       ['notes', 'official'],
@@ -211,9 +211,10 @@ describe('list_reference_libraries (decision 9)', () => {
         'sdui',
         'sdui-backend',
         'touch-targets',
+        'type-styles',
       ].map((id) => [id, 'example']),
     ]);
-    expect(libraries).toHaveLength(15);
+    expect(libraries).toHaveLength(16);
     expect(hint).toMatch(/examples to copy the style from/);
     expect(hint).toMatch(/get_reference_file/);
     for (const library of libraries) {
@@ -263,7 +264,7 @@ describe('list_reference_libraries (decision 9)', () => {
   it('answers not-found with the ids that exist for an unknown id', () => {
     const error = toolError(() => listed({ id: 'material3' }));
     expect(error.code).toBe('not-found');
-    expect((error.details.available as string[]).length).toBe(15);
+    expect((error.details.available as string[]).length).toBe(16);
     expect(error.details.available).toContain('material3-compose');
   });
 });
@@ -463,12 +464,12 @@ describe('over stdio, in a folder with no Mapping repository (acceptance)', () =
     rmSync(folder, { recursive: true, force: true });
   });
 
-  it('lists the 15 references and reads a text file of each one, equal to the repository file', async () => {
+  it('lists the 16 references and reads a text file of each one, equal to the repository file', async () => {
     const all = await mcp.call<{ libraries: ListedLibrary[] }>(
       'list_reference_libraries',
     );
     expect(all.isError).toBe(false);
-    expect(all.data.libraries).toHaveLength(15);
+    expect(all.data.libraries).toHaveLength(16);
     for (const library of REFERENCE_LIBRARIES) {
       const one = await mcp.call<{ libraries: ListedLibrary[] }>(
         'list_reference_libraries',

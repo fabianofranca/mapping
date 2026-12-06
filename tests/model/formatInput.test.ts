@@ -9,6 +9,9 @@ import {
   buildFormatInput,
   createMarking,
   createPage,
+  createStyle,
+  parseSpec,
+  setFieldValue,
   type FormatInput,
   type Project,
 } from '../../src/model';
@@ -268,5 +271,121 @@ describe('buildFormatInput: determinism', () => {
     const input = build(withThirdContainer(formatProject()));
     expect(input.markings.map((x) => x.code)).toEqual(['m1', 'm3', 'm4', 'm6']);
     expect(input.annotations.map((x) => x.code)).toEqual(['a1', 'a3', 'a4', 'a5', 'a6']);
+  });
+});
+
+describe('buildFormatInput: type styles', () => {
+  /** The format fixture with `class.name` and `class.version` linked and a style that sets both. */
+  function styledProject(): Project {
+    const edited = {
+      ...formatSpec,
+      formatVersion: 31,
+      layers: formatSpec.layers.map((layer) => ({
+        ...layer,
+        annotationTypes: layer.annotationTypes.map((type) =>
+          type.id === 'class'
+            ? {
+                ...type,
+                fields: type.fields.map((f) =>
+                  f.key === 'name' ? { ...f, appearance: true } : f,
+                ),
+              }
+            : type,
+        ),
+      })),
+    };
+    const parsed = parseSpec(edited);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    let p = formatProject();
+    p = {
+      ...p,
+      specializations: p.specializations.map((s) =>
+        s.id === FORMAT_SPEC_ID ? { ...s, spec: parsed.spec } : s,
+      ),
+    };
+    p = createStyle(p, {
+      id: 'S1',
+      type: { specId: FORMAT_SPEC_ID, typeId: 'class' },
+      name: 'Loud',
+      values: { name: 'FromStyle', version: 5 },
+    });
+    return setFieldValue(p, 'A4', 'version', null);
+  }
+
+  it('the values are the resolved ones; stored values stay in the project', () => {
+    let p = styledProject();
+    p = {
+      ...p,
+      annotations: p.annotations.map((x) =>
+        x.id === 'A4' ? { ...x, style: 'S1', values: { ...x.values, name: null } } : x,
+      ),
+    };
+    const input = build(p);
+    const a4 = input.annotations.find((x) => x.ref === a('a4'))!;
+    expect(a4.values.name).toBe('FromStyle');
+    expect(a4.values.version).toBe(5);
+    expect(p.annotations.find((x) => x.id === 'A4')!.values?.name).toBeNull();
+  });
+
+  it('an override keeps its own value', () => {
+    let p = styledProject();
+    p = {
+      ...p,
+      annotations: p.annotations.map((x) =>
+        x.id === 'A4' ? { ...x, style: 'S1', values: { ...x.values, name: 'Own' } } : x,
+      ),
+    };
+    const a4 = build(p).annotations.find((x) => x.ref === a('a4'))!;
+    expect(a4.values.name).toBe('Own');
+  });
+
+  it('a row that comes from the style has no reference (the project cannot resolve it); its values stay', () => {
+    const edited = {
+      ...formatSpec,
+      formatVersion: 31,
+      layers: formatSpec.layers.map((layer) => ({
+        ...layer,
+        annotationTypes: layer.annotationTypes.map((type) =>
+          type.id === 'class'
+            ? {
+                ...type,
+                fields: type.fields.map((f) =>
+                  f.key === 'attributes' ? { ...f, appearance: true } : f,
+                ),
+              }
+            : type,
+        ),
+      })),
+    };
+    const parsed = parseSpec(edited);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    let p = formatProject();
+    p = {
+      ...p,
+      specializations: p.specializations.map((s) =>
+        s.id === FORMAT_SPEC_ID ? { ...s, spec: parsed.spec } : s,
+      ),
+    };
+    p = createStyle(p, {
+      id: 'S1',
+      type: { specId: FORMAT_SPEC_ID, typeId: 'class' },
+      name: 'Loud',
+      values: { attributes: [{ name: 'tag', type: 'String' }] },
+    });
+    p = {
+      ...p,
+      annotations: p.annotations.map((x) =>
+        x.id === 'A4'
+          ? { ...x, style: 'S1', values: { ...x.values, attributes: [] } }
+          : x,
+      ),
+    };
+    const a4 = build(p).annotations.find((x) => x.ref === a('a4'))!;
+    expect(a4.rows.attributes).toHaveLength(1);
+    expect(a4.rows.attributes![0]!.ref).toBeNull();
+    expect(a4.rows.attributes![0]!.values).toMatchObject({ name: 'tag', type: 'String' });
+    // A row the annotation stores itself keeps its reference.
+    const a3 = build(p).annotations.find((x) => x.ref === a('a3'))!;
+    expect(a3.rows.attributes![0]!.ref).toBe(`${a('a3')}/f/attributes/r/r1`);
   });
 });

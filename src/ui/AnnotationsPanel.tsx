@@ -14,6 +14,7 @@ import {
   type Marking,
   type Project,
   type SpecAnnotationType,
+  type Style,
 } from '../model';
 import { fieldLocation, isTableField } from '../store/tableWindow';
 import {
@@ -47,6 +48,7 @@ import { useIssues } from './useIssues';
 import { Button, IconButton } from './controls';
 import {
   offeredTypeChoice,
+  stylesOfType,
   type AnnotationOwnerKind,
   type OfferedTypesEmpty,
 } from './offeredTypes';
@@ -90,7 +92,7 @@ interface TypeStepDialogProps {
   readonly markingId: string;
   readonly ownerKind: AnnotationOwnerKind;
   readonly layer: Layer;
-  readonly onChoose: (type: SpecAnnotationType) => void;
+  readonly onChoose: (type: SpecAnnotationType, style?: Style) => void;
   readonly onCancel: () => void;
 }
 
@@ -114,6 +116,9 @@ function TypeStepDialog({
         types={offer.types}
         emptyMessage={offer.message}
         groups={specLayerOf(project, layer)?.groups}
+        stylesOf={(type) =>
+          layer.spec ? stylesOfType(project, layer.spec.specId, type.id) : []
+        }
         onChoose={onChoose}
       />
     </Dialog>
@@ -129,6 +134,8 @@ type CreateStep =
       readonly type: AnnotationTypeRef;
       readonly definition: SpecAnnotationType;
       readonly owners: readonly Annotation[];
+      /** The style the annotation is created with (decision 30 of #4147). */
+      readonly style?: string;
     }
   | {
       readonly kind: 'no-owner';
@@ -218,19 +225,20 @@ export function AnnotationsPanel({
     type: AnnotationTypeRef,
     owner: string | null,
     role: string | null = null,
+    style?: string,
   ) => {
     steps.close();
     created(
       layer.id,
-      actions.addTypedAnnotation(marking.id, layer.id, type, owner, role),
+      actions.addTypedAnnotation(marking.id, layer.id, type, owner, role, style),
     );
   };
 
-  const chooseType = (layer: Layer, definition: SpecAnnotationType) => {
+  const chooseType = (layer: Layer, definition: SpecAnnotationType, style?: string) => {
     if (!layer.spec) return;
     const type = { specId: layer.spec.specId, typeId: definition.id };
     if (!definition.requiresOwner) {
-      createTyped(layer, type, null);
+      createTyped(layer, type, null, null, style);
       return;
     }
     const owners = validTypedOwners(project, marking.id, type);
@@ -241,7 +249,14 @@ export function AnnotationsPanel({
         owners: ownerTypeNames(project, { type }),
       });
     } else {
-      steps.show({ kind: 'owner', layer, type, definition, owners });
+      steps.show({
+        kind: 'owner',
+        layer,
+        type,
+        definition,
+        owners,
+        ...(style === undefined ? {} : { style }),
+      });
     }
   };
 
@@ -332,7 +347,9 @@ export function AnnotationsPanel({
             markingId={marking.id}
             ownerKind={ownerKind}
             layer={step.layer}
-            onChoose={(definition) => chooseType(step.layer, definition)}
+            onChoose={(definition, style) =>
+              chooseType(step.layer, definition, style?.id)
+            }
             onCancel={() => steps.close()}
           />
         )}
@@ -352,7 +369,13 @@ export function AnnotationsPanel({
                   <Button
                     key={`${owner.id}:${option.role ?? ''}`}
                     onClick={() =>
-                      createTyped(step.layer, step.type, owner.id, option.role)
+                      createTyped(
+                        step.layer,
+                        step.type,
+                        owner.id,
+                        option.role,
+                        step.style,
+                      )
                     }
                   >
                     {option.label}

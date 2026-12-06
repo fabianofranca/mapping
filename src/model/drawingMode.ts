@@ -20,7 +20,17 @@ import { updateById } from './project';
 import { projectIndex } from './projectIndex';
 import { projectNamedLookup } from './projectTokens';
 import { DRAWING_NAME_PATTERN } from './schema';
-import type { DrawingModeMap, Marking, Project, ReadingDirection, Rect } from './types';
+import { withIconPacks, type IconPackSource, type IconSet } from './components/icons';
+import type { InstanceStyle } from './components/style';
+import { styleOf } from './styleResolve';
+import type {
+  Annotation,
+  DrawingModeMap,
+  Marking,
+  Project,
+  ReadingDirection,
+  Rect,
+} from './types';
 
 // Drawing mode (schema v18; a map axis → entry from schema v24, stage #1900): picks the entry of each axis of
 // the specializations' `tokens` (`mode: dark`, or `theme: dark` and `contrast: high`). It belongs to the
@@ -246,12 +256,16 @@ export function componentForDrawing(
   component: ComponentFile,
   containerId: string | null,
   specId: string,
+  annotation?: Annotation,
 ): {
   readonly component: ComponentFile;
   readonly tokens: ResolvedTokens | undefined;
   readonly tokenNamed: NamedTokenLookup;
   readonly direction: ReadingDirection;
   readonly container: InstanceContainer | undefined;
+  readonly style: InstanceStyle | undefined;
+  readonly icons: IconSet | undefined;
+  readonly iconPacks: readonly IconPackSource[];
 } {
   const mode = effectiveDrawingMode(p, containerId);
   const tokens =
@@ -265,7 +279,21 @@ export function componentForDrawing(
     direction: effectiveDirection(p, containerId),
     // Only a component that reads `$container.*` pays for the container's size and classes.
     container: readContainerOf(p, component, containerId, specId),
+    // The style and the icon set the drawing reads (`$style.name`, `<pack>:<name>`), so the measurements agree with it.
+    style: instanceStyleOf(p, annotation),
+    icons: withIconPacks(component.resolvedIcons, p.iconPacks ?? []),
+    // A nested component node merges them into its own icon set.
+    iconPacks: p.iconPacks ?? [],
   };
+}
+
+/** The `$style.name` input of an annotation: `undefined` without a (valid) style. */
+export function instanceStyleOf(
+  p: Project,
+  annotation: Annotation | undefined,
+): InstanceStyle | undefined {
+  const name = annotation === undefined ? undefined : styleOf(p, annotation)?.name;
+  return name === undefined ? undefined : { name };
 }
 
 /**
@@ -329,12 +357,18 @@ export function drawOptions(drawn: {
   readonly direction: ReadingDirection;
   readonly anchor?: InstanceAnchor | undefined;
   readonly container?: InstanceContainer | undefined;
+  readonly style?: InstanceStyle | undefined;
+  readonly icons?: IconSet | undefined;
+  readonly iconPacks?: readonly IconPackSource[] | undefined;
 }): {
   tokens?: ResolvedTokens;
   tokenNamed?: NamedTokenLookup;
   direction?: 'rtl';
   anchor?: InstanceAnchor;
   container?: InstanceContainer;
+  style?: InstanceStyle;
+  icons?: IconSet;
+  iconPacks?: readonly IconPackSource[];
 } {
   return {
     ...(drawn.tokens === undefined ? {} : { tokens: drawn.tokens }),
@@ -342,5 +376,10 @@ export function drawOptions(drawn: {
     ...(drawn.direction === 'rtl' ? { direction: 'rtl' as const } : {}),
     ...(drawn.anchor === undefined ? {} : { anchor: drawn.anchor }),
     ...(drawn.container === undefined ? {} : { container: drawn.container }),
+    ...(drawn.style === undefined ? {} : { style: drawn.style }),
+    ...(drawn.icons === undefined ? {} : { icons: drawn.icons }),
+    ...(drawn.iconPacks === undefined || drawn.iconPacks.length === 0
+      ? {}
+      : { iconPacks: drawn.iconPacks }),
   };
 }

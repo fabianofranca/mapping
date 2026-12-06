@@ -43,6 +43,8 @@ const EXCEPTIONS: Record<string, string> = {
     'the schema declares the column with the shape of the field, but a column of a column does not exist',
   'spec:layers[].annotationTypes[].fields[].columns[].codeOnly':
     'the schema declares the column with the shape of the field, but codeOnly is only valid on a top-level field (a column refuses it)',
+  'spec:layers[].annotationTypes[].fields[].columns[].appearance':
+    'the schema declares the column with the shape of the field, but appearance is only valid on a top-level field (a column refuses it)',
   'spec:layers[].annotationTypes[].accessibility.parts[].touchTarget':
     'a part has no touch target: the key is accepted by the shape only to be rejected at its exact path',
   'spec:fonts[].style':

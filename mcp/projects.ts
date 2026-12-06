@@ -9,6 +9,7 @@ import {
   hasLoadedPackage,
   loadSpecComponents,
   projectIndex,
+  referencedIconPackFilesOf,
   referencedSpecFilesOf,
   type ComponentCatalog,
   type DeserializeError,
@@ -18,6 +19,7 @@ import {
   type SpecFont,
   type SpecComponents,
   type SpecFileWarning,
+  withPackIcons,
 } from '../src/model';
 import { resolvePath, type LoadedFont } from '../src/model/components/library';
 import { ToolError } from './errors';
@@ -573,11 +575,39 @@ async function parseMapping(reader: ProjectReader, text: string): Promise<Parsed
     read.set(file, specText);
     if (specText !== null) specs.set(file, specText);
   }
+  const packs = await readPackTexts(reader, referencedIconPackFilesOf(raw), read);
   const contentHash = [
     sha1(text),
-    ...[...specs].map(([file, t]) => `${file}:${sha1(t)}`),
+    ...[...specs, ...packs].map(([file, t]) => `${file}:${sha1(t)}`),
   ].join(',');
-  return { result: deserializeParsed(raw, undefined, specs), contentHash, specs: read };
+  const parsed = deserializeParsed(raw, undefined, specs);
+  // A missing or invalid pack file leaves that pack with `icons: null` (like a missing `specs/` copy: it still opens).
+  const result = parsed.ok
+    ? { ...parsed, project: withPackIcons(parsed.project, packs) }
+    : parsed;
+  return { result, contentHash, specs: read };
+}
+
+/** A pack file is exactly `icons/<id>.json`: nothing else a `mapping.json` cites is read as one. */
+const PACK_FILE_RE = /^icons\/[a-z0-9][a-z0-9-]*\.json$/;
+
+/**
+ * The text of each pack file that is in the project folder (the reader refuses a `..`, absolute or linked-out
+ * path). Each one read is also recorded in `read` (`null`: not there), so a cache hit compares the packs too.
+ */
+async function readPackTexts(
+  reader: ProjectReader,
+  files: readonly string[],
+  read: Map<string, string | null>,
+): Promise<Map<string, string>> {
+  const texts = new Map<string, string>();
+  for (const file of files) {
+    if (!PACK_FILE_RE.test(file)) continue;
+    const text = await reader.text(file);
+    read.set(file, text);
+    if (text !== null) texts.set(file, text);
+  }
+  return texts;
 }
 
 /** What `readParsed` returns and the parse cache keeps: a project that loaded, with the texts it came from. */
