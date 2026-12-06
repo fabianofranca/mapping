@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { IntentNode } from '../../src/model/intentTree';
 import {
@@ -34,6 +32,23 @@ interface Entry {
   appliesIn: Record<string, string[]>;
 }
 
+/** Where `get_pattern` reads the library: its folder under the roots, or the copy the project applied. */
+const SOURCES = [
+  { name: 'by path', args: { path: `${PROJECT}/specs/ui` } },
+  { name: 'from the applied copy', args: { project: PROJECT, specId: 'ui' } },
+] as const;
+
+/** The pattern as `get_pattern` returns it: the trees an agent would hand to `create_tree`. */
+async function fetchPattern(
+  ws: Served,
+  source: (typeof SOURCES)[number],
+  id: string,
+): Promise<PatternFile> {
+  const result = await ws.mcp.call<PatternFile>('get_pattern', { ...source.args, id });
+  expect(result.isError, `${source.name}: ${id}`).not.toBe(true);
+  return result.data;
+}
+
 const patterns = readSpecJson(UI).patterns as Entry[];
 const containerOf = (id: string): { name: string; width: number; height: number } => {
   const sizes = (
@@ -46,12 +61,8 @@ const containerOf = (id: string): { name: string; width: number; height: number 
   return sizes[id === 'team-list' ? 'Phone' : 'Desktop']!;
 };
 
-const readPattern = (entry: Entry): PatternFile =>
-  JSON.parse(readFileSync(join(UI.dir, entry.file), 'utf8')) as PatternFile;
-
 /** The batch that creates a pattern: its container, its tree and one linked container per state. */
-function creation(entry: Entry): Record<string, unknown>[] {
-  const file = readPattern(entry);
+function creation(entry: Entry, file: PatternFile): Record<string, unknown>[] {
   const size = containerOf(entry.id);
   const frame = (as: string, name: string, extra: object = {}) => ({
     op: 'add_container',
@@ -74,64 +85,102 @@ function creation(entry: Entry): Record<string, unknown>[] {
 
 describe('the reference patterns of ui are created without a problem', () => {
   let ws: Served;
+  // `source name` → pattern id → what `get_pattern` returned.
+  const fetched = new Map<string, Map<string, PatternFile>>();
   beforeAll(async () => {
     ws = await libraryWorkspace([UI]);
+    for (const source of SOURCES) {
+      const byId = new Map<string, PatternFile>();
+      for (const entry of patterns)
+        byId.set(entry.id, await fetchPattern(ws, source, entry.id));
+      fetched.set(source.name, byId);
+    }
   }, 60_000);
   afterAll(async () => {
     await ws?.close();
   });
+  const fileOf = (source: string, id: string): PatternFile =>
+    fetched.get(source)!.get(id)!;
 
   it('lists the two patterns of the table', () => {
     expect(patterns.map((p) => p.id)).toEqual(['team-list', 'team-list-wide']);
-    expect(patterns.map((p) => (readPattern(p).states ?? []).map((s) => s.id))).toEqual([
-      ['empty', 'loading', 'error'],
-      [],
-    ]);
+    for (const source of SOURCES)
+      expect(
+        patterns.map((p) => (fileOf(source.name, p.id).states ?? []).map((s) => s.id)),
+      ).toEqual([['empty', 'loading', 'error'], []]);
   });
 
-  it.each(patterns.map((p) => [p.id, p] as const))(
-    '%s: plan_changes gives no error and no new item',
-    async (_id, entry) => {
-      const planned = await plan(ws.mcp, creation(entry));
-      expect(planned.errors ?? []).toEqual([]);
-      expect(planned.valid).toBe(true);
-      expect(planned.issues.new).toEqual([]);
-    },
-  );
+  it('get_pattern gives the same trees by path and from the applied copy', () => {
+    for (const entry of patterns)
+      expect(fileOf('by path', entry.id)).toEqual(
+        fileOf('from the applied copy', entry.id),
+      );
+  });
 
-  it('team-list: the design audit gives no finding on any of its four containers', async () => {
-    const entry = patterns[0]!;
-    const { containers } = await runOperations(UI, creation(entry));
-    expect(containers).toHaveLength(4);
-    for (const { name, audit } of containers) {
-      expect(audit.findings, name).toEqual([]);
-      expect(audit.skipped, name).toEqual([]);
-    }
-  }, 60_000);
+  it.each(
+    SOURCES.flatMap((source) =>
+      patterns.map((p) => [`${source.name}: ${p.id}`, source.name, p] as const),
+    ),
+  )('%s: plan_changes gives no error and no new item', async (_label, source, entry) => {
+    const planned = await plan(ws.mcp, creation(entry, fileOf(source, entry.id)));
+    expect(planned.errors ?? []).toEqual([]);
+    expect(planned.valid).toBe(true);
+    expect(planned.issues.new).toEqual([]);
+  });
+
+  it.each(SOURCES.map((s) => [s.name] as const))(
+    'team-list %s: the design audit gives no finding on any of its four containers',
+    async (source) => {
+      const entry = patterns[0]!;
+      const { containers } = await runOperations(
+        UI,
+        creation(entry, fileOf(source, entry.id)),
+      );
+      expect(containers).toHaveLength(4);
+      for (const { name, audit } of containers) {
+        expect(audit.findings, name).toEqual([]);
+        expect(audit.skipped, name).toEqual([]);
+      }
+    },
+    60_000,
+  );
 
   // `ui`'s `screen` pads its content by 16 units and the design guide of `ui` asks for 24 in an expanded window
   // (`design.spacing.screenMargin`), so every tree that is rooted at a `screen` gives the same three `edge-crowded`
   // findings on a desktop container: the title of the app bar and the content, on its two sides. The tree cannot
   // fix it (a `screen` has no field for it, and a tree without the `screen` is not a screen), and the phase changes
   // neither the audit nor the library, so the findings are pinned as observed, each read and judged right.
-  it('team-list-wide: the design audit gives only the three edge-crowded findings of the screen margin', async () => {
-    const { containers } = await runOperations(UI, creation(patterns[1]!));
-    expect(containers).toHaveLength(1);
-    const { audit } = containers[0]!;
-    expect(audit.skipped).toEqual([]);
-    expect(
-      audit.findings.map((f) => [f.check, f.rule, f.discriminator, f.measured]),
-    ).toEqual([
-      [
-        'edge-crowded',
-        'spacing.screen-margin',
-        'left',
-        { side: 'left', distance: 16, text: 'Team' },
-      ],
-      ['edge-crowded', 'spacing.screen-margin', 'left', { side: 'left', distance: 16 }],
-      ['edge-crowded', 'spacing.screen-margin', 'right', { side: 'right', distance: 16 }],
-    ]);
-  }, 60_000);
+  it.each(SOURCES.map((s) => [s.name] as const))(
+    'team-list-wide %s: the design audit gives only the three edge-crowded findings of the screen margin',
+    async (source) => {
+      const entry = patterns[1]!;
+      const { containers } = await runOperations(
+        UI,
+        creation(entry, fileOf(source, entry.id)),
+      );
+      expect(containers).toHaveLength(1);
+      const { audit } = containers[0]!;
+      expect(audit.skipped).toEqual([]);
+      expect(
+        audit.findings.map((f) => [f.check, f.rule, f.discriminator, f.measured]),
+      ).toEqual([
+        [
+          'edge-crowded',
+          'spacing.screen-margin',
+          'left',
+          { side: 'left', distance: 16, text: 'Team' },
+        ],
+        ['edge-crowded', 'spacing.screen-margin', 'left', { side: 'left', distance: 16 }],
+        [
+          'edge-crowded',
+          'spacing.screen-margin',
+          'right',
+          { side: 'right', distance: 16 },
+        ],
+      ]);
+    },
+    60_000,
+  );
 });
 
 describe('team-list is the Team screen of the fixture', () => {
@@ -157,7 +206,7 @@ describe('team-list is the Team screen of the fixture', () => {
       expect(result.data.trees[0]!.omitted).toEqual([]);
       read.push(result.data.trees[0]!.tree);
     }
-    const file = readPattern(patterns[0]!);
+    const file = await fetchPattern(ws, SOURCES[1], patterns[0]!.id);
     expect(read[0]).toEqual(file.tree);
     expect((file.states ?? []).map((s) => s.tree)).toEqual(read.slice(1));
   });

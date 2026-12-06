@@ -1095,6 +1095,7 @@ describe('resources and instructions', () => {
       'get_library_document',
       'get_marking',
       'get_marking_image',
+      'get_pattern',
       'get_perspective',
       'get_project',
       'get_project_at',
@@ -1107,6 +1108,7 @@ describe('resources and instructions', () => {
       'import_icons',
       'list_components',
       'list_markings',
+      'list_patterns',
       'list_projects',
       'list_proposals',
       'list_reference_libraries',
@@ -1187,6 +1189,10 @@ describe('resources and instructions', () => {
     // Stage #3588, FC3 (decision 14): choosing a component for a job points to search_components.
     expect(mcp.client.getInstructions()).toContain(
       'To choose a component for a job, call search_components before reading the components one by one.',
+    );
+    // Stage #3591, SP3: the two pattern tools exist and say what they return.
+    expect(mcp.client.getInstructions()).toContain(
+      "list_patterns lists the screen patterns of the libraries in scope and the screens the project already has, ranked by a question; get_pattern returns one pattern's tree and states in the form create_tree takes.",
     );
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(
