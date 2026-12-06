@@ -101,6 +101,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 89 | R95 — Project people | `REPO/examples/full-example` (a folder copy inside a `git` repository of its own), the shell with `git`, `jq`, `unzip` and `python3`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
 | 90 | R96 — Type styles and icon packs | `REPO` built, the shell, `jq`, ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app, the package `REPO/examples/libraries/type-styles/`; with its own visual pass | 30 min |
 | 91 | R99 — The MCP on a large workspace | `REPO` built (`npm run build:mcp`) and `npm run perf:mcp -- --write` (the 14 MB project `big` and the package folder `m3c`), the shell, `python3`, Node and the MCP over stdio (without section 6); no app, no visual pass | 20 min |
+| 92 | R83 — Screen patterns and role trees | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`; the shell copies them and writes the role trees and eight edited copies), `npm run build:mcp`, the shell, `jq`, ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app for R83.6, R83.11 and R83.13; the drawings of R83.5, R83.7 and R83.8 are opened and looked at; no visual pass | 30 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -745,6 +746,12 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R81 -->
 
 - R81 uses a workspace of its own (`ws` in `W81`), the `tests/fixtures/screen-libraries/` libraries (the shell copies them and makes edited copies), the shell, `jq` and the MCP client over stdio; R81.8 and R81.14 also use Playwright over CDP and the app. The steps follow in sequence (R81.8 applies the libraries that R81.8 reads and R81.14 uses a project of its own) and depend on no other script nor section 6. Without the MCP, mark all but R81.8 and R81.14's app part "not executed (no MCP)".
+
+<!-- /roteiros -->
+
+<!-- roteiros: R83 -->
+
+- R83 uses a workspace of its own (`ws` in `W83`), the `tests/fixtures/screen-libraries/` libraries (the shell copies them, writes the role trees and makes edited copies), the shell, `jq`, ImageMagick and the MCP client over stdio; R83.6, R83.11 and R83.13 also use Playwright over CDP and the app. The steps follow in sequence (R83.6 proposes the batch of R83.5; R83.13 and R83.14 use the project of R83.6) and depend on no other script nor section 6. Without the MCP, mark all but the app part of R83.6, R83.11 and R83.13 "not executed (no MCP)".
 
 <!-- /roteiros -->
 
@@ -6674,6 +6681,190 @@ node -e "const a=s=>{const p=require('fs').readFileSync(s,'utf8').split(/^=== /m
 | R81.14 | **The app keeps the key.** **Shell:** `mkdir -p "$W81/ws/projects/appui"`. In the app, **Open folder** `ws/projects/appui` (`select_folder`; confirm **Create** if it asks), choose **Edit**, **Specializations** › **Apply folder…** `ws/specializations/ui`, read the **Package** window, **Apply**; wait for **Saved**. **New container** › **Preset size** **Phone · 360 × 800**, Name `Home`, **Create container**; wait for **Saved**; read the console errors, then open the **Catalog** window. Run the R81.14 shell. | **Screen:** the **Package** window says "0 error(s) and 0 warning(s)."; the library is applied with no error and no library warning; the container `Home` is created and **Saved** shows; the console has no error; the Catalog opens the library and lists its types as before. **Disk:** `ls` lists `ui.spec.json` among the files of `specs/ui/`; the count is `27` and `cmp=0` (the applied copy keeps every `usage` as written); the `grep -c` prints `0` (`mapping.json` stores nothing of it). **Response:** the last line prints `true`: `render_catalog` with `project` and `specId` `ui` gives the same legend (numbers and types) as R81.10's page. |
 
 R81 leaves `ws` (with the projects `both` and `appui` and the copies of the libraries), `img/` and the files in `W81`; no other script uses them.
+
+### R83 — Screen patterns and role trees
+
+**What it covers:** the screen patterns stage (#3591, SP1 to SP6; MCP minor): the `patterns` key of a specialization (`formatVersion` 32: a file per pattern with its tree and states, and an optional document), `list_patterns` and `get_pattern` (a library by `path` or a project, with the screens it already has), `translate_roles` (a role tree translated into the types of the libraries in scope, with what had no type) and the key the app keeps in the applied copy. It runs on the two shared test libraries: `ui` declares two patterns and `blocks` none, so the same role tree is translated with and without what a library declares.
+
+**Setup.** The shell, `jq`, ImageMagick (`compare`) and the MCP client over stdio (appendix A); section 6 is not needed. R83.6, R83.11 and R83.13 also use Playwright over CDP and the app. `REPO` is the Mapping clone (recipe 1 of appendix A) with `npm run build:mcp` done and `W83` the working folder; its `ws` folder is the server's workspace, with the roots `projects` and `specializations`. The libraries come from `REPO/tests/fixtures/screen-libraries/`, copied because the steps edit copies; a `path` is the folder's name inside `specializations`. The role trees are files the shell writes in `ws/scratch`. The expected values are the ones pinned by `tests/mcp/patterns.test.ts`, `tests/mcp/translateRoles.test.ts` and `tests/model/roleTree/fixtures.test.ts`.
+
+```bash
+export W83=<work folder>/r83 && mkdir -p "$W83/ws/projects" "$W83/ws/specializations" "$W83/ws/scratch" "$W83/img" && cd "$REPO"
+npm run build:mcp
+export FX="$REPO/tests/fixtures/screen-libraries"
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--root\",\"specializations\",\"--scratch\",\"scratch\"]"
+cp -r "$FX/ui" "$W83/ws/specializations/ui" && cp -r "$FX/blocks" "$W83/ws/specializations/blocks"
+# Runs a calls file in the workspace; images go to $W83/img.
+mcp() { local c="$PWD/$1" o="$PWD/$2"; (cd "$W83/ws" && WS="$W83/ws" IMGDIR="$W83/img" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$c" > "$o" 2> "$o.err"); }
+# The N-th response of an output file, as JSON.
+resp() { node -e 'const t=require("fs").readFileSync(process.argv[1],"utf8").split(/^=== /m).slice(2)[process.argv[2]-1];const s=JSON.parse(t.slice(t.indexOf("\n")+1))[0];console.log(typeof s==="string"?s:JSON.stringify(s))' "$@"; }
+# The role trees: "Team by roles", with `otherwise`, with chosen types, and with four mistakes.
+cd "$W83" && cd ws/scratch
+echo '{"kind":"screen","children":[{"kind":"app-bar"},{"role":"searchbox"},{"kind":"list","children":[{"kind":"list-item"},{"kind":"list-item"},{"kind":"list-item"}]},{"role":"button","emphasis":"high"}]}' > TEAM.json
+echo '{"kind":"screen","children":[{"kind":"app-bar"},{"role":"searchbox","otherwise":[{"role":"textbox"}]},{"kind":"list","otherwise":[{"kind":"column"}],"children":[{"kind":"list-item"},{"kind":"list-item"},{"kind":"list-item"}]},{"role":"button","emphasis":"high"}]}' > TEAM-OR.json
+echo '{"kind":"screen","children":[{"kind":"app-bar"},{"role":"searchbox"},{"kind":"list","children":[{"type":"list-item"},{"type":"list-item"},{"type":"list-item"},{"type":"nope"}]},{"role":"button","emphasis":"high"}]}' > TEAM-GIVEN.json
+echo '{"kind":"screen","children":[{"role":"nope"},{"role":"button","rect":{"x":0,"y":0,"width":10,"height":10}},{"type":"ui/button","role":"button"},{"role":"searchbox","values":{"placeholder":"x"}}]}' > TEAM-BAD.json
+cd "$W83"
+```
+
+R83.1 validates the two libraries, R83.2 lists their patterns, R83.3 asks a question and filters by class, R83.4 reads one pattern and one that does not exist:
+
+```bash
+cd "$W83" && cat > c1.json <<'EOF2'
+[{"name":"validate_library","args":{"path":"ui"}},
+ {"name":"validate_library","args":{"path":"blocks"}},
+ {"name":"list_patterns","args":{"path":"ui"}},
+ {"name":"list_patterns","args":{"path":"blocks"}},
+ {"name":"list_patterns","args":{"path":"ui","query":"members"}},
+ {"name":"list_patterns","args":{"path":"ui","query":"invoice"}},
+ {"name":"list_patterns","args":{"path":"ui","containerClasses":{"window":"expanded"}}},
+ {"name":"get_pattern","args":{"path":"ui","id":"ui/team-list"}},
+ {"name":"get_pattern","args":{"path":"ui","id":"ui/nope"}}]
+EOF2
+mcp c1.json o1.txt
+for i in 1 2; do resp o1.txt $i | jq -c '[.valid,(.errors|length),(.warnings|length),.spec.patterns]'; done
+resp o1.txt 3 | jq -c '[[.patterns[]|[.id,.states,.hasDoc,.root,.nodes]],has("screens")]'
+resp o1.txt 4 | jq -c '[.patterns,.libraries]'
+resp o1.txt 5 | jq -c '[(.patterns|map(.id)),.patterns[0].why]'
+resp o1.txt 6 | jq -c '[.patterns,.unmatched,.hint]'
+resp o1.txt 7 | jq -c '[.patterns[].id]'
+resp o1.txt 8 | jq -c '[.id,.when,(.doc|startswith("# Team list")),.root,(.states|map(.id)),([.tree|..|objects|select(has("type"))|.type]|all(startswith("ui/")))]'
+resp o1.txt 9 | jq -c '.error|[.code,.available]'
+```
+
+R83.5 builds the Team screen from the pattern, in a project of its own, and draws it; a second project does the same with the fixture's Team batch:
+
+```bash
+cd "$W83"
+jq -nc --argjson p "$(resp o1.txt 8)" '[{op:"apply_specialization",file:"ui"}] + ([{as:"$team",name:"Team",tree:$p.tree}] + ($p.states|map({as:("$"+.id),name:("Team — "+.id),tree:.tree,variantOf:"$team"})) | map([({op:"add_container",as:.as,name:.name,width:360,height:800,background:{"$token":"surface"},variantOf:.variantOf}|with_entries(select(.value!=null))),{op:"create_tree",container:.as,tree:.tree}]) | add)' > batch5.json
+jq -c --slurpfile f "$FX/screens/ui-team.operations.json" -n '[{"op":"apply_specialization","file":"ui"}] + $f[0]' > batch5ref.json
+jq -nc --slurpfile b batch5.json --slurpfile r batch5ref.json '[{"name":"create_project","args":{"path":"pattern-ui","name":"Pattern UI","root":"projects"}},
+ {"name":"plan_changes","args":{"project":"pattern-ui","operations":$b[0]}},
+ {"name":"render_container","args":{"project":"pattern-ui","ref":"$team","operations":$b[0]},"save":"pattern-team.png"},
+ {"name":"create_project","args":{"path":"pattern-ref","name":"Pattern ref","root":"projects"}},
+ {"name":"render_container","args":{"project":"pattern-ref","ref":"$team","operations":$r[0]},"save":"ref-team.png"}]' > c5.json
+mcp c5.json o5.txt
+resp o5.txt 2 | jq -c '[.valid,(.errors|length),.issues.new,has("design")]'
+compare -metric AE img/pattern-team.png img/ref-team.png null: ; echo
+```
+
+R83.6 proposes that batch on `pattern-ui` (the shell part; the app applies it), then reads the project:
+
+```bash
+cd "$W83" && jq -nc --slurpfile b batch5.json '[{"name":"propose_changes","args":{"project":"pattern-ui","title":"Team","operations":$b[0]}}]' > c6.json && mcp c6.json o6.txt
+resp o6.txt 1 | jq -c '[.valid,.proposed]'
+# after the app step (Saved):
+cat > c6b.json <<'EOF2'
+[{"name":"list_patterns","args":{"project":"pattern-ui"}}]
+EOF2
+mcp c6b.json o6b.txt
+resp o6b.txt 1 | jq -c '[(.patterns|map(.id)),([.libraries[]|select(.spec=="ui")|.patterns]),[.screens[]|[.name,.trees]],(.screens[0].variants|length),(.screens[0].nodes>=11),(.screens[1:]|all(.variants|length>=1))]'
+REF=$(resp o6b.txt 1 | jq -r '.screens[0].ref')
+jq -nc --arg r "$REF" '[{"name":"get_tree","args":{"project":"pattern-ui","ref":$r}}]' > c6c.json && mcp c6c.json o6c.txt
+resp o6c.txt 1 | jq -S '.trees[0].tree' > tree-read.json; resp o1.txt 8 | jq -S .tree > tree-given.json; cmp tree-read.json tree-given.json; echo "cmp=$?"
+```
+
+R83.7 translates the role tree with `ui` (the metadata is read), checks the plan and draws it; R83.8 does the same with `blocks`, with nothing declared, and with the `otherwise` copy; R83.9 and R83.10 are the two kinds of mistake:
+
+```bash
+cd "$W83" && cat > c7.json <<'EOF2'
+[{"name":"translate_roles","args":{"path":"ui","file":"TEAM.json"}},
+ {"name":"translate_roles","args":{"path":"blocks","file":"TEAM.json"}},
+ {"name":"translate_roles","args":{"path":"blocks","file":"TEAM-OR.json"}},
+ {"name":"translate_roles","args":{"path":"ui","file":"TEAM-GIVEN.json"}},
+ {"name":"translate_roles","args":{"path":"ui","file":"TEAM-BAD.json"}}]
+EOF2
+mcp c7.json o7.txt
+resp o7.txt 1 | jq -c '[.trees[0].tree.type,(.trees[0].tree.children|map([.type,.slot])),.trees[0].tree.children[3].values,(.trees[0].tree.children[2].children|length),.unmapped,has("hint"),(.mapped|all(has("source"))),(.types|map([.type,(.fields|length)]))]'
+resp o7.txt 2 | jq -c '[.trees[0].tree.type,.trees[0].tree.children[0].type,.trees[0].tree.children[4],([.trees[0].tree.children[1,2,3].type]),(.mapped[0].source),(.unmapped|map([.node,.reason])),.counts.unmapped,.hint]'
+resp o7.txt 3 | jq -c '[.trees[0].tree.children[1].type,.trees[0].tree.children[2].type,([.mapped[]|select(.substituteFor)|[.type,.substituteFor]]),.unmapped,.counts.substituted]'
+resp o7.txt 4 | jq -c '[([.mapped[]|select(.source=="given")|.type]),(.unmapped|map([.wanted.type,.reason])),(.trees|length),.counts.given]'
+resp o7.txt 5 | jq -c '.error|[.code,(.problems|length),(.problems|map(.node)),(.available.roles|length),(.available.kinds|length)]'
+resp o7.txt 5 | jq -c 'keys'
+T7=$(resp o7.txt 1 | jq -c '.trees[0].tree'); T8=$(resp o7.txt 3 | jq -c '.trees[0].tree')
+jq -nc --argjson t "$T7" '[{op:"apply_specialization",file:"ui"},{op:"add_container",as:"$screen",name:"Team",width:360,height:800,background:{"$token":"surface"}},{op:"create_tree",container:"$screen",tree:$t}]' > b7.json
+jq -nc --argjson t "$T8" '[{op:"apply_specialization",file:"blocks"},{op:"add_container",as:"$screen",name:"Team",width:360,height:800,background:"#FFFFFF"},{op:"create_tree",container:"$screen",tree:$t}]' > b8.json
+jq -nc --slurpfile a b7.json --slurpfile b b8.json '[{"name":"create_project","args":{"path":"roles-ui","name":"Roles UI","root":"projects"}},
+ {"name":"plan_changes","args":{"project":"roles-ui","operations":$a[0]}},
+ {"name":"render_container","args":{"project":"roles-ui","ref":"$screen","operations":$a[0]},"save":"roles-ui.png"},
+ {"name":"create_project","args":{"path":"roles-blocks","name":"Roles Blocks","root":"projects"}},
+ {"name":"plan_changes","args":{"project":"roles-blocks","operations":$b[0]}},
+ {"name":"render_container","args":{"project":"roles-blocks","ref":"$screen","operations":$b[0]},"save":"roles-blocks.png"}]' > c78.json
+mcp c78.json o78.txt
+resp o78.txt 2 | jq -c '[.valid,(.errors|length),.issues.new]'; resp o78.txt 5 | jq -c '[.valid,(.errors|length),.issues.new]'
+```
+
+R83.11 builds a project with both libraries (the shell proposes, the app applies) and reads it; R83.12 validates the broken copies; R83.14 checks that the reads write nothing:
+
+```bash
+cd "$W83" && jq -nc '[{"name":"create_project","args":{"path":"both","name":"Both","root":"projects"}},
+ {"name":"propose_changes","args":{"project":"both","title":"Both libraries","operations":[{"op":"apply_specialization","file":"ui"},{"op":"apply_specialization","file":"blocks"}]}}]' > c11.json && mcp c11.json o11.txt
+# after the app step (Saved):
+cat > c11b.json <<'EOF2'
+[{"name":"list_patterns","args":{"project":"both"}},
+ {"name":"translate_roles","args":{"project":"both","file":"TEAM.json"}},
+ {"name":"translate_roles","args":{"project":"both","specId":"blocks","file":"TEAM.json"}}]
+EOF2
+mcp c11b.json o11b.txt
+resp o11b.txt 1 | jq -c '[(.patterns|map(.id)),([.libraries[]|select(.spec=="ui" or .spec=="blocks")|[.spec,.patterns,.hint]])]'
+resp o11b.txt 2 | jq -c '[.trees[0].tree|..|objects|select(has("type"))|.type]|all(startswith("ui/"))'
+resp o11b.txt 3 | jq -c '[.trees[0].tree.type,.counts]'
+S=ws/specializations; P=patterns/ui-team-list.json
+mkcopy() { rm -rf $S/$1 && cp -r $S/ui $S/$1; }
+for k in old nofile type field slot dupstate nokey nofiles; do mkcopy ui-$k; done
+jq '.formatVersion=31' $S/ui/ui.spec.json > $S/ui-old/ui.spec.json
+jq '.patterns[0].file="patterns/nope.json"' $S/ui/ui.spec.json > $S/ui-nofile/ui.spec.json
+jq '.tree.children[2].children[0].type="ui/nope"' $S/ui/$P > $S/ui-type/$P
+jq '.tree.children[2].children[0].values.nope="x"' $S/ui/$P > $S/ui-field/$P
+jq '.tree.children[2].children[0].slot="nope"' $S/ui/$P > $S/ui-slot/$P
+jq '.states[1].id=.states[0].id' $S/ui/$P > $S/ui-dupstate/$P
+jq 'del(.patterns)' $S/ui/ui.spec.json > $S/ui-nokey/ui.spec.json
+jq 'del(.patterns)' $S/ui/ui.spec.json > $S/ui-nofiles/ui.spec.json && rm -r $S/ui-nofiles/patterns
+jq -n '[(["old","nofile","type","field","slot","dupstate","nokey","nofiles"][]|"ui-"+.|{"name":"validate_library","args":{"path":.}})] + [{"name":"list_patterns","args":{"path":"ui-nofiles"}}]' > c12.json && mcp c12.json o12.txt
+for i in 1 2 3 4 5 6; do resp o12.txt $i | jq -c '[.valid,(.errors|map([.path,.message]))]'; done
+for i in 7 8; do resp o12.txt $i | jq -c '[.valid,(.errors|length),(.warnings|map([.file,.message]))]'; done
+resp o12.txt 9 | jq -c '[.patterns,.libraries[0].hint]'
+```
+
+R83.13 reads the disk after the app step; R83.14 checks that the reads write nothing:
+
+```bash
+cd "$W83" && P=ws/projects/pattern-ui
+ls $P/specs/ui/patterns
+jq -c .patterns $P/specs/ui/ui.spec.json > applied.json; jq -c .patterns "$FX/ui/ui.spec.json" > source.json; cmp applied.json source.json; echo "cmp=$?"
+grep -c 'team-list' $P/mapping.json
+# R83.14: the revision and a checksum of the project and of the library, before and after the reads
+sum14() { jq .revision $P/mapping.json; (cd ws && find projects/pattern-ui specializations/ui -type f | sort | xargs sha256sum | sha256sum); }
+sum14 > before14.txt
+cat > c14.json <<'EOF2'
+[{"name":"list_patterns","args":{"project":"pattern-ui"}},
+ {"name":"get_pattern","args":{"project":"pattern-ui","id":"ui/team-list"}},
+ {"name":"translate_roles","args":{"project":"pattern-ui","file":"TEAM.json"}},
+ {"name":"list_patterns","args":{"path":"ui"}},
+ {"name":"get_pattern","args":{"path":"ui","id":"ui/team-list"}},
+ {"name":"translate_roles","args":{"path":"ui","file":"TEAM.json"}}]
+EOF2
+mcp c14.json o14.txt; sum14 > after14.txt; cmp before14.txt after14.txt; echo "cmp=$?"; cat after14.txt
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R83.1 | **The two libraries.** Run the R83.1 shell (`validate_library` of `ui` and of `blocks`). | **Response:** `[true,0,0,2]` for `ui` and `[true,0,0,0]` for `blocks`: both valid, no error and no warning; `patterns` in the `spec` block is `2` and `0`. |
+| R83.2 | **Listing.** The next two lines (`list_patterns` of `ui` and of `blocks`). | **Response:** `ui` gives `[["ui/team-list",["empty","loading","error"],true,"ui/screen",11],["ui/team-list-wide",[],false,"ui/screen",14]]` and then `false` (no `screens` key on a library by `path`). `blocks` gives `[[],[{"spec":"blocks","name":"Blocks","patterns":0,"hint":"this library declares no screen pattern"}]]`: no pattern, no error. |
+| R83.3 | **A question and a class.** The next three lines (`query` "members", `query` "invoice", `containerClasses` `{ "window": "expanded" }`). | **Response:** "members": `["ui/team-list"]` first, with `why` `{"words":"member","in":"alias","weight":5}`: it names the alias. "invoice": `[[],["invoice"],"no pattern or screen matched; call it without query to list them all"]`. The class: `["ui/team-list-wide"]` only. |
+| R83.4 | **One pattern.** The last two lines (`get_pattern` of `ui/team-list` and of `ui/nope`). | **Response:** `ui/team-list`, the `when` ("A screen that lists the members of a team, finds one by name and invites another."), `true` (the document starts with `# Team list`), `ui/screen`, the three states `["empty","loading","error"]` and `true` (every `type` of the tree is `ui/<typeId>`). `ui/nope`: `["not-found",["ui/team-list","ui/team-list-wide"]]`, the two ids in `available`. |
+| R83.5 | **A screen from the pattern.** Run the R83.5 shell (the Team batch with `create_tree` of the tree and of each state; `plan_changes`; `render_container` of `$team`, saved as `pattern-team.png`; the same screen in `pattern-ref` from the fixture's batch), then **open `img/pattern-team.png`**. | **Response:** `[true,0,[],false]`: valid, no error, no new issue, no `design` key. The last line prints `0`: `compare -metric AE` of the two images is zero. **Image:** the title bar "Team", the search field "Search members", three members with a name, a role and a chevron, the filled button "Invite member" and a navigation bar with "Team" active; nothing overlaps. |
+| R83.6 | **The project's screens.** Run the first two lines of the R83.6 shell (`propose_changes` of the batch of R83.5 on `pattern-ui`). In the app: `select_folder` `ws/projects/pattern-ui` (**Open folder**), **Review**, **Accept all changes**, **Apply accepted**, **Exit review**, wait for **Saved**. Run the rest of the shell. | **Response:** `[true,true]` for the proposal. Then `[["ui/team-list","ui/team-list-wide"],[2],[["Team",1],["Team — empty",1],["Team — loading",1],["Team — error",1]],3,true,true]`: the two patterns, four screens with one tree each, `Team` with the other three in `variants`. The `cmp` prints `cmp=0`: `get_tree` of `Team` gives the tree of R83.4. |
+| R83.7 | **A role tree, with the metadata.** Run the R83.7 shell (`translate_roles` of `ui` with `TEAM.json`, then its plan and drawing in `roles-ui`), then **open `img/roles-ui.png`**. | **Response:** the first line is `["ui/screen",[["ui/app-bar","top"],["ui/search-field","content"],["ui/list","content"],["ui/button","content"]],{"variant":"primary"},3,[],false,true,[["ui/screen",0],["ui/app-bar",1],["ui/search-field",2],["ui/list",0],["ui/list-item",3],["ui/button",3]]]`: one tree rooted at `ui/screen`, the `app-bar` in `top`, a `ui/search-field`, a `ui/list` with three `ui/list-item`, a `ui/button` with the value `variant` `primary`, nothing unmapped, no `hint`, a `source` on every entry and the fields of the six types. The `plan_changes` line is `[true,0,[]]`. **Image:** the same parts as R83.5 with the components' preview content: the title bar, the search field, three rows and a filled button, with no navigation bar. |
+| R83.8 | **The same role tree, with nothing declared.** The R83.8 lines of the shell (`translate_roles` of `blocks` with `TEAM.json` and with `TEAM-OR.json`, then the plan and drawing of the second in `roles-blocks`), then **open `img/roles-blocks.png`**. | **Response:** with `TEAM.json`: `blocks/pane` as the root, `blocks/header`, `{"type":"blocks/action","values":{"tone":"solid"}}` last, three `blocks/entry`, the first `source` is `structure`, the unmapped nodes are the `searchbox` and the `list` (`no-type` each), `counts.unmapped` is `2` and the `hint` counts 2. With `TEAM-OR.json`: `blocks/input` and `blocks/stack` in their places, each with its `substituteFor` (`{"role":"searchbox"}` and `{"kind":"list"}`), `unmapped` `[]`, `counts.substituted` `2`. The plan is `[true,0,[]]`. **Image:** a heading, an input, three entries and a solid action button, one under the other, nothing overlapping. |
+| R83.9 | **A type the caller chose.** The R83.9 line (`TEAM-GIVEN.json`: the list items written `{ "type": "list-item" }` and a fourth child `{ "type": "nope" }`, in `ui`). | **Response:** `[["ui/list-item","ui/list-item","ui/list-item"],[["nope","unknown-type"]],1,3]`: the three have the source `given`, the `nope` node is in `unmapped` with `unknown-type`, and the tree is still returned (one tree). |
+| R83.10 | **Mistakes in the role tree.** The R83.10 lines (`TEAM-BAD.json`: a `role` `nope`, a node with `rect`, one with `type` and `role`, a role node with `values`). | **Response:** `["invalid-arguments",4,["tree.children[0]","tree.children[1]","tree.children[2]","tree.children[3]"],16,24]`: one error with the four problems, each with its `node`, and `available` listing the 16 roles and the 24 kinds; the second line is `["error"]`: nothing but the error comes back. |
+| R83.11 | **A project with both libraries.** Run the first lines of the R83.11 shell (`create_project` `both`, `propose_changes` applying `ui` and `blocks`). In the app: `select_folder` `ws/projects/both` (**Open folder**), **Review**, **Accept all changes**, **Apply accepted**, **Exit review**, wait for **Saved**. Run the rest up to the `translate_roles` lines. | **Response:** `[["ui/team-list","ui/team-list-wide"],[["ui",2,null],["blocks",0,"this library declares no screen pattern"]]]` (a `notes` entry of the project is not read): the two patterns of `ui` and the libraries in the applied order, the second with the hint. The next line is `true`: every type is `ui/…`. With `specId` `blocks`: `["blocks/pane",{"nodes":8,"mapped":6,"substituted":0,"given":0,"unmapped":2}]`, the answer of R83.8. |
+| R83.12 | **The format's mistakes.** The R83.12 lines of the shell (the eight copies of `ui` and their `validate_library`; `list_patterns` of the last). | **Response:** `ui-old`: `false` and `patterns: only allowed with formatVersion 32`. `ui-nofile`: `patterns[0].file: file not found: patterns/nope.json`. `ui-type`: `tree.children[2].children[0].type: type "ui/nope" does not exist in the specialization`. `ui-field`: `…values.nope: "nope" is not a field of the type`. `ui-slot`: `…slot: the type "list" has no slot "nope"`. `ui-dupstate`: `states[1].id: id "empty" repeated`. `ui-nokey` (key removed, files kept): valid, no error, and the three "file not referenced by the specialization" warnings. `ui-nofiles`: `[true,0,[]]` and `list_patterns` gives `[[],"this library declares no screen pattern"]`. |
+| R83.13 | **The app keeps the key and the files.** In the app, with `ws/projects/pattern-ui` open from R83.6, read the **Package** window of `ui` in **Specializations**, the console errors and open the **Catalog**. Run the R83.13 shell. | **Screen:** the project is open with no error and no library warning, the console has no error, and the Catalog opens the library and lists its types as before. **Disk:** `ls` lists `ui-team-list-wide.json`, `ui-team-list.json` and `ui-team-list.md`; `cmp=0` (the applied copy keeps `patterns` as written); the `grep -c` prints `0` (`mapping.json` stores nothing of it). |
+| R83.14 | **The reads write nothing.** The last lines of the R83.13 shell (the six reads, by `project` and by `path`). | **Response:** `cmp=0`, and the file prints the same `revision` and the same checksum as before the reads: `list_patterns`, `get_pattern` and `translate_roles` changed nothing in the project or in the library. |
+
+R83 leaves `ws`, `img/` and the files in `W83`; no other script uses them.
 
 ### R90 — Reference libraries in the workspace
 
