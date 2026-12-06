@@ -56,6 +56,7 @@ import {
   imageSize,
 } from './libraryImages';
 import { checkSignatures } from './librarySignature';
+import { checkPatternFiles } from './libraryPatterns';
 import { FILE_FORMATS_VERSION } from './fileFormats';
 import { MAX_PLUGIN_BYTES } from './formatPlugin';
 import type { ModelMessageTemplateCode } from './messages';
@@ -532,6 +533,7 @@ function level1(
   fileFormatChecks(pkg, referenced, out);
   packageImageChecks(pkg, referenced, out);
   documentChecks(pkg, referenced, out);
+  patternChecks(pkg, referenced, out);
 
   for (const file of files) {
     const lower = file.path.toLowerCase();
@@ -592,6 +594,25 @@ function documentChecks(pkg: Package, referenced: Set<string>, out: Collector): 
       out.warning(path, '', 'library.emptyDoc');
     }
   });
+}
+
+/** Level 1 (formatVersion 32): the files and documents of `patterns` are cited package files (see `libraryPatterns.ts`). */
+function patternChecks(pkg: Package, referenced: Set<string>, out: Collector): void {
+  const { problems, referenced: cited } = checkPatternFiles(
+    pkg.spec,
+    pkg.resolve,
+    pkg.byPath,
+  );
+  for (const path of cited) referenced.add(path);
+  for (const problem of problems) {
+    if (problem.kind === 'missing') {
+      out.fileNotFound(pkg.specPath, problem.path, problem.target);
+    } else if (problem.kind === 'notRead') {
+      out.error(problem.file, '', 'library.notRead');
+    } else {
+      out.warning(pkg.specPath, problem.path, 'library.emptyDoc');
+    }
+  }
 }
 
 /** Level 1 (formatVersion 16): the cited signature sheets exist, are valid and are those of the same code. */

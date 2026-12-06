@@ -76,6 +76,7 @@ export * from './fileFormats';
 export * from './containerClasses';
 export * from './specDesign';
 export * from './specUsage';
+export * from './specPatterns';
 export * from './specStyles';
 export * from './formatPlugin';
 export * from './formatInput';
