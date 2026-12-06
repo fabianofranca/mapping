@@ -15,6 +15,8 @@ export const pagesEnUS = {
   'page.picker.new': 'New page…',
   'page.picker.manage': 'Manage pages…',
   'page.picker.created': 'New in this proposal',
+  'page.picker.search': 'Filter pages',
+  'page.picker.noMatch': 'No page matches “{query}”.',
 
   // Perspective picker: what each perspective shows on the open page
   'page.perspectiveCount.many': '{count} items on this page',
@@ -119,6 +121,8 @@ export const pagesPtBR: Record<keyof typeof pagesEnUS, string> = {
   'page.picker.new': 'Nova página…',
   'page.picker.manage': 'Gerenciar páginas…',
   'page.picker.created': 'Nova nesta proposta',
+  'page.picker.search': 'Filtrar páginas',
+  'page.picker.noMatch': 'Nenhuma página corresponde a “{query}”.',
 
   'page.perspectiveCount.many': '{count} itens nesta página',
   'page.perspectiveCount.one': '1 item nesta página',

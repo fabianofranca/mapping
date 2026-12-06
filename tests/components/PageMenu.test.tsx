@@ -124,7 +124,8 @@ describe('PageMenu', () => {
     expect(document.activeElement).toBe(options[0]);
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(options[1]);
-    await user.keyboard('{ArrowUp}{ArrowUp}');
+    // The filter field is the stop above the first row (stage #4341, decision 4).
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
     expect(document.activeElement?.textContent).toContain('Manage');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -142,6 +143,123 @@ describe('PageMenu', () => {
     expect(screen.getByRole('listbox', { name: t('page.picker.list') })).toBeTruthy();
     expect(screen.getByRole('button', { name: t('page.picker.new') })).toBeTruthy();
     expect(screen.getByRole('button', { name: t('page.picker.manage') })).toBeTruthy();
+  });
+});
+
+describe('PageMenu filter (stage #4341, PN1)', () => {
+  const field = () => screen.getByRole('searchbox', { name: 'Filter pages' });
+  const names = () =>
+    screen.getAllByRole('option').map((o) => o.getAttribute('data-name'));
+
+  it('shows the field on opening, with the focus still on the open page row', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    expect(field()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getAllByRole('option')[0]);
+  });
+
+  it('a letter typed on a row goes into the field and filters, with no editor shortcut', async () => {
+    await setup();
+    const onWindow = vi.fn();
+    window.addEventListener('keydown', onWindow);
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('s');
+    // The first key was taken by the menu; the rest is typed in the field like in any input.
+    expect(onWindow).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', onWindow);
+    await user.keyboard('ec');
+    expect((field() as HTMLInputElement).value).toBe('sec');
+    expect(document.activeElement).toBe(field());
+    expect(names()).toEqual(['Second']);
+  });
+
+  it('Enter in the field opens the first match and closes the menu', async () => {
+    const { session, second } = await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('seco');
+    expect(screen.getAllByRole('option')[0]?.hasAttribute('data-first-match')).toBe(true);
+    await user.keyboard('{Enter}');
+    expect(session.page.id.value).toBe(second);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('↑/↓ go over the field, the filtered rows and the actions', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('p');
+    expect(document.activeElement).toBe(field());
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(screen.getAllByRole('option')[0]);
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent).toContain('New page');
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('Esc with text clears it and keeps the menu open; a second Esc closes', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('sec{Escape}');
+    expect((field() as HTMLInputElement).value).toBe('');
+    expect(names()).toEqual(['Page 1', 'Second']);
+    expect(document.activeElement).toBe(field());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).toBe(trigger('Page 1'));
+  });
+
+  it('with no match shows the empty line and the actions still work', async () => {
+    const { show } = await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('zzz');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('No page matches “zzz”.');
+    await user.click(screen.getByRole('button', { name: 'Manage pages…' }));
+    expect(show).toHaveBeenLastCalledWith({ kind: 'managePages' });
+  });
+
+  it('reopening starts with an empty field', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('sec{Escape}{Escape}');
+    await user.click(trigger('Page 1'));
+    expect((field() as HTMLInputElement).value).toBe('');
+    expect(names()).toEqual(['Page 1', 'Second']);
+  });
+
+  it('in the review\'s Proposed view the "New in this proposal" row filters too', async () => {
+    const base = pagesProject();
+    let after = createPage(base, { id: 'PGD', name: 'Drafts' });
+    after = addContainer(after, {
+      id: 'ID',
+      file: 'images/draft.png',
+      width: 500,
+      height: 500,
+      pageId: 'PGD',
+    });
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(
+      h,
+      <PageMenu dialogs={{ show: vi.fn() } as unknown as EditorDialogs} />,
+    );
+    act(() => h.review.setView('both'));
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    await user.keyboard('draf');
+    expect(names()).toEqual(['Drafts']);
+    expect(screen.getByText('New in this proposal')).toBeTruthy();
   });
 });
 
