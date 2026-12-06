@@ -45,7 +45,7 @@ export function isPackageFile(file: string): boolean {
 /**
  * Does the specialization cite package files? Only then does it need the whole folder. It cites
  * when it is `formatVersion` 4 or higher and has some type with `component`, a text `doc` or
- * `examples`, or `fonts`, `origins`, `icons`, `fileFormats` or a text document in `documents` at the root, or some signature sheet (`signature`
+ * `examples`, or `fonts`, `origins`, `icons`, `fileFormats`, a non-empty `patterns` (each entry cites a pattern file; v32) or a text document in `documents` at the root, or some signature sheet (`signature`
  * in `code`, in a `variants` case or in the type's `sources`; v16). `migrations` does not count
  * (it is only the version contract), nor does the object `doc` (`{ repo, path }`, the document
  * lives in another repository), in a type or in `documents`. `fileFormats` counts (the plugin is a package file; v20). v1 to v3
