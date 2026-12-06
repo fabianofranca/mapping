@@ -108,8 +108,55 @@ export function withViewDrawingMode(
   return shown;
 }
 
+function withoutAxis(mode: DrawingModeMap, axis: string): DrawingModeMap {
+  return Object.fromEntries(Object.entries(mode).filter(([key]) => key !== axis));
+}
+
+/** The entry the person sees on `axis` now: their own, else the project's effective one. */
+export function viewEntryOf(
+  p: Project,
+  view: ViewDrawingMode,
+  axis: string,
+): string | undefined {
+  const entries = viewAxesOf(p).get(axis) ?? [];
+  return readViewDrawingMode(p, view)[axis] ?? projectEntry(p, axis, entries);
+}
+
+/** The project's effective entry of `axis`: its `drawingMode` entry, else the axis's first entry. */
+export function projectEntryOf(p: Project, axis: string): string | undefined {
+  return projectEntry(p, axis, viewAxesOf(p).get(axis) ?? []);
+}
+
+/**
+ * The view after the person picks `entry` on `axis` (decision 18): the axis is cleared when the entry is
+ * the project's own, and `lastAxis` becomes the axis. It leaves the other axes as they are.
+ */
+export function viewWithEntry(
+  p: Project,
+  view: ViewDrawingMode,
+  axis: string,
+  entry: string,
+): ViewDrawingMode {
+  const others = withoutAxis(view.mode, axis);
+  const mode = entry === projectEntryOf(p, axis) ? others : { ...others, [axis]: entry };
+  return {
+    mode: Object.keys(mode).length === 0 ? VIEW_DRAWING_START.mode : mode,
+    lastAxis: axis,
+  };
+}
+
+/** The view without `axis` (decision 10: the project's default of that axis changed). Same object when it holds nothing there. */
+export function viewWithoutAxis(view: ViewDrawingMode, axis: string): ViewDrawingMode {
+  if (!Object.hasOwn(view.mode, axis)) return view;
+  const others = withoutAxis(view.mode, axis);
+  return {
+    mode: Object.keys(others).length === 0 ? VIEW_DRAWING_START.mode : others,
+    lastAxis: view.lastAxis,
+  };
+}
+
 /** The axes the shortcut can cycle: declared, with two or more entries. */
-function cyclable(p: Project): ReadonlyMap<string, readonly string[]> {
+export function cyclable(p: Project): ReadonlyMap<string, readonly string[]> {
   return new Map([...viewAxesOf(p)].filter(([, entries]) => entries.length >= 2));
 }
 
@@ -130,7 +177,7 @@ export function nextViewEntry(
       : axes.keys().next().value;
   if (axis === undefined) return null;
   const entries = axes.get(axis) ?? [];
-  const now = readViewDrawingMode(p, view)[axis] ?? projectEntry(p, axis, entries);
+  const now = viewEntryOf(p, view, axis);
   const at = Math.max(0, entries.indexOf(now ?? ''));
   const entry = entries[(at + step + entries.length) % entries.length];
   return entry === undefined ? null : { axis, entry };
