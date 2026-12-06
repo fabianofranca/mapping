@@ -3,3 +3,8 @@
 ## Adicionado
 
 - The person's view of the drawing mode (VM1, #4362): the state, its per-copy persistence in this browser, the History carry, and what the canvas, the previews, the container background swatch and **Export image…** draw. UI state only: `mapping.json`, undo and the MCP renders are unchanged. The picker comes in a later phase.
+- The **Drawing: <value> ▾** button in the main bar, right after Redo (VM2, #4363): it picks, only for this person and in this browser, the drawing mode of each token axis the canvas shows, with a popover (your view, the project's default tag, the pin of the selected container and "Use the project's default"). It shows when a declared axis has 2 or more entries. **Alt+M** moves to the next entry (**Alt+Shift+M** to the previous) and shows a toast; the shortcut has a row in Help › Shortcuts. Nothing is written to `mapping.json` and nothing enters undo.
+
+## Alterado
+
+- Settings › Drawing mode now says it edits the project's default (what the agent renders and audits and what everyone sees until they pick their own view), and changing an axis there makes the person's own view of that axis follow the project again (VM2, #4363).

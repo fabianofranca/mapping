@@ -304,6 +304,11 @@ a.home-nav-item {
     padding: 0;
   }
 
+  /* The drawing view button (stage #4347) drops "Drawing:"; its accessible name (`aria-label`) keeps it. */
+  .drawing-view-prefix {
+    display: none;
+  }
+
   /* `Segmented` `compact`: icons only; the text stays in the DOM for the accessible name. */
   .segmented-compact .segmented-text {
     position: absolute;
