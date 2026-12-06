@@ -19,6 +19,8 @@ export const pagesEnUS = {
   'page.picker.changes': '{count} changes',
   'page.picker.changesOne': '1 change',
   'page.picker.labelChanges': 'Page: {name} (other pages have changes)',
+  'page.picker.search': 'Filter pages',
+  'page.picker.noMatch': 'No page matches “{query}”.',
 
   // Perspective picker: what each perspective shows on the open page
   'page.perspectiveCount.many': '{count} items on this page',
@@ -40,6 +42,9 @@ export const pagesEnUS = {
   'page.manage.renameCancel': 'Cancel renaming',
   'page.manage.moveUp': 'Move {name} up',
   'page.manage.moveDown': 'Move {name} down',
+  'page.manage.drag': 'Move {name}',
+  'page.manage.dragHint': 'Drag to reorder (or Alt+Shift+↑/↓)',
+  'page.manage.moved': '{name} moved to position {position} of {total}.',
   'page.manage.delete': 'Delete {name}',
   'page.manage.deleteLast': 'The last page cannot be deleted.',
   'page.manage.note':
@@ -127,6 +132,8 @@ export const pagesPtBR: Record<keyof typeof pagesEnUS, string> = {
   'page.picker.changes': '{count} alterações',
   'page.picker.changesOne': '1 alteração',
   'page.picker.labelChanges': 'Página: {name} (outras páginas têm alterações)',
+  'page.picker.search': 'Filtrar páginas',
+  'page.picker.noMatch': 'Nenhuma página corresponde a “{query}”.',
 
   'page.perspectiveCount.many': '{count} itens nesta página',
   'page.perspectiveCount.one': '1 item nesta página',
@@ -146,6 +153,9 @@ export const pagesPtBR: Record<keyof typeof pagesEnUS, string> = {
   'page.manage.renameCancel': 'Cancelar renomeação',
   'page.manage.moveUp': 'Subir {name}',
   'page.manage.moveDown': 'Descer {name}',
+  'page.manage.drag': 'Mover {name}',
+  'page.manage.dragHint': 'Arraste para reordenar (ou Alt+Shift+↑/↓)',
+  'page.manage.moved': '{name} movida para a posição {position} de {total}.',
   'page.manage.delete': 'Apagar {name}',
   'page.manage.deleteLast': 'A última página não pode ser apagada.',
   'page.manage.note':

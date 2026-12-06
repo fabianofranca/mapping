@@ -103,10 +103,11 @@ written with `--dry-run` carries `dryRun: true`.
 
 ## Index of the measurements
 
-| File                                   | Label            | Commit | What it measured                                                                                                                  |
-| -------------------------------------- | ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `results/run-01-baseline.json`         | baseline         | SB3    | the epic before the `screen-builder` skill                                                                                        |
-| `results/run-02-screen-builder.json`   | screen-builder   | SB6    | the epic with the `screen-builder` skill installed                                                                                |
-| `results/run-03-design-guidance.json`  | design-guidance  | DG6    | the epic with `get_design_guidance` and the design guide                                                                          |
-| `results/run-04-intent-tree.json`      | intent-tree      | IT4    | the epic with `create_tree`, `get_tree` and the tree playbook (measured on the IT4 working tree before its commit: `dirty: true`) |
-| `results/run-05-component-search.json` | component-search | FC5    | the epic with `usage`, `search_components` and `render_catalog`                                                                   |
+| File                                   | Label            | Commit | What it measured                                                                                                                      |
+| -------------------------------------- | ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `results/run-01-baseline.json`         | baseline         | SB3    | the epic before the `screen-builder` skill                                                                                            |
+| `results/run-02-screen-builder.json`   | screen-builder   | SB6    | the epic with the `screen-builder` skill installed                                                                                    |
+| `results/run-03-design-guidance.json`  | design-guidance  | DG6    | the epic with `get_design_guidance` and the design guide                                                                              |
+| `results/run-04-intent-tree.json`      | intent-tree      | IT4    | the epic with `create_tree`, `get_tree` and the tree playbook (measured on the IT4 working tree before its commit: `dirty: true`)     |
+| `results/run-05-component-search.json` | component-search | FC5    | the epic with `usage`, `search_components` and `render_catalog`                                                                       |
+| `results/run-06-screen-patterns.json`  | screen-patterns  | SP5    | the epic with `list_patterns`, `get_pattern` and `translate_roles` (SP1 to SP5 merged; the builders called none of the three on `ui`) |

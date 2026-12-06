@@ -43,6 +43,14 @@ describe('Settings: project drawing mode', () => {
     expect(select().value).toBe('dark');
   });
 
+  it('the intro says it is the project default, and what the toolbar picks (stage #4347, decision 20)', () => {
+    setup();
+    expect(t('drawingMode.intro')).toContain("project's default");
+    expect(t('drawingMode.intro')).toContain('Drawing');
+    expect(screen.getByText(t('drawingMode.intro'))).toBeTruthy();
+    expect(t('drawingMode.title')).toBe('Drawing mode');
+  });
+
   it('a stored mode that no specialization declares appears marked', () => {
     setup({ ...projectWithModes(), drawingMode: { mode: 'solar' } });
     expect(options(select())).toEqual([
@@ -252,5 +260,39 @@ describe('Container Details: one field per axis', () => {
     setup(sampleProject());
     expect(screen.queryByLabelText('theme')).toBeNull();
     expect(screen.queryByLabelText(t('drawingMode.label'))).toBeNull();
+  });
+});
+
+describe('Settings: the person view of an axis (stage #4347, decision 10)', () => {
+  it('changing an axis resets only that axis of the person view', async () => {
+    const harness = createHarness(
+      projectWithAxes({ theme: ['light', 'dark'], contrast: ['normal', 'high'] }),
+    );
+    harness.ui.viewDrawingMode.value = {
+      mode: { theme: 'dark', contrast: 'high' },
+      lastAxis: 'contrast',
+    };
+    renderLive(harness, (p) => <DrawingModeSettings project={p} readOnly={false} />);
+    const user = userEvent.setup();
+    await user.selectOptions(
+      screen.getByLabelText<HTMLSelectElement>('theme', { selector: 'select' }),
+      'dark',
+    );
+    expect(harness.project().drawingMode).toEqual({ theme: 'dark' });
+    expect(harness.ui.viewDrawingMode.value.mode).toEqual({ contrast: 'high' });
+    expect(harness.ui.viewDrawingMode.value.lastAxis).toBe('contrast');
+  });
+
+  it('resetting the last axis leaves the shared empty start mode', async () => {
+    const harness = createHarness(projectWithModes());
+    harness.ui.viewDrawingMode.value = { mode: { mode: 'dark' }, lastAxis: 'mode' };
+    renderLive(harness, (p) => <DrawingModeSettings project={p} readOnly={false} />);
+    await userEvent.setup().selectOptions(
+      screen.getByLabelText<HTMLSelectElement>(t('drawingMode.label'), {
+        selector: 'select',
+      }),
+      'dark',
+    );
+    expect(harness.ui.viewDrawingMode.value.mode).toEqual({});
   });
 });

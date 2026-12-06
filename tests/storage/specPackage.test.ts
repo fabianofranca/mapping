@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MAX_PACKAGE_BYTES, MAX_PACKAGE_FILES } from '../../src/model';
 import { FOLDER_CONCURRENCY } from '../../src/storage/folderConcurrency';
 import {
+  libraryIssuesOf,
   loadLibraryIssues,
   packageEntriesOf,
   readSpecPackage,
@@ -204,5 +205,83 @@ describe('packageEntriesOf', () => {
       { path: 'specs/lib/images/a.png', size: 7 },
     ]);
     expect(entries.bytes).toBe(9);
+  });
+});
+
+describe('libraryIssuesOf with screen patterns (formatVersion 32)', () => {
+  const component = (id: string, slot: boolean): string =>
+    JSON.stringify({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id,
+      name: id,
+      size: { width: 200, height: 60 },
+      template: {
+        type: 'frame',
+        layout: { type: 'column' },
+        children: slot ? [{ type: 'slot', id: 'content' }] : [],
+      },
+    });
+  const spec = JSON.stringify({
+    format: 'mapping-spec',
+    formatVersion: 32,
+    id: 'pat',
+    name: 'Pat',
+    version: 1,
+    layers: [
+      {
+        id: 'l',
+        name: 'L',
+        color: '#112233',
+        annotationTypes: [
+          {
+            id: 'screen',
+            name: 'Screen',
+            component: 'components/screen.json',
+            fields: [],
+            slots: [{ id: 'content' }],
+          },
+          {
+            id: 'button',
+            name: 'Button',
+            component: 'components/button.json',
+            fields: [],
+          },
+        ],
+      },
+    ],
+    patterns: [{ id: 'home', name: 'Home', file: 'patterns/home.json' }],
+  });
+  const dir = 'specs/pat';
+  const issues = (pattern: unknown) =>
+    libraryIssuesOf(
+      { file: `${dir}/pat.spec.json` },
+      dir,
+      packageEntriesOf(
+        dir,
+        new Map<string, string | Blob>([
+          ['pat.spec.json', spec],
+          ['components/screen.json', component('screen', true)],
+          ['components/button.json', component('button', false)],
+          ['patterns/home.json', JSON.stringify(pattern)],
+        ]),
+      ),
+    );
+
+  it('accepts a package whose pattern file is right', () => {
+    expect(issues({ tree: { type: 'screen', children: [{ type: 'button' }] } })).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a package whose pattern file has a wrong node, with the issue the MCP gives', () => {
+    expect(issues({ tree: { type: 'screen', children: [{ type: 'nope' }] } })).toEqual([
+      expect.objectContaining({
+        file: 'patterns/home.json',
+        path: 'tree.children[0].type',
+        message: 'type "nope" does not exist in the specialization',
+        severity: 'error',
+      }),
+    ]);
   });
 });

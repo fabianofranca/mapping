@@ -380,3 +380,31 @@ describe('Wrap shortcut (stage Wrap, EV1)', () => {
     expect(shortcutFor(key('g', { ctrl: true, alt: true }))).toBeNull();
   });
 });
+
+describe('Drawing view shortcut (stage #4347, decision 19)', () => {
+  it('Alt+M cycles forward and Alt+Shift+M backward, by the physical key (Option on macOS)', () => {
+    expect(shortcutFor(key('m', { alt: true }))).toEqual({
+      kind: 'cycle-drawing-view',
+      step: 1,
+    });
+    expect(shortcutFor(key('µ', { alt: true }, 'KeyM'))).toEqual({
+      kind: 'cycle-drawing-view',
+      step: 1,
+    });
+    expect(shortcutFor(key('M', { alt: true, shift: true }, 'KeyM'))).toEqual({
+      kind: 'cycle-drawing-view',
+      step: -1,
+    });
+  });
+
+  it('M alone, Ctrl+M and Ctrl+Alt+M are not the shortcut', () => {
+    expect(shortcutFor(key('m'))).toBeNull();
+    expect(shortcutFor(key('m', { ctrl: true }))).toBeNull();
+    expect(shortcutFor(key('m', { ctrl: true, alt: true }))).toBeNull();
+  });
+
+  it('the hint label is Alt+M', () => {
+    expect(SHORTCUT_LABELS.drawingView).toBe('Alt+M');
+    expect(ariaKeys(SHORTCUT_LABELS.drawingView)).toBe('Alt+M');
+  });
+});

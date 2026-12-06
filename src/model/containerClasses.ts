@@ -610,6 +610,26 @@ function checkAppliesIn(type: RawType, path: Path, sets: Sets, add: Add): void {
   }
 }
 
+/**
+ * `appliesIn` of a screen pattern (`formatVersion` 32): the shape of a type's `appliesIn` and its sets
+ * and classes, without the rule about where a type applies. The sets are the specialization's own;
+ * a malformed declaration (reported by `checkContainerClasses`) leaves nothing to compare with.
+ */
+export function checkAppliesInValue(
+  containerClasses: unknown,
+  appliesIn: unknown,
+  path: Path,
+  add: Add,
+): void {
+  const sets = knownSets(containerClasses, () => undefined);
+  if (!isRecord(appliesIn)) return add(path, specMsg('spec.mustBeObject'));
+  const entries = Object.entries(appliesIn);
+  if (entries.length === 0) return add(path, specMsg('spec.notEmpty'));
+  for (const [setId, value] of entries) {
+    checkAppliesInSet(setId, value, [...path, setId], sets, add);
+  }
+}
+
 interface RawLayer {
   readonly annotationTypes: readonly RawType[];
 }

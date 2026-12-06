@@ -1020,9 +1020,9 @@ describe('file formats', () => {
   });
 });
 
-// CP6 (#3307, decision 16 of #3300): the preview draws in a mode of the library, chosen with the
-// Mode selector, on that mode's surface.
-describe('Mode selector (CP6)', () => {
+// CP6 (#3307) and VM3 (#4364, decision 21 of #4347): the preview draws in a mode of the library, chosen
+// with the Mode menu (one list per token axis of 2 or more entries), on that mode's surface.
+describe('Mode menu (CP6, decision 21 of #4347)', () => {
   const material3 = buildCatalog(m3Files);
   const drawn: string[] = [];
   const modeRenderer = () =>
@@ -1030,119 +1030,144 @@ describe('Mode selector (CP6)', () => {
       drawn.push(JSON.stringify(root));
       return `data:image/png;base64,mode${counter++}`;
     });
-  const mode = () => screen.queryByRole('group', { name: t('catalog.mode.label') });
+  const trigger = () => screen.queryByRole('button', { name: /^Mode: / });
   const frames = () =>
     [
       ...document.querySelectorAll<HTMLElement>(
         '.catalog-image-frame:not(.catalog-image-frame-empty)',
       ),
     ].map((frame) => frame.style.backgroundColor);
+  const withTokens = (tokens: Record<string, unknown>) =>
+    ({
+      ...material3,
+      library: material3.library && { ...material3.library, tokens },
+    }) as Catalog;
+  // Two axes: `theme` (4 entries, each with its own surface) and `contrast` (2).
+  const themed = withTokens({
+    axes: {
+      theme: ['light', 'dark', 'sepia', 'ocean'],
+      contrast: ['standard', 'high'],
+    },
+    values: {
+      surface: {
+        $axis: 'theme',
+        light: '#FEF7FF',
+        dark: '#141218',
+        sepia: '#F4ECD8',
+        ocean: '#0B3C5D',
+      },
+    },
+  });
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(trigger()!);
+    return screen.getByRole('listbox', { name: t('catalog.mode.label') });
+  };
+  const selected = (list: HTMLElement) =>
+    [...list.querySelectorAll('[aria-selected="true"]')].map((o) => o.textContent);
 
   beforeEach(() => {
     drawn.length = 0;
   });
 
-  it('shows only with 2 or more entries', () => {
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
-    expect(mode()).not.toBeNull();
+  it('shows one list per axis of 2 or more entries, none for a library without one', async () => {
+    const { user } = view({ initialTypeId: 'text', renderer: modeRenderer() }, themed);
+    const list = await open(user);
+    const groups = within(list).getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'theme',
+      'contrast',
+    ]);
+    expect(within(groups[0]!).getAllByRole('option')).toHaveLength(4);
+    expect(within(groups[1]!).getAllByRole('option')).toHaveLength(2);
+    // No "project default" tag, no pin note, no "Use the project's default".
+    expect(screen.queryByText(t('drawingView.projectTag'))).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: t('drawingView.useProject') }),
+    ).toBeNull();
     cleanup();
-    const noModes = buildCatalog(m3Files.filter((f) => f.path !== 'x'));
-    // One entry only: the library keeps just `light`.
-    const oneMode = {
-      ...noModes,
-      library: noModes.library && {
-        ...noModes.library,
-        tokens: noModes.library.tokens && { ...noModes.library.tokens, modes: ['light'] },
-      },
-    } as Catalog;
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, oneMode);
-    expect(mode()).toBeNull();
+    // A `modes` library is one axis: one list, with no axis title.
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    expect(trigger()?.textContent).toContain('Light');
+    cleanup();
+    const single = withTokens({ axes: { theme: ['light'] }, values: {} });
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, single);
+    expect(trigger()).toBeNull();
     cleanup();
     view({ initialTypeId: 'button', renderer: modeRenderer() });
-    expect(mode()).toBeNull();
+    expect(trigger()).toBeNull();
   });
 
-  it('names light and dark Light and Dark, with icons; another entry by its name, capitalized', () => {
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
-    const group = mode()!;
-    expect(
-      within(group)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual([t('catalog.mode.light'), t('catalog.mode.dark')]);
-    expect(group.querySelectorAll('svg').length).toBe(2);
-    cleanup();
-    const compact = buildCatalog(m3Files);
-    const custom = {
-      ...compact,
-      library: compact.library && {
-        ...compact.library,
-        tokens: compact.library.tokens && {
-          ...compact.library.tokens,
-          modes: ['compact', 'comfortable'],
-        },
-      },
-    } as Catalog;
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, custom);
-    expect(
-      within(mode()!)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Compact', 'Comfortable']);
-  });
-
-  it('starts at the default mode, on its surface', () => {
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
-    const group = mode()!;
-    expect(
-      within(group)
-        .getByRole('button', { name: t('catalog.mode.light') })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(new Set(frames())).toEqual(new Set(['rgb(254, 247, 255)']));
-    expect(drawn.at(-1)).toContain('#1D1B20');
-  });
-
-  it('switching redraws the Gallery and the Playground on the other surface', async () => {
+  it('names light and dark Light and Dark; another entry by its name', async () => {
     const { user } = view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
-    await user.click(
-      within(mode()!).getByRole('button', { name: t('catalog.mode.dark') }),
-    );
-    await waitFor(() => expect(drawn.at(-1)).toContain('#E6E0E9'));
+    const list = await open(user);
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Light', 'Dark']);
+  });
+
+  it('starts at the default entry of each axis, on its surface', async () => {
+    const { user } = view({ initialTypeId: 'text', renderer: modeRenderer() }, themed);
+    expect(trigger()?.textContent).toContain('Light · standard');
+    const list = await open(user);
+    expect(selected(list)).toEqual(['Light', 'standard']);
+    expect(new Set(frames())).toEqual(new Set(['rgb(254, 247, 255)']));
+  });
+
+  it('choosing redraws the Gallery and the Playground, frame surface included', async () => {
+    const { user } = view({ initialTypeId: 'text', renderer: modeRenderer() }, themed);
+    const list = await open(user);
+    await user.click(within(list).getByRole('option', { name: /sepia/ }));
+    await waitFor(() => expect(trigger()?.textContent).toContain('sepia · standard'));
     const gallery = screen.getByRole('region', { name: t('catalog.gallery.title') });
     const playground = screen.getByRole('region', {
       name: t('catalog.playground.title'),
     });
     for (const region of [gallery, playground]) {
       const frame = region.querySelector<HTMLElement>('.catalog-image-frame')!;
-      expect(frame.style.backgroundColor).toBe('rgb(20, 18, 24)');
+      await waitFor(() => expect(frame.style.backgroundColor).toBe('rgb(244, 236, 216)'));
     }
-    // Both draw in dark: the last Gallery and Playground drawings carry the light fill.
-    expect(drawn.filter((d) => d.includes('#E6E0E9')).length).toBeGreaterThanOrEqual(2);
   });
 
   it('keeps the choice when another component opens, and resets when the catalog closes', async () => {
     const { user, unmount } = view(
       { initialTypeId: 'text', renderer: modeRenderer() },
-      material3,
+      themed,
     );
-    await user.click(
-      within(mode()!).getByRole('button', { name: t('catalog.mode.dark') }),
-    );
+    const list = await open(user);
+    await user.click(within(list).getByRole('option', { name: /ocean/ }));
     await user.click(entryButton('Button'));
-    expect(
-      within(mode()!)
-        .getByRole('button', { name: t('catalog.mode.dark') })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(new Set(frames())).toEqual(new Set(['rgb(20, 18, 24)']));
+    expect(trigger()?.textContent).toContain('ocean · standard');
+    expect(new Set(frames())).toEqual(new Set(['rgb(11, 60, 93)']));
     unmount();
-    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
-    expect(
-      within(mode()!)
-        .getByRole('button', { name: t('catalog.mode.light') })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, themed);
+    expect(trigger()?.textContent).toContain('Light · standard');
+  });
+
+  it('starts from initialMode, and ignores an axis or entry the library does not declare', () => {
+    view(
+      {
+        initialTypeId: 'text',
+        renderer: modeRenderer(),
+        initialMode: { theme: 'dark', contrast: 'extreme', gone: 'x' },
+      },
+      themed,
+    );
+    expect(trigger()?.textContent).toContain('Dark · standard');
+    expect(new Set(frames())).toEqual(new Set(['rgb(20, 18, 24)']));
+  });
+
+  it('two selections are two image cache entries', async () => {
+    const engine = modeRenderer();
+    const get = vi.spyOn(engine.cache, 'get');
+    const { user } = view({ initialTypeId: 'text', renderer: engine }, themed);
+    const list = await open(user);
+    await user.click(within(list).getByRole('option', { name: /Dark/ }));
+    await waitFor(() => expect(trigger()?.textContent).toContain('Dark · standard'));
+    const modes = new Set(get.mock.calls.map(([key]) => key.mode));
+    // The default selection is "", the other one its sorted `axis=entry` string.
+    expect(modes).toEqual(new Set(['', 'theme=dark']));
   });
 
   it('a placeholder frame (nothing drawn) keeps the app surface, so its muted text stays readable', () => {

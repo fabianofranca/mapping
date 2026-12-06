@@ -283,6 +283,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-table-col-max': '640px',
   'size-table-col-hit': '16px',
   'size-table-canvas-peek': '160px',
+  /** Longest the value of the main bar's Drawing button grows up to 1199 px wide, before it is cut with an ellipsis (stage #4347). */
+  'size-drawing-view-value-max': '88px',
   'size-stripe': '40px',
   /** Color bar at the left of an annotation in the interactive guide. */
   'size-accent-bar': '4px',
