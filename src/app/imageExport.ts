@@ -26,6 +26,7 @@ import {
 import { cropToPng } from '../storage/imageCrop';
 import { canSaveWithPicker, downloadFile, saveBlobWithPicker } from '../storage/share';
 import { isItemSelected, peekSelectedItems, showToast } from '../store/ui';
+import { withViewDrawingMode } from '../store/viewDrawingMode';
 import type { EditorContextValue } from '../ui/EditorContext';
 import { reportError } from '../utils/report';
 
@@ -205,7 +206,7 @@ async function renderPng(
   onLeftOut: () => void,
 ): Promise<Blob> {
   const { container, target } = plan;
-  const drawings = pageDrawings(project, plan, editor.derived.drawingsOf(project));
+  const drawings = pageDrawings(project, plan, editor.derived.viewDrawingsOf(project));
   if (!needsDrawing(project, plan, drawings)) {
     const file = container?.file;
     return cropToPng(await readContainerFile(editor, file ?? ''), target.rect, null);
@@ -213,7 +214,11 @@ async function renderPng(
   const remote = sharedRemoteImageSource();
   const result = await renderDrawnExport({
     region: target.rect,
-    background: await backgroundOf(editor, project, container),
+    background: await backgroundOf(
+      editor,
+      withViewDrawingMode(project, editor.ui.viewDrawingMode.value),
+      container,
+    ),
     drawings,
     spaceId: container?.id ?? null,
     floating: new Set(project.markings.filter((m) => m.floating).map((m) => m.id)),

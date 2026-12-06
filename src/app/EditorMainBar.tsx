@@ -16,6 +16,7 @@ import {
   ModeButtons,
   ViewEditToggle,
 } from './EditorTools';
+import { DrawingViewButton } from './DrawingViewButton';
 import { SHORTCUT_LABELS } from './shortcuts';
 import { PersonMenu } from '../ui/people/PersonMenu';
 import { Flag } from '../ui/review/Flag';
@@ -102,6 +103,7 @@ export function EditorMainBar({ busy, onAdd, dialogs, commands }: EditorMainBarP
         )}
         <CommentButton />
         <HistoryButtons />
+        <DrawingViewButton />
       </div>
 
       <div class="toolbar main-bar-end">

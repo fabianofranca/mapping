@@ -39,6 +39,7 @@ import {
 import { quickBoxCss, quickGhost } from './quickGhost';
 import { removedGhostOf } from './removedGhost';
 import { composingAnchor, selectedThreadId } from '../store/threadUi';
+import { withViewDrawingMode } from '../store/viewDrawingMode';
 import {
   editBlocked,
   itemsOf,
@@ -413,7 +414,7 @@ export class CanvasController {
     const view = this.quick?.current.value ?? null;
     const committed = this.store.committed.value;
     if (!view || !committed) return null;
-    const ghost = quickGhost(view, committed, this.derived.drawingsOf(view.preview));
+    const ghost = quickGhost(view, committed, this.derived.viewDrawingsOf(view.preview));
     return {
       ghost,
       preview: view.preview,
@@ -432,7 +433,7 @@ export class CanvasController {
     const committed = this.store.committed.value;
     if (!review || review.view !== 'both' || review.removed.length === 0) return null;
     if (!committed) return null;
-    return removedGhostOf(review, committed, this.derived.drawingsOf(committed));
+    return removedGhostOf(review, committed, this.derived.viewDrawingsOf(committed));
   });
 
   /**
@@ -540,12 +541,22 @@ export class CanvasController {
   });
 
   /**
-   * Drawings of the drawn project's components: in a gesture preview only the dragged marking
-   * is reinstantiated, and in the Proposed view they are the proposed values. The cache is the
-   * derived one's (the other markings keep the same object).
+   * The drawn project with the drawing mode the person sees (stage #4347, decision 15): the project
+   * itself while they have no view of their own. Only what is PAINTED reads it (the drawings, the container
+   * backgrounds, both ghosts); picking, placement and the layout keep `drawnProject` and `hitProject`.
+   */
+  private readonly viewProject = computed(() =>
+    withViewDrawingMode(this.drawnProject.value, this.ui.viewDrawingMode.value),
+  );
+
+  /**
+   * Drawings of the drawn project's components as the person sees them: in a gesture preview only the
+   * dragged marking is reinstantiated, and in the Proposed view they are the proposed values. With no
+   * view of their own the cache is the derived one's (the other markings keep the same object); with
+   * one it is its second cache.
    */
   private readonly drawings = computed(() =>
-    this.derived.drawingsOf(this.drawnProject.value),
+    this.derived.viewDrawingsOf(this.drawnProject.value),
   );
 
   /**
@@ -692,6 +703,7 @@ export class CanvasController {
     const over = this.overlays.value;
     return {
       project: this.drawnProject.value,
+      viewProject: this.viewProject.value,
       // The store is locked, or the person is in View (stage #3181, decision 12): no handle, no gesture.
       readOnly: editBlocked(this.store, this.ui),
       bitmaps: this.display.images.value,

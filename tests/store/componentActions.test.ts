@@ -15,6 +15,7 @@ import {
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
+import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { FIT_SPEC_ID, LONG_LABEL, fitCatalog, fitProject } from '../model/fitFixtures';
 import { emptyProject, marking } from '../model/fixtures';
@@ -196,6 +197,38 @@ describe('useFixedBackgroundColor', () => {
       ok: false,
       error: 'container-has-file',
     });
+  });
+
+  it('freezes the color of the person’s view when one is given (what the swatch shows)', () => {
+    const spec = {
+      id: 'ui',
+      spec: {
+        layers: [],
+        types: [],
+        tokens: {
+          axes: { theme: ['light', 'dark'] },
+          values: { surface: { $axis: 'theme', light: '#FFFFFF', dark: '#202020' } },
+        },
+      },
+    } as unknown as Project['specializations'][number];
+    const base = setProjectDrawingMode(
+      { ...componentProject(), specializations: [spec] },
+      { theme: 'dark' },
+    );
+    const { store, actions } = setup(base);
+    const created = actions.addBackgroundContainer({
+      name: null,
+      width: 100,
+      height: 100,
+      background: '#FFFFFF',
+    });
+    if (!created.ok) throw new Error('addBackgroundContainer');
+    actions.setBackgroundContainer(created.value, { background: { $token: 'surface' } });
+    const view = { ...VIEW_DRAWING_START, mode: { theme: 'light' }, lastAxis: 'theme' };
+    expect(actions.useFixedBackgroundColor(created.value, view).ok).toBe(true);
+    expect(
+      current(store).containers.find((i) => i.id === created.value)?.background,
+    ).toBe('#FFFFFF');
   });
 });
 

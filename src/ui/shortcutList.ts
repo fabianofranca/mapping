@@ -96,6 +96,11 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
         ),
         row('shortcuts.fitAll', combo(SHORTCUT_LABELS.fitAll)),
         row('shortcuts.fitSelection', combo(SHORTCUT_LABELS.fitSelection)),
+        row('shortcuts.drawingView', combo(SHORTCUT_LABELS.drawingView), [
+          'Alt',
+          'Shift',
+          'M',
+        ]),
       ],
     },
     {
