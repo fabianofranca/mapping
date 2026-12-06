@@ -1,4 +1,4 @@
-# Usage limit pause — [Não lançado] (épico `epic/usage-limit-pause`, PR #4490, MCP unchanged, schema v30 unchanged)
+# Usage limit pause — 2026-12-06 (épico `epic/usage-limit-pause`, PR #4490, MCP unchanged, schema v30 unchanged)
 
 ## Adicionado
 
