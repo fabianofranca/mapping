@@ -205,7 +205,7 @@ function measure(tree: unknown): { nodes: number; levels: number } {
 }
 
 /** The problems of the limits, at the operation (no node); empty within them. */
-function limitProblems(tree: unknown): TreeProblem[] {
+export function limitProblems(tree: unknown): TreeProblem[] {
   const { nodes, levels } = measure(tree);
   const found: TreeProblem[] = [];
   if (nodes > MAX_TREE_NODES) {
