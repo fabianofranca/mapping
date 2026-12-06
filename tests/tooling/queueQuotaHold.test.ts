@@ -15,7 +15,7 @@ const NOW = '2026-12-06T15:04:00Z';
 const AFTER_FIVE_HOUR = '2026-12-06T16:11:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 
-// 1796573400 = 2026-12-06T16:10:00Z; 1796860800 = 2026-12-10T00:00:00Z (21:00 of the 9th in Brasília);
+// 1796573400 = 2026-12-06T16:10:00Z; 1796860800 = 2026-12-10T00:00:00Z (21:00 of the 9th in Brasilia time);
 // 1797465600 = 2026-12-17T00:00:00Z, the next seven_day window.
 const FIVE_RESET = 1796573400;
 const SEVEN_RESET = 1796860800;
@@ -23,8 +23,8 @@ const NEXT_SEVEN_RESET = 1797465600;
 
 const START_NOW = 'começar agora:';
 const CONCLUDED = 'concluída';
-const NO_WORD = 'não';
-const BRASILIA = 'Brasília';
+const NO_WORD = 'n\u00e3o';
+const BRASILIA = 'Bras\u00edlia';
 const STARTED = 'em andamento';
 const WAITING_DELIVERY = 'esperando entrega';
 
@@ -121,7 +121,7 @@ const FAN = 'P1:#1:high:-,P2:#2:high:P1,P3:#3:high:P1,P4:#4:high:P1,P5:#5:high:P
 // The queue of every group below:
 // - #1 em andamento in the phases (`phases to start: #1 P1`, or P2..P5 with the FAN);
 // - #2 and #5 aguardando, free to start (`começar agora: #2 #5`);
-// - #4 esperando entrega whose only holder #3 is concluída (`pode sincronizar: #4 (#3 mesclada)`).
+// - #4 esperando entrega whose only holder #3 is done (`pode sincronizar: #4 (#3 mesclada)`).
 function scenario(fases = TWO_PHASES) {
   run('start', dir, '--paralelo', '4', '--phase-slots', '4');
   run(

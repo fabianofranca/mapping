@@ -19,6 +19,17 @@ written only for a new type, a changed `status` or `resetsAt`, or a changed `isU
 wake-up and `--wakeup none` clears it. A malformed reading exits 2 and writes nothing. Allowed in `apply`. `show` prints, right after `contexto:`,
 `quota: five_hour allowed until 16:10Z; seven_day allowed until 16:00Z (read 15:04Z)` (`quota: —` with none; `<type> reset at <HH:MM>Z` once passed; `; usage credits in use`
 at the end with overage) and `quota wake-up: <id> at <HH:MM>Z` (or `none`).
+Quota holds (decisions 7 to 12 of #4470; `quota_holds` is the one reader, a hold ends by itself when its `resetsAt` passes): `five_hour allowed_warning`, a `rejected` or an unknown status
+and `isUsingOverage` without credits are a **session hold** (no new stage, no new phase, no sync); a type other than `five_hour` with `allowed_warning` is a **stage hold** (no new stage;
+phases and sync go on); `allowed` holds nothing. `show` prints `quota hold: none` or the holds joined by `; ` right after `quota wake-up:`, each as `no new stage until <HH:MM>Z (<type> <status>)`,
+`no new session until <HH:MM>Z (<type> <status>)`, `no new session until usage credits are off (isUsingOverage)` or `no new session while sessions <k> of <M>`; `slots_plan` gives a candidate
+that would start the reason `quota hold until <HH:MM>Z` (the latest end; an untimed hold gives `quota hold until usage credits are off` or `quota hold while sessions <k> of <M>`), so `começar agora:`
+is `nenhuma`; under a session hold `phases to start:` is `none` and `pode sincronizar:` is `nenhuma`; `render-md` adds a `- **Quota hold:**` bullet to Needs Owner Attention.
+`quota` prints `notify owner: …` after the wake-up line, once per `<type>@<resetsAt>` (kept in `meta.quota.notified`; the key `overage` goes when the overage ends) for a type other than `five_hour`
+that holds a stage (`allowed_warning`) or a session (`rejected` or unknown), and for the start of an overage. `quota <folder> --credits-ok` (no reading) sets `meta.quota.creditsOk`, which lifts the
+overage hold (log `quota credits: OK by owner`); a reading with `isUsingOverage: false` clears it (log `quota credits: cleared`).
+`max_sessions` (optional integer >= 1 in `<state folder>/../config/queue.json`, checked by `config-check`; a missing or broken file is no ceiling): `show` prints `sessions: <k> of <M>` (k = the distinct
+ids in the `child` fields of every row) before `quota hold:`, `phases to start:` is capped at `M - k` phases, and `k >= M` is the session hold `no new session while sessions <k> of <M>`.
 `show` prints `vagas:`, `começar agora:`, `contexto: <tokens> of <limit> tokens (<when>, <source>)`, with the alert above the
 limit and the notices for a hand-given measure and for a stale measure (older than CONTEXT_STALE_MINUTES).
 Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or `dep` and `toca` without the field) gives the reason
@@ -2321,6 +2332,9 @@ def cmd_context(a):
 # --- usage-limit readings (stage #4470) ---
 
 QUOTA_WAKE_MARGIN_SECONDS = 120  # the wake-up lands this long after the earliest future reset
+BRASILIA = "Bras\u00edlia"  # the owner's time zone name in the `notify owner:` line (an escape keeps the source in ASCII)
+QUOTA_DIR = None  # the state folder of the command in progress (where `config/queue.json` and its `max_sessions` live)
+QUOTA_CEILING_CACHE = {}  # state folder -> max_sessions (the config does not change inside one command)
 
 
 def is_json_int(v):
@@ -2431,7 +2445,159 @@ def quota_wakeup_notice(meta):
     return f"quota wake-up: schedule at {target} (in {int(secs // 60)} min){cancel}"
 
 
+def quota_type_hold(name, t):
+    """`(level, end ISO, text)` of the hold a window puts on the queue, or None (decision 7 of #4470): `allowed` holds nothing, `allowed_warning`
+    holds a session on `five_hour` and a stage on any other type, any other status holds a session; a hold ends at its `resetsAt`."""
+    if t["resetsAt"] <= now() or t["status"] == "allowed":
+        return None
+    level = "stage" if t["status"] == "allowed_warning" and name != "five_hour" else "session"
+    return (level, t["resetsAt"], f"no new {level} until {t['resetsAt'][11:16]}Z ({name} {t['status']})")
+
+
+def quota_holds(meta, max_sessions=None, in_use=0):
+    """The holds in force, `[(level, end ISO or None, text)]`, ordered by type name, then the overage, then the sessions ceiling."""
+    q = meta.get("quota") or {}
+    types = q.get("types") or {}
+    out = [h for h in (quota_type_hold(n, types[n]) for n in sorted(types)) if h]
+    if q.get("overage") and not q.get("creditsOk"):
+        out.append(("session", None, "no new session until usage credits are off (isUsingOverage)"))
+    if max_sessions and in_use >= max_sessions:
+        out.append(("session", None, f"no new session while sessions {in_use} of {max_sessions}"))
+    return out
+
+
+def sessions_in_use(q):
+    """How many distinct session ids the `child` fields of every row hold (a concluded row counts)."""
+    ids = set()
+    for r in q:
+        ids.update(str(r.get("child") or "").split())
+    return len(ids)
+
+
+def max_sessions_of(cfg):
+    """`max_sessions` of a config, or None when it is absent or not an integer >= 1 (`config-check` is the one that complains)."""
+    val = cfg.get("max_sessions") if isinstance(cfg, dict) else None
+    return val if is_plain_int(val) and val >= 1 else None
+
+
+def max_sessions_ceiling():
+    """`max_sessions` of `<state folder>/../config/queue.json`; None with no folder, no file, no key or a broken file."""
+    if QUOTA_DIR is None:
+        return None
+    if QUOTA_DIR not in QUOTA_CEILING_CACHE:
+        try:
+            QUOTA_CEILING_CACHE[QUOTA_DIR] = max_sessions_of(load_render_config(QUOTA_DIR, None))
+        except (Erro, OSError):
+            QUOTA_CEILING_CACHE[QUOTA_DIR] = None
+    return QUOTA_CEILING_CACHE[QUOTA_DIR]
+
+
+def set_quota_dir(state_dir):
+    """The state folder of the command in progress, where `config/queue.json` is looked up for `max_sessions`."""
+    global QUOTA_DIR
+    QUOTA_DIR = state_dir
+
+
+def current_holds(q, meta):
+    return quota_holds(meta, max_sessions_ceiling(), sessions_in_use(q))
+
+
+def session_held(q, meta):
+    """True while a session hold applies: no new stage, no new phase, no sync."""
+    return any(level == "session" for level, _, _ in current_holds(q, meta))
+
+
+def sessions_room(q):
+    """The phases the `max_sessions` ceiling still allows (M - k), or None without a ceiling."""
+    ceiling = max_sessions_ceiling()
+    return None if ceiling is None else max(ceiling - sessions_in_use(q), 0)
+
+
+def hold_reason(holds):
+    """The `vagas:` reason of a candidate that would start under `holds`: the latest end of the timed holds, or the untimed one."""
+    if not holds:
+        return ""
+    if all(end for _, end, _ in holds):
+        return f"quota hold until {max(end for _, end, _ in holds)[11:16]}Z"
+    text = next(t for _, end, t in holds if end is None)
+    return "quota hold " + text.replace("no new session ", "").replace(" (isUsingOverage)", "")
+
+
+def quota_hold_text(holds):
+    """The text after `quota hold: ` in `show` and in the `Quota hold` bullet of `render-md`."""
+    return "; ".join(t for _, _, t in holds) or "none"
+
+
+def notice_times(iso):
+    """`(2026-12-10 00:00Z, 2026-12-09 21:00)`: the UTC time and the Brasilia one (UTC-3) of an ISO reset."""
+    base = datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+    return base.strftime("%Y-%m-%d %H:%MZ"), (base - datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M")
+
+
+def quota_hold_notice(name, t):
+    """The `notify owner:` line of a long hold (a type other than `five_hour`), or None."""
+    hold = None if name == "five_hour" else quota_type_hold(name, t)
+    if hold is None:
+        return None
+    utc, local = notice_times(t["resetsAt"])
+    return (f"notify owner: quota hold — no new {hold[0]} until {utc} UTC ({local} {BRASILIA}, UTC-3) because {name} {t['status']}")
+
+
+def quota_overage_notice(q, done):
+    """The overage notice, once per overage (key `overage`, dropped when the overage ends)."""
+    if q.get("overage") is False:
+        done.pop("overage", None)
+    elif q.get("overage") is True and "overage" not in done:
+        done["overage"] = now()
+        if not q.get("creditsOk"):
+            return ["notify owner: usage credits in use — no new session until you send \"use credits\" or the overage ends"]
+    return []
+
+
+def quota_notices(q):
+    """`notify owner:` lines still unsent (decision 9 of #4470); marks them in `meta.quota.notified` (`<type>@<resetsAt>`). Returns (lines, changed)."""
+    before = q.get("notified") or {}
+    done = {k: v for k, v in before.items() if k == "overage" or k.rsplit("@", 1)[-1] > now()}
+    lines = []
+    types = q.get("types") or {}
+    for name in sorted(types):
+        key = f"{name}@{types[name]['resetsAt']}"
+        text = quota_hold_notice(name, types[name])
+        if text and key not in done:
+            done[key] = now()
+            lines.append(text)
+    lines += quota_overage_notice(q, done)
+    if done != before:
+        q["notified"] = done
+    return lines, done != before
+
+
+def quota_credits_cleared(q, overage):
+    """A reading with `isUsingOverage: false` ends the credits the owner approved; True when there were some."""
+    if overage is False and q.pop("creditsOk", False):
+        return True
+    return False
+
+
+def log_line(s, text):
+    s.get("log").append({"at": now(), "text": text})
+    s.touch("log")
+
+
+def quota_credits_ok(a):
+    """`quota <folder> --credits-ok` (decision 10 of #4470): the owner allows the usage credits; lifts the overage hold, not the time ones."""
+    if a.reading is not None or a.wakeup is not None or a.at is not None:
+        raise Erro("quota --credits-ok takes no reading, --wakeup or --at")
+    s = open_session(a.dir)
+    s.get("meta")[0].setdefault("quota", {})["creditsOk"] = True
+    s.touch("meta")
+    log_line(s, "quota credits: OK by owner")
+    s.commit()
+
+
 def cmd_quota(a):
+    if a.credits_ok:
+        return quota_credits_ok(a)
     if a.wakeup is not None:
         return quota_set_wakeup(a)
     if a.at is not None:
@@ -2441,15 +2607,20 @@ def cmd_quota(a):
     windows, overage = parse_quota_reading(a.reading)
     s = open_session(a.dir)
     m = s.get("meta")[0]
-    logged = record_quota(m.setdefault("quota", {}), windows, overage)
+    q = m.setdefault("quota", {})
+    logged = record_quota(q, windows, overage)
     s.touch("meta")
     if logged:
-        s.get("log").append({"at": now(), "text": "quota: " + json.dumps(json.loads(a.reading), separators=(",", ":"), ensure_ascii=False)})
-        s.touch("log")
+        log_line(s, "quota: " + json.dumps(json.loads(a.reading), separators=(",", ":"), ensure_ascii=False))
+    cleared = quota_credits_cleared(q, overage)
+    if cleared:
+        log_line(s, "quota credits: cleared")
+    notices, noted = quota_notices(q)
     notice = quota_wakeup_notice(m)
-    s.commit(quiet=not logged)  # a reading that changed nothing that matters stays quiet
-    if notice:
-        print(notice)
+    s.commit(quiet=not (logged or cleared or noted))  # a reading that changed nothing that matters stays quiet
+    for line in [notice, *notices]:
+        if line:
+            print(line)
 
 
 def quota_set_wakeup(a):
@@ -2481,8 +2652,8 @@ def quota_type_text(name, t):
     return f"{name} {t['status']} until {hm}"
 
 
-def quota_show_lines(meta):
-    """The `quota:` and `quota wake-up:` lines of `show`."""
+def quota_show_lines(meta, rows=()):
+    """The `quota:`, `quota wake-up:`, `sessions:` (with `max_sessions`) and `quota hold:` lines of `show`."""
     q = meta.get("quota") or {}
     types = q.get("types") or {}
     if types:
@@ -2494,7 +2665,9 @@ def quota_show_lines(meta):
         first = "quota: —"
     rec = q.get("wakeup")
     second = f"quota wake-up: {rec['id']} at {rec['at'][11:16]}Z" if rec else "quota wake-up: none"
-    return [first, second]
+    ceiling = max_sessions_ceiling()
+    sessions = [] if ceiling is None else [f"sessions: {sessions_in_use(rows)} of {ceiling}"]
+    return [first, second, *sessions, "quota hold: " + quota_hold_text(current_holds(rows, meta))]
 
 
 def print_no_change():
@@ -3875,7 +4048,7 @@ def safe_holder_outcome(holder_issue, by_issue, merged_set):
     return None
 
 
-def render_attention_section(q_rows, meta, repo):
+def render_attention_section(q_rows, meta, repo, cfg=None):
     bullets = []
     for r in q_rows:
         if r.get("status") != "esperando dono":
@@ -3940,6 +4113,10 @@ def render_attention_section(q_rows, meta, repo):
                 for h, o in zip(holders, outcomes)
             )
             bullets.append(f"- **Ready to sync:** {issue_link} — {title} — holders: {resolved}")
+
+    holds = quota_holds(meta, max_sessions_of(cfg), sessions_in_use(q_rows))
+    if holds:
+        bullets.append(f"- **Quota hold:** {md_escape(quota_hold_text(holds))}")
 
     if not bullets:
         return []
@@ -4179,7 +4356,7 @@ def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
         f"- **Updated:** {updated_text}",
         "",
     ]
-    lines.extend(render_attention_section(q_rows, meta, repo))
+    lines.extend(render_attention_section(q_rows, meta, repo, cfg))
     lines.extend(render_active_section(q_rows, meta, repo))
     lines.extend(render_completed_section(q_rows, meta, repo))
     lines.extend(render_rules_and_canaries_sections(meta))
@@ -4284,6 +4461,9 @@ def validate_queue_config(cfg, partial=False):
         val = cfg["max_attempts"]
         if not (is_plain_int(val) and val >= 1):
             errors.append(("max_attempts", "must be an integer >= 1"))
+    if "max_sessions" in cfg:
+        if not (is_plain_int(cfg["max_sessions"]) and cfg["max_sessions"] >= 1):
+            errors.append(("max_sessions", "must be an integer >= 1"))
     if "job_board" in cfg:
         if cfg["job_board"] not in ("on", "off"):
             errors.append(("job_board", "must be 'on' or 'off'"))
@@ -4830,6 +5010,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
     Returns (jobs_list, info_dict) where info_dict has 'leases' and 'unknown_design' set.
     """
     state_dir = os.path.join(store_dir, "state")
+    set_quota_dir(state_dir)  # `max_sessions` is read from the store's config folder
     q = q_override if q_override is not None else load(state_dir, "queue")
     if meta_override is not None:
         meta = meta_override
@@ -7009,9 +7190,13 @@ def phases_to_start(q, meta):
     """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
     open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
     (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    if session_held(q, meta):
+        return {}
     slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
     overall = (meta.get("paralelo") or DEFAULT_PARALELO) * slots - sum(
         len(row_open_phases(r)) for r in q if r.get("status") in STARTED_STATUS)
+    room = sessions_room(q)
+    overall = overall if room is None else min(overall, room)
     out = {}
     for r in sorted(q, key=lambda x: x.get("order", 0)):
         codes = plan_phase_codes(r.get("plan") or "")
@@ -7053,6 +7238,8 @@ def waiting_delivery_text(q, meta):
 
 def can_sync_text(q, meta):
     """`#E (#S mesclada; #T falhou); …` of the `esperando entrega` rows whose holders are all resolved, or `nenhuma`."""
+    if session_held(q, meta):
+        return "nenhuma"
     merged = set(meta.get("merged", []))
     out = []
     for r in delivery_rows(q):
@@ -7190,6 +7377,7 @@ def slots_plan(q, meta, exclude_busy=()):
     reasons = {}
     taking = list(started)
     released = released_pairs(meta)
+    hold_why = hold_reason(current_holds(q, meta))
     front, decided = "", False
     for r in cands:
         plan = r.get("plan", "")
@@ -7212,6 +7400,8 @@ def slots_plan(q, meta, exclude_busy=()):
             why, holder = format_block(plan, conflicts)
         if why:
             early = []
+        elif free > 0 and hold_why:  # a quota hold replaces only the would-start branch (decision 8 of #4470)
+            why, early = hold_why, []
         elif free > 0:
             why = f"{STARTS_EARLY} (espera {', '.join(early)} para testar)" if early else STARTS_NOW
             free -= 1
@@ -7942,7 +8132,7 @@ def cmd_show(a):
     else:
         print(f"contexto: {ctx} of {meta.get('contextLimit', COORDINATOR_CEILING)} tokens "
               f"({meta.get('contextAt', '—')}, {meta.get('contextFonte') or '—'}){context_notes(meta)}")
-    for line in quota_show_lines(meta):
+    for line in quota_show_lines(meta, q):
         print(line)
     for r in q:
         if r["status"] == "em andamento":
@@ -8049,10 +8239,11 @@ def build_parser():
     sp.add_argument("--threshold", help="autocompact_state.threshold of get_session without session_id, or its max_tokens when it has none; the limit is min(350000, n - 80000)")
     sp.add_argument("--max", help="the same value as --threshold (kept for old calls)")
     sp.add_argument("--fonte", help="get_session: the tokens come from the used_tokens of get_session (only with <tokens>)")
-    sp = add("quota", cmd_quota, "records a usage-limit reading: '<rate_limit_info JSON>' (meta.quota, one log line when a type is new or changes status or reset, prints the wake-up to schedule) or --wakeup <trig_id> --at <ISO> | --wakeup none")
+    sp = add("quota", cmd_quota, "records a usage-limit reading: '<rate_limit_info JSON>' (meta.quota, one log line when a type is new or changes status or reset, prints the wake-up to schedule and the `notify owner:` lines of a new long hold or overage), --wakeup <trig_id> --at <ISO> | --wakeup none, or --credits-ok (the owner allows the usage credits)")
     sp.add_argument("reading", nargs="?", help="the rate_limit_info object of get_session or of a rate_limit_event, as JSON")
     sp.add_argument("--wakeup", help="records the scheduled wake-up (a trigger id; needs --at) or clears it (none)")
     sp.add_argument("--at", help="ISO UTC time the recorded wake-up fires (only with --wakeup <id>)")
+    sp.add_argument("--credits-ok", action="store_true", help="the owner allows the usage credits: sets meta.quota.creditsOk (no reading) and lifts the overage hold; a reading with isUsingOverage false clears it")
     sp = add("role", cmd_role, "records the current session of a role (coordenador|supervisor|spawner) [link=<url>]; n adds 1; an id already registered changes nothing")
     sp.add_argument("role")
     sp.add_argument("session")
@@ -8231,6 +8422,7 @@ def main(argv=None):
     try:
         if a.now:
             NOW_OVERRIDE = check_iso(a.now)
+        set_quota_dir(getattr(a, "dir", None))
         if getattr(a, "nenhuma", False) and not (a.fn is cmd_canario and a.action == "base"):
             raise Erro("--nenhuma only goes with `canario base`")
         return a.fn(a) or 0
