@@ -61,6 +61,10 @@ export interface PageState {
   readonly pages: ReadonlySignal<readonly Page[]>;
   /** The ids of the pages only the proposal creates (empty outside the review's Proposed view). */
   readonly createdByProposal: ReadonlySignal<ReadonlySet<string>>;
+  /** The ids of the committed pages the proposal deletes (empty outside the review's Proposed view). */
+  readonly deletedByProposal: ReadonlySignal<ReadonlySet<string>>;
+  /** Those pages, in the committed order: listed after `pages`, disabled (never openable). */
+  readonly deletedPages: ReadonlySignal<readonly Page[]>;
   /**
    * The page `pageId` is about to be deleted on purpose (the delete dialog): when it is the open
    * one, the move to the first page skips the `removed` notice, once. `null` takes it back; any
@@ -154,6 +158,7 @@ function keptOpen(remember: boolean, projectId: string): StoredOpen | undefined 
 }
 
 const NO_PAGES: ReadonlySet<string> = new Set();
+const NO_DELETED: readonly Page[] = [];
 
 /** The name of the page `id` in `p`, or `null` if `p` does not have it. */
 function nameOf(p: Project | null, id: string): string | null {
@@ -271,11 +276,35 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
     return created.length === 0 ? NO_PAGES : new Set(created);
   });
 
+  const deletedPages = computed((): readonly Page[] => {
+    const p = proposed.value;
+    const base = store.committed.value;
+    if (p === null || base === null) return NO_DELETED;
+    const kept = new Set(p.pages.map((g) => g.id));
+    const gone = base.pages.filter((g) => !kept.has(g.id));
+    return gone.length === 0 ? NO_DELETED : gone;
+  });
+
+  const deletedByProposal = computed((): ReadonlySet<string> => {
+    const gone = deletedPages.value;
+    return gone.length === 0 ? NO_PAGES : new Set(gone.map((g) => g.id));
+  });
+
   const rootCounts = computed((): ReadonlyMap<string, number> => {
     const p = proposed.value ?? store.committed.value;
     if (p === null) return new Map();
     const { rootsByPage } = projectIndex(p);
-    return new Map(p.pages.map((g) => [g.id, rootsByPage.get(g.id)?.length ?? 0]));
+    const counts = new Map(
+      p.pages.map((g) => [g.id, rootsByPage.get(g.id)?.length ?? 0]),
+    );
+    // A page the proposal deletes counts as the committed project has it (like `perspectiveCounts`).
+    const gone = deletedPages.value;
+    const base = store.committed.value;
+    if (gone.length > 0 && base !== null) {
+      const committed = projectIndex(base).rootsByPage;
+      for (const g of gone) counts.set(g.id, committed.get(g.id)?.length ?? 0);
+    }
+    return counts;
   });
 
   const perspectiveCounts = computed((): ReadonlyMap<string, number> => {
@@ -330,6 +359,8 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
     },
     pages,
     createdByProposal,
+    deletedByProposal,
+    deletedPages,
     expectRemoval(pageId) {
       expected = pageId;
     },
