@@ -243,6 +243,12 @@ export interface Frame {
    * (stage #3206, RV4): it is not in the drawn project, so the overlay outlines it from here.
    */
   readonly removedSelection?: Rect | null;
+  /**
+   * Where the selected item was, in the review's After view (stage #4338, HC3, decision 14): the
+   * canvas rectangle, read from the committed project, of a marking or container the proposal
+   * removes; the overlay draws its dashed outline. `null` or absent otherwise.
+   */
+  readonly wasHere?: Rect | null;
 }
 
 /** `true` if `a` and `b` have the same values (by reference) on the given keys. */
@@ -299,6 +305,7 @@ export const OVERLAY_KEYS = [
   'tokens',
   'selection',
   'removedSelection',
+  'wasHere',
   'items',
   'resizeAxes',
   'mode',

@@ -7,4 +7,8 @@ describe('interaction state', () => {
     expect(state.marquee.value).toBeNull();
     expect(OVERLAY_KEYS).toContain('marquee');
   });
+
+  it('wasHere is an overlay key', () => {
+    expect(OVERLAY_KEYS).toContain('wasHere');
+  });
 });
