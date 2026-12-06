@@ -1,3 +1,4 @@
+import { meaningValues } from './annotationValues';
 import { memoByProject, projectIndex, typeKey } from './projectIndex';
 import { tableRows } from './refs';
 import {
@@ -7,7 +8,7 @@ import {
   type SpecNoticeKind,
 } from './spec';
 import { isEmptyValue } from './typed';
-import type { Annotation, Project } from './types';
+import type { Annotation, JsonValue, Project } from './types';
 
 // Specialization notices (`formatVersion` 10, stage #486): `removed`, `deprecated`,
 // `diverges` and `pending` on a type, field or `table` column. They only inform: they do not
@@ -77,15 +78,21 @@ function annotationsByType(p: Project): Map<string, Annotation[]> {
   return map;
 }
 
-function hasValue(a: Annotation, key: string): boolean {
-  return !isEmptyValue(a.values?.[key]);
+/** An annotation with the values it means (its style read), for the notices to look at. */
+interface Meant {
+  readonly id: string;
+  readonly values: Readonly<Record<string, JsonValue>>;
 }
 
-function hasColumnValue(a: Annotation, key: string, column: string): boolean {
-  return tableRows(a.values?.[key]).some((row) => !isEmptyValue(row[column]));
+function hasValue(a: Meant, key: string): boolean {
+  return !isEmptyValue(a.values[key]);
 }
 
-function ids(list: readonly Annotation[], keep: (a: Annotation) => boolean): string[] {
+function hasColumnValue(a: Meant, key: string, column: string): boolean {
+  return tableRows(a.values[key]).some((row) => !isEmptyValue(row[column]));
+}
+
+function ids(list: readonly Meant[], keep: (a: Meant) => boolean): string[] {
   return list.filter(keep).map((a) => a.id);
 }
 
@@ -93,7 +100,7 @@ interface TypeContext {
   readonly specId: string;
   readonly layerId: string;
   readonly type: SpecAnnotationType;
-  readonly annotations: readonly Annotation[];
+  readonly annotations: readonly Meant[];
 }
 
 /** A notice of the type with where it sits: the type, a field (`key`) or a `table` column. */
@@ -129,7 +136,7 @@ export function placedTypeNotices(type: SpecAnnotationType): PlacedNotice[] {
 }
 
 /** Ids of the annotations the notice affects, by scope (see `noticeUsage`). */
-function affected(placed: PlacedNotice, annotations: readonly Annotation[]): string[] {
+function affected(placed: PlacedNotice, annotations: readonly Meant[]): string[] {
   const { scope, key, column } = placed;
   if (scope === 'type') return ids(annotations, () => true);
   if (scope === 'field') return ids(annotations, (a) => hasValue(a, key ?? ''));
@@ -163,7 +170,9 @@ export const noticeUsage: (p: Project) => readonly NoticeUsage[] = memoByProject
     if (!spec) continue;
     for (const layer of spec.layers) {
       for (const type of layer.annotationTypes) {
-        const annotations = byType.get(typeKey(specId, type.id)) ?? [];
+        const annotations = (byType.get(typeKey(specId, type.id)) ?? []).map(
+          (a): Meant => ({ id: a.id, values: meaningValues(p, a) ?? {} }),
+        );
         out.push(...typeUsages({ specId, layerId: layer.id, type, annotations }));
       }
     }

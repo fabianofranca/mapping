@@ -604,6 +604,41 @@ describe('the merge driver with type styles and icon packs (real bundle, real gi
     expect(existsSync(join(dir, PROPOSALS, id!, 'icons'))).toBe(false);
   });
 
+  const readPack = (dir: string): { icons: Record<string, unknown> } =>
+    JSON.parse(readFileSync(join(dir, PROJECT_DIR, 'icons/brand.json'), 'utf8'));
+
+  it('TS5-b: a pack file changed on theirs only (mapping.json changed on both) is merged', () => {
+    const dir = makeStyledRepo(
+      (b) => addStyle(b, 'S1', { tint: '#00ff00' }, 'Ours'),
+      (b) =>
+        addStyle(
+          addPackIcons(b, 'brand', iconSet({ b: circle })),
+          'S2',
+          { tint: '#0000ff' },
+          'Theirs',
+        ),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    expect(Object.keys(readPack(dir).icons)).toEqual(['a', 'b']);
+  });
+
+  it('TS5-b: a pack file changed on ours only (mapping.json changed on both) keeps ours', () => {
+    const dir = makeStyledRepo(
+      (b) =>
+        addStyle(
+          addPackIcons(b, 'brand', iconSet({ b: circle })),
+          'S1',
+          { tint: '#00ff00' },
+          'Ours',
+        ),
+      (b) => addStyle(b, 'S2', { tint: '#0000ff' }, 'Theirs'),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    expect(Object.keys(readPack(dir).icons)).toEqual(['a', 'b']);
+  });
+
   it('ours deletes a pack and theirs renames and edits it: the pack comes back in the proposal with theirs file', () => {
     const dir = makeStyledRepo(
       (b) => deleteIconPack(b, 'brand'),

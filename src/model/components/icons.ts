@@ -513,6 +513,25 @@ export function withIconPacks(
   base: IconSet | undefined,
   packs: readonly IconPackSource[],
 ): IconSet | undefined {
+  // The project's list keeps its identity until a pack changes, so a repeated call is one lookup (no scan).
+  const byBase = byList.get(packs) ?? new Map<IconSet | undefined, IconSet | undefined>();
+  if (byBase.has(base)) return byBase.get(base);
+  const merged = mergeIconPacks(base, packs);
+  byBase.set(base, merged);
+  byList.set(packs, byBase);
+  return merged;
+}
+
+/** The results by packs list, then by base set: valid while the list (and the sets in it) are the same objects. */
+const byList = new WeakMap<
+  readonly IconPackSource[],
+  Map<IconSet | undefined, IconSet | undefined>
+>();
+
+function mergeIconPacks(
+  base: IconSet | undefined,
+  packs: readonly IconPackSource[],
+): IconSet | undefined {
   const usable = packs.filter(
     (pack): pack is IconPackSource & { icons: IconSet } => pack.icons !== null,
   );

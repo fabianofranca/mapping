@@ -701,6 +701,7 @@ function instantiateOptions(
   extra: {
     readonly style: InstanceStyle | undefined;
     readonly icons: IconSet | undefined;
+    readonly iconPacks: readonly IconPackSource[];
   },
 ): InstantiateOptions {
   return {
@@ -714,6 +715,7 @@ function instantiateOptions(
     ...(container === undefined ? {} : { container }),
     ...(extra.style === undefined ? {} : { style: extra.style }),
     ...(extra.icons === undefined ? {} : { icons: extra.icons }),
+    ...(extra.iconPacks.length === 0 ? {} : { iconPacks: extra.iconPacks }),
   };
 }
 
@@ -1025,6 +1027,8 @@ interface DrawInput {
   readonly container: InstanceContainer | undefined;
   readonly style: InstanceStyle | undefined;
   readonly icons: IconSet | undefined;
+  /** The project's icon packs: a nested component merges them into its own icon set. */
+  readonly iconPacks: readonly IconPackSource[];
   readonly anchor: DrawingAnchor | undefined;
 }
 
@@ -1170,7 +1174,7 @@ function draw(input: DrawInput): Drawn {
       instanceAnchor(anchor, rect, mc.component, space.density),
       container,
       input.tokenNamed,
-      { style: input.style, icons: input.icons },
+      { style: input.style, icons: input.icons, iconPacks: input.iconPacks },
     ),
   );
   const { messages, provides } = instantiated;
@@ -1301,6 +1305,12 @@ export function createDrawingCache(): DrawingCache {
     const allSpecTokens = p.specializations.map((s) => s.spec?.tokens);
     // The project's icon packs, merged into the icon set of each instance (`<pack>:<name>`).
     const packSources: readonly IconPackSource[] = p.iconPacks ?? [];
+    // One merge per distinct component icon set in this run (`withIconPacks` filters the packs on every call).
+    const mergedIcons = new Map<IconSet | undefined, IconSet | undefined>();
+    const iconsOf = (base: IconSet | undefined): IconSet | undefined => {
+      if (!mergedIcons.has(base)) mergedIcons.set(base, withIconPacks(base, packSources));
+      return mergedIcons.get(base);
+    };
     const next = new Map<string, Entry>();
     const drawings = new Map<string, ComponentDrawing>();
     const components = new Map<string, MarkingComponent | null>();
@@ -1370,7 +1380,7 @@ export function createDrawingCache(): DrawingCache {
       const anchor = anchorOfMarking(marking, markingsById);
       const container = readContainerOf(p, mc.component, marking.containerId, mc.specId);
       const style = instanceStyleOf(p, mc.annotation);
-      const icons = withIconPacks(mc.component.resolvedIcons, packSources);
+      const icons = iconsOf(mc.component.resolvedIcons);
       const specTokens = readsTokenNamed(mc.component) ? allSpecTokens : NO_SPEC_TOKENS;
       const before = entries.get(marking.id);
       if (
@@ -1437,6 +1447,7 @@ export function createDrawingCache(): DrawingCache {
         container,
         style,
         icons,
+        iconPacks: packSources,
         anchor,
       });
       const stableClips = stableSlotClips(before?.slotClips, slotClips);

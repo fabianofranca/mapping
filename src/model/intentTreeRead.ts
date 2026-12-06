@@ -6,6 +6,7 @@ import type { IntentNode } from './intentTree';
 import { nodePath, ROOT_PATH } from './intentTree';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
+import { resolvedPlain } from './styleResolve';
 import { slotFlows, type SlotFlow } from './slotFlow';
 import { treeMembers, treeRoots } from './materializedTrees';
 import { slotForPlacement, type PlacementSlot } from './components/slots';
@@ -201,7 +202,7 @@ function valuesOf(
   mc: MarkingComponent,
 ): { values: Values | undefined; internal: string[] } {
   const born = bornOf(walk, mc, marking.containerId);
-  const stored = mc.annotation.values ?? {};
+  const stored = resolvedPlain(walk.p, mc.annotation, mc.type);
   const values: Values = {};
   const internal: string[] = [];
   for (const field of mc.type.fields) {

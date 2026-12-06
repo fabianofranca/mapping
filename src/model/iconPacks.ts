@@ -17,7 +17,7 @@ import type { Project, ProjectIconPack } from './types';
 // is pure and immutable and returns a new project, so one call is one undo entry.
 
 /** A project with `iconPacks` replaced; an empty list is not kept (the key is absent when there are none). */
-export function withIconPacks(p: Project, packs: readonly ProjectIconPack[]): Project {
+export function setIconPacks(p: Project, packs: readonly ProjectIconPack[]): Project {
   if (packs.length > 0) return { ...p, iconPacks: packs };
   const { iconPacks: _packs, ...rest } = p;
   void _packs;
@@ -91,11 +91,11 @@ export function createIconPack(p: Project, args: NewIconPackArgs): Project {
     file: iconPackFile(args.id),
     icons: checkedSet(args.icons),
   };
-  return withIconPacks(p, [...(p.iconPacks ?? []), pack]);
+  return setIconPacks(p, [...(p.iconPacks ?? []), pack]);
 }
 
 function replacePack(p: Project, next: ProjectIconPack): Project {
-  return withIconPacks(
+  return setIconPacks(
     p,
     (p.iconPacks ?? []).map((pack) => (pack.id === next.id ? next : pack)),
   );
@@ -158,7 +158,7 @@ export function removePackIcons(
 /** Deletes a pack; fails with `unknown-icon-pack`. The file is removed by the session after the `mapping.json`. */
 export function deleteIconPack(p: Project, id: string): Project {
   requireIconPack(p, id);
-  return withIconPacks(
+  return setIconPacks(
     p,
     (p.iconPacks ?? []).filter((pack) => pack.id !== id),
   );

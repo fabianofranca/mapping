@@ -106,6 +106,7 @@ export * from './typed';
 export * from './styles';
 export * from './iconPacks';
 export * from './styleResolve';
+export * from './annotationValues';
 export * from './styleInvariants';
 export * from './refs';
 export * from './itemRef';

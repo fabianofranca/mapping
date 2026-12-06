@@ -7,6 +7,8 @@ import {
   getBacklinks,
   refsBrokenBy,
   removeTableRow,
+  resolvedValues,
+  typeOfAnnotation,
   tableRows,
   type JsonValue,
   type ProjectIconPack,
@@ -20,6 +22,7 @@ import { useCiteMenuItems } from './CiteMenuItems';
 import { Button, HelpTip } from './controls';
 import { useDetailsExtension } from './DetailsExtension';
 import { Dialog } from './Dialog';
+import { FieldStyleNote } from './StyleField';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { gripAt, isGrip, isNewRowKey } from './KeyValueGrid';
@@ -53,7 +56,15 @@ export function TableField({
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
   const iconSet = useIconSetOf(annotation.type?.specId);
-  const rows = tableRows(annotation.values?.[field.key]);
+  const resolvedType = typeOfAnnotation(project, annotation)?.type;
+  // A linked table that follows the annotation's style shows the style's rows (decision 15); they are not the
+  // annotation's own, so the table is read-only until the annotation overrides it (a detach or a reset).
+  const resolved =
+    resolvedType === undefined
+      ? undefined
+      : resolvedValues(project, annotation, resolvedType)[field.key];
+  const followsStyle = resolved?.from === 'style';
+  const rows = tableRows(followsStyle ? resolved.value : annotation.values?.[field.key]);
   const backlinks = getBacklinks(project, annotation.id);
   const issues = useIssuesOf(annotation.id).filter(
     (i) => i.key === field.key && i.rowId !== undefined,
@@ -65,7 +76,19 @@ export function TableField({
     <TableEditor
       field={field}
       rows={rows}
-      readOnly={readOnly}
+      readOnly={readOnly || followsStyle}
+      styleNote={
+        resolvedType && (
+          <FieldStyleNote
+            project={project}
+            annotation={annotation}
+            type={resolvedType}
+            fieldKey={field.key}
+            fieldLabel={fieldLabel(field)}
+            readOnly={readOnly}
+          />
+        )
+      }
       onAddRow={() => actions.addTableRow(annotation.id, field.key).ok}
       onSetCell={(rowId, column, value) =>
         actions.setTableCell(annotation.id, field.key, rowId, column, value)
@@ -172,6 +195,8 @@ export interface TableEditorProps {
   readonly brokenByRemoving?: (row: TableRow) => number;
   /** Reason for a cell's pending item (the cell becomes invalid). */
   readonly cellIssue?: (row: TableRow, column: string) => string | undefined;
+  /** The style mark under the table ("From style", or the override note with its reset); only in the Details. */
+  readonly styleNote?: ComponentChildren;
   /** Note below the row (received references). */
   readonly rowNote?: (row: TableRow) => ComponentChildren;
   /** Annotation of the Details: connects the review extension point (absent outside them). */
@@ -215,6 +240,7 @@ export function TableEditor({
   brokenByRemoving,
   cellIssue,
   rowNote,
+  styleNote,
   annotationId,
   iconSet,
   iconPacks,
@@ -527,6 +553,7 @@ export function TableEditor({
           })}
         </div>
       )}
+      {styleNote}
       {extra?.note && <p class="muted table-field-note">{extra.note}</p>}
       {confirm && confirmRow && (
         <Dialog

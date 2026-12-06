@@ -1032,6 +1032,7 @@ export const ptBR: Dictionary = {
   'typed.invalidColor': 'Digite uma cor no formato #RRGGBB (por exemplo #12ABEF).',
   'typed.invalidIcon':
     'Digite o nome de um ícone (letras, dígitos, - ou _) ou <pacote>:<nome>.',
+  'typed.colorPlaceholder': '#RRGGBB',
   'typed.colorPick': 'Escolher a cor de {name}',
   'typed.iconNone': 'Nenhum',
   'typed.iconSearch': 'Buscar ícones',

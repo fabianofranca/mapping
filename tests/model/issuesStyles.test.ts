@@ -43,3 +43,37 @@ describe('issues with type styles', () => {
     expect(keys(p, 'A1')).toEqual(['label', 'weight']);
   });
 });
+
+describe('CL1 TS3-a and TS6: a table that comes from a style', () => {
+  const frameSpec = () =>
+    chipSpec((spec) => {
+      const fields = spec.layers[0].annotationTypes[0].fields as {
+        key: string;
+        required?: boolean;
+      }[];
+      for (const f of fields) if (f.key === 'frame') f.required = true;
+    });
+
+  it('a required linked table filled by the style is not pending', () => {
+    let p = addStyle(chipProject(frameSpec()), 'S1', { frame: [{ width: 2 }] });
+    p = addChip(p, 'A1', { style: 'S1' });
+    expect(keys(p, 'A1')).toEqual([]);
+  });
+
+  it('unknown-field is not reported on a style row (the person cannot fix it there)', () => {
+    let p = addStyle(chipProject(), 'S1', { frame: [{ width: 2 }] });
+    p = addChip(p, 'A1', { style: 'S1' });
+    // A column the type no longer has, left in the style's row.
+    p = {
+      ...p,
+      styles: p.styles!.map((s) => ({
+        ...s,
+        values: { frame: [{ _id: 'R1', width: 2, gone: 1 }] },
+      })),
+    };
+    const unknown = getAnnotationIssues(p, 'A1').filter(
+      (i) => i.code === 'unknown-field',
+    );
+    expect(unknown).toEqual([]);
+  });
+});

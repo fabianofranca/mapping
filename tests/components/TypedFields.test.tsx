@@ -752,6 +752,31 @@ describe('TypedFields — fields that read a style (stage #4147, TS7)', () => {
     expect(annotationOf(harness.project(), 'A1').values?.size).toBe('s');
   });
 
+  it('a linked table that follows the style shows the style rows and the "from style" mark', () => {
+    let p = chipProject();
+    p = addStyle(p, 'S1', { frame: [{ _id: 'F1', width: 4 }] }, 'Alert');
+    p = addChip(p, 'A1', { style: 'S1' });
+    const harness = createHarness(p);
+    renderLive(harness, (live) => {
+      const annotation = annotationOf(live, 'A1');
+      const field = typeOfAnnotation(live, annotation)?.type.fields.find(
+        (f) => f.key === 'frame',
+      );
+      if (!field) throw new Error('field frame does not exist');
+      return (
+        <TypedField
+          field={field}
+          project={live}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={vi.fn()}
+        />
+      );
+    });
+    expect(screen.getByText('From style')).toBeTruthy();
+    expect((screen.getByLabelText(/^width/) as HTMLInputElement).value).toBe('4');
+  });
+
   it('a field the style does not set has no mark', () => {
     styleSetup('weight');
     expect(screen.queryByText('From style')).toBeNull();

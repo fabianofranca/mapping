@@ -313,3 +313,22 @@ describe('SpecConfigWindow — Icons tab', () => {
     expect(ann(harness.project(), 'A1').values?.glyph).toBe('brand:bolt');
   });
 });
+
+describe('SpecConfigWindow — Styles tab, a value on a field a style cannot set (CL1 TS3-f)', () => {
+  it('shows a ref key stored in a style as a value to clear, not as a hidden one', async () => {
+    const base = project();
+    const p: Project = {
+      ...base,
+      styles: base.styles!.map((s) =>
+        s.id === 'S1'
+          ? { ...s, values: { ...s.values, target: { annotationId: 'A2' } } }
+          : s,
+      ),
+    };
+    const { harness, user } = setup(p);
+    await user.click(screen.getByRole('button', { name: /Alert/ }));
+    expect(screen.getByTestId('style-field-target')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear target' }));
+    expect(styles(harness)[0]?.values.target).toBeUndefined();
+  });
+});

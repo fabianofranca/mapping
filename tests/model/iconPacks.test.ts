@@ -17,7 +17,7 @@ import {
   serialize,
   serializeIconPack,
   validateProject,
-  withIconPacks,
+  setIconPacks,
   withPackIcons,
   type Project,
   type ProjectIconPack,
@@ -203,7 +203,7 @@ describe('requireIconPack', () => {
   });
 });
 
-describe('withIconPacks', () => {
+describe('setIconPacks', () => {
   it('replaces the list', () => {
     const pack: ProjectIconPack = {
       id: 'a',
@@ -211,11 +211,11 @@ describe('withIconPacks', () => {
       file: 'icons/a.json',
       icons: null,
     };
-    expect(withIconPacks(emptyProject(), [pack]).iconPacks).toEqual([pack]);
+    expect(setIconPacks(emptyProject(), [pack]).iconPacks).toEqual([pack]);
   });
 
   it('leaves the key absent when the list is empty', () => {
-    const p = withIconPacks(withBrand(), []);
+    const p = setIconPacks(withBrand(), []);
     expect('iconPacks' in p).toBe(false);
   });
 });
@@ -292,7 +292,7 @@ describe('addPackIcons', () => {
   });
 
   it('starts a pack whose file was missing from the added set', () => {
-    const p = withIconPacks(emptyProject(), [
+    const p = setIconPacks(emptyProject(), [
       { id: 'brand', name: 'Brand', file: 'icons/brand.json', icons: null },
     ]);
     const next = addPackIcons(p, 'brand', set(['moon'], [16, 16]));
@@ -409,7 +409,7 @@ describe('serializeIconPack and iconPackFiles', () => {
   });
 
   it('skips a pack with no content and a project with no packs', () => {
-    const p = withIconPacks(withBrand(), [
+    const p = setIconPacks(withBrand(), [
       ...withBrand().iconPacks!,
       { id: 'gone', name: 'Gone', file: 'icons/gone.json', icons: null },
     ]);
@@ -448,7 +448,7 @@ describe('withPackIcons', () => {
   const refs: ProjectIconPack[] = [
     { id: 'brand', name: 'Brand', file: 'icons/brand.json', icons: null },
   ];
-  const base = (): Project => withIconPacks(emptyProject(), refs);
+  const base = (): Project => setIconPacks(emptyProject(), refs);
 
   it('returns the same project when it has no packs', () => {
     const p = emptyProject();
@@ -509,7 +509,7 @@ describe('withPackIcons', () => {
   });
 
   it('handles each pack on its own', () => {
-    const two = withIconPacks(emptyProject(), [
+    const two = setIconPacks(emptyProject(), [
       ...refs,
       { id: 'other', name: 'Other', file: 'icons/other.json', icons: null },
     ]);
@@ -552,7 +552,7 @@ describe('mapping.json round trip', () => {
   });
 
   it('validateProject reports a pack with a wrong file or a duplicate name', () => {
-    const p = withIconPacks(emptyProject(), [
+    const p = setIconPacks(emptyProject(), [
       { id: 'a', name: 'Same', file: 'icons/other.json', icons: null },
       { id: 'b', name: 'same', file: 'icons/b.json', icons: null },
     ]);

@@ -1029,6 +1029,7 @@ export const enUS = {
   'typed.invalidNumber': 'Type a number (use a dot or comma for decimals).',
   'typed.invalidColor': 'Type a color as #RRGGBB (for example #12ABEF).',
   'typed.invalidIcon': 'Type an icon name (letters, digits, - or _) or <pack>:<name>.',
+  'typed.colorPlaceholder': '#RRGGBB',
   'typed.colorPick': 'Pick a color for {name}',
   'typed.iconNone': 'None',
   'typed.iconSearch': 'Search icons',

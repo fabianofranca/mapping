@@ -104,9 +104,11 @@ import { clampGrayscale, grayscaleNode } from './grayscale';
 import {
   DEFAULT_ICON_VIEWBOX,
   resolveIcon,
+  withIconPacks,
   type IconClip,
   type IconDef,
   type IconGradient,
+  type IconPackSource,
   type IconPath,
   type IconSet,
 } from './icons';
@@ -326,6 +328,11 @@ export interface InstantiateOptions {
    * (`resolvedIcons`, set by the catalog); with none, every icon is unknown.
    */
   readonly icons?: IconSet;
+  /**
+   * The project's icon packs: a nested `component` node draws with its own icon set plus these (the outer's set,
+   * packs included, is `icons`; a pack icon is `<packId>:<name>`). Absent = no packs for the inner components.
+   */
+  readonly iconPacks?: readonly IconPackSource[];
   /**
    * Inherited color (v4): what the ancestors' slots offer, already resolved, by name; the
    * template's `$provided` reads it (with `default` when missing). Absent = no ancestor offers anything.
@@ -2210,7 +2217,11 @@ function createEngine(
     node: ComponentNodeTemplate,
     idPath: string,
   ): InstantiateOptions => {
-    const icons = options.icons ?? original.resolvedIcons;
+    // The inner component reads its own icon set (with the project's packs), never the outer's.
+    const icons = withIconPacks(
+      componentPlan(node)?.component.resolvedIcons,
+      options.iconPacks ?? [],
+    );
     const drawingPin = innerPin(node);
     return {
       measure: options.measure,
@@ -2218,6 +2229,7 @@ function createEngine(
       tokens: innerTokens(node),
       ...(drawingPin === undefined ? {} : { drawingPin }),
       ...(icons === undefined ? {} : { icons }),
+      ...(options.iconPacks === undefined ? {} : { iconPacks: options.iconPacks }),
       provided: innerScope(node),
       inDrawing: scopesOf(node).drawing,
       ...(options.tokenNamed === undefined ? {} : { tokenNamed: options.tokenNamed }),

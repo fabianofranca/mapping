@@ -1,5 +1,5 @@
 import { checkSimpleValue, isEmptyValue } from './fieldValues';
-import { isRecord } from './refs';
+import { isRecord } from './isRecord';
 import { memoByProject, projectIndex } from './projectIndex';
 import type { SpecAnnotationType, SpecField } from './spec';
 import { findSpecType } from './specLookup';

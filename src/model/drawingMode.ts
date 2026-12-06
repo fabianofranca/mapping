@@ -20,7 +20,7 @@ import { updateById } from './project';
 import { projectIndex } from './projectIndex';
 import { projectNamedLookup } from './projectTokens';
 import { DRAWING_NAME_PATTERN } from './schema';
-import { withIconPacks, type IconSet } from './components/icons';
+import { withIconPacks, type IconPackSource, type IconSet } from './components/icons';
 import type { InstanceStyle } from './components/style';
 import { styleOf } from './styleResolve';
 import type {
@@ -265,6 +265,7 @@ export function componentForDrawing(
   readonly container: InstanceContainer | undefined;
   readonly style: InstanceStyle | undefined;
   readonly icons: IconSet | undefined;
+  readonly iconPacks: readonly IconPackSource[];
 } {
   const mode = effectiveDrawingMode(p, containerId);
   const tokens =
@@ -281,6 +282,8 @@ export function componentForDrawing(
     // The style and the icon set the drawing reads (`$style.name`, `<pack>:<name>`), so the measurements agree with it.
     style: instanceStyleOf(p, annotation),
     icons: withIconPacks(component.resolvedIcons, p.iconPacks ?? []),
+    // A nested component node merges them into its own icon set.
+    iconPacks: p.iconPacks ?? [],
   };
 }
 
@@ -356,6 +359,7 @@ export function drawOptions(drawn: {
   readonly container?: InstanceContainer | undefined;
   readonly style?: InstanceStyle | undefined;
   readonly icons?: IconSet | undefined;
+  readonly iconPacks?: readonly IconPackSource[] | undefined;
 }): {
   tokens?: ResolvedTokens;
   tokenNamed?: NamedTokenLookup;
@@ -364,6 +368,7 @@ export function drawOptions(drawn: {
   container?: InstanceContainer;
   style?: InstanceStyle;
   icons?: IconSet;
+  iconPacks?: readonly IconPackSource[];
 } {
   return {
     ...(drawn.tokens === undefined ? {} : { tokens: drawn.tokens }),
@@ -373,5 +378,8 @@ export function drawOptions(drawn: {
     ...(drawn.container === undefined ? {} : { container: drawn.container }),
     ...(drawn.style === undefined ? {} : { style: drawn.style }),
     ...(drawn.icons === undefined ? {} : { icons: drawn.icons }),
+    ...(drawn.iconPacks === undefined || drawn.iconPacks.length === 0
+      ? {}
+      : { iconPacks: drawn.iconPacks }),
   };
 }
