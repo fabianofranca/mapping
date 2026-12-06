@@ -130,6 +130,27 @@ describe('quota pause: row and show (decision 14 of #4470)', () => {
   );
 
   it(
+    'a quota wait needs an ISO UTC time and a waitChild, so a malformed pause is refused',
+    () => {
+      startStage('#7', 'src/a.ts');
+      const badTime = runAt(
+        NOW,
+        'row',
+        dir,
+        '#7',
+        'wait=quota: until 2026-12-03T10:30:00+00:00',
+        'waitChild=alpha',
+      );
+      expect(badTime.status).not.toBe(0);
+      const noChild = runAt(NOW, 'row', dir, '#7', `wait=${QUOTA_WAIT}`);
+      expect(noChild.status).not.toBe(0);
+      expect(noChild.stderr).toContain('waitChild');
+      ok('row', dir, '#7', `wait=${QUOTA_WAIT}`, 'waitChild=alpha');
+    },
+    TIMEOUT,
+  );
+
+  it(
     'the paused stage keeps its slot in vagas and its status em andamento',
     () => {
       startStage('#7', 'src/a.ts', `wait=${QUOTA_WAIT}`, 'waitChild=alpha');

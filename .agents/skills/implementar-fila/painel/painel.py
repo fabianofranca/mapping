@@ -778,6 +778,17 @@ def apply_wait_child(pairs, row):
             raise Erro(f"waitChild '{wait_child}' is not in child")
         if not pairs.get("wait", old.get("wait") or ""):
             raise Erro("waitChild needs a wait")
+    check_quota_wait(pairs, old)
+
+
+def check_quota_wait(pairs, old):
+    """Decision 14 of #4470: a `wait` written with the quota mark is `quota: until <ISO UTC>` and carries the `waitChild` it is about."""
+    wait = pairs.get("wait")
+    if not (wait and wait.startswith(QUOTA_WAIT_PREFIX)):
+        return
+    check_iso(wait[len(QUOTA_WAIT_PREFIX):].strip())
+    if not pairs.get("waitChild", old.get("waitChild") or ""):
+        raise Erro("a quota wait needs waitChild (the child the pause is about)")
 
 
 def cmd_row(a):
