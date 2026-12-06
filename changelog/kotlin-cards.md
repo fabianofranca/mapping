@@ -12,3 +12,4 @@
 
 - A Kotlin card no longer stretches to the image edge after a value edit.
 - A property without a Type no longer draws a trailing colon (`val active`).
+- The Kotlin suggestions example (`examples/suggestions-kotlin.zip`) no longer copies the preview's KDoc ("Account user.") and annotations into **Address**; both classes carry the explicit package `com.app.domain`.
