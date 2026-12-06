@@ -35,7 +35,15 @@ export interface HistorySource {
 
 /** What the History view shows. */
 export type HistoryTarget =
-  | { readonly kind: 'snapshot'; readonly source: HistorySource }
+  | {
+      readonly kind: 'snapshot';
+      readonly source: HistorySource;
+      /**
+       * The commit's first parent, or `'empty'` for a root commit (stage #4338, HC2, decision 8):
+       * the commit opens as its diff against it. Absent: no parent to compare with, a plain snapshot.
+       */
+      readonly parent?: HistorySource | 'empty';
+    }
   /** `before` is `'empty'` for the changes of a root commit: against an empty project. */
   | {
       readonly kind: 'compare';
@@ -57,7 +65,7 @@ export type OpenHistoryResult =
       readonly ok: true;
       readonly session: ProjectSession;
       readonly storage: SnapshotStorage;
-      /** The synthetic proposal's id; `null` for one commit. */
+      /** The synthetic proposal's id; `null` for a plain snapshot (no diff). */
       readonly proposalId: string | null;
     }
   | {
@@ -153,47 +161,65 @@ async function open(
 }
 
 /**
- * Opens the History view's session. One commit: its project. A pair: A's project, with a synthetic
- * proposal `buildProposal(A, B)` (origin `git`, B's author) that the review shows at Both, and B's
- * images and packages served from `proposals/<id>/…`. An unreadable side gives `unreadable` with
- * the reason, and nothing is opened.
+ * Opens the History view's session. One commit: its diff against its parent, like "Changes in this
+ * commit" (stage #4338, HC2, decision 9), or just its project when the parent is absent or cannot
+ * be read. A pair: A's project, with a synthetic proposal `buildProposal(A, B)` (origin `git`,
+ * B's author) that the review shows at Both, and B's images and packages served from
+ * `proposals/<id>/…`. An unreadable side gives `unreadable` with the reason, and nothing is opened.
  */
 export async function openHistorySession(
   deps: OpenHistoryDeps,
   target: HistoryTarget,
 ): Promise<OpenHistoryResult> {
   const { repo } = deps;
-  const folder = deps.folderName === undefined ? {} : { folderName: deps.folderName };
-  if (target.kind === 'snapshot') {
-    const read = await readHistoryProject(repo, target.source);
-    if (!read.ok) return { ok: false, error: 'unreadable', reason: read.reason };
-    const storage = createGitSnapshot(repo, {
-      a: snapshotSource(target.source),
-      ...folder,
-    });
-    return {
-      ok: true,
-      session: await open(deps, storage, read.project),
-      storage,
-      proposalId: null,
-    };
-  }
-
-  const { before, after } = target;
-  const afterRead = await readHistoryProject(repo, after);
+  const source = target.kind === 'snapshot' ? target.source : target.after;
+  const afterRead = await readHistoryProject(repo, source);
   if (!afterRead.ok) return { ok: false, error: 'unreadable', reason: afterRead.reason };
+  if (target.kind === 'compare') {
+    return openComparison(deps, target.before, source, afterRead.project);
+  }
+  if (target.parent !== undefined) {
+    const compared = await openComparison(deps, target.parent, source, afterRead.project);
+    // A parent that cannot be read leaves the plain snapshot, with no diff.
+    if (compared.ok) return compared;
+  }
+  const storage = createGitSnapshot(repo, {
+    a: snapshotSource(source),
+    ...folderOf(deps),
+  });
+  return {
+    ok: true,
+    session: await open(deps, storage, afterRead.project),
+    storage,
+    proposalId: null,
+  };
+}
+
+const folderOf = (deps: OpenHistoryDeps): { folderName?: string } =>
+  deps.folderName === undefined ? {} : { folderName: deps.folderName };
+
+/**
+ * The session of a diff: `before`'s project (the empty one for a root commit) with the synthetic
+ * proposal that turns it into `after`'s, over a storage that serves both sides.
+ */
+async function openComparison(
+  deps: OpenHistoryDeps,
+  before: HistorySource | 'empty',
+  after: HistorySource,
+  afterProject: Project,
+): Promise<OpenHistoryResult> {
   let base: Project;
   if (before === EMPTY) {
-    base = emptyLike(afterRead.project);
+    base = emptyLike(afterProject);
   } else {
-    const beforeRead = await readHistoryProject(repo, before);
+    const beforeRead = await readHistoryProject(deps.repo, before);
     if (!beforeRead.ok) {
       return { ok: false, error: 'unreadable', reason: beforeRead.reason };
     }
     base = beforeRead.project;
   }
   const id = historyProposalId(before === EMPTY ? EMPTY : before.id, after.id);
-  const proposal = buildProposal(base, afterRead.project, {
+  const proposal = buildProposal(base, afterProject, {
     id,
     title: t('history.proposal.title', {
       a: sideLabel(before),
@@ -203,11 +229,11 @@ export async function openHistorySession(
     author: after.author,
     createdAt: after.at,
   });
-  const storage = createGitSnapshot(repo, {
+  const storage = createGitSnapshot(deps.repo, {
     a: before === EMPTY ? { id: EMPTY, tree: null } : snapshotSource(before),
     b: snapshotSource(after),
     proposal: { id, text: serializeProposal(proposal) },
-    ...folder,
+    ...folderOf(deps),
   });
   return { ok: true, session: await open(deps, storage, base), storage, proposalId: id };
 }

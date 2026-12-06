@@ -748,7 +748,13 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const singleTarget = (key: string): HistoryTarget | null => {
     const source = sourceOfKey(key);
     if (source === null) return null;
-    if (key !== WORKING_ID) return { kind: 'snapshot', source };
+    if (key !== WORKING_ID) {
+      // A tap on a commit opens its diff against its first parent (stage #4338, HC2, decision 8).
+      const entry = entryOf(key);
+      return entry === undefined
+        ? null
+        : { kind: 'snapshot', source, parent: parentSource(entry) };
+    }
     return head === null
       ? null
       : { kind: 'compare', before: head.tree === null ? EMPTY_ID : head, after: source };

@@ -20,7 +20,7 @@ import {
 import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
 import { reportError } from '../utils/report';
-import type { OpenProject } from './controller';
+import type { HistoryInfo, OpenProject } from './controller';
 import { nextWanted, viewSourceOf, type HistoryViewState } from './historyCarry';
 
 // The History view (stage #3219, GH3, decision 9): a read-only session over a commit or a pair,
@@ -151,6 +151,16 @@ export function syncView(base: OpenProject, history: GitHistory): () => void {
       void closeHistoryView();
     }
   });
+}
+
+/**
+ * The commit view (stage #4338, HC2, decision 10): a History view of one commit that has its diff
+ * against its parent. It shows the commit at After with no Both/Before/After selector.
+ */
+export function isCommitView(info: HistoryInfo | undefined): boolean {
+  return (
+    info !== undefined && info.target.kind === 'snapshot' && info.proposalId !== null
+  );
 }
 
 /** Identifies what a target shows: the same key means the open view is still the right one. */

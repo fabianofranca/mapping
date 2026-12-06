@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
   closeHistoryView,
+  isCommitView,
   projectHistory,
   restoreBlockedBy,
   restoreSideFromHistory,
@@ -37,6 +38,11 @@ interface HistoryBarViewProps {
   readonly lfsMissing: number;
   /** Absent when this target has nothing to restore (Uncommitted changes, an empty Before). */
   readonly restore?: BarRestore;
+  /**
+   * The commit view while it shows the version before the commit (stage #4338, HC2, decision 11):
+   * the bar says so and offers the way back to the commit. Absent otherwise.
+   */
+  readonly before?: { readonly onShowCommit: () => void };
   readonly onBack: () => void;
 }
 
@@ -142,6 +148,7 @@ export function HistoryBarView({
   subjectOf,
   lfsMissing,
   restore,
+  before,
   onBack,
 }: HistoryBarViewProps) {
   return (
@@ -154,6 +161,13 @@ export function HistoryBarView({
     >
       <Icon name="history" />
       <span class="history-bar-text">{barText(target, subjectOf)}</span>
+      {before && (
+        <span class="history-bar-note" role="status" data-history-before>
+          <Icon name="info" />
+          {t('history.bar.before')}
+          <Button onClick={before.onShowCommit}>{t('history.bar.showCommit')}</Button>
+        </span>
+      )}
       {lfsMissing > 0 && (
         <span class="history-bar-note" role="status">
           <Icon name="info" />
@@ -185,7 +199,7 @@ function barRestoreOf(
 
 /** The bar of the History view in the editor: its target, its LFS count and the way back. */
 export function HistoryBar() {
-  const { open } = useEditor();
+  const { open, review } = useEditor();
   const info = open.history;
   const base = openProject.value;
   const history = base ? projectHistory(base) : null;
@@ -214,6 +228,9 @@ export function HistoryBar() {
       subjectOf={subjectOf}
       lfsMissing={lfsMissing}
       restore={restore}
+      {...(isCommitView(info) && review.view.value === 'before'
+        ? { before: { onShowCommit: () => review.setView('after') } }
+        : {})}
       onBack={() => {
         // The selection ends and the controller closes the view; without a History state, close it.
         if (history) history.clearSelection();
