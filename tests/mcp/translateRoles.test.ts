@@ -251,6 +251,22 @@ describe('shape mistakes (decision 24)', () => {
     expect(available.kinds).toContain('screen');
   });
 
+  it('checks an inline tree before it reads the libraries', async () => {
+    const error = await failure({ project: 'nobody', tree: { kind: 'nope' } });
+    expect(error.code).toBe('invalid-arguments');
+    expect(error.problems).toBeDefined();
+  });
+
+  it('lists the roles and kinds when the cap left problems out', async () => {
+    const many = {
+      kind: 'screen',
+      children: Array.from({ length: 150 }, () => ({ extra: 1 })),
+    };
+    const error = await failure({ path: 'screens/specs/ui', tree: many });
+    expect(error.omitted as number).toBeGreaterThan(0);
+    expect(error.available).toBeDefined();
+  });
+
   it('has no available list when nothing unknown was named', async () => {
     const error = await failure({
       path: 'screens/specs/ui',

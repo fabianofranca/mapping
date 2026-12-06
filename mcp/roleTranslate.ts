@@ -37,11 +37,19 @@ export interface TranslateRolesArgs extends ScopeArgs {
   containerClasses?: Record<string, string> | undefined;
 }
 
-/** The problems of the shape: the words that mean an unknown role or kind, which gain the list of what exists. */
-function availableFor(problems: readonly RoleProblem[]): Json | undefined {
-  const unknown = problems.some(
-    (p) => p.message.startsWith('unknown role') || p.message.startsWith('unknown kind'),
-  );
+/**
+ * The lists of roles and kinds, when the problems name an unknown role or kind. With problems left out by the cap
+ * the list may hide one, so it comes too.
+ */
+function availableFor(
+  problems: readonly RoleProblem[],
+  omitted: number,
+): Json | undefined {
+  const unknown =
+    omitted > 0 ||
+    problems.some(
+      (p) => p.message.startsWith('unknown role') || p.message.startsWith('unknown kind'),
+    );
   return unknown
     ? { roles: [...ROLE_TREE_ROLES], kinds: [...ROLE_TREE_KINDS] }
     : undefined;
@@ -50,7 +58,7 @@ function availableFor(problems: readonly RoleProblem[]): Json | undefined {
 function shapeFailure(problems: readonly RoleProblem[], omitted: number): ToolError {
   const first = problems[0]!;
   const count = problems.length + omitted;
-  const available = availableFor(problems);
+  const available = availableFor(problems, omitted);
   return new ToolError(
     'invalid-arguments',
     `the role tree has ${count} ${count === 1 ? 'problem' : 'problems'}: ${first.node} ${first.message}`,
@@ -79,8 +87,10 @@ export async function translateRolesTool(
   args: TranslateRolesArgs,
 ): Promise<Json> {
   checkScope(args);
+  // An inline tree needs no project: its mistakes come before any library is read.
+  const inline = args.file === undefined ? await roleTreeOf(roots, args) : undefined;
   const { sources, project } = await packagesInScope(roots, args);
-  const tree = await roleTreeOf(roots, args, project?.loaded.location.dir);
+  const tree = inline ?? (await roleTreeOf(roots, args, project?.loaded.location.dir));
   const libraries = [];
   for (const source of sources) libraries.push(await libraryOf(source));
   const answer = translateRoles(tree, libraries, {
