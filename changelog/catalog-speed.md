@@ -1,5 +1,9 @@
 # Catalog speed — [Não lançado] (épico `epic/catalog-speed`, PR #4421, MCP 0.106.2 (patch, provisional), schema v29 unchanged)
 
+## Alterado
+
+- MCP 0.106.2 (patch): the library validator now runs its drawing proofs as resumable steps and the catalog build can skip them (`buildCatalog(files, { proofs: false })`); `validate_library` and the catalog sheet give the same results as before, with no change in behavior.
+
 ## Adicionado
 
 - Stage #4339 in progress: details are filled in as the phases land.

@@ -4,11 +4,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildCatalog } from '../../src/model/catalog';
 import {
+  libraryProofSteps,
   validateLibrary,
   type LibraryFile,
   type LibraryIssue,
+  type LibraryReport,
 } from '../../src/model/library';
+import { files as material3Files } from '../support/material3Library';
+import { largeLibrary } from '../support/largeLibrary';
 
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -78,7 +83,8 @@ const component = (id: string, extra: Raw = {}, children: Raw[] = []): Raw => ({
   },
 });
 
-const LONG = 'A very very very very very very long label that cannot fit in the box at all';
+const LONG =
+  'A very very very very very very long label that cannot fit in the box at all';
 
 const KITCHEN_SPEC: Raw = {
   format: 'mapping-spec',
@@ -354,9 +360,9 @@ const ICONS_REPORT: readonly Recorded[] = [
 
 describe('the recorded level-3 reports', () => {
   it('a package with an issue of each kind (the sizing field, the cases, the images, the system examples, the origins)', () => {
-    expect(recordedOf(validateLibrary({ files: kitchenSink(), level: 3 }).issues)).toEqual(
-      KITCHEN_SINK_REPORT,
-    );
+    expect(
+      recordedOf(validateLibrary({ files: kitchenSink(), level: 3 }).issues),
+    ).toEqual(KITCHEN_SINK_REPORT);
   });
 
   it('the preview-fonts fixture', () => {
@@ -377,5 +383,181 @@ describe('the recorded level-3 reports', () => {
     expect(
       recordedOf(validateLibrary({ files: iconsWithMissingOption(), level: 3 }).issues),
     ).toEqual(ICONS_REPORT);
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// The steps
+// ---------------------------------------------------------------------------------------
+
+/** Runs every step; the number of `next()` calls that gave `true` and the final report. */
+function drain(files: readonly LibraryFile[]): { count: number; report: LibraryReport } {
+  const steps = libraryProofSteps({ files });
+  let count = 0;
+  while (steps.next()) count += 1;
+  return { count, report: steps.report() };
+}
+
+const memo = <T>(make: () => T): (() => T) => {
+  let value: T | undefined;
+  return () => (value ??= make());
+};
+
+const MATERIAL3_REPORT = memo(() => validateLibrary({ files: material3Files }));
+
+const SAME_REPORT: readonly (readonly [string, () => LibraryFile[]])[] = [
+  ['the large library', () => largeLibrary()],
+  ['the large library at 20 components', () => largeLibrary({ components: 20 })],
+  [
+    'the large library with no examples',
+    () => largeLibrary({ components: 6, examples: 0 }),
+  ],
+  ['sdui-backend', () => readFolder('examples/libraries/sdui-backend')],
+  ['touch-targets', () => readFolder('examples/libraries/touch-targets')],
+  ['preview-fonts', () => readFolder('tests/fixtures/preview-fonts')],
+  ['the package with an issue of each kind', kitchenSink],
+  ['the icons fixture with an option outside the set', iconsWithMissingOption],
+  ['no specialization at all', () => [{ path: 'readme.md', text: 'nothing here' }]],
+  ['a specialization that does not parse', () => [{ path: 'a.spec.json', text: '{' }]],
+];
+
+describe('draining libraryProofSteps gives the report of validateLibrary', () => {
+  for (const [name, make] of SAME_REPORT) {
+    it(name, () => {
+      const files = make();
+      expect(drain(files).report).toEqual(validateLibrary({ files, level: 3 }));
+    });
+  }
+
+  it('Material 3 (Compose)', () => {
+    expect(drain(material3Files).report).toEqual(MATERIAL3_REPORT());
+  }, 30_000);
+});
+
+describe('the steps', () => {
+  it('total is the number of next() calls that give true, and it is exact once the first one ran', () => {
+    for (const [, make] of SAME_REPORT) {
+      const steps = libraryProofSteps({ files: make() });
+      expect(steps.total).toBe(1);
+      let count = 0;
+      let afterFirst = 0;
+      while (steps.next()) {
+        count += 1;
+        if (count === 1) afterFirst = steps.total;
+      }
+      expect(afterFirst).toBe(count);
+      expect(steps.total).toBe(count);
+      expect(steps.next()).toBe(false);
+    }
+  });
+
+  it('there is one step for each case of each type, one for its images and examples, and the two ends', () => {
+    // 20 types: the structural step, 20 × (the preview + 4 examples + 1), the icon options.
+    const steps = libraryProofSteps({ files: largeLibrary({ components: 20 }) });
+    steps.next();
+    expect(steps.total).toBe(1 + 20 * (5 + 1) + 1);
+  });
+
+  it('the first next() runs levels 1 and 2 (the report is the level-2 one) and the last gives level 3', () => {
+    const files = largeLibrary({ components: 8 });
+    const steps = libraryProofSteps({ files });
+    expect(steps.report().issues).toEqual([]);
+    expect(steps.next()).toBe(true);
+    expect(steps.report()).toEqual(validateLibrary({ files, level: 2 }));
+    const levels: number[] = [];
+    while (steps.next()) levels.push(steps.report().summary.level);
+    expect(levels.slice(0, -1).every((level) => level === 2)).toBe(true);
+    expect(levels.at(-1)).toBe(3);
+  });
+
+  it('the issues known so far are a prefix of the final report', () => {
+    const files = kitchenSink();
+    const final = validateLibrary({ files, level: 3 }).issues;
+    const steps = libraryProofSteps({ files });
+    let previous = 0;
+    while (steps.next()) {
+      const known = steps.report().issues;
+      expect(known).toEqual(final.slice(0, known.length));
+      expect(known.length).toBeGreaterThanOrEqual(previous);
+      previous = known.length;
+    }
+    expect(previous).toBe(final.length);
+  });
+
+  it('two libraries stepped interleaved give the same reports as alone', () => {
+    const a = kitchenSink();
+    const b = largeLibrary({ components: 12 });
+    const alone = [validateLibrary({ files: a }), validateLibrary({ files: b })];
+    const stepsA = libraryProofSteps({ files: a });
+    const stepsB = libraryProofSteps({ files: b });
+    let more = true;
+    while (more) {
+      const movedA = stepsA.next();
+      const movedB = stepsB.next();
+      more = movedA || movedB;
+    }
+    expect([stepsA.report(), stepsB.report()]).toEqual(alone);
+  });
+
+  it('level 1 and 2 alone stay as they are', () => {
+    const files = kitchenSink();
+    for (const level of [1, 2] as const) {
+      const report = validateLibrary({ files, level });
+      expect(report.summary.level).toBe(level);
+    }
+    expect(validateLibrary({ files, level: 2 }).issues).toEqual(
+      validateLibrary({ files, level: 3 }).issues.slice(
+        0,
+        validateLibrary({ files, level: 2 }).issues.length,
+      ),
+    );
+  });
+});
+
+/** The value as text, with the maps as lists and every function as a marker (the entries carry token tables). */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) => {
+    if (typeof v === 'function') return '[function]';
+    return v instanceof Map ? [...v] : v;
+  });
+
+describe('buildCatalog with proofs: false', () => {
+  const sameCatalog = (files: readonly LibraryFile[]) => {
+    const full = buildCatalog(files);
+    const structural = buildCatalog(files, { proofs: false });
+    expect(canonical(structural.layers)).toBe(canonical(full.layers));
+    expect(canonical(structural.documents)).toBe(canonical(full.documents));
+    expect(canonical(structural.formats)).toBe(canonical(full.formats));
+    expect(canonical(structural.library)).toBe(canonical(full.library));
+    expect(structural.spec).toEqual(full.spec);
+    expect(structural.report).toEqual(validateLibrary({ files, level: 2 }));
+    expect(structural.report.summary.level).toBe(2);
+    expect(full.report.summary.level).toBe(3);
+    return { full, structural };
+  };
+
+  it('has the layers, entries, documents and formats of the full build, with the level-2 report', () => {
+    const { structural } = sameCatalog(largeLibrary({ components: 20 }));
+    expect(structural.layers.flatMap((l) => l.entries)).toHaveLength(20);
+  });
+
+  it('holds on the libraries of the repository', () => {
+    sameCatalog(readFolder('examples/libraries/sdui-backend'));
+    sameCatalog(readFolder('tests/fixtures/pinned-mode'));
+    sameCatalog(kitchenSink());
+  });
+
+  it('a package with no specialization gives the same empty catalog', () => {
+    const files = [{ path: 'readme.md', text: 'nothing' }];
+    expect(canonical(buildCatalog(files, { proofs: false }))).toBe(
+      canonical(buildCatalog(files)),
+    );
+  });
+
+  it('proofs: true is the default', () => {
+    const files = largeLibrary({ components: 4 });
+    expect(canonical(buildCatalog(files, { proofs: true }))).toBe(
+      canonical(buildCatalog(files)),
+    );
   });
 });
