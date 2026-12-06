@@ -755,6 +755,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 
 - R103 uses a work folder `W103` (the project `pages` that `scripts/testing/many-pages.mjs` writes: 30 pages, opened with `select_folder`, and the screenshots in `shots/`), the shell, `jq`, `sha256sum`, Playwright over CDP and the app; no MCP client and no section 6. R103.7, R103.9 and R103.10 change the order of the pages on disk and undo it; the steps follow in sequence (each starts from the base order) and depend on no other script.
 
+<!-- /roteiros -->
 <!-- roteiros: R104 -->
 
 - R104 uses a work folder `W104` (the repository `mudancas-git`), the shell with `git`, `jq` and `unzip`, Playwright over CDP and the app; no MCP, no section 6. The steps follow in sequence and depend on no other script.
