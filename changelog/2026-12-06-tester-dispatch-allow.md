@@ -1,4 +1,4 @@
-# Tester dispatch allowed — [Não lançado] (épico `epic/tester-dispatch-allow`, PR #4456, MCP unchanged, schema v30 unchanged)
+# Tester dispatch allowed — 2026-12-06 (épico `epic/tester-dispatch-allow`, PR #4456, MCP unchanged, schema v30 unchanged)
 
 ## Corrigido
 
