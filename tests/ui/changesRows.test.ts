@@ -17,6 +17,7 @@ import {
   groupKeys,
   kindCounts,
   kindsText,
+  visibleKey,
   type ChangesRow,
 } from '../../src/ui/history/changesRows';
 import { changeSummary, changeTitle } from '../../src/ui/review/changeText';
@@ -102,6 +103,24 @@ describe('changesRows', () => {
     }
     const changeRows = rows.filter((r) => r.kind === 'change');
     expect(changeRows).toHaveLength(2);
+  });
+
+  it("a page's count leaves out an id that has no change, so it matches the rows under it", () => {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'K', 'Kay');
+    const { proposal, names, pages, types } = rowsFor(base, after);
+    const kept = proposal.changes.slice(1);
+    const rows = changesRows({
+      names: { ...names, proposal: { ...proposal, changes: kept } },
+      pages,
+      proposed: after,
+      types,
+      collapsed: new Set(),
+    });
+    const page = rows.filter((r) => r.kind === 'page');
+    const under = rows.filter((r) => r.kind === 'change');
+    expect(page.reduce((n, r) => n + r.count, 0)).toBe(under.length);
+    expect(under).toHaveLength(1);
   });
 
   it('a move between pages appears under both pages', () => {
@@ -236,5 +255,24 @@ describe('the header texts', () => {
       ]),
     );
     expect(kindsText(counts)).toBe('2 created, 1 removed');
+  });
+});
+
+describe('visibleKey', () => {
+  it('keeps a drawn row, and stands on the closed group that hides the cursor', () => {
+    const base = pagesProject();
+    const after = renameMarking(base, 'M1', 'One');
+    const { rows: all } = rowsFor(base, after);
+    const change = all.find((r) => r.kind === 'change');
+    const container = all.find((r) => r.kind === 'container');
+    const page = all.find((r) => r.kind === 'page');
+    if (!change || !container || !page) throw new Error('missing rows');
+    expect(visibleKey(all, all, change.key)).toBe(change.key);
+    expect(visibleKey(all, all, null)).toBeNull();
+    const closedContainer = rowsFor(base, after, [container.key]).rows;
+    expect(visibleKey(all, closedContainer, change.key)).toBe(container.key);
+    const closedPage = rowsFor(base, after, [page.key]).rows;
+    expect(visibleKey(all, closedPage, change.key)).toBe(page.key);
+    expect(visibleKey(all, closedPage, 'gone')).toBeNull();
   });
 });

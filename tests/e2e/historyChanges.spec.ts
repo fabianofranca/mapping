@@ -143,7 +143,7 @@ for (const size of SIZES) {
       // The deleted page is listed after the others, tagged; Other changes (the layer) is last.
       const pages = changesWindow(page).locator('[data-changes-page]');
       await expect(pages.last()).toHaveAttribute('data-changes-page', 'other');
-      await expect(group(page, 'Third')).toContainText('Deleted in this proposal');
+      await expect(group(page, 'Third')).toContainText('Deleted');
       await expect(host(page)).toHaveAttribute('data-review-view', 'after');
       await changesWindow(page).locator('[data-row^="change:page:PG3:"]').first().click();
       await expect(host(page)).toHaveAttribute('data-review-view', 'before');

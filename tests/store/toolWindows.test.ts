@@ -614,8 +614,9 @@ describe('the Changes window (stage #4338, HC4, decision 18)', () => {
     enterHistoryLayout();
     hideToolWindow('changes');
     leaveHistoryLayout();
-    // The person closed Changes: the column stays as they left it.
-    expect(openWindowsOf('left')).toEqual([]);
+    // The person closed Changes and opened nothing else: the Tree comes back with the project.
+    expect(openWindowsOf('left')).toEqual(['tree']);
+    hideToolWindow('tree');
 
     showToolWindow('tree');
     enterHistoryLayout();
@@ -633,8 +634,13 @@ describe('the Changes window (stage #4338, HC4, decision 18)', () => {
     expect(stored().open).not.toContain('changes');
     expect(stored().open).toContain('tree');
     expect(stored().open).toContain('details');
+    // Closing Changes for more canvas keeps the Tree in the stored layout.
     hideToolWindow('changes');
     expect(stored().open).not.toContain('changes');
+    expect(stored().open).toContain('tree');
+    // A left window the person opened in the History view takes the column's place.
+    showToolWindow('catalog');
+    expect(stored().open).toContain('catalog');
     expect(stored().open).not.toContain('tree');
   });
 

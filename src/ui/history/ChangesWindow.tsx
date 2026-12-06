@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
+import type { ReviewView } from '../../store/review';
 import { useEditor } from '../EditorContext';
 import { IconButton } from '../controls';
 import { ChangeKind } from '../review/ChangeKind';
@@ -17,6 +18,7 @@ import {
   keyMove,
   kindCounts,
   kindsText,
+  visibleKey,
   type ChangeRow,
   type ChangesRow,
 } from './changesRows';
@@ -42,17 +44,26 @@ function useSelectedChanges(): ReadonlySet<string> {
 }
 
 /**
- * Goes to a change row: a row on a deleted page shows Before first (the page exists there), a row in
- * the commit view goes back to After; a page change opens its page; then the review selects the
- * change and the canvas frames it.
+ * Goes to a change row: a row on a deleted page shows Before first (the page exists there); the
+ * next row on an existing page puts the view back (After in the commit view, else what it was
+ * before the switch); a page change opens its page; then the review selects the change and the
+ * canvas frames it.
  */
 function useGoTo(): (row: ChangeRow) => void {
   const { review, session, open } = useEditor();
   const navigate = useReviewNavigate();
   const commitView = isCommitView(open.history);
+  // The view this window replaced with Before for a deleted page, to give it back.
+  const switched = useRef<ReviewView | null>(null);
   return (row) => {
-    if (row.deleted) review.setView('before');
-    else if (commitView) review.setView('after');
+    const view = review.view.value;
+    if (row.deleted) {
+      if (view !== 'before' && switched.current === null) switched.current = view;
+      review.setView('before');
+    } else if (switched.current !== null) {
+      review.setView(switched.current);
+      switched.current = null;
+    } else if (commitView) review.setView('after');
     if (row.pageChange && row.pageId !== null) session.page.open(row.pageId);
     navigate({ level: 'change', id: row.changeId });
   };
@@ -142,7 +153,7 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
         {row.name}
       </span>
       {row.kind === 'page' && row.deleted && (
-        <span class="changes-row-tag">{t('page.picker.deleted')}</span>
+        <span class="changes-row-tag">{t('history.changes.deleted')}</span>
       )}
       <span class="changes-row-count">{row.count}</span>
     </div>
@@ -254,13 +265,24 @@ function useCursor(
   const [cursor, setCursor] = useState<string | null>(null);
   const selected = review.selected.value;
   const wanted = selected?.level === 'change' ? selected.id : null;
+  // Groups open only when the selection changes: a collapse the person made stays collapsed.
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (wanted === null) return;
-    const closed = groupsOf(all, wanted).filter((k) => collapsed.has(k));
-    if (closed.length > 0)
-      setKeys(new Set([...collapsed].filter((k) => !closed.includes(k))));
+    if (wanted === null) {
+      opened.current = null;
+      return;
+    }
+    const moved = opened.current !== wanted;
+    if (moved) {
+      opened.current = wanted;
+      const closed = groupsOf(all, wanted).filter((k) => collapsed.has(k));
+      if (closed.length > 0)
+        setKeys(new Set([...collapsed].filter((k) => !closed.includes(k))));
+    }
     setCursor((now) => {
       const here = all.find((r) => r.key === now);
+      // A key or a click moved the cursor on its own: a rebuilt list leaves it where it is.
+      if (!moved && here) return now;
       if (here?.kind === 'change' && here.changeId === wanted) return now;
       return all.find((r) => r.kind === 'change' && r.changeId === wanted)?.key ?? now;
     });
@@ -275,7 +297,9 @@ function ChangesList({ names }: { readonly names: Names }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { collapsed, setKeys, toggle } = useCollapsed(names.proposal.id);
   const { all, rows, positions } = useChangeRows(names, collapsed);
-  const { cursor, setCursor } = useCursor(all, collapsed, setKeys);
+  const { cursor: picked, setCursor } = useCursor(all, collapsed, setKeys);
+  // A cursor row hidden by a collapse stands on the closed group that hides it.
+  const cursor = visibleKey(all, rows, picked);
 
   const keys = useMemo(() => rows.map((r) => r.key), [rows]);
   const large = rows.length > LARGE_PROPOSAL;

@@ -380,14 +380,18 @@ export function sideWidth(side: 'left' | 'right'): number {
  */
 let leftBeforeHistory: readonly ToolWindowId[] | null = null;
 
+const isLeftWindow = (id: ToolWindowId): boolean => WINDOW_SIDE[id] === 'left';
+
 /**
  * The windows of the stored `open` list: Changes is never written; while it shows, the left windows
  * the History layout remembered take its place, so a reload never starts with a missing Tree.
  */
 function storedWindows(): readonly ToolWindowId[] {
   const open: ToolWindowId[] = [...openIds.value].filter((id) => id !== 'changes');
-  if (!openIds.value.has('changes') || leftBeforeHistory === null) return open;
-  return [...open, ...leftBeforeHistory.filter((id) => !open.includes(id))];
+  // A History view keeps the remembered windows stored while no other left window took the column
+  // (Changes showing, or closed for more canvas), so a reload or Back to the project has the Tree.
+  if (leftBeforeHistory === null || open.some(isLeftWindow)) return open;
+  return [...open, ...leftBeforeHistory];
 }
 
 function persist(): void {
@@ -441,7 +445,8 @@ export function enterHistoryLayout(): void {
 
 /**
  * **Back to the project**: hides Changes and, if it was showing, brings back the windows the left
- * column had. A column the person left otherwise (Changes closed, the Tree opened) stays.
+ * column had; so are they if the person closed Changes and opened nothing else. A column the
+ * person filled otherwise (Changes replaced by the Catalog, say) stays.
  */
 export function leaveHistoryLayout(): void {
   const before = leftBeforeHistory;
@@ -449,7 +454,8 @@ export function leaveHistoryLayout(): void {
   if (before === null) return;
   const next = new Set(openIds.value);
   const showing = next.delete('changes');
-  if (showing) for (const id of before) next.add(id);
+  // Changes closed with nothing else opened in the column: the remembered windows come back too.
+  if (showing || ![...next].some(isLeftWindow)) for (const id of before) next.add(id);
   openIds.value = next;
 }
 

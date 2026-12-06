@@ -177,7 +177,7 @@ export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
       depth: 0,
       pageId: group.pageId,
       name: group.name,
-      count: group.ids.length,
+      count: group.ids.filter((id) => byId.has(id)).length,
       deleted: group.deleted,
       expanded,
     });
@@ -362,6 +362,24 @@ export function keyMove(
 ): KeyMove | null {
   const at = rows.findIndex((r) => r.key === cursor);
   return KEYS[key]?.(rows, at) ?? null;
+}
+
+/**
+ * The row the cursor stands on in the drawn `rows`: itself, or the nearest group above it that is
+ * drawn when a collapse hid it (`all` is the list with nothing collapsed). `null` stays `null`.
+ */
+export function visibleKey(
+  all: readonly ChangesRow[],
+  rows: readonly ChangesRow[],
+  cursor: string | null,
+): string | null {
+  if (cursor === null || rows.some((r) => r.key === cursor)) return cursor;
+  let at = all.findIndex((r) => r.key === cursor);
+  for (let up = at < 0 ? undefined : parentOf(all, at); up; up = parentOf(all, at)) {
+    if (rows.some((r) => r.key === up.key)) return up.key;
+    at = all.indexOf(up);
+  }
+  return null;
 }
 
 /** The keys of the groups a change sits under in `rows` (built with nothing collapsed), to open them. */

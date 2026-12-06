@@ -96,6 +96,7 @@ export const historyEnUS = {
   'history.changes.pair': '{a} → {b}',
   'history.changes.uncommitted': 'Uncommitted changes against {head}',
   'history.changes.other': 'Other changes',
+  'history.changes.deleted': 'Deleted',
   'history.changes.empty': 'No changes in the project.',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
@@ -189,6 +190,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.pair': '{a} → {b}',
   'history.changes.uncommitted': 'Alterações não commitadas contra {head}',
   'history.changes.other': 'Outras alterações',
+  'history.changes.deleted': 'Apagada',
   'history.changes.empty': 'Nenhuma alteração no projeto.',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',

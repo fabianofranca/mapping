@@ -149,9 +149,7 @@ describe('going to a change', () => {
     );
     expect(row).toBeDefined();
     const deleted = document.querySelector('[data-changes-page="PG2"]');
-    expect(deleted?.querySelector('.changes-row-tag')?.textContent).toBe(
-      'Deleted in this proposal',
-    );
+    expect(deleted?.querySelector('.changes-row-tag')?.textContent).toBe('Deleted');
     const underDeleted = proposal.changes.find((c) => c.entity === 'marking');
     expect(underDeleted).toBeDefined();
     if (!underDeleted) return;
@@ -167,6 +165,24 @@ describe('going to a change', () => {
     if (!change) throw new Error('no change');
     fireEvent.click(rowOf(change.id));
     expect(view.review.view.value).toBe('after');
+  });
+
+  it("in a pair, the row after a deleted page's gives the view back", async () => {
+    const base = pagesProject();
+    let after = deletePage(base, 'PG2', { discard: true });
+    after = renameMarking(after, 'M1', 'One');
+    const proposal = propose(base, after);
+    const view = await mount({ base, proposal }, PAIR_TARGET);
+    act(() => view.review.setView('both'));
+    const gone = proposal.changes.find(
+      (c) => c.entity === 'marking' && c.entityId !== 'M1',
+    );
+    const kept = proposal.changes.find((c) => c.entityId === 'M1');
+    if (!gone || !kept) throw new Error('no change');
+    fireEvent.click(rowOf(gone.id));
+    expect(view.review.view.value).toBe('before');
+    fireEvent.click(rowOf(kept.id));
+    expect(view.review.view.value).toBe('both');
   });
 
   it('in a pair, a row on an existing page leaves the view alone', async () => {
@@ -218,6 +234,21 @@ describe('the keys', () => {
     fireEvent.keyDown(tree(), { key: 'ArrowRight' });
     expect(changeRows().length).toBe(before);
     expect(document.querySelector('[aria-expanded="false"]')).toBeNull();
+  });
+
+  it('a cursor row hidden by a collapse continues from the closed group', async () => {
+    const view = await mount(scenario());
+    const ids = changeRows().map((r) => r.dataset.change ?? '');
+    fireEvent.click(rowOf(ids[0] ?? ''));
+    const page = document.querySelector<HTMLElement>('[data-changes-page="PG1"]');
+    const button = page?.querySelector('button');
+    if (!button) throw new Error('no chevron');
+    fireEvent.click(button);
+    expect(page?.getAttribute('aria-expanded')).toBe('false');
+    expect(tree().getAttribute('aria-activedescendant')).toBe(page?.id);
+    // ↓ goes to the next change after the closed page, not to the first of the list.
+    fireEvent.keyDown(tree(), { key: 'ArrowDown' });
+    expect(view.review.selected.value?.id).toBe(ids[1]);
   });
 
   it('a chevron closes its group and opens it again', async () => {
