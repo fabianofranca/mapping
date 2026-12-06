@@ -80,12 +80,15 @@ export async function runInSlices(
 ): Promise<'done' | 'cancelled'> {
   const now = deps.now ?? (() => performance.now());
   const yieldNow = deps.yieldNow ?? yieldToBrowser;
+  const canceled = () => deps.cancelled?.() === true;
   let started = now();
   for (;;) {
-    if (deps.cancelled?.() === true) return 'cancelled';
+    if (canceled()) return 'cancelled';
     if (!steps.next()) return 'done';
     if (now() - started < PROOF_SLICE_MS) continue;
     await yieldNow();
+    // Canceled during the yield (a drop, a stop or another library at the head): publish nothing.
+    if (canceled()) return 'cancelled';
     deps.onSlice?.();
     started = now();
   }

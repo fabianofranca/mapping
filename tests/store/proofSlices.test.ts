@@ -111,6 +111,23 @@ describe('runInSlices', () => {
     expect(onSlice).toHaveBeenCalledTimes(3);
   });
 
+  it('does not publish a slice when it was cancelled during the yield', async () => {
+    const clock = { t: 0 };
+    const steps = fakeSteps(6, 4, clock);
+    const onSlice = vi.fn();
+    let cancelled = false;
+    const outcome = await runInSlices(steps, {
+      now: () => clock.t,
+      yieldNow: async () => {
+        cancelled = true;
+      },
+      cancelled: () => cancelled,
+      onSlice,
+    });
+    expect(outcome).toBe('cancelled');
+    expect(onSlice).not.toHaveBeenCalled();
+  });
+
   it('lets a throwing step reject', async () => {
     await expect(
       runInSlices(

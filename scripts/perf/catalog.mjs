@@ -126,8 +126,9 @@ async function startPreview() {
     try {
       if ((await fetch('http://localhost:4174/')).ok) return child;
     } catch {
-      await new Promise((r) => setTimeout(r, 200));
+      // not listening yet
     }
+    await new Promise((r) => setTimeout(r, 200));
   }
   child.kill();
   throw new Error('vite preview did not start on port 4174');

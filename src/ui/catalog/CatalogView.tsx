@@ -59,6 +59,8 @@ export interface CatalogViewProps {
   readonly report?: LibraryReport;
   /** The drawing proofs are still running: the line says so and never says "valid". */
   readonly validating?: boolean;
+  /** The drawing proofs stopped on an error: the package is not reported as valid. */
+  readonly proofsFailed?: boolean;
 }
 
 const ISSUES_COLLAPSE_AT = 6;
@@ -104,6 +106,7 @@ interface ValidationLineProps {
   readonly warnings: number;
   readonly issueCount: number;
   readonly validating: boolean;
+  readonly proofsFailed: boolean;
   readonly issuesShown: boolean;
   readonly toggle: () => void;
 }
@@ -114,6 +117,7 @@ function ValidationLine({
   warnings,
   issueCount,
   validating,
+  proofsFailed,
   issuesShown,
   toggle,
 }: ValidationLineProps) {
@@ -123,7 +127,11 @@ function ValidationLine({
       class={errors > 0 ? 'catalog-validation-bad' : 'muted'}
       role={errors > 0 ? 'alert' : undefined}
     >
-      {validating || issueCount > 0 ? summary : t('catalog.view.valid')}
+      {validating || issueCount > 0
+        ? summary
+        : proofsFailed
+          ? t('catalog.view.proofsFailed')
+          : t('catalog.view.valid')}
       {issueCount > 0 && (
         <>
           {' '}
@@ -159,6 +167,7 @@ export function CatalogView({
   extraIssues = NO_ISSUES,
   report = catalog.report,
   validating = false,
+  proofsFailed = false,
 }: CatalogViewProps) {
   const engine = renderer ?? defaultCatalogRenderer();
   const initial =
@@ -330,6 +339,7 @@ export function CatalogView({
           warnings={warnings.length}
           issueCount={issueCount}
           validating={validating}
+          proofsFailed={proofsFailed}
           issuesShown={issuesShown}
           toggle={() => setIssuesOpen(!issuesShown)}
         />

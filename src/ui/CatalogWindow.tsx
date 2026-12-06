@@ -136,9 +136,14 @@ function useProveShown(current: ProjectCatalog | undefined): void {
 function proofProps(entry: ProjectCatalog): {
   report: LibraryReport;
   validating: boolean;
+  proofsFailed: boolean;
 } {
   const { status, report } = entry.proofs.value;
-  return { report, validating: status === 'pending' || status === 'running' };
+  return {
+    report,
+    validating: status === 'pending' || status === 'running',
+    proofsFailed: status === 'failed',
+  };
 }
 
 /** The specialization selector, only when the project has more than one. */

@@ -53,6 +53,7 @@ export function CatalogScreen({ library }: CatalogScreenProps) {
             extraIssues={library.formatIssues.value}
             report={report}
             validating={status === 'pending' || status === 'running'}
+            proofsFailed={status === 'failed'}
           />
         </div>
       </main>

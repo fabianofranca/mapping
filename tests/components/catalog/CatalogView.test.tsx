@@ -934,6 +934,12 @@ describe('validation while the proofs run (CK3)', () => {
     expect(within(line()).getByText('known warning')).toBeTruthy();
   });
 
+  it('failed proofs never read as a valid package', () => {
+    view({ report: noIssues, validating: false, proofsFailed: true });
+    expect(line().textContent).not.toContain(t('catalog.view.valid'));
+    expect(line().textContent).toContain(t('catalog.view.proofsFailed'));
+  });
+
   it('not validating with a report shows the usual line and no status', () => {
     view({ report: noIssues, validating: false });
     expect(line().getAttribute('data-validating')).toBe('false');

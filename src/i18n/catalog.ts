@@ -9,6 +9,7 @@ export const catalogEnUS = {
   'catalog.view.valid': 'Valid package, no errors or warnings.',
   'catalog.view.summary': '{errors} error(s) and {warnings} warning(s) in the package.',
   'catalog.view.validating': 'Checking the drawings…',
+  'catalog.view.proofsFailed': 'The drawings could not be checked.',
   'catalog.view.hasErrors':
     'The package has errors, but you can still browse what was loaded.',
   'catalog.view.showIssues': 'Show issues',
@@ -146,6 +147,7 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.view.valid': 'Pacote válido, sem erros nem avisos.',
   'catalog.view.summary': '{errors} erro(s) e {warnings} aviso(s) no pacote.',
   'catalog.view.validating': 'Conferindo os desenhos…',
+  'catalog.view.proofsFailed': 'Não foi possível conferir os desenhos.',
   'catalog.view.hasErrors':
     'O pacote tem erros, mas você ainda pode navegar pelo que foi carregado.',
   'catalog.view.showIssues': 'Mostrar problemas',
