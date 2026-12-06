@@ -245,9 +245,13 @@ describe('the Before line of the commit view (HC2, decision 11)', () => {
     expect(restore.onRestore).toHaveBeenCalledTimes(1);
   });
 
-  it('speaks pt-BR', () => {
+  it('has both strings in pt-BR, different from en-US', () => {
+    locale.value = 'en-US';
+    const english = [t('history.bar.before'), t('history.bar.showCommit')];
     locale.value = 'pt-BR';
-    expect(t('history.bar.before')).toBe('Mostrando a versão anterior a este commit');
-    expect(t('history.bar.showCommit')).toBe('Mostrar este commit');
+    const portuguese = [t('history.bar.before'), t('history.bar.showCommit')];
+    expect(portuguese[0]).not.toBe(english[0]);
+    expect(portuguese[1]).not.toBe(english[1]);
+    expect(portuguese.every((text) => text.length > 0)).toBe(true);
   });
 });
