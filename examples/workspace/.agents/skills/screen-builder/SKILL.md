@@ -38,6 +38,14 @@ Classify it: a written request, a reference in the same library, a reference in 
 
 Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
 
+The library and the project may already hold a structure the plan can start from; these are resources, and you decide with the developer which source to use, or none:
+
+- `list_patterns({ project, query })` lists the screen patterns the library's author wrote (or `{ path }` for a library not applied yet) and the project's own screens, ranked by the question with a `why` per entry; `containerClasses` leaves out what does not apply to the container. A pattern is the library's example of a screen, not a rule.
+- `get_pattern({ project, id })` returns one pattern's tree and the tree of each state, in the form `create_tree` takes: on `ui`, `ui/team-list` and its `empty`, `loading` and `error` states.
+- `get_tree` with the `ref` of a project screen returns its tree the same way.
+
+The guide's "Sources of structure for a screen" says what each one reads and returns.
+
 ### 4. Choose the components
 
 For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn` (it leaves out the component JSON and the `code`; `include: ["component"]` brings the first, only when you need a `gap`, a `padding` or a size). When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
@@ -201,6 +209,8 @@ Neutral defaults, version 1:
 - The three text levels by the sizes the library's text type offers.
 
 `search_components` says in `libraries[].usage` how many types the library describes with `usage`: when it is low, the answers rest on names and descriptions, so say so in the rationale and name `usage` (when, aliases, emphasis) as what the library could declare.
+
+`list_patterns` lists each library in `libraries` with its number of patterns. A library with `patterns: 0` carries the `hint` `this library declares no screen pattern`: the library lists none, nothing is wrong, and the screen is built from its components as before; a pattern the library could declare is a way to say what a good screen of it looks like.
 
 No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 
