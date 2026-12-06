@@ -25,3 +25,28 @@ Each row of **Properties** is itself a reference target, with the tags `data-fie
 ## How an agent reads the links
 
 The agent never has to search for a name. On any annotation, `refs` lists what it points to (its **Declared in**, the **Mapped type** of its supertypes and properties) and `backlinks` lists what points to it: the nested declarations, the subtypes and the markings of other layers that target one of its properties. Reading a sealed hierarchy is the `backlinks` of the sealed declaration; reading what a type is made of is its `refs`. The same two lists apply to a property row, which is the target of the references from other layers.
+
+## Drawing
+
+The library draws each declaration as a card and follows the **drawing mode** of the project or of the container (**Drawing mode** in the app; `drawingMode` of `update_project` and `update_container` in the MCP). It has two modes, `light` and `dark`; with none chosen it draws `light`. The card is 240 units wide and as tall as its content, and a longer member wraps and makes the card taller.
+
+A card has a 4 px accent bar at the top, a header (the annotations, a chip with the visibility, modality and kind words, the name, the package and the supertypes), one labeled section per table (`PROPERTIES`, `FUNCTIONS` and, in an enum class, `CONSTANTS`) and, when the **Description** is filled, a footer with the KDoc. Each part is drawn only when its field is filled. The annotation class keeps its `@Target` and `@Retention` line in the header. A property without a **Type** draws `val active`, with no colon.
+
+The colors come from these tokens, which change with the mode:
+
+| Token              | `light`   | `dark`    | Role                                                                                                                      |
+| ------------------ | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `surface`          | `#F6F7FB` | `#0B0F17` | The page behind the cards. It is the suggested container background, and the Catalog frames and `render_catalog` read it. |
+| `card`             | `#FFFFFF` | `#151B27` | The card fill.                                                                                                            |
+| `card-border`      | `#E2E8F0` | `#263043` | The card's 1 px border.                                                                                                   |
+| `ink`              | `#0F172A` | `#E8ECF4` | The name.                                                                                                                 |
+| `body`             | `#1E293B` | `#C9D3E3` | The members and the supertypes.                                                                                           |
+| `muted`            | `#64748B` | `#94A3B8` | The package, the KDoc and the annotation class's target line.                                                             |
+| `soft`             | `#94A3B8` | `#64748B` | The section labels.                                                                                                       |
+| `divider`          | `#EEF1F6` | `#222B3B` | The lines between sections.                                                                                               |
+| `footer`           | `#F8FAFC` | `#111723` | The KDoc footer fill.                                                                                                     |
+| `accent-class`     | `#7F52FF` | `#A98BFF` | The accent of the eight class and object types.                                                                           |
+| `accent-interface` | `#E5484D` | `#FF7378` | The accent of `interface`, `sealed interface` and `fun interface`.                                                        |
+| `shadow`           | `#0F172A` | `#000000` | The color of the two shadow layers.                                                                                       |
+
+The shadow has two layers: a close one (`y` 1, `blur` 3, at 0.08 of `shadow`) and a wide one (`y` 8, `blur` 24, at 0.05). Members and supertypes use the built-in `font-mono`.
