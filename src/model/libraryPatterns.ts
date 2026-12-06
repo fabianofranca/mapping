@@ -156,12 +156,34 @@ interface Placed {
   readonly type: SpecAnnotationType;
 }
 
+type SpecSlots = ReturnType<typeof specTypeSlots>;
+
+/** The warning of a slot that already holds its `max` children, once per slot. */
+function fullIssue(
+  child: TreeNode,
+  parent: Placed,
+  slot: SpecSlots[number] | undefined,
+  id: string,
+  taken: number,
+  warned: Set<string>,
+): PatternNodeIssue[] {
+  if (slot?.max === undefined || taken < slot.max || warned.has(id)) return [];
+  warned.add(id);
+  return [
+    found('warning', child.path, 'library.patternSlotFull', {
+      slot: id === '' ? (slot.name ?? '') : id,
+      typeId: parent.typeId,
+      max: slot.max,
+    }),
+  ];
+}
+
 /** The warnings of one child placed in a slot of its parent (`counts` is what the slots hold so far). */
 function placementIssues(
   child: TreeNode,
   childId: string,
   parent: Placed,
-  slots: ReturnType<typeof specTypeSlots>,
+  slots: SpecSlots,
   counts: Map<string, number>,
   warned: Set<string>,
 ): PatternNodeIssue[] {
@@ -172,7 +194,6 @@ function placementIssues(
   const taken = counts.get(placed.id) ?? 0;
   counts.set(placed.id, taken + 1);
   const accepted = slot?.accepts === undefined || slot.accepts.has(childId);
-  const full = slot?.max !== undefined && taken >= slot.max;
   if (placed.basis === 'first' || (placed.basis === 'requested' && !accepted))
     return [
       found('warning', child.path, 'library.patternSlotNotAccepted', {
@@ -180,15 +201,7 @@ function placementIssues(
         child: childId,
       }),
     ];
-  if (!full || warned.has(placed.id)) return [];
-  warned.add(placed.id);
-  return [
-    found('warning', child.path, 'library.patternSlotFull', {
-      slot: placed.id === '' ? (slot?.name ?? '') : placed.id,
-      typeId: parent.typeId,
-      max: slot?.max ?? 0,
-    }),
-  ];
+  return fullIssue(child, parent, slot, placed.id, taken, warned);
 }
 
 /** The slot and children problems of the children of one node, in order. */

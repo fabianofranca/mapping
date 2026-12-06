@@ -4,6 +4,7 @@
 
 - A specialization may list the screen patterns of its library in a `patterns` root key (specialization `formatVersion` 32): `id`, `name`, `description`, `when`, `whenNot`, `aliases`, `file` (a `.json` pattern file in the package), `doc` and `appliesIn`. A library without patterns stays valid, with no error or warning.
 - `validate_library` and `validate_specialization` show `patterns` in the `spec` block: the number of screen patterns the library lists (0 without the key).
+- A library's pattern file (`{ "tree", "states"? }`) is now checked by `validate_library` and by the app when a package is read: its shape at level 1, and every node at level 2 against the library's own types, fields and slots (type, own-specialization prefix, component, values, root slot, unknown slot, children with no slot), with the warnings `no slot of "<type>" accepts "<child>"` and `the slot "<slot>" of "<type>" takes at most <n>`. The `ui` reference library ships two patterns (`team-list` with its `empty`, `loading` and `error` states, and `team-list-wide`), proven by creating each one with `create_tree` and comparing it with the fixture screens.
 - MCP minor, schema unchanged, specialization `formatVersion` 32, component `formatVersion` 4 unchanged.
 
 ## Alterado

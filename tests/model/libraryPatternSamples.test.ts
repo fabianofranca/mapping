@@ -10,8 +10,12 @@ import { treeSamples } from '../support/treeSamples';
 
 /** The node without the keys a pattern does not store. */
 function withoutAliases(node: IntentNode): IntentNode {
-  const { as: _as, annotationAs: _annotationAs, children, ...rest } = node;
-  return children === undefined ? rest : { ...rest, children: children.map(withoutAliases) };
+  const { children, ...rest } = node;
+  delete rest.as;
+  delete rest.annotationAs;
+  return children === undefined
+    ? rest
+    : { ...rest, children: children.map(withoutAliases) };
 }
 
 const FILE = 'patterns/sample.json';
