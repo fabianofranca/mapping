@@ -2,13 +2,15 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Page } from '../model';
 import { Button, IconButton, TextField } from './controls';
+import { Icon } from './icons';
+import { moveKeyDelta, useRowDrag, type RowDrag } from './rowDrag';
 import { Dialog } from './Dialog';
 import { useEditor } from './EditorContext';
 import { pageItemsText } from './pageItemsText';
 import { pageErrorMessage } from './pageNameMessage';
 
-// Manage pages (stage #883, PG2, decision 9): create, rename, reorder (Move up / Move down, no
-// drag) and delete. The name rules are the model's: the action refuses (`page-name-empty`,
+// Manage pages (stage #883, PG2, decision 9; drag in stage #4341, PN2): create, rename, reorder
+// (grip drag, Move up / Move down) and delete. The name rules are the model's: the action refuses (`page-name-empty`,
 // `page-name-taken`) and the message appears under the field until the next keystroke.
 
 /** Where the focus opens: the create field (default), or back from a delete confirmation. */
@@ -127,18 +129,54 @@ interface RowProps {
   readonly page: Page;
   readonly index: number;
   readonly total: number;
+  readonly drag: RowDrag;
+  readonly onMove: (page: Page, to: number, focus: boolean) => void;
   readonly onDelete: (id: string) => void;
 }
 
-function PageRow({ page, index, total, onDelete }: RowProps) {
-  const { actions, session } = useEditor();
+/** The grip of the page at `index` inside `body`, to keep the focus on it after a move. */
+function gripOf(body: HTMLElement | null, index: number): HTMLElement | null {
+  const rows = body?.querySelectorAll<HTMLElement>('[data-drag-row]');
+  return rows?.[index]?.querySelector<HTMLElement>('[data-grip]') ?? null;
+}
+
+function PageRow({ page, index, total, drag, onMove, onDelete }: RowProps) {
+  const { session } = useEditor();
   const { name } = page;
   const [editing, setEditing] = useState(false);
   const open = session.page.id.value === page.id;
   const count = session.page.rootCounts.value.get(page.id) ?? 0;
+  const onKeyDown = (e: KeyboardEvent) => {
+    const target = e.target;
+    const onGrip = target instanceof HTMLElement && target.hasAttribute('data-grip');
+    const delta = moveKeyDelta(e, onGrip);
+    if (delta === 0) return;
+    e.preventDefault();
+    const to = index + delta;
+    if (to >= 0 && to < total) onMove(page, to, true);
+  };
   return (
-    <tr>
+    <tr
+      class={drag.state?.from === index ? 'is-dragging' : undefined}
+      data-drag-row=""
+      data-drop={drag.drop(index, total)}
+      onKeyDown={onKeyDown}
+    >
       <th scope="row" class="page-name">
+        {!editing && (
+          // Exception to Button: row drag handle (docs/DESIGN-SYSTEM.md, "Loose buttons")
+          <button
+            type="button"
+            class="grid-grip"
+            data-grip=""
+            aria-label={t('page.manage.drag', { name })}
+            title={t('page.manage.dragHint')}
+            disabled={total === 1}
+            {...drag.handle(index)}
+          >
+            <Icon name="grip" />
+          </button>
+        )}
         {editing ? (
           <RenameForm key={name} page={page} onDone={() => setEditing(false)} />
         ) : (
@@ -155,14 +193,14 @@ function PageRow({ page, index, total, onDelete }: RowProps) {
           size="sm"
           label={t('page.manage.moveUp', { name })}
           disabled={index === 0}
-          onClick={() => actions.movePage(page.id, index - 1)}
+          onClick={() => onMove(page, index - 1, false)}
         />
         <IconButton
           icon="arrowDown"
           size="sm"
           label={t('page.manage.moveDown', { name })}
           disabled={index === total - 1}
-          onClick={() => actions.movePage(page.id, index + 1)}
+          onClick={() => onMove(page, index + 1, false)}
         />
         <IconButton
           icon="edit"
@@ -187,8 +225,30 @@ function PageRow({ page, index, total, onDelete }: RowProps) {
 
 /** Manage pages: create field, then a table with reorder, rename and delete per row. */
 export function ManagePagesDialog({ onClose, focus, onDelete }: ManageProps) {
-  const { store } = useEditor();
+  const { store, actions } = useEditor();
   const root = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const pages = store.committed.value?.pages ?? [];
+  const move = (page: Page, to: number, focus: boolean) => {
+    actions.movePage(page.id, to);
+    setAnnouncement(
+      t('page.manage.moved', {
+        name: page.name,
+        position: String(to + 1),
+        total: String(pages.length),
+      }),
+    );
+    if (focus) requestAnimationFrame(() => gripOf(body.current, to)?.focus());
+  };
+  const drag = useRowDrag(
+    body,
+    (from, to) => {
+      const page = pages[from];
+      if (page) move(page, to, false);
+    },
+    () => root.current?.closest<HTMLElement>('[data-dialog-body]') ?? null,
+  );
   const project = store.committed.value;
   // After the initial focus of the `Dialog` (which lands on the create field).
   useLayoutEffect(() => {
@@ -223,19 +283,24 @@ export function ManagePagesDialog({ onClose, focus, onDelete }: ManageProps) {
             <th scope="col">{t('page.manage.colActions')}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           {project.pages.map((page, index) => (
             <PageRow
               key={page.id}
               page={page}
               index={index}
               total={project.pages.length}
+              drag={drag}
+              onMove={move}
               onDelete={onDelete}
             />
           ))}
         </tbody>
       </table>
       <p class="muted">{t('page.manage.note')}</p>
+      <p class="visually-hidden" role="status">
+        {announcement}
+      </p>
     </Dialog>
   );
 }
