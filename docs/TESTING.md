@@ -7463,7 +7463,7 @@ For the tester agent: the Claude Code session in the cloud ("Mapping - testes" e
 **Where a marking is on the screen (recipe for clicking and dragging without calibrating by screenshot).** `.canvas-host` publishes the view and the selection box, in CSS px relative to the host's corner (read after a frame):
 
 - `data-viewport` = `"x y scale"`: the canvas's translation and scale; `screen = host + point × scale + (x, y)`, with `host` the corner of the `.canvas-host`'s `getBoundingClientRect()`.
-- `data-selection-box` = `"left top width height"`: the box of the **primary selection** (marking, container or floating), **already with the container's position added**; without a selection (or with an arrow selected) the attribute disappears.
+- `data-selection-box` = `"left top width height"`: the box of the **primary selection** (marking, container or floating), **with the container's position**; absent with no selection or an arrow. `data-was-here`: same, for a removed item (After).
 - A marking inside a container is in **its** space (the container's pixels): use `data-selection-box` (which already converts), or add the container's placement before the `data-viewport` formula.
 - `data-editing` = `"true"` in **Edit** and `"false"` in **View** (every project opens in View). `edit(page)` (`cloud.mjs`) chooses **Edit** when it is `false` and throws when the button is missing or disabled (read-only project or review); `state()` prints `edição: sim|não`.
 - `data-history-view` of `main[data-canvas-area]` = `"snapshot"` or `"compare"` (absent in the open project); `data-history-commits` of `.history-window` = the commits listed (the **Uncommitted changes** row is not counted), `0` while not connected.

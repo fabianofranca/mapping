@@ -1116,4 +1116,31 @@ describe('OverlayRenderer: arrows', () => {
       stroke: TOKENS.select,
     });
   });
+
+  it('wasHere: a dashed review-out outline at the selection stroke over the zoom, with no handles or tag', () => {
+    const { overlay, render, handles } = setup();
+    render({
+      wasHere: { x: 10, y: 20, width: 100, height: 50 },
+      viewport: { x: 0, y: 0, scale: 2 },
+    });
+    expect(overlay.wasHereOutline.getAttrs()).toMatchObject({
+      visible: true,
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+      stroke: TOKENS.reviewOut,
+      strokeWidth: 1,
+      dash: [3, 2],
+    });
+    expect(handles().every((h) => !h.visible())).toBe(true);
+    expect(overlay.nameTag.visible()).toBe(false);
+  });
+
+  it('wasHere null: the outline is hidden', () => {
+    const { overlay, render } = setup();
+    render({ wasHere: { x: 0, y: 0, width: 10, height: 10 } });
+    render({ wasHere: null });
+    expect(overlay.wasHereOutline.visible()).toBe(false);
+  });
 });
