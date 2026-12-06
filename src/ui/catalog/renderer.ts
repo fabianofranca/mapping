@@ -25,6 +25,24 @@ export interface CatalogRenderer {
    * remote images): enters the gallery cache key, like the fonts epoch.
    */
   readonly imagesEpoch: ReadonlySignal<number>;
+  /**
+   * Schedules one callback for the next frame and returns its cancel. The production renderer uses
+   * `requestAnimationFrame`; the default of `createCatalogRenderer` runs it at once (the tests with
+   * a fake renderer keep their synchronous behavior) and the Gallery tests inject a manual queue.
+   */
+  readonly frame: (callback: () => void) => () => void;
+}
+
+/** The immediate frame: the callback runs now and there is nothing to cancel. */
+function immediateFrame(callback: () => void): () => void {
+  callback();
+  return () => undefined;
+}
+
+/** The production frame: one callback on the next animation frame. */
+function animationFrame(callback: () => void): () => void {
+  const id = requestAnimationFrame(callback);
+  return () => cancelAnimationFrame(id);
 }
 
 /**
@@ -51,8 +69,15 @@ export function createCatalogRenderer(
   measure: TextMeasurer,
   rasterize: SceneRasterizer,
   imagesEpoch: ReadonlySignal<number> = signal(0),
+  frame: (callback: () => void) => () => void = immediateFrame,
 ): CatalogRenderer {
-  return { measure, rasterize, cache: createExampleImageCache(rasterize), imagesEpoch };
+  return {
+    measure,
+    rasterize,
+    cache: createExampleImageCache(rasterize),
+    imagesEpoch,
+    frame,
+  };
 }
 
 /** The production images epoch: loader, embedded images and the two gates (consent, switches). */
@@ -84,6 +109,7 @@ export function defaultCatalogRenderer(): CatalogRenderer {
         remoteImage: options.remoteImage ?? ((url) => source.resolve(url)),
       }),
     productionImagesEpoch(),
+    animationFrame,
   );
   return shared;
 }

@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'preact/hooks';
+import { useEffect, useId, useMemo, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   type Catalog,
@@ -16,6 +16,7 @@ import {
 } from '../../model';
 import type { TokenSelection } from '../../model/components/tokens';
 import { docFolderAccess, type DocFolderAccess } from '../../storage/docRepoFolders';
+import type { PackageImages } from '../../storage/packageImages';
 import { ContainerMark } from '../ContainerMark';
 import { Button } from '../controls';
 import { DrawingModeMenu } from '../DrawingModeMenu';
@@ -369,6 +370,184 @@ function ModeMenu({
   );
 }
 
+interface GallerySlot {
+  readonly key: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly example: CatalogEntry['examples'][number] | undefined;
+}
+
+/** What a Gallery item depends on: the cache key's inputs and the drawing's. */
+interface GalleryContext {
+  readonly catalog: Catalog;
+  readonly entry: CatalogEntry;
+  readonly specId: string;
+  readonly version: number;
+  readonly renderer: CatalogRenderer;
+  readonly fontsEpoch: number;
+  readonly imagesEpoch: number;
+  readonly imageSource: PackageImages | undefined;
+  readonly mode: TokenSelection | undefined;
+  /** The mode's image cache key (decision 21 of #4347). */
+  readonly modeKey: string;
+}
+
+/** The items of an entry, in order: the preview (a component) and then each example. */
+function gallerySlots(entry: CatalogEntry): GallerySlot[] {
+  const slots: GallerySlot[] = [];
+  if (entry.component !== null) {
+    slots.push({
+      key: 'preview',
+      name: t('catalog.gallery.preview'),
+      example: undefined,
+    });
+  }
+  entry.examples.forEach((example, i) => {
+    slots.push({
+      key: `ex-${i}`,
+      name: example.name,
+      ...(example.description === undefined ? {} : { description: example.description }),
+      example,
+    });
+  });
+  return slots;
+}
+
+function slotBase(slot: GallerySlot) {
+  return {
+    key: slot.key,
+    name: slot.name,
+    ...(slot.description === undefined ? {} : { description: slot.description }),
+  };
+}
+
+/** The scene of an item and its cache key; `null` when the example has no drawing. */
+function galleryScene(ctx: GalleryContext, slot: GallerySlot) {
+  const drawing = exampleDrawing(
+    ctx.catalog,
+    ctx.entry,
+    slot.example,
+    ctx.renderer.measure,
+    undefined,
+    ctx.mode,
+  );
+  if (drawing === null) return null;
+  const cacheKey = {
+    specId: ctx.specId,
+    version: ctx.version,
+    typeId: ctx.entry.type.id,
+    example: slot.example?.name ?? 'preview',
+    width: drawing.root.width,
+    height: drawing.root.height,
+    mode: ctx.modeKey,
+    fontsEpoch: ctx.fontsEpoch,
+    imagesEpoch: ctx.imagesEpoch,
+  };
+  return { drawing, cacheKey };
+}
+
+function galleryItemOf(
+  ctx: GalleryContext,
+  slot: GallerySlot,
+  scene: NonNullable<ReturnType<typeof galleryScene>>,
+  image: ExampleImage | null,
+): GalleryItem {
+  const renderWarnings = ctx.renderer.cache
+    .warnings(scene.cacheKey)
+    .map((w) => rawMessage(drawWarningText(w)));
+  return {
+    ...slotBase(slot),
+    image,
+    warnings: [...scene.drawing.warnings, ...renderWarnings],
+  };
+}
+
+/** The item as the cache holds it (no drawing); `null` while its image is not cached yet. */
+function peekGalleryItem(ctx: GalleryContext, slot: GallerySlot): GalleryItem | null {
+  const scene = galleryScene(ctx, slot);
+  if (scene === null) return { ...slotBase(slot), image: null, warnings: [] };
+  const image = ctx.renderer.cache.peek(scene.cacheKey);
+  return image === null ? null : galleryItemOf(ctx, slot, scene, image);
+}
+
+/** The item, rasterized now when the cache does not hold it. */
+function drawGalleryItem(ctx: GalleryContext, slot: GallerySlot): GalleryItem {
+  const scene = galleryScene(ctx, slot);
+  if (scene === null) return { ...slotBase(slot), image: null, warnings: [] };
+  let image: ExampleImage | null;
+  try {
+    image = ctx.renderer.cache.get(
+      scene.cacheKey,
+      () => scene.drawing.root,
+      packageImageOptions(ctx.specId, ctx.imageSource),
+    );
+  } catch {
+    image = null;
+  }
+  return galleryItemOf(ctx, slot, scene, image);
+}
+
+interface GalleryProgress {
+  readonly base: readonly (GalleryItem | null)[];
+  readonly items: readonly (GalleryItem | null)[];
+}
+
+/**
+ * The Gallery's items, `null` where the image is still to be drawn (decision 7 of #4339): the cached
+ * ones come at once and the rest is drawn one per frame, in order. Any change of the inputs cancels
+ * the pending frame and starts over.
+ */
+function useGalleryItems(ctx: GalleryContext): {
+  slots: GallerySlot[];
+  items: readonly (GalleryItem | null)[];
+} {
+  const { catalog, entry, specId, version, renderer, fontsEpoch, imagesEpoch } = ctx;
+  const { imageSource, mode, modeKey } = ctx;
+  const { slots, initial } = useMemo(() => {
+    const list = gallerySlots(entry);
+    return { slots: list, initial: list.map((slot) => peekGalleryItem(ctx, slot)) };
+    // `ctx` is made of exactly these inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    catalog,
+    entry,
+    specId,
+    version,
+    renderer,
+    fontsEpoch,
+    imagesEpoch,
+    imageSource,
+    mode,
+    modeKey,
+  ]);
+  const [progress, setProgress] = useState<GalleryProgress>({
+    base: initial,
+    items: initial,
+  });
+  useEffect(() => {
+    if (!initial.includes(null)) return undefined;
+    let items = initial;
+    let stopped = false;
+    let cancel = () => undefined as void;
+    const step = () => {
+      const index = items.indexOf(null);
+      const slot = slots[index];
+      if (stopped || slot === undefined) return;
+      items = items.map((item, i) => (i === index ? drawGalleryItem(ctx, slot) : item));
+      setProgress({ base: initial, items });
+      if (items.includes(null)) cancel = renderer.frame(step);
+    };
+    cancel = renderer.frame(step);
+    return () => {
+      stopped = true;
+      cancel();
+    };
+    // Same inputs as the memo above: `initial` changes with them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+  return { slots, items: progress.base === initial ? progress.items : initial };
+}
+
 function Gallery({
   catalog,
   entry,
@@ -395,59 +574,7 @@ function Gallery({
   // A remote image that finishes loading (or the consent that changes) or a package image that
   // finishes decoding invalidates the entry: both epochs only rise, so their sum never repeats.
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
-  const imageSource = images?.source;
-  const items = useMemo((): GalleryItem[] => {
-    const make = (
-      key: string,
-      name: string,
-      description: string | undefined,
-      example: (typeof entry.examples)[number] | undefined,
-    ): GalleryItem => {
-      const drawing = exampleDrawing(
-        catalog,
-        entry,
-        example,
-        renderer.measure,
-        undefined,
-        mode,
-      );
-      const base = { key, name, ...(description === undefined ? {} : { description }) };
-      if (drawing === null) return { ...base, image: null, warnings: [] };
-      let image: ExampleImage | null;
-      const cacheKey = {
-        specId,
-        version,
-        typeId: entry.type.id,
-        example: example?.name ?? 'preview',
-        width: drawing.root.width,
-        height: drawing.root.height,
-        mode: modeKey,
-        fontsEpoch,
-        imagesEpoch,
-      };
-      try {
-        image = renderer.cache.get(
-          cacheKey,
-          () => drawing.root,
-          packageImageOptions(specId, imageSource),
-        );
-      } catch {
-        image = null;
-      }
-      const renderWarnings = renderer.cache
-        .warnings(cacheKey)
-        .map((w) => rawMessage(drawWarningText(w)));
-      return { ...base, image, warnings: [...drawing.warnings, ...renderWarnings] };
-    };
-    const list: GalleryItem[] = [];
-    if (entry.component !== null) {
-      list.push(make('preview', t('catalog.gallery.preview'), undefined, undefined));
-    }
-    entry.examples.forEach((example, i) => {
-      list.push(make(`ex-${i}`, example.name, example.description, example));
-    });
-    return list;
-  }, [
+  const { slots, items } = useGalleryItems({
     catalog,
     entry,
     specId,
@@ -455,43 +582,68 @@ function Gallery({
     renderer,
     fontsEpoch,
     imagesEpoch,
-    imageSource,
+    imageSource: images?.source,
     mode,
     modeKey,
-  ]);
+  });
 
-  if (items.length === 0) return <p class="muted">{t('catalog.gallery.empty')}</p>;
+  if (slots.length === 0) return <p class="muted">{t('catalog.gallery.empty')}</p>;
   return (
     <ul class="catalog-gallery">
-      {items.map((item) => (
-        <li key={item.key} class="catalog-gallery-item">
-          {item.image !== null ? (
-            <PreviewImage
-              url={item.image.url}
-              width={item.image.width}
-              height={item.image.height}
-              title={item.name}
-              surface={surface}
-            />
-          ) : (
-            <div class="catalog-image-frame catalog-image-frame-empty">
-              <span class="muted catalog-gallery-missing">
-                {t('catalog.gallery.unavailable')}
-              </span>
-            </div>
-          )}
-          <p class="catalog-gallery-name">{item.name}</p>
-          {item.description !== undefined && <p class="muted">{item.description}</p>}
-          {item.warnings.length > 0 && (
-            <ul class="catalog-warnings">
-              {item.warnings.map((warning, i) => (
-                <li key={i}>{messageText(warning)}</li>
-              ))}
-            </ul>
-          )}
-        </li>
+      {slots.map((slot, i) => (
+        <GalleryCell
+          key={slot.key}
+          slot={slot}
+          item={items[i] ?? null}
+          surface={surface}
+        />
       ))}
     </ul>
+  );
+}
+
+function GalleryCell({
+  slot,
+  item,
+  surface,
+}: {
+  readonly slot: GallerySlot;
+  readonly item: GalleryItem | null;
+  readonly surface: ReturnType<typeof catalogSurface>;
+}) {
+  return (
+    <li class="catalog-gallery-item">
+      {item === null ? (
+        <div class="catalog-image-frame catalog-image-frame-empty" aria-busy="true">
+          <span class="muted catalog-gallery-missing">
+            {t('catalog.gallery.drawing')}
+          </span>
+        </div>
+      ) : item.image !== null ? (
+        <PreviewImage
+          url={item.image.url}
+          width={item.image.width}
+          height={item.image.height}
+          title={item.name}
+          surface={surface}
+        />
+      ) : (
+        <div class="catalog-image-frame catalog-image-frame-empty">
+          <span class="muted catalog-gallery-missing">
+            {t('catalog.gallery.unavailable')}
+          </span>
+        </div>
+      )}
+      <p class="catalog-gallery-name">{slot.name}</p>
+      {slot.description !== undefined && <p class="muted">{slot.description}</p>}
+      {item !== null && item.warnings.length > 0 && (
+        <ul class="catalog-warnings">
+          {item.warnings.map((warning, i) => (
+            <li key={i}>{messageText(warning)}</li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
 
