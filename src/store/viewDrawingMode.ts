@@ -147,7 +147,7 @@ export function viewWithEntry(
 
 /** The view without `axis` (decision 10: the project's default of that axis changed). Same object when it holds nothing there. */
 export function viewWithoutAxis(view: ViewDrawingMode, axis: string): ViewDrawingMode {
-  if (!(axis in view.mode)) return view;
+  if (!Object.hasOwn(view.mode, axis)) return view;
   const others = withoutAxis(view.mode, axis);
   return {
     mode: Object.keys(others).length === 0 ? VIEW_DRAWING_START.mode : others,

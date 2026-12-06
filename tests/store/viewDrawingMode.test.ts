@@ -3,6 +3,8 @@ import {
   VIEW_DRAWING_START,
   attachViewDrawingModePersistence,
   nextViewEntry,
+  viewWithEntry,
+  viewWithoutAxis,
   readViewDrawingMode,
   withViewDrawingMode,
   type ViewDrawingMode,
@@ -257,5 +259,28 @@ describe('persistence per project copy (decision 12)', () => {
     const two = createEditorUi();
     attachViewDrawingModePersistence(two, 'good')();
     expect(two.viewDrawingMode.value).toEqual(view({ theme: 'dark' }, 'theme'));
+  });
+});
+
+describe('viewWithEntry and viewWithoutAxis (stage #4347, VM2)', () => {
+  it('picking the project entry clears the axis and keeps the others, lastAxis is the axis', () => {
+    const p = viewProject();
+    const next = viewWithEntry(
+      p,
+      view({ theme: 'dark', contrast: 'high' }),
+      'theme',
+      'light',
+    );
+    expect(next).toEqual({ mode: { contrast: 'high' }, lastAxis: 'theme' });
+    const last = viewWithEntry(p, next, 'contrast', 'normal');
+    expect(last.mode).toBe(VIEW_DRAWING_START.mode);
+  });
+
+  it('removing an axis the view does not hold returns the same object, even for an inherited name', () => {
+    const held = view({ theme: 'dark' }, 'theme');
+    expect(viewWithoutAxis(held, 'contrast')).toBe(held);
+    expect(viewWithoutAxis(held, 'constructor')).toBe(held);
+    expect(viewWithoutAxis(held, 'toString')).toBe(held);
+    expect(viewWithoutAxis(held, 'theme')).toEqual({ mode: {}, lastAxis: 'theme' });
   });
 });
