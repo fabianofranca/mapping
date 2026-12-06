@@ -1,4 +1,4 @@
-# Tester dispatch allowed — [Não lançado] (épico `epic/tester-dispatch-allow`, MCP unchanged, schema v30 unchanged)
+# Tester dispatch allowed — [Não lançado] (épico `epic/tester-dispatch-allow`, PR #4456, MCP unchanged, schema v30 unchanged)
 
 ## Corrigido
 
