@@ -1764,7 +1764,10 @@ export interface LibraryProofSteps {
   readonly total: number;
   /** Runs the next step; `false` when none is left. */
   next(): boolean;
-  /** The report so far (nothing before the first `next()`); the full one once drained. */
+  /**
+   * The report so far; the full one once drained. Before the first `next()` it is empty at level 1:
+   * that is "not started", never a verdict that the package is valid.
+   */
   report(): LibraryReport;
 }
 
@@ -1796,8 +1799,9 @@ export function libraryProofSteps(input: LibraryInput): LibraryProofSteps {
       return true;
     }
     if (iconsDone) return false;
-    iconsDone = true;
+    // Marked done only after the checks returned: a throw leaves the proof unfinished, not "level 3".
     level3.push(...iconOptionChecks(found.pkg));
+    iconsDone = true;
     return true;
   };
   return {

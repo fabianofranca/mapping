@@ -598,6 +598,8 @@ function missingImageValues(
 interface DrawingRun {
   readonly nested: ReadonlyMap<string, ComponentFile>;
   readonly modes: readonly DrawingMode[];
+  /** The type's component as the proof draws it, once per path (caches keyed by identity stay warm). */
+  readonly drawn: Map<string, ComponentFile>;
   /** The engine library; when it cannot be built, warns once (into `out`) and gives `undefined`. */
   readonly libraryOrWarn: (path: string, out: LibraryIssue[]) => Library | undefined;
 }
@@ -631,7 +633,12 @@ function createRun(ctx: DrawingContext): DrawingRun {
     }
     return lib;
   };
-  return { nested: nestedComponents(ctx), modes: drawingModes(ctx.spec), libraryOrWarn };
+  return {
+    nested: nestedComponents(ctx),
+    modes: drawingModes(ctx.spec),
+    drawn: new Map(),
+    libraryOrWarn,
+  };
 }
 
 /** The type's component as the proof draws it: composed, with the icon set of the specialization. */
@@ -640,8 +647,13 @@ function drawnComponent(
   run: DrawingRun,
   componentPath: string,
 ): ComponentFile {
+  const cached = run.drawn.get(componentPath);
+  if (cached !== undefined) return cached;
   const loaded = run.nested.get(componentPath) as ComponentFile;
-  return ctx.icons === undefined ? loaded : { ...loaded, resolvedIcons: ctx.icons };
+  const drawn =
+    ctx.icons === undefined ? loaded : { ...loaded, resolvedIcons: ctx.icons };
+  run.drawn.set(componentPath, drawn);
+  return drawn;
 }
 
 /** Where a type with a loaded component is, for its steps. */
@@ -736,7 +748,9 @@ function caseStep(
     const component = drawnComponent(ctx, run, componentPath);
     const out: LibraryIssue[] = [];
     if (index === 0) sizingFieldIssues(type, component, componentPath, out);
-    const drawCase = casesOf()[index] as DrawCase;
+    const drawCase = casesOf()[index];
+    // `typeSteps` counts the cases on its own: a step past the list proves nothing.
+    if (drawCase === undefined) return out;
     const { modes } = run;
     const boxes = modes.map((mode) => materializedBox(component, drawCase.values, mode));
     proveCase(
@@ -845,9 +859,10 @@ export function drawingIssueSteps(ctx: DrawingContext): DrawingSteps {
     next() {
       const step = steps[done];
       if (step === undefined) return undefined;
-      done += 1;
       run ??= createRun(ctx);
-      return step(run);
+      const issues = step(run);
+      done += 1;
+      return issues;
     },
   };
 }
