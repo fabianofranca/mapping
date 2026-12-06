@@ -2,4 +2,4 @@
 
 ## Pendências
 
-None yet.
+- **`HistoryBar` (commit view):** when a commit is open as its diff against its parent, the bar gains a Before line (`[data-history-bar] [data-history-before]`, reusing `.history-bar-note`) that says the Before side is the parent and offers **Show this commit** (a button that opens the plain snapshot). The Both/Before/After group of the Canvas view is not shown in the commit view. Files: `src/ui/history/HistoryBar.tsx`, `src/ui/review/ReviewCanvasControls.tsx`. Update the `HistoryBar` entry and the review controls in the artifact.
