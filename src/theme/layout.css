@@ -314,6 +314,10 @@ a.home-nav-item {
     gap: var(--space-0-5);
   }
 
+  .main-bar .toolbar:has(.drawing-view-picker) {
+    gap: var(--space-0-5);
+  }
+
   .drawing-view-trigger .drawing-view-chevron {
     display: none;
   }
