@@ -50,6 +50,7 @@ interface Plan {
   errors?: { code: string; message: string }[];
   issues: { new: { issues: { code: string }[] }[] };
   warnings?: { code: string; message: string }[];
+  design?: { must: number; should: number };
 }
 
 async function plan(project: string, operations: unknown[]): Promise<Plan> {
@@ -90,7 +91,7 @@ describe.each(SCREEN_LIBRARIES)(
       const root_ = ok(
         await mcp.call<{ type: string; componentPath: string; component: unknown }>(
           'get_component',
-          { path, type: lib.rootType },
+          { path, type: lib.rootType, include: ['component'] },
         ),
       );
       expect(root_.type).toBe(lib.rootType);
@@ -147,6 +148,10 @@ describe.each(SCREEN_LIBRARIES)(
       expect(issueCodes(planned)).not.toContain('component-overflow');
       expect(planned.issues.new).toEqual([]);
       expect(planned.warnings ?? []).toEqual([]);
+      // Stage #3587, decision 27: the clean Team of the rich library has no design finding; the bare one is pinned as
+      // observed in `designAuditFixtures.test.ts` (8-unit padding in a 24-unit margin, small gray copy), so it has the key.
+      if (lib.nature === 'rich') expect('design' in planned).toBe(false);
+      else expect(planned.design?.must).toBeGreaterThan(0);
     });
 
     it('Team is proposed with its four containers in one variantGroup', async () => {

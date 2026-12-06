@@ -306,6 +306,12 @@ export interface SimpleEditorProps {
   /** The project's icon packs, offered next to the library's set (decision 32 of #4147). */
   readonly iconPacks?: readonly ProjectIconPack[];
   /**
+   * How an `enum` is drawn: `auto` (the default) is a segmented control up to 3 options and a
+   * list above; `select` is always a list (the table grids, where the segmented control would set
+   * the column's minimum width).
+   */
+  readonly enumControl?: 'auto' | 'select';
+  /**
    * `linkedRef` (`string` field): the targets of the sibling `ref` enter the list before the fixed
    * suggestions; when confirming with one of them chosen, `onSetLinked` saves the text and the
    * `ref` together.
@@ -326,6 +332,7 @@ export function SimpleEditor({
   invalid = false,
   title,
   onSet,
+  enumControl = 'auto',
   linked,
   iconSet,
   iconPacks,
@@ -446,7 +453,7 @@ export function SimpleEditor({
       break;
     case 'enum':
       editor =
-        field.options.length <= SEGMENTED_MAX ? (
+        enumControl === 'auto' && field.options.length <= SEGMENTED_MAX ? (
           <Segmented
             label={label}
             items={field.options.map((option) => ({ id: option, label: option }))}

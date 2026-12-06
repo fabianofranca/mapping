@@ -530,6 +530,7 @@ describe('get_component', () => {
         project: 'cadastro',
         specId: 'sdui',
         type: 'button',
+        include: ['code'],
       }),
     );
     expect(withProject.code.android).toMatchObject({
@@ -547,6 +548,7 @@ describe('get_component', () => {
       await mcp.call<{ code: Record<string, CodeEntry> }>('get_component', {
         path: join(ws.projectDir('cadastro'), 'specs', 'sdui.json'),
         type: 'button',
+        include: ['code'],
       }),
     );
     expect(byPath.code.android!.definition).toMatchObject({

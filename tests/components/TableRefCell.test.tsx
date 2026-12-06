@@ -1,4 +1,4 @@
-// The cell of a `ref` column of a `table` in the Details (ME4, decision (e)): the compact version of
+// The cell of a `ref` column of a `table` in the BoundTable (ME4, decision (e)): the compact version of
 // the `ref` field, with the compact reference picker.
 // pt-BR kept: shared fixture data (names such as Alvo, alvos, Cliente.cpf, Glossário.termo) asserted by tests/model and tests/store
 import { cleanup, screen, within } from '@testing-library/preact';
@@ -11,7 +11,7 @@ import {
   type Project,
 } from '../../src/model';
 import { locale } from '../../src/store/settings';
-import { TypedField } from '../../src/ui/TypedFields';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { R1, build } from '../model/refColumnFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
@@ -28,9 +28,10 @@ function setup(project: Project, readOnly = false) {
     const field = typeOfAnnotation(p, annotation)?.type.fields.find(
       (f) => f.key === 'alvos',
     );
-    if (!field) throw new Error('field alvos does not exist');
+    if (!field || field.type !== 'table')
+      throw new Error('table field alvos does not exist');
     return (
-      <TypedField
+      <BoundTable
         field={field}
         project={p}
         annotation={annotation}
@@ -50,7 +51,7 @@ const cellValue = (h: { project(): Project }) => {
   return rows[0]?.alvo;
 };
 
-describe('TableField: ref column cell', () => {
+describe('BoundTable: ref column cell', () => {
   it('an empty cell shows "Choose…", the column header and the Clear button disabled', () => {
     setup(build());
     expect(cellButton().textContent).toContain('Choose…');

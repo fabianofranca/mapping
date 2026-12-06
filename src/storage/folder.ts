@@ -1,12 +1,14 @@
 import {
   COMMENTS_DIR,
   GITIGNORE_FILE,
+  PEOPLE_DIR,
   PROPOSALS_DIR,
   PROPOSAL_FILE,
   PROPOSAL_ID_RE,
   gitignoreWithBackups,
   proposalDir,
   RESOLVED_DIR,
+  personFilePath,
   proposalFilePath,
   threadFilePath,
 } from '../model';
@@ -17,9 +19,12 @@ import {
   IMAGES_DIR,
   MAPPING_FILE,
   assertIconPackPath,
+  assertPersonId,
+  assertPersonPhotoName,
   assertSpecPath,
   assertThreadId,
   isImageFileName,
+  personIdOfFileName,
   threadIdOfFileName,
   type ProjectStorage,
 } from './types';
@@ -636,6 +641,52 @@ export function createFolderStorage(
           // Through the entry's own handle. A file that vanished midway is left out; the
           // one unreadable for another reason comes back present, without a stamp (the scan rereads it), so
           // a locked thread does not look deleted nor take down the batch.
+          const file = await orUndefined(() => entry.getFile());
+          if (file === null) return null;
+          return [id, file === undefined ? null : stampOfFile(file)];
+        },
+        FOLDER_CONCURRENCY,
+      );
+      return sortedStamps(pairs);
+    },
+    listPeople: () =>
+      listDirNames(cache, [PEOPLE_DIR], async (entry) =>
+        entry.kind === 'file' ? personIdOfFileName(entry.name) : null,
+      ),
+    async readPerson(id) {
+      assertPersonId(id);
+      return readText(personFilePath(id));
+    },
+    async writePerson(id, text) {
+      assertPersonId(id);
+      await write(personFilePath(id), text);
+    },
+    async removePerson(id) {
+      assertPersonId(id);
+      await removeFile(cache, personFilePath(id));
+    },
+    async readPersonPhoto(name) {
+      assertPersonPhotoName(name);
+      return read(`${PEOPLE_DIR}/${name}`);
+    },
+    async writePersonPhoto(name, data) {
+      assertPersonPhotoName(name);
+      await write(`${PEOPLE_DIR}/${name}`, data);
+    },
+    async removePersonPhoto(name) {
+      assertPersonPhotoName(name);
+      await removeFile(cache, `${PEOPLE_DIR}/${name}`);
+    },
+    async stampPeople() {
+      const pairs = await mapDirEntries<readonly [string, string | null]>(
+        cache,
+        [PEOPLE_DIR],
+        async (entry) => {
+          const id = entry.kind === 'file' ? personIdOfFileName(entry.name) : null;
+          if (entry.kind !== 'file' || id === null) return null;
+          // Through the entry's own handle, like `stampThreads`: a file that vanished midway is
+          // left out; one unreadable for another reason comes back present, without a stamp
+          // (the scan rereads it), so a locked profile does not look deleted.
           const file = await orUndefined(() => entry.getFile());
           if (file === null) return null;
           return [id, file === undefined ? null : stampOfFile(file)];

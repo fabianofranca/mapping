@@ -46,7 +46,7 @@
   },
   "mcp/library.ts": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "mcp/libraryUpdate.ts": {
@@ -549,11 +549,6 @@
       "count": 3
     }
   },
-  "src/ui/TableField.tsx": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/ui/TypedFields.tsx": {
     "complexity": {
       "count": 2
@@ -636,7 +631,7 @@
   },
   "src/ui/review/ReviewPanel.tsx": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/ui/review/changeText.ts": {

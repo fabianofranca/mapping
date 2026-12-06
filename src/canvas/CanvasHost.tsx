@@ -29,6 +29,8 @@ export function CanvasHost() {
       perspective,
       page,
       packageImages: session.components.images,
+      // The profiles and their photos: the pins of a conversation opened by a person with a photo show it.
+      people: session.people,
     });
     canvas.current = controller;
     return () => {

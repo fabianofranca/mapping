@@ -94,6 +94,11 @@ export interface CompareRow {
 }
 export interface Comparison {
   libraries: string[];
+  design: Array<{
+    library: string;
+    before: DesignLibrary | null;
+    after: DesignLibrary | null;
+  }>;
   rows: CompareRow[];
   moved: CompareRow[];
   uneven: CompareRow[];
@@ -155,3 +160,22 @@ export function renderTable(
   rubric: Rubric,
 ): string;
 export function renderComparison(comparison: Comparison): string;
+
+export interface DesignCounts {
+  must: number;
+  should: number;
+  checks: Record<string, number>;
+}
+export interface DesignLibrary extends DesignCounts {
+  pairs: number;
+}
+export function designTotals(
+  counts: Array<DesignCounts | null | undefined>,
+): DesignCounts | null;
+export function designPerLibrary(
+  rows: Array<{ library: string; design: DesignCounts | null | undefined }>,
+): Record<string, DesignLibrary>;
+export function renderDesign(
+  design: Record<string, DesignLibrary> | undefined,
+  libs: string[],
+): string;

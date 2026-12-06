@@ -181,7 +181,7 @@ async function compute(
       return prep.proposed;
     },
   });
-  const report = batchReport(prepared);
+  const report = await batchReport(prepared, signal);
   const stop = (extra: Json): RevisionStop<Computed> => ({
     stop: {
       summary: { changed: [], added: [], dropped: [] },
@@ -211,7 +211,7 @@ async function compute(
   if (!revised.ok) throw toToolError(revised.error);
   const labels = ProposalLabels.ofRefs(prepared.refs, new Refs(loaded));
   const { summary } = revised;
-  const { warnings } = report;
+  const { warnings, design } = report;
   return {
     proposal: revised.proposal,
     images: result.imageFiles,
@@ -241,6 +241,7 @@ async function compute(
         dropped: itemsOf(summary.dropped, current.changes, labels),
         created: createdRefs(prepared.refs, result),
         ...(Array.isArray(warnings) && warnings.length > 0 ? { warnings } : {}),
+        ...(design === undefined ? {} : { design }),
       },
     },
   };

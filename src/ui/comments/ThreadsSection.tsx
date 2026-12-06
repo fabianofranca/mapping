@@ -1,10 +1,11 @@
 import { t } from '../../i18n';
-import { initials, threadSubject, type Project, type ThreadAnchor } from '../../model';
+import { threadSubject, type Project, type ThreadAnchor } from '../../model';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { selectedThreadId, selectThread, startComposing } from '../../store/threadUi';
 import { Button } from '../controls';
 import { Section } from '../DetailsSection';
 import { useEditor } from '../EditorContext';
+import { AuthorAvatar } from '../people/AuthorAvatar';
 import { anchorLabel } from './anchorLabel';
 import { showAndFocusToolWindow } from '../toolWindowLayout';
 import { useThreadAccess } from './threadAccess';
@@ -54,9 +55,11 @@ function ThreadList({ entries, project, itemId, selectedId }: ThreadListProps) {
                 showAndFocusToolWindow('conversation');
               }}
             >
-              <span class="thread-avatar" aria-hidden="true">
-                {first ? initials(first.author) : ''}
-              </span>
+              {first ? (
+                <AuthorAvatar author={first.author} />
+              ) : (
+                <span class="thread-avatar-empty" aria-hidden="true" />
+              )}
               <span class="thread-row-main">
                 <span class="thread-row-subject">{threadSubject(thread)}</span>
                 {where !== null && (

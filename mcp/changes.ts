@@ -23,6 +23,7 @@ import {
   type BatchResult,
   type OperationError,
 } from './batch';
+import { batchDesign } from './designAudit';
 import { batchAudits, touchWarnings, withDrawingIssues } from './drawingProof';
 import { ToolError } from './errors';
 import { Refs } from './items';
@@ -503,10 +504,20 @@ function withTreeOrigins(
   };
 }
 
-/** Common part of the `plan_changes` and `propose_changes` responses: the batch result. */
-export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
+/**
+ * Common part of the `plan_changes`, `propose_changes` and `revise_proposal` responses: the batch result. The `design`
+ * key (stage #3587, decision 20) is only for a valid batch: the findings of a batch that stopped at an error would
+ * describe a project the operations did not finish building.
+ */
+export async function batchReport(
+  prepared: PreparedBatch,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
   const { result, location, loaded, refs } = prepared;
   const audits = batchAudits(refs, result.before);
+  const design = prepared.valid
+    ? await batchDesign(refs, result.before, audits, signal)
+    : undefined;
   // Warnings (they block nothing): the library's.
   const warnings: unknown[] = [
     ...libraryWarningViews(result),
@@ -551,6 +562,7 @@ export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
     notices: noticeChanges(refs, prepared.changes()),
     membership,
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...(design === undefined ? {} : { design }),
     created,
     ...(result.formatImports.length > 0
       ? { imports: formatImportViews(refs, result, created) }
@@ -586,7 +598,7 @@ export async function planChanges(
     ...(await newProposalReserveAt(roots, location)),
   });
   await checkpoint(signal);
-  const report = batchReport(prepared);
+  const report = await batchReport(prepared, signal);
   if (!prepared.valid) {
     return {
       ...report,

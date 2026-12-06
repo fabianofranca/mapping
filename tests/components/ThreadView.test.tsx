@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/preact';
+import { act, cleanup, render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
@@ -112,5 +112,66 @@ describe('ThreadView', () => {
     view(['Hello']);
     await userEvent.click(screen.getByRole('button', { name: t('thread.menu') }));
     expect(screen.getByRole('menuitem', { name: t('thread.delete') })).toBeTruthy();
+  });
+});
+
+describe('ThreadView › people faces (stage #4146, PE6)', () => {
+  async function mountWithProfile(profile: { name: string; email: string } | null) {
+    const harness = createHarness(sampleProject());
+    if (profile) {
+      const created = await harness.context.session.people.create(profile);
+      if (!created.ok) throw new Error('profile not created');
+    }
+    const thread = sampleThread({
+      id: 'pf',
+      anchor: { kind: 'marking', id: 'M1' },
+      messages: [
+        message('p0', '2026-09-01T10:00:00.000Z', HUMAN, 'hello'),
+        message('p1', '2026-09-01T11:00:00.000Z', AGENT, 'hi'),
+      ],
+    });
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <ThreadView thread={thread} />
+      </EditorContext.Provider>,
+    );
+    return harness;
+  }
+
+  const authors = () =>
+    Array.from(document.querySelectorAll('.thread-message-author')).map(
+      (n) => n.textContent,
+    );
+
+  it('an email with a profile shows the profile current name and initials', async () => {
+    await mountWithProfile({ name: 'Ana Souza', email: HUMAN.email ?? '' });
+    expect(authors()).toEqual(['Ana Souza', AGENT.name]);
+    expect(screen.getByText('AS')).toBeTruthy();
+    expect(screen.queryByText('MA')).toBeNull();
+  });
+
+  it('without a profile: the stored name and its initials; the agent is unchanged', async () => {
+    await mountWithProfile(null);
+    expect(authors()[0]).toBe(HUMAN.name);
+    expect(screen.getByText('MA')).toBeTruthy();
+    expect(screen.getByText('AG')).toBeTruthy();
+  });
+
+  it('a profile with another email does not touch the message', async () => {
+    await mountWithProfile({ name: 'Ana Souza', email: 'ana@example.com' });
+    expect(authors()[0]).toBe(HUMAN.name);
+  });
+
+  it('a renamed profile renames the message at once', async () => {
+    const harness = await mountWithProfile({
+      name: 'Ana Souza',
+      email: HUMAN.email ?? '',
+    });
+    const [profile] = harness.context.session.people.list.value;
+    await act(async () => {
+      await harness.context.session.people.update(profile!.id, { name: 'Ana Lima' });
+    });
+    expect(authors()[0]).toBe('Ana Lima');
+    expect(screen.getByText('AL')).toBeTruthy();
   });
 });

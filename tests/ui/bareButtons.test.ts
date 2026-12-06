@@ -10,7 +10,7 @@ const FILES = [
   'ZoomField.tsx',
   'TypedFields.tsx',
   'TypedForm.tsx',
-  'TableField.tsx',
+  'table/TableGrid.tsx',
   'RefCell.tsx',
   'catalog/CatalogView.tsx',
   'review/ChangeMark.tsx',

@@ -1,4 +1,4 @@
-# Type styles — [Não lançado] (épico `epic/type-styles`, PR #4283, MCP 0.104.0 (minor, provisional), schema v30)
+# Type styles — 2026-12-06 (épico `epic/type-styles`, PR #4283, MCP 0.106.0 (minor), schema v30)
 
 ## Adicionado
 

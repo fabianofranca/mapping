@@ -818,6 +818,7 @@ describe('no workflow interpolates PR, input or event data in run:', () => {
     'mcp-release.yml',
     'preview-on-pr.yml',
     'ci-rerun.yml',
+    'tester-api.yml',
   ];
   it.each(files)('%s', (file) => {
     for (const body of runBodies(read(`.github/workflows/${file}`))) {

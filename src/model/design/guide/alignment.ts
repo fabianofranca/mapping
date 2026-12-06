@@ -26,7 +26,7 @@ export const ALIGNMENT_GUIDE: TopicGuide = {
     'alignment.near-miss': {
       why: 'Edges that miss each other by a few units look like a mistake, not a choice, so the screen feels sloppy and the person cannot tell whether the offset means something. These small gaps are also too small to mean anything, so they only add noise to the eye.',
       check:
-        'Compare the edges of neighboring markings (start, end, top, bottom) on their rects. When two edges are 1, 2 or 3 units apart, make them equal. A distance of 0 passes, and a distance above 3 is a deliberate offset and passes too. Check the list rows, the fields and the buttons in `render_container` for edges that almost line up.',
+        'Compare the edges of neighboring markings (start, end, top, bottom) on their rects. When two edges are 1, 2 or 3 units apart, make them equal. A distance of 0 passes, and a distance above 3 is a deliberate offset and passes too. Check the list rows, the fields and the buttons in `render_container` for edges that almost line up. The server checks this: `audit_container` reports it as `alignment-near-miss`.',
       good: [
         'ui/column (gap medium)',
         '  ui/text-field "Name" (starts at x 16; ends at x 344)',

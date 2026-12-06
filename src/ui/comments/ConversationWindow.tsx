@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { userLabel, type Thread } from '../../model';
-import { identity } from '../../store/identity';
+import type { Identity } from '../../store/identity';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { composingAnchor, selectedThreadId } from '../../store/threadUi';
 import { useEditor } from '../EditorContext';
@@ -36,9 +36,11 @@ function linkedTo(thread: Thread, proposalId: string | null): boolean {
   return proposalId !== null && thread.messages.some((m) => m.proposal === proposalId);
 }
 
-/** Whether the message's author is this device's identity. */
-function isMine(author: Thread['messages'][number]['author']): boolean {
-  const me = identity.value;
+/** Whether the message's author is who signs in this project (the effective identity). */
+function isMine(
+  author: Thread['messages'][number]['author'],
+  me: Identity | null,
+): boolean {
   const email = (value: string | null): string => (value ?? '').trim().toLowerCase();
   return (
     me !== null && author.kind === 'human' && email(author.email) === email(me.email)
@@ -51,6 +53,8 @@ function isMine(author: Thread['messages'][number]['author']): boolean {
  * device's own messages; it never moves focus.
  */
 function NewMessageLive({ thread }: { readonly thread: Thread }) {
+  const { session } = useEditor();
+  const me = session.who.effective.value;
   const [text, setText] = useState('');
   const seen = useRef<number | null>(null);
   useEffect(() => {
@@ -58,9 +62,9 @@ function NewMessageLive({ thread }: { readonly thread: Thread }) {
     const before = seen.current;
     seen.current = count;
     const last = thread.messages[count - 1];
-    if (before === null || count <= before || !last || isMine(last.author)) return;
+    if (before === null || count <= before || !last || isMine(last.author, me)) return;
     setText(t('conversation.newMessage', { name: userLabel(last.author) }));
-  }, [thread.messages]);
+  }, [thread.messages, me]);
   return (
     <p class="visually-hidden" role="status" data-conversation-live="">
       {text}

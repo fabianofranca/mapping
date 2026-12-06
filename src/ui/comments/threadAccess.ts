@@ -1,5 +1,5 @@
 import { t, type TranslationKey } from '../../i18n';
-import { identity, type Identity } from '../../store/identity';
+import type { Identity } from '../../store/identity';
 import { useEditor } from '../EditorContext';
 
 // Who can write in the threads now (decisions 11, 12 and 13 of #1881): the copy must accept
@@ -19,9 +19,9 @@ export interface ThreadAccess {
 }
 
 export function useThreadAccess(): ThreadAccess {
-  const { store } = useEditor();
+  const { store, session } = useEditor();
   const writable = !store.readOnly.value;
-  const me = identity.value;
+  const me = session.who.effective.value;
   const can = writable && me !== null;
   return { writable, me, can, canStart: can && !store.reviewing.value };
 }

@@ -137,10 +137,15 @@ interface Env {
   readonly ctx: CitationContext;
 }
 
-async function buildEnv(roots: Roots, location: ProjectLocation): Promise<Env> {
-  const ids = await listThreadIds(location);
+async function buildEnv(
+  roots: Roots,
+  location: ProjectLocation,
+  knownIds?: readonly string[],
+): Promise<Env> {
+  const ids = knownIds ?? (await listThreadIds(location));
   const [loaded, stored, proposals] = await Promise.all([
-    loadProject(roots, location),
+    // No thread tool draws: no fonts and no drawing key (decision 16).
+    loadProject(roots, location, undefined, { fonts: false }),
     listStoredThreads(roots, location, ids),
     listStored(roots, location),
   ]);
@@ -799,9 +804,21 @@ export class Threads {
   // list_threads
 
   async list(args: ListThreadsArgs): Promise<Json> {
-    const env = await buildEnv(this.roots, await findProject(this.roots, args.project));
+    const location = await findProject(this.roots, args.project);
     const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
     const offset = Math.max(args.offset ?? 0, 0);
+    const ids = await listThreadIds(location);
+    if (ids.length === 0) {
+      // No conversation: nothing can match, so neither the project nor `proposals/` is read (decision 15).
+      return {
+        project: { name: location.name, path: location.path },
+        total: 0,
+        offset,
+        limit,
+        threads: [],
+      };
+    }
+    const env = await buildEnv(this.roots, location, ids);
     const selected = selectThreads(env, args);
     const page = selected.slice(offset, offset + limit);
     return {

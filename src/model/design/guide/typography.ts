@@ -9,7 +9,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
     'typography.roles-only': {
       why: 'Text that does not use a type role of the library has a size nobody chose on purpose. Two lines that mean the same thing then look different, and the person cannot tell a title from a detail by its size. When the library later changes its roles, the invented text stays behind and the screen looks broken.',
       check:
-        "Read `get_design_guidance` for `typography.roles` and note its source. Open each text and each text value of a component, and check that its `role` (in the test library `ui`: display, title, body, label or caption) is one of the library's roles and that no size is typed by hand. If the source is `unknown`, do not guess the roles: ask for them, or count only the sizes that are on the screen, and say that the library could declare its roles. If the source is the neutral `default`, compare against those roles and say so in the rationale.",
+        "Read `get_design_guidance` for `typography.roles` and note its source. Open each text and each text value of a component, and check that its `role` (in the test library `ui`: display, title, body, label or caption) is one of the library's roles and that no size is typed by hand. If the source is `unknown`, do not guess the roles: ask for them, or count only the sizes that are on the screen, and say that the library could declare its roles. If the source is the neutral `default`, compare against those roles and say so in the rationale. The server checks this: `audit_container` reports it as `type-scale`.",
       good: lines(
         'ui/screen (Phone 360 x 800)',
         '  ui/app-bar (title "Team")',
@@ -30,7 +30,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
     'typography.max-sizes': {
       why: 'Every extra text size asks the person to work out what it means. With many sizes nothing stands out, because everything is a little bigger or smaller than its neighbor. A screen with few sizes lets the eye jump straight to the title and then to the details.',
       check:
-        "List the distinct sizes of the roles used by the texts on the screen, using the library's `typography.roles` from `get_design_guidance`. Count them: at most 4 passes, 5 or more fails. If the source of the roles is `unknown`, count the distinct sizes you can see on the screen itself and ask the owner which roles the library should declare. If the source is the neutral `default`, count with those roles and mention it.",
+        "List the distinct sizes of the roles used by the texts on the screen, using the library's `typography.roles` from `get_design_guidance`. Count them: at most 4 passes, 5 or more fails. If the source of the roles is `unknown`, count the distinct sizes you can see on the screen itself and ask the owner which roles the library should declare. If the source is the neutral `default`, count with those roles and mention it. The server checks this: `audit_container` reports it as `type-scale`.",
       good: lines(
         'ui/screen (Phone 360 x 800)',
         '  ui/app-bar (title "Team")',
@@ -71,7 +71,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
     'typography.min-size': {
       why: 'Text below 12 units is hard to read, most of all for people with weak sight or on a screen in sunlight. They either strain to read it or skip it, and miss what it says. Small text that carries information, such as a price, a date or a warning, is the most costly to lose.',
       check:
-        'Read the size of every text role used on the screen and the size of text set by hand. Any text a person is expected to read must be 12 units or more. Pure decoration, such as a watermark, is exempt. Fix a smaller one by moving it to a larger role, or by raising the role in the library.',
+        'Read the size of every text role used on the screen and the size of text set by hand. Any text a person is expected to read must be 12 units or more. Pure decoration, such as a watermark, is exempt. Fix a smaller one by moving it to a larger role, or by raising the role in the library. The server checks this: `audit_container` reports it as `text-too-small`.',
       good: lines(
         'ui/list (Team members)',
         '  ui/list-item "Amara Okafor" (subtitle "Owner"; subtitle size 12)',

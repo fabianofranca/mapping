@@ -7,7 +7,7 @@ export const SPACING_GUIDE: TopicGuide = {
     'spacing.scale': {
       why: 'When gaps take any value, two distances that should be equal differ by a few units, and the person sees a screen that is slightly off without knowing why. Nearly equal distances also stop carrying meaning, so the person cannot tell a group boundary from an accident. A fixed scale keeps every distance deliberate.',
       check:
-        'List every `gap` and `padding` of the containers and slots of the screen, and the distance between each marking and the edge of its container. Each value must be a step of the spacing scale (in the `ui` library `space-4`, `space-8`, `space-12`, `space-16`, `space-24`, `space-32`). Read the scale with `get_design_guidance` and look at its `source`. When the source is `unknown`, ask for the scale or compare only the values that are on the screen: the values that repeat are the scale in use. When the source is the neutral `default`, use it as a starting point and say so. The library could declare its scale so this check does not have to guess.',
+        'List every `gap` and `padding` of the containers and slots of the screen, and the distance between each marking and the edge of its container. Each value must be a step of the spacing scale (in the `ui` library `space-4`, `space-8`, `space-12`, `space-16`, `space-24`, `space-32`). Read the scale with `get_design_guidance` and look at its `source`. When the source is `unknown`, ask for the scale or compare only the values that are on the screen: the values that repeat are the scale in use. When the source is the neutral `default`, use it as a starting point and say so. The library could declare its scale so this check does not have to guess. The server checks this: `audit_container` reports it as `spacing-off-scale`.',
       good: [
         'ui/column (gap medium = space-16)',
         '  ui/search-field "Search members"',
@@ -30,7 +30,7 @@ export const SPACING_GUIDE: TopicGuide = {
     'spacing.proximity': {
       why: 'People read things that sit close together as one group. When the space inside a group is about the same as the space between groups, the person cannot see where the member list ends and the invite form begins, and may type in the wrong field or miss a whole section. A clear difference lets the eye find groups without reading.',
       check:
-        'For each group, take its inner gap (the `gap` of its column or row) and the gap to the next group (the space between the two groups, measured on the marking rects). Divide the space between groups by the space inside a group: the result must be at least 1.5. Check it with `render_container`: the groups should be visible at a glance.',
+        'For each group, take its inner gap (the `gap` of its column or row) and the gap to the next group (the space between the two groups, measured on the marking rects). Divide the space between groups by the space inside a group: the result must be at least 1.5. Check it with `render_container`: the groups should be visible at a glance. The server checks this: `audit_container` reports it as `spacing-proximity`.',
       good: [
         'ui/column (gap large = 24 between groups)',
         '  ui/column (gap small = 8 inside the group)',
@@ -53,7 +53,7 @@ export const SPACING_GUIDE: TopicGuide = {
     'spacing.consistent': {
       why: 'When siblings of one group are spaced unevenly, the person reads the larger gap as a boundary that is not there and may think an item belongs elsewhere. Rows of a list that drift apart also look broken, and the person loses the rhythm that makes a list quick to scan.',
       check:
-        'For each container, read the `gap` between its children and measure the real distance between consecutive sibling rects. All distances inside one group must be equal. A single child pushed away by a hand-placed offset, or a child whose margin differs from its neighbors, fails. Compare the list rows in `render_container`: their spacing should look like a steady beat.',
+        'For each container, read the `gap` between its children and measure the real distance between consecutive sibling rects. All distances inside one group must be equal. A single child pushed away by a hand-placed offset, or a child whose margin differs from its neighbors, fails. Compare the list rows in `render_container`: their spacing should look like a steady beat. The server checks this: `audit_container` reports it as `spacing-inconsistent`.',
       good: [
         'ui/column (gap medium)',
         '  ui/text-field "Name" (16 below)',
@@ -70,7 +70,7 @@ export const SPACING_GUIDE: TopicGuide = {
     'spacing.screen-margin': {
       why: 'Content that is closer to one side of the screen than the other looks cut off and makes the person suspect that something is hidden past the edge. A margin that changes from one view to the next makes the person re-orient on every view. A margin that is too small also makes content hard to tap near the edge of the screen.',
       check:
-        'Measure the distance from the left and the right edge of the container to the content of the screen: both must be equal and must match the screen margin of the container class (`compact` below 600, `medium` below 840, `expanded` from 840). Read the margin with `get_design_guidance` and look at its `source`. When the source is `unknown`, ask for the margin or compare the screens that already exist: the value they share is the margin. When the source is the neutral `default`, apply it and say it is a default. The library could declare the margin of each class.',
+        'Measure the distance from the left and the right edge of the container to the content of the screen: both must be equal and must match the screen margin of the container class (`compact` below 600, `medium` below 840, `expanded` from 840). Read the margin with `get_design_guidance` and look at its `source`. When the source is `unknown`, ask for the margin or compare the screens that already exist: the value they share is the margin. When the source is the neutral `default`, apply it and say it is a default. The library could declare the margin of each class. The server checks this: `audit_container` reports it as `edge-crowded`.',
       good: [
         'ui/screen (Phone 360 wide, compact)',
         '  ui/app-bar "Team"',

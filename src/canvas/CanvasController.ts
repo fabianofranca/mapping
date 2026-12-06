@@ -8,10 +8,14 @@ import {
   canEditImagePlacement,
   imageCanvasRect,
   isMarkingGeometryLocked,
+  humanUserKey,
+  peopleDirectory,
+  type Person,
   type Placement,
   type Project,
   type ProjectContainer,
   type Rect,
+  type Thread,
 } from '../model';
 import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
@@ -72,6 +76,8 @@ import {
   sharedRemoteImageSource,
 } from './components/remoteImages';
 import type { PackageImages } from '../storage/packageImages';
+import type { ReadonlySignal } from '@preact/signals';
+import { AvatarBitmaps } from './avatarBitmaps';
 import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
@@ -161,7 +167,37 @@ export interface CanvasControllerOptions {
    * Without it, a package image is the placeholder.
    */
   readonly packageImages?: PackageImages;
+  /**
+   * The project's people (stage #4146, PE7): the canvas decodes the photos of the profiles to show the
+   * opener's face on a pin. Without it (or without a photo), the pin shows the initials.
+   */
+  readonly people?: PinPeople | null;
 }
+
+/** What the canvas reads of the session's people store: the profiles and their photo bytes. */
+export interface PinPeople {
+  readonly list: ReadonlySignal<readonly Person[]>;
+  /** The `blob:` URL of the photo (changes when the bytes do); reads a signal. */
+  photoUrl(id: string): string | null;
+  /** The photo bytes; reads a signal. */
+  photoBlob(id: string): Blob | null;
+}
+
+/** The optional sources of the controller, `null` when absent (keeps the constructor simple). */
+function optionalSources(options: CanvasControllerOptions) {
+  return {
+    review: options.review ?? null,
+    quick: options.quick ?? null,
+    perspective: options.perspective ?? null,
+    page: options.page ?? null,
+    packageImages: options.packageImages ?? null,
+    people: options.people ?? null,
+  };
+}
+
+const NO_FACES: ReadonlyMap<string, ImageBitmap> = new Map();
+/** The directory is only read for its `byEmail`: the same empty list keeps it memoized by the profiles. */
+const NO_THREADS: readonly Thread[] = [];
 
 /** No arrows (the filter's Arrows item off): always the same array. */
 const NO_ARROWS: readonly ArrowShape[] = [];
@@ -229,6 +265,15 @@ export class CanvasController {
   private readonly page: PageState | null;
   private readonly remoteImages: RemoteImageSource;
   private readonly packageImages: PackageImages | null;
+  private readonly people: PinPeople | null;
+  /** Bumped when a face bitmap becomes ready or goes away: the pins are placed again. */
+  private readonly avatarRevision = signal(0);
+  /** The decoded photos of the pin faces: one per photo, closed on change and on `destroy`. */
+  private readonly avatars = new AvatarBitmaps({
+    onChange: () => {
+      if (!this.destroyed) this.avatarRevision.value++;
+    },
+  });
   /** Keys of the package images that finished since the last frame (the frame redoes only their markings). */
   private readonly changedPackageKeys = new Set<string>();
   /** URLs whose images changed since the last frame (the frame redoes only their markings). */
@@ -569,6 +614,23 @@ export class CanvasController {
   });
 
   /**
+   * The faces of the pins (stage #4146, PE7): author key (`userKey`) → the decoded photo of the profile
+   * that answers that email. Only profiles with a decoded photo; the same map while neither the people
+   * nor a bitmap changes, so pan and zoom do not touch it.
+   */
+  private readonly pinFaces = computed((): ReadonlyMap<string, ImageBitmap> => {
+    void this.avatarRevision.value;
+    if (!this.people) return NO_FACES;
+    const faces = new Map<string, ImageBitmap>();
+    for (const [email, person] of peopleDirectory(this.people.list.value, NO_THREADS)
+      .byEmail) {
+      const bitmap = person.photo === null ? null : this.avatars.get(person.id);
+      if (bitmap) faces.set(humanUserKey(email), bitmap);
+    }
+    return faces.size === 0 ? NO_FACES : faces;
+  });
+
+  /**
    * The thread pins (decision 24): the derived state's groups placed on the drawn project.
    * None in the review (the thread is read-only, decision 26); the viewport does not enter here.
    */
@@ -580,7 +642,13 @@ export class CanvasController {
     // A thread on a canvas point only appears in the Completa (decision 15); the derived pins
     // already hold only the points of the open page (stage #883, PG4).
     const principal = (this.perspective?.id.value ?? null) === null;
-    return pinPlaces(project, groups, this.derived.markingVisibility.value, principal);
+    return pinPlaces(
+      project,
+      groups,
+      this.derived.markingVisibility.value,
+      principal,
+      this.pinFaces.value,
+    );
   });
 
   /**
@@ -691,12 +759,14 @@ export class CanvasController {
     this.ui = options.ui;
     this.derived = options.derived;
     this.viewState = options.view;
-    this.review = options.review ?? null;
-    this.quick = options.quick ?? null;
-    this.perspective = options.perspective ?? null;
-    this.page = options.page ?? null;
+    const optional = optionalSources(options);
+    this.review = optional.review;
+    this.quick = optional.quick;
+    this.perspective = optional.perspective;
+    this.page = optional.page;
     this.remoteImages = options.remoteImages ?? sharedRemoteImageSource();
-    this.packageImages = options.packageImages ?? null;
+    this.packageImages = optional.packageImages;
+    this.people = optional.people;
 
     // The drawings measure text with Konva (the layout matches what is painted) and redraw themselves
     // when the measurer changes; the model and the store never import Konva.
@@ -818,6 +888,8 @@ export class CanvasController {
       this.view.observe(),
       watchTheme(() => (this.tokens.value = readCanvasTokens())),
       effect(() => this.loadBitmaps()),
+      // The profile photos that pins may show: decoded once each, closed when they change or leave.
+      effect(() => this.syncAvatars()),
       // A remote image that finishes (or fails, or leaves the cache): redoes only its markings, in a
       // single frame (`requestRender` coalesces several in the same frame).
       this.remoteImages.subscribe((url) => {
@@ -1035,6 +1107,8 @@ export class CanvasController {
     this.arrows.destroy();
     this.markings.destroy();
     this.stage.destroy();
+    // After the stage: no node can draw a closed bitmap.
+    this.avatars.close();
   }
 
   private newComponentLayer(
@@ -1163,6 +1237,19 @@ export class CanvasController {
       // Files that left the project (deleted or replaced image) do not stay in memory.
       this.display.retain(files);
     });
+  }
+
+  /** Brings the face bitmaps to the people's photos (the store's URL is the key: it changes with the bytes). */
+  private syncAvatars(): void {
+    const people = this.people;
+    const photos = people
+      ? people.list.value.flatMap((person) => {
+          const key = person.photo === null ? null : people.photoUrl(person.id);
+          const blob = key === null ? null : people.photoBlob(person.id);
+          return key !== null && blob !== null ? [{ id: person.id, key, blob }] : [];
+        })
+      : [];
+    untracked(() => this.avatars.sync(photos));
   }
 
   private requestRender(): void {
@@ -1303,6 +1390,7 @@ export class CanvasController {
       this.componentLayer.imageCount + this.floatingLayer.imageCount;
     const pins = this.pinLayer.size;
     const pinStates = this.pinLayer.states.join(',');
+    const pinFaces = this.pinLayer.faces;
     const host = this.stage.container();
     const selectionBox = formatSelectionBox(
       selectionScreenBox(frame.project, frame.selection, this.placements, v),
@@ -1323,6 +1411,7 @@ export class CanvasController {
       ['componentImages', String(componentImages)],
       ['pins', String(pins)],
       ['pinStates', pinStates],
+      ['pinFaces', String(pinFaces)],
       ['quickReview', quickReviewText(frame)],
       // The removed ones drawn faded in view (Both); absent outside the review.
       ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
@@ -1405,6 +1494,8 @@ export class CanvasController {
       this.pinLayer.render(frame);
       this.dirty.add(this.layers.overlay);
     }
+    // The pin nodes now hold the current bitmaps: the replaced ones can be closed.
+    this.avatars.flushRetired();
     if (redo(ARRIVAL_KEYS) || this.arrivalsStale) {
       this.arrivalsStale = false;
       this.arrivalLayer.render(frame);

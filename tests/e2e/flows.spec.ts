@@ -476,7 +476,7 @@ test('no horizontal bar: Settings, windows and the editor', async ({ page }) => 
   expect(await horizontalOverflow(page, '.editor')).toEqual([]);
 });
 
-test('`attributes` table without overlapping columns at the default width of Details', async ({
+test('`attributes` table without overlapping columns in the Table window', async ({
   page,
 }) => {
   await createProject(page, 'Table');
@@ -488,14 +488,21 @@ test('`attributes` table without overlapping columns at the default width of Det
     .getByRole('dialog')
     .getByRole('button', { name: /^Class/ })
     .click();
-  const details = page.getByRole('region', { name: 'Details' });
-  await details.getByRole('button', { name: '+ Row' }).click();
-  await details.getByLabel('example (Row 1)').fill('ana@example.com');
-  await details.getByLabel('example (Row 1)').press('Enter');
-  const required = details.getByRole('group', { name: 'required (Row 1)' });
+  const tableWindow = page.locator('[data-window="table"]');
+  if (!(await tableWindow.isVisible()))
+    await page.locator('[data-strip-window="table"]').click();
+  await expect(tableWindow).toBeVisible();
+  await tableWindow.getByRole('button', { name: '+ Row' }).click();
+  await tableWindow.getByLabel('example (Row 1)').fill('ana@example.com');
+  await tableWindow.getByLabel('example (Row 1)').press('Enter');
+  // TW2 (#4128): an `enum` cell in a table grid is a select, never the segmented control.
+  const required = tableWindow.getByRole('combobox', { name: 'required (Row 1)' });
+  await expect(tableWindow.getByRole('group', { name: 'required (Row 1)' })).toHaveCount(
+    0,
+  );
   const [seg, example] = await Promise.all([
     required.boundingBox(),
-    details.getByLabel('example (Row 1)').boundingBox(),
+    tableWindow.getByLabel('example (Row 1)').boundingBox(),
   ]);
   if (!seg || !example) throw new Error('table has no size');
   expect(seg.x + seg.width).toBeLessThanOrEqual(example.x + 0.5);

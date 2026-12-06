@@ -14,8 +14,10 @@ import {
   type Project,
 } from '../../src/model';
 import { emptyProject } from '../model/fixtures';
+import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { MULTILINE_MIN_LENGTH } from '../../src/ui/FieldEditors';
+import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedField } from '../../src/ui/TypedFields';
 // pt-BR kept: shared fixture data (cadastroProject: estilo, tipo, dado, texto, Cadastrar) asserted by tests/model, tests/mcp and tests/examples
 import { cadastroProject } from '../model/specFixtures';
@@ -307,9 +309,39 @@ describe('TypedFields — reference (ref)', () => {
   });
 });
 
+/** Renders the grid (BoundTable) of the `table` field `attributes` of the annotation `AC`. */
+function setupTable(project: Project = cadastroProject()) {
+  const harness = createHarness(project);
+  renderLive(harness, (p) => {
+    const annotation = annotationOf(p, 'AC');
+    const field = typeOfAnnotation(p, annotation)?.type.fields.find(
+      (f) => f.key === 'attributes' && f.type === 'table',
+    );
+    if (!field || field.type !== 'table') throw new Error('no table');
+    return (
+      <BoundTable
+        field={field}
+        annotation={annotation}
+        project={p}
+        readOnly={false}
+        onGoToAnnotation={() => undefined}
+      />
+    );
+  });
+  return { harness, user: userEvent.setup() };
+}
+
 describe('TypedFields — table', () => {
+  it('the Details shows the table as a summary: count, row names and "Edit table"', () => {
+    setup('AC', 'attributes');
+    expect(screen.getByText(t('typed.rowsOne'))).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Open row / })).toHaveLength(1);
+    expect(screen.getByText('email')).toBeTruthy(); // row name (rowLabel)
+    expect(screen.getByRole('button', { name: t('tableWindow.edit') })).toBeTruthy();
+  });
+
   it('shows the rows and allows editing a cell', async () => {
-    const { harness, user } = setup('AC', 'attributes');
+    const { harness, user } = setupTable();
     expect(screen.getByText('email')).toBeTruthy(); // row name (rowLabel)
     const cell = screen.getByLabelText('example (email)');
     await user.clear(cell);
@@ -319,7 +351,7 @@ describe('TypedFields — table', () => {
   });
 
   it('adds and reorders rows', async () => {
-    const { harness, user } = setup('AC', 'attributes');
+    const { harness, user } = setupTable();
     await user.click(screen.getByRole('button', { name: '+ Row' }));
     const count = () => {
       const rows = annotationOf(harness.project(), 'AC').values?.['attributes'];
@@ -333,7 +365,7 @@ describe('TypedFields — table', () => {
   });
 
   it('removing a row that is a reference target asks for confirmation', async () => {
-    const { harness, user } = setup('AC', 'attributes');
+    const { harness, user } = setupTable();
     await user.click(screen.getByRole('button', { name: 'Actions for row email' }));
     await user.click(screen.getByRole('menuitem', { name: 'Remove row' }));
     // Stage 8 (8.3), F10: destructive confirmation, announced as an alert.
@@ -347,7 +379,7 @@ describe('TypedFields — table', () => {
 
   // Stage 7 (7.1), finding A3: the cell truncates the text ("ana@exe"); the whole value goes in the hint.
   it('cells and text fields carry the whole value in the title', () => {
-    setup('AC', 'attributes');
+    setupTable();
     expect(screen.getByLabelText('example (email)').title).toBe('ana@exemplo.com');
     expect(screen.getByLabelText('name (email)').title).toBe('email');
   });
@@ -372,7 +404,7 @@ describe('TypedFields — table', () => {
     }
 
     it('goes to the actions button of the row that stayed in place', async () => {
-      const { user } = setup('AC', 'attributes');
+      const { user } = setupTable();
       await user.click(screen.getByRole('button', { name: '+ Row' }));
       // The new row takes the focus in the next frame.
       await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'));
@@ -383,13 +415,13 @@ describe('TypedFields — table', () => {
     });
 
     it('no rows, goes to the table (the + Row button)', async () => {
-      const { user } = setup('AC', 'attributes');
+      const { user } = setupTable();
       await removeEmail(user);
       expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Row' }));
     });
 
     it('Cancel returns to the actions button of the row itself', async () => {
-      const { user } = setup('AC', 'attributes');
+      const { user } = setupTable();
       await user.click(screen.getByRole('button', { name: 'Actions for row email' }));
       await user.click(screen.getByRole('menuitem', { name: 'Remove row' }));
       const dialog = await vi.waitFor(() => {
@@ -408,7 +440,7 @@ describe('TypedFields — table', () => {
   });
 
   it('shows who references the row', () => {
-    setup('AC', 'attributes');
+    setupTable();
     expect(screen.getByRole('button', { name: /^← Input input_email/ })).toBeTruthy();
   });
 });

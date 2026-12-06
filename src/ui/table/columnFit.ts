@@ -1,0 +1,95 @@
+import type { SpecColumn, SpecSimpleColumn, TableRow } from '../../model';
+import { clampColumnWidth } from '../../store/tableColumns';
+import { tokenValue } from '../../theme/tokens';
+
+// The width a table column takes from its content (decision 11 of #4118): the header label with
+// its required mark and the cell texts, plus the room around them, clamped to the tokens. The
+// measure is injected: the app measures with an offscreen 2D context, the tests with a fixed one.
+
+/** Width in px of a text, in the font of the grid. */
+export type TextMeasure = (text: string) => number;
+
+/** Number from a length token (`--space-2: 8px` → 8). */
+function px(token: string): number {
+  return Number.parseInt(tokenValue(token, 'light'), 10);
+}
+
+/** Cell padding, the control's own padding and the two borders around a text. */
+export const CELL_PADDING = 2 * px('space-0-5') + 2 * px('space-2') + 2 * px('space-px');
+
+/** The header's own padding, plus the room of the resize handle. */
+export const HEADER_PADDING = 2 * px('space-1-5');
+
+/** What a select's arrow takes beside the text (an `enum` column). */
+export const SELECT_ARROW = px('size-icon') + px('space-2');
+
+export interface ColumnFitInput {
+  readonly label: string;
+  readonly required: boolean;
+  /** The texts of the column's cells. */
+  readonly cells: readonly string[];
+  /** Extra room on the cell texts (the select's arrow). */
+  readonly extra?: number;
+  /** The required mark's text, appended to the label. */
+  readonly requiredMark?: string;
+}
+
+/** The fitted width: the widest of the header and the cells, clamped. */
+export function fitWidth(measure: TextMeasure, input: ColumnFitInput): number {
+  const mark = input.required ? (input.requiredMark ?? ' *') : '';
+  const header = measure(`${input.label}${mark}`) + HEADER_PADDING;
+  let widest = header;
+  for (const text of input.cells) {
+    widest = Math.max(widest, measure(text) + CELL_PADDING + (input.extra ?? 0));
+  }
+  return clampColumnWidth(widest);
+}
+
+/** The text a cell of a simple column shows. */
+export function defaultCellText(row: TableRow, column: SpecSimpleColumn): string {
+  const value = row[column.key];
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : String(value);
+}
+
+/** The cell texts of an `enum` column: the options (the widest one decides), not the values. */
+export function enumTexts(column: Extract<SpecSimpleColumn, { type: 'enum' }>): string[] {
+  return [...column.options];
+}
+
+/**
+ * The cell texts of a column. A `ref` column shows what the grid's `cellText` gives it (its label
+ * in the project); without it the column has no cell text.
+ */
+export function columnTexts(
+  rows: readonly TableRow[],
+  column: SpecColumn,
+  cellText?: (row: TableRow, column: SpecColumn) => string | undefined,
+): string[] {
+  if (column.type === 'enum') return enumTexts(column);
+  return rows.map(
+    (row) =>
+      cellText?.(row, column) ??
+      (column.type === 'ref' ? '' : defaultCellText(row, column)),
+  );
+}
+
+/**
+ * The measure of the app: an offscreen 2D context with the grid's computed font. Without one (a
+ * test environment) a text is a fixed width per character.
+ */
+export function canvasMeasure(grid: Element | null): TextMeasure {
+  const FALLBACK_PER_CHAR = 7;
+  let context: OffscreenCanvasRenderingContext2D | null = null;
+  try {
+    if (typeof OffscreenCanvas !== 'undefined') {
+      context = new OffscreenCanvas(1, 1).getContext('2d');
+    }
+  } catch {
+    // No canvas: the fallback measure applies.
+  }
+  if (!context) return (text) => text.length * FALLBACK_PER_CHAR;
+  if (grid) context.font = getComputedStyle(grid).font;
+  const ctx = context;
+  return (text) => ctx.measureText(text).width;
+}

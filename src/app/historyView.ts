@@ -12,7 +12,6 @@ import {
   type RestoreHistoryResult,
   type RestoreSource,
 } from '../store/historyRestore';
-import { identity } from '../store/identity';
 import {
   openHistorySession,
   type HistorySource,
@@ -362,7 +361,7 @@ export async function restoreFromHistory(
       base.session,
       repo,
       source,
-      identity.peek()?.name ?? null,
+      base.session.who.effective.peek()?.name ?? null,
     );
   } catch (error) {
     reportError('history.restore', error);

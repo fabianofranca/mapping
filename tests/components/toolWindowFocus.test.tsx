@@ -68,6 +68,31 @@ afterEach(() => {
 });
 
 describe('return focus on close', () => {
+  it('with a hidden copy of the window before the visible one (History view), X → strip button', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <EditorContext.Provider value={harness.context}>
+          <div hidden>
+            <ToolWindow id="tree">
+              <button type="button">hidden tree</button>
+            </ToolWindow>
+          </div>
+        </EditorContext.Provider>
+        <Shell />
+      </>,
+    );
+    await user.click(stripButton('tree') as HTMLElement);
+    await user.click(control('tree'));
+    await user.click(
+      screen.getAllByRole('button', {
+        name: t('window.closeWindow', { name: toolWindowMeta('tree').title() }),
+      })[0] as HTMLElement,
+    );
+    await settle();
+    expect(active()).toBe(stripButton('tree'));
+  });
+
   it('Tree opened from the strip, focus on the control, X → strip button', async () => {
     const user = userEvent.setup();
     render(<Shell />);
@@ -371,5 +396,41 @@ describe('closing by the window shortcut focuses the canvas', () => {
     await settle();
     expect(isToolWindowOpen(id)).toBe(false);
     expect(active()?.hasAttribute('data-canvas-area')).toBe(true);
+  });
+});
+
+describe('showAndFocusToolWindow with a target (TW4, decision 14 of #4118)', () => {
+  const cell = () => screen.queryByRole('button', { name: 'control table' });
+
+  it('puts the focus on the target, not on the window, and records the opener', async () => {
+    render(<Shell />);
+    const background = screen.getByRole('button', { name: 'background' });
+    background.focus();
+    showAndFocusToolWindow('table', cell);
+    await settle();
+    expect(isToolWindowOpen('table')).toBe(true);
+    expect(active()).toBe(control('table'));
+    // The opener was recorded: closing the window returns the focus to it.
+    closeToolWindow('table');
+    await settle();
+    expect(active()).toBe(background);
+  });
+
+  it('a target that is not drawn falls back to the window itself', async () => {
+    render(<Shell />);
+    showAndFocusToolWindow('table', () => null);
+    await settle();
+    expect(active()).toBe(document.querySelector('[data-window="table"]'));
+  });
+
+  it('with the window already open, it moves the focus to the target', async () => {
+    render(<Shell />);
+    showToolWindow('table');
+    await settle();
+    const background = screen.getByRole('button', { name: 'background' });
+    background.focus();
+    showAndFocusToolWindow('table', cell);
+    await settle();
+    expect(active()).toBe(control('table'));
   });
 });

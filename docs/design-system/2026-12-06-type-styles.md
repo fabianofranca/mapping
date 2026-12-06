@@ -1,4 +1,4 @@
-# Type styles — [Não lançado] (épico `epic/type-styles`)
+# Type styles — 2026-12-06 (épico `epic/type-styles`)
 
 ## Pendências
 

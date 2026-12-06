@@ -22,6 +22,7 @@ my-project/
 │       ├── proposal.json
 │       └── images/   # new or replaced images, until they are accepted
 ├── comments/         # anchored conversations, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
+├── people/           # project people, one file per person (and an optional photo), see PEOPLE-FORMAT.md
 └── backups/          # folder mode only: originals saved before migrating the schema
     └── mapping.v1.20260930-143015.json
 ```

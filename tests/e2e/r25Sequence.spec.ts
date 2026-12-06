@@ -274,9 +274,13 @@ test('R25.3 to R25.12: no marking moves without a request', async ({ page }) => 
   await addFromPalette(page, 'List item', 300, 220);
   await addFromPalette(page, 'Checkbox', 300, 350);
   await selectInTree(page, 'Navigation bar');
+  const tableWindow = page.locator('[data-window="table"]');
+  if (!(await tableWindow.isVisible()))
+    await page.locator('[data-strip-window="table"]').click();
+  await expect(tableWindow).toBeVisible();
   for (const letter of ['A', 'B', 'C']) {
-    await page.getByRole('button', { name: '+ Row' }).click();
-    const cell = page.getByRole('textbox', { name: /^Label \(Row \d\)$/ }).last();
+    await tableWindow.getByRole('button', { name: '+ Row' }).click();
+    const cell = tableWindow.getByRole('textbox', { name: /^Label \(Row \d\)$/ }).last();
     await cell.fill(letter);
     await cell.press('Enter');
   }

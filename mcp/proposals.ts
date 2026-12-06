@@ -117,7 +117,7 @@ export class Proposals {
       treeNodeLimit: MAX_WRITE_TREE_NODES,
       ...newProposalReserve(all.proposals, previous?.id ?? null),
     });
-    const report = batchReport(prepared);
+    const report = await batchReport(prepared, signal);
     if (!prepared.valid) {
       return {
         ...report,

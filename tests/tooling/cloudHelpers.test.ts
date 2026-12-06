@@ -545,6 +545,7 @@ describe('scripts/testing/ listed in the repository', () => {
     const files = readdirSync('scripts/testing').sort();
     expect(files).toEqual(
       [
+        'applied-project.mjs',
         'assinatura.mjs',
         'atspi-allow.py',
         'cloud-up.sh',
@@ -2767,9 +2768,9 @@ describe('cloud.mjs passo: item outside the round guide (stage #1533, TE3, decis
   });
 
   it('an item that the whole guide does not have either exits with code 2', () => {
-    const r = runPasso('R99.1');
+    const r = runPasso('R999.1');
     expect(r.status).toBe(2);
-    expect(r.stderr).toMatch(/R99\.1 is not in the round guide/);
+    expect(r.stderr).toMatch(/R999\.1 is not in the round guide/);
     expect(runPasso('R12.999').status).toBe(2);
   });
 });

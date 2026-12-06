@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PERSON_COLORS } from '../../src/model/people';
 import { LAYER_COLORS, tokenValue } from '../../src/theme/tokens';
 
 function luminance(hex: string): number {
@@ -45,6 +46,10 @@ const PAIRS: readonly [string, string, number][] = [
   ['thread-agent', 'thread-agent-bg', 4.5],
   ['thread-resolved', 'thread-resolved-bg', 4.5],
   ['tooltip-text', 'tooltip', 4.5],
+  // The initials of a person avatar (stage #4146): white over each of the eight avatar colors.
+  ...PERSON_COLORS.map(
+    (c) => ['avatar-text', `avatar-${c}`, 4.5] as [string, string, number],
+  ),
   // Control boundary (fields, buttons, badges): 3:1 over the backgrounds where it appears.
   ['border-control', 'surface', 3],
   ['border-control', 'bg', 3],

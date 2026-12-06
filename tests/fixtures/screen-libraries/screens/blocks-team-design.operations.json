@@ -1,0 +1,382 @@
+[
+  {
+    "op": "add_container",
+    "as": "$spacing",
+    "name": "Team \u2014 spacing",
+    "width": 1280,
+    "height": 800,
+    "background": "#FFFFFF"
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off",
+    "container": "$spacing",
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 400,
+      "height": 52
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "First",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_off",
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_off_b",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Second",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_off",
+    "rect": {
+      "x": 24,
+      "y": 100,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix",
+    "container": "$spacing",
+    "rect": {
+      "x": 24,
+      "y": 140,
+      "width": 400,
+      "height": 86
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "One",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 24,
+      "y": 140,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_b",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Two",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 24,
+      "y": 170,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_mix_c",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Three",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_mix",
+    "rect": {
+      "x": 24,
+      "y": 202,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp",
+    "container": "$spacing",
+    "rect": {
+      "x": 24,
+      "y": 260,
+      "width": 400,
+      "height": 86
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_col",
+    "annotation": {
+      "type": "blocks/stack"
+    },
+    "inside": "$s_grp",
+    "rect": {
+      "x": 24,
+      "y": 260,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Inner one",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_grp_col"
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_b",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Inner two",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_grp_col"
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_grp_c",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Outer",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_grp",
+    "rect": {
+      "x": 24,
+      "y": 322,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_edge",
+    "container": "$spacing",
+    "rect": {
+      "x": 8,
+      "y": 380,
+      "width": 400,
+      "height": 24
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_edge_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Crowded",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_edge",
+    "rect": {
+      "x": 8,
+      "y": 380,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align",
+    "container": "$spacing",
+    "rect": {
+      "x": 24,
+      "y": 440,
+      "width": 400,
+      "height": 88
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Alpha",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 24,
+      "y": 440,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_b",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Bravo charlie",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 26,
+      "y": 472,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_c",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Delta",
+        "tone": "outline"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 24,
+      "y": 504,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa",
+    "container": "$spacing",
+    "rect": {
+      "x": 24,
+      "y": 560,
+      "width": 400,
+      "height": 56
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_a",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Save",
+        "tone": "solid"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 24,
+      "y": 560,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_b",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Publish",
+        "tone": "solid"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 24,
+      "y": 592,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "add_container",
+    "as": "$text",
+    "name": "Team \u2014 text",
+    "width": 1280,
+    "height": 200,
+    "background": "#20242B"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_contrast",
+    "container": "$text",
+    "annotation": {
+      "type": "blocks/copy",
+      "values": {
+        "words": "Same as the background",
+        "scale": "normal"
+      }
+    },
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 400,
+      "height": 16
+    }
+  },
+  {
+    "op": "add_container",
+    "as": "$size",
+    "name": "Team \u2014 size",
+    "width": 1280,
+    "height": 200,
+    "background": "#FFFFFF"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_small",
+    "container": "$size",
+    "annotation": {
+      "type": "blocks/copy",
+      "values": {
+        "words": "Fine print",
+        "scale": "small"
+      }
+    },
+    "rect": {
+      "x": 24,
+      "y": 72,
+      "width": 400,
+      "height": 14
+    }
+  }
+]

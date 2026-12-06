@@ -1108,15 +1108,7 @@ button.tree-toggle:hover {
 
 .comments-avatar {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-4);
-  height: var(--space-4);
   margin-right: var(--space-1);
-  font: var(--t-micro);
-  color: var(--color-text-muted);
-  background: var(--color-selection-muted);
-  border-radius: var(--radius-full);
   vertical-align: middle;
 }
 
@@ -1400,8 +1392,16 @@ button.tree-toggle:hover {
   background: var(--color-selection);
 }
 
-.history-row-subject {
+.history-row-head {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.history-row-subject {
+  min-width: 0;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
