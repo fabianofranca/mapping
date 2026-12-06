@@ -1,10 +1,11 @@
 import type { TokenSelection } from './components/tokens';
+import type { IconSet } from './components/icons';
 import type { Spec } from './spec';
 
-// Types of the `mapping.json` (schema v28). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v30). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -350,6 +351,41 @@ export interface Annotation {
   readonly values: TypedValues | null;
   /** Pairs of the free annotation; always `[]` on a typed one. */
   readonly entries: readonly Entry[];
+  /**
+   * Id of the style of the annotation's own type that it uses (v30, `Project.styles`); only a typed annotation has
+   * one. Absent when there is none: `null` is never written.
+   */
+  readonly style?: string;
+}
+
+/**
+ * A type style (v30): a named set of values of one annotation type's own fields, kept in the project. The fields
+ * the style marks as linked follow it; the copied ones are written once into an annotation that gets the style.
+ * `values` holds only what the style sets: never a `ref`, and a table's rows carry `_id`.
+ */
+export interface Style {
+  readonly id: string;
+  /** Trimmed and non-empty; unique among the styles of one type, ignoring case. */
+  readonly name: string;
+  readonly type: AnnotationTypeRef;
+  readonly values: TypedValues;
+}
+
+/** An icon pack, as written in the `mapping.json` (v30): the file is exactly `icons/<id>.json`. */
+export interface IconPackRef {
+  /** `^[a-z0-9][a-z0-9-]*$`, unique; the prefix of the pack's icons in an `icon` value (`<id>:<name>`). */
+  readonly id: string;
+  /** Unique among the packs, ignoring case. */
+  readonly name: string;
+  readonly file: string;
+}
+
+/**
+ * An icon pack, in memory: the reference plus the content of `file` (a `mapping-icons` file), `null` when the file is
+ * missing or invalid. `icons` does not go into the `mapping.json`.
+ */
+export interface ProjectIconPack extends IconPackRef {
+  readonly icons: IconSet | null;
 }
 
 /** Applied specialization, as written in the `mapping.json`. */
@@ -469,6 +505,10 @@ export interface Project {
   readonly drawingMode?: DrawingModeMap;
   /** Reading direction of the project (v20): `ltr` or `rtl`; absent = `ltr`. */
   readonly direction?: ReadingDirection;
+  /** Type styles (v30). Absent when there are none: an empty list is never written. */
+  readonly styles?: readonly Style[];
+  /** Icon packs of the project (v30). Absent when there are none: an empty list is never written. */
+  readonly iconPacks?: readonly ProjectIconPack[];
   /** Pages in display order (v21): at least one. */
   readonly pages: readonly Page[];
   readonly layers: readonly Layer[];
@@ -485,6 +525,7 @@ export interface Project {
 
 /** The `mapping.json` as written: the specializations without the content. */
 
-export type ProjectFile = Omit<Project, 'specializations'> & {
+export type ProjectFile = Omit<Project, 'specializations' | 'iconPacks'> & {
   readonly specializations: readonly SpecializationRef[];
+  readonly iconPacks?: readonly IconPackRef[];
 };

@@ -20,6 +20,7 @@ import {
   missingMigrations,
   type SpecChange,
 } from './specVersions';
+import { withStyles } from './styles';
 import { annotationsOfSpec, freeVersionOf } from './typed';
 import type { Annotation, Layer, Project, ProjectSpecialization } from './types';
 
@@ -273,12 +274,15 @@ export function removeSpecialization(
     const layers = p.layers.filter((l) => l.spec?.specId !== specId);
     return applyNatureChanges(
       p,
-      {
-        ...p,
-        specializations,
-        layers,
-        annotations: p.annotations.filter((a) => !doomed.has(a.id)),
-      },
+      withoutStylesOf(
+        {
+          ...p,
+          specializations,
+          layers,
+          annotations: p.annotations.filter((a) => !doomed.has(a.id)),
+        },
+        specId,
+      ),
       options,
     );
   }
@@ -287,13 +291,26 @@ export function removeSpecialization(
   );
   return applyNatureChanges(
     p,
-    {
-      ...p,
-      specializations,
-      layers: p.layers.map((l) => (l.spec?.specId === specId ? { ...l, spec: null } : l)),
-      annotations: convertAnnotations(p, typed, options),
-    },
+    withoutStylesOf(
+      {
+        ...p,
+        specializations,
+        layers: p.layers.map((l) =>
+          l.spec?.specId === specId ? { ...l, spec: null } : l,
+        ),
+        annotations: convertAnnotations(p, typed, options),
+      },
+      specId,
+    ),
     options,
+  );
+}
+
+/** The project without the type styles of the specialization (v30): its types leave, so do their styles. */
+function withoutStylesOf(p: Project, specId: string): Project {
+  return withStyles(
+    p,
+    (p.styles ?? []).filter((s) => s.type.specId !== specId),
   );
 }
 

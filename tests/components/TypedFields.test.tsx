@@ -1,7 +1,19 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setFieldValue, typeOfAnnotation, type Project } from '../../src/model';
+import {
+  addContainer,
+  addTableRow,
+  addTypedAnnotation,
+  applySpecialization,
+  createMarking,
+  parseSpec,
+  projectLayerFor,
+  setFieldValue,
+  typeOfAnnotation,
+  type Project,
+} from '../../src/model';
+import { emptyProject } from '../model/fixtures';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { MULTILINE_MIN_LENGTH } from '../../src/ui/FieldEditors';
@@ -9,6 +21,7 @@ import { BoundTable } from '../../src/ui/table/BoundTable';
 import { TypedField } from '../../src/ui/TypedFields';
 // pt-BR kept: shared fixture data (cadastroProject: estilo, tipo, dado, texto, Cadastrar) asserted by tests/model, tests/mcp and tests/examples
 import { cadastroProject } from '../model/specFixtures';
+import { addChip, addStyle, chipProject } from '../model/styleFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
 beforeEach(() => {
@@ -21,6 +34,8 @@ function setup(
   annotationId: string,
   fieldKey: string,
   project: Project = cadastroProject(),
+  /** Draw a `table` field through the bound table (its cells), not the Details' summary. */
+  bound = false,
 ) {
   const harness = createHarness(project);
   const onGoToAnnotation = vi.fn();
@@ -30,7 +45,16 @@ function setup(
       (f) => f.key === fieldKey,
     );
     if (!field) throw new Error(`field ${fieldKey} does not exist`);
-    return (
+    // The Details only summarize a `table` field: its cells live in the bound table (the Table window).
+    return bound && field.type === 'table' ? (
+      <BoundTable
+        field={field}
+        project={p}
+        annotation={annotation}
+        readOnly={false}
+        onGoToAnnotation={onGoToAnnotation}
+      />
+    ) : (
       <TypedField
         field={field}
         project={p}
@@ -603,5 +627,202 @@ describe('TypedFields: text field (StringEditor)', () => {
     await user.clear(screen.getByLabelText('texto'));
     await user.tab();
     expect(valueOf(harness, 'AB', 'texto')).toBeNull();
+  });
+});
+
+/** A formatVersion 31 specialization with `color` and `icon` fields and a table with both as columns. */
+function styledProject(): Project {
+  const parsed = parseSpec({
+    format: 'mapping-spec',
+    formatVersion: 31,
+    id: 'ui',
+    name: 'UI',
+    version: 1,
+    layers: [
+      {
+        id: 'controls',
+        name: 'Controls',
+        color: '#112233',
+        annotationTypes: [
+          {
+            id: 'chip',
+            name: 'Chip',
+            fields: [
+              { key: 'tint', type: 'color' },
+              { key: 'glyph', type: 'icon' },
+              {
+                key: 'rows',
+                type: 'table',
+                columns: [
+                  { key: 'shade', type: 'color' },
+                  { key: 'mark', type: 'icon' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  let p = applySpecialization(emptyProject(), parsed.spec, { newId: () => 'LX' });
+  const layerId = projectLayerFor(p, 'ui', 'controls')?.id ?? '';
+  p = addContainer(p, { id: 'I1', file: 'a.png', width: 100, height: 100 });
+  p = createMarking(p, {
+    id: 'M1',
+    containerId: 'I1',
+    rect: { x: 0, y: 0, width: 50, height: 50 },
+    name: 'Chip',
+  });
+  p = addTypedAnnotation(p, {
+    id: 'AC',
+    markingId: 'M1',
+    layerId,
+    type: { specId: 'ui', typeId: 'chip' },
+    parentAnnotationId: null,
+  });
+  return addTableRow(p, 'AC', 'rows', 'R1');
+}
+
+describe('TypedFields: color and icon fields', () => {
+  const styled = () => setup('AC', 'tint', styledProject());
+
+  it('color: a valid hex commits upper case as ONE undo entry', async () => {
+    const { harness, user } = styled();
+    const input = screen.getByLabelText('tint');
+    await user.type(input, '#12abef{Enter}');
+    expect(valueOf(harness, 'AC', 'tint')).toBe('#12ABEF');
+    harness.store.undo();
+    expect(valueOf(harness, 'AC', 'tint') ?? null).toBeNull();
+  });
+
+  it('color: `blue` is rejected and nothing changes', async () => {
+    const { harness, user } = styled();
+    const before = harness.project();
+    await user.type(screen.getByLabelText('tint'), 'blue{Enter}');
+    expect(screen.getByRole('alert').textContent).toContain('#RRGGBB');
+    expect(harness.project()).toBe(before);
+  });
+
+  it('color: clearing the text clears the optional field', async () => {
+    const { harness, user } = styled();
+    const input = screen.getByLabelText('tint');
+    await user.type(input, '#112233{Enter}');
+    await user.clear(input);
+    await user.keyboard('{Enter}');
+    expect(valueOf(harness, 'AC', 'tint')).toBeNull();
+  });
+
+  it('icon: without an icon set the field is a text box that commits the name as one undo entry', async () => {
+    const { harness, user } = setup('AC', 'glyph', styledProject());
+    await user.type(screen.getByLabelText('glyph'), 'check{Enter}');
+    expect(valueOf(harness, 'AC', 'glyph')).toBe('check');
+    harness.store.undo();
+    expect(valueOf(harness, 'AC', 'glyph') ?? null).toBeNull();
+  });
+
+  it('icon: an invalid name is rejected', async () => {
+    const { harness, user } = setup('AC', 'glyph', styledProject());
+    const before = harness.project();
+    await user.type(screen.getByLabelText('glyph'), 'Bad Name{Enter}');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(harness.project()).toBe(before);
+  });
+
+  it('table: a color cell commits upper case and rejects text', async () => {
+    const { harness, user } = setup('AC', 'rows', styledProject(), true);
+    const cell = screen.getByLabelText(/^shade \(/);
+    await user.type(cell, 'red{Enter}');
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    await user.clear(cell);
+    await user.type(cell, '#0a0b0c{Enter}');
+    const rows = valueOf(harness, 'AC', 'rows') as { shade?: string }[];
+    expect(rows[0]?.shade).toBe('#0A0B0C');
+  });
+
+  it('table: an icon cell commits the name', async () => {
+    const { harness, user } = setup('AC', 'rows', styledProject(), true);
+    await user.type(screen.getByLabelText(/^mark \(/), 'star{Enter}');
+    const rows = valueOf(harness, 'AC', 'rows') as { mark?: string }[];
+    expect(rows[0]?.mark).toBe('star');
+  });
+});
+
+describe('TypedFields — fields that read a style (stage #4147, TS7)', () => {
+  function styleSetup(key: string, override?: string) {
+    let p = chipProject();
+    p = addStyle(p, 'S1', { tint: '#FF0000', size: 'l' }, 'Alert');
+    p = addChip(p, 'A1', { style: 'S1' });
+    if (override !== undefined) p = setFieldValue(p, 'A1', key, override);
+    const harness = createHarness(p);
+    const onGoToAnnotation = vi.fn();
+    renderLive(harness, (live) => {
+      const annotation = annotationOf(live, 'A1');
+      const field = typeOfAnnotation(live, annotation)?.type.fields.find(
+        (f) => f.key === key,
+      );
+      if (!field) throw new Error(`field ${key} does not exist`);
+      return (
+        <TypedField
+          field={field}
+          project={live}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={onGoToAnnotation}
+        />
+      );
+    });
+    return { harness, user: userEvent.setup() };
+  }
+
+  it('a linked field that follows the style shows the "from style" mark and no reset', () => {
+    styleSetup('size');
+    expect(screen.getByText('From style')).toBeTruthy();
+    expect(screen.queryByText('Differs from the style')).toBeNull();
+    expect(screen.getByRole('button', { name: 'l' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('an override shows the dot note and a reset that restores the style, in one undo entry', async () => {
+    const { harness, user } = styleSetup('size', 's');
+    expect(screen.queryByText('From style')).toBeNull();
+    expect(screen.getByText('Differs from the style')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Reset size to the style/ }));
+    expect(annotationOf(harness.project(), 'A1').values?.size).toBeNull();
+    expect(screen.getByText('From style')).toBeTruthy();
+    harness.store.undo();
+    expect(annotationOf(harness.project(), 'A1').values?.size).toBe('s');
+  });
+
+  it('a linked table that follows the style shows the style rows and the "from style" mark', () => {
+    let p = chipProject();
+    p = addStyle(p, 'S1', { frame: [{ _id: 'F1', width: 4 }] }, 'Alert');
+    p = addChip(p, 'A1', { style: 'S1' });
+    const harness = createHarness(p);
+    renderLive(harness, (live) => {
+      const annotation = annotationOf(live, 'A1');
+      const field = typeOfAnnotation(live, annotation)?.type.fields.find(
+        (f) => f.key === 'frame',
+      );
+      if (!field || field.type !== 'table') throw new Error('field frame does not exist');
+      return (
+        <BoundTable
+          field={field}
+          project={live}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={vi.fn()}
+        />
+      );
+    });
+    expect(screen.getByText('From style')).toBeTruthy();
+    expect((screen.getByLabelText(/^width \(/) as HTMLInputElement).value).toBe('4');
+  });
+
+  it('a field the style does not set has no mark', () => {
+    styleSetup('weight');
+    expect(screen.queryByText('From style')).toBeNull();
+    expect(screen.queryByText('Differs from the style')).toBeNull();
   });
 });

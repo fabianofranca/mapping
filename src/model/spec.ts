@@ -47,6 +47,13 @@ import {
 } from './containerClasses';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
 import { checkUsage, type SpecUsage } from './specUsage';
+import {
+  STYLES_VERSION,
+  checkStyles,
+  isColorValue,
+  isIconValue,
+  type SpecStyle,
+} from './specStyles';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -165,7 +172,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // document, kept as written and outside the version contract too (see `specDesign.ts`);
 // version 30 is 29 plus `usage` on the type (stage #3588: when to use it, when not, the other names
 // people ask for it by, its emphasis and the types it is confused with), kept as written and outside
-// the version contract too (see `specUsage.ts`).
+// the version contract too (see `specUsage.ts`);
+// version 31 is 30 plus the `color` and `icon` field types, `appearance` on a top-level field (linked or
+// copied into the project) and example `styles` on the type (stage #4147: named sets of values for the
+// appearance fields), `appearance` and `styles` outside the version contract (see `specStyles.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -178,15 +188,15 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 30;
+export const SPEC_FORMAT_VERSION = 31;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30,
+  25, 26, 27, 28, 29, 30, 31,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
-export type SimpleFieldType = 'string' | 'number' | 'date' | 'enum';
+export type SimpleFieldType = 'string' | 'number' | 'date' | 'enum' | 'color' | 'icon';
 export type FieldType = SimpleFieldType | 'table' | 'ref';
 
 /** Field type that left the format in stage 9: read and ignored (see the header). */
@@ -433,6 +443,11 @@ interface SpecFieldBase {
   group?: string;
   /** The field shows in Details only while the condition holds (`formatVersion` 26, top-level fields only). */
   visibleWhen?: SpecVisibleWhen;
+  /**
+   * Whether the field's value is linked to the library's style (`true`) or copied into the project (`false`);
+   * absent = by type (`isLinkedField`). `formatVersion` 31, top-level fields only, never a `ref`.
+   */
+  appearance?: boolean;
   /** Notices of the field or column (`formatVersion` 10 only). */
   notices?: SpecNotice[];
 }
@@ -458,7 +473,11 @@ export type SpecSimpleColumn =
     })
   | (SpecFieldBase & { type: 'number'; default?: number })
   | (SpecFieldBase & { type: 'date'; default?: string })
-  | (SpecFieldBase & { type: 'enum'; options: string[]; default?: string });
+  | (SpecFieldBase & { type: 'enum'; options: string[]; default?: string })
+  /** A `#RRGGBB` text (`formatVersion` 31). */
+  | (SpecFieldBase & { type: 'color'; default?: string })
+  /** An icon of the library's set (`check`) or of a project pack (`brand:bolt`) (`formatVersion` 31). */
+  | (SpecFieldBase & { type: 'icon'; default?: string });
 
 /**
  * `ref` column of a `table` (`formatVersion` 7): the cell holds a reference to a target, with
@@ -605,6 +624,8 @@ export interface SpecAnnotationType {
   appliesTo?: SpecAppliesTo[];
   /** When to use the type, as written (`formatVersion` 30 only; checked by `checkUsage`). */
   usage?: SpecUsage;
+  /** Example styles: named sets of values for the type's fields (`formatVersion` 31 only; `checkStyles`). */
+  styles?: SpecStyle[];
   /** Notices of the type (`formatVersion` 10 only). */
   notices?: SpecNotice[];
   /**
@@ -731,7 +752,17 @@ const platformId = z
 
 // The removed type is still accepted here so the field can be read and ignored (`dropRemovedFields`).
 const fieldType = z.enum(
-  ['string', 'number', 'date', 'enum', 'table', 'ref', REMOVED_FIELD_TYPE],
+  [
+    'string',
+    'number',
+    'date',
+    'enum',
+    'color',
+    'icon',
+    'table',
+    'ref',
+    REMOVED_FIELD_TYPE,
+  ],
   {
     error: (issue) =>
       typeof issue.input === 'string'
@@ -878,6 +909,9 @@ const fieldShape = z
     // in `checkFieldDisplay`).
     group: z.string().optional(),
     visibleWhen: visibleWhenShape.optional(),
+    // `formatVersion` 31, top-level fields only (a column or a `ref` is an error in `checkField`, the version
+    // a gate in `checkNoV31Keys`).
+    appearance: z.boolean().optional(),
   })
   .strict();
 
@@ -907,6 +941,10 @@ function valueProblem(
       return typeof value === 'string' && (options ?? []).includes(value)
         ? undefined
         : 'must be one of the options';
+    case 'color':
+      return isColorValue(value) ? undefined : 'must be a color #RRGGBB';
+    case 'icon':
+      return isIconValue(value) ? undefined : 'must be an icon name or <pack>:<name>';
     case 'table':
       return 'does not exist for table';
     case 'ref':
@@ -1042,9 +1080,12 @@ function checkField(
     add('codeOnly', specMsg('spec.topLevelOnly'));
   }
   if (column) {
-    for (const sub of ['group', 'visibleWhen'] as const) {
+    for (const sub of ['group', 'visibleWhen', 'appearance'] as const) {
       if (field[sub] !== undefined) add(sub, specMsg('spec.topLevelOnly'));
     }
+  }
+  if (!column && type === 'ref' && field.appearance !== undefined) {
+    add('appearance', specMsg('spec.appearanceOnRef'));
   }
   if (type === 'table' && column) return;
   if (column && field.tags !== undefined) {
@@ -1388,6 +1429,22 @@ function checkExampleRows(
   });
 }
 
+/** One value of an example style against its field: a scalar by its type, a `table` by its rows. */
+function checkStyleValue(
+  field: RawField,
+  value: unknown,
+  path: (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  if (field.type === 'table') {
+    if (Array.isArray(value)) checkExampleRows(field, value, path, ctx);
+    else addSpecIssue(ctx, path, specMsg('spec.exampleTableNeedsRows'));
+    return;
+  }
+  const problem = valueProblem(field.type, field.options, value);
+  if (problem !== undefined) addSpecIssue(ctx, path, problem);
+}
+
 /** `appliesTo`: non-empty, no repetition; an arrow-only type has no `component` or `floating`. */
 function checkAppliesTo(
   type: { appliesTo?: SpecAppliesTo[]; component?: string; floating?: boolean },
@@ -1713,6 +1770,8 @@ const annotationTypeShape = z
     appliesIn: z.unknown().optional(),
     // `formatVersion` 30 only: validated by `checkUsage` (the version, the shape and the cross checks).
     usage: z.unknown().optional(),
+    // `formatVersion` 31 only: validated by `checkStyles` (the version, the shape and the values).
+    styles: z.unknown().optional(),
   })
   .strict()
   .superRefine((type, ctx) => {
@@ -1794,6 +1853,39 @@ function checkNoCodeOnly(
           ['layers', li, 'annotationTypes', ti, 'fields', fi, 'codeOnly'],
           onlyFormat(24),
         );
+      });
+    });
+  });
+}
+
+const V31_TYPES: ReadonlySet<string> = new Set(['color', 'icon']);
+
+/** Before v31, the `color` and `icon` types (field or column) and `appearance` are errors at the exact path. */
+function checkNoV31Keys(
+  layers: readonly {
+    annotationTypes: readonly {
+      fields: readonly {
+        type: string;
+        appearance?: unknown;
+        columns?: readonly unknown[] | undefined;
+      }[];
+    }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const only = (path: (string | number)[]) =>
+    addSpecIssue(ctx, path, onlyFormat(STYLES_VERSION));
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        const at = ['layers', li, 'annotationTypes', ti, 'fields', fi];
+        if (V31_TYPES.has(field.type)) only([...at, 'type']);
+        if (field.appearance !== undefined) only([...at, 'appearance']);
+        (field.columns ?? []).forEach((column, ci) => {
+          if (isRecord(column) && V31_TYPES.has(String(column.type))) {
+            only([...at, 'columns', ci, 'type']);
+          }
+        });
       });
     });
   });
@@ -3134,6 +3226,8 @@ export const specSchema = z
     if (spec.formatVersion < 24) checkNoCodeOnly(spec.layers, ctx);
     // v25: `decorative` on the type. Before it, an error at the exact path.
     if (spec.formatVersion < 25) checkNoDecorative(spec.layers, ctx);
+    // v31: the `color` and `icon` types and `appearance`. Before it, an error at the exact path.
+    if (spec.formatVersion < STYLES_VERSION) checkNoV31Keys(spec.layers, ctx);
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);
     // v6: `containers`. Before it, an error at the exact path.
@@ -3253,6 +3347,7 @@ export const specSchema = z
     checkCompletion(spec, ctx);
     checkDesign(spec, ctx);
     checkUsage(spec, ctx);
+    checkStyles(spec, ctx, checkStyleValue);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });

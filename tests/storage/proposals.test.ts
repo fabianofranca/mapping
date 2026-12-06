@@ -21,6 +21,7 @@ import {
 } from '../../src/storage/local';
 import {
   isProposalFilePath,
+  isProposalIconPackPath,
   isProposalImagePath,
   isProposalPackagePath,
   proposalIdOfPath,
@@ -234,6 +235,51 @@ describe('folder: listProposalFiles (phase B4)', () => {
     for (const bad of ['', '..', '.git', 'a/b']) {
       await expect(storage.listProposalFiles(bad)).rejects.toThrow('invalid proposal id');
     }
+  });
+});
+
+describe('proposal icon pack files', () => {
+  it('isProposalIconPackPath accepts only proposals/<id>/icons/<pack>.json with a valid pack id', () => {
+    expect(isProposalIconPackPath('proposals/P1/icons/brand.json')).toBe(true);
+    expect(isProposalIconPackPath('proposals/P1/icons/brand-2.json')).toBe(true);
+    for (const bad of [
+      'icons/brand.json',
+      'proposals/P1/icons/brand.png',
+      'proposals/P1/icons/Brand.json',
+      'proposals/P1/icons/a/b.json',
+      'proposals/P1/icons/../x.json',
+      'proposals/P1/icons/.json',
+      'proposals/P1/images/brand.json',
+      'proposals/.git/icons/brand.json',
+      'proposals/P1/icons',
+    ]) {
+      expect(isProposalIconPackPath(bad)).toBe(false);
+    }
+    expect(isProposalImagePath('proposals/P1/icons/brand.json')).toBe(false);
+    expect(isProposalPackagePath('proposals/P1/icons/brand.json')).toBe(false);
+  });
+
+  it('a proposal folder with icons/<pack>.json loads and lists its file; the file reads and goes with the folder', async () => {
+    const root = new MemoryDirectory('p');
+    const storage = createFolderStorage(root);
+    root.put(proposalFilePath('P1'), serializeProposal(sampleProposal('P1')));
+    root.put('proposals/P1/icons/brand.json', '{"a":1}');
+    root.put('icons/brand.json', '{"project":true}');
+
+    const loaded = await loadProposals(storage);
+    expect(loaded.problems).toEqual([]);
+    expect(loaded.proposals.map((l) => l.proposal.id)).toEqual(['P1']);
+    expect(await storage.listProposalFiles('P1')).toEqual([
+      'proposals/P1/icons/brand.json',
+      'proposals/P1/proposal.json',
+    ]);
+    expect(await (await storage.readImage('proposals/P1/icons/brand.json'))?.text()).toBe(
+      '{"a":1}',
+    );
+    await storage.removeProposal('P1');
+    expect(await storage.listProposalFiles('P1')).toEqual([]);
+    // The project's own pack file is not the proposal's.
+    expect(await storage.readIconPack('icons/brand.json')).toBe('{"project":true}');
   });
 });
 
@@ -617,6 +663,29 @@ describe('zip with proposals', () => {
       expect(isProposalPackagePath(bad)).toBe(false);
     }
     expect(isProposalPackagePath('specs/lib/a.json')).toBe(false);
+  });
+
+  it('round-trip of the icon pack file of a proposal (proposals/<id>/icons/<pack>.json)', async () => {
+    const files = new Map([
+      ['proposals/P1/icons/brand.json', new Blob(['{"a":1}'])],
+      ['proposals/P1/images/new.webp', new Blob(['W'], { type: 'image/webp' })],
+    ]);
+    const proposals = new Map([[proposalFilePath('P1'), 'texto']]);
+    const read = await readProjectZip(await zipWith(proposals, files));
+    if (!read.ok) throw new Error(read.error);
+    expect([...read.files.proposalImages.keys()].sort()).toEqual(
+      [...files.keys()].sort(),
+    );
+    expect(
+      await read.files.proposalImages.get('proposals/P1/icons/brand.json')?.text(),
+    ).toBe('{"a":1}');
+    // The proposal's pack file does not leak into the project's own `icons/`.
+    expect(read.files.iconPacks).toBeUndefined();
+    const again = await readProjectZip(await writeProjectZip({ ...read.files }));
+    if (!again.ok) throw new Error(again.error);
+    expect([...again.files.proposalImages.keys()].sort()).toEqual(
+      [...files.keys()].sort(),
+    );
   });
 
   it('um zip sem propostas continua abrindo', async () => {

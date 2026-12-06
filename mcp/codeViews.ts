@@ -10,6 +10,7 @@ import {
   compareNotices,
   repoLink,
   resolveCode,
+  resolvedPlain,
   specPlatformRepo,
   projectIndex,
   projectPlatforms,
@@ -201,7 +202,7 @@ export async function annotationCode(
   return typeCodeView(ctx, spec.id, code, platform, (entry) =>
     resolveCode(
       entry,
-      annotation.values,
+      resolvedPlain(ctx.refs.project, annotation, resolved.type),
       fields,
       caseSheetsOf(found, spec, platformOf.get(entry) ?? ''),
     ),

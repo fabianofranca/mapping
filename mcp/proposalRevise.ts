@@ -9,6 +9,7 @@ import {
 import { MAX_WRITE_TREE_NODES } from './treeOps';
 import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './changes';
 import { ToolError, type McpErrorCode } from './errors';
+import { proposalIconPackFiles } from './iconPackOps';
 import { Refs } from './items';
 import type { Operation } from './operations';
 import type { ProjectLocation } from './projects';
@@ -214,6 +215,7 @@ async function compute(
   return {
     proposal: revised.proposal,
     images: result.imageFiles,
+    iconPacks: proposalIconPackFiles(revised.proposal.changes),
     check: async () => {
       // The last point where a cancelled call can stop: once the write starts it ends.
       await checkpoint(signal);

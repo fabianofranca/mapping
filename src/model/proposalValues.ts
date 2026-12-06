@@ -7,6 +7,11 @@ import {
 import { siblingPosition } from './markings';
 import { projectIndex } from './projectIndex';
 import { currentPerspectiveValue, perspectiveRootRef } from './proposalPerspectives';
+import {
+  annotationStyleValue,
+  currentIconPackValue,
+  currentStyleValue,
+} from './proposalStyles';
 import { isRecord, parseRefValue } from './refs';
 import { writtenSpec } from './serialization';
 import type {
@@ -150,6 +155,7 @@ export function annotationValue(a: Annotation): JsonValue {
     type: a.type,
     values: a.values,
     entries: a.entries,
+    style: a.style,
   });
 }
 
@@ -226,7 +232,14 @@ export const COMPARED_FIELDS = {
   ],
   // The arrow is only created and removed: none of its fields is compared (see `ARROW_FIELDS`).
   arrow: [],
-  annotation: ['name', 'parentAnnotationId', 'parentRole', 'markingId', 'layerId'],
+  annotation: [
+    'name',
+    'parentAnnotationId',
+    'parentRole',
+    'markingId',
+    'layerId',
+    'style',
+  ],
   layer: ['name', 'color', 'spec'],
   page: ['name'],
 } as const;
@@ -376,6 +389,8 @@ export function annotationField(a: Annotation, field: string): JsonValue | undef
       return a.layerId;
     case 'type':
       return annotationTypeField(a);
+    case 'style':
+      return annotationStyleValue(a);
     default:
       return undefined;
   }
@@ -466,6 +481,10 @@ export function currentValue(p: Project, c: Change): JsonValue | undefined {
     }
     case 'perspective':
       return currentPerspectiveValue(p, c);
+    case 'style':
+      return currentStyleValue(p, c);
+    case 'iconPack':
+      return currentIconPackValue(p, c);
   }
 }
 
@@ -535,6 +554,8 @@ function entityRefs(entity: ChangeEntity, value: JsonValue): ValueRef[] {
     push(out, 'layer', str(field(value, 'layerId')));
     push(out, 'annotation', str(field(value, 'parentAnnotationId')));
     push(out, 'specialization', str(field(field(value, 'type') ?? null, 'specId')));
+    // The style the annotation uses (formatVersion 18): the invariants require it (`style-missing`).
+    push(out, 'style', str(field(value, 'style')));
     valueRefs(field(value, 'values'), out);
   } else if (entity === 'layer') {
     push(out, 'specialization', str(field(field(value, 'spec') ?? null, 'specId')));
@@ -559,6 +580,7 @@ function fieldRefs(entity: ChangeEntity, name: string, value: JsonValue): ValueR
     if (name === 'parentAnnotationId') push(out, 'annotation', str(value));
     if (name === 'markingId') push(out, 'marking', str(value));
     if (name === 'layerId') push(out, 'layer', str(value));
+    if (name === 'style') push(out, 'style', str(value));
     if (name === 'type') {
       push(out, 'specialization', str(field(field(value, 'type') ?? null, 'specId')));
       valueRefs(field(value, 'values'), out);

@@ -11,7 +11,7 @@ import {
   type MissingPiece,
 } from '../app/historyCarry';
 import type { CanvasController } from '../canvas/CanvasController';
-import type { PageAnchorCrossing, PageArrowCrossing } from '../model';
+import type { AnnotationTypeRef, PageAnchorCrossing, PageArrowCrossing } from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
 import { createEditorDerived, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
@@ -58,6 +58,11 @@ export interface EditorContextValue {
    * (`MovePageRefusedDialog`) and clear the signal. Written by the right-click menu and the Details.
    */
   readonly moveRefusal: Signal<MoveRefusal | null>;
+  /**
+   * A request to open the style configuration window on a type (stage #4147, TS8): the Style row's "Configure styles…"
+   * writes it; the editor's dialogs open `SpecConfigWindow` on the type and clear the signal.
+   */
+  readonly configureStyles: Signal<AnnotationTypeRef | null>;
   /** Stops storing the view mode choice (when closing the editor). */
   readonly stopCanvasFilter: () => void;
   /**
@@ -166,6 +171,7 @@ export function createEditorContextValue(
     canvas: { current: null },
     view: createCanvasViewState(carried?.start ?? null),
     moveRefusal: signal<MoveRefusal | null>(null),
+    configureStyles: signal<AnnotationTypeRef | null>(null),
     // What the view mode shows is restored, from a copy of the project, in this browser.
     // A History view's session (`remember: false`) neither reads nor writes it.
     stopCanvasFilter: attachCanvasFilterPersistence(

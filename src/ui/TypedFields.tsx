@@ -8,6 +8,8 @@ import {
   projectIndex,
   refLabel,
   resolveRef,
+  resolvedValues,
+  typeOfAnnotation,
   type JsonValue,
   type SpecField,
 } from '../model';
@@ -30,6 +32,8 @@ import { RefPicker, type RefFieldDef } from './RefPicker';
 import { TableField } from './TableField';
 import { issueReason, labelTexts, refButtonName } from './typedText';
 import { useIssuesOf } from './useIssues';
+import { useIconSetOf } from './IconPickerField';
+import { FieldStyleNote } from './StyleField';
 import { useFollowRef } from './useFollowRef';
 
 export type { FieldContext } from './FieldEditors';
@@ -49,10 +53,18 @@ export function TypedField({
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
   const issues = useIssuesOf(annotation.id);
+  const iconSet = useIconSetOf(annotation.type?.specId);
 
   if (field.type === 'table') return <TableField field={field} {...ctx} />;
 
-  const value = annotation.values?.[field.key];
+  const resolvedType = typeOfAnnotation(project, annotation)?.type;
+  // A linked field that follows the annotation's style shows the style's value (decision 15).
+  const resolved =
+    resolvedType === undefined
+      ? undefined
+      : resolvedValues(project, annotation, resolvedType)[field.key];
+  const value =
+    resolved?.from === 'style' ? resolved.value : annotation.values?.[field.key];
   const backlinks = getBacklinks(project, annotation.id).filter(
     (b) => 'key' in b.ref && !('rowId' in b.ref) && b.ref.key === field.key,
   );
@@ -126,7 +138,19 @@ export function TypedField({
           readOnly={readOnly}
           invalid={issue !== undefined}
           linked={linked}
+          iconSet={iconSet}
+          iconPacks={project.iconPacks}
           onSet={(next) => actions.setFieldValue(annotation.id, field.key, next)}
+        />
+      )}
+      {resolvedType && (
+        <FieldStyleNote
+          project={project}
+          annotation={annotation}
+          type={resolvedType}
+          fieldKey={field.key}
+          fieldLabel={label}
+          readOnly={readOnly}
         />
       )}
       <BacklinkList

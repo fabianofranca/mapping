@@ -1,12 +1,15 @@
 import {
   deserialize,
   migrations,
+  referencedIconPackFiles,
   referencedSpecFiles,
+  withPackIcons,
   type DeserializeError,
   type DiscardedInherit,
   type DiscardedUrlTemplate,
   type InvariantIssue,
   type Project,
+  type ProjectIconPack,
   type RepairedLoad,
 } from '../model';
 import { t } from '../i18n';
@@ -53,6 +56,48 @@ export interface InconsistentLoad {
   readonly text: string;
 }
 
+/** The text of each icon pack file the `mapping.json` cites; a read error is reported and counts as missing. */
+async function readIconPackTexts(
+  storage: ProjectStorage,
+  text: string,
+): Promise<Map<string, string>> {
+  const files = referencedIconPackFiles(text);
+  const copies = await mapLimit(files, FOLDER_CONCURRENCY, (file) =>
+    storage.readIconPack(file).catch((e: unknown) => {
+      reportError('open.readIconPack', e);
+      return null;
+    }),
+  );
+  const texts = new Map<string, string>();
+  files.forEach((file, i) => {
+    const copy = copies[i];
+    if (copy !== null && copy !== undefined) texts.set(file, copy);
+  });
+  return texts;
+}
+
+function reportPackProblem(pack: ProjectIconPack, reason: string): void {
+  reportError(
+    'open.readIconPack',
+    new Error(`icon pack ${pack.id} (${pack.file}): ${reason}`),
+  );
+}
+
+/**
+ * Fills the icons of each pack of the project from the pack files the `mapping.json` cites. A
+ * missing or invalid file leaves that pack empty (`icons: null`) and goes to the Diagnostics; it
+ * never blocks opening.
+ */
+export async function withIconPacksLoaded(
+  storage: ProjectStorage,
+  mappingText: string,
+  project: Project,
+): Promise<Project> {
+  if (project.iconPacks === undefined) return project;
+  const texts = await readIconPackTexts(storage, mappingText);
+  return withPackIcons(project, texts, reportPackProblem);
+}
+
 /**
  * Reads the `mapping.json` and the `specs/` copies it cites and validates everything. Used when
  * opening a project and when reloading it after an external change.
@@ -76,17 +121,18 @@ export async function loadProject(storage: ProjectStorage): Promise<LoadProjectR
   if (!result.ok) {
     const { error, repair } = result;
     if (error.code === 'invariant-violation' && repair) {
+      const project = await withIconPacksLoaded(storage, text, repair.project);
       return {
         ok: false,
         error: error.code,
-        inconsistent: { issues: error.issues, repair, text },
+        inconsistent: { issues: error.issues, repair: { ...repair, project }, text },
       };
     }
     return { ok: false, error: error.code };
   }
   return {
     ok: true,
-    project: result.project,
+    project: await withIconPacksLoaded(storage, text, result.project),
     readOnly: result.readOnly,
     migratedFrom: result.migratedFrom,
     discardedUrlTemplates: result.discardedUrlTemplates,

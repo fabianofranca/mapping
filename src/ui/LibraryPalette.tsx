@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { COMPONENT_DRAG_MIME, setDraggedComponent } from '../app/componentDrag';
 import { t } from '../i18n';
 import {
@@ -13,6 +14,7 @@ import { Button } from './controls';
 import { clearPaletteDragGhost, setPaletteDragImage } from './PaletteDragGhost';
 import { useAddComponent } from './useAddComponent';
 import { TypeNoticeBadge } from './NoticeBadge';
+import { stylesOfType } from './offeredTypes';
 
 // Palette (Library stage, B3; Palette tab of the Catalog window, B5): the components of the applied
 // specializations, by specialization and layer, each with the Add button. The new
@@ -111,46 +113,72 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
                   <h4 class="library-layer-name">{layer.layerName}</h4>
                   <ul class="library-types">
                     {layer.types.map((type) => (
-                      <li
-                        key={type.typeId}
-                        class="library-type"
-                        draggable={draggable}
-                        title={draggable ? t('library.dragHint') : undefined}
-                        onDragStart={(e) => {
-                          if (!e.dataTransfer) return;
-                          const dragged = { specId: type.specId, typeId: type.typeId };
-                          e.dataTransfer.setData(
-                            COMPONENT_DRAG_MIME,
-                            JSON.stringify(dragged),
-                          );
-                          e.dataTransfer.effectAllowed = 'copy';
-                          setDraggedComponent(dragged);
-                          setPaletteDragImage(e.dataTransfer, type);
-                        }}
-                        onDragEnd={() => {
-                          setDraggedComponent(null);
-                          clearPaletteDragGhost();
-                          canvas.current?.setDropTarget(null);
-                        }}
-                      >
-                        <span class="library-type-main">
-                          <span class="library-type-name">{type.name}</span>
-                          {type.container && <ContainerMark />}
-                          <ComponentNotice project={project} type={type} />
-                        </span>
-                        <Button
-                          size="sm"
-                          aria-label={t('library.addType', {
-                            label: labelFor(type),
-                            name: type.name,
-                          })}
-                          disabled={disabledReason !== undefined}
-                          title={disabledReason ?? labelFor(type)}
-                          onClick={() => add(type.specId, type.typeId)}
+                      <Fragment key={type.typeId}>
+                        <li
+                          class="library-type"
+                          draggable={draggable}
+                          title={draggable ? t('library.dragHint') : undefined}
+                          onDragStart={(e) => {
+                            if (!e.dataTransfer) return;
+                            const dragged = { specId: type.specId, typeId: type.typeId };
+                            e.dataTransfer.setData(
+                              COMPONENT_DRAG_MIME,
+                              JSON.stringify(dragged),
+                            );
+                            e.dataTransfer.effectAllowed = 'copy';
+                            setDraggedComponent(dragged);
+                            setPaletteDragImage(e.dataTransfer, type);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedComponent(null);
+                            clearPaletteDragGhost();
+                            canvas.current?.setDropTarget(null);
+                          }}
                         >
-                          <span class="library-type-add-label">{labelFor(type)}</span>
-                        </Button>
-                      </li>
+                          <span class="library-type-main">
+                            <span class="library-type-name">{type.name}</span>
+                            {type.container && <ContainerMark />}
+                            <ComponentNotice project={project} type={type} />
+                          </span>
+                          <Button
+                            size="sm"
+                            aria-label={t('library.addType', {
+                              label: labelFor(type),
+                              name: type.name,
+                            })}
+                            disabled={disabledReason !== undefined}
+                            title={disabledReason ?? labelFor(type)}
+                            onClick={() => add(type.specId, type.typeId)}
+                          >
+                            <span class="library-type-add-label">{labelFor(type)}</span>
+                          </Button>
+                        </li>
+                        {stylesOfType(project, type.specId, type.typeId).map((style) => (
+                          <li key={style.id} class="library-type library-type-style">
+                            <span class="library-type-main">
+                              <span class="library-type-name">
+                                {t('typed.typeStyle', {
+                                  type: type.name,
+                                  style: style.name,
+                                })}
+                              </span>
+                            </span>
+                            <Button
+                              size="sm"
+                              aria-label={t('library.styleAdd', {
+                                label: labelFor(type),
+                                name: type.name,
+                                style: style.name,
+                              })}
+                              disabled={disabledReason !== undefined}
+                              title={disabledReason ?? labelFor(type)}
+                              onClick={() => add(type.specId, type.typeId, style.id)}
+                            >
+                              <span class="library-type-add-label">{labelFor(type)}</span>
+                            </Button>
+                          </li>
+                        ))}
+                      </Fragment>
                     ))}
                   </ul>
                 </div>

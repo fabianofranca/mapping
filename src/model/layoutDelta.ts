@@ -11,8 +11,9 @@ import type { Marking, Project, ProjectSpecialization } from './types';
 // inputs of a tree are each member's own component annotation (type and values), its stored parent, slot and
 // order among siblings, its marking (the root's position decides the room of decisions 13 and 14, a child's
 // offset the `none` slot keeps), the specialization (the component file and its library version), the container's
-// size and density, the box of the root's observation parent, the box of each member's anchor target and the
-// project's direction and drawing mode. Pure and with no browser API.
+// size and density, the box of the root's observation parent, the box of each member's anchor target, the style its
+// annotation follows (stage #4147: a linked field reads the style's value, and `$style.name`) and the project's
+// direction and drawing mode. Pure and with no browser API.
 //
 // The specialization inputs of a tree (stage #3883, decision 10), when the two catalogs are given: the component file
 // of each type the tree uses and, through the `component` nodes it draws, of the types those draw; the annotation
@@ -58,6 +59,7 @@ export function layoutDelta(
   touchSpecializations(before, after, touched, catalogs);
   touchAcrossLibraries(before, after, touched, catalogs);
   touchAnnotations(before, after, touched);
+  touchStyles(before, after, touched);
   touchMarkings(before, after, touched);
   for (const id of touched) {
     const root = treeRootOf(after, id);
@@ -231,6 +233,20 @@ function touchTokenReaders(
     if (a.type === null || !materialized.has(a.markingId)) continue;
     const component = catalog.get(a.type.specId)?.byType.get(a.type.typeId);
     if (component === undefined || readsTokenByName(component)) touched.add(a.markingId);
+  }
+}
+
+/**
+ * The markings whose annotation follows a style that is new or different in `after`. A style that is gone has no users
+ * left in `after` but the ones it detached, and those annotations are different objects, so `touchAnnotations` has them.
+ */
+function touchStyles(before: Project, after: Project, touched: Set<string>): void {
+  if (before.styles === after.styles) return;
+  const was = new Map((before.styles ?? []).map((s) => [s.id, s]));
+  const { usersByStyle } = projectIndex(after);
+  for (const style of after.styles ?? []) {
+    if (was.get(style.id) === style) continue;
+    for (const a of usersByStyle.get(style.id) ?? []) touched.add(a.markingId);
   }
 }
 

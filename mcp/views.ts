@@ -44,6 +44,14 @@ import {
   sizeFieldsOf,
 } from '../src/model';
 import { memoByProject } from '../src/model/projectIndex';
+import {
+  resolvedValues,
+  styleOf,
+  styleOverrides,
+  styleState,
+} from '../src/model/styleResolve';
+import { findSpecType } from '../src/model/specLookup';
+import type { SpecAnnotationType } from '../src/model/spec';
 import { annotationCode, assertPlatform, CODE_HINT, type CodeContext } from './codeViews';
 import { auditView } from './auditViews';
 import { projectAudit, projectIssuesWithDrawings } from './drawings';
@@ -290,6 +298,26 @@ function typeAccessibilityMap(refs: Refs, annotations: readonly Annotation[]): J
   return Object.keys(map).length === 0 ? {} : { typeAccessibility: map };
 }
 
+/**
+ * The type styles of an annotation (decision 27): `style` (`{ id, name }` or `null`), `overrides` (the linked fields it
+ * stores itself; `[]` without a style) and, for a typed annotation only, `resolved` (`{ <key>: { value, from } }`: what
+ * each field means once the style is read).
+ */
+function styleFields(
+  p: Project,
+  annotation: Annotation,
+  type: SpecAnnotationType | null,
+): Json {
+  const style = styleOf(p, annotation);
+  return {
+    style: style === undefined ? null : { id: style.id, name: style.name },
+    overrides: styleOverrides(p, annotation, type ?? undefined),
+    ...(type === null
+      ? {}
+      : { resolved: resolvedValues(p, annotation, type) as unknown as Json }),
+  };
+}
+
 /** The annotation with everything that describes it: content, links, outgoing references, backlinks and pending items. */
 export function annotationView(
   refs: Refs,
@@ -361,6 +389,7 @@ export function annotationView(
           ...(code ? { code } : {}),
         }
       : { entries: annotation.entries }),
+    ...styleFields(p, annotation, resolvedType?.type ?? null),
     ...(outgoing.length > 0 ? { refs: outgoing } : {}),
     ...(backlinks.length > 0 ? { backlinks } : {}),
     ...(issues.length > 0 ? { issues: issues.map(issueView) } : {}),
@@ -739,6 +768,40 @@ function listedContainers(
 }
 
 /** Project summary (`get_project`). */
+/** The project's type styles: the stored values, how many annotations use each and what the type no longer accepts. */
+function styleSummaries(refs: Refs): Json[] {
+  const p = refs.project;
+  const users = projectIndex(p).usersByStyle;
+  return (p.styles ?? []).map((style) => {
+    const state = styleState(p, style);
+    const resolved = findSpecType(p, style.type);
+    return {
+      id: style.id,
+      name: style.name,
+      type: {
+        specId: style.type.specId,
+        typeId: style.type.typeId,
+        name: resolved?.type.name ?? null,
+      },
+      values: style.values as unknown as Json,
+      users: users.get(style.id)?.length ?? 0,
+      orphan: state.orphan,
+      invalidValues: [...state.invalidValues],
+    };
+  });
+}
+
+/** The project's icon packs with their icon names; a pack whose file is missing or invalid has none and `missing`. */
+function iconPackSummaries(p: Project): Json[] {
+  return (p.iconPacks ?? []).map((pack) => ({
+    id: pack.id,
+    name: pack.name,
+    file: pack.file,
+    icons: pack.icons === null ? [] : Object.keys(pack.icons.icons),
+    ...(pack.icons === null ? { missing: true } : {}),
+  }));
+}
+
 export function projectDetail(refs: Refs, pageQuery?: string): Json {
   const loaded = refs.loaded;
   const p = refs.project;
@@ -835,6 +898,9 @@ export function projectDetail(refs: Refs, pageQuery?: string): Json {
       localPath: docRepoOf(p, r.id)?.localPath ?? null,
     })),
     ...(fileFormats.length > 0 ? { fileFormats } : {}),
+    // Always lists (`[]` when empty), like `perspectives` and `pages`.
+    styles: styleSummaries(refs),
+    iconPacks: iconPackSummaries(p),
     perspectives: perspectiveSummaries(refs),
     arrivals: arrivalsView(refs),
     lockedMarkings: p.markings.filter((m) => m.locked).length,

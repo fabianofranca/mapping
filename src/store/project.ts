@@ -27,6 +27,8 @@ import * as paste from '../model/pasteItems';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
+import { createIconPackActions } from './iconPackActions';
+import { createdFromStyle, createStyleActions } from './styleActions';
 import { textMeasurer } from './textMeasure';
 
 /** Point in pixels (of the image or of the canvas, depending on the action). */
@@ -1212,10 +1214,12 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
        * cache (decision 7 of #1080); without them the placement instantiates the probe (the same result).
        */
       readonly drawings?: ComponentDrawings;
+      /** Id of a style of the type (v30): the instance is created using it (decision 16 of #4147). */
+      readonly style?: string;
     }): ActionResult<{ readonly markingId: string; readonly free: boolean }> => {
       const markingId = newId();
       const annotationId = newId();
-      const { anchorTo, ...rest } = args;
+      const { anchorTo, style, ...rest } = args;
       let free = true;
       const defaults =
         anchorTo === undefined
@@ -1242,7 +1246,9 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
           measure(),
         );
         free = bornInFreeSpace(p, next, markingId, anchorTo, args);
-        return next;
+        return style === undefined
+          ? next
+          : createdFromStyle(next, annotationId, style, newId);
       });
       return result.ok ? { ok: true, value: { markingId, free } } : result;
     },
@@ -1386,6 +1392,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       type: AnnotationTypeRef,
       parentAnnotationId?: string | null,
       parentRole?: string | null,
+      /** Id of a style of the type: the annotation is created using it (decision 16 of #4147). */
+      style?: string,
     ) =>
       create(
         (id) => (p) =>
@@ -1398,6 +1406,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               type,
               parentAnnotationId,
               parentRole,
+              ...(style === undefined ? {} : { style, newRowId: newId }),
             },
             natureOptions(),
           ),
@@ -1434,6 +1443,11 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
           ...natureOptions(),
         }),
       ),
+
+    // Type styles (stage #4147, TS7): apply, detach and reset, each one history entry.
+    ...createStyleActions({ store: projectStore, newId }),
+    // Icon packs (stage #4147, TS8): create, rename, add and remove icons, delete, each one history entry.
+    ...createIconPackActions({ store: projectStore }),
 
     // Platform repositories (stage 3b): each call is one history entry.
     setPlatformRepo: (platformId: string, repo: PlatformRepoInput) =>

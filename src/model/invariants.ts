@@ -11,6 +11,7 @@ import { isValidDensity } from './density';
 import { materializedIds } from './nature';
 import { sameSpace } from './spaces';
 import { tableRows } from './refs';
+import { validateStyles } from './styleInvariants';
 import type { Arrow, Entry, Marking, Perspective, Project, Rect } from './types';
 
 export type InvariantCode =
@@ -68,7 +69,19 @@ export type InvariantCode =
   | 'perspective-duplicate-name'
   | 'arrival-root-missing'
   | 'arrival-root-not-root'
-  | 'arrival-duplicate';
+  | 'arrival-duplicate'
+  | 'style-name-empty'
+  | 'style-name-untrimmed'
+  | 'style-duplicate-name'
+  | 'style-row-id'
+  | 'style-ref-value'
+  | 'style-missing'
+  | 'style-type-mismatch'
+  | 'style-on-free'
+  | 'icon-pack-id'
+  | 'icon-pack-file'
+  | 'icon-pack-name-empty'
+  | 'icon-pack-duplicate-name';
 
 /** Kind of the item with the problem. */
 export type InvariantEntity =
@@ -80,7 +93,9 @@ export type InvariantEntity =
   | 'spec'
   | 'perspective'
   | 'arrival'
-  | 'page';
+  | 'page'
+  | 'style'
+  | 'icon-pack';
 
 export interface InvariantIssue {
   readonly code: InvariantCode;
@@ -474,6 +489,11 @@ export function validateProject(p: Project): InvariantIssue[] {
 
   validatePerspectives(p, issue('perspective'), issue('arrival'));
   validatePages(p, issue('page'));
+  validateStyles(p, {
+    style: issue('style'),
+    pack: issue('icon-pack'),
+    annotation,
+  });
 
   const lists = [
     [p.specializations, spec],

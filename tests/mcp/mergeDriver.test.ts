@@ -13,18 +13,28 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   PROPOSAL_ID_RE,
+  PROPOSAL_STYLES_FORMAT_VERSION,
+  addPackIcons,
   addPerspective,
+  createIconPack,
+  deleteIconPack,
   deserialize,
+  iconPackFiles,
+  renameIconPack,
   mergeProjects,
   parseProposalText,
   renameMarking,
   renamePerspective,
   serialize,
   setMarkingRect,
+  specFiles,
+  updateStyle,
   type Project,
 } from '../../src/model';
 import { runMergeDriver } from '../../mcp/mergeDriver';
+import { ICONS_FORMAT, ICONS_FORMAT_VERSION } from '../../src/model/components/icons';
 import { expectValid, sampleProject } from '../model/fixtures';
+import { addChip, addStyle, chipProject } from '../model/styleFixtures';
 
 // The git merge driver in the real bundle (stage #3220, MG3): `mapping-mcp.js --merge-driver %O
 // %A %B %P` run by a real `git merge` and `git rebase` in a temporary repository. The bundle is
@@ -446,4 +456,211 @@ describe('the merge driver with no common base (stage #3283)', () => {
       expect(existsSync(join(dir, 'proposals'))).toBe(false);
     });
   }
+});
+
+// Type styles and icon packs (stage #4147, TS5): the driver merges them by entity, writes a merge proposal in
+// formatVersion 18 when it carries one, and copies theirs' pack file into it like a package file.
+describe('the merge driver with type styles and icon packs (real bundle, real git)', () => {
+  const PROJECT_DIR = 'projects/demo';
+  const square = { paths: [{ d: 'M0 0h24v24H0z' }] };
+  const circle = { paths: [{ d: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z' }] };
+  const iconSet = (icons: Record<string, unknown>) =>
+    ({
+      format: ICONS_FORMAT,
+      formatVersion: ICONS_FORMAT_VERSION,
+      viewBox: [24, 24],
+      icons,
+    }) as never;
+
+  /** The style `S0` used by the annotation `A1`, and the pack `brand` with the icon `a`. */
+  function styledBase(): Project {
+    let p = chipProject();
+    p = addStyle(p, 'S0', { tint: '#ff0000' }, 'Base');
+    p = addChip(p, 'A1', { style: 'S0' });
+    return createIconPack(p, {
+      id: 'brand',
+      name: 'Brand',
+      icons: iconSet({ a: square }),
+    });
+  }
+
+  /** Writes what a commit holds: `mapping.json`, the specialization copies and the pack files of the project. */
+  function snapshot(dir: string, p: Project): void {
+    const folder = join(dir, PROJECT_DIR);
+    rmSync(join(folder, 'icons'), { recursive: true, force: true });
+    const files = new Map<string, string>([
+      ['mapping.json', serialize(p)],
+      ...specFiles(p),
+      ...iconPackFiles(p),
+    ]);
+    for (const [file, text] of files) {
+      mkdirSync(join(folder, file, '..'), { recursive: true });
+      writeFileSync(join(folder, file), text);
+    }
+  }
+
+  function makeStyledRepo(
+    ours: (p: Project) => Project,
+    theirs: (p: Project) => Project,
+  ): string {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const base = styledBase();
+    gitOk(dir, 'init', '-q', '-b', 'main');
+    gitOk(dir, 'config', 'user.name', 'Test');
+    gitOk(dir, 'config', 'user.email', 'test@example.com');
+    gitOk(dir, 'config', 'commit.gpgsign', 'false');
+    writeFileSync(join(dir, '.gitattributes'), 'mapping.json merge=mapping\n');
+    gitOk(dir, 'config', 'merge.mapping.name', 'Mapping project merge');
+    gitOk(
+      dir,
+      'config',
+      'merge.mapping.driver',
+      `node "${bundle}" --merge-driver %O %A %B %P`,
+    );
+    snapshot(dir, base);
+    gitOk(dir, 'add', '-A');
+    gitOk(dir, 'commit', '-q', '-m', 'base');
+    gitOk(dir, 'checkout', '-q', '-b', 'theirs');
+    snapshot(dir, theirs(base));
+    gitOk(dir, 'add', '-A');
+    gitOk(dir, 'commit', '-q', '-m', 'theirs');
+    gitOk(dir, 'checkout', '-q', 'main');
+    snapshot(dir, ours(base));
+    gitOk(dir, 'add', '-A');
+    gitOk(dir, 'commit', '-q', '-m', 'ours');
+    return dir;
+  }
+
+  const mergedProject = (dir: string): Project => {
+    const folder = join(dir, PROJECT_DIR);
+    const read = deserialize(
+      readFileSync(join(folder, 'mapping.json'), 'utf8'),
+      undefined,
+      new Map(
+        [...specFiles(styledBase())].map(([file]) => [
+          file,
+          readFileSync(join(folder, file), 'utf8'),
+        ]),
+      ),
+    );
+    if (!read.ok) throw new Error(`unreadable result: ${JSON.stringify(read.error)}`);
+    return read.project;
+  };
+
+  it('a style added on each branch merges cleanly: exit 0, both styles, no proposal', () => {
+    const dir = makeStyledRepo(
+      (b) => addStyle(b, 'S1', { tint: '#00ff00' }, 'Ours'),
+      (b) => addStyle(b, 'S2', { tint: '#0000ff' }, 'Theirs'),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    const merged = mergedProject(dir);
+    expect(merged.styles?.map((s) => s.id)).toEqual(['S0', 'S1', 'S2']);
+    expect(mergeProposals(dir)).toEqual([]);
+  });
+
+  it('a pack added on each branch merges cleanly and the files are both there', () => {
+    const dir = makeStyledRepo(
+      (b) =>
+        createIconPack(b, { id: 'ours', name: 'Ours', icons: iconSet({ x: square }) }),
+      (b) =>
+        createIconPack(b, {
+          id: 'theirs',
+          name: 'Theirs',
+          icons: iconSet({ y: circle }),
+        }),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    expect(mergedProject(dir).iconPacks?.map((x) => x.id)).toEqual([
+      'brand',
+      'ours',
+      'theirs',
+    ]);
+    expect(existsSync(join(dir, PROJECT_DIR, 'icons/theirs.json'))).toBe(true);
+    expect(mergeProposals(dir)).toEqual([]);
+  });
+
+  it('the same style value changed on both branches: a merge proposal in formatVersion 18, no icons folder', () => {
+    const change = (to: string) => (b: Project) =>
+      updateStyle(b, 'S0', { values: { tint: to } });
+    const dir = makeStyledRepo(change('#111111'), change('#222222'));
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(mergedProject(dir).styles?.[0]?.values.tint).toBe('#111111');
+    const [id] = mergeProposals(dir);
+    const proposal = readProposal(dir, id!);
+    expect(proposal.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
+    expect(proposal.changes).toMatchObject([
+      {
+        entity: 'style',
+        entityId: 'S0',
+        field: 'values.tint',
+        from: '#ff0000',
+        to: '#222222',
+      },
+    ]);
+    expect(existsSync(join(dir, PROPOSALS, id!, 'icons'))).toBe(false);
+  });
+
+  const readPack = (dir: string): { icons: Record<string, unknown> } =>
+    JSON.parse(readFileSync(join(dir, PROJECT_DIR, 'icons/brand.json'), 'utf8'));
+
+  it('TS5-b: a pack file changed on theirs only (mapping.json changed on both) is merged', () => {
+    const dir = makeStyledRepo(
+      (b) => addStyle(b, 'S1', { tint: '#00ff00' }, 'Ours'),
+      (b) =>
+        addStyle(
+          addPackIcons(b, 'brand', iconSet({ b: circle })),
+          'S2',
+          { tint: '#0000ff' },
+          'Theirs',
+        ),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    expect(Object.keys(readPack(dir).icons)).toEqual(['a', 'b']);
+  });
+
+  it('TS5-b: a pack file changed on ours only (mapping.json changed on both) keeps ours', () => {
+    const dir = makeStyledRepo(
+      (b) =>
+        addStyle(
+          addPackIcons(b, 'brand', iconSet({ b: circle })),
+          'S1',
+          { tint: '#00ff00' },
+          'Ours',
+        ),
+      (b) => addStyle(b, 'S2', { tint: '#0000ff' }, 'Theirs'),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    expect(Object.keys(readPack(dir).icons)).toEqual(['a', 'b']);
+  });
+
+  it('ours deletes a pack and theirs renames and edits it: the pack comes back in the proposal with theirs file', () => {
+    const dir = makeStyledRepo(
+      (b) => deleteIconPack(b, 'brand'),
+      (b) =>
+        renameIconPack(
+          addPackIcons(b, 'brand', iconSet({ b: circle })),
+          'brand',
+          'Theirs',
+        ),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(mergedProject(dir).iconPacks).toBeUndefined();
+    const [id] = mergeProposals(dir);
+    const proposal = readProposal(dir, id!);
+    expect(proposal.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
+    expect(proposal.merge?.kept).toEqual([]);
+    const created = proposal.changes.find((c) => c.entity === 'iconPack');
+    expect(created).toMatchObject({ kind: 'create', entityId: 'brand' });
+    expect(created?.to).toMatchObject({ id: 'brand', file: 'icons/brand.json' });
+    const copied = readFileSync(join(dir, PROPOSALS, id!, 'icons/brand.json'), 'utf8');
+    expect(copied).toBe(gitOk(dir, 'show', `theirs:${PROJECT_DIR}/icons/brand.json`));
+    expect(JSON.parse(copied).icons).toHaveProperty('b');
+  });
 });

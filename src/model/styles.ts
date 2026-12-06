@@ -1,0 +1,360 @@
+import { checkSimpleValue } from './fieldValues';
+import { fail } from './errors';
+import { fold } from './fold';
+import { annotationOf, projectIndex } from './projectIndex';
+import { isRecord } from './refs';
+import type { SpecAnnotationType, SpecField } from './spec';
+import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
+import { sameFieldValue } from './specStyles';
+import {
+  emptyOf,
+  isEmptyStored,
+  styleLinkedValue,
+  styleOf,
+  styleOverrides,
+  valuesDetached,
+  valuesWithStyle,
+} from './styleResolve';
+import { defaultFieldValue } from './typed';
+import type {
+  Annotation,
+  AnnotationTypeRef,
+  JsonValue,
+  Project,
+  Style,
+  TypedValues,
+} from './types';
+
+// Type styles (v30, stage #4147): the operations. A style is a named set of values of one annotation type's own
+// fields, kept in the project; an annotation uses at most one (`annotation.style`). A linked field follows the style
+// until the annotation stores a value of its own (an override); a copied field is written once, when the annotation is
+// created with the style or gets it. Every function is pure and immutable and returns a new project, so one call is
+// one undo entry. See docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
+
+/** What the operations need from outside the model: the id of a new table row. */
+export interface StyleOptions {
+  readonly newId?: () => string;
+}
+
+const idFactory = (options: StyleOptions): (() => string) =>
+  options.newId ?? (() => crypto.randomUUID());
+
+/** A project with `styles` replaced; an empty list is not kept (the key is absent when there are none). */
+export function withStyles(p: Project, styles: readonly Style[]): Project {
+  if (styles.length > 0) return { ...p, styles };
+  const { styles: _styles, ...rest } = p;
+  void _styles;
+  return rest;
+}
+
+/** The style `id`; fails with `unknown-style`. */
+export function requireStyle(p: Project, id: string): Style {
+  return projectIndex(p).styles.get(id) ?? fail('unknown-style', id);
+}
+
+function requireSpecType(p: Project, ref: AnnotationTypeRef): ResolvedType {
+  return findSpecType(p, ref) ?? fail('unknown-type', `${ref.specId}/${ref.typeId}`);
+}
+
+/** The name trimmed; fails when empty (`style-name-empty`) or used by another style of the type (`style-name-taken`). */
+function checkedName(p: Project, type: AnnotationTypeRef, name: string, selfId?: string) {
+  const text = name.trim();
+  if (text === '') fail('style-name-empty', name);
+  const key = fold(text);
+  const siblings = projectIndex(p).stylesByType.get(`${type.specId}\u0000${type.typeId}`);
+  if (siblings?.some((s) => s.id !== selfId && fold(s.name.trim()) === key)) {
+    fail('style-name-taken', text);
+  }
+  return text;
+}
+
+type TableField = Extract<SpecField, { type: 'table' }>;
+
+/** The rows of a table value for a style: objects, each with a text `_id` (a new one when missing), cells valid. */
+function checkedRows(
+  field: TableField,
+  value: JsonValue,
+  newId: () => string,
+): JsonValue {
+  if (!Array.isArray(value)) fail('invalid-value', field.key);
+  return value.map((row): JsonValue => {
+    if (!isRecord(row)) return fail('invalid-value', field.key);
+    const cells: Record<string, JsonValue> = {
+      _id: typeof row._id === 'string' && row._id !== '' ? row._id : newId(),
+    };
+    for (const column of field.columns) {
+      const cell = row[column.key];
+      if (cell === undefined || isEmptyStored(cell)) continue;
+      if (column.type === 'ref') fail('style-ref-field', `${field.key}.${column.key}`);
+      const problem = checkSimpleValue(column, cell);
+      if (problem) fail(problem, `${field.key}.${column.key}`);
+      cells[column.key] = cell;
+    }
+    return cells;
+  });
+}
+
+/** One value of a style, checked against its field. */
+function checkedValue(
+  field: SpecField,
+  value: JsonValue,
+  newId: () => string,
+): JsonValue {
+  if (field.type === 'ref') return fail('style-ref-field', field.key);
+  if (field.type === 'table') return checkedRows(field, value, newId);
+  const problem = checkSimpleValue(field, value);
+  if (problem) fail(problem, field.key);
+  return value;
+}
+
+/**
+ * The values a style stores: only what it sets. A key that is not a field of the type fails (`unknown-field`), so does a
+ * `ref` field (`style-ref-field`) and a value the field refuses; an empty value is dropped; a table's rows get an `_id`.
+ */
+function checkedValues(
+  type: SpecAnnotationType,
+  values: TypedValues,
+  newId: () => string,
+): TypedValues {
+  const result: Record<string, JsonValue> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const field = fieldOf(type, key) ?? fail('unknown-field', key);
+    if (field.type === 'ref') fail('style-ref-field', key);
+    if (isEmptyStored(value)) continue;
+    result[key] = checkedValue(field, value, newId);
+  }
+  return result;
+}
+
+export interface NewStyleArgs {
+  readonly id: string;
+  readonly type: AnnotationTypeRef;
+  readonly name: string;
+  /** What the style sets, by field key (the rows of a table need no `_id`). */
+  readonly values: TypedValues;
+}
+
+/**
+ * Creates a style of a type an applied specialization declares. Fails with `duplicate-id`, `unknown-type`,
+ * `style-name-empty`, `style-name-taken`, and the value errors of `checkedValues`.
+ */
+export function createStyle(
+  p: Project,
+  args: NewStyleArgs,
+  options: StyleOptions = {},
+): Project {
+  if (projectIndex(p).styles.has(args.id)) fail('duplicate-id', args.id);
+  const { type } = requireSpecType(p, args.type);
+  const name = checkedName(p, args.type, args.name);
+  const style: Style = {
+    id: args.id,
+    name,
+    type: { specId: args.type.specId, typeId: args.type.typeId },
+    values: checkedValues(type, args.values, idFactory(options)),
+  };
+  return withStyles(p, [...(p.styles ?? []), style]);
+}
+
+/** What `updateStyle` changes: the name, and/or the whole set of values (a key left out is no longer set). */
+export interface StylePatch {
+  readonly name?: string;
+  readonly values?: TypedValues;
+}
+
+/** The linked fields `next` sets that `before` did not (a new key, or one that was invalid or empty). */
+function gainedLinkedFields(
+  type: SpecAnnotationType,
+  before: Style,
+  next: Style,
+): SpecField[] {
+  return type.fields.filter(
+    (field) =>
+      styleLinkedValue(next, field) !== undefined &&
+      styleLinkedValue(before, field) === undefined,
+  );
+}
+
+/**
+ * The annotation without the stored values of `fields` that the person never chose: empty, or equal to the field's
+ * spec `default` (decision 19). Any other value stays as an override.
+ */
+function clearUnchosen(a: Annotation, fields: readonly SpecField[]): Annotation {
+  if (a.values === null) return a;
+  const values: Record<string, JsonValue> = { ...a.values };
+  for (const field of fields) {
+    const stored = values[field.key];
+    if (
+      isEmptyStored(stored) ||
+      sameFieldValue(field, stored, defaultFieldValue(field))
+    ) {
+      values[field.key] = emptyOf(field);
+    }
+  }
+  return { ...a, values };
+}
+
+/**
+ * Renames a style and/or replaces its values, for every user, in one project. A linked key the style gains is cleared
+ * on the users that never chose a value for it (empty, or equal to the field's `default`); any other stored value stays
+ * as an override (decision 19). Changing the values needs the style's type to be declared (`unknown-type`).
+ */
+export function updateStyle(
+  p: Project,
+  styleId: string,
+  patch: StylePatch,
+  options: StyleOptions = {},
+): Project {
+  const style = requireStyle(p, styleId);
+  const name =
+    patch.name === undefined
+      ? style.name
+      : checkedName(p, style.type, patch.name, style.id);
+  const resolved = patch.values === undefined ? null : requireSpecType(p, style.type);
+  const values =
+    resolved === null || patch.values === undefined
+      ? style.values
+      : checkedValues(resolved.type, patch.values, idFactory(options));
+  const next: Style = { ...style, name, values };
+  const styles = (p.styles ?? []).map((s) => (s.id === styleId ? next : s));
+  const gained = resolved === null ? [] : gainedLinkedFields(resolved.type, style, next);
+  if (gained.length === 0) return withStyles(p, styles);
+  const users = new Set(
+    (projectIndex(p).usersByStyle.get(styleId) ?? []).map((a) => a.id),
+  );
+  return {
+    ...withStyles(p, styles),
+    annotations: p.annotations.map((a) =>
+      users.has(a.id) ? clearUnchosen(a, gained) : a,
+    ),
+  };
+}
+
+/** The annotation that leaves its style (decision 18): the style's linked values are written into the cleared fields. */
+function detached(p: Project, a: Annotation, newId: () => string): Annotation {
+  const { style: _style, ...rest } = a;
+  void _style;
+  const style = styleOf(p, a);
+  const type = a.type === null ? null : findSpecType(p, a.type);
+  if (style === undefined || type === null || a.values === null) return rest;
+  return { ...rest, values: valuesDetached(a.values, type.type, style, newId) };
+}
+
+/** Detach (decision 18): the annotation writes its style's linked values into the fields it stored empty and leaves the style. */
+export function detachStyle(
+  p: Project,
+  annotationId: string,
+  options: StyleOptions = {},
+): Project {
+  const a = annotationOf(p, annotationId);
+  if (a.style === undefined) return p;
+  const next = detached(p, a, idFactory(options));
+  return {
+    ...p,
+    annotations: p.annotations.map((x) => (x.id === annotationId ? next : x)),
+  };
+}
+
+/**
+ * Deletes a style after detaching every annotation that uses it, in one project, so no look changes (decision 20).
+ * Works on a style whose type is no longer declared (it only drops the link).
+ */
+export function deleteStyle(
+  p: Project,
+  styleId: string,
+  options: StyleOptions = {},
+): Project {
+  requireStyle(p, styleId);
+  const newId = idFactory(options);
+  const annotations = p.annotations.map((a) =>
+    a.style === styleId ? detached(p, a, newId) : a,
+  );
+  return {
+    ...withStyles(
+      p,
+      (p.styles ?? []).filter((s) => s.id !== styleId),
+    ),
+    annotations,
+  };
+}
+
+/** The typed annotation, its type and the style, checked to belong together. */
+function styledTarget(p: Project, annotationId: string, styleId: string) {
+  const a = annotationOf(p, annotationId);
+  if (a.type === null || a.values === null) fail('not-typed', annotationId);
+  const style = requireStyle(p, styleId);
+  if (style.type.specId !== a.type.specId || style.type.typeId !== a.type.typeId) {
+    fail('style-type-mismatch', styleId);
+  }
+  return { a, values: a.values, style, type: requireSpecType(p, a.type).type };
+}
+
+/**
+ * Applies a style to an annotation of its type (decision 17): sets `style`, clears the linked fields the style sets and
+ * writes the copied ones only where the annotation's value is empty. An annotation that already used a style leaves it
+ * first (detach), so what the new style does not set keeps its look. Applying the style it already has resets it.
+ */
+export function applyStyle(
+  p: Project,
+  annotationId: string,
+  styleId: string,
+  options: StyleOptions = {},
+): Project {
+  const { a, style, type } = styledTarget(p, annotationId, styleId);
+  const newId = idFactory(options);
+  const base = detached(p, a, newId);
+  const next: Annotation = {
+    ...base,
+    values: valuesWithStyle(base.values ?? {}, type, style, newId, true),
+    style: styleId,
+  };
+  return {
+    ...p,
+    annotations: p.annotations.map((x) => (x.id === annotationId ? next : x)),
+  };
+}
+
+/** An annotation with its stored `keys` cleared (the field follows the style again). */
+function withCleared(p: Project, annotationId: string, keys: readonly string[]): Project {
+  if (keys.length === 0) return p;
+  const a = annotationOf(p, annotationId);
+  const type = a.type === null ? null : findSpecType(p, a.type);
+  if (type === null || a.values === null) return p;
+  const values: Record<string, JsonValue> = { ...a.values };
+  for (const key of keys) {
+    const field = fieldOf(type.type, key);
+    if (field) values[key] = emptyOf(field);
+  }
+  const next: Annotation = { ...a, values };
+  return {
+    ...p,
+    annotations: p.annotations.map((x) => (x.id === annotationId ? next : x)),
+  };
+}
+
+/** The annotation, which must use a style that exists (`unknown-style` when it uses none or a missing one). */
+function styledAnnotation(p: Project, annotationId: string): Annotation {
+  const a = annotationOf(p, annotationId);
+  if (a.style === undefined || !projectIndex(p).styles.has(a.style)) {
+    fail('unknown-style', annotationId);
+  }
+  return a;
+}
+
+/** Reset of one field (decision 18): clears the annotation's own value of an overridden linked field. */
+export function resetStyleField(p: Project, annotationId: string, key: string): Project {
+  const a = styledAnnotation(p, annotationId);
+  const type = a.type === null ? null : findSpecType(p, a.type);
+  if (type === null) return p;
+  if (!fieldOf(type.type, key)) fail('unknown-field', key);
+  return withCleared(
+    p,
+    annotationId,
+    styleOverrides(p, a, type.type).filter((k) => k === key),
+  );
+}
+
+/** Reset of the style (decision 18): clears every override, so the annotation follows its style in everything it sets. */
+export function resetStyle(p: Project, annotationId: string): Project {
+  const a = styledAnnotation(p, annotationId);
+  return withCleared(p, annotationId, styleOverrides(p, a));
+}

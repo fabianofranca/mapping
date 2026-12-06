@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { serialize } from '../../src/model';
+import { createIconPack, serialize, serializeIconPack } from '../../src/model';
+import type { IconSet } from '../../src/model/components/icons';
 import { createFolderStorage } from '../../src/storage/folder';
 import { loadProject } from '../../src/storage/loadProject';
+import { clearReportedErrors, reportedErrors } from '../../src/utils/report';
 import { emptyProject, sampleProject } from '../model/fixtures';
 import { loadExample } from '../model/specFixtures';
 import { MemoryDirectory } from './memoryFs';
@@ -51,5 +53,72 @@ describe('loadProject', () => {
     root.put('specs/sdui.json', JSON.stringify(sdui));
     const loaded = await loadProject(createFolderStorage(root));
     expect(loaded.ok && loaded.project.specializations).toHaveLength(1);
+  });
+
+  describe('icon packs', () => {
+    const set: IconSet = {
+      viewBox: [24, 24],
+      icons: { dot: { paths: [{ d: 'M2 2h4v4H2z' }] } },
+    };
+    const withPack = (id = 'brand') =>
+      createIconPack(emptyProject(), { id, name: `Pack ${id}`, icons: set });
+
+    it('fills the icons of each pack from icons/<id>.json', async () => {
+      const root = new MemoryDirectory('p');
+      const project = withPack();
+      root.put('mapping.json', serialize(project));
+      root.put('icons/brand.json', serializeIconPack(project.iconPacks![0]!.icons!));
+      const loaded = await loadProject(createFolderStorage(root));
+      expect(loaded.ok && loaded.project.iconPacks).toEqual(project.iconPacks);
+      expect(loaded.ok && loaded.project.iconPacks?.[0]?.icons?.icons.dot).toBeDefined();
+    });
+
+    it('a missing pack file opens the project with an empty pack and reports it', async () => {
+      clearReportedErrors();
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(withPack()));
+      const loaded = await loadProject(createFolderStorage(root));
+      expect(loaded.ok && loaded.project.iconPacks?.[0]).toMatchObject({
+        id: 'brand',
+        file: 'icons/brand.json',
+        icons: null,
+      });
+      const [error] = reportedErrors.value;
+      expect(error?.context).toBe('open.readIconPack');
+      expect(error?.message).toContain('brand');
+    });
+
+    it('an invalid pack file opens the project with an empty pack and reports it', async () => {
+      clearReportedErrors();
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(withPack()));
+      root.put('icons/brand.json', '{ not json');
+      const loaded = await loadProject(createFolderStorage(root));
+      expect(loaded.ok && loaded.project.iconPacks?.[0]?.icons).toBeNull();
+      expect(reportedErrors.value.map((e) => e.context)).toEqual(['open.readIconPack']);
+      expect(reportedErrors.value[0]?.message).toContain('brand');
+    });
+
+    it('a read error counts as missing and is reported', async () => {
+      clearReportedErrors();
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(withPack()));
+      const storage = {
+        ...createFolderStorage(root),
+        readIconPack: () => Promise.reject(new Error('disk gone')),
+      };
+      const loaded = await loadProject(storage);
+      expect(loaded.ok && loaded.project.iconPacks?.[0]?.icons).toBeNull();
+      expect(reportedErrors.value.some((e) => e.message.includes('disk gone'))).toBe(
+        true,
+      );
+    });
+
+    it('a project without packs reads no icons file', async () => {
+      const root = new MemoryDirectory('p');
+      root.put('mapping.json', serialize(emptyProject()));
+      const loaded = await loadProject(createFolderStorage(root));
+      expect(loaded.ok && loaded.project.iconPacks).toBeUndefined();
+    });
   });
 });

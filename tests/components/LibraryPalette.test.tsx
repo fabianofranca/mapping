@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPONENT_DRAG_MIME, draggedComponent } from '../../src/app/componentDrag';
 import { t } from '../../src/i18n';
+import { createStyle } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { setEditing } from '../../src/store/ui';
 import { EditorContext } from '../../src/ui/EditorContext';
@@ -337,5 +338,52 @@ describe('Library palette in View', () => {
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('title')).toBe(t('library.editOnly'));
     expect(document.querySelector('[draggable="true"]')).toBeNull();
+  });
+});
+
+describe('Library palette — styles of a type (stage #4147, TS7, decision 30)', () => {
+  async function withStyle() {
+    const harness = await libraryHarness();
+    const button = harness.context.derived.componentTypes.value.find(
+      (c) => c.name === 'Button',
+    );
+    if (!button) throw new Error('no Button type');
+    const result = harness.store.apply((p) =>
+      createStyle(p, {
+        id: 'ST1',
+        type: { specId: button.specId, typeId: button.typeId },
+        name: 'Event',
+        values: { label: 'Save' },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    return harness;
+  }
+
+  it('lists the style under its type as "Type · Style", with its own Add', async () => {
+    const harness = await withStyle();
+    renderLibrary(harness);
+    expect(screen.getByText('Button · Event')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /: Button · Event$/ })).toHaveLength(1);
+  });
+
+  it('Add on a style creates the instance using it, in one undo entry', async () => {
+    const harness = await withStyle();
+    const { user } = renderLibrary(harness);
+    const before = harness.project().annotations.length;
+    await user.click(screen.getByRole('button', { name: /: Button · Event$/ }));
+    const project = harness.project();
+    expect(project.annotations).toHaveLength(before + 1);
+    const created = project.annotations.at(-1);
+    expect(created?.style).toBe('ST1');
+    expect(created?.values?.label).toBe('Save');
+    harness.store.undo();
+    expect(harness.project().annotations).toHaveLength(before);
+  });
+
+  it('a type without styles keeps its row as it was', async () => {
+    const harness = await libraryHarness();
+    renderLibrary(harness);
+    expect(screen.queryByText(/ · /)).toBeNull();
   });
 });

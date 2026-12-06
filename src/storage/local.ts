@@ -13,6 +13,7 @@ import {
 import {
   BACKUPS_DIR,
   IMAGES_DIR,
+  assertIconPackPath,
   assertPersonId,
   assertPersonPhotoName,
   assertSpecPath,
@@ -171,8 +172,13 @@ function createLibrary(db: Db): LocalLibrary {
         ...[...(files.specAssets ?? [])].map(([path, blob]) =>
           toStoredFile(id, path, blob),
         ),
-        ...[...files.specs, ...files.proposals, ...(files.threads ?? [])].map(
-          ([path, text]) => toStoredFile(id, path, new Blob([text], { type: SPEC_TYPE })),
+        ...[
+          ...files.specs,
+          ...(files.iconPacks ?? []),
+          ...files.proposals,
+          ...(files.threads ?? []),
+        ].map(([path, text]) =>
+          toStoredFile(id, path, new Blob([text], { type: SPEC_TYPE })),
         ),
         // `people/`: the person files are text, the photos come as blobs, stored as they are.
         ...[...(files.people ?? [])].map(([path, data]) =>
@@ -253,6 +259,20 @@ function createLibrary(db: Db): LocalLibrary {
         },
         async removeSpec(path) {
           assertSpecPath(path, 'file');
+          await db.delete('files', [id, path]);
+        },
+        async readIconPack(path) {
+          assertIconPackPath(path);
+          const file = await db.get('files', [id, path]);
+          return file ? new Blob([file.data]).text() : null;
+        },
+        async writeIconPack(path, text) {
+          assertIconPackPath(path);
+          const blob = new Blob([text], { type: SPEC_TYPE });
+          await db.put('files', await toStoredFile(id, path, blob));
+        },
+        async removeIconPack(path) {
+          assertIconPackPath(path);
           await db.delete('files', [id, path]);
         },
         async listSpecDir(dir) {

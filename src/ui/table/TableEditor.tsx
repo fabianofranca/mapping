@@ -34,10 +34,16 @@ export interface TableEditorProps {
   readonly brokenByRemoving?: TableGridProps['brokenByRemoving'];
   /** Reason for a cell's pending item (the cell becomes invalid). */
   readonly cellIssue?: TableGridProps['cellIssue'];
+  /** The style mark under the table ("From style", or the override note with its reset); only in the Details. */
+  readonly styleNote?: ComponentChildren;
   /** Note below the row (received references). */
   readonly rowNote?: TableGridProps['rowNote'];
   /** Annotation of the Details: connects the review extension point (absent outside them). */
   readonly annotationId?: string;
+  /** The library's icon set, for the cells of an `icon` column. */
+  readonly iconSet?: TableGridProps['iconSet'];
+  /** The project's icon packs, for the cells of an `icon` column. */
+  readonly iconPacks?: TableGridProps['iconPacks'];
   /** The text a cell shows, for the columns' fit (a `ref` column's label). */
   readonly cellText?: TableGridProps['cellText'];
   /**
@@ -123,7 +129,12 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
  * a `TableGrid`, which receives the rows and returns the edits through callbacks. Used by the
  * Details and the Table window (`BoundTable`) and by `TypedForm`.
  */
-export function TableEditor({ onAddRow, chrome = 'field', ...grid }: TableEditorProps) {
+export function TableEditor({
+  onAddRow,
+  chrome = 'field',
+  styleNote,
+  ...grid
+}: TableEditorProps) {
   const { field, rows, readOnly, annotationId } = grid;
   const review = useReviewParts(field.key, annotationId);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -154,6 +165,7 @@ export function TableEditor({ onAddRow, chrome = 'field', ...grid }: TableEditor
       />
       {review.below}
       <TableGrid {...grid} gridRef={gridRef} emptyFocus={addButton} />
+      {styleNote}
       {review.note && <p class="muted table-field-note">{review.note}</p>}
     </div>
   );

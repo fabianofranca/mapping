@@ -32,7 +32,13 @@ export function slotFlows(
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
   if (mc === null || marking === undefined) return new Map();
-  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    marking.containerId,
+    mc.specId,
+    mc.annotation,
+  );
   const values = withContainer(
     drawingValues(p, mc.annotation, mc.type).values,
     drawn.container,

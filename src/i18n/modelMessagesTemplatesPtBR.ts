@@ -151,6 +151,10 @@ export const templatePtBR: {
     'o ícone "{name}" não pode ser conferido: a especialização não declara icons',
   'model.library.iconOptionMissing':
     'a opção "{option}" do campo "{key}" não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconDefaultMissing':
+    'o padrão "{name}" do campo de ícone "{key}" não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconStyleMissing':
+    'o ícone "{name}" do campo "{key}" no estilo "{style}" não está no conjunto de ícones; o desenho cai no reservado',
   'model.library.draw.defaults':
     'tipo "{typeId}", os valores padrão, tamanho inicial {size}: {reason}',
   'model.library.draw.defaultsMode':
@@ -194,7 +198,7 @@ export const templatePtBR: {
   'model.spec.keyReserved': 'chave não pode começar com "_" (reservado)',
   'model.spec.platformIdInvalid': 'id de plataforma inválido; use [a-z0-9-]+',
   'model.spec.fieldTypeInvalid':
-    '"{value}" inválido; use "string", "number", "date", "enum", "table" ou "ref"',
+    '"{value}" inválido; use "string", "number", "date", "enum", "color", "icon", "table" ou "ref"',
   'model.spec.dateInvalid': 'data inválida; use AAAA-MM-DD',
   'model.spec.dateNonexistent': 'data inexistente',
   'model.spec.packagePathInvalid':
@@ -243,7 +247,7 @@ export const templatePtBR: {
   'model.spec.completionInsertZeroMany': '$0 mais de uma vez',
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
-    '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum" ou "ref"',
+    '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
@@ -435,6 +439,11 @@ export const templatePtBR: {
   'model.spec.usageOptionRepeated': 'a opção "{option}" já está em "{level}"',
   'model.spec.usageRelatedMax': 'no máximo {max} tipos relacionados',
   'model.spec.usageRelatedSelf': 'um tipo não pode ser relacionado a ele mesmo',
+  'model.spec.appearanceOnRef':
+    'um campo ref não tem aparência: nunca faz parte de um estilo',
+  'model.spec.styleListShape': 'deve ser uma lista de estilos',
+  'model.spec.styleNameRepeated': 'o estilo "{name}" está repetido',
+  'model.spec.styleRefValue': 'um campo "ref" não recebe valor em um estilo',
   'model.spec.designSeverity': 'deve ser "must" ou "should"',
   'model.spec.containerClassKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.containerClassIdInvalid': 'id inválido; use [a-z0-9-]+',

@@ -55,6 +55,8 @@ interface SpecsDialogProps {
    * runs the checks of its file formats (stage #2035, decision 13); without it they are not run.
    */
   readonly formatRunner?: FormatRunner;
+  /** Opens the style and icon configuration window of one specialization (stage #4147, TS8). */
+  readonly onConfigure?: (specId: string) => void;
   readonly onClose: () => void;
 }
 
@@ -152,6 +154,7 @@ export function SpecsDialog({
   readOnly,
   bundled = [],
   formatRunner,
+  onConfigure,
   onClose,
 }: SpecsDialogProps) {
   const { actions } = useEditor();
@@ -560,6 +563,14 @@ export function SpecsDialog({
                   </div>
                 )}
                 <div class="row">
+                  {onConfigure && (
+                    <Button
+                      disabled={busy || !entry.spec}
+                      onClick={() => onConfigure(entry.id)}
+                    >
+                      {t('spec.configure')}
+                    </Button>
+                  )}
                   <Button disabled={readOnly || busy} onClick={() => pick(entry.id)}>
                     {t('spec.update')}
                   </Button>

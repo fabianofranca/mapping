@@ -62,6 +62,33 @@ describe('FolderStorage', () => {
     await storage.removeSpec('specs/sdui.json');
   });
 
+  it('writes, reads and removes the icon packs in icons/', async () => {
+    const root = new MemoryDirectory('project');
+    const storage = createFolderStorage(root);
+    expect(await storage.readIconPack('icons/brand.json')).toBeNull();
+    await storage.writeIconPack('icons/brand.json', '{"a":1}\n');
+    expect(root.dirs.has('icons')).toBe(true);
+    expect(await root.read('icons/brand.json')).toBe('{"a":1}\n');
+    expect(await storage.readIconPack('icons/brand.json')).toBe('{"a":1}\n');
+    await storage.removeIconPack('icons/brand.json');
+    expect(await storage.readIconPack('icons/brand.json')).toBeNull();
+    await storage.removeIconPack('icons/brand.json'); // already gone: does not fail
+  });
+
+  it('refuses icon pack paths outside icons/<name>.json', async () => {
+    const storage = createFolderStorage(new MemoryDirectory('project'));
+    for (const path of [
+      'specs/x.json',
+      'icons/a/b.json',
+      'icons/../mapping.json',
+      'icons/x.png',
+    ]) {
+      await expect(storage.writeIconPack(path, 'x'), path).rejects.toThrow();
+      await expect(storage.readIconPack(path), path).rejects.toThrow();
+      await expect(storage.removeIconPack(path), path).rejects.toThrow();
+    }
+  });
+
   it('lists, reads, writes and removes the files of a package folder', async () => {
     const root = new MemoryDirectory('project');
     const storage = createFolderStorage(root);

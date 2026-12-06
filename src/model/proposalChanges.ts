@@ -33,6 +33,7 @@ import {
 } from './proposalValues';
 import { siblingPosition } from './markings';
 import { perspectiveChanges } from './proposalPerspectives';
+import { iconPackChanges, styleChanges } from './proposalStyles';
 import { materializedIds } from './nature';
 import { proposalAnchors, simulateApplied } from './proposalAnchors';
 import { projectIndex } from './projectIndex';
@@ -468,6 +469,10 @@ export function computeChanges(
       to: modeTo,
     });
   }
+
+  // Type styles and icon packs (formatVersion 18): whole creations and removals, `name` and key-level updates.
+  for (const draft of styleChanges(base, after)) diff.push(draft);
+  for (const draft of iconPackChanges(base, after)) diff.push(draft);
 
   // Layers: creation, fields, removal and, last, the order.
   const baseLayers = byId(base.layers);

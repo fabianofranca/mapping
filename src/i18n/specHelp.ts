@@ -253,6 +253,33 @@ const USAGE_EXCERPT = `{
   ]
 }`;
 
+/** Excerpt of a v31 field: `appearance` on a `color` field. */
+const APPEARANCE_EXCERPT = `{
+  "key": "accent",
+  "type": "color",
+  "default": "#6750A4",
+  "appearance": true
+}`;
+
+/** Excerpt of a v31 type: example `styles`. */
+const STYLES_EXCERPT = `{
+  "id": "button",
+  "name": "Button",
+  "fields": [
+    { "key": "label", "type": "string" },
+    { "key": "accent", "type": "color", "default": "#6750A4" },
+    { "key": "leading", "type": "icon" }
+  ],
+  "styles": [
+    {
+      "name": "Primary",
+      "description": "The main action of a screen.",
+      "values": { "accent": "#6750A4", "leading": "check" }
+    },
+    { "name": "Quiet", "values": { "accent": "#79747E" } }
+  ]
+}`;
+
 /** Excerpt of a v7 specialization: the floating type (`floating`). */
 const FLOATING_EXCERPT = `{
   "formatVersion": 7,
@@ -945,6 +972,9 @@ const PT_BR_SAMPLE_TEXT: readonly (readonly [string, string])[] = [
   ],
   ['the design fonts (optional)', 'as fontes do desenho (opcional)'],
   ['"label": "Variant"', '"label": "Variante"'],
+  ['"name": "Primary"', '"name": "Primário"'],
+  ['"name": "Quiet"', '"name": "Discreto"'],
+  ['The main action of a screen.', 'A ação principal de uma tela.'],
 ];
 
 /** The excerpt for the pt-BR page: the same text with the sample prose in Portuguese. */
@@ -987,6 +1017,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 28 adds completion on a string field or column: rules that pick the suggestion list from the text before the cursor, with a pattern (a safe subset of regular expressions) whose last capture group is the typed prefix, an items list or a map of lists, and an insert template (section "Text suggestions"). It never restricts the value. Versions 1 to 27 are still accepted unchanged; only a specialization that declares completion needs 28, and the key is outside the version contract.',
           'formatVersion 29 adds the design section at the root (the library’s design rules: spacing scale and screen margin, typography roles, primary actions and rules, own or changing a generic one with a reason) and topics on a library document (the design topics it covers), section "Library: the package". Both are kept as written and are outside the version contract. Versions 1 to 28 are still accepted unchanged; only a specialization that declares them needs 29, and an app or MCP from before 29 reads it as a newer version and does not apply it.',
           'formatVersion 30 adds usage on the annotation type: when to use it (when), when not (whenNot), the other names people ask for it by (aliases), its emphasis (emphasis) and the types it is confused with (related), section "What the type applies to". It is kept as written and is outside the version contract, and a type without it is never an error or a warning. Versions 1 to 29 are still accepted unchanged; only a specialization that declares it needs 30, and an app or MCP from before 30 reads it as a newer version and does not apply it.',
+          'formatVersion 31 adds the color and icon field types (a #RRGGBB text and the name of an icon of the library’s set), appearance on a field (true: linked in a style, false: copied) and styles on the annotation type (named example looks of the type), sections "File format" and "What the type applies to". appearance and styles are kept as written and are outside the version contract; changing a field to or from color or icon is a type change, a break like any other. Versions 1 to 30 are still accepted unchanged; only a specialization that uses any of them needs 31, and an app or MCP from before 31 reads it as a newer version and does not apply it.',
           'formatVersion 27 adds touchTarget.spacing, at the root and on the type: the WCAG 2.5.8 spacing opt-in. With spacing: true, an undersized visual touch target passes when a circle of the minimum’s side, centered on it, touches no neighbor (section "Accessibility (accessibility)"). spacing needs mode visual and a width equal to the height; false is the same as no key. Versions 1 to 26 are still accepted unchanged; only a specialization that declares spacing needs 27, and the key is outside the version contract.',
           'formatVersion 24 also adds the add-field migration step: a field that a library had removed and brings back (with a new meaning) is declared with remove-field in one migration and add-field in a later one, so each version is checked against its own fields. It covers no break and moves no value. Versions 1 to 23 are still accepted unchanged.',
           'formatVersion 4 adds the library: components that draw the types, documents, examples, fonts, executable origins and the version contract (sections "Library: the package", "Version contract" and "Library validation").',
@@ -1007,7 +1038,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 30), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 31), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -1122,6 +1153,10 @@ const enUS: readonly HelpSection[] = [
           },
           { term: 'description', text: 'Help text shown in the editor.' },
           {
+            term: 'appearance',
+            text: 'Optional (from formatVersion 31), top-level fields only: true marks the field as linked in a style, false as copied. Without it the type decides: enum, number, color and icon are linked; string, date and table are copied; a ref never goes into a style. On a ref field and on a table column it is an error.',
+          },
+          {
             term: 'codeOnly',
             text: 'Optional (from formatVersion 24), top-level fields only: true marks a deliberately non-visual property. The library validator does not warn that the drawing leaves it out and warns if the drawing uses it. false is the same as no key. On a table column it is an error.',
           },
@@ -1139,6 +1174,11 @@ const enUS: readonly HelpSection[] = [
         kind: 'p',
         text: 'Field groups and conditional display (formatVersion 26): fieldGroups on the type, group on a top-level field and visibleWhen on a top-level field or on a group change only what the Details panel shows. Each visibleWhen key is a top-level enum, string or number field of the same type, never the field itself, and a group’s condition cannot cite a field of that group; a list means any of its values and several keys mean all of them. The condition reads the stored value (an absent or null value reads the field’s default; with no default it matches nothing) and never the visibility of the other field, so a cascade lists every key that matters. A field inside a group with a condition is shown only when both hold. required: true on a hidden field is an error, because hiding never makes an annotation incomplete. A hidden field keeps its data in the annotation and in mapping.json; validation, pending items, the MCP reads, get_code_hints, the drawing and the viewer ignore the three keys. A group is a collapsible subheading at the position of its first field, a group with every field hidden is left out, and an “n hidden fields · Show” line reveals them.',
       },
+      {
+        kind: 'p',
+        text: 'Appearance (formatVersion 31): a project can keep named styles of a type, a set of values of the fields that make up its look. appearance on a top-level field says whether the field is linked in a style (a later change to the style reaches every instance that uses it) or copied (the instance gets the value once). It is an error on a ref field and on a table column, and a table marked true is linked whole. The color field holds #RRGGBB text; the icon field holds the name of an icon of the library’s set (or <pack>:<name> for a project pack, later), and its default can only be a library name.',
+      },
+      { kind: 'code', code: APPEARANCE_EXCERPT },
     ],
   },
   {
@@ -1151,6 +1191,14 @@ const enUS: readonly HelpSection[] = [
           { term: 'string', text: 'Text.' },
           { term: 'number', text: 'Number, integer or decimal.' },
           { term: 'date', text: 'ISO date YYYY-MM-DD.' },
+          {
+            term: 'color',
+            text: 'From formatVersion 31. Text #RRGGBB (the editor writes upper case). Takes a default and is also valid as a table column type.',
+          },
+          {
+            term: 'icon',
+            text: 'From formatVersion 31. The name of an icon of the library’s set, or <pack>:<name> for a project pack. Its default can only be a library name; also valid as a table column type. A name that exists nowhere draws the placeholder with the unknown icon warning.',
+          },
           {
             term: 'enum',
             text: 'One of the options. Booleans are enums (e.g. ["yes", "no"]).',
@@ -1625,6 +1673,27 @@ const enUS: readonly HelpSection[] = [
           'A type without usage is never an error and never a warning, in a file of any version.',
         ],
       },
+      {
+        kind: 'p',
+        text: 'formatVersion 31 adds styles on the type: named example looks of the type, as documentation and as an offer to whoever builds a screen; a style never enters a project by itself. Each style has a name, an optional description and the values of some of the type’s fields. A library that documents its styles does it in a "Styles" section of the type’s document, one line per style: a convention, not a format key.',
+      },
+      { kind: 'code', code: STYLES_EXCERPT },
+      {
+        kind: 'terms',
+        items: [
+          {
+            term: 'styles',
+            text: 'Optional, formatVersion 31 only, on any type: a non-empty list of { name, description?, values }. name is non-empty and unique in the type, ignoring case. values holds only fields of the type, never a ref field; each value is valid for its field and a table row has no _id, as in examples. Before 31 the error is only allowed with formatVersion 31, at styles.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        items: [
+          'styles is outside the version contract: adding, changing or removing it is never a break and needs no migration.',
+          'At library level 3, an icon value (or an icon field default) that is not in the library’s icon set is a warning.',
+        ],
+      },
     ],
   },
   {
@@ -1851,6 +1920,7 @@ const enUS: readonly HelpSection[] = [
           'icons: the icon name (^[a-z0-9][a-z0-9-_]*$) points to { viewBox?, mirror?, clip?, paths }. paths is a non-empty list of { d, fill?, stroke?, width?, cap?, join?, fillRule? }: d is the SVG data; fill and stroke are true (the color of the icon node), false (nothing) or a color of their own; width is the stroke width in viewBox units (default 1); cap (butt, round, square) and join (miter, round, bevel) as in the component stroke.',
           'fillRule (formatVersion 3 of the file, per path, nonzero by default or evenodd): with evenodd the inner shapes of a path (the hole of a ring, the middle of a self-intersecting star) are cut out, as in SVG. It applies to the fill only. fillRule in a formatVersion 1 or 2 file is the error only allowed with formatVersion 3.',
           'Gradient fill and clip (formatVersion 4 of the file): a path fill may be a gradient { type: linear, angle | from and to, stops }, { type: radial, center?, radius?, stops } or { type: angular, center?, angle?, stops }, measured in the icon viewBox (center in fractions, radius and from/to in viewBox units); stops are at least 2 { offset 0 to 1, color } with literal colors, and the color of the icon node does not tint a gradient. The icon clip { d, fillRule? } (in viewBox units) clips every path of the icon. A gradient or clip in a formatVersion 1 to 3 file is the error only allowed with formatVersion 4.',
+          'From formatVersion 31 an icon field holds the name of one of these icons (or <pack>:<name> for a project pack, later) and the icon node reads it; the field’s default can only be a name of this set.',
           'The file is part of the package: the app copies it with the folder, and a specialization that declares icons is not valid as an isolated file.',
           'Library validation: level 1, the file exists and is a valid mapping-icons; level 2, every literal name of an icon node exists in the set; level 3, an option of an enum field read by the name of an icon node that is not in the set raises a warning.',
         ],
@@ -1968,7 +2038,7 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 30), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 31), id, name and version required; version an integer ≥ 1;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
           'every type with requiresOwner: true appears in the allowedChildren of some type (in formatVersion 11, in the resolved set of children of some owner: by id, by whole layer or by group);',
@@ -1993,6 +2063,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 26, fieldGroups, group and visibleWhen: version 26 only (before it the error is only allowed with formatVersion 26, at the path of the key); group and visibleWhen only on a top-level field (on a table column the error is only valid on a field, not on a table column); a fieldGroups id is [a-z0-9-]+ and unique, a group that no field cites is the field group "<id>" has no field, and a group that is not declared is the field group "<id>" is not declared in fieldGroups; a visibleWhen is a non-empty object whose keys are top-level enum, string or number fields of the type (the field "<key>" does not exist in the type, or visibleWhen only cites enum, string or number fields), never the field itself and, in a group, never a field of that group; required: true on a field with visibleWhen or in a group with visibleWhen is a required field cannot be hidden: remove required or visibleWhen;',
           'formatVersion 28, completion: version 28 only (before it the error is only allowed with formatVersion 28, at completion) and only on a string field or column; rules a list of 1 to 32 rules (cannot be empty, at most 32 rules), a rule with only after, items, itemsBy and insert; after of 1 to 200 characters (at most 200 characters) in the supported subset (not supported in a completion pattern: backreference, lookahead, lookbehind or another construct; invalid pattern: <reason>; repeat count above 100) with a capture group (a rule needs a capture group for the typed text); items a list under the rules of suggestions or a map of lists (an items map needs itemsBy; itemsBy needs an items map; "<name>" is not a named group of after); insert with $item, $0 at most once and $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
           'formatVersion 29, design and topics: version 29 only (before it the error is only allowed with formatVersion 29, at design and at documents[n].topics); design is a strict object with at least one of spacing, typography, actions and rules, and each object inside it is strict; spacing.scale is { "$tokens": "<group>" } of a group of number tokens or a list of at least 2 numbers above 0 or { "$token": "<name>" }; spacing.screenMargin is a number from 0, a { "$token" } or { by, values } with by a class set of the specialization and a value for any of its classes (a class left out uses the default by width); typography.roles is { "$tokens": "<group>" } or a list of token names, each a composite with a number size or a number token; actions.primary is a list of { type, where? } with a type of the specialization and where naming enum fields of the type and their options; rules is a list of own rules { id, topic, text, severity?, why? } (id lib.<name> and unique, topic one of spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content and accessibility, text of 1 to 500 characters, severity must or should) and changes { overrides, reason, off?, params?, check? } (overrides a generic rule id, once; reason of 1 to 500 characters, required; at least one of off, params and check; off true excludes the other two; params numbers from 0; check only false), and a library may change or turn off any rule, a must one included, with its reason; topics on a document is a list of at least one distinct topic id of the twelve above. Two warnings, in a valid file: design-unknown-rule (an overrides that no rule of the design guide catalog has) and design-unknown-param (a params name the rule does not have); the catalog grows with the MCP version and the guidance ignores an entry that has either.',
+          'formatVersion 31, color, icon, appearance and styles: version 31 only (before it the error is only allowed with formatVersion 31, at the path of the type of the field or column, of appearance or of styles); a color default is #RRGGBB and an icon default is a library name ([a-z0-9][a-z0-9-_]*, never <pack>:<name>); appearance is true or false, only on a top-level field that is not a ref (an error on a ref field and on a table column); styles is a non-empty list of strict objects with a name (non-empty, unique in the type ignoring case), an optional description and values with only fields of the type, never a ref field, each valid for its field and with no _id in a table row.',
           'formatVersion 30, usage on the type: version 30 only (before it the error is only allowed with formatVersion 30, at usage); a strict object with at least one of when, whenNot, aliases, emphasis and related; when and whenNot of 1 to 400 characters; aliases a list of 1 to 16 texts of 1 to 48 characters, distinct after trimming and ignoring case and accents; emphasis a level or { field, high?, medium?, low? } with field a top-level enum field of the type, at least one level, each option of the field, in one place only; related a list of 1 to 12 distinct ids of types of the specialization, never the type itself. A type without usage is never an error or a warning.',
           'formatVersion 27, touchTarget.spacing at the root and on the type: version 27 only (before it the error is only allowed with formatVersion 27, at the path touchTarget.spacing, even for false); a value that is not true or false is must be true or false; true with mode "expanded" is spacing: only valid with mode "visual"; true with a width different from the height is spacing: needs width equal to height.',
           'formatVersion 24, codeOnly on a field: version 24 only (before it the error is only allowed with formatVersion 24); a boolean; on a table column the error is only valid on a field, not on a table column;',
@@ -2074,6 +2145,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 28 acrescenta completion em campo ou coluna string: regras que escolhem a lista de sugestões pelo texto antes do cursor, com um padrão (um subconjunto seguro de expressões regulares) cujo último grupo de captura é o prefixo digitado, uma lista items ou um mapa de listas e um modelo insert (seção "Sugestões de texto"). Ele nunca restringe o valor. As versões 1 a 27 continuam aceitas sem mudança; só a especialização que declara completion precisa da 28, e a chave fica fora do contrato de versões.',
           'A formatVersion 29 acrescenta a seção design na raiz (as regras de design da biblioteca: escala de espaçamento e margem da tela, papéis de tipografia, ações primárias e regras, próprias ou que mudam uma regra genérica com um motivo) e topics em um documento da biblioteca (os tópicos de design que ele cobre), seção "Biblioteca: o pacote". As duas ficam como escritas e fora do contrato de versões. As versões 1 a 28 continuam aceitas sem mudança; só a especialização que as declara precisa da 29, e um app ou MCP anterior à 29 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 30 acrescenta usage no tipo de anotação: quando usá-lo (when), quando não (whenNot), os outros nomes pelos quais as pessoas o pedem (aliases), o seu destaque (emphasis) e os tipos com que ele é confundido (related), seção "Onde o tipo se aplica". Fica como escrito e fora do contrato de versões, e um tipo sem ele nunca é erro nem aviso. As versões 1 a 29 continuam aceitas sem mudança; só a especialização que o declara precisa da 30, e um app ou MCP anterior à 30 a lê como uma versão mais nova e não a aplica.',
+          'A formatVersion 31 acrescenta os tipos de campo color e icon (um texto #RRGGBB e o nome de um ícone do conjunto da biblioteca), appearance em um campo (true: ligado em um estilo, false: copiado) e styles no tipo de anotação (aparências de exemplo nomeadas do tipo), seções "Formato do arquivo" e "Onde o tipo se aplica". appearance e styles ficam como escritos e fora do contrato de versões; mudar um campo para ou de color ou icon é uma mudança de tipo, uma quebra como qualquer outra. As versões 1 a 30 continuam aceitas sem mudança; só a especialização que usa algum deles precisa da 31, e um app ou MCP anterior à 31 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 27 acrescenta touchTarget.spacing, na raiz e no tipo: a adesão ao espaçamento da WCAG 2.5.8. Com spacing: true, uma área de toque visual menor que o mínimo passa quando um círculo do lado do mínimo, centrado nela, não toca nenhum vizinho (seção "Acessibilidade (accessibility)"). spacing exige mode visual e width igual a height; false é o mesmo que não ter a chave. As versões 1 a 26 continuam aceitas sem mudança; só uma especialização que declara spacing precisa da 27, e a chave fica fora do contrato de versões.',
           'A formatVersion 24 também acrescenta o passo de migração add-field: um campo que a biblioteca tinha removido e traz de volta (com outro significado) é declarado com remove-field em uma migração e add-field em outra posterior, e cada versão é conferida com os seus próprios campos. Ele não cobre nenhuma quebra e não move valor. As versões 1 a 23 continuam aceitas.',
           'A formatVersion 4 acrescenta a biblioteca: componentes que desenham os tipos, documentos, exemplos, fontes, origens executáveis e o contrato de versão (seções "Biblioteca: o pacote", "Contrato de versão" e "Validação da biblioteca").',
@@ -2094,7 +2166,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 30), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 31), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -2206,6 +2278,10 @@ const ptBR: readonly HelpSection[] = [
           },
           { term: 'description', text: 'Texto de ajuda exibido no editor.' },
           {
+            term: 'appearance',
+            text: 'Opcional (a partir da formatVersion 31), só em campos do primeiro nível: true marca o campo como ligado em um estilo, false como copiado. Sem ela o tipo decide: enum, number, color e icon são ligados; string, date e table são copiados; um ref nunca entra em um estilo. Em um campo ref e em uma coluna de table é um erro.',
+          },
+          {
             term: 'codeOnly',
             text: 'Opcional (a partir da formatVersion 24), só em campos do tipo: true marca uma propriedade deliberadamente não visual. O validador da biblioteca não avisa que o desenho a deixa de fora e avisa se o desenho a usa. false é o mesmo que não ter a chave. Em coluna de table é erro.',
           },
@@ -2223,6 +2299,11 @@ const ptBR: readonly HelpSection[] = [
         kind: 'p',
         text: 'Grupos de campos e exibição condicional (formatVersion 26): fieldGroups no tipo, group em um campo do tipo e visibleWhen em um campo do tipo ou em um grupo mudam só o que o painel de Detalhes mostra. Cada chave de visibleWhen é um campo enum, string ou number do mesmo tipo, nunca o próprio campo, e a condição de um grupo não pode citar um campo desse grupo; uma lista vale por qualquer um dos valores e várias chaves valem todas juntas. A condição lê o valor guardado (um valor ausente ou null lê o default do campo; sem default, não casa com nada) e nunca a visibilidade do outro campo, então uma cascata lista toda chave que importa. Um campo dentro de um grupo com condição só aparece quando as duas valem. required: true em um campo que pode ficar oculto é erro, porque ocultar nunca deixa uma anotação incompleta. Um campo oculto mantém o dado na anotação e no mapping.json; a validação, as pendências, as leituras do MCP, o get_code_hints, o desenho e o visualizador ignoram as três chaves. Um grupo é um subtítulo recolhível na posição do seu primeiro campo, um grupo com todos os campos ocultos fica de fora, e uma linha “n campos ocultos · Mostrar” os revela.',
       },
+      {
+        kind: 'p',
+        text: 'Aparência (formatVersion 31): um projeto pode guardar estilos nomeados de um tipo, um conjunto de valores dos campos que formam o seu visual. appearance em um campo do primeiro nível diz se o campo é ligado em um estilo (uma mudança posterior no estilo chega a toda instância que o usa) ou copiado (a instância recebe o valor uma vez). É um erro em um campo ref e em uma coluna de table, e uma table marcada true é ligada inteira. O campo color guarda texto #RRGGBB; o campo icon guarda o nome de um ícone do conjunto da biblioteca (ou <pacote>:<nome> para um pacote do projeto, depois), e o seu default só pode ser um nome da biblioteca.',
+      },
+      { kind: 'code', code: APPEARANCE_EXCERPT },
     ],
   },
   {
@@ -2235,6 +2316,14 @@ const ptBR: readonly HelpSection[] = [
           { term: 'string', text: 'Texto.' },
           { term: 'number', text: 'Número, inteiro ou decimal.' },
           { term: 'date', text: 'Data ISO AAAA-MM-DD.' },
+          {
+            term: 'color',
+            text: 'A partir da formatVersion 31. Texto #RRGGBB (o editor escreve em maiúsculas). Aceita default e vale também como tipo de coluna de table.',
+          },
+          {
+            term: 'icon',
+            text: 'A partir da formatVersion 31. O nome de um ícone do conjunto da biblioteca, ou <pacote>:<nome> para um pacote do projeto. O seu default só pode ser um nome da biblioteca; vale também como tipo de coluna de table. Um nome que não existe em lugar nenhum desenha o marcador com o aviso de ícone desconhecido.',
+          },
           {
             term: 'enum',
             text: 'Uma das options. Booleanos são enum (ex: ["sim", "não"]).',
@@ -2709,6 +2798,27 @@ const ptBR: readonly HelpSection[] = [
           'Um tipo sem usage nunca é erro nem aviso, em um arquivo de qualquer versão.',
         ],
       },
+      {
+        kind: 'p',
+        text: 'A formatVersion 31 acrescenta styles no tipo: aparências de exemplo nomeadas do tipo, como documentação e como oferta a quem monta uma tela; um estilo nunca entra em um projeto sozinho. Cada estilo tem um name, uma description opcional e os valores de alguns dos campos do tipo. A biblioteca que documenta os seus estilos o faz em uma seção "Styles" do documento do tipo, uma linha por estilo: uma convenção, não uma chave do formato.',
+      },
+      { kind: 'code', code: inPtBR(STYLES_EXCERPT) },
+      {
+        kind: 'terms',
+        items: [
+          {
+            term: 'styles',
+            text: 'Opcional, só na formatVersion 31, em qualquer tipo: uma lista não vazia de { name, description?, values }. name não é vazio e é único no tipo, ignorando maiúsculas. values guarda só campos do tipo, nunca um campo ref; cada valor é válido para o seu campo e uma linha de table não tem _id, como em examples. Antes da 31 o erro é só é permitido com formatVersion 31, em styles.',
+          },
+        ],
+      },
+      {
+        kind: 'list',
+        items: [
+          'styles fica fora do contrato de versões: acrescentar, mudar ou remover não é uma quebra e não pede migração.',
+          'No nível 3 da biblioteca, um valor icon (ou o default de um campo icon) que não está no conjunto de ícones da biblioteca é um aviso.',
+        ],
+      },
     ],
   },
   {
@@ -2935,6 +3045,7 @@ const ptBR: readonly HelpSection[] = [
           'icons: o nome do ícone (^[a-z0-9][a-z0-9-_]*$) aponta para { viewBox?, mirror?, clip?, paths }. paths é uma lista não vazia de { d, fill?, stroke?, width?, cap?, join?, fillRule? }: d são os dados SVG; fill e stroke são true (a cor do nó icon), false (nada) ou uma cor própria; width é a largura do traço em unidades do viewBox (padrão 1); cap (butt, round, square) e join (miter, round, bevel) como em stroke do componente.',
           'fillRule (formatVersion 3 do arquivo, por caminho, nonzero por padrão ou evenodd): com evenodd as formas internas de um caminho (o furo de um anel, o meio de uma estrela que se cruza) são recortadas, como no SVG. Vale só para o preenchimento. fillRule num arquivo formatVersion 1 ou 2 é o erro só é permitido com formatVersion 3.',
           'Gradiente e clip (formatVersion 4 do arquivo): o fill de um caminho pode ser um gradiente { type: linear, angle | from e to, stops }, { type: radial, center?, radius?, stops } ou { type: angular, center?, angle?, stops }, medido no viewBox do ícone (center em frações, radius e from/to em unidades do viewBox); stops são ao menos 2 { offset de 0 a 1, color } com cores literais, e a cor do nó icon não tinge o gradiente. O clip do ícone { d, fillRule? } (em unidades do viewBox) recorta todos os caminhos do ícone. Gradiente ou clip num arquivo formatVersion 1 a 3 é o erro só é permitido com formatVersion 4.',
+          'A partir da formatVersion 31 um campo icon guarda o nome de um destes ícones (ou <pacote>:<nome> para um pacote do projeto, depois) e o nó icon o lê; o default do campo só pode ser um nome deste conjunto.',
           'O arquivo faz parte do pacote: a app o copia com a pasta, e a especialização que declara icons não vale como arquivo isolado.',
           'Validação da biblioteca: nível 1, o arquivo existe e é um mapping-icons válido; nível 2, todo nome literal de um nó icon existe no conjunto; nível 3, a opção de um campo enum lido pelo name de um nó icon que não está no conjunto gera aviso.',
         ],
@@ -3052,7 +3163,7 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 30), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 31), id, name e version obrigatórios; version inteiro ≥ 1;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',
           'todo tipo com requiresOwner: true aparece no allowedChildren de algum tipo (na formatVersion 11, no conjunto resolvido dos filhos de algum dono: por id, por camada inteira ou por grupo);',
@@ -3077,6 +3188,7 @@ const ptBR: readonly HelpSection[] = [
           'formatVersion 26, fieldGroups, group e visibleWhen: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho da chave); group e visibleWhen só em um campo do tipo (em coluna de table o erro é só é válido em um campo, não em uma coluna de table); o id de fieldGroups é [a-z0-9-]+ e único, um grupo que nenhum campo cita é o grupo de campos "<id>" não tem campo, e um grupo não declarado é o grupo de campos "<id>" não está declarado em fieldGroups; visibleWhen é um objeto não vazio cujas chaves são campos enum, string ou number do tipo (o campo "<key>" não existe no tipo, ou visibleWhen só cita campos enum, string ou number), nunca o próprio campo e, em um grupo, nunca um campo desse grupo; required: true em um campo com visibleWhen ou em um grupo com visibleWhen é um campo obrigatório não pode ficar oculto: tire required ou visibleWhen;',
           'formatVersion 28, completion: só na versão 28 (antes dela o erro é only allowed with formatVersion 28, em completion) e só em campo ou coluna string; rules uma lista de 1 a 32 regras (cannot be empty, at most 32 rules), uma regra só com after, items, itemsBy e insert; after de 1 a 200 caracteres (at most 200 characters) no subconjunto aceito (not supported in a completion pattern: backreference, lookahead, lookbehind ou outra construção; invalid pattern: <motivo>; repeat count above 100) com um grupo de captura (a rule needs a capture group for the typed text); items uma lista sob as regras de suggestions ou um mapa de listas (an items map needs itemsBy; itemsBy needs an items map; "<nome>" is not a named group of after); insert com $item, $0 no máximo uma vez e $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
           'formatVersion 29, design e topics: só na versão 29 (antes dela o erro é só é permitido com formatVersion 29, em design e em documents[n].topics); design é um objeto estrito com ao menos uma de spacing, typography, actions e rules, e cada objeto dentro dele é estrito; spacing.scale é { "$tokens": "<grupo>" } de um grupo de tokens numéricos ou uma lista de ao menos 2 números acima de 0 ou { "$token": "<nome>" }; spacing.screenMargin é um número a partir de 0, um { "$token" } ou { by, values } com by um conjunto de classes da especialização e um valor para qualquer uma das suas classes (uma classe omitida usa o padrão por largura); typography.roles é { "$tokens": "<grupo>" } ou uma lista de nomes de token, cada um composto com um size numérico ou um token numérico; actions.primary é uma lista de { type, where? } com um tipo da especialização e where citando campos enum do tipo e suas opções; rules é uma lista de regras próprias { id, topic, text, severity?, why? } (id lib.<nome> e único, topic um de spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content e accessibility, text de 1 a 500 caracteres, severity must ou should) e de mudanças { overrides, reason, off?, params?, check? } (overrides o id de uma regra genérica, uma vez; reason de 1 a 500 caracteres, obrigatório; ao menos um de off, params e check; off true exclui os outros dois; params números a partir de 0; check só false), e uma biblioteca pode mudar ou desligar qualquer regra, as must inclusive, com o seu motivo; topics em um documento é uma lista de ao menos um id de tópico distinto dos doze acima. Dois avisos, em um arquivo válido: design-unknown-rule (um overrides que nenhuma regra do catálogo do guia de design tem) e design-unknown-param (um nome em params que a regra não tem); o catálogo cresce com a versão do MCP e a orientação ignora uma entrada que tenha um dos dois.',
+          'formatVersion 31, color, icon, appearance e styles: só na versão 31 (antes dela o erro é só é permitido com formatVersion 31, no caminho do tipo do campo ou da coluna, de appearance ou de styles); o default de color é #RRGGBB e o de icon é um nome da biblioteca ([a-z0-9][a-z0-9-_]*, nunca <pacote>:<nome>); appearance é true ou false, só em um campo do primeiro nível que não seja ref (erro em um campo ref e em uma coluna de table); styles é uma lista não vazia de objetos estritos com name (não vazio, único no tipo ignorando maiúsculas), description opcional e values só com campos do tipo, nunca um campo ref, cada um válido para o seu campo e sem _id em uma linha de table.',
           'formatVersion 30, usage no tipo: só na versão 30 (antes dela o erro é só é permitido com formatVersion 30, em usage); um objeto estrito com ao menos um de when, whenNot, aliases, emphasis e related; when e whenNot de 1 a 400 caracteres; aliases uma lista de 1 a 16 textos de 1 a 48 caracteres, distintos depois de aparar e ignorando maiúsculas e acentos; emphasis um nível ou { field, high?, medium?, low? } com field um campo enum do primeiro nível do tipo, ao menos um nível, cada opção do campo, em um lugar só; related uma lista de 1 a 12 ids distintos de tipos da especialização, nunca o próprio tipo. Um tipo sem usage nunca é erro nem aviso.',
           'formatVersion 27, touchTarget.spacing na raiz e no tipo: só na versão 27 (antes dela o erro é só é permitido com formatVersion 27, no caminho touchTarget.spacing, mesmo com false); um valor que não é true nem false é deve ser true ou false; true com mode "expanded" é spacing: só é válido com mode "visual"; true com width diferente de height é spacing: exige width igual a height.',
           'formatVersion 24, codeOnly em um campo: só na versão 24 (antes dela o erro é só é permitido com formatVersion 24); um booleano; em coluna de table o erro é só é válido em um campo, não em uma coluna de table;',

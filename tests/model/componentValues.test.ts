@@ -12,7 +12,9 @@ import {
   type Project,
 } from '../../src/model';
 import { SPEC_ID, componentProject, testSpec } from './componentFixtures';
+import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 
+const CHIP_TYPE = chipSpec().layers[0]!.annotationTypes.find((t) => t.id === 'chip')!;
 const TEXT = (testSpec().layers[0]?.annotationTypes ?? []).find((t) => t.id === 'text')!;
 
 /** Writes values straight into the annotation, without the actions' validation (scenarios the model would refuse). */
@@ -207,5 +209,29 @@ describe('drawingValues: references', () => {
       values: expect.objectContaining({ target: null }),
       warnings: [],
     });
+  });
+});
+
+describe('drawingValues follows a style (TS4, #4147)', () => {
+  it('a linked field stored empty reads the style value; an override wins; no style changes nothing', () => {
+    const styled = (extra: Record<string, JsonValue> = {}) => {
+      let q = addStyle(chipProject(), 'S1', { tint: '#AABBCC', size: 'm' });
+      q = addChip(q, 'A1', { style: 'S1' });
+      for (const [k, v] of Object.entries(extra)) q = setFieldValue(q, 'A1', k, v);
+      return q;
+    };
+    const read = (q: Project) =>
+      drawingValues(
+        q,
+        q.annotations.find((a) => a.id === 'A1')!,
+        CHIP_TYPE,
+      ).values;
+    expect(read(styled())).toMatchObject({ tint: '#AABBCC', size: 'm' });
+    expect(read(styled({ tint: '#010203' }))).toMatchObject({
+      tint: '#010203',
+      size: 'm',
+    });
+    const plain = addChip(chipProject(), 'A1');
+    expect(read(plain)).toMatchObject({ tint: '#112233', size: null });
   });
 });
