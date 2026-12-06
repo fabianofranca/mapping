@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import {
   type Catalog,
   type CatalogEntry,
+  type CatalogMode,
   type FieldValues,
   type JsonValue,
   catalogSurface,
@@ -38,8 +39,8 @@ interface PlaygroundProps {
   /** The specialization and its package images (absent = the placeholder). */
   readonly specId?: string;
   readonly images?: CatalogImages;
-  /** The library's drawing mode (absent = its default one). */
-  readonly mode?: string;
+  /** The drawing mode, a token selection (absent = the default entry of every axis). */
+  readonly mode?: CatalogMode;
 }
 
 interface Drawn {

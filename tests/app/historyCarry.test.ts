@@ -14,6 +14,7 @@ import { createCanvasViewState } from '../../src/canvas/viewState';
 import { createPage } from '../../src/model';
 import { FILTER_START, setCanvasFilter } from '../../src/store/canvasFilter';
 import { createEditorUi, peekSelectedItems, selectItems } from '../../src/store/ui';
+import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 import { propose } from '../model/proposalFixtures';
 import { pagesProject } from '../store/pageHarness';
 import { openHarness } from '../store/proposalHarness';
@@ -35,6 +36,7 @@ function state(patch: Partial<HistoryViewState> = {}): HistoryViewState {
     selection: [],
     reviewView: null,
     canvasFilter: FILTER_START,
+    viewDrawingMode: VIEW_DRAWING_START,
     ...patch,
   };
 }
@@ -84,6 +86,7 @@ describe('captureViewState', () => {
       ],
       reviewView: null,
       canvasFilter: ui.canvasFilter.peek(),
+      viewDrawingMode: ui.viewDrawingMode.peek(),
     });
   });
 
@@ -474,5 +477,48 @@ describe('the view source registry', () => {
     registerViewSource(open, second);
     stopFirst();
     expect(viewSourceOf(open)).toBe(second);
+  });
+});
+
+describe('the person view of the drawing mode (stage #4347, decision 12)', () => {
+  const dark = { mode: { theme: 'dark' }, lastAxis: 'theme' };
+
+  it('captureViewState reads the view of the editor', async () => {
+    const { source, ui } = await setup();
+    ui.viewDrawingMode.value = dark;
+    expect(captureViewState(source).viewDrawingMode).toBe(dark);
+  });
+
+  it('applyViewState restores the wanted view in the new editor and reports it as applied', async () => {
+    const { target, ui } = await setup();
+    const result = applyViewState(target, state({ viewDrawingMode: dark }), {
+      comparison: false,
+    });
+    expect(ui.viewDrawingMode.peek()).toBe(dark);
+    expect(result.applied.viewDrawingMode).toBe(dark);
+  });
+
+  it('a History session never writes the view: applying it leaves localStorage alone', async () => {
+    const { target } = await setup();
+    applyViewState(target, state({ viewDrawingMode: dark }), { comparison: false });
+    expect(localStorage.getItem('mapping.viewDrawingMode')).toBeNull();
+  });
+
+  it('nextWanted keeps the wanted view when the view was left as applied, and takes the person change', () => {
+    const wanted = state({ viewDrawingMode: dark });
+    const applied = state({ viewDrawingMode: VIEW_DRAWING_START });
+    expect(nextWanted(wanted, applied, { ...applied }).viewDrawingMode).toBe(dark);
+    const changed = { mode: { theme: 'light' }, lastAxis: 'theme' };
+    expect(
+      nextWanted(wanted, applied, { ...applied, viewDrawingMode: changed })
+        .viewDrawingMode,
+    ).toBe(changed);
+  });
+
+  it('a view equal in content is not a change', () => {
+    const wanted = state({ viewDrawingMode: dark });
+    const applied = state({ viewDrawingMode: { ...dark, mode: { ...dark.mode } } });
+    const current = { ...applied, viewDrawingMode: { ...dark, mode: { ...dark.mode } } };
+    expect(nextWanted(wanted, applied, current).viewDrawingMode).toBe(dark);
   });
 });

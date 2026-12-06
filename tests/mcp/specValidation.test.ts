@@ -155,6 +155,47 @@ describe('valid files', () => {
     expect(keys.indexOf('usage')).toBe(keys.indexOf('components') + 1);
   });
 
+  it('counts the screen patterns after the examples; a library without patterns is never an error or a warning (stage #3591)', async () => {
+    const spec = (patterns?: unknown): Json => ({
+      format: 'mapping-spec',
+      formatVersion: 32,
+      id: 'ui',
+      name: 'UI',
+      version: 1,
+      layers: [
+        {
+          id: 'controls',
+          name: 'Controls',
+          color: '#112233',
+          annotationTypes: [{ id: 'button', name: 'Button', fields: [] }],
+        },
+      ],
+      ...(patterns === undefined ? {} : { patterns }),
+    });
+    const withTwo = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(
+          spec([
+            { id: 'a', name: 'A', file: 'patterns/a.json' },
+            { id: 'b', name: 'B', file: 'patterns/b.json' },
+          ]),
+        ),
+      }),
+    );
+    expect(withTwo.valid).toBe(true);
+    expect(withTwo.errors).toEqual([]);
+    expect(withTwo.spec).toMatchObject({ formatVersion: 32, patterns: 2 });
+    const keys = Object.keys(withTwo.spec as object);
+    expect(keys.indexOf('patterns')).toBe(keys.indexOf('examples') + 1);
+    const without = ok(
+      await mcp.call<Validated>('validate_specialization', { text: text(spec()) }),
+    );
+    expect(without.valid).toBe(true);
+    expect(without.errors).toEqual([]);
+    expect(without.warnings ?? []).toEqual([]);
+    expect(without.spec).toMatchObject({ patterns: 0 });
+  });
+
   it('warns about a declared but unused platform and a type without code, without invalidating', async () => {
     const spec = sdui();
     // The SDUI `screen` no longer has `code`; the `desktop` platform is used by nobody.

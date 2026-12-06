@@ -44,6 +44,7 @@ function manualRenderer() {
 type Renderer = ReturnType<typeof manualRenderer>['renderer'];
 
 function page(renderer: Renderer, mode?: string) {
+  // The drawing mode is a token selection; a `modes` library has the one axis `mode`.
   return (
     <CatalogPage
       catalog={catalog}
@@ -51,7 +52,7 @@ function page(renderer: Renderer, mode?: string) {
       specId="m3"
       version={1}
       renderer={renderer}
-      {...(mode === undefined ? {} : { mode })}
+      {...(mode === undefined ? {} : { mode: { mode } })}
     />
   );
 }

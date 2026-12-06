@@ -1583,7 +1583,20 @@ export const enUS = {
     'Draws the component over the photo. On containers without a file it always shows.',
   'drawingMode.title': 'Drawing mode',
   'drawingMode.intro':
-    'Picks the mode (light, dark…) of the specializations tokens the components are drawn with. It does not change the interface theme.',
+    "The project's default: saved in the project, used for the agent's renders and audits, and what everyone sees until they pick their own view with Drawing in the toolbar.",
+  'drawingView.label': 'Drawing: {value}',
+  'drawingView.prefix': 'Drawing:',
+  'drawingView.tooltip':
+    'Drawing mode you see: {value}. Project default: {project}. Only for you, in this browser; not the interface theme.',
+  'drawingView.list': 'Drawing mode you see',
+  'drawingView.heading': 'Your view',
+  'drawingView.intro':
+    "Only for you, in this browser. The project's default is in Settings › Drawing mode.",
+  'drawingView.projectTag': 'project default',
+  'drawingView.pin': '{container} pins {axis}: {entry}',
+  'drawingView.useProject': "Use the project's default",
+  'drawingView.toast': 'Your view: {value}',
+  'shortcuts.drawingView': 'Drawing mode you see: next (Shift: previous)',
   'drawingMode.label': 'Drawing mode',
   'drawingMode.light': 'Light',
   'drawingMode.dark': 'Dark',

@@ -31,6 +31,9 @@ import { selectItems, setEditing } from '../../src/store/ui';
 import { createHarness, type Harness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
+import { viewProject } from '../support/viewDrawingFixtures';
+import { projectWithModes } from '../components/drawingModeFixtures';
+import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 
 // Editor shortcuts wired to the store, the UI and the canvas: what each key really does
 // (the key → shortcut translation is tested separately, in `shortcuts.test.ts`).
@@ -349,6 +352,72 @@ describe('useEditorShortcuts: Esc without view mode', () => {
     s.harness.ui.selection.value = { kind: 'marking', id: 'M2' };
     s.press('Escape');
     expect(s.harness.ui.selection.value).toBeNull();
+  });
+});
+
+describe('useEditorShortcuts: drawing view (Alt+M, stage #4347)', () => {
+  const FOUR = {
+    axes: { theme: ['light', 'dark', 'sepia', 'ocean'] },
+    values: {},
+  };
+  // The person's view is stored per project copy: each test starts from an empty store.
+  beforeEach(() => localStorage.clear());
+
+  it('cycles the first axis, wraps around, shows the toast and writes nothing', () => {
+    const s = setup({ project: viewProject(FOUR) });
+    const before = s.harness.project();
+    expect(s.press('m', { alt: true }, { code: 'KeyM' }).defaultPrevented).toBe(true);
+    expect(s.harness.ui.viewDrawingMode.value).toEqual({
+      mode: { theme: 'dark' },
+      lastAxis: 'theme',
+    });
+    expect(s.harness.ui.toast.value).toBe(
+      t('drawingView.toast', { value: 'theme Dark' }),
+    );
+    s.press('m', { alt: true }, { code: 'KeyM' });
+    s.press('m', { alt: true }, { code: 'KeyM' });
+    expect(s.harness.ui.viewDrawingMode.value.mode).toEqual({ theme: 'ocean' });
+    s.press('m', { alt: true }, { code: 'KeyM' });
+    // Back to the project's own entry: the axis is cleared, `lastAxis` stays.
+    expect(s.harness.ui.viewDrawingMode.value).toEqual({
+      mode: {},
+      lastAxis: 'theme',
+    });
+    s.press('m', { alt: true, shift: true }, { code: 'KeyM' });
+    expect(s.harness.ui.viewDrawingMode.value.mode).toEqual({ theme: 'ocean' });
+    expect(s.harness.project()).toBe(before);
+    expect(s.harness.store.canUndo.value).toBe(false);
+  });
+
+  it('follows lastAxis, and the toast of the mode axis shows only the entry', () => {
+    const s = setup({ project: viewProject() });
+    s.harness.ui.viewDrawingMode.value = { mode: {}, lastAxis: 'contrast' };
+    s.press('m', { alt: true }, { code: 'KeyM' });
+    expect(s.harness.ui.viewDrawingMode.value.mode).toEqual({ contrast: 'high' });
+    cleanup();
+    const modes = setup({ project: projectWithModes() });
+    modes.press('m', { alt: true }, { code: 'KeyM' });
+    expect(modes.harness.ui.toast.value).toBe(t('drawingView.toast', { value: 'Dark' }));
+  });
+
+  it('works in View and in a read-only project', () => {
+    const view = setup({ project: viewProject(FOUR), readOnly: true });
+    view.harness.ui.editing.value = false;
+    view.press('m', { alt: true }, { code: 'KeyM' });
+    expect(view.harness.ui.viewDrawingMode.value.mode).toEqual({ theme: 'dark' });
+  });
+
+  it('does nothing in a text field, and nothing without a declared axis of 2+ entries', () => {
+    const typing = setup({ project: viewProject(FOUR) });
+    const input = document.createElement('input');
+    document.body.append(input);
+    expect(pressOn(input, 'm', { alt: true }).defaultPrevented).toBe(false);
+    expect(typing.harness.ui.viewDrawingMode.value).toBe(VIEW_DRAWING_START);
+    cleanup();
+    const none = setup();
+    expect(none.press('m', { alt: true }, { code: 'KeyM' }).defaultPrevented).toBe(false);
+    expect(none.harness.ui.viewDrawingMode.value).toBe(VIEW_DRAWING_START);
+    expect(none.harness.ui.toast.value).toBeNull();
   });
 });
 

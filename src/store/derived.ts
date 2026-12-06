@@ -103,6 +103,7 @@ import {
   type ThreadSources,
 } from './threadDerived';
 import type { EditorUi } from './ui';
+import { withViewDrawingMode } from './viewDrawingMode';
 
 // Derived editor state (docs/ARCHITECTURE.md, "Performance"): computed once from the project
 // and the UI and read by the canvas, panel and list. Nothing here depends on the viewport, so
@@ -191,6 +192,14 @@ export interface EditorDerived {
    * is re-instantiated. It reads the same signals: it can be called inside a `computed`.
    */
   drawingsOf(p: Project | null): ComponentDrawings;
+  /**
+   * Drawings of `p` as the person sees them (stage #4347, decisions 15 and 17): `p` with the person's
+   * drawing mode (`ui.viewDrawingMode`) over the project's. With no choice of their own it is
+   * `drawingsOf(p)` itself (the same `Map`, zero extra work); with one it uses a second cache, so the
+   * project-mode drawings that the audit and the pending items read do not thrash. Only the canvas, the
+   * previews and the image export call it; reads the same signals.
+   */
+  viewDrawingsOf(p: Project | null): ComponentDrawings;
   /**
    * Markings whose drawing is visible: they have a drawing, the image is a container without a file
    * or the person
@@ -616,21 +625,31 @@ export function createEditorDerived(
   // gesture preview:
   // the dragged marking is the only one re-instantiated, and the others keep the same object.
   const drawingCache = createDrawingCache();
-  const drawings = (p: Project | null): ComponentDrawings => {
-    const catalog = components.catalog.value;
-    // Without components (most projects) there is nothing to traverse on every edit.
-    if (catalog.size === 0) return NO_DRAWINGS;
-    return drawingCache(
-      p,
-      catalog,
-      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
-      components.fontsEpoch.value,
-      t('annotation.untitled'),
-    );
-  };
+  const drawingsWith =
+    (cache: ReturnType<typeof createDrawingCache>) =>
+    (p: Project | null): ComponentDrawings => {
+      const catalog = components.catalog.value;
+      // Without components (most projects) there is nothing to traverse on every edit.
+      if (catalog.size === 0) return NO_DRAWINGS;
+      return cache(
+        p,
+        catalog,
+        memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+        components.fontsEpoch.value,
+        t('annotation.untitled'),
+      );
+    };
+  const drawings = drawingsWith(drawingCache);
   const scenes = computed((): ComponentDrawings => drawings(project.value));
   const drawingsOf = (p: Project | null): ComponentDrawings =>
     p === project.value ? scenes.value : drawings(p);
+  // The person's view of the drawing mode (decisions 15 and 17): its own cache, so switching the view
+  // never re-instantiates what the project-mode cache holds. No choice of their own is the identity.
+  const viewDrawings = drawingsWith(createDrawingCache());
+  const viewDrawingsOf = (p: Project | null): ComponentDrawings => {
+    const seen = withViewDrawingMode(p, ui.viewDrawingMode.value);
+    return seen === p ? drawingsOf(p) : viewDrawings(seen);
+  };
 
   // Model pending items plus what only the drawing knows: "the component does not fit" and the
   // children a slot does not accept or that go past its `max` (decisions 7 and 10 of #1080). Without a
@@ -1073,6 +1092,7 @@ export function createEditorDerived(
     inactiveFields,
     floatingMarkings,
     drawingsOf,
+    viewDrawingsOf,
     drawnMarkings,
     drawingLayers,
     drawingSpecs,

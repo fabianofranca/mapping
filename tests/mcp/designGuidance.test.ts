@@ -11,7 +11,11 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESIGN_RULES, DESIGN_TOPICS, rulesOfTopic } from '../../src/model';
 import { MUST_SHOULD_SENTENCE } from '../../src/model/design/guideText';
-import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries';
+import {
+  SCREEN_LIBRARIES,
+  retargetPatterns,
+  type ScreenLibrary,
+} from '../support/screenLibraries';
 import { acceptAllAndApply, errorOf, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
@@ -142,6 +146,8 @@ function copyLibrary(
   const spec = JSON.parse(readFileSync(file, 'utf8')) as Json;
   edit(spec);
   writeFileSync(file, JSON.stringify(spec, null, 2));
+  if (typeof spec.id === 'string' && spec.id !== lib.id)
+    retargetPatterns(dir, lib.id, spec.id);
   return `specializations/${folder}`;
 }
 

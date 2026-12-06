@@ -15,6 +15,7 @@ import {
   type TokenFacts,
 } from './designInputs';
 import type {
+  DesignComponent,
   DesignComponents,
   ResolvedScale,
   ResolvedScreenMargin,
@@ -167,6 +168,13 @@ function declaredMargin(
 const fillsBothAxes = (sizing: unknown): boolean =>
   isObject(sizing) && sizing.width === 'fill' && sizing.height === 'fill';
 
+/**
+ * The structural reading of a screen's root (decision 16 of #3585, decision 22 of #3591): a component whose
+ * root `sizing` is the literal `fill` on both axes and whose template has a slot.
+ */
+export const fillsScreenRoot = (component: DesignComponent): boolean =>
+  fillsBothAxes(component.sizing) && hasSlot(component.template);
+
 /** The horizontal side of a template root's `layout.padding` (decision 16), or `undefined`. */
 function horizontalPadding(padding: unknown, facts: TokenFacts): ScaleStep | undefined {
   if (!Array.isArray(padding)) return quantityOf(padding, facts);
@@ -201,7 +209,7 @@ function componentMargin(
 ): ResolvedScreenMargin | undefined {
   const found: ScaleStep[] = [];
   for (const component of components.values()) {
-    if (!fillsBothAxes(component.sizing) || !hasSlot(component.template)) continue;
+    if (!fillsScreenRoot(component)) continue;
     const padding = rootPadding(component.template, facts);
     if (padding !== undefined) found.push(padding);
   }

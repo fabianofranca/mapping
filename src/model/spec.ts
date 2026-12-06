@@ -46,6 +46,7 @@ import {
   type SpecContainerClassSet,
 } from './containerClasses';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
+import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
 import {
   STYLES_VERSION,
@@ -175,7 +176,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // the version contract too (see `specUsage.ts`);
 // version 31 is 30 plus the `color` and `icon` field types, `appearance` on a top-level field (linked or
 // copied into the project) and example `styles` on the type (stage #4147: named sets of values for the
-// appearance fields), `appearance` and `styles` outside the version contract (see `specStyles.ts`).
+// appearance fields), `appearance` and `styles` outside the version contract (see `specStyles.ts`);
+// version 32 is 31 plus `patterns` at the root (stage #3591: the screen patterns of a library, each one a
+// file of the package), kept as written and outside the version contract too (see `specPatterns.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -188,11 +191,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 31;
+export const SPEC_FORMAT_VERSION = 32;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31,
+  25, 26, 27, 28, 29, 30, 31, 32,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -728,6 +731,8 @@ export interface Spec {
   documents?: SpecDocument[];
   /** The library's design rules, as written (`formatVersion` 29 only; checked by `checkDesign`). */
   design?: SpecDesign;
+  /** The library's screen patterns, as written (`formatVersion` 32 only; checked by `checkPatterns`). */
+  patterns?: SpecPattern[];
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -922,7 +927,7 @@ export type RawField = z.infer<typeof fieldShape>;
  * `default` of a `fill-field` step, the value of an example); `undefined` if it works.
  */
 function valueProblem(
-  type: RawField['type'],
+  type: string,
   options: readonly string[] | undefined,
   value: unknown,
 ): string | undefined {
@@ -1350,51 +1355,84 @@ const exampleShape = z
 
 type RawExample = z.infer<typeof exampleShape>;
 
+/** Reports a problem of an example's values at a path inside them, with a text or a catalog message. */
+export type ExampleReport = (
+  path: (string | number)[],
+  message: string | SpecMsg,
+) => void;
+
+/** The part of a field the value checks read (a type's field as parsed, or as the raw file has it). */
+export interface ExampleField {
+  readonly key: string;
+  readonly type: string;
+  readonly options?: readonly string[] | undefined;
+  readonly columns?: readonly unknown[] | undefined;
+}
+
+/**
+ * The values of a type example (a field's key → its value) against the fields of the type: a key that is not a
+ * field, a `ref`, a value of the wrong kind or outside the options, and the rows of a `table`. `report` gets the
+ * path inside `values` (`[key]`, or `[key, rowIndex, column]`), under `base`. A pattern file's node `values` use it too.
+ */
+export function checkExampleValues(
+  fields: readonly ExampleField[],
+  values: Readonly<Record<string, unknown>>,
+  base: (string | number)[],
+  report: ExampleReport,
+): void {
+  const byKey = new Map(
+    fields.filter((f) => f.type !== REMOVED_FIELD_TYPE).map((f) => [f.key, f]),
+  );
+  for (const [k, value] of Object.entries(values)) {
+    const field = byKey.get(k);
+    const at = [...base, k];
+    if (!field) {
+      report(at, specMsg('spec.notTypeField', { key: k }));
+    } else if (value === null) {
+      continue;
+    } else if (field.type === 'table') {
+      if (Array.isArray(value)) checkExampleRows(field, value, at, report);
+      else report(at, specMsg('spec.exampleTableNeedsRows'));
+    } else if (field.type === 'ref') {
+      report(at, 'a "ref" field takes no value in an example');
+    } else {
+      const problem = valueProblem(field.type, field.options, value);
+      if (problem !== undefined) report(at, problem);
+    }
+  }
+}
+
 /** Unique names and values that fit the fields (the mode is `checkExampleModes`, which knows the version). */
 function checkExamples(
   type: { fields: RawField[]; examples?: RawExample[] },
   ctx: z.RefinementCtx,
 ): void {
-  const fields = new Map(
-    type.fields.filter((f) => f.type !== REMOVED_FIELD_TYPE).map((f) => [f.key, f]),
-  );
   const names = new Set<string>();
   (type.examples ?? []).forEach((example, i) => {
     const p = ['examples', i];
-    const add = (sub: (string | number)[], message: string | SpecMsg) =>
-      addSpecIssue(ctx, [...p, ...sub], message);
-
     if (names.has(example.name)) {
-      add(['name'], specMsg('spec.exampleNameRepeated', { name: example.name }));
+      addSpecIssue(
+        ctx,
+        [...p, 'name'],
+        specMsg('spec.exampleNameRepeated', { name: example.name }),
+      );
     }
     names.add(example.name);
-
-    for (const [k, value] of Object.entries(example.values ?? {})) {
-      const field = fields.get(k);
-      if (!field) {
-        add(['values', k], specMsg('spec.notTypeField', { key: k }));
-      } else if (value === null) {
-        continue;
-      } else if (field.type === 'table') {
-        if (Array.isArray(value))
-          checkExampleRows(field, value, [...p, 'values', k], ctx);
-        else add(['values', k], specMsg('spec.exampleTableNeedsRows'));
-      } else if (field.type === 'ref') {
-        add(['values', k], 'a "ref" field takes no value in an example');
-      } else {
-        const problem = valueProblem(field.type, field.options, value);
-        if (problem !== undefined) add(['values', k], problem);
-      }
-    }
+    checkExampleValues(
+      type.fields,
+      example.values ?? {},
+      [...p, 'values'],
+      (path, message) => addSpecIssue(ctx, path, message),
+    );
   });
 }
 
 /** The rows of a `table` field's example: column → value objects, each cell of the column's type. */
 function checkExampleRows(
-  field: RawField,
+  field: ExampleField,
   rows: readonly unknown[],
   path: (string | number)[],
-  ctx: z.RefinementCtx,
+  report: ExampleReport,
 ): void {
   const columns = new Map<string, RawField>();
   for (const raw of field.columns ?? []) {
@@ -1404,26 +1442,21 @@ function checkExampleRows(
   rows.forEach((row, i) => {
     const rowPath = [...path, i];
     if (typeof row !== 'object' || row === null || Array.isArray(row)) {
-      addSpecIssue(ctx, rowPath, specMsg('spec.exampleRowNotObject'));
+      report(rowPath, specMsg('spec.exampleRowNotObject'));
       return;
     }
     for (const [key, cell] of Object.entries(row)) {
       const cellPath = [...rowPath, key];
       const column = columns.get(key);
       if (column === undefined) {
-        addSpecIssue(
-          ctx,
-          cellPath,
-          specMsg('spec.exampleNotColumn', { key, field: field.key }),
-        );
+        report(cellPath, specMsg('spec.exampleNotColumn', { key, field: field.key }));
       } else if (cell === null) {
         continue;
       } else if (column.type === 'ref') {
-        addSpecIssue(ctx, cellPath, specMsg('spec.exampleRefCell'));
+        report(cellPath, specMsg('spec.exampleRefCell'));
       } else {
         const problem = valueProblem(column.type, column.options, cell);
-        if (problem !== undefined)
-          ctx.addIssue({ code: 'custom', path: cellPath, message: problem });
+        if (problem !== undefined) report(cellPath, problem);
       }
     }
   });
@@ -1437,7 +1470,10 @@ function checkStyleValue(
   ctx: z.RefinementCtx,
 ): void {
   if (field.type === 'table') {
-    if (Array.isArray(value)) checkExampleRows(field, value, path, ctx);
+    if (Array.isArray(value))
+      checkExampleRows(field, value, path, (at, message) =>
+        addSpecIssue(ctx, at, message),
+      );
     else addSpecIssue(ctx, path, specMsg('spec.exampleTableNeedsRows'));
     return;
   }
@@ -3135,6 +3171,8 @@ export const specSchema = z
     documents: z.array(documentShape).min(1, 'cannot be empty').optional(),
     // Validated by `checkDesign` (the version, the shapes and the cross checks), in superRefine.
     design: z.unknown().optional(),
+    // Validated by `checkPatterns` (the version, the shapes and the cross checks), in superRefine.
+    patterns: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3347,6 +3385,7 @@ export const specSchema = z
     checkCompletion(spec, ctx);
     checkDesign(spec, ctx);
     checkUsage(spec, ctx);
+    checkPatterns(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);

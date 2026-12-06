@@ -23,7 +23,9 @@ import {
   type Selection,
 } from '../store/ui';
 import { cancelComment } from '../store/threadUi';
+import { cycleDrawingView } from '../ui/drawingModes';
 import { useEditor } from '../ui/EditorContext';
+import { cyclable } from '../store/viewDrawingMode';
 import {
   closeToolWindow,
   showAndFocusToolWindow,
@@ -221,6 +223,10 @@ export function useEditorShortcuts(
       // View (stage #3181, decision 13): Delete, Wrap and the lock are not taken; the event goes on to the browser.
       if (EDIT_ONLY_SHORTCUTS.has(shortcut.kind) && !ui.editing.peek()) return false;
       if (shortcut.kind === 'wrap') return canWrapNow(editor, currentWrapItems(editor));
+      if (shortcut.kind === 'cycle-drawing-view') {
+        const project = shown.peek();
+        return project !== null && cyclable(project).size > 0;
+      }
       if (shortcut.kind === 'fit-selection') {
         return canFitSelection(shown.peek(), peekSelectedItems(ui));
       }
@@ -314,6 +320,8 @@ export function useEditorShortcuts(
           }
           return;
         }
+        case 'cycle-drawing-view':
+          return cycleDrawingView(ui, shown.peek(), shortcut.step);
         case 'hide-window': {
           // Whoever makes the selection rectangle has Shift pressed: with a gesture in progress, Esc cancels.
           if (canvas.current?.cancelInteraction()) return;

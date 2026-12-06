@@ -225,6 +225,12 @@ const uz = (s: Raw, usage: unknown): void => {
   type(s).fields = [{ key: 'e', type: 'enum', options: ['one', 'two'] }];
   type(s).usage = usage;
 };
+/** A valid screen pattern (formatVersion 32) and the helper that puts a `patterns` value in the spec. */
+const pat = (id: string): Raw => ({ id, name: id, file: `patterns/${id}.json` });
+const pz = (s: Raw, patterns: unknown): void => {
+  s.formatVersion = 32;
+  s.patterns = patterns;
+};
 const many = (n: number): string[] => Array.from({ length: n }, (_v, i) => `v${i}`);
 /** A type at formatVersion 31 with a `ref` field `r` (and the fields of `sz`), for the `appearance` and `styles` codes. */
 const sz = (s: Raw, edit: (t: Raw) => void): void => {
@@ -1369,6 +1375,19 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.designMustBeFalse', rulesOf({ ...change, check: true })],
   ['spec.designTextMax', rulesOf({ ...own, text: 'x'.repeat(501) })],
   ['spec.designSeverity', rulesOf({ ...own, severity: 'never' })],
+  ['spec.patternsShape', (s) => pz(s, 'x')],
+  [
+    'spec.patternsMax',
+    (s) =>
+      pz(
+        s,
+        Array.from({ length: 51 }, (_v, i) => pat(`p${i}`)),
+      ),
+  ],
+  [
+    'spec.patternFileRepeated',
+    (s) => pz(s, [pat('a'), { ...pat('b'), file: 'patterns/a.json' }]),
+  ],
   ['spec.usageAliasesShape', (s) => uz(s, { aliases: 'x' })],
   ['spec.usageLevelShape', (s) => uz(s, { emphasis: { field: 'e', high: 'one' } })],
   ['spec.usageAliasesMax', (s) => uz(s, { aliases: many(17) })],

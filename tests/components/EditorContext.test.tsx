@@ -139,6 +139,7 @@ describe('EditorContext carries the History view state', () => {
     selection: [{ kind: 'marking', id: 'M5' }],
     reviewView: 'before',
     canvasFilter: { ...FILTER_START, names: false },
+    viewDrawingMode: { mode: { theme: 'dark' }, lastAxis: 'theme' },
     // `FILTER_START` fields not listed above are kept.
   };
 
@@ -177,11 +178,13 @@ describe('EditorContext carries the History view state', () => {
     expect(context.session.perspective.id.value).toBe('V');
     expect(peekSelectedItems(context.ui)).toEqual([{ kind: 'marking', id: 'M5' }]);
     expect(context.ui.canvasFilter.value.names).toBe(false);
+    expect(context.ui.viewDrawingMode.value).toBe(WANTED.viewDrawingMode);
     expect(context.view.start).toEqual(WANTED.viewport);
     expect(context.ui.toast.value).toBeNull();
     expect(context.applied?.page.id).toBe('PG2');
     expect(JSON.stringify({ ...localStorage })).toBe(before);
     context.stopCanvasFilter();
+    context.stopViewDrawingMode();
     await context.session.close();
   });
 
@@ -196,6 +199,7 @@ describe('EditorContext carries the History view state', () => {
         'The selected item is not on this page in this version.',
     );
     context.stopCanvasFilter();
+    context.stopViewDrawingMode();
     await context.session.close();
   });
 
@@ -213,6 +217,7 @@ describe('EditorContext carries the History view state', () => {
       'The selected item is not on this page in this version.',
     );
     context.stopCanvasFilter();
+    context.stopViewDrawingMode();
     await context.session.close();
   });
 
@@ -229,6 +234,7 @@ describe('EditorContext carries the History view state', () => {
     expect(context.ui.toast.value).toBeNull();
     context.review.dispose();
     context.stopCanvasFilter();
+    context.stopViewDrawingMode();
     await context.session.close();
   });
 
@@ -247,6 +253,34 @@ describe('EditorContext carries the History view state', () => {
     expect(context.review.view.value).toBe('before');
     context.review.dispose();
     context.stopCanvasFilter();
+    context.stopViewDrawingMode();
     await context.session.close();
+  });
+});
+
+// The drawing mode the person sees is kept per project copy in this browser (stage #4347, decision 12).
+describe('EditorContext keeps the drawing mode the person sees', () => {
+  afterEach(() => localStorage.clear());
+
+  it('restores the stored view when the editor opens and stores each change', () => {
+    localStorage.setItem(
+      'mapping.viewDrawingMode',
+      JSON.stringify({
+        v: 1,
+        copies: { harness: { mode: { theme: 'dark' }, lastAxis: 'theme' } },
+      }),
+    );
+    const { context } = createHarness(sampleProject());
+    expect(context.ui.viewDrawingMode.value).toEqual({
+      mode: { theme: 'dark' },
+      lastAxis: 'theme',
+    });
+    context.ui.viewDrawingMode.value = { mode: {}, lastAxis: 'theme' };
+    const stored = JSON.parse(localStorage.getItem('mapping.viewDrawingMode') ?? 'null');
+    expect(stored.copies.harness).toEqual({ mode: {}, lastAxis: 'theme' });
+    context.stopViewDrawingMode();
+    context.ui.viewDrawingMode.value = { mode: { theme: 'light' }, lastAxis: 'theme' };
+    const after = JSON.parse(localStorage.getItem('mapping.viewDrawingMode') ?? 'null');
+    expect(after.copies.harness).toEqual({ mode: {}, lastAxis: 'theme' });
   });
 });

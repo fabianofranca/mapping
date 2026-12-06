@@ -4,6 +4,7 @@ import type { FormatRunner } from '../model';
 import type { LibraryReport } from '../model/library';
 import type { ProjectCatalog } from '../store/projectCatalogs';
 import { CatalogView } from './catalog/CatalogView';
+import { catalogModeAxes, initialCatalogMode } from './catalog/catalogMode';
 import { Button, Select, Tabs, type TabItem } from './controls';
 import { useEditor } from './EditorContext';
 import { LibraryPalette } from './LibraryPalette';
@@ -54,7 +55,7 @@ export function CatalogWindow({ onOpenSpecs, formatRunner }: CatalogWindowProps)
 }
 
 function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
-  const { session, review } = useEditor();
+  const { session, review, ui } = useEditor();
   const { add, disabledReason, error } = useAddComponent();
   const [specId, setSpecId] = useState<string | null>(null);
   // The key changes with the applied versions; the stamp, when the files may have changed.
@@ -68,6 +69,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   const current = shownEntry(entries, specId);
   useProveShown(current);
   const project = review.derived.shownProject.value;
+  const view = ui.viewDrawingMode.peek();
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
       <div class="library-empty">
@@ -98,6 +100,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
           epoch: session.components.imagesEpoch.value,
         }}
         project={project}
+        initialMode={initialCatalogMode(catalogModeAxes(current.catalog), project, view)}
         layout="list"
         {...proofProps(current)}
         {...(formatRunner === undefined ? {} : { formatRunner })}
