@@ -145,6 +145,31 @@ describe('painel.py quota: recording a reading (#4470)', () => {
   );
 
   it(
+    'an unchanged window that omits utilization keeps it even when another window of the same reading changed',
+    () => {
+      run('quota', dir, EVENT);
+      const changed =
+        '{"rateLimitType":"five_hour","status":"allowed_warning","resetsAt":1796573400,"unifiedWindows":{"five_hour":{"resetsAt":1796573400,"status":"allowed_warning"},"seven_day":{"resetsAt":1796572800,"status":"allowed"}}}';
+      run('quota', dir, changed);
+      expect(quota().types.five_hour?.status).toBe('allowed_warning');
+      expect(quota().types.seven_day?.utilization).toBe(0.34);
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+
+  it(
+    'an empty unifiedWindows falls back to the top-level window',
+    () => {
+      const reading =
+        '{"rateLimitType":"five_hour","status":"rejected","resetsAt":1796573400,"unifiedWindows":{}}';
+      run('quota', dir, reading);
+      expect(quota().types.five_hour?.status).toBe('rejected');
+      expect(quotaLogs()).toEqual([`quota: ${compact(reading)}`]);
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+
+  it(
     'refuses an invalid reading with exit 2 and writes nothing',
     () => {
       const before = [read('meta'), read('log')];

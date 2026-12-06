@@ -2365,7 +2365,7 @@ def parse_quota_reading(text):
     if overage is not None and not isinstance(overage, bool):
         raise Erro("quota: isUsingOverage must be a boolean")
     wins = obj.get("unifiedWindows")
-    if wins is None:
+    if wins is None or wins == {}:  # an empty unifiedWindows falls back to the top-level window
         return [quota_window(kind, obj, "quota")], overage
     if not isinstance(wins, dict):
         raise Erro("quota: unifiedWindows must be an object")
@@ -2382,11 +2382,12 @@ def merge_quota_windows(q, windows):
     types = q.setdefault("types", {})
     for name, status, resets, util in windows:
         prev = types.get(name)
-        changed = changed or prev is None or prev.get("status") != status or prev.get("resetsAt") != resets
+        moved = prev is None or prev.get("status") != status or prev.get("resetsAt") != resets
+        changed = changed or moved
         entry = {"status": status, "resetsAt": resets}
         if util is not None:
             entry["utilization"] = util
-        elif prev and "utilization" in prev and not changed:
+        elif prev and "utilization" in prev and not moved:
             entry["utilization"] = prev["utilization"]
         entry["at"] = now()
         types[name] = entry
