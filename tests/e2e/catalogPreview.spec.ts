@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { createProject, projectAction } from './helpers';
 
 // CP6 (#3307, decision 16 of #3300): the preview draws in a mode of the library on that mode's
-// surface, whatever the app theme; the Mode selector switches it.
+// surface, whatever the app theme; the Mode menu switches it.
 // CP5 (#3306, decisions 14 and 15 of #3300): each Catalog image covers the whole drawn area
 // (shadows, outer strokes, unclipped children), fits its frame without a scroll at 1280 and at
 // the 900 px minimum window, and View at 100% shows it at its real size.
@@ -237,17 +237,16 @@ test('Material 3 Text on a dark app: the frame is the light surface with dark te
   await page.setViewportSize(sizes[0]!);
   await openMaterial3(page);
   const dialog = await openType(page, 'text', 'Text');
-  const mode = dialog.getByRole('group', { name: 'Mode' });
-  await expect(mode.getByRole('button', { name: 'Light' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  const mode = dialog.getByRole('button', { name: /^Mode: / });
+  await expect(mode).toContainText('Light');
   const light = await frameAndInk(dialog);
   expect(light.background).toBe('rgb(254, 247, 255)');
   expect(light.ink).toBeGreaterThanOrEqual(0);
   expect(light.ink).toBeLessThan(0.4);
 
-  await mode.getByRole('button', { name: 'Dark' }).click();
+  await mode.click();
+  await page.getByRole('option', { name: 'Dark' }).click();
+  await expect(mode).toContainText('Dark');
   await expect
     .poll(async () => (await frameAndInk(dialog)).background)
     .toBe('rgb(20, 18, 24)');
@@ -271,10 +270,8 @@ test('View at 100% reads as a chip on a light and on a dark frame', async ({ pag
   await expect(expand).toHaveCSS('border-top-color', 'rgb(107, 116, 128)');
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await dialog
-    .getByRole('group', { name: 'Mode' })
-    .getByRole('button', { name: 'Dark' })
-    .click();
+  await dialog.getByRole('button', { name: /^Mode: / }).click();
+  await page.getByRole('option', { name: 'Dark' }).click();
   await expect(dialog.locator('.catalog-image-frame').first()).toHaveCSS(
     'background-color',
     'rgb(20, 18, 24)',
@@ -284,9 +281,7 @@ test('View at 100% reads as a chip on a light and on a dark frame', async ({ pag
   await expect(expand).toHaveCSS('border-top-color', 'rgb(125, 133, 144)');
 });
 
-test('a library with no modes shows no Mode selector and a white frame', async ({
-  page,
-}) => {
+test('a library with no modes shows no Mode menu and a white frame', async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize(sizes[0]!);
@@ -296,7 +291,7 @@ test('a library with no modes shows no Mode selector and a white frame', async (
     'Test catalog preview',
   );
   const dialog = await openType(page, 'badged-button', 'Badged button');
-  await expect(dialog.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^Mode: / })).toHaveCount(0);
   const { background } = await frameAndInk(dialog);
   expect(background).toBe('rgb(255, 255, 255)');
 });

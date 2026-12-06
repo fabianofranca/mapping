@@ -7,6 +7,7 @@ import { locale } from '../../src/store/settings';
 import { hideToolWindow } from '../../src/store/toolWindows';
 import { CatalogWindow } from '../../src/ui/CatalogWindow';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { material3Package, material3Spec } from '../storage/packageFixture';
 import { libraryHarness, type LibraryHarness } from './libraryHarness';
 
 // B5: the Catalog window inside the project (Components and Palette tabs).
@@ -104,6 +105,65 @@ describe('Catalog window', () => {
     });
     expect(add.disabled).toBe(true);
     expect(add.title).toBe(t('library.readOnly'));
+  });
+
+  // VM3 (#4364, decision 21 of #4347): the Gallery's Mode menu starts from the person's view, else the
+  // project's default, and what is chosen there never reaches the toolbar's view.
+  describe('Mode menu', () => {
+    const trigger = () => screen.getByRole('button', { name: /^Mode: / });
+    /** The Material 3 package applied with a library that declares the `mode` axis (light, dark). */
+    async function modeHarness() {
+      const harness = await libraryHarness({ apply: false });
+      const spec = {
+        ...material3Spec(),
+        formatVersion: 15,
+        tokens: {
+          modes: ['light', 'dark'],
+          values: { surface: { light: '#FEF7FF', dark: '#141218' } },
+        },
+      } as ReturnType<typeof material3Spec>;
+      const result = harness.actions.applySpecialization(spec, material3Package());
+      if (!result.ok) throw new Error(result.error);
+      await harness.context.session.components.whenIdle();
+      return harness;
+    }
+
+    it('starts from the project default when the person has no view of their own', async () => {
+      const harness = await modeHarness();
+      harness.actions.setProjectDrawingAxis('mode', 'dark');
+      const { user } = renderWindow(harness);
+      await openButtonPage(user);
+      expect(trigger().textContent).toContain('Dark');
+    });
+
+    it("starts from the person's view before the project's default", async () => {
+      const harness = await modeHarness();
+      harness.actions.setProjectDrawingAxis('mode', 'dark');
+      harness.ui.viewDrawingMode.value = { mode: { mode: 'light' }, lastAxis: 'mode' };
+      const { user } = renderWindow(harness);
+      await openButtonPage(user);
+      expect(trigger().textContent).toContain('Light');
+    });
+
+    it("starts from the library's default entry with neither", async () => {
+      const harness = await modeHarness();
+      const { user } = renderWindow(harness);
+      await openButtonPage(user);
+      expect(trigger().textContent).toContain('Light');
+    });
+
+    it("the Catalog's choice never changes the toolbar's view or the project", async () => {
+      const harness = await modeHarness();
+      const { user } = renderWindow(harness);
+      await openButtonPage(user);
+      const view = harness.ui.viewDrawingMode.peek();
+      const project = harness.project();
+      await user.click(trigger());
+      await user.click(screen.getByRole('option', { name: /Dark/ }));
+      expect(trigger().textContent).toContain('Dark');
+      expect(harness.ui.viewDrawingMode.peek()).toBe(view);
+      expect(harness.project()).toBe(project);
+    });
   });
 
   it('no package applied: empty state with a shortcut to the Specializations', async () => {

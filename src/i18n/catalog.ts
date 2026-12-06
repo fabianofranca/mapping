@@ -95,8 +95,8 @@ export const catalogEnUS = {
   'catalog.gallery.unavailable': 'This example could not be drawn.',
   'catalog.preview.viewFull': 'View at 100%',
   'catalog.mode.label': 'Mode',
-  'catalog.mode.light': 'Light',
-  'catalog.mode.dark': 'Dark',
+  'catalog.mode.prefix': 'Mode:',
+  'catalog.mode.button': 'Mode: {value}',
 
   'catalog.playground.title': 'Playground',
   'catalog.playground.noComponent': 'This type has no component to draw.',
@@ -232,8 +232,8 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.gallery.unavailable': 'Não foi possível desenhar este exemplo.',
   'catalog.preview.viewFull': 'Ver a 100%',
   'catalog.mode.label': 'Modo',
-  'catalog.mode.light': 'Claro',
-  'catalog.mode.dark': 'Escuro',
+  'catalog.mode.prefix': 'Modo:',
+  'catalog.mode.button': 'Modo: {value}',
 
   'catalog.playground.title': 'Experimentar',
   'catalog.playground.noComponent': 'Este tipo não tem componente para desenhar.',
