@@ -149,6 +149,16 @@ export const libraryMessages = {
   'library.componentNodeNoFieldAny': 'no type this node can draw has the field "{key}"',
   'library.componentNodeRequiredOf':
     'required field of "{typeId}" missing in values: {key}',
+  // Pattern files (`patternFile.ts`, `libraryPatterns.ts`; `formatVersion` 32)
+  'library.patternStatesShape': 'must be a list of states',
+  'library.patternStatesMax': 'at most {max} states',
+  'library.patternNoAlias': 'a pattern stores no alias',
+  'library.patternOtherSpec': 'a pattern uses only the types of its own specialization',
+  'library.patternRootSlot': 'the root of a pattern has no slot',
+  'library.patternNoSlot': 'the type "{typeId}" has no slot "{slot}"',
+  'library.patternNoSlotForChildren': 'the type "{typeId}" has no slot for children',
+  'library.patternSlotNotAccepted': 'no slot of "{typeId}" accepts "{child}"',
+  'library.patternSlotFull': 'the slot "{slot}" of "{typeId}" takes at most {max}',
   // Icons
   'library.iconMissing': 'the icon "{name}" does not exist in the icon set ({path})',
   'library.iconUnverifiable':
