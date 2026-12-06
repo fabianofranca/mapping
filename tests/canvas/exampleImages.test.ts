@@ -86,6 +86,20 @@ describe('example image cache', () => {
     expect(rasterize).toHaveBeenCalledTimes(2);
   });
 
+  it('peek returns the stored image while its stamp holds and never draws', () => {
+    const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
+    const cache = createExampleImageCache(rasterize);
+    expect(cache.peek(key)).toBeNull();
+    expect(rasterize).not.toHaveBeenCalled();
+    const stored = cache.get(key, () => root);
+    expect(cache.peek(key)).toBe(stored);
+    // A stale stamp (either epoch) or another scene is a miss; nothing is drawn.
+    expect(cache.peek({ ...key, fontsEpoch: 1 })).toBeNull();
+    expect(cache.peek({ ...key, imagesEpoch: 1 })).toBeNull();
+    expect(cache.peek({ ...key, example: 'Outlined' })).toBeNull();
+    expect(rasterize).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps one entry per scene: old epochs do not pile up', () => {
     const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
     const cache = createExampleImageCache(rasterize);

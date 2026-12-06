@@ -158,6 +158,8 @@ export interface ExampleImageCache {
     draw: () => FrameNode | null,
     options?: ExampleImageOptions,
   ): ExampleImage | null;
+  /** The stored image while its stamp (the epochs) is valid; `null` otherwise. It never draws. */
+  peek(key: ExampleImageKey): ExampleImage | null;
   /** The drawing warnings of the stored image (empty if the scene was not drawn). */
   warnings(key: ExampleImageKey): readonly RenderWarning[];
   clear(): void;
@@ -200,6 +202,10 @@ export function createExampleImageCache(
       };
       images.set(id, { stamp, image, warnings });
       return image;
+    },
+    peek(key) {
+      const cached = images.get(sceneKey(key));
+      return cached?.stamp === stampOf(key) ? cached.image : null;
     },
     warnings(key) {
       return images.get(sceneKey(key))?.warnings ?? NO_WARNINGS;
