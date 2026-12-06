@@ -3,11 +3,28 @@
   "formatVersion": 21,
   "id": "kotlin",
   "name": "Kotlin",
-  "version": 4,
+  "version": 5,
   "description": "Kotlin declarations on the canvas: classes, objects and interfaces of every kind, with properties, functions and supertypes; the properties are reference targets for annotations of other layers.",
   "documents": [
     { "id": "conventions", "name": "Conventions", "doc": "docs/conventions.md" }
   ],
+  "tokens": {
+    "modes": ["light", "dark"],
+    "values": {
+      "surface": { "light": "#F6F7FB", "dark": "#0B0F17" },
+      "card": { "light": "#FFFFFF", "dark": "#151B27" },
+      "card-border": { "light": "#E2E8F0", "dark": "#263043" },
+      "ink": { "light": "#0F172A", "dark": "#E8ECF4" },
+      "body": { "light": "#1E293B", "dark": "#C9D3E3" },
+      "muted": { "light": "#64748B", "dark": "#94A3B8" },
+      "soft": { "light": "#94A3B8", "dark": "#64748B" },
+      "divider": { "light": "#EEF1F6", "dark": "#222B3B" },
+      "footer": { "light": "#F8FAFC", "dark": "#111723" },
+      "accent-class": { "light": "#7F52FF", "dark": "#A98BFF" },
+      "accent-interface": { "light": "#E5484D", "dark": "#FF7378" },
+      "shadow": { "light": "#0F172A", "dark": "#000000" }
+    }
+  },
   "layers": [
     {
       "id": "kotlin-classes",
