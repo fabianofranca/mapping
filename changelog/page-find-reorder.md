@@ -2,4 +2,4 @@
 
 ## Adicionado
 
-- None yet.
+- The Page menu filters the pages as you type (PN1).
