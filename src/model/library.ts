@@ -1780,28 +1780,42 @@ export function libraryProofSteps(input: LibraryInput): LibraryProofSteps {
   let total = 1;
   const level3: LibraryIssue[] = [];
 
+  // The report of the issues so far, rebuilt only after a step changed them (the host asks after
+  // every slice).
+  let cached: LibraryReport | undefined;
+
   const begin = (): void => {
-    started = true;
     const result = structure(input, 2);
     if ('report' in result) {
       early = result.report;
+      started = true;
       return;
     }
-    found = result.structure;
-    drawing = drawingIssueSteps(drawingContext(input, found));
-    total = 1 + drawing.total + 1;
+    const structureFound = result.structure;
+    const steps = drawingIssueSteps(drawingContext(input, structureFound));
+    // Set only after everything that can throw: a throw leaves the proof not started, so the next
+    // call runs this step again (and throws again if it must), never ends as a valid proof.
+    found = structureFound;
+    drawing = steps;
+    total = 1 + steps.total + 1;
+    started = true;
+    cached = undefined;
   };
   const advance = (): boolean => {
     if (found === undefined) return false;
     const issues = drawing?.next();
     if (issues !== undefined) {
-      level3.push(...issues);
+      if (issues.length > 0) {
+        level3.push(...issues);
+        cached = undefined;
+      }
       return true;
     }
     if (iconsDone) return false;
     // Marked done only after the checks returned: a throw leaves the proof unfinished, not "level 3".
     level3.push(...iconOptionChecks(found.pkg));
     iconsDone = true;
+    cached = undefined;
     return true;
   };
   return {
@@ -1813,6 +1827,7 @@ export function libraryProofSteps(input: LibraryInput): LibraryProofSteps {
         begin();
         return true;
       }
+      // A step that throws is not skipped: the same step runs (and throws) again on the next call.
       return advance();
     },
     report() {
@@ -1820,7 +1835,8 @@ export function libraryProofSteps(input: LibraryInput): LibraryProofSteps {
       if (found === undefined) {
         return report([], undefined, summarize(undefined, undefined, 1));
       }
-      return structureReport(found, level3, iconsDone ? 3 : 2);
+      cached ??= structureReport(found, level3, iconsDone ? 3 : 2);
+      return cached;
     },
   };
 }

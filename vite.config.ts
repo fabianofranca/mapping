@@ -67,6 +67,7 @@ const testEnv = { PERF_BUDGETS: perfBudgets };
 const perfModelFiles = [
   'tests/model/performance.test.ts',
   'tests/model/serializeBudget.test.ts',
+  'tests/model/catalogBuildBudget.test.ts',
 ];
 const perfAppFiles = [
   'tests/canvas/renderPerformance.test.ts',

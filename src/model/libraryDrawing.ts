@@ -611,7 +611,11 @@ type DrawingStep = (run: DrawingRun) => LibraryIssue[];
 export interface DrawingSteps {
   /** How many steps there are; exact from the start (it counts the types and examples, not the work). */
   readonly total: number;
-  /** Runs the next step and gives its issues; `undefined` when none is left. */
+  /**
+   * Runs the next step and gives its issues; `undefined` when none is left. A step that throws is
+   * not skipped (`done` does not advance): the next call runs the same step again, so a failure
+   * stays visible to a host that keeps stepping instead of ending as a finished proof.
+   */
   next(): readonly LibraryIssue[] | undefined;
 }
 

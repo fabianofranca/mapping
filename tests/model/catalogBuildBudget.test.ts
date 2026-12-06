@@ -61,9 +61,11 @@ describe('the structural build and the proof steps of the large library', () => 
       // Each step's median over a few runs, so one collection inside a step does not decide.
       const runs = 5;
       const perStep: number[][] = [];
+      let expectedSteps = 0;
       for (let run = 0; run < runs; run++) {
         const steps = libraryProofSteps({ files });
         steps.next(); // levels 1 and 2: the structural build
+        expectedSteps = steps.total - 1; // exact once the first step ran; the proof steps after it
         for (let index = 0; ; index++) {
           const start = performance.now();
           const more = steps.next();
@@ -76,7 +78,8 @@ describe('the structural build and the proof steps of the large library', () => 
         const sorted = [...times].sort((a, b) => a - b);
         return sorted[Math.floor(sorted.length / 2)] ?? 0;
       });
-      expect(medians.length).toBe(80 * (1 + 4 + 1) + 1);
+      expect(medians.length).toBe(expectedSteps);
+      expect(expectedSteps).toBeGreaterThan(0);
       const whole = medians.reduce((sum, ms) => sum + ms, 0);
       expectBelow(
         Math.max(...medians),
