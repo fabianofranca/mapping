@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/preact';
+import userEvent from '@testing-library/user-event';
 import { signal } from '@preact/signals';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addBackgroundContainer, type Project } from '../../src/model';
 import { createEditorUi } from '../../src/store/ui';
 import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
@@ -23,6 +24,8 @@ function themed(): Project {
   });
 }
 
+const freeze = vi.fn(() => ({ ok: true }));
+
 function mount(project: Project, theme: string | null) {
   const ui = createEditorUi();
   if (theme !== null) {
@@ -33,7 +36,7 @@ function mount(project: Project, theme: string | null) {
     };
   }
   const value = {
-    actions: { useFixedBackgroundColor: () => ({ ok: true }) },
+    actions: { useFixedBackgroundColor: freeze },
     review: { derived: { shownProject: signal<Project | null>(project) } },
     ui,
   } as unknown as EditorContextValue;
@@ -61,5 +64,14 @@ describe('ContainerBackgroundToken', () => {
     mount(themed(), 'dark');
     expect(screen.getByText('#111111')).toBeTruthy();
     expect(screen.queryByText('#FFFFFF')).toBeNull();
+  });
+
+  it('Use a fixed color freezes the view the swatch shows', async () => {
+    mount(themed(), 'dark');
+    await userEvent.click(screen.getByRole('button'));
+    expect(freeze).toHaveBeenCalledWith(
+      'B1',
+      expect.objectContaining({ mode: { theme: 'dark' } }),
+    );
   });
 });

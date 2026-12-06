@@ -22,7 +22,7 @@ interface Props {
 export function ContainerBackgroundToken({ image, token, disabled, onError }: Props) {
   const { actions, review, ui } = useEditor();
   // The swatch is the color on screen (the Proposed view in a review, with the person's view of the
-  // drawing mode); the button freezes the real project's.
+  // drawing mode); the button freezes that same color in the real project.
   const project = withViewDrawingMode(
     review.derived.shownProject.value,
     ui.viewDrawingMode.value,
@@ -38,7 +38,10 @@ export function ContainerBackgroundToken({ image, token, disabled, onError }: Pr
         size="sm"
         disabled={disabled}
         onClick={() => {
-          const result = actions.useFixedBackgroundColor(image.id);
+          const result = actions.useFixedBackgroundColor(
+            image.id,
+            ui.viewDrawingMode.peek(),
+          );
           onError(result.ok ? null : result.error);
         }}
       >
