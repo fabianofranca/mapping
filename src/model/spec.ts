@@ -46,6 +46,7 @@ import {
   type SpecContainerClassSet,
 } from './containerClasses';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
+import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
 import {
   STYLES_VERSION,
@@ -175,7 +176,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // the version contract too (see `specUsage.ts`);
 // version 31 is 30 plus the `color` and `icon` field types, `appearance` on a top-level field (linked or
 // copied into the project) and example `styles` on the type (stage #4147: named sets of values for the
-// appearance fields), `appearance` and `styles` outside the version contract (see `specStyles.ts`).
+// appearance fields), `appearance` and `styles` outside the version contract (see `specStyles.ts`);
+// version 32 is 31 plus `patterns` at the root (stage #3591: the screen patterns of a library, each one a
+// file of the package), kept as written and outside the version contract too (see `specPatterns.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -188,11 +191,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 31;
+export const SPEC_FORMAT_VERSION = 32;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31,
+  25, 26, 27, 28, 29, 30, 31, 32,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -728,6 +731,8 @@ export interface Spec {
   documents?: SpecDocument[];
   /** The library's design rules, as written (`formatVersion` 29 only; checked by `checkDesign`). */
   design?: SpecDesign;
+  /** The library's screen patterns, as written (`formatVersion` 32 only; checked by `checkPatterns`). */
+  patterns?: SpecPattern[];
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -3135,6 +3140,8 @@ export const specSchema = z
     documents: z.array(documentShape).min(1, 'cannot be empty').optional(),
     // Validated by `checkDesign` (the version, the shapes and the cross checks), in superRefine.
     design: z.unknown().optional(),
+    // Validated by `checkPatterns` (the version, the shapes and the cross checks), in superRefine.
+    patterns: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3347,6 +3354,7 @@ export const specSchema = z
     checkCompletion(spec, ctx);
     checkDesign(spec, ctx);
     checkUsage(spec, ctx);
+    checkPatterns(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);

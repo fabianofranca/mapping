@@ -432,6 +432,9 @@ export const templatePtBR: {
   'model.spec.usageLevelShape': 'deve ser uma lista de opções do campo',
   'model.spec.usageAliasesMax': 'no máximo {max} apelidos',
   'model.spec.usageAliasRepeated': 'o apelido "{alias}" está repetido',
+  'model.spec.patternsShape': 'deve ser uma lista de padrões',
+  'model.spec.patternsMax': 'no máximo {max} padrões',
+  'model.spec.patternFileRepeated': 'o arquivo "{path}" já é o arquivo do padrão "{id}"',
   'model.spec.usageEmphasisShape':
     'deve ser "high", "medium" ou "low", ou um objeto com "field"',
   'model.spec.usageEmphasisNeedsLevel':

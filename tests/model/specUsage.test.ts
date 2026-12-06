@@ -75,9 +75,9 @@ const usage = (value: unknown) => (type: Json) => {
 };
 
 describe('the version', () => {
-  it('is 30, the last of the accepted list', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(31);
-    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(31);
+  it('is 32, the last of the accepted list', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(32);
+    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(32);
   });
 
   it('refuses usage below 30, at the type', () => {

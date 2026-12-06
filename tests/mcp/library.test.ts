@@ -547,6 +547,7 @@ describe('validate_library', () => {
         formatVersion: 6,
         components: 17,
         usage: 0,
+        patterns: 0,
         fonts: 2,
         origins: 1,
         migrations: 0,

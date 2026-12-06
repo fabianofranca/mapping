@@ -653,6 +653,34 @@ Declare `usage` on a type when the origin's own documentation says when to use i
 
 Check what you declared with the tool an agent will use: call `search_components` with `path` on the library and ask three purposes the library serves (in words a person would use, never the type's own name), and see that the right type comes first. When it does not, the fault is in the `usage` (a missing `alias`, a `when` that does not say the job) or in a name that reads as another kind: fix that and ask again; do not tune the question.
 
+### 12f. Screen patterns (`patterns`, `formatVersion` 32)
+
+Declare `patterns` when the origin itself documents or shows whole screens (a sign-in screen, a settings list, a checkout) that a person would ask for by name, so a tool can list them. The format is in `docs/SPEC-FORMAT.md`, "Screen patterns (`patterns`, `formatVersion` 32)". `patterns` is optional: a library without it is valid and never gets an error or a warning, so leave it out when the origin documents no screen.
+
+- **A pattern is a screen the origin documents or shows**, never invented. One entry per screen, in the origin's own words; without evidence, no entry.
+- **`id`** and **`name`**: the id is a short stable id, the name is what the origin calls the screen. **`description`**: one sentence from the origin.
+- **`when`** and **`whenNot`**: one text each, up to 400 characters, taken from the origin's text (what the screen is for, and when another screen is the right one). Omit the key when the origin says nothing.
+- **`aliases`**: 1 to 16 names people ask by (the words of a request), not the pattern's own name again.
+- **`file`** (required): the pattern file, a `.json` file inside the package, one file per pattern (for example `patterns/sign-in.json`). The content of the pattern file is described in the format of the tools of this stage, not here: write the entry, and keep the file where the entry says.
+- **`doc`**: an optional `.md` file of the package that explains the screen.
+- **`appliesIn`**: the container classes the pattern is meant for, `{ "<set>": ["<class>", …] }`, as in `appliesIn` of a type (formatVersion 21).
+- **Version.** `patterns` is outside the version contract (no `version` raise for the contract, no migration) and needs `formatVersion` 32. An older app or MCP server reads the file as a newer version and does not apply it.
+
+```json
+{
+  "patterns": [
+    {
+      "id": "sign-in",
+      "name": "Sign in",
+      "when": "The first screen of an app that asks for an account.",
+      "whenNot": "To create an account, use the sign-up screen.",
+      "aliases": ["login", "log in"],
+      "file": "patterns/sign-in.json"
+    }
+  ]
+}
+```
+
 ### 13. Version
 
 `formatVersion` is the **minimum** for what the specialization uses. What each version adds:
@@ -688,8 +716,9 @@ Check what you declared with the tool an agent will use: call `search_components
 - `formatVersion` 29: `design` at the root (the spacing scale and screen margin, the type roles, the primary actions and the rules, with the changes to the generic ones) and `topics` on a library document; both outside the version contract. Raise to 29 only if the library declares one of them.
 - `formatVersion` 30: `usage` on an annotation type (when to use it, when not, aliases, emphasis and related types); outside the version contract. Raise to 30 only if the library declares it.
 - `formatVersion` 31: the `color` and `icon` field types, `appearance` on a top-level field and `styles` on an annotation type; `appearance` and `styles` are outside the version contract, and changing a field to or from `color` or `icon` is a type change (breaking). Raise to 31 only if the library declares one of them.
+- `formatVersion` 32: `patterns` at the root (the screen patterns of the library, one file per pattern in the package); outside the version contract. Raise to 32 only if the library declares it.
 
-The current format version is 31. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, to 29 only if it declares `design` or `topics`, to 30 only if it declares `usage`, and to 31 only if it declares a `color` or `icon` field, `appearance` or `styles`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
+The current format version is 32. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, to 29 only if it declares `design` or `topics`, to 30 only if it declares `usage`, to 31 only if it declares a `color` or `icon` field, `appearance` or `styles`, and to 32 only if it declares `patterns`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
 
 - `version` is an integer ≥ 1. New specialization: `1`. Update of an already applied one: one more than the applied one (`update_specialization` requires a greater version). Never change the `id` in an update: it is the identity.
 
@@ -828,7 +857,7 @@ The prompt only needs to specify. Template:
 
 > /spec-author
 >
-> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31>.
+> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32>.
 >
 > **Origin:** <repository, folder or design system>, reading <what to read: components folder, exported catalog, document>. Ignore <what to ignore>.
 >

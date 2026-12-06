@@ -66,11 +66,12 @@ export function usesPackageFiles(spec: Spec): boolean {
   );
 }
 
-/** Does the root cite package files (`fonts`, `origins`, `icons`, `fileFormats`, a text `documents` entry)? */
+/** Does the root cite package files (`fonts`, `origins`, `icons`, `fileFormats`, a text `documents` entry, `patterns`)? */
 function citesRootFiles(spec: Spec): boolean {
   const lists = [spec.fonts, spec.origins, spec.fileFormats];
   if (lists.some((list) => list !== undefined && list.length > 0)) return true;
   if (spec.icons !== undefined) return true;
+  if (spec.patterns !== undefined && spec.patterns.length > 0) return true;
   return (spec.documents ?? []).some((document) => typeof document.doc === 'string');
 }
 
