@@ -1,4 +1,4 @@
-# Changes by page — [Não lançado] (épico `epic/history-changes`, PR #4420, MCP unchanged, schema v30 unchanged)
+# Changes by page — 2026-12-06 (épico `epic/history-changes`, PR #4420, MCP unchanged, schema v30 unchanged)
 
 ## Adicionado
 
