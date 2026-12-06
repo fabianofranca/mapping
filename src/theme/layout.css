@@ -305,7 +305,7 @@ a.home-nav-item {
   }
 
   /* The drawing view button (stage #4347) drops "Drawing:"; its accessible name (`aria-label`) keeps it. */
-  .drawing-view-prefix {
+  .main-bar .drawing-view-prefix {
     display: none;
   }
 
@@ -318,7 +318,7 @@ a.home-nav-item {
     gap: var(--space-0-5);
   }
 
-  .drawing-view-trigger .drawing-view-chevron {
+  .main-bar .drawing-view-trigger .drawing-view-chevron {
     display: none;
   }
 
@@ -332,7 +332,7 @@ a.home-nav-item {
     border-width: 0;
   }
 
-  .drawing-view-trigger .drawing-view-value {
+  .main-bar .drawing-view-trigger .drawing-view-value {
     max-width: var(--size-drawing-view-value-max);
     font: var(--t-text-small);
     font-weight: 600;
