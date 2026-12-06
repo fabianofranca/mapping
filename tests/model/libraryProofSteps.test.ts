@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { drawingIssueSteps, type DrawingContext } from '../../src/model/libraryDrawing';
 import { buildCatalog } from '../../src/model/catalog';
 import {
   libraryProofSteps,
@@ -559,5 +560,67 @@ describe('buildCatalog with proofs: false', () => {
     expect(canonical(buildCatalog(files, { proofs: true }))).toBe(
       canonical(buildCatalog(files)),
     );
+  });
+});
+
+describe('a step that throws (CL1: F4, F5)', () => {
+  it('F4: a throw in the first next() leaves the proof not started, never done', () => {
+    const files = largeLibrary({ components: 4 });
+    let reads = 0;
+    const input = {
+      get files() {
+        reads += 1;
+        if (reads === 1) throw new Error('boom');
+        return files;
+      },
+    };
+    const steps = libraryProofSteps(input);
+    expect(() => steps.next()).toThrow('boom');
+    // Not started: the next call runs the first step again and the proof goes through.
+    expect(steps.next()).toBe(true);
+    expect(steps.report()).toEqual(validateLibrary({ files, level: 2 }));
+    while (steps.next());
+    expect(steps.report()).toEqual(validateLibrary({ files }));
+  });
+
+  it('F5: a drawing step that throws is not skipped: the same step throws again, then goes on', () => {
+    let calls = 0;
+    const ctx = {
+      spec: {
+        layers: [],
+        origins: [{ system: 'x', examples: [{ name: 'a', file: 'f.json' }] }],
+      },
+      specPath: 's.json',
+      resolve: (ref: string) => ref,
+      components: new Map(),
+      jsonOf: () => {
+        calls += 1;
+        if (calls < 3) throw new Error('step failed');
+        return undefined;
+      },
+      textFiles: [],
+    } as unknown as DrawingContext;
+    const steps = drawingIssueSteps(ctx);
+    expect(steps.total).toBe(1);
+    expect(() => steps.next()).toThrow('step failed');
+    expect(() => steps.next()).toThrow('step failed');
+    expect(steps.next()).toEqual([]);
+    expect(steps.next()).toBeUndefined();
+  });
+});
+
+describe('report() is cached until a step changes the issues (CL1: F6)', () => {
+  it('F6: asking twice between steps gives the same object; a step that adds issues gives a new one', () => {
+    const steps = libraryProofSteps({ files: kitchenSink() });
+    steps.next();
+    const first = steps.report();
+    expect(steps.report()).toBe(first);
+    while (steps.next()) {
+      const before = steps.report();
+      expect(steps.report()).toBe(before);
+    }
+    const last = steps.report();
+    expect(steps.report()).toBe(last);
+    expect(last.summary.level).toBe(3);
   });
 });
