@@ -454,25 +454,6 @@ function sizingFieldIssues(
   }
 }
 
-function typeDrawing(
-  type: SpecAnnotationType,
-  component: ComponentFile,
-  componentPath: string,
-  specPath: string,
-  basePath: string,
-  modes: readonly DrawingMode[],
-  sets: readonly SpecContainerClassSet[],
-  out: LibraryIssue[],
-): void {
-  sizingFieldIssues(type, component, componentPath, out);
-  for (const drawCase of drawCases(type, component, componentPath, specPath, basePath)) {
-    // One pass per mode, at the size the marking has once materialized; each mode measures with its own
-    // tokens (a `padding` or a `sizing` from a token changes the size).
-    const boxes = modes.map((mode) => materializedBox(component, drawCase.values, mode));
-    proveCase(type, component, drawCase, modes, boxes, sets, out);
-  }
-}
-
 /**
  * Engine library to prove the external examples; `undefined` (and the reason) if it cannot be
  * built.
@@ -609,124 +590,287 @@ function missingImageValues(
   return out;
 }
 
-export function drawingIssues(ctx: DrawingContext): LibraryIssue[] {
-  const { spec, specPath } = ctx;
-  const out: LibraryIssue[] = [];
-  const nested = nestedComponents(ctx);
-  const modes = drawingModes(spec);
+/**
+ * What the steps share, built by the first one (the context work): the components with the inner
+ * ones their `component` nodes draw, the passes of the proof and the engine library of the
+ * external examples (built once, when one needs it).
+ */
+interface DrawingRun {
+  readonly nested: ReadonlyMap<string, ComponentFile>;
+  readonly modes: readonly DrawingMode[];
+  /** The type's component as the proof draws it, once per path (caches keyed by identity stay warm). */
+  readonly drawn: Map<string, ComponentFile>;
+  /** The engine library; when it cannot be built, warns once (into `out`) and gives `undefined`. */
+  readonly libraryOrWarn: (path: string, out: LibraryIssue[]) => Library | undefined;
+}
+
+/** One unit of the level-3 work: gives the issues of one drawing case (or one example). */
+type DrawingStep = (run: DrawingRun) => LibraryIssue[];
+
+/** The level-3 drawing proof as steps (see `drawingIssueSteps`). */
+export interface DrawingSteps {
+  /** How many steps there are; exact from the start (it counts the types and examples, not the work). */
+  readonly total: number;
+  /** Runs the next step and gives its issues; `undefined` when none is left. */
+  next(): readonly LibraryIssue[] | undefined;
+}
+
+function createRun(ctx: DrawingContext): DrawingRun {
   let built: { library?: Library; reason?: string } | undefined;
-  const library = (): { library?: Library; reason?: string } => {
+  let warned = false;
+  const libraryOrWarn = (path: string, out: LibraryIssue[]): Library | undefined => {
     built ??= buildLibrary(ctx);
-    return built;
-  };
-  let warnedLibrary = false;
-  const libraryOrWarn = (path: string): Library | undefined => {
-    const { library: lib, reason } = library();
-    if (lib === undefined && !warnedLibrary) {
-      warnedLibrary = true;
+    const { library: lib, reason } = built;
+    if (lib === undefined && !warned) {
+      warned = true;
       out.push(
         reason === undefined
-          ? libraryIssue('warning', specPath, path, 'library.buildFailedUnknown')
-          : libraryIssue('warning', specPath, path, 'library.buildFailed', { reason }),
+          ? libraryIssue('warning', ctx.specPath, path, 'library.buildFailedUnknown')
+          : libraryIssue('warning', ctx.specPath, path, 'library.buildFailed', {
+              reason,
+            }),
       );
     }
     return lib;
   };
+  return {
+    nested: nestedComponents(ctx),
+    modes: drawingModes(ctx.spec),
+    drawn: new Map(),
+    libraryOrWarn,
+  };
+}
 
-  spec.layers.forEach((layer, li) => {
-    layer.annotationTypes.forEach((type, ti) => {
-      const basePath = `layers[${li}].annotationTypes[${ti}]`;
-      if (type.component === undefined) return;
-      const componentPath = ctx.resolve(type.component);
-      const loaded = nested.get(componentPath);
-      if (loaded === undefined) return;
-      const component =
-        ctx.icons === undefined ? loaded : { ...loaded, resolvedIcons: ctx.icons };
-      typeDrawing(
-        type,
-        component,
-        componentPath,
-        specPath,
-        basePath,
-        modes,
-        spec.containerClasses ?? [],
-        out,
-      );
+/** The type's component as the proof draws it: composed, with the icon set of the specialization. */
+function drawnComponent(
+  ctx: DrawingContext,
+  run: DrawingRun,
+  componentPath: string,
+): ComponentFile {
+  const cached = run.drawn.get(componentPath);
+  if (cached !== undefined) return cached;
+  const loaded = run.nested.get(componentPath) as ComponentFile;
+  const drawn =
+    ctx.icons === undefined ? loaded : { ...loaded, resolvedIcons: ctx.icons };
+  run.drawn.set(componentPath, drawn);
+  return drawn;
+}
+
+/** Where a type with a loaded component is, for its steps. */
+interface TypeAt {
+  readonly type: SpecAnnotationType;
+  readonly basePath: string;
+  readonly componentPath: string;
+}
+
+/** The type's external-system examples go through the declaration (`origins`): one proof each. */
+function systemExampleIssues(
+  ctx: DrawingContext,
+  run: DrawingRun,
+  at: TypeAt,
+  out: LibraryIssue[],
+): void {
+  const { type, basePath } = at;
+  const { specPath } = ctx;
+  (type.examples ?? []).forEach((example, index) => {
+    if (example.system === undefined || example.file === undefined) return;
+    const path = `${basePath}.examples[${index}].file`;
+    const json = ctx.jsonOf(ctx.resolve(example.file));
+    if (json === undefined) return;
+    const lib = run.libraryOrWarn(path, out);
+    const origin = lib?.origins.find((o) => o.system === example.system);
+    if (lib === undefined || origin === undefined) return;
+    // The example's node goes to a synthetic origin that reads it as the sole root of a large
+    // frame: only the node's drawing matters, not the declared origin's `screen`.
+    const probe = nodeProbeLibrary(lib, origin);
+    const result = screenFromSource(
+      probe,
+      { node: json },
+      { system: origin.system, measure: approximateMeasurer, container: 'none' },
+    );
+    const params = { name: example.name, system: origin.system };
+    const systemIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>
+      libraryIssue(severity, specPath, path, 'library.systemExample', params, detail);
+    if (result.error !== undefined) {
+      out.push(systemIssue('error', errorDetail(result, withoutNodePrefix)));
+      return;
+    }
+    for (const message of result.messages)
+      out.push(systemIssue('warning', withoutNodePrefixMessage(message)));
+    const root = result.screen?.instances.find((i) => i.parentId === undefined);
+    if (root !== undefined && root.typeId !== type.id) {
       out.push(
-        ...missingImageValues(ctx, component, component.preview, {
-          file: componentPath,
-          prefix: 'preview',
+        libraryIssue('warning', specPath, path, 'library.systemExampleType', {
+          ...params,
+          found: root.typeId,
+          typeId: type.id,
         }),
       );
-      (type.examples ?? []).forEach((example, index) => {
-        out.push(
-          ...missingImageValues(ctx, component, example.values, {
-            file: specPath,
-            prefix: `${basePath}.examples[${index}].values`,
-          }),
-        );
-      });
+    }
+  });
+}
 
-      (type.examples ?? []).forEach((example, index) => {
-        if (example.system === undefined || example.file === undefined) return;
-        const at = `${basePath}.examples[${index}].file`;
-        const json = ctx.jsonOf(ctx.resolve(example.file));
-        if (json === undefined) return;
-        const lib = libraryOrWarn(at);
-        const origin = lib?.origins.find((o) => o.system === example.system);
-        if (lib === undefined || origin === undefined) return;
-        // The example's node goes to a synthetic origin that reads it as the sole root of a large
-        // frame: only the node's drawing matters, not the declared origin's `screen`.
-        const probe = nodeProbeLibrary(lib, origin);
-        const result = screenFromSource(
-          probe,
-          { node: json },
-          { system: origin.system, measure: approximateMeasurer, container: 'none' },
-        );
-        const params = { name: example.name, system: origin.system };
-        const systemIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>
-          libraryIssue(severity, specPath, at, 'library.systemExample', params, detail);
-        if (result.error !== undefined) {
-          out.push(systemIssue('error', errorDetail(result, withoutNodePrefix)));
-          return;
-        }
-        for (const message of result.messages)
-          out.push(systemIssue('warning', withoutNodePrefixMessage(message)));
-        const root = result.screen?.instances.find((i) => i.parentId === undefined);
-        if (root !== undefined && root.typeId !== type.id) {
-          out.push(
-            libraryIssue('warning', specPath, at, 'library.systemExampleType', {
-              ...params,
-              found: root.typeId,
-              typeId: type.id,
-            }),
-          );
-        }
-      });
+/** The type's image values (the `preview` and each values example) and its system examples. */
+function extrasStep(ctx: DrawingContext, at: TypeAt): DrawingStep {
+  return (run) => {
+    const { type, basePath, componentPath } = at;
+    const component = drawnComponent(ctx, run, componentPath);
+    const out = missingImageValues(ctx, component, component.preview, {
+      file: componentPath,
+      prefix: 'preview',
+    });
+    (type.examples ?? []).forEach((example, index) => {
+      out.push(
+        ...missingImageValues(ctx, component, example.values, {
+          file: ctx.specPath,
+          prefix: `${basePath}.examples[${index}].values`,
+        }),
+      );
+    });
+    systemExampleIssues(ctx, run, at, out);
+    return out;
+  };
+}
+
+/**
+ * The step of one drawing case of the type, in every mode, at the size the marking has once
+ * materialized; each mode measures with its own tokens (a `padding` or a `sizing` from a token
+ * changes the size). The sizing-field check goes with the first case.
+ */
+function caseStep(
+  ctx: DrawingContext,
+  at: TypeAt,
+  casesOf: () => readonly DrawCase[],
+  index: number,
+): DrawingStep {
+  return (run) => {
+    const { type, componentPath } = at;
+    const component = drawnComponent(ctx, run, componentPath);
+    const out: LibraryIssue[] = [];
+    if (index === 0) sizingFieldIssues(type, component, componentPath, out);
+    const drawCase = casesOf()[index];
+    // `typeSteps` counts the cases on its own: a step past the list proves nothing.
+    if (drawCase === undefined) return out;
+    const { modes } = run;
+    const boxes = modes.map((mode) => materializedBox(component, drawCase.values, mode));
+    proveCase(
+      type,
+      component,
+      drawCase,
+      modes,
+      boxes,
+      ctx.spec.containerClasses ?? [],
+      out,
+    );
+    return out;
+  };
+}
+
+/** The steps of a type with a loaded component: each drawing case, then the image values and system examples. */
+function typeSteps(ctx: DrawingContext, at: TypeAt): DrawingStep[] {
+  const { type, basePath, componentPath } = at;
+  let cases: readonly DrawCase[] | undefined;
+  const casesOf = (): readonly DrawCase[] => {
+    // The component here is only read for its `preview`, which the nesting leaves as it is.
+    cases ??= drawCases(
+      type,
+      ctx.components.get(componentPath) as ComponentFile,
+      componentPath,
+      ctx.specPath,
+      basePath,
+    );
+    return cases;
+  };
+  const count = 1 + (type.examples ?? []).filter((e) => e.values !== undefined).length;
+  const steps: DrawingStep[] = [];
+  for (let index = 0; index < count; index++)
+    steps.push(caseStep(ctx, at, casesOf, index));
+  steps.push(extrasStep(ctx, at));
+  return steps;
+}
+
+/** The step of an origin's example screen. */
+function originStep(
+  ctx: DrawingContext,
+  origin: NonNullable<Spec['origins']>[number],
+  indexes: readonly [number, number],
+): DrawingStep {
+  return (run) => {
+    const [oi, ei] = indexes;
+    const example = (origin.examples ?? [])[ei];
+    const out: LibraryIssue[] = [];
+    if (example === undefined) return out;
+    const path = `origins[${oi}].examples[${ei}].file`;
+    const json = ctx.jsonOf(ctx.resolve(example.file));
+    if (json === undefined) return out;
+    const lib = run.libraryOrWarn(path, out);
+    if (lib === undefined) return out;
+    const result = screenFromSource(lib, json, {
+      system: origin.system,
+      measure: approximateMeasurer,
+      container: 'none',
+    });
+    const params = { name: example.name, system: origin.system };
+    const screenIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>
+      libraryIssue(severity, ctx.specPath, path, 'library.originScreen', params, detail);
+    if (result.error !== undefined) {
+      out.push(screenIssue('error', errorDetail(result)));
+      return out;
+    }
+    for (const message of result.messages) out.push(screenIssue('warning', message));
+    return out;
+  };
+}
+
+/** Every step, in the order the issues come out (types in order, then the origins' screens). */
+function drawingStepList(ctx: DrawingContext): DrawingStep[] {
+  const steps: DrawingStep[] = [];
+  ctx.spec.layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      if (type.component === undefined) return;
+      const componentPath = ctx.resolve(type.component);
+      if (!ctx.components.has(componentPath)) return;
+      const basePath = `layers[${li}].annotationTypes[${ti}]`;
+      steps.push(...typeSteps(ctx, { type, basePath, componentPath }));
     });
   });
-
-  (spec.origins ?? []).forEach((origin, oi) => {
-    (origin.examples ?? []).forEach((example, ei) => {
-      const at = `origins[${oi}].examples[${ei}].file`;
-      const json = ctx.jsonOf(ctx.resolve(example.file));
-      if (json === undefined) return;
-      const lib = libraryOrWarn(at);
-      if (lib === undefined) return;
-      const result = screenFromSource(lib, json, {
-        system: origin.system,
-        measure: approximateMeasurer,
-        container: 'none',
-      });
-      const params = { name: example.name, system: origin.system };
-      const screenIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>
-        libraryIssue(severity, specPath, at, 'library.originScreen', params, detail);
-      if (result.error !== undefined) {
-        out.push(screenIssue('error', errorDetail(result)));
-        return;
-      }
-      for (const message of result.messages) out.push(screenIssue('warning', message));
-    });
+  (ctx.spec.origins ?? []).forEach((origin, oi) => {
+    (origin.examples ?? []).forEach((_, ei) =>
+      steps.push(originStep(ctx, origin, [oi, ei])),
+    );
   });
+  return steps;
+}
+
+/**
+ * The level-3 drawing work as steps (stage #4339): one step proves **one drawing case of one
+ * type** (the preview or the defaults, or one example with `values`) in every mode, the type's
+ * sizing-field check goes with its first case, another step holds the type's image values and
+ * external-system examples, and one more each example screen of an origin. The context work
+ * (`nestedComponents`, `drawingModes`) runs in the first step. Plain object, no module state: two
+ * libraries can be stepped interleaved. Draining it gives `drawingIssues`, in the same order.
+ */
+export function drawingIssueSteps(ctx: DrawingContext): DrawingSteps {
+  const steps = drawingStepList(ctx);
+  let run: DrawingRun | undefined;
+  let done = 0;
+  return {
+    total: steps.length,
+    next() {
+      const step = steps[done];
+      if (step === undefined) return undefined;
+      run ??= createRun(ctx);
+      const issues = step(run);
+      done += 1;
+      return issues;
+    },
+  };
+}
+
+export function drawingIssues(ctx: DrawingContext): LibraryIssue[] {
+  const steps = drawingIssueSteps(ctx);
+  const out: LibraryIssue[] = [];
+  for (let issues = steps.next(); issues !== undefined; issues = steps.next())
+    for (const issue of issues) out.push(issue);
   return out;
 }

@@ -41,7 +41,11 @@ import {
 } from './spec';
 import { specWarnings } from './specWarnings';
 import { missingMigrations } from './specVersions';
-import { drawingIssues } from './libraryDrawing';
+import {
+  drawingIssueSteps,
+  type DrawingContext,
+  type DrawingSteps,
+} from './libraryDrawing';
 import {
   componentNodeIssues,
   nestingEnv,
@@ -1658,60 +1662,179 @@ function report(
   };
 }
 
-/** Validates the package (the specialization's folder) already read; see the file header. */
+/** What levels 1 and 2 leave for the proofs of level 3 (or for the report, when level 3 is not asked). */
+interface Structure {
+  readonly pkg: Package;
+  readonly byPath: ReadonlyMap<string, LibraryFile>;
+  readonly level1: readonly LibraryIssue[];
+  /** Empty when only level 1 was asked. */
+  readonly level2: readonly LibraryIssue[];
+  /** The JSON of each file level 2 read (external examples), by resolved path. */
+  readonly jsons: ReadonlyMap<string, unknown>;
+  readonly reached: 1 | 2;
+}
 
-export function validateLibrary(input: LibraryInput): LibraryReport {
-  const wanted = input.level ?? 3;
+/** Levels 1 and 2 (`wanted`): the report when there is no readable specialization, else what they found. */
+function structure(
+  input: LibraryInput,
+  wanted: 1 | 2,
+): { readonly report: LibraryReport } | { readonly structure: Structure } {
   const byPath = new Map<string, LibraryFile>();
   for (const file of input.files) if (!byPath.has(file.path)) byPath.set(file.path, file);
 
   const located = locateSpec(input.files, byPath, input.specPath);
   if ('issue' in located) {
-    return report([located.issue], undefined, summarize(undefined, undefined, 1));
+    return {
+      report: report([located.issue], undefined, summarize(undefined, undefined, 1)),
+    };
   }
-
   const level1Out = new Collector();
   const pkg = level1(input.files, byPath, located.path, level1Out);
   if (pkg === undefined) {
-    return report(level1Out.issues, undefined, summarize(undefined, undefined, 1));
+    return {
+      report: report(level1Out.issues, undefined, summarize(undefined, undefined, 1)),
+    };
   }
-  let reached: 1 | 2 | 3 = 1;
   const level2Out = new Collector();
-  const level3Out: LibraryIssue[] = [];
-  if (wanted >= 2) {
-    reached = 2;
-    const jsons = level2(pkg, input.previous, level2Out);
-    if (wanted >= 3) {
-      reached = 3;
-      const specFile = byPath.get(pkg.specPath);
-      const textFiles: TextFile[] = [];
-      if (specFile?.text !== undefined) {
-        textFiles.push({ path: specFile.path, text: specFile.text });
-      }
-      for (const file of input.files) {
-        if (file.path === pkg.specPath || file.text === undefined) continue;
-        if (file.path.toLowerCase().endsWith('.json')) {
-          textFiles.push({ path: file.path, text: file.text });
-        }
-      }
-      level3Out.push(
-        ...drawingIssues({
-          spec: pkg.spec,
-          specPath: pkg.specPath,
-          resolve: pkg.resolve,
-          components: pkg.components,
-          jsonOf: (path) => jsons.get(path),
-          textFiles,
-          icons: pkg.icons,
-          hasFile: (path) => byPath.has(path),
-        }),
-        ...iconOptionChecks(pkg),
-      );
+  const jsons = wanted >= 2 ? level2(pkg, input.previous, level2Out) : new Map();
+  return {
+    structure: {
+      pkg,
+      byPath,
+      level1: level1Out.issues,
+      level2: level2Out.issues,
+      jsons,
+      reached: wanted,
+    },
+  };
+}
+
+/** The report of the issues so far, with the highest level that ran. */
+function structureReport(
+  s: Structure,
+  level3: readonly LibraryIssue[],
+  reached: 1 | 2 | 3,
+): LibraryReport {
+  return report(
+    [...s.level1, ...s.level2, ...level3],
+    s.pkg.spec,
+    summarize(s.pkg.spec, s.pkg, reached),
+  );
+}
+
+/** The context the drawing proof receives (`drawingIssues` never reads disk or network). */
+function drawingContext(input: LibraryInput, s: Structure): DrawingContext {
+  const { pkg, byPath, jsons } = s;
+  const specFile = byPath.get(pkg.specPath);
+  const textFiles: TextFile[] = [];
+  if (specFile?.text !== undefined) {
+    textFiles.push({ path: specFile.path, text: specFile.text });
+  }
+  for (const file of input.files) {
+    if (file.path === pkg.specPath || file.text === undefined) continue;
+    if (file.path.toLowerCase().endsWith('.json')) {
+      textFiles.push({ path: file.path, text: file.text });
     }
   }
-  return report(
-    [...level1Out.issues, ...level2Out.issues, ...level3Out],
-    pkg.spec,
-    summarize(pkg.spec, pkg, reached),
-  );
+  return {
+    spec: pkg.spec,
+    specPath: pkg.specPath,
+    resolve: pkg.resolve,
+    components: pkg.components,
+    jsonOf: (path) => jsons.get(path),
+    textFiles,
+    icons: pkg.icons,
+    hasFile: (path) => byPath.has(path),
+  };
+}
+
+/**
+ * The proofs of level 3 as steps (stage #4339): the first `next()` runs levels 1 and 2, then each
+ * `next()` runs one step of the drawing proof (`drawingIssueSteps`: one drawing case of one type
+ * in every mode) and `iconOptionChecks` is the last. `next()` gives `false` when none is left;
+ * `report()` is the report of the issues known so far (`summary.level` 2 until the proofs end) and,
+ * drained, deep-equals `validateLibrary(input)`. A plain object with no module state: two
+ * libraries can be stepped interleaved.
+ */
+export interface LibraryProofSteps {
+  /**
+   * How many `next()` calls give `true`. Exact once the first one has run (levels 1 and 2 decide
+   * what there is to prove); until then it counts only that one.
+   */
+  readonly total: number;
+  /** Runs the next step; `false` when none is left. */
+  next(): boolean;
+  /**
+   * The report so far; the full one once drained. Before the first `next()` it is empty at level 1:
+   * that is "not started", never a verdict that the package is valid.
+   */
+  report(): LibraryReport;
+}
+
+export function libraryProofSteps(input: LibraryInput): LibraryProofSteps {
+  let started = false;
+  let found: Structure | undefined;
+  let early: LibraryReport | undefined;
+  let drawing: DrawingSteps | undefined;
+  let iconsDone = false;
+  let total = 1;
+  const level3: LibraryIssue[] = [];
+
+  const begin = (): void => {
+    started = true;
+    const result = structure(input, 2);
+    if ('report' in result) {
+      early = result.report;
+      return;
+    }
+    found = result.structure;
+    drawing = drawingIssueSteps(drawingContext(input, found));
+    total = 1 + drawing.total + 1;
+  };
+  const advance = (): boolean => {
+    if (found === undefined) return false;
+    const issues = drawing?.next();
+    if (issues !== undefined) {
+      level3.push(...issues);
+      return true;
+    }
+    if (iconsDone) return false;
+    // Marked done only after the checks returned: a throw leaves the proof unfinished, not "level 3".
+    level3.push(...iconOptionChecks(found.pkg));
+    iconsDone = true;
+    return true;
+  };
+  return {
+    get total() {
+      return total;
+    },
+    next() {
+      if (!started) {
+        begin();
+        return true;
+      }
+      return advance();
+    },
+    report() {
+      if (early !== undefined) return early;
+      if (found === undefined) {
+        return report([], undefined, summarize(undefined, undefined, 1));
+      }
+      return structureReport(found, level3, iconsDone ? 3 : 2);
+    },
+  };
+}
+
+/** Validates the package (the specialization's folder) already read; see the file header. */
+export function validateLibrary(input: LibraryInput): LibraryReport {
+  const wanted = input.level ?? 3;
+  if (wanted === 3) {
+    const steps = libraryProofSteps(input);
+    for (let more = steps.next(); more; more = steps.next());
+    return steps.report();
+  }
+  const result = structure(input, wanted);
+  return 'report' in result
+    ? result.report
+    : structureReport(result.structure, [], result.structure.reached);
 }

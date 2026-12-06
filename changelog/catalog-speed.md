@@ -2,6 +2,7 @@
 
 ## Alterado
 
+- MCP 0.106.2 (patch): the library validator now runs its drawing proofs as resumable steps and the catalog build can skip them (`buildCatalog(files, { proofs: false })`); `validate_library` and the catalog sheet give the same results as before, with no change in behavior.
 - The Catalog's Gallery draws one image at a time (one per frame, cached images at once), so a component page opens without waiting for every drawing.
 
 ## Adicionado
