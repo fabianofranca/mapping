@@ -16,7 +16,7 @@ async function zipWithManyPages(): Promise<Buffer> {
   for (let i = 1; i <= PAGES; i++) {
     project = createPage(project, { id: `PGX${i}`, name: `Page ${num(i)}` });
   }
-  project = createPage(project, { id: 'PGCAFE', name: 'Café' });
+  project = createPage(project, { id: 'PGCAFE', name: 'Caf\u00e9' });
   files.set('mapping.json', serialize(project));
   const zip = new JSZip();
   for (const [path, content] of files) zip.file(path, content);

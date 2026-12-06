@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { filterPages, isSearchKey } from '../../src/ui/pageFilter';
 
 const pages = [
-  { id: 'A', name: 'Café' },
+  { id: 'A', name: 'Caf\u00e9' },
   { id: 'B', name: 'Cart' },
   { id: 'C', name: 'Checkout flow' },
   { id: 'D', name: 'Page 01' },
