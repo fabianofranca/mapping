@@ -209,7 +209,11 @@ describe('painel.py show: the quota lines (#4470)', () => {
   it(
     'prints the dash without a reading, and the full line with one',
     () => {
-      expect(showLines()).toEqual(['quota: —', 'quota wake-up: none']);
+      expect(showLines()).toEqual([
+        'quota: —',
+        'quota wake-up: none',
+        'quota hold: none',
+      ]);
       run('quota', dir, FIVE_HOUR);
       run('quota', dir, SEVEN_DAY);
       expect(showLines()[0]).toBe(
