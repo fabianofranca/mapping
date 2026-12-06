@@ -21,15 +21,15 @@ wake-up and `--wakeup none` clears it. A malformed reading exits 2 and writes no
 at the end with overage) and `quota wake-up: <id> at <HH:MM>Z` (or `none`).
 Quota holds (decisions 7 to 12 of #4470; `quota_holds` is the one reader, a hold ends by itself when its `resetsAt` passes): `five_hour allowed_warning`, a `rejected` or an unknown status
 and `isUsingOverage` without credits are a **session hold** (no new stage, no new phase, no sync); a type other than `five_hour` with `allowed_warning` is a **stage hold** (no new stage;
-phases and sync go on); `allowed` holds nothing. `show` prints `quota hold: none` or the holds joined by `; ` right after `quota wake-up:`, each as `no new stage until <HH:MM>Z (<type> <status>)`,
+phases and sync go on); `allowed` holds nothing. `show` prints `quota hold: none` or the holds joined by `; ` (after `quota wake-up:`, and after `sessions:` with `max_sessions`), each as `no new stage until <HH:MM>Z (<type> <status>)`,
 `no new session until <HH:MM>Z (<type> <status>)`, `no new session until usage credits are off (isUsingOverage)` or `no new session while sessions <k> of <M>`; `slots_plan` gives a candidate
 that would start the reason `quota hold until <HH:MM>Z` (the latest end; an untimed hold gives `quota hold until usage credits are off` or `quota hold while sessions <k> of <M>`), so `começar agora:`
 is `nenhuma`; under a session hold `phases to start:` is `none` and `pode sincronizar:` is `nenhuma`; `render-md` adds a `- **Quota hold:**` bullet to Needs Owner Attention.
-`quota` prints `notify owner: …` after the wake-up line, once per `<type>@<resetsAt>` (kept in `meta.quota.notified`; the key `overage` goes when the overage ends) for a type other than `five_hour`
-that holds a stage (`allowed_warning`) or a session (`rejected` or unknown), and for the start of an overage. `quota <folder> --credits-ok` (no reading) sets `meta.quota.creditsOk`, which lifts the
+`quota` prints `notify owner: …` after the wake-up line, once per `<type>@<resetsAt>` (`<type>:session@<resetsAt>` for a session hold, so an escalation notifies again; kept in `meta.quota.notified`; the key `overage` goes when the overage ends) for a type other than `five_hour`
+that holds a stage (`allowed_warning`) or a session (`rejected` or unknown), and for the start of an overage. `quota <folder> --credits-ok` (no reading; refused unless an overage is recorded) sets `meta.quota.creditsOk`, which lifts the
 overage hold (log `quota credits: OK by owner`); a reading with `isUsingOverage: false` clears it (log `quota credits: cleared`).
 `max_sessions` (optional integer >= 1 in `<state folder>/../config/queue.json`, checked by `config-check`; a missing or broken file is no ceiling): `show` prints `sessions: <k> of <M>` (k = the distinct
-ids in the `child` fields of every row) before `quota hold:`, `phases to start:` is capped at `M - k` phases, and `k >= M` is the session hold `no new session while sessions <k> of <M>`.
+ids in the `child` fields of every row) after `quota wake-up:` and before `quota hold:`, `phases to start:` is capped at `M - k` phases, and `k >= M` is the session hold `no new session while sessions <k> of <M>`.
 `show` prints `vagas:`, `começar agora:`, `contexto: <tokens> of <limit> tokens (<when>, <source>)`, with the alert above the
 limit and the notices for a hand-given measure and for a stale measure (older than CONTEXT_STALE_MINUTES).
 Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or `dep` and `toca` without the field) gives the reason
@@ -2554,6 +2554,12 @@ def quota_overage_notice(q, done):
     return []
 
 
+def notice_key(name, t, hold):
+    """`<type>@<resetsAt>`, or `<type>:session@<resetsAt>` for a session hold, so a warning that escalates to `rejected` in the same window notifies again."""
+    level = ":session" if hold and hold[0] == "session" else ""
+    return f"{name}{level}@{t['resetsAt']}"
+
+
 def quota_notices(q):
     """`notify owner:` lines still unsent (decision 9 of #4470); marks them in `meta.quota.notified` (`<type>@<resetsAt>`). Returns (lines, changed)."""
     before = q.get("notified") or {}
@@ -2561,8 +2567,8 @@ def quota_notices(q):
     lines = []
     types = q.get("types") or {}
     for name in sorted(types):
-        key = f"{name}@{types[name]['resetsAt']}"
         text = quota_hold_notice(name, types[name])
+        key = notice_key(name, types[name], quota_type_hold(name, types[name]))
         if text and key not in done:
             done[key] = now()
             lines.append(text)
@@ -2589,7 +2595,10 @@ def quota_credits_ok(a):
     if a.reading is not None or a.wakeup is not None or a.at is not None:
         raise Erro("quota --credits-ok takes no reading, --wakeup or --at")
     s = open_session(a.dir)
-    s.get("meta")[0].setdefault("quota", {})["creditsOk"] = True
+    q = s.get("meta")[0].setdefault("quota", {})
+    if q.get("overage") is not True:
+        raise Erro("quota --credits-ok needs an overage in use: no reading with isUsingOverage true is recorded")
+    q["creditsOk"] = True
     s.touch("meta")
     log_line(s, "quota credits: OK by owner")
     s.commit()

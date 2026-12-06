@@ -459,6 +459,24 @@ describe('(c) a hold ends by itself at its resetsAt', () => {
 });
 
 describe('(d) the owner notices of quota', () => {
+  it(
+    'a warning that escalates to rejected in the same window notifies again, with the session hold text',
+    () => {
+      const warn = run(
+        'quota',
+        dir,
+        reading('seven_day', 'allowed_warning', SEVEN_RESET),
+      );
+      expect(warn).toContain('no new stage');
+      const worse = run('quota', dir, reading('seven_day', 'rejected', SEVEN_RESET));
+      expect(worse).toContain('notify owner: quota hold — no new session');
+      expect(
+        run('quota', dir, reading('seven_day', 'rejected', SEVEN_RESET)),
+      ).not.toContain('notify owner:');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+
   const brasilia = (utc: string, local: string, kind: string, because: string) =>
     `notify owner: quota hold — ${kind} until ${utc} UTC (${local} ${BRASILIA}, UTC-3) because ${because}`;
   const notices = (out: string) =>
@@ -576,6 +594,20 @@ describe('(d) the owner notices of quota', () => {
 describe('(e) usage credits: --credits-ok and the end of the overage', () => {
   const OVER = reading('five_hour', 'allowed', FIVE_RESET, true);
   const NOT_OVER = reading('five_hour', 'allowed', FIVE_RESET, false);
+
+  it(
+    '--credits-ok is refused while no overage is recorded, so it never pre-approves the next one',
+    () => {
+      const r = runAt(NOW, 'quota', dir, '--credits-ok');
+      expect(r.status).toBe(2);
+      expect(r.stderr + r.stdout).toContain('needs an overage in use');
+      run('quota', dir, NOT_OVER);
+      expect(quota().creditsOk).toBeUndefined();
+      expect(run('quota', dir, OVER)).toContain('notify owner: usage credits in use');
+      expect(holdLine()).toContain('usage credits are off (isUsingOverage)');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
 
   it(
     '--credits-ok sets creditsOk, lifts the overage hold and writes the log line',
