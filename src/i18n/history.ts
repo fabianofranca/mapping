@@ -86,6 +86,20 @@ export const historyEnUS = {
   // The commit view's Before line (stage #4338, HC2)
   'history.bar.before': 'Showing the version before this commit',
   'history.bar.showCommit': 'Show this commit',
+  // The Changes window (stage #4338, HC4, decisions 19 and 22)
+  'history.changes.title': 'Changes',
+  'history.changes.list': 'Changes by page',
+  'history.changes.count': '{count} changes',
+  'history.changes.countOne': '1 change',
+  'history.changes.commit': '{hash} against its parent {parent}',
+  'history.changes.root': '{hash} against an empty project',
+  'history.changes.pair': '{a} → {b}',
+  'history.changes.uncommitted': 'Uncommitted changes against {head}',
+  'history.changes.other': 'Other changes',
+  'history.changes.deleted': 'Deleted',
+  'history.changes.empty': 'No changes in the project.',
+  'history.changes.noParent':
+    "This commit's parent cannot be read, so there is nothing to compare.",
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -167,5 +181,18 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     'Não foi possível restaurar esta versão. Nada foi alterado.',
   'history.bar.before': 'Mostrando a versão anterior a este commit',
   'history.bar.showCommit': 'Mostrar este commit',
+  'history.changes.title': 'Alterações',
+  'history.changes.list': 'Alterações por página',
+  'history.changes.count': '{count} alterações',
+  'history.changes.countOne': '1 alteração',
+  'history.changes.commit': '{hash} contra o pai {parent}',
+  'history.changes.root': '{hash} contra um projeto vazio',
+  'history.changes.pair': '{a} → {b}',
+  'history.changes.uncommitted': 'Alterações não commitadas contra {head}',
+  'history.changes.other': 'Outras alterações',
+  'history.changes.deleted': 'Apagada',
+  'history.changes.empty': 'Nenhuma alteração no projeto.',
+  'history.changes.noParent':
+    'O pai deste commit não pode ser lido, então não há com o que comparar.',
 };
 // portuguese-guard:end

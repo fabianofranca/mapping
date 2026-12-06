@@ -198,6 +198,7 @@ describe('interactive guide', () => {
       history: dict['history.title']!,
       catalog: dict['catalog.window.title']!,
       conversation: dict['conversation.title']!,
+      changes: dict['history.changes.title']!,
       table: dict['tableWindow.title']!,
     });
     // Ctrl+Shift+2 belonged to the removed Layers window and is unassigned.

@@ -179,7 +179,7 @@ function nextView(
  * the height of their kind until they are drawn. Keeps only the first and last visible row:
  * scrolling within the same rows does not render again.
  */
-function useVirtualWindow(
+export function useVirtualWindow(
   keys: readonly string[],
   tall: ReadonlySet<string>,
   scroller: { current: HTMLElement | null },

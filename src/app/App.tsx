@@ -4,7 +4,7 @@ import { PreviewBanner } from '../ui/PreviewBanner';
 import { UpdateBanner } from '../ui/UpdateBanner';
 import { ProjectNoticeBanner } from '../ui/ProjectNoticeBanner';
 import { openLibrary, openProject } from './controller';
-import { setHistoryAvailable } from '../store/toolWindows';
+import { setChangesAvailable, setHistoryAvailable } from '../store/toolWindows';
 import { historyView, projectHistory } from './historyView';
 import { CatalogScreen } from './CatalogScreen';
 import { Editor } from './Editor';
@@ -17,6 +17,8 @@ export function App() {
   // The History window exists only for a folder project in a browser that can read git (decision 14).
   // Set during render, before the windows read it, so a persisted History tab does not flash empty.
   setHistoryAvailable(open !== null && projectHistory(open) !== null);
+  // The Changes window exists only while a History view is shown (stage #4338, decision 18).
+  setChangesAvailable(history !== null);
   if (open) {
     return (
       <div class="app app-editor" data-focus-root>
