@@ -18,6 +18,7 @@ interface CatalogScreenProps {
 
 export function CatalogScreen({ library }: CatalogScreenProps) {
   const narrow = useNarrowWindow();
+  const { status, report } = library.proofs.value;
   const name = library.name || t('catalog.home.untitled');
   return (
     <>
@@ -50,6 +51,8 @@ export function CatalogScreen({ library }: CatalogScreenProps) {
             layout="split"
             formatRunner={runFormat}
             extraIssues={library.formatIssues.value}
+            report={report}
+            validating={status === 'pending' || status === 'running'}
           />
         </div>
       </main>

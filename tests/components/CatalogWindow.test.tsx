@@ -1,12 +1,15 @@
+import { signal } from '@preact/signals';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
-import { approximateMeasurer } from '../../src/model';
+import { approximateMeasurer, buildCatalog } from '../../src/model';
+import type { LibraryReport } from '../../src/model/library';
 import { locale } from '../../src/store/settings';
 import { hideToolWindow } from '../../src/store/toolWindows';
 import { CatalogWindow } from '../../src/ui/CatalogWindow';
 import { EditorContext } from '../../src/ui/EditorContext';
+import { material3Package } from '../storage/packageFixture';
 import { libraryHarness, type LibraryHarness } from './libraryHarness';
 
 // B5: the Catalog window inside the project (Components and Palette tabs).
@@ -123,15 +126,101 @@ describe('Catalog window', () => {
     await user.click(screen.getByRole('tab', { name: t('catalog.window.palette') }));
   });
 
-  it('invalidating (external reload) reads the package again', async () => {
+  it('invalidating (external reload) reads again and keeps the catalog of an unchanged package', async () => {
     const harness = await libraryHarness();
     renderWindow(harness);
     await screen.findByRole('button', { name: /^Button/ });
-    const first = harness.context.session.catalogs.entries.peek();
-    harness.context.session.catalogs.invalidate();
-    await waitFor(() =>
-      expect(harness.context.session.catalogs.entries.peek()).not.toBe(first),
+    const { catalogs } = harness.context.session;
+    const first = catalogs.entries.peek();
+    const stamp = catalogs.stamp.peek();
+    catalogs.invalidate();
+    expect(catalogs.stamp.peek()).toBe(stamp + 1);
+    await catalogs.whenIdle();
+    await waitFor(() => expect(catalogs.entries.peek()).toHaveLength(1));
+    // Same version and same files: the library keeps its catalog (the open view does not reset).
+    expect(catalogs.entries.peek()?.[0]).toBe(first?.[0]);
+  });
+});
+
+// CK3 (#4339): the window asks for the proofs of the library it shows, and the line follows them.
+describe('Catalog window proofs (CK3)', () => {
+  type Status = 'pending' | 'running' | 'done' | 'failed';
+  const files = [...material3Package()].map(([path, content]) =>
+    typeof content === 'string' ? { path, text: content } : { path, binary: true },
+  );
+  const catalog = buildCatalog(files, { proofs: false });
+  const clean: LibraryReport = {
+    ...catalog.report,
+    issues: [],
+    errors: [],
+    warnings: [],
+  };
+
+  /** Two fake libraries over the real context; `prove` records the ids. */
+  function fakeCatalogs(harness: LibraryHarness) {
+    const first = signal<{ status: Status; report: LibraryReport }>({
+      status: 'running',
+      report: clean,
+    });
+    const second = signal<{ status: Status; report: LibraryReport }>({
+      status: 'done',
+      report: clean,
+    });
+    const prove = vi.fn();
+    const entries = signal([
+      { specId: 'material3', name: 'Material 3', version: 1, catalog, proofs: first },
+      { specId: 'other', name: 'Other', version: 1, catalog, proofs: second },
+    ]);
+    const real = harness.context.session;
+    const fake = {
+      entries,
+      key: signal('material3@1,other@1'),
+      stamp: signal(0),
+      request: vi.fn(),
+      invalidate: vi.fn(),
+      prove,
+    };
+    const session = Object.create(real, { catalogs: { value: fake } });
+    const context = { ...harness.context, session };
+    return { first, prove, context };
+  }
+
+  function renderFake(harness: LibraryHarness, context: unknown) {
+    render(
+      <EditorContext.Provider value={context as typeof harness.context}>
+        <CatalogWindow onOpenSpecs={vi.fn()} />
+      </EditorContext.Provider>,
     );
-    expect(harness.context.session.catalogs.entries.peek()).toHaveLength(1);
+    return userEvent.setup();
+  }
+
+  const line = () => screen.getByRole('region', { name: t('catalog.view.validation') });
+
+  it('proves the shown library, and the other one after switching', async () => {
+    const harness = await libraryHarness();
+    const { prove, context } = fakeCatalogs(harness);
+    const user = renderFake(harness, context);
+    await screen.findByRole('button', { name: /^Button/ });
+    expect(prove).toHaveBeenCalledWith('material3');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: t('catalog.window.spec') }),
+      'other',
+    );
+    expect(prove).toHaveBeenLastCalledWith('other');
+  });
+
+  it('the line follows the proofs of the entry while the list stays usable', async () => {
+    const harness = await libraryHarness();
+    const { first, context } = fakeCatalogs(harness);
+    renderFake(harness, context);
+    expect(await screen.findByRole('button', { name: /^Button/ })).toBeTruthy();
+    expect(line().getAttribute('data-validating')).toBe('true');
+    expect(within(line()).getByRole('status').textContent).toBe(
+      t('catalog.view.validating'),
+    );
+    first.value = { status: 'done', report: clean };
+    await waitFor(() => expect(line().getAttribute('data-validating')).toBe('false'));
+    expect(within(line()).queryByRole('status')).toBeNull();
+    expect(line().textContent).toContain(t('catalog.view.valid'));
   });
 });

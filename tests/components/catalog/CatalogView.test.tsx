@@ -34,7 +34,7 @@ import { material3Package, material3Spec } from '../../storage/packageFixture';
 const files = [...material3Package()].map(([path, content]) =>
   typeof content === 'string' ? { path, text: content } : { path, binary: true },
 );
-const base = buildCatalog(files);
+const base = buildCatalog(files, { proofs: false });
 
 let counter = 0;
 const rasterize = vi.fn(() => `data:image/png;base64,fake${counter++}`);
@@ -901,6 +901,73 @@ describe('validation', () => {
   });
 });
 
+// CK3 (#4339): the proofs run after the list is shown; the validation line says it is still
+// checking and the list, the search, the page and Add never wait for it.
+describe('validation while the proofs run (CK3)', () => {
+  const noIssues = { ...base.report, issues: [], errors: [], warnings: [] };
+  const warning = {
+    file: 'material3.spec.json',
+    path: 'layers[0].annotationTypes[0]',
+    message: 'known warning',
+    severity: 'warning' as const,
+  };
+  const known = { ...base.report, issues: [warning], errors: [], warnings: [warning] };
+  const line = () => screen.getByRole('region', { name: t('catalog.view.validation') });
+
+  it('with no issues known never says the package is valid', () => {
+    view({ report: noIssues, validating: true });
+    expect(line().getAttribute('data-validating')).toBe('true');
+    expect(within(line()).getByRole('status').textContent).toBe(
+      t('catalog.view.validating'),
+    );
+    expect(line().textContent).not.toContain(t('catalog.view.valid'));
+  });
+
+  it('with known issues shows the summary, the status and the issues', () => {
+    view({ report: known, validating: true });
+    expect(line().textContent).toContain(
+      t('catalog.view.summary', { errors: 0, warnings: 1 }),
+    );
+    expect(within(line()).getByRole('status').textContent).toBe(
+      t('catalog.view.validating'),
+    );
+    expect(within(line()).getByText('known warning')).toBeTruthy();
+  });
+
+  it('not validating with a report shows the usual line and no status', () => {
+    view({ report: noIssues, validating: false });
+    expect(line().getAttribute('data-validating')).toBe('false');
+    expect(line().textContent).toContain(t('catalog.view.valid'));
+    expect(within(line()).queryByRole('status')).toBeNull();
+    cleanup();
+    view({ report: known });
+    expect(line().textContent).toContain(
+      t('catalog.view.summary', { errors: 0, warnings: 1 }),
+    );
+    expect(within(line()).queryByRole('status')).toBeNull();
+  });
+
+  it('the report prop overrides the catalog report', () => {
+    view({ report: known });
+    expect(line().textContent).toContain(
+      t('catalog.view.summary', { errors: 0, warnings: 1 }),
+    );
+  });
+
+  it('search, page and Add to container do not wait', async () => {
+    const onAddToScreen = vi.fn();
+    const { user } = view({ report: noIssues, validating: true, onAddToScreen });
+    await user.type(screen.getByRole('searchbox'), 'card');
+    expect(screen.queryByRole('button', { name: /^Button/ })).toBeNull();
+    await user.click(entryButton('Card'));
+    expect(screen.getByRole('article', { name: 'Card' })).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: t('catalog.page.addToContainer') }),
+    );
+    expect(onAddToScreen).toHaveBeenCalledWith('m3-card');
+  });
+});
+
 describe('library notices on the component page (stage #2085)', () => {
   const avisos = buildCatalog([
     {
@@ -1023,7 +1090,7 @@ describe('file formats', () => {
 // CP6 (#3307, decision 16 of #3300): the preview draws in a mode of the library, chosen with the
 // Mode selector, on that mode's surface.
 describe('Mode selector (CP6)', () => {
-  const material3 = buildCatalog(m3Files);
+  const material3 = buildCatalog(m3Files, { proofs: false });
   const drawn: string[] = [];
   const modeRenderer = () =>
     createCatalogRenderer(approximateMeasurer, (root) => {
@@ -1046,7 +1113,10 @@ describe('Mode selector (CP6)', () => {
     view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
     expect(mode()).not.toBeNull();
     cleanup();
-    const noModes = buildCatalog(m3Files.filter((f) => f.path !== 'x'));
+    const noModes = buildCatalog(
+      m3Files.filter((f) => f.path !== 'x'),
+      { proofs: false },
+    );
     // One entry only: the library keeps just `light`.
     const oneMode = {
       ...noModes,
@@ -1072,7 +1142,7 @@ describe('Mode selector (CP6)', () => {
     ).toEqual([t('catalog.mode.light'), t('catalog.mode.dark')]);
     expect(group.querySelectorAll('svg').length).toBe(2);
     cleanup();
-    const compact = buildCatalog(m3Files);
+    const compact = buildCatalog(m3Files, { proofs: false });
     const custom = {
       ...compact,
       library: compact.library && {

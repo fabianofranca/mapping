@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { FormatRunner } from '../model';
+import type { LibraryReport } from '../model/library';
+import type { ProjectCatalog } from '../store/projectCatalogs';
 import { CatalogView } from './catalog/CatalogView';
 import { Button, Select, Tabs, type TabItem } from './controls';
 import { useEditor } from './EditorContext';
@@ -63,6 +65,8 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   }, [session, key, stamp]);
 
   const entries = session.catalogs.entries.value;
+  const current = shownEntry(entries, specId);
+  useProveShown(current);
   const project = review.derived.shownProject.value;
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
@@ -74,7 +78,6 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   }
   if (entries === null) return <p class="muted">{t('catalog.window.loading')}</p>;
 
-  const current = entries.find((e) => e.specId === specId) ?? entries[0];
   if (!current) return null;
   return (
     <>
@@ -96,12 +99,43 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
         }}
         project={project}
         layout="list"
+        {...proofProps(current)}
         {...(formatRunner === undefined ? {} : { formatRunner })}
         onAddToScreen={(typeId) => add(current.specId, typeId)}
         {...(disabledReason === undefined ? {} : { addDisabledReason: disabledReason })}
       />
     </>
   );
+}
+
+/** The entry on show: the chosen one, else the first. */
+function shownEntry(
+  entries: readonly ProjectCatalog[] | null,
+  specId: string | null,
+): ProjectCatalog | undefined {
+  return entries?.find((e) => e.specId === specId) ?? entries?.[0];
+}
+
+/**
+ * The proofs of the library on show start (or resume) when it appears, when the user switches to
+ * another and when a rebuilt entry replaces the old one (`prove` is idempotent).
+ */
+function useProveShown(current: ProjectCatalog | undefined): void {
+  const { session } = useEditor();
+  const specId = current?.specId;
+  const catalog = current?.catalog;
+  useEffect(() => {
+    if (specId !== undefined) session.catalogs.prove(specId);
+  }, [session, specId, catalog]);
+}
+
+/** The validation props of the view: the report known so far and whether the proofs still run. */
+function proofProps(entry: ProjectCatalog): {
+  report: LibraryReport;
+  validating: boolean;
+} {
+  const { status, report } = entry.proofs.value;
+  return { report, validating: status === 'pending' || status === 'running' };
 }
 
 /** The specialization selector, only when the project has more than one. */
