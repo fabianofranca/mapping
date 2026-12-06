@@ -153,10 +153,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Show this commit' }).click();
       await expect(host(page)).toHaveAttribute('data-review-view', 'after');
       // Other changes only selects.
-      await changesWindow(page)
-        .locator('[data-row^="change:other:"]')
-        .first()
-        .click();
+      await changesWindow(page).locator('[data-row^="change:other:"]').first().click();
       await expect(host(page)).toHaveAttribute('data-review-view', 'after');
       // Back to the project: the Tree is back, there is no Changes button, nothing was written.
       await page.getByRole('button', { name: 'Back to the project' }).click();

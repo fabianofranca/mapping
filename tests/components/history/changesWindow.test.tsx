@@ -93,7 +93,12 @@ describe('the header and the groups', () => {
     const made = scenario();
     await mount(made);
     const pages = [...document.querySelectorAll<HTMLElement>('[data-changes-page]')];
-    expect(pages.map((p) => p.dataset.changesPage)).toEqual(['PG1', 'PG2', 'PG3', 'other']);
+    expect(pages.map((p) => p.dataset.changesPage)).toEqual([
+      'PG1',
+      'PG2',
+      'PG3',
+      'other',
+    ]);
     const counts = pages.map((p) => p.querySelector('.changes-row-count')?.textContent);
     // PG1: M1; PG2: M5 and K; PG3: its own rename; Other: the layer's changes.
     expect(counts.slice(0, 3)).toEqual(['1', '2', '1']);
