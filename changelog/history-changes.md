@@ -12,4 +12,5 @@
 ## Alterado
 
 - The `dist/index.html` ceiling went up 16 KiB, from 3473408 to 3489792, by the budget rule; above the limits, `bug` #4437 for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 3506176 to 3522560, by the budget rule, on top of the ceiling `main` brought (the first raise of this epic, from 3473408 to 3489792, is already covered by it; `bug` #4437 stays for the owner to review).
 - A tap on a commit in the History window now opens its diff against its parent on the Proposed side (the commit view), instead of the plain snapshot: the review's markers show what the commit changed, and the first commit is read against an empty project.
