@@ -386,6 +386,9 @@ export const specMessages = {
   'spec.usageLevelShape': 'must be a list of options of the field',
   'spec.usageAliasesMax': 'at most {max} aliases',
   'spec.usageAliasRepeated': 'alias "{alias}" repeated',
+  'spec.patternsShape': 'must be a list of patterns',
+  'spec.patternsMax': 'at most {max} patterns',
+  'spec.patternFileRepeated': 'file "{path}" is already the file of the pattern "{id}"',
   'spec.usageEmphasisShape':
     'must be "high", "medium" or "low", or an object with "field"',
   'spec.usageEmphasisNeedsLevel': 'an emphasis by field needs high, medium or low',

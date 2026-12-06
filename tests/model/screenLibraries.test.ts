@@ -56,6 +56,11 @@ function citedPaths(spec: Json): string[] {
   }
   for (const document of (spec.documents as { doc: string }[] | undefined) ?? [])
     cited.push(document.doc);
+  for (const pattern of (spec.patterns as { file: string; doc?: string }[] | undefined) ??
+    []) {
+    cited.push(pattern.file);
+    if (pattern.doc !== undefined) cited.push(pattern.doc);
+  }
   if (typeof spec.icons === 'string') cited.push(spec.icons);
   return cited;
 }
@@ -69,11 +74,11 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
     expect(report.warnings.map((e) => `${e.path}: ${e.message}`)).toEqual([]);
   });
 
-  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2; `usage` on every type: `formatVersion` 30, `version` 3; the `color` and `icon` types, `appearance` and `styles`: `formatVersion` 31);
+  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2; `usage` on every type: `formatVersion` 30, `version` 3; the `color` and `icon` types, `appearance` and `styles`: `formatVersion` 31; `patterns`, the two screen patterns of stage #3591: `formatVersion` 32, `version` 4);
   // `blocks` stays at 28 and 1, because a library of an older version must keep working.
   const PINNED =
     lib.id === 'ui'
-      ? { formatVersion: 31, version: 3 }
+      ? { formatVersion: 32, version: 4 }
       : { formatVersion: 28, version: 1 };
 
   it(`is at formatVersion ${PINNED.formatVersion} and version ${PINNED.version}, with the id of its folder`, () => {
@@ -116,6 +121,45 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
 // --- ui: the table of decision 11 -----------------------------------------------------------------
 
 const UI = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
+
+// --- the screen patterns of stage #3591 (decision 15) ---------------------------------------------
+
+describe('the screen patterns of the shared libraries', () => {
+  it('ui declares the two patterns, with the files and the document it cites', () => {
+    const patterns = readSpecJson(UI).patterns as {
+      id: string;
+      file: string;
+      doc?: string;
+      appliesIn?: Record<string, string[]>;
+    }[];
+    expect(patterns.map((p) => p.id)).toEqual(['team-list', 'team-list-wide']);
+    expect(patterns.map((p) => p.file)).toEqual([
+      'patterns/ui-team-list.json',
+      'patterns/ui-team-list-wide.json',
+    ]);
+    expect(patterns.map((p) => p.doc)).toEqual(['patterns/ui-team-list.md', undefined]);
+    expect(patterns.map((p) => p.appliesIn)).toEqual([
+      { window: ['compact', 'medium'] },
+      { window: ['expanded'] },
+    ]);
+    expect(packagePaths(UI).filter((path) => path.startsWith('patterns/'))).toHaveLength(
+      3,
+    );
+  });
+
+  it('blocks declares none and keeps its formatVersion', () => {
+    const blocks = SCREEN_LIBRARIES.find((l) => l.id === 'blocks')!;
+    expect(readSpecJson(blocks)).not.toHaveProperty('patterns');
+    expect(packagePaths(blocks).some((path) => path.startsWith('patterns/'))).toBe(false);
+  });
+
+  it('validate_library of ui counts two patterns, with no warning', () => {
+    const report = validateLibrary({ files: libraryFiles(UI), specPath: UI.specFile });
+    expect(report.errors).toEqual([]);
+    expect(report.spec?.patterns?.length).toBe(2);
+    expect(report.warnings).toEqual([]);
+  });
+});
 
 const GAPS = ['none', 'small', 'medium', 'large'];
 const ON_OFF = ['off', 'on'];

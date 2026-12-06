@@ -145,6 +145,15 @@ export const templatePtBR: {
     'nenhum tipo que este nó pode desenhar tem o campo "{key}"',
   'model.library.componentNodeRequiredOf':
     'campo obrigatório de "{typeId}" ausente em values: {key}',
+  'model.library.patternStatesShape': 'deve ser uma lista de estados',
+  'model.library.patternStatesMax': 'no máximo {max} estados',
+  'model.library.patternNoAlias': 'um padrão não guarda apelido',
+  'model.library.patternOtherSpec': 'um padrão usa só os tipos da própria especialização',
+  'model.library.patternRootSlot': 'a raiz de um padrão não tem slot',
+  'model.library.patternNoSlot': 'o tipo "{typeId}" não tem o slot "{slot}"',
+  'model.library.patternNoSlotForChildren': 'o tipo "{typeId}" não tem slot para filhos',
+  'model.library.patternSlotNotAccepted': 'nenhum slot de "{typeId}" aceita "{child}"',
+  'model.library.patternSlotFull': 'o slot "{slot}" de "{typeId}" aceita no máximo {max}',
   'model.library.iconMissing':
     'o ícone "{name}" não existe no conjunto de ícones ({path})',
   'model.library.iconUnverifiable':
@@ -432,6 +441,9 @@ export const templatePtBR: {
   'model.spec.usageLevelShape': 'deve ser uma lista de opções do campo',
   'model.spec.usageAliasesMax': 'no máximo {max} apelidos',
   'model.spec.usageAliasRepeated': 'o apelido "{alias}" está repetido',
+  'model.spec.patternsShape': 'deve ser uma lista de padrões',
+  'model.spec.patternsMax': 'no máximo {max} padrões',
+  'model.spec.patternFileRepeated': 'o arquivo "{path}" já é o arquivo do padrão "{id}"',
   'model.spec.usageEmphasisShape':
     'deve ser "high", "medium" ou "low", ou um objeto com "field"',
   'model.spec.usageEmphasisNeedsLevel':

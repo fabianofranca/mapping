@@ -76,6 +76,10 @@ export * from './fileFormats';
 export * from './containerClasses';
 export * from './specDesign';
 export * from './specUsage';
+export * from './specPatterns';
+export * from './patternFile';
+export * from './patternSearch';
+export * from './projectScreens';
 export * from './specStyles';
 export * from './formatPlugin';
 export * from './formatInput';
@@ -179,3 +183,5 @@ export * from './vocabulary';
 export * from './typeProfile';
 export * from './design';
 export * from './componentSearch';
+// The role tree: the input of `translate_roles`, its shape and its translation into the library's types.
+export * from './roleTree';
