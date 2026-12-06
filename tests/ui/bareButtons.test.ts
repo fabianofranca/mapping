@@ -11,6 +11,7 @@ const FILES = [
   'TypedFields.tsx',
   'TypedForm.tsx',
   'table/TableGrid.tsx',
+  'ManagePagesDialog.tsx',
   'RefCell.tsx',
   'catalog/CatalogView.tsx',
   'review/ChangeMark.tsx',

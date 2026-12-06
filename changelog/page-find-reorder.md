@@ -3,3 +3,8 @@
 ## Adicionado
 
 - The Page menu filters the pages as you type (PN1).
+- Manage pages reorders the pages by dragging, with Esc to cancel (PN2).
+
+## Alterado
+
+- Esc cancels a drag of pairs and table rows too (PN2).
