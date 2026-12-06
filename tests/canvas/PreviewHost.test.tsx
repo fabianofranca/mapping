@@ -10,6 +10,8 @@ import {
 import type { PreviewOutline } from '../../src/canvas/PreviewController';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { setLocale, locale } from '../../src/store/settings';
+import { createEditorUi, type EditorUi } from '../../src/store/ui';
+import { viewProject } from '../support/viewDrawingFixtures';
 import { EditorContext, type EditorContextValue } from '../../src/ui/EditorContext';
 import { PreviewHost } from '../../src/canvas/PreviewHost';
 import { world } from '../model/refAnnotationFixtures';
@@ -39,20 +41,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function mount(extra: { frame?: Rect; outlines?: readonly PreviewOutline[] } = {}) {
+function mount(
+  extra: { frame?: Rect; outlines?: readonly PreviewOutline[]; project?: Project } = {},
+) {
   const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
   const fontsEpoch = signal(0);
+  const ui: EditorUi = createEditorUi();
   const value = {
     display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
     review: { components: { catalog, fontsEpoch } },
+    ui,
   } as unknown as EditorContextValue;
-  const project: Project = world();
+  const project: Project = extra.project ?? world();
   render(
     <EditorContext.Provider value={value}>
       <PreviewHost project={project} itemId="M1" {...extra} />
     </EditorContext.Provider>,
   );
-  return { catalog, fontsEpoch };
+  return { catalog, fontsEpoch, ui, project };
 }
 
 describe('PreviewHost', () => {
@@ -77,6 +83,22 @@ describe('PreviewHost', () => {
     const before = controllers.update.mock.calls.length;
     setLocale('pt-BR');
     expect(controllers.update.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("draws the person's view of the drawing mode: the controller gets the project with the view over it", () => {
+    const { ui, project } = mount({ project: viewProject() });
+    expect(controllers.ctor.mock.lastCall?.[0].project).toBe(project);
+    act(() => {
+      ui.viewDrawingMode.value = { mode: { theme: 'dark' }, lastAxis: 'theme' };
+    });
+    const sent = controllers.update.mock.lastCall?.[0].project as Project;
+    expect(sent).not.toBe(project);
+    expect(sent.drawingMode).toEqual({ theme: 'dark' });
+    // Back to the project's own mode: the very same project again.
+    act(() => {
+      ui.viewDrawingMode.value = { mode: {}, lastAxis: 'theme' };
+    });
+    expect(controllers.update.mock.lastCall?.[0].project).toBe(project);
   });
 
   it('stops listening after unmount', () => {

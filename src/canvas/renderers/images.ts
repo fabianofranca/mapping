@@ -34,7 +34,7 @@ export interface ImageNode {
 
 export type ImageFrame = Pick<
   Frame,
-  'project' | 'preview' | 'bitmaps' | 'tokens' | 'viewport' | 'filter' | 'locale'
+  'project' | 'viewProject' | 'preview' | 'bitmaps' | 'tokens' | 'viewport' | 'filter' | 'locale'
 >;
 
 /** Image nodes, reused between frames (one group per image). */
@@ -194,10 +194,12 @@ function refreshNode(
   const state = image.file === null ? undefined : frame.bitmaps.get(image.file);
   // The resolved background is an input: a token follows the drawing mode and the specializations, which
   // change without the container object changing.
+  // It reads the person's view of the mode (`viewProject`), not the project the geometry comes from.
+  const painted = frame.viewProject ?? frame.project;
   const background =
-    frame.project === null || image.file !== null
+    painted === null || image.file !== null
       ? null
-      : containerBackgroundColor(frame.project, image.id);
+      : containerBackgroundColor(painted, image.id);
   const inputs = [
     image,
     placement,

@@ -11,10 +11,11 @@ import {
   type EditorUi,
   type SelectionItem,
 } from '../store/ui';
+import type { ViewDrawingMode } from '../store/viewDrawingMode';
 import type { OpenProject } from './controller';
 
 // What the History view carries from one target to the next (stage #3902, HK1): the page, the
-// perspective, the viewport, the selection, the review side and the canvas filter. The History
+// perspective, the viewport, the selection, the review side, the canvas filter and the drawing mode the person sees. The History
 // memory keeps the WANTED state; each view shows what its commit allows (SHOWN) and says what fell
 // back. Pure functions plus a registry; nothing here touches the storage or the DOM.
 
@@ -36,6 +37,8 @@ export interface HistoryViewState {
   /** `null` before any comparison. */
   readonly reviewView: ReviewView | null;
   readonly canvasFilter: CanvasFilter;
+  /** The drawing mode the person sees (stage #4347, decision 12); a History view never stores it. */
+  readonly viewDrawingMode: ViewDrawingMode;
 }
 
 /** A piece the commit lacks, so the view fell back (decision 8's notice names it). */
@@ -95,6 +98,17 @@ function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
+/** Same view by content (a new object with the same entries is not a change). */
+function sameView(a: ViewDrawingMode, b: ViewDrawingMode): boolean {
+  if (a === b) return true;
+  const left = Object.entries(a.mode);
+  return (
+    a.lastAxis === b.lastAxis &&
+    left.length === Object.keys(b.mode).length &&
+    left.every(([axis, entry]) => b.mode[axis] === entry)
+  );
+}
+
 /** Same filter by content (a new object with the same flags is not a change). */
 function sameFilter(a: CanvasFilter, b: CanvasFilter): boolean {
   return (
@@ -128,6 +142,7 @@ export function captureViewState(source: ViewSource): HistoryViewState {
     reviewView:
       source.review.proposalId.peek() === null ? null : source.review.view.peek(),
     canvasFilter: source.ui.canvasFilter.peek(),
+    viewDrawingMode: source.ui.viewDrawingMode.peek(),
   };
 }
 
@@ -151,6 +166,7 @@ export function applyViewState(
   page.open(wanted.page.id);
   if (options.comparison && wanted.reviewView !== null) review.setView(wanted.reviewView);
   ui.canvasFilter.value = wanted.canvasFilter;
+  ui.viewDrawingMode.value = wanted.viewDrawingMode;
   const shown = shownRefs(target);
   const selection = selectWanted(target, wanted);
   const onWanted =
@@ -164,6 +180,7 @@ export function applyViewState(
       selection: selection.items,
       reviewView: options.comparison ? review.view.peek() : null,
       canvasFilter: wanted.canvasFilter,
+      viewDrawingMode: wanted.viewDrawingMode,
     },
     missing: missingPieces(shown, wanted, selection.missing),
     start,
@@ -263,6 +280,12 @@ export function nextWanted(
       wanted.canvasFilter,
       applied.canvasFilter,
       current.canvasFilter,
+    ),
+    viewDrawingMode: keepOr(
+      sameView,
+      wanted.viewDrawingMode,
+      applied.viewDrawingMode,
+      current.viewDrawingMode,
     ),
   };
 }
