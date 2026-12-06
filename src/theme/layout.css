@@ -304,6 +304,40 @@ a.home-nav-item {
     padding: 0;
   }
 
+  /* The drawing view button (stage #4347) drops "Drawing:"; its accessible name (`aria-label`) keeps it. */
+  .main-bar .drawing-view-prefix {
+    display: none;
+  }
+
+  /* Narrow bar: the button keeps only a small value (no chevron), cut with an ellipsis, and the bar's gaps tighten, so the project, perspective and page names keep their share. */
+  .main-bar:has(.drawing-view-picker) {
+    gap: var(--space-0-5);
+  }
+
+  .main-bar .toolbar:has(.drawing-view-picker) {
+    gap: var(--space-0-5);
+  }
+
+  .main-bar .drawing-view-trigger .drawing-view-chevron {
+    display: none;
+  }
+
+  /* Snug against Redo and with no padding or border: at 900 px in Edit every pixel goes to the names. */
+  .main-bar .drawing-view-picker {
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+
+  .main-bar .drawing-view-trigger {
+    padding: 0;
+    border-width: 0;
+  }
+
+  .main-bar .drawing-view-trigger .drawing-view-value {
+    max-width: var(--size-drawing-view-value-max);
+    font: var(--t-text-small);
+    font-weight: 600;
+  }
+
   /* `Segmented` `compact`: icons only; the text stays in the DOM for the accessible name. */
   .segmented-compact .segmented-text {
     position: absolute;

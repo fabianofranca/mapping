@@ -25,6 +25,7 @@ import { locale } from '../../src/store/settings';
 import { EditorContext, createEditorContextValue } from '../../src/ui/EditorContext';
 import { installFakeCanvas } from '../canvas/harness';
 import { emptyProject, sampleProject } from '../model/fixtures';
+import { viewProject } from '../support/viewDrawingFixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
 import { createHarness, type Harness } from './harness';
 
@@ -178,4 +179,28 @@ describe('the empty canvas', () => {
     });
     expect(screen.getByText(t('editor.emptyCanvas'))).not.toBeNull();
   }, 30_000);
+});
+
+describe('the main bar: the drawing view button (stage #4347, decision 18)', () => {
+  const names = () =>
+    screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? '');
+
+  it('sits right after Redo, in View and in Edit, and is absent without a declared axis', () => {
+    for (const editing of [false, true]) {
+      const harness = createHarness(viewProject(), false, { editing });
+      mountBar(harness);
+      const all = names();
+      const redo = all.indexOf(t('editor.redo'));
+      expect(redo).toBeGreaterThan(-1);
+      expect(all[redo + 1]).toMatch(/^Drawing:/);
+      cleanup();
+    }
+    mountBar(createHarness(sampleProject()));
+    expect(names().some((n) => n.startsWith('Drawing:'))).toBe(false);
+  });
+
+  it('shows with the store locked (read-only)', () => {
+    mountBar(createHarness(viewProject(), true, { editing: false }));
+    expect(names().some((n) => n.startsWith('Drawing:'))).toBe(true);
+  });
 });

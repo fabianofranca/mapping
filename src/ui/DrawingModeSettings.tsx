@@ -1,12 +1,14 @@
 import { useId } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Project } from '../model';
+import { viewWithoutAxis } from '../store/viewDrawingMode';
 import { Select } from './controls';
 import { useEditor } from './EditorContext';
 import { axisLabel, drawingModeLabel, listedAxes } from './drawingModes';
 
 // Drawing mode of the project (schema v18, per axis since v24), in the editor Settings: one list per
 // axis of the `tokens` of the applied specializations. It does not depend on the interface's light/dark theme.
+// It edits the project's default; the person's own view (the toolbar's Drawing button) sits on top of it.
 
 interface DrawingModeSettingsProps {
   readonly project: Project;
@@ -19,7 +21,7 @@ export function hasDrawingModes(project: Project): boolean {
 }
 
 export function DrawingModeSettings({ project, readOnly }: DrawingModeSettingsProps) {
-  const { actions } = useEditor();
+  const { actions, ui } = useEditor();
   const titleId = useId();
   const axes = listedAxes(project, project.drawingMode);
   if (axes.size === 0) return null;
@@ -39,9 +41,12 @@ export function DrawingModeSettings({ project, readOnly }: DrawingModeSettingsPr
             label={axisLabel(axis)}
             value={stored ?? entries[0] ?? ''}
             disabled={readOnly}
-            onChange={(e) =>
-              actions.setProjectDrawingAxis(axis, e.currentTarget.value || null)
-            }
+            onChange={(e) => {
+              actions.setProjectDrawingAxis(axis, e.currentTarget.value || null);
+              // The project's default of this axis changed (decision 10): the person's own view of it
+              // goes back to following the project; their other axes stay.
+              ui.viewDrawingMode.value = viewWithoutAxis(ui.viewDrawingMode.peek(), axis);
+            }}
           >
             {entries.length === 0 && (
               <option value="">{t('drawingMode.projectDefault')}</option>

@@ -158,4 +158,21 @@ describe('Help shortcut list (P10)', () => {
       expect(row.combos.length).toBeGreaterThan(0);
     }
   });
+
+  it('lists Alt+M and Alt+Shift+M in the view section, and they really trigger', () => {
+    const view = groups.find((g) => g.id === 'view');
+    const row = view?.rows.find((r) => r.label === t('shortcuts.drawingView'));
+    expect(row?.combos.map(comboText)).toEqual(['Alt + M', 'Alt + Shift + M']);
+    const press = (shiftKey: boolean) =>
+      shortcutFor({
+        key: 'm',
+        code: 'KeyM',
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey,
+        altKey: true,
+      });
+    expect(press(false)).toEqual({ kind: 'cycle-drawing-view', step: 1 });
+    expect(press(true)).toEqual({ kind: 'cycle-drawing-view', step: -1 });
+  });
 });

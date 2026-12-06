@@ -9,9 +9,11 @@ import { locale } from '../../src/store/settings';
 import { selectItems } from '../../src/store/ui';
 import { clearReportedErrors, reportedErrors, reportError } from '../../src/utils/report';
 import { addBackgroundContainer } from '../../src/model';
+import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 import { createHarness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
 import { r, raw, structureProject } from '../support/structureFixtures';
+import { DARK, LIGHT, viewProject } from '../support/viewDrawingFixtures';
 
 const share = vi.hoisted(() => ({
   canSaveWithPicker: vi.fn(() => true),
@@ -240,7 +242,7 @@ describe('the drawn export', () => {
   it('a container with a file and a component inside the region draws over the file', async () => {
     const { harness, readImage } = setup();
     // The sample project has no component catalog: hand the export the drawing of a component over the file.
-    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+    vi.spyOn(harness.context.derived, 'viewDrawingsOf').mockReturnValue(
       new Map([['M2', { markingId: 'M2', containerId: 'I1' }]]) as never,
     );
     await exportContainerImage(harness.context, 'I1');
@@ -278,7 +280,7 @@ describe('the drawn export', () => {
       markings: base.markings.map((m) => (m.id === 'M2' ? { ...m, floating: true } : m)),
     });
     vi.spyOn(harness.context.session, 'readImage').mockResolvedValue(source);
-    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+    vi.spyOn(harness.context.derived, 'viewDrawingsOf').mockReturnValue(
       new Map([['M2', { markingId: 'M2', containerId: 'I1' }]]) as never,
     );
     await exportContainerImage(harness.context, 'I1');
@@ -297,7 +299,7 @@ describe('the drawn export', () => {
     };
     const harness = createHarness(project);
     const drawing = (markingId: string) => ({ markingId, containerId: null });
-    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+    vi.spyOn(harness.context.derived, 'viewDrawingsOf').mockReturnValue(
       new Map([
         ['CV', drawing('CV')],
         ['CV2', drawing('CV2')],
@@ -306,6 +308,55 @@ describe('the drawn export', () => {
     await exportMarkingsImage(harness.context, ['CV']);
     const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
     expect([...request.drawings.keys()]).toEqual(['CV']);
+  });
+
+  // Stage #4347, VM1 (decision 9): the export draws what the person's view shows on the canvas.
+  describe('with the person’s view of the drawing mode', () => {
+    function themedBoard() {
+      return addBackgroundContainer(viewProject(), {
+        id: 'B1',
+        name: 'Board',
+        width: 400,
+        height: 300,
+        background: { $token: 'bg' },
+        center: { x: 8000, y: 8000 },
+      });
+    }
+
+    it('paints the container background in the entry the view picked', async () => {
+      const harness = createHarness(themedBoard());
+      await exportContainerImage(harness.context, 'B1');
+      expect(drawn.renderDrawnExport.mock.calls[0]?.[0].background).toEqual({
+        kind: 'color',
+        color: LIGHT.toUpperCase(),
+      });
+      drawn.renderDrawnExport.mockClear();
+      harness.ui.viewDrawingMode.value = {
+        ...VIEW_DRAWING_START,
+        mode: { theme: 'dark' },
+        lastAxis: 'theme',
+      };
+      await exportContainerImage(harness.context, 'B1');
+      expect(drawn.renderDrawnExport.mock.calls[0]?.[0].background).toEqual({
+        kind: 'color',
+        color: DARK.toUpperCase(),
+      });
+    });
+
+    it('reads the drawings through the view, not the project mode', async () => {
+      const harness = createHarness(themedBoard());
+      const viewDrawings = vi
+        .spyOn(harness.context.derived, 'viewDrawingsOf')
+        .mockReturnValue(
+          new Map([['M9', { markingId: 'M9', containerId: 'B1' }]]) as never,
+        );
+      const projectMode = vi.spyOn(harness.context.derived, 'drawingsOf');
+      await exportContainerImage(harness.context, 'B1');
+      expect(viewDrawings).toHaveBeenCalled();
+      expect(projectMode).not.toHaveBeenCalled();
+      const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
+      expect([...request.drawings.keys()]).toEqual(['M9']);
+    });
   });
 
   it('adds the remote-images sentence to the outcome toast', async () => {
