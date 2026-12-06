@@ -298,6 +298,11 @@ print the line when it is not `none`. Guards (decision 8): with a ficha that car
 `row` refuses `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` while a plan phase is `open` (or, with fourth parts, not `ok`). `waitChild=<id>`
 (decision 9) is the id of `child` that `wait` is about: a `child` write keeps `wait` and `waitChild` while it stays in `child` and clears both otherwise,
 `wait=` clears it, and `atrasadas:` still lists a row with `wait` whose `child` has another id.
+`row '#n' wait="quota: until <ISO>" waitChild=<child>` (decisions 14 and 16 of #4470) marks a child paused by the usage limit (`QUOTA_WAIT_PREFIX`): it is not in `atrasadas:` nor in
+`esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <HH:MM>Z)` (several joined by `; `; `(resume now)` once
+`until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
+usual, but does not count the expiry (`expiries` stays, no second-expiry escalation) and logs `<job>: lease expired during a quota pause (not counted)`; `claim` of the same runner on its stale
+lease keeps the attempt and its `emit` is `late`.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -341,6 +346,7 @@ IMPORT_STATUS = ["aguardando", "em andamento", "esperando dono", "falhou", "espe
 IMPORT_FIELDS = ["issue", "title", "kind", "plan", "phases", "phasesTotal", "phasesDone", "stage", "step", "pr",
                  "started", "hold", "cedo", "freed"]
 OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase waiting for the owner in its chat
+QUOTA_WAIT_PREFIX = "quota: until "  # the mark of the `wait` of a child paused by the usage limit (decision 14 of #4470): `quota: until <ISO>`
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
 OWNER_RECHECK_MINUTES = 60  # the hourly check rereads the phase waiting for the owner
 CHECKING_MINUTES = 60  # a pair a classifier is reading (`pair --checking`) stays out of `check conflicts:` this long, then it is listed again (decision 9 of #4097)
@@ -772,6 +778,17 @@ def apply_wait_child(pairs, row):
             raise Erro(f"waitChild '{wait_child}' is not in child")
         if not pairs.get("wait", old.get("wait") or ""):
             raise Erro("waitChild needs a wait")
+    check_quota_wait(pairs, old)
+
+
+def check_quota_wait(pairs, old):
+    """Decision 14 of #4470: a `wait` written with the quota mark is `quota: until <ISO UTC>` and carries the `waitChild` it is about."""
+    wait = pairs.get("wait")
+    if not (wait and wait.startswith(QUOTA_WAIT_PREFIX)):
+        return
+    check_iso(wait[len(QUOTA_WAIT_PREFIX):].strip())
+    if not pairs.get("waitChild", old.get("waitChild") or ""):
+        raise Erro("a quota wait needs waitChild (the child the pause is about)")
 
 
 def cmd_row(a):
@@ -6203,6 +6220,12 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
         ov["attempt"] = cur_attempt + 1
 
 
+def lease_expired_in_quota_pause(lease, job, q):
+    """Decision 16 of #4470: the expired lease's runner is the child paused by the usage limit on the job's row (`quota:` wait)."""
+    row = next((r for r in q if r.get("issue") == job.get("issue")), None)
+    return bool(row and is_quota_wait(row) and row.get("waitChild") == lease.get("runner"))
+
+
 def cmd_reconcile(a):
     global BATCH, RECONCILE_EXCLUDE_BUSY
     store_dir = a.dir
@@ -6445,7 +6468,9 @@ def cmd_reconcile(a):
                 leases_to_mark_stale.append((lpath, stale_lease))
 
                 job = post_jobs_map.get(jid)
-                if job is not None:
+                if job is not None and lease_expired_in_quota_pause(lease, job, BATCH.get("queue") or []):
+                    run_batch_subcmd(parser, state_dir, ["log", f"{jid}: lease expired during a quota pause (not counted)"])
+                elif job is not None:
                     ov = job_overrides.setdefault(jid, {})
                     prev = existing_jobs.get(jid) or {}
                     cur_exp = ov.get("expiries", prev.get("expiries", 0))
@@ -7770,6 +7795,27 @@ def is_owner_wait(r):
     return bool(r.get("child") and (r.get("wait") or "").startswith(OWNER_WAIT_PREFIX))
 
 
+def is_quota_wait(r):
+    """A child paused by the usage limit: `child` and a `wait` marked with QUOTA_WAIT_PREFIX (decision 14 of #4470).
+
+    Not late (the `wait` takes it out of `late_rows`), not waiting for the coordinator, and the stage keeps its slot and its status.
+    """
+    return bool(r.get("child") and (r.get("wait") or "").startswith(QUOTA_WAIT_PREFIX))
+
+
+def quota_pause_text(r, now_iso):
+    """`#n <child> (until <HH:MM>Z)`, or `(resume now)` once `until` is past."""
+    until = (r["wait"])[len(QUOTA_WAIT_PREFIX):].strip()
+    child = r.get("waitChild") or r["child"]
+    when = "resume now" if until <= now_iso else f"until {until[11:16]}Z"
+    return f"{r['issue']} {child} ({when})"
+
+
+def quota_pause_line(q, now_iso):
+    """The `quota pauses:` line of `show`."""
+    return "quota pauses: " + ("; ".join(quota_pause_text(r, now_iso) for r in q if is_quota_wait(r)) or "nenhuma")
+
+
 def carries_session(r):
     """A row whose phase session is still running: `em andamento` or waiting for the owner in its chat."""
     return r.get("status") == "em andamento" or is_owner_wait(r)
@@ -7793,7 +7839,8 @@ def owner_recheck_text(r):
 
 def waiting_rows(q):
     """A child waiting for the coordinator: `child` and `wait`, without those waiting for the owner."""
-    return [r for r in q if r.get("child") and r.get("wait") and not is_owner_wait(r)]
+    return [r for r in q if r.get("child") and r.get("wait") and not is_owner_wait(r)
+            and not is_quota_wait(r)]
 
 
 def merge_ask_rows(q):
@@ -8157,6 +8204,7 @@ def cmd_show(a):
         owner_recheck_text(r) for r in owner_recheck_rows(q)) or "nenhuma"))
     print("esperando o coordenador: " + ("; ".join(
         f"{r['issue']} ({r['wait']})" for r in waiting_rows(q)) or "nenhuma"))
+    print(quota_pause_line(q, now()))
     print("CI esperando o coordenador: " + ("; ".join(
         ci_wait_text(r) for r in ci_wait_rows(q)) or "nenhuma"))
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
