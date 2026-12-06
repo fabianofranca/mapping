@@ -14,6 +14,7 @@ import {
 import { openGitRepo, type GitRepo } from '../../src/storage/git/repo';
 import { HistoryReadOnlyError } from '../../src/storage/git/snapshotStorage';
 import {
+  historyProposalId,
   openHistorySession,
   type HistorySource,
   type OpenHistoryResult,
@@ -422,6 +423,112 @@ describe('what cannot be opened', () => {
       (c) => c.entity === 'marking' && c.kind === 'create',
     );
     expect(created?.map((c) => c.entityId).sort()).toEqual(['Hero', 'Keep']);
+    await result.session.close();
+  });
+});
+
+describe('a commit view: one commit opens as its diff against its parent (HC2, decisions 8 and 9)', () => {
+  async function openCommit(
+    s: Seed,
+    source: HistorySource,
+    parent: HistorySource | 'empty',
+  ) {
+    const result = await openHistorySession(
+      { repo: s.repo, folderName: 'projeto' },
+      { kind: 'snapshot', source, parent },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    return result;
+  }
+
+  it('opens the parent project with the synthetic proposal of the commit, and returns its id', async () => {
+    const s = await seed();
+    const result = await openCommit(s, s.b, s.a);
+    const id = historyProposalId(s.a.id, s.b.id);
+    expect(result.proposalId).toBe(id);
+    const { session } = result;
+    expect(session.store.readOnly.value).toBe(true);
+    // The session holds the parent's project; the proposal's preview is the commit's.
+    expect(session.store.project.value?.markings.map((m) => m.id).sort()).toEqual([
+      'Hero',
+      'Keep',
+    ]);
+    const proposal = session.proposals.get(id);
+    expect(proposal?.origin).toBe('git');
+    expect(proposal?.author).toBe(s.b.author);
+    const review = createReviewState(session);
+    expect(review.open(id).ok).toBe(true);
+    expect(
+      review.derived.proposedProject.value?.markings.map((m) => m.id).sort(),
+    ).toEqual(['Keep', 'Promo']);
+    expect(review.decidable.value).toBe(false);
+    review.dispose();
+    await session.close();
+  });
+
+  it('gives the same proposal as Changes in this commit', async () => {
+    const s = await seed();
+    const commit = await openCommit(s, s.b, s.a);
+    const compare = await openCompare(s);
+    const a = commit.session.proposals.get(proposalOf(commit));
+    const b = compare.session.proposals.get(proposalOf(compare));
+    expect(commit.proposalId).toBe(compare.proposalId);
+    expect(a?.changes.map((c) => `${c.entity}/${c.entityId}/${c.kind}`)).toEqual(
+      b?.changes.map((c) => `${c.entity}/${c.entityId}/${c.kind}`),
+    );
+    await commit.session.close();
+    await compare.session.close();
+  });
+
+  it('compares a root commit against an empty project', async () => {
+    const s = await seed();
+    const result = await openCommit(s, s.a, 'empty');
+    expect(result.proposalId).toBe(historyProposalId('empty', s.a.id));
+    const proposal = result.session.proposals.get(proposalOf(result));
+    const created = proposal?.changes.filter(
+      (c) => c.entity === 'marking' && c.kind === 'create',
+    );
+    expect(created?.map((c) => c.entityId).sort()).toEqual(['Hero', 'Keep']);
+    await result.session.close();
+  });
+
+  /** A tree with no `mapping.json`: the images folder of the first commit. */
+  const noProject = (s: Seed): string =>
+    s.fixture.git('rev-parse', `${s.a.id}:projeto/images`).trim();
+
+  it('an unreadable parent falls back to the plain snapshot, with no proposal', async () => {
+    const s = await seed();
+    const result = await openCommit(s, s.b, { ...s.a, tree: noProject(s) });
+    expect(result.proposalId).toBeNull();
+    expect(result.session.proposals.list.value).toEqual([]);
+    expect(result.session.store.project.value?.markings.map((m) => m.id).sort()).toEqual([
+      'Keep',
+      'Promo',
+    ]);
+    await result.session.close();
+  });
+
+  it('an unreadable commit is still unreadable, whatever the parent', async () => {
+    const s = await seed();
+    const result = await openHistorySession(
+      { repo: s.repo, folderName: 'projeto' },
+      { kind: 'snapshot', source: { ...s.b, tree: noProject(s) }, parent: s.a },
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('writes nothing, like every snapshot session', async () => {
+    const s = await seed();
+    const before = dump();
+    const result = await openCommit(s, s.b, s.a);
+    const writeSpy = vi.spyOn(result.storage, 'writeProposal');
+    expect(result.session.page.open('PG2')).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(writeSpy).not.toHaveBeenCalled();
+    await expect(result.storage.saveMapping('x')).rejects.toBeInstanceOf(
+      HistoryReadOnlyError,
+    );
+    expect(dump()).toEqual(before);
     await result.session.close();
   });
 });

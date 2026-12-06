@@ -354,6 +354,33 @@ describe('Git LFS', () => {
     expect(await bytes(await snapshot.readImage('images/plain.png'))).toEqual(PNG_A);
   });
 
+  it('a commit whose image became a pointer missing from the clone does not show the parent image (finding 1.2)', async () => {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    const parent = fixture.commit('Real image', {
+      'projeto/mapping.json': serialize({ ...sampleProject(), revision: 1 }),
+      'projeto/images/login.png': PNG_A,
+      'projeto/images/plain.png': PNG_B,
+    });
+    const child = fixture.commit('Pointer', {
+      'projeto/mapping.json': serialize({ ...sampleProject(), revision: 2 }),
+      'projeto/images/login.png': POINTER,
+    });
+    const memory = await fixture.toMemory();
+    const result = await openGitRepo(memory, { inflate });
+    if (result.status !== 'ok') throw new Error('not ok');
+    const tree = (c: string) => fixture.git('rev-parse', `${c}:projeto`).trim();
+    const snapshot = createGitSnapshot(result.repo, {
+      a: { id: 'parent', tree: tree(parent) },
+      b: { id: 'child', tree: tree(child) },
+      proposal: { id: 'history-parent-child', text: '{}' },
+    });
+    // The commit's own image is the pointer, whose object is not in this clone: missing.
+    expect(await snapshot.readImage('images/login.png')).toBeNull();
+    // An image the commit did not touch still reads from the parent.
+    expect(await bytes(await snapshot.readImage('images/plain.png'))).toEqual(PNG_B);
+  });
+
   it('a pointer with no object gives null (the canvas shows "Missing image")', async () => {
     const { snapshot } = await lfsSeed(false);
     expect(await snapshot.readImage('images/login.png')).toBeNull();

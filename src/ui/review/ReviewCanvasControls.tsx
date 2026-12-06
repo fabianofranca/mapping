@@ -1,6 +1,7 @@
 import type { Signal } from '@preact/signals';
 import { createRef, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect } from 'preact/hooks';
+import { isCommitView } from '../../app/historyView';
 import { arrowsBelongToEditor } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import {
@@ -123,12 +124,13 @@ export function ReviewViewToggle() {
 
 /** Both / Before / After, the legend and "Compare" (breadcrumbs bar). */
 export function ReviewCanvasControls() {
-  const { review, ui } = useEditor();
+  const { review, ui, open } = useEditor();
   const comparable = useComparable();
   if (review.proposalId.value === null) return null;
   return (
     <span class="review-canvas-controls">
-      <ReviewViewToggle />
+      {/* The commit view shows the commit at After: no Both/Before/After selector (HC2, decision 11). */}
+      {!isCommitView(open.history) && <ReviewViewToggle />}
       <IconButton
         icon="info"
         label={t('review.legend.open')}

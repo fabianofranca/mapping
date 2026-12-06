@@ -203,6 +203,23 @@ describe('EditorContext carries the History view state', () => {
     await context.session.close();
   });
 
+  it('the carry notice goes away when the review view changes (finding 2.9)', async () => {
+    const s = await seed();
+    const { context } = await openView(
+      s,
+      { kind: 'compare', before: s.a, after: s.c },
+      WANTED,
+    );
+    const notice = context.ui.toast.value;
+    expect(notice).toContain('is not in this version');
+    context.review.setView('after');
+    expect(context.ui.toast.value).toBeNull();
+    context.review.dispose();
+    context.stopCanvasFilter();
+    context.stopViewDrawingMode();
+    await context.session.close();
+  });
+
   it('an item that moved to another page stays unselected, with the selection sentence only', async () => {
     const s = await seed();
     const wanted: HistoryViewState = {

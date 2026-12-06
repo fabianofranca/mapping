@@ -174,3 +174,32 @@ describe('the page state in the review (decision 13)', () => {
     expect(session.page.notice.value).toBeNull();
   });
 });
+
+describe('review on pages: changes by page (stage #4338, HC1)', () => {
+  it('is empty outside the review and counts every change of the open proposal by page', async () => {
+    const { base, after } = twoPageEdit();
+    const h = await openHarness({ project: base, proposals: [propose(base, after)] });
+    const { review } = h;
+    expect(review.derived.changePages.value.byPage.size).toBe(0);
+    expect(review.derived.changePages.value.other).toEqual([]);
+    expect(review.open('P1').ok).toBe(true);
+    const { byPage, other } = review.derived.changePages.value;
+    expect(byPage.get('PG1')).toHaveLength(1);
+    expect(byPage.get('PG2')).toHaveLength(1);
+    expect(byPage.get('PG3')).toHaveLength(1);
+    expect(other).toEqual([]);
+    review.close();
+    expect(review.derived.changePages.value.byPage.size).toBe(0);
+  });
+
+  it('a decision does not recompute it', async () => {
+    const { base, after } = twoPageEdit();
+    const h = await openHarness({ project: base, proposals: [propose(base, after)] });
+    const { review } = h;
+    expect(review.open('P1').ok).toBe(true);
+    const before = review.derived.changePages.value;
+    const decision = await review.decide({ level: 'proposal', id: null }, 'rejected');
+    expect(decision?.ok).toBe(true);
+    expect(review.derived.changePages.value).toBe(before);
+  });
+});

@@ -1,15 +1,17 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { signal, type Signal } from '@preact/signals';
+import { effect, signal, type Signal } from '@preact/signals';
 import { useContext, useEffect, useMemo } from 'preact/hooks';
 import type { HistoryInfo, OpenProject } from '../app/controller';
 import {
   applyViewState,
   captureViewState,
+  type ApplyOptions,
   registerViewSource,
   type ApplyResult,
   type HistoryViewState,
   type MissingPiece,
 } from '../app/historyCarry';
+import { isCommitView } from '../app/historyView';
 import type { CanvasController } from '../canvas/CanvasController';
 import type { AnnotationTypeRef, PageAnchorCrossing, PageArrowCrossing } from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
@@ -22,7 +24,7 @@ import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
 import type { ProjectSession } from '../store/session';
-import { createEditorUi, showToast, type EditorUi } from '../store/ui';
+import { createEditorUi, hideToast, showToast, type EditorUi } from '../store/ui';
 import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
 import { attachViewDrawingModePersistence } from '../store/viewDrawingMode';
@@ -88,6 +90,33 @@ function carryNotice(missing: readonly MissingPiece[]): string {
     .join(' ');
 }
 
+/**
+ * The carry notice describes the view the History view opened on ("The first page is open"): it
+ * ends when the review view or the open page changes, so it never contradicts what is shown
+ * (finding 2.9 of #4338). Stops itself once the notice is gone.
+ */
+function endNoticeOnChange(
+  ui: EditorUi,
+  review: ReviewState,
+  session: ProjectSession,
+  text: string,
+): void {
+  let first = true;
+  let seen = '';
+  const stop = effect(() => {
+    // Reading both subscribes the effect to them.
+    const watched = `${review.view.value}|${session.page.id.value}`;
+    if (first) {
+      seen = watched;
+      first = false;
+      return;
+    }
+    if (watched === seen) return;
+    if (ui.toast.peek() === text) hideToast(ui);
+    queueMicrotask(() => stop());
+  });
+}
+
 /** "Changes in this commit" asks the review to open on the first item it changed (stage #3219, CL1). */
 function wantsFirstChanged(history: HistoryInfo): boolean {
   return (
@@ -95,6 +124,19 @@ function wantsFirstChanged(history: HistoryInfo): boolean {
     history.target.kind === 'compare' &&
     history.target.selectFirst === true
   );
+}
+
+/** Opens the view's synthetic proposal; one commit opens at After (stage #4338, HC2, decision 10). */
+function openHistoryProposal(history: HistoryInfo, review: ReviewState): void {
+  if (!history.proposalId) return;
+  review.open(history.proposalId);
+  if (isCommitView(history)) review.setView('after');
+}
+
+/** What the carry does with the view's review: a pair is a comparison, one commit is the commit view. */
+function carryOptions(history: HistoryInfo): ApplyOptions {
+  const commitView = isCommitView(history);
+  return { comparison: history.proposalId !== null && !commitView, commitView };
 }
 
 /**
@@ -110,14 +152,14 @@ function openHistoryReview(
 ): ApplyResult | null {
   const history = open.history;
   if (!history) return null;
-  if (history.proposalId) review.open(history.proposalId);
+  openHistoryProposal(history, review);
   const { session } = open;
   const wanted = history.carry?.wanted;
   const result = wanted
     ? applyViewState(
         { page: session.page, perspective: session.perspective, ui, review },
         wanted,
-        { comparison: history.proposalId !== null },
+        carryOptions(history),
       )
     : null;
   // With no changed item found, "Changes in this commit" is a plain tap.
@@ -127,7 +169,11 @@ function openHistoryReview(
   const missing = first
     ? result.missing.filter((piece) => piece.kind === 'perspective')
     : result.missing;
-  if (missing.length > 0) showToast(ui, carryNotice(missing));
+  if (missing.length > 0) {
+    const notice = carryNotice(missing);
+    showToast(ui, notice);
+    endNoticeOnChange(ui, review, session, notice);
+  }
   return { ...result, missing, start: first ? null : result.start };
 }
 
@@ -211,6 +257,7 @@ export function EditorProvider({
           ui: value.ui,
           review: value.review,
           view: value.view,
+          commitView: isCommitView(open.history),
         }),
         applied: value.applied,
       })),

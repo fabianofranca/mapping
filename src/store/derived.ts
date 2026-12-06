@@ -90,6 +90,7 @@ import {
   visibleRevisedChanges,
 } from '../model';
 import type { SceneNode } from '../model/components/scene';
+import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages';
 import type { ProjectStore } from './history';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
@@ -1388,6 +1389,12 @@ export interface ReviewDerived {
    * Memoized by the changes, the applied ones and the project; read only when the interface asks.
    */
   readonly fullPreview: ReadonlySignal<Project | null>;
+  /**
+   * The open proposal's changes by page (stage #4338, HC1, decision 3): every change, whatever the
+   * filters and decisions, memoized by the changes, the committed project and `fullPreview`.
+   * Empty outside the review.
+   */
+  readonly changePages: ReadonlySignal<PageChanges>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
   /**
@@ -1936,6 +1943,13 @@ export function createReviewDerived(
     () => [previewIds.value, unappliedIds.value],
   );
 
+  const changePages = computed((): PageChanges => {
+    const changes = changesOf.value;
+    const current = project.value;
+    if (!changes || !current) return NO_PAGE_CHANGES;
+    return changesByPage(current, fullPreview.value, changes);
+  });
+
   const fieldIndex = computed((): FieldChangeIndex => {
     const changes = changesOf.value;
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
@@ -2032,6 +2046,7 @@ export function createReviewDerived(
     proposedProject,
     proposedBase,
     fullPreview,
+    changePages,
     fieldIndex,
     replacements,
     replacementWarnings,

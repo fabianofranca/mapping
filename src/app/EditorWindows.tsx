@@ -38,6 +38,7 @@ import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 import { HistoryHeaderActions, HistoryPane } from './HistoryPane';
 import { TableWindow } from '../ui/table/TableWindow';
+import { ChangesWindow } from '../ui/history/ChangesWindow';
 
 // Desktop editor structure (R4): strips, tool windows, breadcrumbs and the
 // canvas in the middle. The main bar and the status bar stay outside, in `Editor.tsx`.
@@ -67,6 +68,8 @@ function Window({
   switch (id) {
     case 'tree':
       return <TreeWindow onSelect={onSelect} />;
+    case 'changes':
+      return <ChangesWindow />;
     case 'catalog':
       return (
         <CatalogWindow
