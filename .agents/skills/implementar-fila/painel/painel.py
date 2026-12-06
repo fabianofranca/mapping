@@ -11,6 +11,14 @@ context in tokens (#3635): `context --medir --threshold <n>` measures it with `s
 the limit `min(COORDINATOR_CEILING, n - AUTOCOMPACT_MARGIN)` with the source (`sessao`/`recente`); `<n>` is the autocompact threshold
 of `read-session`, or its `max_tokens` when it has none (`--max <n>` is the same value, kept for old calls);
 `context <tokens> (--threshold <n> | --max <n>) [--fonte get_session]` is the number given by hand (source `manual`, or `get_session`).
+`quota <folder> '<json>'` (stage #4470) records a usage-limit reading, the `rate_limit_info` of `get_session` or of a `rate_limit_event`, in `meta.quota`
+(`types`: per `rateLimitType` `status`, `resetsAt` as ISO UTC, `utilization` when given and `at`; `overage`; `wakeup`: `{id, at, by}`). `unifiedWindows` records each window
+under its own type and the top-level type then adds nothing; other fields stay only in the raw text of the log line. One `log` line `quota: <the object as compact JSON>` is
+written only for a new type, a changed `status` or `resetsAt`, or a changed `isUsingOverage`. A reading prints `quota wake-up: schedule at <earliest future resetsAt + 2 min> (in <n> min)`
+(`; cancel <id>` when one is recorded) unless the recorded wake-up is at that time and by the registered coordinator; `quota <folder> --wakeup <trig_id> --at <ISO>` records the
+wake-up and `--wakeup none` clears it. A malformed reading exits 2 and writes nothing. Allowed in `apply`. `show` prints, right after `contexto:`,
+`quota: five_hour allowed until 16:10Z; seven_day allowed until 16:00Z (read 15:04Z)` (`quota: —` with none; `<type> reset at <HH:MM>Z` once passed; `; usage credits in use`
+at the end with overage) and `quota wake-up: <id> at <HH:MM>Z` (or `none`).
 `show` prints `vagas:`, `começar agora:`, `contexto: <tokens> of <limit> tokens (<when>, <source>)`, with the alert above the
 limit and the notices for a hand-given measure and for a stale measure (older than CONTEXT_STALE_MINUTES).
 Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or `dep` and `toca` without the field) gives the reason
@@ -2308,6 +2316,185 @@ def cmd_context(a):
     if measured:
         print(f"medido: contexto={tokens} limit={limit} fonte={fonte}")
     s.commit(quiet=True)  # the context alone does not make the hourly check publish
+
+
+# --- usage-limit readings (stage #4470) ---
+
+QUOTA_WAKE_MARGIN_SECONDS = 120  # the wake-up lands this long after the earliest future reset
+
+
+def is_json_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def is_json_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def epoch_iso(epoch):
+    try:
+        return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        raise Erro(f"resetsAt {epoch} is outside the range of dates")
+
+
+def quota_window(name, w, where):
+    """One validated window (type, status, ISO reset, utilization or None) from a `status`/`resetsAt`/`utilization` object."""
+    if not isinstance(w.get("status"), str) or not w["status"]:
+        raise Erro(f"{where}: status must be a string")
+    if not is_json_int(w.get("resetsAt")):
+        raise Erro(f"{where}: resetsAt must be an integer (epoch seconds)")
+    util = w.get("utilization")
+    if util is not None and not is_json_number(util):
+        raise Erro(f"{where}: utilization must be a number")
+    return (name, w["status"], epoch_iso(w["resetsAt"]), util)
+
+
+def parse_quota_reading(text):
+    """(windows, overage) of a `rate_limit_info` object; refuses anything malformed before anything is written."""
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        raise Erro("quota needs a JSON object (the rate_limit_info of get_session or of a rate_limit_event)")
+    if not isinstance(obj, dict):
+        raise Erro("quota needs a JSON object, not another JSON value")
+    kind = obj.get("rateLimitType")
+    if not isinstance(kind, str) or not kind:
+        raise Erro("quota: rateLimitType must be a non-empty string")
+    overage = obj.get("isUsingOverage")
+    if overage is not None and not isinstance(overage, bool):
+        raise Erro("quota: isUsingOverage must be a boolean")
+    wins = obj.get("unifiedWindows")
+    if wins is None or wins == {}:  # an empty unifiedWindows falls back to the top-level window
+        return [quota_window(kind, obj, "quota")], overage
+    if not isinstance(wins, dict):
+        raise Erro("quota: unifiedWindows must be an object")
+    for name in wins:
+        if not isinstance(wins[name], dict):
+            raise Erro(f"quota: unifiedWindows.{name} must be an object")
+    quota_window(kind, obj, "quota")  # the top-level fields are still required
+    return [quota_window(name, w, f"quota: unifiedWindows.{name}") for name, w in wins.items()], overage
+
+
+def merge_quota_windows(q, windows):
+    """Puts each window in `q["types"]`; True when a type is new or changed its status or reset."""
+    changed = False
+    types = q.setdefault("types", {})
+    for name, status, resets, util in windows:
+        prev = types.get(name)
+        moved = prev is None or prev.get("status") != status or prev.get("resetsAt") != resets
+        changed = changed or moved
+        entry = {"status": status, "resetsAt": resets}
+        if util is not None:
+            entry["utilization"] = util
+        elif prev and "utilization" in prev and not moved:
+            entry["utilization"] = prev["utilization"]
+        entry["at"] = now()
+        types[name] = entry
+    return changed
+
+
+def record_quota(q, windows, overage):
+    """Updates `meta.quota`; True when the reading deserves a `log` line."""
+    changed = merge_quota_windows(q, windows)
+    if overage is not None:
+        changed = changed or q.get("overage") != overage
+        q["overage"] = overage
+    return changed
+
+
+def quota_target(q):
+    """The ISO time to wake up: the earliest future reset plus the margin, or None."""
+    future = [t["resetsAt"] for t in (q.get("types") or {}).values() if t["resetsAt"] > now()]
+    if not future:
+        return None
+    base = datetime.datetime.strptime(min(future), "%Y-%m-%dT%H:%M:%SZ")
+    return (base + datetime.timedelta(seconds=QUOTA_WAKE_MARGIN_SECONDS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def quota_coordinator(meta):
+    return ((meta.get("roles") or {}).get("coordenador") or {}).get("id") or ""
+
+
+def quota_wakeup_notice(meta):
+    """The `quota wake-up: schedule at …` line, or None when the recorded wake-up already serves the target."""
+    q = meta.get("quota") or {}
+    target = quota_target(q)
+    if target is None:
+        return None
+    rec = q.get("wakeup") or {}
+    if rec and rec.get("at") == target and rec.get("by", "") == quota_coordinator(meta):
+        return None
+    secs = (datetime.datetime.strptime(target, "%Y-%m-%dT%H:%M:%SZ")
+            - datetime.datetime.strptime(now(), "%Y-%m-%dT%H:%M:%SZ")).total_seconds()
+    cancel = f"; cancel {rec['id']}" if rec.get("id") else ""
+    return f"quota wake-up: schedule at {target} (in {int(secs // 60)} min){cancel}"
+
+
+def cmd_quota(a):
+    if a.wakeup is not None:
+        return quota_set_wakeup(a)
+    if a.at is not None:
+        raise Erro("--at only goes with --wakeup <id>")
+    if a.reading is None:
+        raise Erro("quota needs a JSON reading or --wakeup <id> --at <ISO> (or --wakeup none)")
+    windows, overage = parse_quota_reading(a.reading)
+    s = open_session(a.dir)
+    m = s.get("meta")[0]
+    logged = record_quota(m.setdefault("quota", {}), windows, overage)
+    s.touch("meta")
+    if logged:
+        s.get("log").append({"at": now(), "text": "quota: " + json.dumps(json.loads(a.reading), separators=(",", ":"), ensure_ascii=False)})
+        s.touch("log")
+    notice = quota_wakeup_notice(m)
+    s.commit(quiet=not logged)  # a reading that changed nothing that matters stays quiet
+    if notice:
+        print(notice)
+
+
+def quota_set_wakeup(a):
+    if a.reading is not None:
+        raise Erro("quota takes a JSON reading or --wakeup, not both")
+    if a.wakeup == "none":
+        if a.at is not None:
+            raise Erro("--at does not go with --wakeup none")
+        wake = None
+    else:
+        if not a.wakeup.strip():
+            raise Erro("--wakeup needs a trigger id or none")
+        if a.at is None:
+            raise Erro("--wakeup <id> needs --at <ISO> (the time the wake-up fires)")
+        wake = None
+    s = open_session(a.dir)
+    m = s.get("meta")[0]
+    if a.wakeup != "none":
+        wake = {"id": a.wakeup, "at": check_iso(a.at), "by": quota_coordinator(m)}
+    m.setdefault("quota", {})["wakeup"] = wake
+    s.touch("meta")
+    s.commit(quiet=True)
+
+
+def quota_type_text(name, t):
+    hm = t["resetsAt"][11:16] + "Z"
+    if t["resetsAt"] <= now():
+        return f"{name} reset at {hm}"
+    return f"{name} {t['status']} until {hm}"
+
+
+def quota_show_lines(meta):
+    """The `quota:` and `quota wake-up:` lines of `show`."""
+    q = meta.get("quota") or {}
+    types = q.get("types") or {}
+    if types:
+        parts = [quota_type_text(n, types[n]) for n in sorted(types)]
+        read = max(t["at"] for t in types.values())[11:16] + "Z"
+        credits = "; usage credits in use" if q.get("overage") else ""
+        first = f"quota: {'; '.join(parts)} (read {read}){credits}"
+    else:
+        first = "quota: —"
+    rec = q.get("wakeup")
+    second = f"quota wake-up: {rec['id']} at {rec['at'][11:16]}Z" if rec else "quota wake-up: none"
+    return [first, second]
 
 
 def print_no_change():
@@ -7755,6 +7942,8 @@ def cmd_show(a):
     else:
         print(f"contexto: {ctx} of {meta.get('contextLimit', COORDINATOR_CEILING)} tokens "
               f"({meta.get('contextAt', '—')}, {meta.get('contextFonte') or '—'}){context_notes(meta)}")
+    for line in quota_show_lines(meta):
+        print(line)
     for r in q:
         if r["status"] == "em andamento":
             early = f" · cedo: {', '.join(r['cedo'].split())}" if r.get("cedo") else ""
@@ -7860,6 +8049,10 @@ def build_parser():
     sp.add_argument("--threshold", help="autocompact_state.threshold of get_session without session_id, or its max_tokens when it has none; the limit is min(350000, n - 80000)")
     sp.add_argument("--max", help="the same value as --threshold (kept for old calls)")
     sp.add_argument("--fonte", help="get_session: the tokens come from the used_tokens of get_session (only with <tokens>)")
+    sp = add("quota", cmd_quota, "records a usage-limit reading: '<rate_limit_info JSON>' (meta.quota, one log line when a type is new or changes status or reset, prints the wake-up to schedule) or --wakeup <trig_id> --at <ISO> | --wakeup none")
+    sp.add_argument("reading", nargs="?", help="the rate_limit_info object of get_session or of a rate_limit_event, as JSON")
+    sp.add_argument("--wakeup", help="records the scheduled wake-up (a trigger id; needs --at) or clears it (none)")
+    sp.add_argument("--at", help="ISO UTC time the recorded wake-up fires (only with --wakeup <id>)")
     sp = add("role", cmd_role, "records the current session of a role (coordenador|supervisor|spawner) [link=<url>]; n adds 1; an id already registered changes nothing")
     sp.add_argument("role")
     sp.add_argument("session")
