@@ -174,6 +174,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
+    // R83 went to block 7 with no raise of the block ceiling.
+    expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
   });

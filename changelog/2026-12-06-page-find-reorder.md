@@ -9,4 +9,3 @@
 ## Alterado
 
 - Esc cancels a drag of pairs and table rows too (PN2).
-- Teto do `dist/index.html` subiu 16 KiB, de 3473408 para 3489792, pela regra do orçamento; acima dos limites, `bug` para o dono revisar (#4453)

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
   addContainer,
@@ -140,4 +140,22 @@ export function loadScreenLibrary(lib: ScreenLibrary): LoadedLibrary {
     height: 800,
   });
   return { spec: parsed.spec, catalog: new Map([[lib.id, loaded]]), base };
+}
+
+/**
+ * A copy of a library that takes another id: its pattern files cite the library's own types as
+ * `<id>/type`, and a pattern uses only the types of its own specialization, so the copy's patterns
+ * must say the new id (`dir` is the copy's package folder).
+ */
+export function retargetPatterns(dir: string, fromId: string, toId: string): void {
+  const folder = join(dir, 'patterns');
+  if (!existsSync(folder)) return;
+  for (const name of readdirSync(folder)) {
+    if (!name.endsWith('.json')) continue;
+    const file = join(folder, name);
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replaceAll(`"type": "${fromId}/`, `"type": "${toId}/`),
+    );
+  }
 }

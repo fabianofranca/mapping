@@ -44,10 +44,10 @@ export interface FixtureRun {
 }
 
 /** The batch with `apply_specialization` first, as whoever starts from an empty project writes it. */
-const batchOf = (lib: ScreenLibrary, file: string): Operation[] =>
+const batchOf = (lib: ScreenLibrary, operations: readonly unknown[]): Operation[] =>
   [
     { op: 'apply_specialization', file: `specializations/${lib.id}` },
-    ...readOperations(file),
+    ...operations,
   ] as unknown as Operation[];
 
 async function emptyProjectIn(base: string, roots: Roots): Promise<LoadedProject> {
@@ -76,6 +76,17 @@ export async function runFixture(
   mode?: DrawingModeSelection,
   extraModes: readonly DrawingModeSelection[] = [],
 ): Promise<FixtureRun> {
+  return runOperations(lib, readOperations(file), checks, mode, extraModes);
+}
+
+/** `runFixture` over the operations themselves (what a fixture file holds), for a batch a test builds. */
+export async function runOperations(
+  lib: ScreenLibrary,
+  operations: readonly unknown[],
+  checks?: readonly string[],
+  mode?: DrawingModeSelection,
+  extraModes: readonly DrawingModeSelection[] = [],
+): Promise<FixtureRun> {
   const base = mkdtempSync(join(tmpdir(), 'mapping-design-audit-'));
   try {
     cpSync(resolve(lib.dir), join(base, 'specializations', lib.id), { recursive: true });
@@ -87,7 +98,7 @@ export async function runFixture(
       takenImageFiles: new Set<string>(),
       now: () => new Date(NOW),
     };
-    const result = await runBatch(loaded, batchOf(lib, file), io);
+    const result = await runBatch(loaded, batchOf(lib, operations), io);
     if (result.errors.length > 0) throw new Error(JSON.stringify(result.errors));
     const project =
       mode === undefined ? result.project : setProjectDrawingMode(result.project, mode);

@@ -1,9 +1,9 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 31,
+  "formatVersion": 32,
   "id": "ui",
   "name": "UI",
-  "version": 3,
+  "version": 4,
   "description": "A neutral, touch-first product library: layout, content and control types for building the screens of an app, with design tokens in a light and a dark theme, ready-made container sizes, window size classes, accessibility rules and its own icon set. Start a screen with `screen` and fill its slots; read the two library documents, `conventions` and `content`, before choosing components.",
   "documents": [
     {
@@ -17,6 +17,31 @@
       "name": "Content",
       "doc": "guides/ui-content.md",
       "topics": ["content"]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "team-list",
+      "name": "Team list",
+      "description": "A searchable list of people with one main action.",
+      "when": "A screen that lists the members of a team, finds one by name and invites another.",
+      "whenNot": "A list without search or without a main action.",
+      "aliases": ["members", "people list"],
+      "file": "patterns/ui-team-list.json",
+      "doc": "patterns/ui-team-list.md",
+      "appliesIn": {
+        "window": ["compact", "medium"]
+      }
+    },
+    {
+      "id": "team-list-wide",
+      "name": "Team list, wide",
+      "description": "The same list with the main action beside it.",
+      "when": "The same screen in a wide window.",
+      "file": "patterns/ui-team-list-wide.json",
+      "appliesIn": {
+        "window": ["expanded"]
+      }
     }
   ],
   "design": {
