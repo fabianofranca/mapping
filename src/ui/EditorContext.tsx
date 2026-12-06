@@ -5,11 +5,13 @@ import type { HistoryInfo, OpenProject } from '../app/controller';
 import {
   applyViewState,
   captureViewState,
+  type ApplyOptions,
   registerViewSource,
   type ApplyResult,
   type HistoryViewState,
   type MissingPiece,
 } from '../app/historyCarry';
+import { isCommitView } from '../app/historyView';
 import type { CanvasController } from '../canvas/CanvasController';
 import type { AnnotationTypeRef, PageAnchorCrossing, PageArrowCrossing } from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
@@ -94,6 +96,19 @@ function wantsFirstChanged(history: HistoryInfo): boolean {
   );
 }
 
+/** Opens the view's synthetic proposal; one commit opens at After (stage #4338, HC2, decision 10). */
+function openHistoryProposal(history: HistoryInfo, review: ReviewState): void {
+  if (!history.proposalId) return;
+  review.open(history.proposalId);
+  if (isCommitView(history)) review.setView('after');
+}
+
+/** What the carry does with the view's review: a pair is a comparison, one commit is the commit view. */
+function carryOptions(history: HistoryInfo): ApplyOptions {
+  const commitView = isCommitView(history);
+  return { comparison: history.proposalId !== null && !commitView, commitView };
+}
+
 /**
  * Opens the History view's review and applies what the previous view handed over (stage #3902,
  * decisions 5 and 7): the carry goes after `review.open`, so the carried perspective wins over the
@@ -107,14 +122,14 @@ function openHistoryReview(
 ): ApplyResult | null {
   const history = open.history;
   if (!history) return null;
-  if (history.proposalId) review.open(history.proposalId);
+  openHistoryProposal(history, review);
   const { session } = open;
   const wanted = history.carry?.wanted;
   const result = wanted
     ? applyViewState(
         { page: session.page, perspective: session.perspective, ui, review },
         wanted,
-        { comparison: history.proposalId !== null },
+        carryOptions(history),
       )
     : null;
   // With no changed item found, "Changes in this commit" is a plain tap.
@@ -203,6 +218,7 @@ export function EditorProvider({
           ui: value.ui,
           review: value.review,
           view: value.view,
+          commitView: isCommitView(open.history),
         }),
         applied: value.applied,
       })),

@@ -194,3 +194,64 @@ describe('the History bar restore', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('the Before line of the commit view (HC2, decision 11)', () => {
+  const commit: HistoryTarget = {
+    kind: 'snapshot',
+    source: side('bbbbbbb'),
+    parent: side('aaaaaaa'),
+  };
+
+  function withBefore(onShowCommit?: () => void, restore?: BarRestore) {
+    render(
+      <HistoryBarView
+        target={commit}
+        subjectOf={subjectOf}
+        lfsMissing={0}
+        restore={restore}
+        {...(onShowCommit === undefined ? {} : { before: { onShowCommit } })}
+        onBack={vi.fn()}
+      />,
+    );
+  }
+
+  it('says the version before this commit, with Show this commit that sets After', () => {
+    const onShowCommit = vi.fn();
+    withBefore(onShowCommit);
+    expect(screen.getByText(t('history.bar.before'))).toBeTruthy();
+    expect(t('history.bar.before')).toBe('Showing the version before this commit');
+    expect(t('history.bar.showCommit')).toBe('Show this commit');
+    fireEvent.click(screen.getByRole('button', { name: t('history.bar.showCommit') }));
+    expect(onShowCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no such line while the commit view is on After', () => {
+    withBefore();
+    expect(screen.queryByText(t('history.bar.before'))).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: t('history.bar.showCommit') }),
+    ).toBeNull();
+  });
+
+  it('the bar text and Restore this version are unchanged', () => {
+    const restore: BarRestore = {
+      status: { status: 'idle' },
+      blockedBy: null,
+      onRestore: vi.fn(),
+    };
+    withBefore(vi.fn(), restore);
+    expect(screen.getByText('Viewing bbbbbbb · Add banner')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('history.restore.action') }));
+    expect(restore.onRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('has both strings in pt-BR, different from en-US', () => {
+    locale.value = 'en-US';
+    const english = [t('history.bar.before'), t('history.bar.showCommit')];
+    locale.value = 'pt-BR';
+    const portuguese = [t('history.bar.before'), t('history.bar.showCommit')];
+    expect(portuguese[0]).not.toBe(english[0]);
+    expect(portuguese[1]).not.toBe(english[1]);
+    expect(portuguese.every((text) => text.length > 0)).toBe(true);
+  });
+});

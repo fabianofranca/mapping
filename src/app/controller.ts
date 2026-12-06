@@ -121,7 +121,11 @@ export interface OpenProject {
 /** What a History view shows (stage #3219, decision 9). */
 export interface HistoryInfo {
   readonly target: HistoryTarget;
-  /** The synthetic proposal's id; `null` for one commit. */
+  /**
+   * The synthetic proposal's id: a pair's diff, "Changes in this commit", or one commit's diff
+   * against its parent (the commit view, see `isCommitView`). `null` only for a commit whose parent
+   * cannot be read, which opens as a plain snapshot with no diff.
+   */
   readonly proposalId: string | null;
   readonly storage: SnapshotStorage;
   /**
