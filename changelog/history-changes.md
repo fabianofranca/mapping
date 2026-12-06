@@ -7,6 +7,7 @@
 - Pages a proposal deletes are listed last in the review's Page menu, disabled and tagged "Deleted in this proposal" (HC1).
 - The Changes window in the History view: a left tool window, opened in place of the Tree with every History view and closed by **Back to the project**, that says what is compared and the counts and lists the changes by page and container, each on one line with its kind; a row goes to its page, item and frame, and a deleted page's row shows the Before side (HC4).
 - In a review's After view, selecting a removed marking or container outlines where it was, dashed, and framing goes there (HC3).
+- Test script R104, "Changes by page in the History view" (14 steps, in full-round block 7): the Changes window, the Page menu's chips, a deleted page, the Before line, the "where it was" outline, restore and pt-BR (HC5).
 
 ## Alterado
 
