@@ -410,6 +410,98 @@ describe('validate_library with package images', () => {
   });
 });
 
+describe('validate_library with screen patterns (formatVersion 32)', () => {
+  /** A two-type package (a screen and a button) with one pattern file; `pattern` is its text. */
+  function patternPackage(name: string, pattern: unknown): string {
+    const dir = join(root, 'patterns', name);
+    mkdirSync(join(dir, 'components'), { recursive: true });
+    mkdirSync(join(dir, 'patterns'), { recursive: true });
+    const component = (id: string, slot: boolean) =>
+      JSON.stringify({
+        format: 'mapping-component',
+        formatVersion: 4,
+        id,
+        name: id,
+        size: { width: 200, height: 60 },
+        template: {
+          type: 'frame',
+          layout: { type: 'column' },
+          children: slot ? [{ type: 'slot', id: 'content' }] : [],
+        },
+      });
+    writeFileSync(
+      join(dir, 'pat.spec.json'),
+      JSON.stringify({
+        format: 'mapping-spec',
+        formatVersion: 32,
+        id: 'pat',
+        name: 'Pat',
+        version: 1,
+        layers: [
+          {
+            id: 'l',
+            name: 'L',
+            color: '#112233',
+            annotationTypes: [
+              {
+                id: 'screen',
+                name: 'Screen',
+                component: 'components/screen.json',
+                fields: [],
+                slots: [{ id: 'content' }],
+              },
+              {
+                id: 'button',
+                name: 'Button',
+                component: 'components/button.json',
+                fields: [],
+              },
+            ],
+          },
+        ],
+        patterns: [{ id: 'home', name: 'Home', file: 'patterns/home.json' }],
+      }),
+    );
+    writeFileSync(join(dir, 'components', 'screen.json'), component('screen', true));
+    writeFileSync(join(dir, 'components', 'button.json'), component('button', false));
+    writeFileSync(join(dir, 'patterns', 'home.json'), JSON.stringify(pattern));
+    return `patterns/${name}`;
+  }
+
+  it('accepts a package whose pattern file is right and counts the pattern in the summary', async () => {
+    const path = patternPackage('ok', {
+      tree: { type: 'screen', children: [{ type: 'button' }] },
+    });
+    const result = ok(await mcp.call<Validated>('validate_library', { path }));
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.spec?.patterns).toBe(1);
+  });
+
+  it('refuses a pattern file with a wrong node, naming the file and the path of the node', async () => {
+    const path = patternPackage('broken', {
+      tree: { type: 'screen', children: [{ type: 'nope' }] },
+    });
+    const result = ok(await mcp.call<Validated>('validate_library', { path }));
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({
+        file: 'patterns/home.json',
+        path: 'tree.children[0].type',
+        message: 'type "nope" does not exist in the specialization',
+      }),
+    );
+  });
+
+  it('refuses a pattern file that is not a pattern at all, at level 1', async () => {
+    const path = patternPackage('nonsense', { states: [] });
+    const result = ok(await mcp.call<Validated>('validate_library', { path }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.every((e) => e.file === 'patterns/home.json')).toBe(true);
+    expect(result.errors.length).toBeGreaterThan(0);
+  });
+});
+
 describe('validate_specialization with suggestions (v8)', () => {
   const spec = (formatVersion: number, field: Record<string, unknown>) =>
     JSON.stringify({

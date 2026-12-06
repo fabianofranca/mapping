@@ -56,7 +56,8 @@ import {
   imageSize,
 } from './libraryImages';
 import { checkSignatures } from './librarySignature';
-import { checkPatternFiles } from './libraryPatterns';
+import { checkPatternFiles, checkPatternNodes } from './libraryPatterns';
+import type { PatternRead } from './patternFile';
 import { FILE_FORMATS_VERSION } from './fileFormats';
 import { MAX_PLUGIN_BYTES } from './formatPlugin';
 import type { ModelMessageTemplateCode } from './messages';
@@ -448,6 +449,8 @@ interface Package {
   readonly tokenRefs: Map<string, readonly TokenRef[]>;
   /** Resolved paths of the distinct package images cited by the components (present or not). */
   readonly citedImages: Set<string>;
+  /** What level 1 read from each pattern file (`patterns`), by resolved path. */
+  readonly patternReads: Map<string, PatternRead>;
   /** The icon set (`icons`), when the file exists and is valid. */
   icons?: IconSet;
   /** Resolved path of the declared icons file (`icons`). */
@@ -490,6 +493,7 @@ function level1(
     componentRewrite: new Map(),
     tokenRefs: new Map(),
     citedImages: new Set(),
+    patternReads: new Map(),
   };
   const referenced = new Set<string>([specPath]);
   const readComponents = new Set<string>();
@@ -598,19 +602,39 @@ function documentChecks(pkg: Package, referenced: Set<string>, out: Collector): 
 
 /** Level 1 (formatVersion 32): the files and documents of `patterns` are cited package files (see `libraryPatterns.ts`). */
 function patternChecks(pkg: Package, referenced: Set<string>, out: Collector): void {
-  const { problems, referenced: cited } = checkPatternFiles(
-    pkg.spec,
-    pkg.resolve,
-    pkg.byPath,
-  );
+  const {
+    problems,
+    referenced: cited,
+    reads,
+  } = checkPatternFiles(pkg.spec, pkg.resolve, pkg.byPath);
   for (const path of cited) referenced.add(path);
+  for (const [path, read] of reads) pkg.patternReads.set(path, read);
   for (const problem of problems) {
     if (problem.kind === 'missing') {
       out.fileNotFound(pkg.specPath, problem.path, problem.target);
     } else if (problem.kind === 'notRead') {
       out.error(problem.file, '', 'library.notRead');
+    } else if (problem.kind === 'content') {
+      out.passError(
+        problem.file,
+        problem.issue.path,
+        problem.issue.message,
+        codingOf(problem.issue),
+      );
     } else {
       out.warning(pkg.specPath, problem.path, 'library.emptyDoc');
+    }
+  }
+}
+
+/** Level 2 (formatVersion 32): the nodes of each pattern file against the types, fields and slots. */
+function patternNodeChecks(pkg: Package, nest: NestingEnv, out: Collector): void {
+  const env = { spec: pkg.spec, types: nest.types, componentOf: nest.componentOf };
+  for (const [file, read] of pkg.patternReads) {
+    for (const issue of checkPatternNodes(read, env)) {
+      if (issue.severity === 'warning')
+        out.passWarning(file, issue.path, issue.message, codingOf(issue));
+      else out.passError(file, issue.path, issue.message, codingOf(issue));
     }
   }
 }
@@ -1540,6 +1564,7 @@ function level2(
       ? undefined
       : pkg.components.get(pkg.resolve(type.component)),
   );
+  patternNodeChecks(pkg, nest, out);
   eachType(spec, (type, base) => {
     typeCoherence(pkg, type, base, out, used, nest);
     (type.examples ?? []).forEach((example, index) => {

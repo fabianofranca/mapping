@@ -1,0 +1,164 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { IntentNode } from '../../src/model/intentTree';
+import {
+  SCREEN_LIBRARIES,
+  readOperations,
+  readSpecJson,
+} from '../support/screenLibraries';
+import { runOperations } from './designAuditSupport';
+import {
+  PROJECT,
+  applyBatch,
+  libraryWorkspace,
+  plan,
+  type Served,
+} from './createTreeSupport';
+
+// The proof by creation of the reference patterns of `ui` (stage #3591, decision 15): each pattern file is
+// created with `create_tree` in a container of a class the pattern applies in, each state in a container linked
+// with `variantOf`, and the batch plans with no error and no pending item. `team-list` has no design finding;
+// `team-list-wide` has the three of the library's own screen margin (see below). `team-list` is also the fixture's Team screen read back.
+
+const UI = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
+
+interface PatternFile {
+  tree: IntentNode;
+  states?: { id: string; name?: string; tree: IntentNode }[];
+}
+
+interface Entry {
+  id: string;
+  file: string;
+  appliesIn: Record<string, string[]>;
+}
+
+const patterns = readSpecJson(UI).patterns as Entry[];
+const containerOf = (id: string): { name: string; width: number; height: number } => {
+  const sizes = (
+    readSpecJson(UI).containers as { name: string; width: number; height: number }[]
+  ).reduce<Record<string, { name: string; width: number; height: number }>>(
+    (all, c) => ({ ...all, [c.name]: c }),
+    {},
+  );
+  // The class each pattern applies in: Phone is compact, Desktop is expanded.
+  return sizes[id === 'team-list' ? 'Phone' : 'Desktop']!;
+};
+
+const readPattern = (entry: Entry): PatternFile =>
+  JSON.parse(readFileSync(join(UI.dir, entry.file), 'utf8')) as PatternFile;
+
+/** The batch that creates a pattern: its container, its tree and one linked container per state. */
+function creation(entry: Entry): Record<string, unknown>[] {
+  const file = readPattern(entry);
+  const size = containerOf(entry.id);
+  const frame = (as: string, name: string, extra: object = {}) => ({
+    op: 'add_container',
+    as,
+    name,
+    width: size.width,
+    height: size.height,
+    background: { $token: 'surface' },
+    ...extra,
+  });
+  return [
+    frame('$main', entry.id),
+    { op: 'create_tree', container: '$main', tree: file.tree },
+    ...(file.states ?? []).flatMap((state, i) => [
+      frame(`$s${i}`, `${entry.id} — ${state.id}`, { variantOf: '$main' }),
+      { op: 'create_tree', container: `$s${i}`, tree: state.tree },
+    ]),
+  ];
+}
+
+describe('the reference patterns of ui are created without a problem', () => {
+  let ws: Served;
+  beforeAll(async () => {
+    ws = await libraryWorkspace([UI]);
+  }, 60_000);
+  afterAll(async () => {
+    await ws?.close();
+  });
+
+  it('lists the two patterns of the table', () => {
+    expect(patterns.map((p) => p.id)).toEqual(['team-list', 'team-list-wide']);
+    expect(patterns.map((p) => (readPattern(p).states ?? []).map((s) => s.id))).toEqual([
+      ['empty', 'loading', 'error'],
+      [],
+    ]);
+  });
+
+  it.each(patterns.map((p) => [p.id, p] as const))(
+    '%s: plan_changes gives no error and no new item',
+    async (_id, entry) => {
+      const planned = await plan(ws.mcp, creation(entry));
+      expect(planned.errors ?? []).toEqual([]);
+      expect(planned.valid).toBe(true);
+      expect(planned.issues.new).toEqual([]);
+    },
+  );
+
+  it('team-list: the design audit gives no finding on any of its four containers', async () => {
+    const entry = patterns[0]!;
+    const { containers } = await runOperations(UI, creation(entry));
+    expect(containers).toHaveLength(4);
+    for (const { name, audit } of containers) {
+      expect(audit.findings, name).toEqual([]);
+      expect(audit.skipped, name).toEqual([]);
+    }
+  }, 60_000);
+
+  // `ui`'s `screen` pads its content by 16 units and the design guide of `ui` asks for 24 in an expanded window
+  // (`design.spacing.screenMargin`), so every tree that is rooted at a `screen` gives the same three `edge-crowded`
+  // findings on a desktop container: the title of the app bar and the content, on its two sides. The tree cannot
+  // fix it (a `screen` has no field for it, and a tree without the `screen` is not a screen), and the phase changes
+  // neither the audit nor the library, so the findings are pinned as observed, each read and judged right.
+  it('team-list-wide: the design audit gives only the three edge-crowded findings of the screen margin', async () => {
+    const { containers } = await runOperations(UI, creation(patterns[1]!));
+    expect(containers).toHaveLength(1);
+    const { audit } = containers[0]!;
+    expect(audit.skipped).toEqual([]);
+    expect(
+      audit.findings.map((f) => [f.check, f.rule, f.discriminator, f.measured]),
+    ).toEqual([
+      [
+        'edge-crowded',
+        'spacing.screen-margin',
+        'left',
+        { side: 'left', distance: 16, text: 'Team' },
+      ],
+      ['edge-crowded', 'spacing.screen-margin', 'left', { side: 'left', distance: 16 }],
+      ['edge-crowded', 'spacing.screen-margin', 'right', { side: 'right', distance: 16 }],
+    ]);
+  }, 60_000);
+});
+
+describe('team-list is the Team screen of the fixture', () => {
+  let ws: Served;
+  beforeAll(async () => {
+    ws = await libraryWorkspace([UI]);
+  }, 60_000);
+  afterAll(async () => {
+    await ws?.close();
+  });
+
+  it('its tree and its three states equal the trees get_tree reads from the four containers', async () => {
+    const { created } = await applyBatch(ws, readOperations(UI.screens.team));
+    const refs = created.filter((c) => c.kind === 'container').map((c) => c.ref!);
+    expect(refs).toHaveLength(4);
+    const read: IntentNode[] = [];
+    for (const ref of refs) {
+      const result = await ws.mcp.call<{
+        trees: { tree: IntentNode; omitted: unknown[] }[];
+      }>('get_tree', { project: PROJECT, ref });
+      expect(result.isError).not.toBe(true);
+      expect(result.data.trees).toHaveLength(1);
+      expect(result.data.trees[0]!.omitted).toEqual([]);
+      read.push(result.data.trees[0]!.tree);
+    }
+    const file = readPattern(patterns[0]!);
+    expect(read[0]).toEqual(file.tree);
+    expect((file.states ?? []).map((s) => s.tree)).toEqual(read.slice(1));
+  });
+});

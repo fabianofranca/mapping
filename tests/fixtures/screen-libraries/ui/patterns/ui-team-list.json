@@ -1,0 +1,216 @@
+{
+  "tree": {
+    "type": "ui/screen",
+    "children": [
+      {
+        "type": "ui/app-bar",
+        "values": {
+          "title": "Team"
+        }
+      },
+      {
+        "type": "ui/search-field",
+        "values": {
+          "placeholder": "Search members"
+        }
+      },
+      {
+        "type": "ui/list",
+        "children": [
+          {
+            "type": "ui/list-item",
+            "values": {
+              "title": "Amara Okafor",
+              "subtitle": "Owner",
+              "trailing": "chevron"
+            }
+          },
+          {
+            "type": "ui/divider"
+          },
+          {
+            "type": "ui/list-item",
+            "values": {
+              "title": "Jonas Berg",
+              "subtitle": "Designer",
+              "trailing": "chevron"
+            }
+          },
+          {
+            "type": "ui/divider"
+          },
+          {
+            "type": "ui/list-item",
+            "values": {
+              "title": "Lucia Torres",
+              "subtitle": "Engineer",
+              "trailing": "chevron"
+            }
+          }
+        ]
+      },
+      {
+        "type": "ui/button",
+        "values": {
+          "label": "Invite member"
+        }
+      },
+      {
+        "type": "ui/nav-bar",
+        "values": {
+          "items": [
+            {
+              "label": "Home"
+            },
+            {
+              "label": "Team"
+            },
+            {
+              "label": "Settings"
+            }
+          ],
+          "active": 2
+        }
+      }
+    ]
+  },
+  "states": [
+    {
+      "id": "empty",
+      "name": "Empty",
+      "tree": {
+        "type": "ui/screen",
+        "children": [
+          {
+            "type": "ui/app-bar",
+            "values": {
+              "title": "Team"
+            }
+          },
+          {
+            "type": "ui/empty-state",
+            "values": {
+              "title": "No members yet",
+              "message": "Invite people to start working together."
+            },
+            "children": [
+              {
+                "type": "ui/button",
+                "values": {
+                  "label": "Invite member"
+                }
+              }
+            ]
+          },
+          {
+            "type": "ui/nav-bar",
+            "values": {
+              "items": [
+                {
+                  "label": "Home"
+                },
+                {
+                  "label": "Team"
+                },
+                {
+                  "label": "Settings"
+                }
+              ],
+              "active": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "loading",
+      "name": "Loading",
+      "tree": {
+        "type": "ui/screen",
+        "children": [
+          {
+            "type": "ui/app-bar",
+            "values": {
+              "title": "Team"
+            }
+          },
+          {
+            "type": "ui/search-field",
+            "values": {
+              "placeholder": "Search members"
+            }
+          },
+          {
+            "type": "ui/skeleton",
+            "values": {
+              "lines": 6
+            }
+          },
+          {
+            "type": "ui/nav-bar",
+            "values": {
+              "items": [
+                {
+                  "label": "Home"
+                },
+                {
+                  "label": "Team"
+                },
+                {
+                  "label": "Settings"
+                }
+              ],
+              "active": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "tree": {
+        "type": "ui/screen",
+        "children": [
+          {
+            "type": "ui/app-bar",
+            "values": {
+              "title": "Team"
+            }
+          },
+          {
+            "type": "ui/banner",
+            "values": {
+              "message": "Couldn't load the team. Check your connection and try again.",
+              "tone": "error"
+            }
+          },
+          {
+            "type": "ui/button",
+            "values": {
+              "label": "Try again",
+              "variant": "secondary"
+            }
+          },
+          {
+            "type": "ui/nav-bar",
+            "values": {
+              "items": [
+                {
+                  "label": "Home"
+                },
+                {
+                  "label": "Team"
+                },
+                {
+                  "label": "Settings"
+                }
+              ],
+              "active": 2
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
