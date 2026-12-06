@@ -25,6 +25,8 @@ export type Shortcut =
   | { readonly kind: 'settings' }
   /** Alt+L: locks or unlocks the selected item. */
   | { readonly kind: 'toggle-lock' }
+  /** Alt+M / Alt+Shift+M: moves the drawing mode the person sees to the next or previous entry. */
+  | { readonly kind: 'cycle-drawing-view'; readonly step: 1 | -1 }
   /**
    * Ctrl/Cmd+C: copies the selected markings and containers (and writes their references) or, with an arrow, an
    * annotation or a property, the reference (outside text fields and with no selected text).
@@ -50,6 +52,7 @@ export const SHORTCUT_LABELS = {
   help: 'F1',
   settings: 'Ctrl+,',
   toggleLock: 'Alt+L',
+  drawingView: 'Alt+M',
   newRow: 'Alt+Enter',
   pickRef: 'Ctrl+B',
   copy: 'Ctrl+C',
@@ -187,7 +190,7 @@ function modShortcut(e: KeyInfo, key: string): Shortcut | null {
  * focused window. Ctrl+Shift+number opens and closes the windows (Alt+number is the extra,
  * turned on by `altNumbers`), Ctrl+Shift+arrows resize them, Alt+↑/↓ moves through the
  * selection, Alt+N creates an annotation in the active layer, Alt+L locks/unlocks the
- * selected item, Ctrl/Cmd+C copies the selection and its reference, Ctrl/Cmd+D duplicates it, Ctrl/Cmd+G wraps the
+ * selected item, Alt+M / Alt+Shift+M cycle the drawing mode the person sees, Ctrl/Cmd+C copies the selection and its reference, Ctrl/Cmd+D duplicates it, Ctrl/Cmd+G wraps the
  * selection, Ctrl+Alt+C copies the marking crop and Ctrl+=/−/0 control the zoom.
  */
 export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {
@@ -204,6 +207,9 @@ export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {
     }
     // With Alt (Option on macOS) the `key` becomes another character: the physical key rules.
     if (!e.shiftKey && (e.code === 'KeyL' || key === 'l')) return { kind: 'toggle-lock' };
+    if (e.code === 'KeyM' || key === 'm') {
+      return { kind: 'cycle-drawing-view', step: e.shiftKey ? -1 : 1 };
+    }
     if (key === 'arrowup') return { kind: 'select-parent' };
     if (key === 'arrowdown') return { kind: 'select-child' };
     const n = altNumbers ? numberOf(e) : null;

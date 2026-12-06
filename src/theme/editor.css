@@ -1257,3 +1257,133 @@
   justify-content: flex-start;
   border-color: transparent;
 }
+
+/* Drawing view (stage #4347, VM2): the "Drawing: <value> ▾" button of the main bar and its popover */
+.drawing-view-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.drawing-view-trigger {
+  gap: var(--space-1-5);
+}
+
+.drawing-view-prefix {
+  flex: none;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.drawing-view-chevron {
+  display: inline-flex;
+}
+
+.drawing-view-value {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawing-view-picker .popover {
+  min-width: 240px;
+  max-width: 320px;
+  padding: var(--space-1);
+}
+
+.drawing-view-menu,
+.drawing-view-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.drawing-view-head {
+  padding: var(--space-1) var(--space-2);
+}
+
+.drawing-view-heading {
+  font: var(--t-text-title);
+}
+
+.drawing-view-intro,
+.drawing-view-pin {
+  margin: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.drawing-view-pin {
+  padding: var(--space-1) var(--space-2);
+}
+
+.drawing-view-group {
+  padding: var(--space-1) var(--space-2);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.drawing-view-list [role='group'] + [role='group'],
+.drawing-view-actions {
+  border-top: 1px solid var(--color-border);
+}
+
+.drawing-view-row {
+  display: grid;
+  grid-template-columns: var(--control-icon) 1fr auto;
+  column-gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  font: var(--t-text);
+  color: var(--color-text);
+  text-align: start;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  cursor: pointer;
+}
+
+.drawing-view-row:hover {
+  background: var(--color-hover);
+}
+
+.drawing-view-row:active {
+  background: var(--color-pressed);
+}
+
+.drawing-view-row-check {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+.drawing-view-row-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawing-view-row-tag {
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.drawing-view-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+.drawing-view-actions .button {
+  justify-content: flex-start;
+  border-color: transparent;
+}
+
+.drawing-view-list [role='option']:focus-visible {
+  outline-offset: calc(-1 * var(--space-0-5));
+}
