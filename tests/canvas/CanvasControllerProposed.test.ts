@@ -643,4 +643,106 @@ describe('CanvasController: Proposed view with components', () => {
       t.controller.destroy();
     });
   });
+
+  describe('where it was: the dashed outline in After (stage #4338, HC3)', () => {
+    const wasHereOf = (t: { controller: unknown }) =>
+      (t.controller as unknown as { wasHere: { readonly value: unknown } }).wasHere.value;
+    const removalOf = (id: string) => {
+      const { base, catalog } = baseProject();
+      return { base, catalog, proposal: propose(base, removeMarking(base, id)) };
+    };
+
+    it('After: the selected removed marking gets its committed canvas rectangle and data-was-here', async () => {
+      const { base, catalog, proposal } = removalOf('T1');
+      const t = await setup(base, catalog, proposal);
+      const committed = base.markings.find((m) => m.id === 'T1');
+      // The canvas rectangle is in the container's space scaled by its placement.
+      const space = base.containers.find((c) => c.id === committed?.containerId);
+      const k = space?.placement.scale ?? 1;
+      t.ui.selection.value = { kind: 'marking', id: 'T1' };
+      t.show('after');
+      expect(wasHereOf(t)).toMatchObject({
+        width: (committed?.rect.width ?? 0) * k,
+        height: (committed?.rect.height ?? 0) * k,
+      });
+      const [, , width, height] = (t.container.dataset.wasHere ?? '')
+        .split(' ')
+        .map(Number);
+      const scale = Number(t.container.dataset.viewport?.split(' ')[2]);
+      expect(width).toBeCloseTo((committed?.rect.width ?? 0) * k * scale, 1);
+      expect(height).toBeCloseTo((committed?.rect.height ?? 0) * k * scale, 1);
+      expect(t.overlay.wasHereOutline.visible()).toBe(true);
+      t.controller.destroy();
+    });
+
+    it('After: a removed container gets its rectangle too', async () => {
+      const { base, catalog } = baseProject();
+      const proposal = propose(base, removeContainer(base, 'B1'));
+      const t = await setup(base, catalog, proposal);
+      t.ui.selection.value = { kind: 'image', id: 'B1' };
+      t.show('after');
+      expect(wasHereOf(t)).not.toBeNull();
+      expect(t.container.dataset.wasHere).toBeDefined();
+      t.controller.destroy();
+    });
+
+    it('none in Both (removedSelection stays) and none in Before', async () => {
+      const { base, catalog, proposal } = removalOf('T1');
+      const t = await setup(base, catalog, proposal);
+      t.ui.selection.value = { kind: 'marking', id: 'T1' };
+      t.show('both');
+      expect(wasHereOf(t)).toBeNull();
+      expect(t.container.dataset.wasHere).toBeUndefined();
+      t.show('before');
+      expect(wasHereOf(t)).toBeNull();
+      expect(t.container.dataset.wasHere).toBeUndefined();
+      t.show('after');
+      expect(wasHereOf(t)).not.toBeNull();
+      t.show('both');
+      expect(t.container.dataset.wasHere).toBeUndefined();
+      expect(t.overlay.wasHereOutline.visible()).toBe(false);
+      t.controller.destroy();
+    });
+
+    it('none for an item that is drawn, and none once its removal is rejected', async () => {
+      const kept = scenario();
+      const t = await setup(kept.base, kept.catalog, kept.proposal);
+      t.ui.selection.value = { kind: 'marking', id: 'T1' };
+      t.show('after');
+      expect(wasHereOf(t)).toBeNull();
+      t.controller.destroy();
+
+      const { base, catalog, proposal } = removalOf('T1');
+      const changeId = changeOf(proposal, 'marking', 'T1').id;
+      const u = await setup(base, catalog, proposal);
+      u.ui.selection.value = { kind: 'marking', id: 'T1' };
+      u.show('after');
+      expect(wasHereOf(u)).not.toBeNull();
+      await u.review.decide({ level: 'change', id: changeId }, 'rejected');
+      flush();
+      expect(wasHereOf(u)).toBeNull();
+      u.controller.destroy();
+    });
+
+    it('centerSelection and fitSelection frame it; a pan does not recompute it', async () => {
+      const { base, catalog, proposal } = removalOf('T1');
+      const t = await setup(base, catalog, proposal);
+      t.ui.selection.value = { kind: 'marking', id: 'T1' };
+      t.show('after');
+      const before = wasHereOf(t);
+      t.controller.centerOnPoint({ x: 9000, y: 9000 });
+      flush();
+      const far = t.container.dataset.viewport;
+      t.controller.centerSelection();
+      flush();
+      expect(t.container.dataset.viewport).not.toBe(far);
+      t.controller.centerOnPoint({ x: 9000, y: 9000 });
+      flush();
+      t.controller.fitSelection();
+      flush();
+      expect(t.container.dataset.viewport).not.toBe(far);
+      expect(wasHereOf(t)).toBe(before);
+      t.controller.destroy();
+    });
+  });
 });

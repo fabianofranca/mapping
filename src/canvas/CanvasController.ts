@@ -29,7 +29,13 @@ import type { PerspectiveState } from '../store/perspectives';
 import { projectInPerspective } from '../store/perspectiveShown';
 import { textMeasurer } from '../store/textMeasure';
 import { selectionCanvasBounds } from './selectionBounds';
-import { formatSelectionBox, formatViewport, selectionScreenBox } from './selectionBox';
+import {
+  formatSelectionBox,
+  formatViewport,
+  rectScreenBox,
+  removedItemRect,
+  selectionScreenBox,
+} from './selectionBox';
 import {
   formatArrowHandles,
   formatContainerBoxes,
@@ -472,6 +478,23 @@ export class CanvasController {
   });
 
   /**
+   * Where the selected item was (stage #4338, HC3, decisions 14 and 15): in the review's After view,
+   * the canvas rectangle, from the committed project, of the selected marking or container that is
+   * not drawn and that the proposal removes (a live `remove` change), on the open page. Only from
+   * the review, the selection, the page and the committed project: pan and zoom never recompute it.
+   */
+  private readonly wasHere = computed((): Rect | null => {
+    const review = this.review;
+    if (review?.proposalId.value == null || review.view.value !== 'after') return null;
+    const proposal = review.derived.proposal.value;
+    const committed = this.store.committed.value;
+    const selection = this.ui.selection.value;
+    if (!proposal || !committed || !selection) return null;
+    const drawn = this.drawnProject.value;
+    return removedItemRect(proposal, committed, drawn, selection, this.page?.id.value);
+  });
+
+  /**
    * Markings whose drawing shows. In peek, the markings that exist only in the proposal are not in
    * the derived set (it reads the committed project): the created ones that have a drawing join it.
    */
@@ -731,6 +754,7 @@ export class CanvasController {
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
       removedSelection: this.removedSelection.value,
+      wasHere: this.wasHere.value,
     };
   });
   /** Last drawn frame: what has not changed since it is not redrawn. */
@@ -996,7 +1020,13 @@ export class CanvasController {
       this.drawnProject.peek(),
       peekSelectedItems(this.ui),
     );
-    if (bounds) this.view.fitTo(bounds);
+    if (bounds) {
+      this.view.fitTo(bounds);
+      return;
+    }
+    // A removed item seen in the review's After view: frame where it was.
+    const gone = this.wasHere.peek();
+    if (gone) this.view.fitTo(gone);
   }
 
   /** Applies zoom `factor` at the center of the visible area (zoom field and shortcuts). */
@@ -1022,7 +1052,7 @@ export class CanvasController {
     const project = this.drawnProject.peek();
     const selected = resolveSelection(project, this.ui.selection.peek());
     if (!selected) {
-      const gone = this.removedSelection.peek();
+      const gone = this.removedSelection.peek() ?? this.wasHere.peek();
       if (gone) this.view.centerOn(gone);
       return;
     }
@@ -1051,7 +1081,7 @@ export class CanvasController {
       return;
     }
     if (!selected) {
-      const gone = this.removedSelection.peek();
+      const gone = this.removedSelection.peek() ?? this.wasHere.peek();
       if (gone) this.view.reveal(gone);
       return;
     }
@@ -1415,6 +1445,8 @@ export class CanvasController {
       ['quickReview', quickReviewText(frame)],
       // The removed ones drawn faded in view (Both); absent outside the review.
       ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
+      // Where a removed selected item was (After view): its screen box; absent with no outline.
+      ['wasHere', formatSelectionBox(rectScreenBox(frame.wasHere ?? null, v))],
     ];
     for (const [key, text] of texts) {
       if (this.published.get(key) === text) continue;

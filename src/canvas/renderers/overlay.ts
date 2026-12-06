@@ -42,6 +42,7 @@ import {
 } from '../markingGeometry';
 import type { Point } from '../viewport';
 import { LockBadge } from './lockBadge';
+import { OUT_DASH as REVIEW_OUT_DASH } from './review';
 import type { HeaderLookup } from './markings';
 import {
   HALO_WIDTH,
@@ -74,6 +75,7 @@ export type OverlayFrame = Pick<
   | 'tokens'
   | 'selection'
   | 'removedSelection'
+  | 'wasHere'
   | 'items'
   | 'resizeAxes'
   | 'mode'
@@ -101,6 +103,12 @@ export class OverlayRenderer {
   /** Gets the class `canvas-host--drop` when the drop target is the empty area. */
   private readonly container: HTMLElement;
   readonly selectionOutline = new KonvaRect({ visible: false });
+  /** Where a removed selected item was, in the review's After view: dashed `review-out`, no handles or tag. */
+  readonly wasHereOutline = new KonvaRect({
+    visible: false,
+    listening: false,
+    fillEnabled: false,
+  });
   readonly draftRect = new KonvaRect({ visible: false });
   readonly dropRect = new KonvaRect({ visible: false });
   /** Insertion line of a drop into a slot (`DropTarget.line`), with the `select` token like the drop rectangle. */
@@ -161,6 +169,7 @@ export class OverlayRenderer {
     this.nameTag.add(this.nameTagBox, this.nameTagText, this.nameTagStrike);
     layer.add(
       this.selectionOutline,
+      this.wasHereOutline,
       this.draftRect,
       this.dropRect,
       this.dropLine,
@@ -231,12 +240,30 @@ export class OverlayRenderer {
     this.renderAbsorb(frame);
     this.renderSecondarySelection(frame, placements);
     this.renderSelection(frame, placements, headers);
+    this.renderWasHere(frame);
     this.renderAnchorLinks(frame, placements);
     this.renderArrowSelection(frame);
     this.renderArrowDraft(frame);
     this.renderHoverLock(frame, placements);
     this.renderDropTarget(frame);
     this.renderMarquee(frame);
+  }
+
+  /** The dashed outline of where a removed selected item was (After view); hidden with no rectangle. */
+  private renderWasHere(frame: OverlayFrame): void {
+    const { wasHere, tokens } = frame;
+    if (!wasHere) {
+      this.wasHereOutline.visible(false);
+      return;
+    }
+    const zoom = frame.viewport.scale;
+    this.wasHereOutline.setAttrs({
+      ...wasHere,
+      visible: true,
+      stroke: tokens.reviewOut,
+      strokeWidth: SELECTION_STROKE / zoom,
+      dash: REVIEW_OUT_DASH.map((d) => d / zoom),
+    });
   }
 
   /** The Shift+drag rectangle: dashed blue with light fill and halo outside and inside. */
