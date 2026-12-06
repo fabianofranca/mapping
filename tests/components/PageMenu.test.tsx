@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorDialogs } from '../../src/app/useEditorDialogs';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
-import { addContainer, createPage } from '../../src/model';
+import {
+  addContainer,
+  createPage,
+  deletePage,
+  moveRootsToPage,
+  renameMarking,
+  type Project,
+} from '../../src/model';
 import { PageMenu } from '../../src/ui/PageMenu';
 import { propose } from '../model/proposalFixtures';
 import { pagesProject } from '../store/pageHarness';
@@ -28,7 +35,12 @@ async function setup() {
   return { harness, session, second: ids[0] as string, show };
 }
 
-const trigger = (name: string) => screen.getByRole('button', { name: `Page: ${name}` });
+// With another page's changes the name gains " (other pages have changes)" (stage #4338, HC1).
+const trigger = (name: string) =>
+  screen.getByRole('button', {
+    name: (accessible) =>
+      accessible === `Page: ${name}` || accessible.startsWith(`Page: ${name} (`),
+  });
 
 describe('PageMenu', () => {
   it('is always visible: the button shows the open page', async () => {
@@ -320,5 +332,110 @@ describe('PageMenu outside the review', () => {
     const user = userEvent.setup();
     await user.click(trigger('Page 1'));
     expect(screen.queryByText('New in this proposal')).toBeNull();
+  });
+});
+
+// The review's per-page count, the deleted rows and the button's dot (stage #4338, HC1).
+describe('PageMenu changes by page in the review', () => {
+  async function open(
+    after: (base: Project) => Project,
+    view: 'both' | 'before' | 'after',
+  ) {
+    const base = pagesProject();
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after(base), { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(
+      h,
+      <PageMenu dialogs={{ show: vi.fn() } as unknown as EditorDialogs} />,
+    );
+    act(() => h.review.setView(view));
+    return h;
+  }
+  const rowOf = (name: string) =>
+    screen
+      .getAllByRole('option')
+      .find((o) => o.getAttribute('data-name') === name) as HTMLElement;
+  const renamed = (base: Project): Project => {
+    let p = renameMarking(base, 'M1', 'One');
+    p = renameMarking(p, 'M5', 'Five');
+    return renameMarking(p, 'K', 'Kay');
+  };
+
+  it('each row shows the count of its changes, and none without changes', async () => {
+    await open(renamed, 'both');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Page: Page 1/ }));
+    expect(rowOf('Page 1').getAttribute('data-page-changes')).toBe('1');
+    expect(within(rowOf('Page 1')).getByText('1 change')).toBeTruthy();
+    expect(rowOf('Page 2').getAttribute('data-page-changes')).toBe('2');
+    expect(within(rowOf('Page 2')).getByText('2 changes')).toBeTruthy();
+    expect(rowOf('Page 3').hasAttribute('data-page-changes')).toBe(false);
+    expect(within(rowOf('Page 3')).queryByText(/change/)).toBeNull();
+  });
+
+  it('the count ignores a rejected change', async () => {
+    const h = await open(renamed, 'both');
+    await act(async () => {
+      await h.review.decide({ level: 'proposal', id: null }, 'rejected');
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Page: Page 1/ }));
+    expect(rowOf('Page 2').getAttribute('data-page-changes')).toBe('2');
+  });
+
+  it('a move between pages counts on both pages', async () => {
+    await open((base) => moveRootsToPage(base, ['I3'], 'PG3'), 'both');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Page: Page 1/ }));
+    expect(rowOf('Page 2').getAttribute('data-page-changes')).toBe('1');
+    expect(rowOf('Page 3').getAttribute('data-page-changes')).toBe('1');
+  });
+
+  it('the dot and the accessible name appear only while another listed page has changes', async () => {
+    await open(renamed, 'both');
+    const dotted = screen.getByRole('button', {
+      name: 'Page: Page 1 (other pages have changes)',
+    });
+    expect(dotted.getAttribute('data-other-page-changes')).toBe('true');
+    expect(dotted.querySelector('.page-trigger-dot')).not.toBeNull();
+  });
+
+  it('no dot when only the open page has changes', async () => {
+    await open((base) => renameMarking(base, 'M1', 'One'), 'both');
+    const button = screen.getByRole('button', { name: 'Page: Page 1' });
+    expect(button.hasAttribute('data-other-page-changes')).toBe(false);
+    expect(button.querySelector('.page-trigger-dot')).toBeNull();
+  });
+
+  it('lists the deleted page last, disabled and tagged, in Both and After; normal in Before', async () => {
+    const remove = (base: Project) => deletePage(base, 'PG3', { discard: true });
+    const h = await open(remove, 'both');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Page: Page 1/ }));
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-name'))).toEqual(
+      ['Page 1', 'Page 2', 'Page 3'],
+    );
+    const gone = rowOf('Page 3') as HTMLButtonElement;
+    expect(gone.disabled).toBe(true);
+    expect(within(gone).getByText('Deleted in this proposal')).toBeTruthy();
+    expect(gone.getAttribute('data-page-changes')).toBe('1');
+    act(() => h.review.setView('after'));
+    expect((rowOf('Page 3') as HTMLButtonElement).disabled).toBe(true);
+    act(() => h.review.setView('before'));
+    expect((rowOf('Page 3') as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText('Deleted in this proposal')).toBeNull();
+  });
+
+  it('shows nothing of this outside the review', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(trigger('Page 1'));
+    for (const o of screen.getAllByRole('option')) {
+      expect(o.hasAttribute('data-page-changes')).toBe(false);
+    }
+    expect(trigger('Page 1').hasAttribute('data-other-page-changes')).toBe(false);
   });
 });

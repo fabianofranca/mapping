@@ -5,6 +5,7 @@ import type { CommentPinRenderer } from '../../src/canvas/renderers/commentPins'
 import { createCanvasViewState, type ViewportStart } from '../../src/canvas/viewState';
 import {
   approximateMeasurer,
+  removeMarking,
   renameMarking,
   type Project,
   type Thread,
@@ -315,5 +316,24 @@ describe('CanvasController: pages', () => {
     expect(ids(internals.drawnProject.peek()).containers).toEqual(['I3']);
     expect(nameOf('M5')).not.toBe('Renamed on page 2');
     controller.destroy();
+  });
+
+  it('where it was (stage #4338, HC3): a removed item on another page gets no outline until its page opens', async () => {
+    const base = pagesProject();
+    const proposal = propose(base, removeMarking(base, 'M5'));
+    const { review, ui, page, controller } = await setup([], {
+      project: base,
+      proposals: [proposal],
+    });
+    expect(review.open('P1').ok).toBe(true);
+    review.setView('after');
+    ui.selection.value = { kind: 'marking', id: 'M5' };
+    flush();
+    const wasHere = () =>
+      (controller as unknown as { wasHere: { readonly value: unknown } }).wasHere.value;
+    expect(wasHere()).toBeNull();
+    page.open('PG2');
+    flush();
+    expect(wasHere()).not.toBeNull();
   });
 });

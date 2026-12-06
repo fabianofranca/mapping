@@ -15,6 +15,10 @@ export const pagesEnUS = {
   'page.picker.new': 'New page…',
   'page.picker.manage': 'Manage pages…',
   'page.picker.created': 'New in this proposal',
+  'page.picker.deleted': 'Deleted in this proposal',
+  'page.picker.changes': '{count} changes',
+  'page.picker.changesOne': '1 change',
+  'page.picker.labelChanges': 'Page: {name} (other pages have changes)',
   'page.picker.search': 'Filter pages',
   'page.picker.noMatch': 'No page matches “{query}”.',
 
@@ -124,6 +128,10 @@ export const pagesPtBR: Record<keyof typeof pagesEnUS, string> = {
   'page.picker.new': 'Nova página…',
   'page.picker.manage': 'Gerenciar páginas…',
   'page.picker.created': 'Nova nesta proposta',
+  'page.picker.deleted': 'Apagada nesta proposta',
+  'page.picker.changes': '{count} alterações',
+  'page.picker.changesOne': '1 alteração',
+  'page.picker.labelChanges': 'Página: {name} (outras páginas têm alterações)',
   'page.picker.search': 'Filtrar páginas',
   'page.picker.noMatch': 'Nenhuma página corresponde a “{query}”.',
 

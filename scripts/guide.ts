@@ -160,6 +160,7 @@ function windowTitles(
     history: title('history.title'),
     catalog: title('catalog.window.title'),
     table: title('tableWindow.title'),
+    changes: title('history.changes.title'),
   };
 }
 

@@ -59,7 +59,7 @@ const GLYPH_STROKE = 1.75;
 const SMALL_SIDE = 3 * REVIEW_KIND_BADGE;
 /** The dashed `cv-review-out` outline of what leaves (screen px): stroke, dash and gap. */
 const OUT_STROKE = 2;
-const OUT_DASH = [6, 4];
+export const OUT_DASH = [6, 4];
 /** Old rectangle of the quick-review ghost (dotted, faded) and of the rejected creation, a little tighter. */
 const GHOST_DASH = [1.5, 3];
 const REJECTED_GHOST_DASH = [1.5, 2.5];

@@ -109,6 +109,67 @@ test('two commits compare at Both with no decision control', async ({ page }) =>
   await expect(page.getByRole('button', { name: /^Apply accepted/ })).toHaveCount(0);
 });
 
+// Stage #4338, HC2: a tap on a commit opens its diff against its parent on the Proposed side, with no
+// Both/Before/After selector; the History bar says when it shows the version before the commit.
+const viewGroup = (page: Page) => page.getByRole('group', { name: 'Canvas view' });
+const reviewSide = (page: Page) => page.locator('.canvas-host[data-review-view]');
+
+test('a plain tap shows the commit at After, with no Both/Before/After group, and P reaches its Before', async ({
+  page,
+}) => {
+  await openHistory(page);
+  await row(page, 'Rename and delete').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(page.locator('[data-history-bar]')).toContainText('Viewing');
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'after');
+  await expect(viewGroup(page)).toHaveCount(0);
+  await expect(page.locator('[data-history-before]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Accept/ })).toHaveCount(0);
+
+  // P goes to the parent's side; the bar says so and Show this commit comes back to After.
+  await page.keyboard.press('p');
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'before');
+  await expect(page.locator('[data-history-before]')).toContainText(
+    'Showing the version before this commit',
+  );
+  await page.getByRole('button', { name: 'Show this commit' }).click();
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'after');
+  await expect(page.locator('[data-history-before]')).toHaveCount(0);
+
+  // The restore is unchanged: it takes this commit.
+  await expect(page.getByRole('button', { name: 'Restore this version' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Back to the project' }).click();
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+});
+
+test('a pair at Before survives a plain tap in between: the pair again is still Before', async ({
+  page,
+}) => {
+  await openHistory(page);
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await row(page, 'Rename and delete')
+    .locator('[data-history-key]')
+    .click({ modifiers: ['Control'] });
+  await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'both');
+  await viewGroup(page).getByRole('button', { name: 'Before' }).click();
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'before');
+
+  // A plain tap: the commit view, at After, with no group.
+  await row(page, 'Add banner').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'after');
+  await expect(viewGroup(page)).toHaveCount(0);
+
+  // The pair again: still Before.
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await row(page, 'Rename and delete')
+    .locator('[data-history-key]')
+    .click({ modifiers: ['Control'] });
+  await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+  await expect(reviewSide(page)).toHaveAttribute('data-review-view', 'before');
+});
+
 test('Changes in this commit and Uncommitted changes open a comparison', async ({
   page,
 }) => {
@@ -330,7 +391,7 @@ test('the row menu restores a commit, and Uncommitted changes has no restore', a
   await expect(page.locator('.review-bar-title').first()).toContainText('Restore');
 });
 
-test('restoring HEAD from a clean project says it is the same, with no review', async ({
+test('restoring HEAD from a clean project says it is the same, with no restore review', async ({
   page,
 }) => {
   await openHistory(page);
@@ -363,7 +424,12 @@ test('restoring HEAD from a clean project says it is the same, with no review', 
   await expect(bar.getByRole('status')).toHaveText(
     'This version is the same as the project.',
   );
-  await expect(page.locator('[data-review-view]')).toHaveCount(0);
+  // No restore review opened: the History view stays on its commit, whose own diff is at After.
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(page.locator('[data-review-view]')).toHaveAttribute(
+    'data-review-view',
+    'after',
+  );
 });
 
 // Stage #3742, HR2: a commit and a `git gc` made in a shell while a snapshot is open. Refresh lists

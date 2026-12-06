@@ -75,6 +75,8 @@ interface PickerOptionProps {
   readonly onPick: () => void;
   /** The row cannot be picked (a perspective the proposal deletes). */
   readonly disabled?: boolean;
+  /** The review's count of changes on the row, as `data-page-changes` (the Page menu; tests read it). */
+  readonly changes?: number;
   /** The row Enter opens from the filter field (`data-first-match`). */
   readonly firstMatch?: boolean;
   /** What follows the name (counts, notes), with the caller's classes. */
@@ -87,6 +89,7 @@ export function PickerOption({
   selected,
   onPick,
   disabled,
+  changes,
   firstMatch,
   children,
 }: PickerOptionProps) {
@@ -98,6 +101,7 @@ export function PickerOption({
       class={rowClass}
       aria-selected={selected}
       data-name={name}
+      data-page-changes={changes}
       disabled={disabled}
       data-first-match={firstMatch ? '' : undefined}
       onClick={onPick}
