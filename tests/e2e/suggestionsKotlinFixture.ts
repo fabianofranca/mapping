@@ -121,10 +121,12 @@ export function project(): Project {
         specId: 'kotlin',
         typeId: 'data-class',
         center: { x, y },
+        preview: 'required',
       },
       approximateMeasurer,
     );
     p = setFieldValue(p, annotationId, 'name', name);
+    p = setFieldValue(p, annotationId, 'package', 'com.app.domain');
     PROPERTIES[key]?.forEach((row, i) => {
       const rowId = `${key}-p${i + 1}`;
       p = addTableRow(p, annotationId, 'properties', rowId);

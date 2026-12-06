@@ -34,19 +34,21 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `libraries/kotlin/`
 
-**What it is.** Kotlin declarations as annotation types: class, data class, sealed class, enum class, value class, annotation class, object, data object, interface, sealed interface and fun interface. Each one is a class-diagram card.
+**What it is.** Kotlin declarations as annotation types: class, data class, sealed class, enum class, value class, annotation class, object, data object, interface, sealed interface and fun interface. Each one is a modern class-diagram card (version 5), in light and dark.
 
 **How to open.** It is not embedded. **Specializations** › **Apply folder…** (or **Apply zip…** with a zip of the folder). Without a project: **Open library**. Already applied and with data: `examples/suggestions-kotlin.zip`.
 
 **What you can see.**
 
 - Two layers (`kotlin-classes` and `kotlin-interfaces`) with eleven types, each with a component, a document and an example.
+- Two drawing modes, `light` and `dark`, declared as design tokens (`surface`, `card`, `card-border`, `ink`, `body`, `muted`, `soft`, `divider`, `footer`, `accent-class`, `accent-interface`, `shadow`): a project or container in dark mode draws dark cards, and the Catalog and `render_catalog` show both.
+- A fixed card width (240) with a `hug` height: the card follows its content, never overflows and never stretches to the image edge after an edit. Updating a project from version 4 is additive: no step, the cards are laid out again at 240 wide.
 - Multi-column tables: **Properties**, **Functions**, **Supertypes** and **Constants** (enum class), drawn by `repeat`, with the height measured by the number of rows.
 - References between declarations: the `outer` field (**Declared in**) and the `typeRef` column (**Mapped type**) are `ref` fields that accept the `kotlin-type` tag. Each **Properties** row is a reference target with the tags `data-field` and `kotlin-property`, named by the `name` column (`rowLabel`).
 - Text suggestions: the **Type** column of **Properties** has `suggestions` (`String`, `Int`, `List`…), which do not restrict the value.
 - Mapped targets in the list: `linkedRef` links the **Type** column to the **Mapped type** column; choosing a declaration saves the text and the reference together, in one undo entry.
 - One library document (`documents`): **Conventions**, with how the declarations are mapped, the `ref` fields that accept `kotlin-type` and how an agent reads them (`refs` and `backlinks`), listed under **Documents** in the Catalog.
-- `enum` with a default value (visibility, modality) and components with `$switch`, `$if`, `$concat`, `$has` and `$field` with `default`, italic text and opacity.
+- `enum` with a default value (visibility, modality) and components with `$switch`, `$if`, `$concat`, `$has` and `$field` with `default`, `$token` colors with `alpha` and a two-layer `shadow`.
 
 **Scripts.** R14.
 
@@ -471,10 +473,10 @@ When one exists, the example is from `libraries/`. The features of the file form
 | Expressions `$field`, `$if`, `$switch`                                              | `kotlin` and `material3-compose`; `$field` with `default` in both                                                                                 |
 | `$concat`                                                                           | Class header (`kotlin`); Box, Column and Image (`material3-compose`)                                                                              |
 | Conditions `$has`, `$eq`, `$not`, `$and`, `$or`                                     | `$has` in `notes`; all in `material3-compose`                                                                                                     |
-| `visible`, `opacity`, `clip`                                                        | `visible` in `notes`; `opacity` in `kotlin` and Surface; `clip` in the Box (`material3-compose`)                                                  |
-| `fill`, gradient, `stroke`, `shadow`                                                | Color in all; gradient in the Carousel; `stroke` with `dash` and `align`; `shadow` in `notes` (`material3-compose`)                               |
+| `visible`, `opacity`, `clip`                                                        | `visible` in `notes`; `opacity` in Surface; `clip` in the Box (`material3-compose`)                                                               |
+| `fill`, gradient, `stroke`, `shadow`                                                | Color in all; gradient in the Carousel; `stroke` with `dash` and `align`; `shadow` in `notes` and `kotlin` (`material3-compose`)                  |
 | `cornerRadius`                                                                      | Number in all; four corners (`material3-compose`)                                                                                                 |
-| Text font: `size`, `weight`, `italic`                                               | All; `italic` in `kotlin` and Text (`material3-compose`)                                                                                          |
+| Text font: `size`, `weight`, `italic`                                               | All; `italic` in Text (`material3-compose`)                                                                                                       |
 | `preview`                                                                           | All; in table form in `notes`, `kotlin` and `analytics`                                                                                           |
 
 For a feature this table does not mention, run the coverage test (`npx vitest run tests/examples/featureCoverage.test.ts`): it says which example covers each key and each value.

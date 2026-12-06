@@ -82,4 +82,21 @@ describe('Kotlin suggestions example zip', () => {
       ['city', 'String'],
     ]);
   });
+
+  it('Address carries no copied preview data (no KDoc, no annotations) and both classes sit in com.app.domain', async () => {
+    const read = await readProjectZip(new Blob([readFileSync(EXAMPLE)]));
+    if (!read.ok) throw new Error(`unreadable zip: ${read.error}`);
+    const parsed = deserialize(read.files.mapping, undefined, read.files.specs);
+    if (!parsed.ok) throw new Error(`invalid mapping.json: ${parsed.error.code}`);
+    const values = (id: string) =>
+      parsed.project.annotations.find((a) => a.id === id)?.values;
+    const address = values(ANNOTATION_IDS.address);
+    const user = values(ANNOTATION_IDS.user);
+    for (const key of ['kdoc', 'annotations']) {
+      const v = address?.[key];
+      expect(v === undefined || v === null || v === '', `Address ${key}`).toBe(true);
+    }
+    expect(address?.package).toBe('com.app.domain');
+    expect(user?.package).toBe('com.app.domain');
+  });
 });
