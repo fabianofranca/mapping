@@ -86,6 +86,60 @@ describe('the candidates (decision 21, step 1)', () => {
     expect(translateRoles({ role: 'button' }, [libs]).mapped[0]?.type).toBe('lib/alpha');
   });
 
+  const sizeClasses = [
+    {
+      id: 'size',
+      name: 'Size',
+      classes: [
+        { id: 'compact', name: 'Compact' },
+        { id: 'expanded', name: 'Expanded' },
+      ],
+    },
+  ];
+
+  it('a given type that containerClasses leaves out is not in scope', () => {
+    const libs = library({
+      types: [{ id: 'side', appliesIn: { size: ['expanded'] } }],
+      containerClasses: sizeClasses,
+    });
+    const compact = translateRoles({ type: 'side' }, [libs], {
+      containerClasses: { size: 'compact' },
+    });
+    expect(compact.unmapped[0]?.reason).toBe('unknown-type');
+    const expanded = translateRoles({ type: 'side' }, [libs], {
+      containerClasses: { size: 'expanded' },
+    });
+    expect(expanded.mapped[0]).toMatchObject({ type: 'lib/side', source: 'given' });
+  });
+
+  it('a screen type that containerClasses leaves out does not switch the structural reading off', () => {
+    const libs = library({
+      types: [
+        { id: 'screen-wide', appliesIn: { size: ['expanded'] } },
+        { id: 'shell', fill: true, slots: ['body'] },
+      ],
+      containerClasses: sizeClasses,
+    });
+    const compact = translateRoles({ kind: 'screen' }, [libs], {
+      containerClasses: { size: 'compact' },
+    });
+    expect(compact.mapped[0]).toMatchObject({ type: 'lib/shell', source: 'structure' });
+    const expanded = translateRoles({ kind: 'screen' }, [libs], {
+      containerClasses: { size: 'expanded' },
+    });
+    expect(expanded.mapped[0]).toMatchObject({ type: 'lib/screen-wide' });
+  });
+
+  it('an alternative whose type is undefined is read as the role it carries', () => {
+    const tree = {
+      role: 'searchbox',
+      otherwise: [{ type: undefined, role: 'textbox' }],
+    } as unknown as RoleNode;
+    const answer = run(tree, [{ id: 'field', role: 'textbox' }]);
+    expect(answer.mapped[0]).toMatchObject({ type: 'lib/field' });
+    expect(answer.unmapped).toEqual([]);
+  });
+
   it('the file order inside a library', () => {
     expect(typesOf(run({ role: 'button' }, [BETA, ALPHA]))).toEqual(['lib/beta']);
   });

@@ -74,15 +74,15 @@ function profileSource(
   return sources.every((s) => s === 'declared') ? 'declared' : 'inferred';
 }
 
-const structuralLibraries = new WeakMap<SearchLibrary, boolean>();
-
-/** Does a type of the library have the kind `screen` by its name? Then the structural reading is not used. */
-function namesScreen(library: SearchLibrary): boolean {
-  const known = structuralLibraries.get(library);
-  if (known !== undefined) return known;
-  const found = libraryEntries(library).some((e) => e.profile.kind?.id === 'screen');
-  structuralLibraries.set(library, found);
-  return found;
+/**
+ * Does a type of the library have the kind `screen` by its name? Then the structural reading is not used. Only
+ * the types the container class leaves in count: a screen type that does not apply here names no screen here.
+ */
+function namesScreen(library: SearchLibrary, scope: Scope): boolean {
+  return libraryEntries(library).some(
+    (e) =>
+      e.profile.kind?.id === 'screen' && appliesInAllows(e.type.appliesIn, scope.classes),
+  );
 }
 
 /** The structural reading of the kind `screen` (decision 22): the root fills both axes and has a slot. */
@@ -90,8 +90,9 @@ function structuralScreen(
   entry: SearchEntry,
   library: SearchLibrary,
   ask: RoleAsk,
+  namesIt: boolean,
 ): boolean {
-  if (ask.kind !== 'screen' || namesScreen(library)) return false;
+  if (ask.kind !== 'screen' || namesIt) return false;
   if (ask.role !== undefined && entry.profile.role?.id !== ask.role) return false;
   const component = library.components?.get(entry.type.id);
   return component !== undefined && fillsScreenRoot(component);
@@ -101,10 +102,11 @@ function readAs(
   entry: SearchEntry,
   library: SearchLibrary,
   ask: RoleAsk,
+  namesIt: boolean,
 ): RoleSource | undefined {
   return (
     profileSource(entry, ask) ??
-    (structuralScreen(entry, library, ask) ? 'structure' : undefined)
+    (structuralScreen(entry, library, ask, namesIt) ? 'structure' : undefined)
   );
 }
 
@@ -121,8 +123,9 @@ export function askedCandidates(
 ): RoleCandidate[] {
   const out: RoleCandidate[] = [];
   for (const library of libraryOrder(scope.libraries, parentSpecId)) {
+    const namesIt = ask.kind === 'screen' && namesScreen(library, scope);
     for (const entry of libraryEntries(library)) {
-      const source = readAs(entry, library, ask);
+      const source = readAs(entry, library, ask, namesIt);
       if (source !== undefined && appliesInAllows(entry.type.appliesIn, scope.classes)) {
         out.push(candidateOf(entry, library, source));
       }
@@ -131,7 +134,10 @@ export function askedCandidates(
   return out;
 }
 
-/** The type of a `type` node: `<specId>/<typeId>` or a bare id, the parent's library first, then the applied order. */
+/**
+ * The type of a `type` node: `<specId>/<typeId>` or a bare id, the parent's library first, then the applied order.
+ * A type the container class leaves out is not in scope, as for the other nodes.
+ */
 export function givenCandidate(
   scope: Scope,
   type: string,
@@ -139,7 +145,9 @@ export function givenCandidate(
 ): RoleCandidate | undefined {
   for (const library of libraryOrder(scope.libraries, parentSpecId)) {
     const entry = libraryEntries(library).find(
-      (e) => e.type.id === type || refOf(e) === type,
+      (e) =>
+        (e.type.id === type || refOf(e) === type) &&
+        appliesInAllows(e.type.appliesIn, scope.classes),
     );
     if (entry !== undefined) return candidateOf(entry, library, 'given');
   }

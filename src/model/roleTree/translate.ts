@@ -231,10 +231,12 @@ function choose(
   const own = chooseAsked(run, askOf(node), hasChildren, parent);
   if (isPick(own)) return { pick: own, substitute: false };
   for (const alternative of node.otherwise ?? []) {
+    // A key set to `undefined` is absent, as the shape check reads it.
+    const given = 'type' in alternative ? alternative.type : undefined;
     const found =
-      'type' in alternative
-        ? chooseGiven(run, alternative.type, hasChildren, parent)
-        : chooseAsked(run, askOf(alternative), hasChildren, parent);
+      given !== undefined
+        ? chooseGiven(run, given, hasChildren, parent)
+        : chooseAsked(run, askOf(alternative as RoleAsk), hasChildren, parent);
     if (isPick(found)) return { pick: found, substitute: true };
   }
   return own;
