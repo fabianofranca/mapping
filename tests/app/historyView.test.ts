@@ -72,6 +72,7 @@ describe('syncView', () => {
     const { syncView } = await import('../../src/app/historyView');
     const rows = signal(0);
     const picked = signal<string | null>('aaaaaaa');
+    const parent = signal<ReturnType<typeof source> | 'empty' | undefined>(undefined);
     const cleared = vi.fn(() => {
       picked.value = null;
     });
@@ -82,14 +83,18 @@ describe('syncView', () => {
         void rows.value;
         return picked.value === null
           ? null
-          : { kind: 'snapshot' as const, source: source(picked.value) };
+          : {
+              kind: 'snapshot' as const,
+              source: source(picked.value),
+              ...(parent.value === undefined ? {} : { parent: parent.value }),
+            };
       }),
       connection: signal({ status: 'ready' }),
       repo: () => repo,
       clearSelection: cleared,
     };
     const stop = syncView({} as never, history as never);
-    return { opened, rows, picked, cleared, stop };
+    return { opened, rows, picked, parent, cleared, stop };
   }
 
   it('does not reopen the view when only the rows change', async () => {
@@ -99,6 +104,16 @@ describe('syncView', () => {
     expect(opened).toHaveLength(1);
     picked.value = 'bbbbbbb';
     expect(opened).toHaveLength(2);
+    stop();
+  });
+
+  it('reopens the view when the same commit gains or changes its parent', async () => {
+    const { opened, parent, stop } = await setup();
+    expect(opened).toHaveLength(1);
+    parent.value = source('ppppppp');
+    expect(opened).toHaveLength(2);
+    parent.value = 'empty';
+    expect(opened).toHaveLength(3);
     stop();
   });
 

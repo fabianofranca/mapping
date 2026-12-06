@@ -168,8 +168,11 @@ function targetKey(target: HistoryTarget, repo: GitRepo): string {
   const side = (source: HistorySource | 'empty'): string =>
     source === 'empty' ? 'empty' : `${source.id}/${source.tree ?? ''}/${source.at}`;
   const repoId = repoIds.get(repo) ?? repoIds.set(repo, ++repoCount).get(repo);
+  // A commit's parent is part of what it shows: a diff against it, against nothing, or no diff.
+  const parent =
+    target.kind === 'snapshot' && target.parent ? `|${side(target.parent)}` : '';
   return target.kind === 'snapshot'
-    ? `${repoId}|s|${side(target.source)}`
+    ? `${repoId}|s|${side(target.source)}${parent}`
     : `${repoId}|c|${side(target.before)}|${side(target.after)}`;
 }
 

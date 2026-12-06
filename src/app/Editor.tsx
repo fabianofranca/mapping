@@ -65,7 +65,11 @@ function visibility(narrow: boolean, hidden: boolean) {
   };
 }
 
-/** `data-history-view`: only the visible editor says what it shows (`snapshot`, `compare` or none). */
+/**
+ * `data-history-view`: only the visible editor says what it shows (`snapshot`, `compare` or none).
+ * A tapped commit is `snapshot` too, though it shows its diff (the commit view): `.canvas-host`'s
+ * `data-review-view` tells the two apart.
+ */
 function historyViewAttr(open: OpenProject, hidden: boolean): string | undefined {
   return hidden ? undefined : open.history?.target.kind;
 }

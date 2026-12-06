@@ -751,9 +751,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     if (key !== WORKING_ID) {
       // A tap on a commit opens its diff against its first parent (stage #4338, HC2, decision 8).
       const entry = entryOf(key);
-      return entry === undefined
-        ? null
-        : { kind: 'snapshot', source, parent: parentSource(entry) };
+      return {
+        kind: 'snapshot',
+        source,
+        parent: entry ? parentSource(entry) : undefined,
+      };
     }
     return head === null
       ? null
