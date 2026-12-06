@@ -7,7 +7,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-06: versão 149. PN1 went to `project/components/PageMenu/README.md` (pinned "Filter pages" field, `data-first-match` row, `page-empty` line, `head` slot of `PickerList`, filtered and no-match states, keyboard behavior) and PN2 to `project/components/PageDialogs/README.md` (the `.grid-grip`, dimmed dragged row, accent drop line, one undo entry per drop, keyboard reorder); `project/design-system.json` only got `lastChange`.
+Gravado no artefato **Mapping** on 2026-12-06: version 149. PN1 went to `project/components/PageMenu/README.md` (pinned "Filter pages" field, `data-first-match` row, `page-empty` line, `head` slot of `PickerList`, filtered and no-match states, keyboard behavior) and PN2 to `project/components/PageDialogs/README.md` (the `.grid-grip`, dimmed dragged row, accent drop line, one undo entry per drop, keyboard reorder); `project/design-system.json` only got `lastChange`.
 
 ## Ficou sem gravar
 
