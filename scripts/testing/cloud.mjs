@@ -1559,11 +1559,13 @@ async function setWindowOpen(page, id, wanted) {
   if (!TOOL_WINDOW_IDS.includes(id)) {
     throw new Error(`unknown window: ${id}. Ids: ${TOOL_WINDOW_IDS.join(', ')}`);
   }
-  const button = page.locator(`[data-strip-window="${id}"]`);
+  // `:visible`: with a History view open the project's editor stays mounted and hidden, with its own strip.
+  const button = page.locator(`[data-strip-window="${id}"]:visible`);
   const pressed = (await button.getAttribute('aria-pressed')) === 'true';
   if (pressed !== wanted) await button.click();
   await page
-    .locator(`[data-window="${id}"]`)
+    .locator(`[data-window="${id}"]:visible`)
+    .first()
     .waitFor({ state: wanted ? 'visible' : 'hidden' });
 }
 
