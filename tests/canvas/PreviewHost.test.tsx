@@ -130,6 +130,7 @@ describe('PreviewHost', () => {
       const value = {
         display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
         review: { components: { catalog, fontsEpoch: signal(0) } },
+        ui: createEditorUi(),
       } as unknown as EditorContextValue;
       const project: Project = world();
       const view = (frame: Rect) => (
@@ -150,6 +151,7 @@ describe('PreviewHost', () => {
     const value = {
       display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
       review: { components: { catalog, fontsEpoch: signal(0) } },
+      ui: createEditorUi(),
     } as unknown as EditorContextValue;
     const project: Project = world();
     const view = (extra: { frame?: Rect; outlines?: readonly PreviewOutline[] }) => (

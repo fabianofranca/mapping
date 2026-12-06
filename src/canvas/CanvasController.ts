@@ -414,11 +414,7 @@ export class CanvasController {
     const view = this.quick?.current.value ?? null;
     const committed = this.store.committed.value;
     if (!view || !committed) return null;
-    const ghost = quickGhost(
-      view,
-      committed,
-      this.derived.viewDrawingsOf(view.preview),
-    );
+    const ghost = quickGhost(view, committed, this.derived.viewDrawingsOf(view.preview));
     return {
       ghost,
       preview: view.preview,

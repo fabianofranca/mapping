@@ -98,7 +98,9 @@ describe('derived.viewDrawingsOf: the person view and the project mode', () => {
 
   it('follows the project mode when the person has no view of that axis', () => {
     textMeasurer.value = approximateMeasurer;
-    const { store, ui, derived } = setup(setProjectDrawingMode(screen(), { theme: 'dark' }));
+    const { store, ui, derived } = setup(
+      setProjectDrawingMode(screen(), { theme: 'dark' }),
+    );
     const p = store.committed.value as Project;
     ui.viewDrawingMode.value = { mode: { contrast: 'high' }, lastAxis: 'contrast' };
     expect(fillOf(derived.viewDrawingsOf(p), 'T1')).toContain(DARK);

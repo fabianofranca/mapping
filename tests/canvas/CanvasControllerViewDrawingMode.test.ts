@@ -1,5 +1,14 @@
 import type Konva from 'konva/lib/Core';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
 import type { ImageRenderer } from '../../src/canvas/renderers/images';
 import type { Frame } from '../../src/canvas/frame';

@@ -34,7 +34,14 @@ export interface ImageNode {
 
 export type ImageFrame = Pick<
   Frame,
-  'project' | 'viewProject' | 'preview' | 'bitmaps' | 'tokens' | 'viewport' | 'filter' | 'locale'
+  | 'project'
+  | 'viewProject'
+  | 'preview'
+  | 'bitmaps'
+  | 'tokens'
+  | 'viewport'
+  | 'filter'
+  | 'locale'
 >;
 
 /** Image nodes, reused between frames (one group per image). */

@@ -196,7 +196,10 @@ export function attachViewDrawingModePersistence(
       first = false;
       return;
     }
-    const blob = withCopy(readCopies(), copyId, { mode: view.mode, lastAxis: view.lastAxis });
+    const blob = withCopy(readCopies(), copyId, {
+      mode: view.mode,
+      lastAxis: view.lastAxis,
+    });
     writeSetting(KEY, JSON.stringify({ v: VERSION, copies: blob }));
   });
 }

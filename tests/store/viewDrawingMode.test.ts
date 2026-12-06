@@ -159,7 +159,9 @@ describe('nextViewEntry (decision 19)', () => {
       values: { bg: { $axis: 'theme', light: '#ffffff' } },
     });
     expect(nextViewEntry(single, VIEW_DRAWING_START, 1)).toBeNull();
-    expect(nextViewEntry({ ...viewProject(), specializations: [] }, view({}), 1)).toBeNull();
+    expect(
+      nextViewEntry({ ...viewProject(), specializations: [] }, view({}), 1),
+    ).toBeNull();
   });
 });
 

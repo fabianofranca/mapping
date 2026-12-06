@@ -15,8 +15,8 @@ import type { ViewDrawingMode } from '../store/viewDrawingMode';
 import type { OpenProject } from './controller';
 
 // What the History view carries from one target to the next (stage #3902, HK1): the page, the
-// perspective, the viewport, the selection, the review side, the canvas filter and the drawing mode the person sees. The History
-// memory keeps the WANTED state; each view shows what its commit allows (SHOWN) and says what fell
+// perspective, the viewport, the selection, the review side, the canvas filter and the drawing mode
+// the person sees. The History memory keeps the WANTED state; each view shows what its commit allows (SHOWN) and says what fell
 // back. Pure functions plus a registry; nothing here touches the storage or the DOM.
 
 /** An item the person picked by name: the id decides, the name is for the notice. */
