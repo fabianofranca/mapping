@@ -1,4 +1,4 @@
-# Screen patterns — [Não lançado] (épico `epic/screen-patterns`, PR #4389, MCP 0.107.0 (minor), schema v30 unchanged)
+# Screen patterns — 2026-12-06 (épico `epic/screen-patterns`, PR #4389, MCP 0.107.0 (minor), schema v30 unchanged)
 
 ## Adicionado
 
