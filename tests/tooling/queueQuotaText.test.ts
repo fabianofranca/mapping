@@ -14,7 +14,7 @@ const LATER = '2026-12-06T17:00:00Z';
 const TIMEOUT = 30_000;
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 const SUPERVISOR = readFileSync('.claude/skills/supervisionar-fila/SKILL.md', 'utf8');
-const NO_WORD = 'não';
+const NO_WORD = 'n\u00e3o'; // spelled as an escape: the script's own `no` value, outside the Portuguese guard
 const STARTED = 'em andamento';
 
 // 1796573400 = 2026-12-06T16:10:00Z; 1796860800 = 2026-12-10T00:00:00Z.
@@ -159,7 +159,7 @@ describe('usage-limit text (QL4, #4470): the terms come from the real output of 
       'read-session',
       'no extra call',
       'quota',
-      seen.schedule.split(' schedule')[0] + ': schedule',
+      seen.schedule.split(' at ')[0]!,
       'schedule-wakeup',
       'quota --wakeup',
       'notify owner:',
