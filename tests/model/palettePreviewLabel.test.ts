@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addComponentMarking, approximateMeasurer, type PreviewMode } from '../../src/model';
+import {
+  addComponentMarking,
+  approximateMeasurer,
+  type PreviewMode,
+} from '../../src/model';
 import { SPEC_ID, componentProject, testCatalog } from './componentFixtures';
 
 // CL2, F1 of the retest of #4352 (stage #4147): a tag added from the Palette got the label "New" (the
