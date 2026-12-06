@@ -23,6 +23,7 @@ export const TOOL_WINDOWS = [
   'comments',
   'history',
   'catalog',
+  'changes',
   'table',
 ] as const;
 
@@ -44,6 +45,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   history: 'bottom',
   catalog: 'left',
   table: 'bottom',
+  changes: 'left',
 };
 
 /**
@@ -72,6 +74,8 @@ export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   catalog: 9,
   // The Table window has no number: 0 to 9 are all taken, like Conversation and History.
   table: null,
+  // The Changes window has none either (stage #4338, decision 18): it opens with a History view.
+  changes: null,
 };
 
 /** Window of the Ctrl+Shift+N shortcut (`null` if the number has no window yet). */
@@ -199,9 +203,13 @@ const stored = readStored();
 /** `open` only applies as a list; any other stored type falls back to the default (#943). */
 function storedOpen(value: unknown): readonly ToolWindowId[] {
   if (!Array.isArray(value)) return DEFAULT_OPEN;
-  return value
-    .map((id: unknown) => (typeof id === 'string' ? (RENAMED[id] ?? id) : id))
-    .filter(isToolWindow);
+  return (
+    value
+      .map((id: unknown) => (typeof id === 'string' ? (RENAMED[id] ?? id) : id))
+      .filter(isToolWindow)
+      // Changes belongs to a History view and is never stored (stage #4338, decision 18).
+      .filter((id) => id !== 'changes')
+  );
 }
 
 const openIds = signal<ReadonlySet<ToolWindowId>>(new Set(storedOpen(stored.open)));
@@ -273,9 +281,22 @@ export function setHistoryAvailable(available: boolean): void {
     historyAvailableSignal.value = available;
 }
 
+/**
+ * The Changes window exists only while a History view is shown (stage #4338, HC4, decision 18).
+ * `App` keeps it in step with the History view, during render, like `setHistoryAvailable`.
+ */
+const changesAvailableSignal = signal(false);
+
+export function setChangesAvailable(available: boolean): void {
+  if (changesAvailableSignal.value !== available)
+    changesAvailableSignal.value = available;
+}
+
 /** The window can be shown for the open project. */
 export function isToolWindowAvailable(id: ToolWindowId): boolean {
-  return id !== 'history' || historyAvailableSignal.value;
+  if (id === 'history') return historyAvailableSignal.value;
+  if (id === 'changes') return changesAvailableSignal.value;
+  return true;
 }
 
 export const openToolWindows: ReadonlySignal<ReadonlySet<ToolWindowId>> = openIds;
@@ -294,7 +315,9 @@ export function openWindowsOf(side: ToolWindowSide): readonly ToolWindowId[] {
     const tab = bottomToolWindow.value;
     return open.has(tab) && isToolWindowAvailable(tab) ? [tab] : [];
   }
-  return TOOL_WINDOWS.filter((id) => WINDOW_SIDE[id] === side && open.has(id));
+  return TOOL_WINDOWS.filter(
+    (id) => WINDOW_SIDE[id] === side && open.has(id) && isToolWindowAvailable(id),
+  );
 }
 
 /** First visible window of a side; `null` if the side is collapsed. */
@@ -351,6 +374,22 @@ export function sideWidth(side: 'left' | 'right'): number {
   return fit[side];
 }
 
+/**
+ * The left windows open when the first History view was shown, kept in memory: the Changes window
+ * takes the column and **Back to the project** brings them back (stage #4338, decision 18).
+ */
+let leftBeforeHistory: readonly ToolWindowId[] | null = null;
+
+/**
+ * The windows of the stored `open` list: Changes is never written; while it shows, the left windows
+ * the History layout remembered take its place, so a reload never starts with a missing Tree.
+ */
+function storedWindows(): readonly ToolWindowId[] {
+  const open: ToolWindowId[] = [...openIds.value].filter((id) => id !== 'changes');
+  if (!openIds.value.has('changes') || leftBeforeHistory === null) return open;
+  return [...open, ...leftBeforeHistory.filter((id) => !open.includes(id))];
+}
+
 function persist(): void {
   bottomHeights = reviewLayout
     ? { ...bottomHeights, review: sizes.value.bottom }
@@ -358,7 +397,7 @@ function persist(): void {
   writeSetting(
     KEY,
     JSON.stringify({
-      open: [...openIds.value],
+      open: storedWindows(),
       bottomTab: bottomTab.value,
       left: sizes.value.left,
       right: sizes.value.right,
@@ -384,19 +423,44 @@ export function setReviewLayout(on: boolean): void {
   };
 }
 
+/**
+ * Opening the first History view: remembers the left column and shows Changes in it. Another
+ * History view (a new target) keeps what the person left, so a second call does nothing.
+ */
+export function enterHistoryLayout(): void {
+  if (leftBeforeHistory !== null) return;
+  leftBeforeHistory = TOOL_WINDOWS.filter(
+    (id) => WINDOW_SIDE[id] === 'left' && id !== 'changes' && openIds.value.has(id),
+  );
+  // Nothing is written: opening a History view leaves the stored layout as the person had it.
+  const next = new Set(openIds.value);
+  for (const id of leftBeforeHistory) next.delete(id);
+  next.add('changes');
+  openIds.value = next;
+}
+
+/**
+ * **Back to the project**: hides Changes and, if it was showing, brings back the windows the left
+ * column had. A column the person left otherwise (Changes closed, the Tree opened) stays.
+ */
+export function leaveHistoryLayout(): void {
+  const before = leftBeforeHistory;
+  leftBeforeHistory = null;
+  if (before === null) return;
+  const next = new Set(openIds.value);
+  const showing = next.delete('changes');
+  if (showing) for (const id of before) next.add(id);
+  openIds.value = next;
+}
+
 export function showToolWindow(id: ToolWindowId): void {
   const side = WINDOW_SIDE[id];
   if (side === 'bottom') bottomTab.value = id;
   const next = new Set(openIds.value);
-  // The right stacks Details and Conversation; the bottom shows
-  // one tab at a time. The Catalog's left column is its own: opening it hides the two and
-  // vice versa.
-  if (side === 'bottom') {
+  // The right stacks Details and Conversation; the bottom shows one tab at a time. The left
+  // column holds one window at a time (Tree, Catalog or Changes): showing one hides the others.
+  if (side === 'bottom' || side === 'left') {
     for (const other of next) if (WINDOW_SIDE[other] === side) next.delete(other);
-  } else if (id === 'catalog') {
-    for (const other of next) if (WINDOW_SIDE[other] === 'left') next.delete(other);
-  } else if (side === 'left') {
-    next.delete('catalog');
   }
   next.add(id);
   openIds.value = next;

@@ -1,0 +1,379 @@
+import { t } from '../../i18n';
+import type { Change, ChangeType, Project } from '../../model';
+import type { PageChanges } from '../../store/changePages';
+import type { ChangeCounts } from '../../store/gitHistory';
+import type { HistorySource, HistoryTarget } from '../../store/historySession';
+import {
+  changeSummary,
+  changeTitle,
+  imageName,
+  pageName,
+  type ReviewNames,
+} from '../review/changeText';
+import { joinParts } from '../review/format';
+import { commitSummary } from './commitSummary';
+
+// The rows of the Changes window (stage #4338, HC4, decisions 19 and 20) and the texts of its
+// header. Pure: the window hands in the review's names, the changes by page and the collapsed
+// groups, and draws what comes back.
+
+/** The key of the group of the changes that have no page. */
+export const OTHER_KEY = 'other:';
+/** The key of the canvas group inside a page. */
+const CANVAS = 'canvas';
+
+export interface PageRow {
+  readonly kind: 'page';
+  readonly key: string;
+  readonly depth: 0;
+  /** The page's id; `null` for **Other changes**. */
+  readonly pageId: string | null;
+  readonly name: string;
+  readonly count: number;
+  /** The proposed project lacks the page: it is listed after the others, with the tag. */
+  readonly deleted: boolean;
+  readonly expanded: boolean;
+}
+
+export interface ContainerRow {
+  readonly kind: 'container';
+  readonly key: string;
+  readonly depth: 1;
+  readonly pageId: string | null;
+  readonly name: string;
+  readonly count: number;
+  readonly expanded: boolean;
+}
+
+export interface ChangeRow {
+  readonly kind: 'change';
+  /** Unique in the list: a move between pages is one change under two pages. */
+  readonly key: string;
+  readonly depth: 1 | 2;
+  readonly changeId: string;
+  /** The page group the row sits under; `null` under **Other changes**. */
+  readonly pageId: string | null;
+  readonly deleted: boolean;
+  /** The change is the page's own (created, renamed, moved, removed): the row opens the page. */
+  readonly pageChange: boolean;
+  readonly type: ChangeType | null;
+  /** One line: `joinParts([changeTitle, changeSummary])`. */
+  readonly text: string;
+}
+
+export type ChangesRow = PageRow | ContainerRow | ChangeRow;
+
+export interface ChangesRowsInput {
+  readonly names: ReviewNames;
+  /** `review.derived.changePages`. */
+  readonly pages: PageChanges;
+  /** The project the diff leaves, with every change (`review.derived.fullPreview`). */
+  readonly proposed: Project | null;
+  /** The kind of each change (`review.derived.changeTypes`). */
+  readonly types: ReadonlyMap<string, ChangeType>;
+  /** Keys of the collapsed page and container rows. */
+  readonly collapsed: ReadonlySet<string>;
+}
+
+interface PageGroup {
+  readonly key: string;
+  readonly pageId: string | null;
+  readonly name: string;
+  readonly deleted: boolean;
+  readonly ids: readonly string[];
+}
+
+/** The pages with changes, in the proposed project's order, then the deleted ones, then Other. */
+function pageGroups(input: ChangesRowsInput): readonly PageGroup[] {
+  const { names, pages, proposed } = input;
+  const kept = (proposed ?? names.current).pages;
+  const keptIds = new Set(kept.map((p) => p.id));
+  const gone = names.current.pages.filter((p) => !keptIds.has(p.id));
+  const listed = new Set([...keptIds, ...gone.map((p) => p.id)]);
+  const unknown = [...pages.byPage.keys()].filter((id) => !listed.has(id));
+  const groups: PageGroup[] = [];
+  const add = (id: string, deleted: boolean) => {
+    const ids = pages.byPage.get(id);
+    if (ids === undefined || ids.length === 0) return;
+    groups.push({
+      key: `page:${id}`,
+      pageId: id,
+      name: pageName(names, id, !deleted) ?? id,
+      deleted,
+      ids,
+    });
+  };
+  for (const page of kept) add(page.id, false);
+  for (const page of gone) add(page.id, true);
+  for (const id of unknown) add(id, false);
+  if (pages.other.length > 0) {
+    groups.push({
+      key: OTHER_KEY,
+      pageId: null,
+      name: t('history.changes.other'),
+      deleted: false,
+      ids: pages.other,
+    });
+  }
+  return groups;
+}
+
+/** The container a change sits in: its image, the canvas, or `null` for the page's own changes. */
+function containerOf(c: Change): string | null {
+  if (c.imageId !== null) return c.imageId;
+  return c.markingId !== null ? CANVAS : null;
+}
+
+function changeRow(
+  group: PageGroup,
+  c: Change,
+  depth: 1 | 2,
+  input: ChangesRowsInput,
+): ChangeRow {
+  return {
+    kind: 'change',
+    key: `change:${group.key}:${c.id}`,
+    depth,
+    changeId: c.id,
+    pageId: group.pageId,
+    deleted: group.deleted,
+    pageChange: c.entity === 'page',
+    type: input.types.get(c.id) ?? null,
+    text: joinParts([changeTitle(input.names, c), changeSummary(input.names, c)]),
+  };
+}
+
+/** Buckets a page's changes: its own, then by container in the order each first appears. */
+function bucket(group: PageGroup, byId: ReadonlyMap<string, Change>) {
+  const own: Change[] = [];
+  const containers = new Map<string, Change[]>();
+  for (const id of group.ids) {
+    const c = byId.get(id);
+    if (c === undefined) continue;
+    const at = containerOf(c);
+    if (at === null) own.push(c);
+    else if (containers.has(at)) containers.get(at)?.push(c);
+    else containers.set(at, [c]);
+  }
+  // The canvas group comes after the containers.
+  const canvas = containers.get(CANVAS);
+  containers.delete(CANVAS);
+  if (canvas) containers.set(CANVAS, canvas);
+  return { own, containers };
+}
+
+/**
+ * The flat rows of the tree: a page row, the page's own changes, then each container with its
+ * changes (the canvas last). A collapsed page or container hides everything under it.
+ */
+export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
+  const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
+  const rows: ChangesRow[] = [];
+  for (const group of pageGroups(input)) {
+    const expanded = !input.collapsed.has(group.key);
+    rows.push({
+      kind: 'page',
+      key: group.key,
+      depth: 0,
+      pageId: group.pageId,
+      name: group.name,
+      count: group.ids.length,
+      deleted: group.deleted,
+      expanded,
+    });
+    if (!expanded) continue;
+    const { own, containers } = bucket(group, byId);
+    for (const c of own) rows.push(changeRow(group, c, 1, input));
+    for (const [id, changes] of containers) {
+      const key = `container:${group.key}:${id}`;
+      const open = !input.collapsed.has(key);
+      rows.push({
+        kind: 'container',
+        key,
+        depth: 1,
+        pageId: group.pageId,
+        name: id === CANVAS ? t('review.level.canvas') : imageName(input.names, id),
+        count: changes.length,
+        expanded: open,
+      });
+      if (open) for (const c of changes) rows.push(changeRow(group, c, 2, input));
+    }
+  }
+  return rows;
+}
+
+/** The keys of every page and container row, to collapse all (and to know what can collapse). */
+export function groupKeys(rows: readonly ChangesRow[]): readonly string[] {
+  return rows.filter((r) => r.kind !== 'change').map((r) => r.key);
+}
+
+// ---------------------------------------------------------------------------
+// The header (decision 19)
+
+const NO_COUNTS: ChangeCounts = {
+  created: 0,
+  removed: 0,
+  moved: 0,
+  changed: 0,
+  replaced: 0,
+};
+
+/** The counts by kind of the changes' types. */
+export function kindCounts(types: ReadonlyMap<string, ChangeType>): ChangeCounts {
+  const counts: Record<ChangeType, number> = { ...NO_COUNTS };
+  for (const type of types.values()) counts[type] += 1;
+  return counts;
+}
+
+/** "3 changes" or "1 change". */
+export function changesCountText(total: number): string {
+  return total === 1
+    ? t('history.changes.countOne')
+    : t('history.changes.count', { count: total });
+}
+
+/** What a side is called: its hash, or Uncommitted changes for the working copy. */
+function sideName(side: HistorySource): string {
+  return side.tree === null ? t('history.uncommitted') : side.id;
+}
+
+/**
+ * What the History view compares, in words; `null` when a commit has no parent to compare with
+ * (the window says so with `history.changes.noParent`).
+ */
+export function comparedText(target: HistoryTarget): string | null {
+  if (target.kind === 'snapshot') {
+    const { parent } = target;
+    if (parent === undefined) return null;
+    if (parent === 'empty') {
+      return t('history.changes.root', { hash: sideName(target.source) });
+    }
+    return t('history.changes.commit', {
+      hash: sideName(target.source),
+      parent: sideName(parent),
+    });
+  }
+  const { before, after } = target;
+  // An empty Before side always reads as a root (a root commit, or a pair that starts from nothing).
+  if (before === 'empty') return t('history.changes.root', { hash: sideName(after) });
+  if (after.tree === null) {
+    return t('history.changes.uncommitted', { head: sideName(before) });
+  }
+  if (target.selectFirst === true) {
+    return t('history.changes.commit', {
+      hash: sideName(after),
+      parent: sideName(before),
+    });
+  }
+  return t('history.changes.pair', { a: sideName(before), b: sideName(after) });
+}
+
+/** The header's counts by kind: "2 created, 1 changed", or "No changes". */
+export function kindsText(counts: ChangeCounts): string {
+  return commitSummary(counts);
+}
+
+// ---------------------------------------------------------------------------
+// The keys (decision 21)
+
+/** What a key does to the list: move the cursor (a change row is then gone to), or open or close a group. */
+export type KeyMove =
+  | { readonly kind: 'cursor'; readonly key: string }
+  | { readonly kind: 'toggle'; readonly key: string; readonly open: boolean };
+
+const isChange = (row: ChangesRow | undefined): row is ChangeRow =>
+  row?.kind === 'change';
+
+/** The change row after (`+1`) or before (`-1`) the position, skipping the groups. */
+function neighborChange(
+  rows: readonly ChangesRow[],
+  from: number,
+  step: 1 | -1,
+): ChangesRow | undefined {
+  for (let i = from + step; i >= 0 && i < rows.length; i += step) {
+    const row = rows[i];
+    if (isChange(row)) return row;
+  }
+  return undefined;
+}
+
+/** The group a row sits in: the nearest row above it with a smaller depth. */
+function parentOf(rows: readonly ChangesRow[], at: number): ChangesRow | undefined {
+  const depth = rows[at]?.depth ?? 0;
+  for (let i = at - 1; i >= 0; i--) {
+    const row = rows[i];
+    if (row && row.depth < depth) return row;
+  }
+  return undefined;
+}
+
+function arrowRight(rows: readonly ChangesRow[], at: number): KeyMove | null {
+  const row = rows[at];
+  if (!row || row.kind === 'change') return null;
+  if (!row.expanded) return { kind: 'toggle', key: row.key, open: true };
+  const child = rows[at + 1];
+  return child && child.depth > row.depth ? { kind: 'cursor', key: child.key } : null;
+}
+
+function arrowLeft(rows: readonly ChangesRow[], at: number): KeyMove | null {
+  const row = rows[at];
+  if (!row) return null;
+  if (row.kind !== 'change' && row.expanded) {
+    return { kind: 'toggle', key: row.key, open: false };
+  }
+  const parent = parentOf(rows, at);
+  return parent ? { kind: 'cursor', key: parent.key } : null;
+}
+
+const goTo = (row: ChangesRow | undefined): KeyMove | null =>
+  row ? { kind: 'cursor', key: row.key } : null;
+
+/** Enter and Space: a change is gone to, a group opens or closes. */
+function activate(rows: readonly ChangesRow[], at: number): KeyMove | null {
+  const row = rows[at];
+  if (!row) return null;
+  return row.kind === 'change'
+    ? { kind: 'cursor', key: row.key }
+    : { kind: 'toggle', key: row.key, open: !row.expanded };
+}
+
+const KEYS: Readonly<
+  Record<string, (rows: readonly ChangesRow[], at: number) => KeyMove | null>
+> = {
+  ArrowDown: (rows, at) => goTo(neighborChange(rows, at, 1)),
+  ArrowUp: (rows, at) => (at < 0 ? null : goTo(neighborChange(rows, at, -1))),
+  Home: (rows) => goTo(neighborChange(rows, -1, 1)),
+  End: (rows) => goTo(neighborChange(rows, rows.length, -1)),
+  ArrowRight: arrowRight,
+  ArrowLeft: arrowLeft,
+  Enter: activate,
+  ' ': activate,
+};
+
+/**
+ * What a key does from the cursor row: ↑/↓ the previous and next change (the groups are skipped),
+ * Home/End the first and last change, → opens a group (or enters it), ← closes it (or goes up to
+ * it), Enter and Space go to a change or toggle a group. `null` when the key does nothing here. Pure.
+ */
+export function keyMove(
+  rows: readonly ChangesRow[],
+  cursor: string | null,
+  key: string,
+): KeyMove | null {
+  const at = rows.findIndex((r) => r.key === cursor);
+  return KEYS[key]?.(rows, at) ?? null;
+}
+
+/** The keys of the groups a change sits under in `rows` (built with nothing collapsed), to open them. */
+export function groupsOf(rows: readonly ChangesRow[], changeId: string): string[] {
+  const keys = new Set<string>();
+  rows.forEach((row, at) => {
+    if (!isChange(row) || row.changeId !== changeId) return;
+    let from = at;
+    for (let up = parentOf(rows, from); up; up = parentOf(rows, from)) {
+      keys.add(up.key);
+      from = rows.indexOf(up);
+    }
+  });
+  return [...keys];
+}

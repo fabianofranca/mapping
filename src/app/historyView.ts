@@ -17,6 +17,7 @@ import {
   type HistorySource,
   type HistoryTarget,
 } from '../store/historySession';
+import { enterHistoryLayout, leaveHistoryLayout } from '../store/toolWindows';
 import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
 import { reportError } from '../utils/report';
@@ -240,6 +241,8 @@ export function openHistoryView(
     const shown: OpenProject =
       wanted === null ? next : { ...next, history: { ...info, carry: { wanted } } };
     baseOfView.set(shown, base);
+    // The first view puts Changes in the left column; the next ones keep what the person left.
+    if (!previous) enterHistoryLayout();
     historyView.value = shown;
     if (previous) await release(previous);
     return ok({});
@@ -252,6 +255,7 @@ export async function closeHistoryView(): Promise<void> {
   const view = historyView.peek();
   if (!view) return;
   historyView.value = null;
+  leaveHistoryLayout();
   clearRestoreStatus();
   const base = baseOfView.get(view);
   if (base) wantedStates.delete(base);

@@ -14,7 +14,10 @@ import {
   addContainer,
   createMarking,
   createPage,
+  deletePage,
+  moveRootsToPage,
   removeMarking,
+  renameLayer,
   renameMarking,
   serialize,
   type Project,
@@ -142,6 +145,10 @@ function buildRepo(
     writeFileSync(
       join(project, 'images', 'other.png'),
       blocksPng(600, 400, [230, 236, 245], []),
+    );
+    writeFileSync(
+      join(project, 'images', 'third.png'),
+      blocksPng(600, 400, [236, 240, 230], []),
     );
     const hashes: string[] = [];
     const commitAll = (list: readonly CommitStep[]): void => {
@@ -319,5 +326,59 @@ export async function installGitFixture(page: Page, fixture: GitFixture): Promis
       await writable.close();
     },
     [REPO_FOLDER, PROJECT_FOLDER, fixture.files, fixture.working] as const,
+  );
+}
+
+/**
+ * Three pages (stage #4338, HC4). Commits, oldest first:
+ *   H1 "Three pages": Page 1 (Door), Second (Banner, container I2) and Third (Footer, container I3)
+ *   H2 "Change two pages": Door → Gate on Page 1, and I2 (with Banner) moves from Second to Page 1
+ *   H3 "Delete a page": Third is deleted, and the layer Components is renamed to Parts
+ * The open project is H3 as committed (no uncommitted change).
+ */
+export function projectsOfChangesFixture(): readonly Project[] {
+  let h1 = createPage(baseProject(), { id: 'PG2', name: 'Second' });
+  h1 = createPage(h1, { id: 'PG3', name: 'Third' });
+  h1 = addContainer(h1, {
+    id: 'I2',
+    file: 'images/other.png',
+    width: 600,
+    height: 400,
+    pageId: 'PG2',
+  });
+  h1 = createMarking(h1, {
+    id: 'M3',
+    containerId: 'I2',
+    name: 'Banner',
+    rect: { x: 50, y: 50, width: 500, height: 300 },
+  });
+  h1 = addContainer(h1, {
+    id: 'I3',
+    file: 'images/third.png',
+    width: 600,
+    height: 400,
+    pageId: 'PG3',
+  });
+  h1 = createMarking(h1, {
+    id: 'M4',
+    containerId: 'I3',
+    name: 'Footer',
+    rect: { x: 50, y: 300, width: 500, height: 80 },
+  });
+  const firstPage = h1.pages[0]?.id ?? '';
+  const h2 = moveRootsToPage(renameMarking(h1, 'M1', 'Gate'), ['I2'], firstPage);
+  const h3 = renameLayer(deletePage(h2, 'PG3', { discard: true }), 'L1', 'Parts');
+  return [h1, h2, h3];
+}
+
+export function buildChangesFixture(): GitFixture {
+  const [h1, h2, h3] = projectsOfChangesFixture() as [Project, Project, Project];
+  return buildRepo(
+    [
+      { message: 'Three pages', project: h1 },
+      { message: 'Change two pages', project: h2 },
+      { message: 'Delete a page', project: h3 },
+    ],
+    h3,
   );
 }

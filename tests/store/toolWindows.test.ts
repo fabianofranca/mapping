@@ -16,12 +16,16 @@ import {
   fitSideWidths,
   hideToolWindow,
   isToolWindowOpen,
+  openToolWindows,
   openWindowOf,
   openWindowsOf,
   resetToolWindowSize,
   resizeToolWindow,
   REVIEW_BOTTOM_DEFAULT,
   setHistoryAvailable,
+  setChangesAvailable,
+  enterHistoryLayout,
+  leaveHistoryLayout,
   setReviewLayout,
   showToolWindow,
   sideWidth,
@@ -537,3 +541,131 @@ describe('Table window (TW3)', () => {
     }
   });
 });
+
+describe('the Changes window (stage #4338, HC4, decision 18)', () => {
+  const stored = (): { open: string[] } =>
+    JSON.parse(localStorage.getItem('mapping.toolWindows') ?? '{}');
+
+  afterEach(() => {
+    leaveHistoryLayout();
+    setChangesAvailable(false);
+    hideToolWindow('changes');
+  });
+
+  it('is a left window with no shortcut number', () => {
+    expect(WINDOW_SIDE.changes).toBe('left');
+    expect(WINDOW_NUMBER.changes).toBeNull();
+    for (let n = 0; n <= 10; n++) expect(toolWindowByNumber(n)).not.toBe('changes');
+  });
+
+  it('is available only after setChangesAvailable(true)', () => {
+    showToolWindow('changes');
+    expect(isToolWindowOpen('changes')).toBe(false);
+    expect(windowsOfSide('left')).not.toContain('changes');
+    setChangesAvailable(true);
+    expect(isToolWindowOpen('changes')).toBe(true);
+    expect(windowsOfSide('left')).toContain('changes');
+    setChangesAvailable(false);
+    expect(openWindowsOf('left')).toEqual([]);
+  });
+
+  it('shows one left window at a time: Changes, Tree and Catalog hide each other', () => {
+    setChangesAvailable(true);
+    showToolWindow('changes');
+    expect(openWindowsOf('left')).toEqual(['changes']);
+    showToolWindow('tree');
+    expect(openWindowsOf('left')).toEqual(['tree']);
+    showToolWindow('changes');
+    expect(openWindowsOf('left')).toEqual(['changes']);
+    showToolWindow('catalog');
+    expect(openWindowsOf('left')).toEqual(['catalog']);
+    showToolWindow('tree');
+    expect(openWindowsOf('left')).toEqual(['tree']);
+  });
+
+  it('entering the History layout remembers the left windows and shows Changes', () => {
+    setChangesAvailable(true);
+    showToolWindow('tree');
+    enterHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['changes']);
+    // A second view keeps what the person left.
+    enterHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['changes']);
+    showToolWindow('tree');
+    enterHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['tree']);
+  });
+
+  it('leaving restores the remembered windows only if Changes was showing', () => {
+    setChangesAvailable(true);
+    showToolWindow('tree');
+    enterHistoryLayout();
+    leaveHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['tree']);
+    expect(openToolWindowsHas('changes')).toBe(false);
+
+    hideToolWindow('tree');
+    enterHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['changes']);
+    leaveHistoryLayout();
+    expect(openWindowsOf('left')).toEqual([]);
+
+    showToolWindow('tree');
+    enterHistoryLayout();
+    hideToolWindow('changes');
+    leaveHistoryLayout();
+    // The person closed Changes: the column stays as they left it.
+    expect(openWindowsOf('left')).toEqual([]);
+
+    showToolWindow('tree');
+    enterHistoryLayout();
+    showToolWindow('catalog');
+    leaveHistoryLayout();
+    expect(openWindowsOf('left')).toEqual(['catalog']);
+  });
+
+  it('persist never writes changes and writes the remembered windows while it shows', () => {
+    setChangesAvailable(true);
+    showToolWindow('tree');
+    enterHistoryLayout();
+    // Entering writes nothing; the next write (any window) leaves Changes out and keeps the Tree.
+    showToolWindow('details');
+    expect(stored().open).not.toContain('changes');
+    expect(stored().open).toContain('tree');
+    expect(stored().open).toContain('details');
+    hideToolWindow('changes');
+    expect(stored().open).not.toContain('changes');
+    expect(stored().open).not.toContain('tree');
+  });
+
+  it('entering and leaving the History layout write nothing', () => {
+    setChangesAvailable(true);
+    showToolWindow('tree');
+    const before = localStorage.getItem('mapping.toolWindows');
+    enterHistoryLayout();
+    expect(localStorage.getItem('mapping.toolWindows')).toBe(before);
+    leaveHistoryLayout();
+    expect(localStorage.getItem('mapping.toolWindows')).toBe(before);
+  });
+
+  it('a stored changes is dropped on read', async () => {
+    localStorage.setItem(
+      'mapping.toolWindows',
+      JSON.stringify({ open: ['changes', 'details'] }),
+    );
+    vi.resetModules();
+    try {
+      const fresh = await import('../../src/store/toolWindows');
+      fresh.setChangesAvailable(true);
+      expect(fresh.openToolWindows.value.has('changes')).toBe(false);
+      expect(fresh.openToolWindows.value.has('details')).toBe(true);
+    } finally {
+      localStorage.removeItem('mapping.toolWindows');
+      vi.resetModules();
+    }
+  });
+});
+
+function openToolWindowsHas(id: 'changes'): boolean {
+  return openToolWindows.value.has(id);
+}

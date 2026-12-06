@@ -1,0 +1,379 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { isCommitView } from '../../app/historyView';
+import { t } from '../../i18n';
+import { useEditor } from '../EditorContext';
+import { IconButton } from '../controls';
+import { ChangeKind } from '../review/ChangeKind';
+import { rowDomId } from '../review/levelRows';
+import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
+import { useReviewNames, useReviewNavigate } from '../review/useReview';
+import { scrollTopToShow } from '../review/virtualRows';
+import { ToolWindow } from '../ToolWindow';
+import {
+  changesCountText,
+  changesRows,
+  comparedText,
+  groupsOf,
+  keyMove,
+  kindCounts,
+  kindsText,
+  type ChangeRow,
+  type ChangesRow,
+} from './changesRows';
+
+// The Changes window (stage #4338, HC4, decisions 19 to 22): the left tool window of a History
+// view. It lists the diff by page and container, each change on one line, and a row goes to its
+// change. Read only: it never decides and writes nothing.
+
+const NO_TALL: ReadonlySet<string> = new Set();
+const NO_KEYS: ReadonlySet<string> = new Set();
+type Names = NonNullable<ReturnType<typeof useReviewNames>>;
+
+/** The review's selection as the ids of the changes it covers (a change, an item or a container). */
+function useSelectedChanges(): ReadonlySet<string> {
+  const { review } = useEditor();
+  const selected = review.selected.value;
+  const tree = review.derived.tree.value;
+  return useMemo(() => {
+    const whole = selected?.level === 'proposal' || selected?.level === 'project';
+    if (!selected || !tree || whole) return NO_KEYS;
+    return new Set(tree.changeIdsOf(selected));
+  }, [selected, tree]);
+}
+
+/**
+ * Goes to a change row: a row on a deleted page shows Before first (the page exists there), a row in
+ * the commit view goes back to After; a page change opens its page; then the review selects the
+ * change and the canvas frames it.
+ */
+function useGoTo(): (row: ChangeRow) => void {
+  const { review, session, open } = useEditor();
+  const navigate = useReviewNavigate();
+  const commitView = isCommitView(open.history);
+  return (row) => {
+    if (row.deleted) review.setView('before');
+    else if (commitView) review.setView('after');
+    if (row.pageChange && row.pageId !== null) session.page.open(row.pageId);
+    navigate({ level: 'change', id: row.changeId });
+  };
+}
+
+function Header({
+  total,
+  compared,
+  kinds,
+}: {
+  readonly total: number;
+  readonly compared: string | null;
+  readonly kinds: string;
+}) {
+  return (
+    <div class="changes-head" data-changes-head>
+      <span class="changes-head-count" data-changes-count={total}>
+        {changesCountText(total)}
+      </span>
+      {compared !== null && (
+        <span class="changes-head-compared" title={compared}>
+          {compared}
+        </span>
+      )}
+      <span class="changes-head-kinds" title={kinds}>
+        {kinds}
+      </span>
+    </div>
+  );
+}
+
+interface Position {
+  readonly setsize: number;
+  readonly posinset: number;
+}
+
+interface RowProps {
+  readonly row: ChangesRow;
+  readonly selected: boolean;
+  readonly cursor: boolean;
+  readonly position: Position;
+  readonly onToggle: (key: string) => void;
+  readonly onPick: (row: ChangesRow) => void;
+}
+
+/** The attributes every row shares: the treeitem's role, level, position and state. */
+function rowAttrs({ row, selected, cursor, position }: RowProps) {
+  const group = row.kind !== 'change';
+  const label = row.kind === 'change' ? row.text : row.name;
+  return {
+    class: `changes-row changes-row-${row.kind}${selected ? ' is-selected' : ''}${cursor ? ' is-cursor' : ''}`,
+    id: rowDomId(row.key),
+    role: 'treeitem' as const,
+    'aria-level': row.depth + 1,
+    'aria-setsize': position.setsize,
+    'aria-posinset': position.posinset,
+    'aria-expanded': group ? row.expanded : undefined,
+    'aria-selected': selected,
+    'aria-label': label,
+    'data-row': row.key,
+    style: { '--depth': row.depth },
+  };
+}
+
+/** A page or container row: the chevron, the name, the tag of a deleted page and the count. */
+function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRow> }) {
+  const { row, onToggle, onPick } = props;
+  return (
+    <div
+      {...rowAttrs(props)}
+      data-changes-page={row.kind === 'page' ? (row.pageId ?? 'other') : undefined}
+      onClick={() => onPick(row)}
+    >
+      <IconButton
+        icon={row.expanded ? 'chevronDown' : 'chevronRight'}
+        size="sm"
+        tabIndex={-1}
+        label={t(row.expanded ? 'tree.collapse' : 'tree.expand', { name: row.name })}
+        // A mouse press leaves the focus on the tree (the keys stay with it).
+        onMouseDown={(e: MouseEvent) => e.preventDefault()}
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onToggle(row.key);
+        }}
+      />
+      <span class="changes-row-label" title={row.name}>
+        {row.name}
+      </span>
+      {row.kind === 'page' && row.deleted && (
+        <span class="changes-row-tag">{t('page.picker.deleted')}</span>
+      )}
+      <span class="changes-row-count">{row.count}</span>
+    </div>
+  );
+}
+
+/** A change row: the neutral kind badge and one line of text, with the full text as the tooltip. */
+function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
+  const { row, onPick } = props;
+  return (
+    <div {...rowAttrs(props)} data-change={row.changeId} onClick={() => onPick(row)}>
+      <span class="changes-row-toggle" aria-hidden="true" />
+      {row.type && <ChangeKind type={row.type} size="sm" />}
+      <span class="changes-row-label" title={row.text}>
+        {row.text}
+      </span>
+    </div>
+  );
+}
+
+function Row(props: RowProps) {
+  const { row } = props;
+  return row.kind === 'change' ? (
+    <ChangeRowView {...props} row={row} />
+  ) : (
+    <GroupRow {...props} row={row} />
+  );
+}
+
+/** Position among siblings of each row (`aria-posinset`, `aria-setsize`): rows of one parent and level. */
+function positionsOf(rows: readonly ChangesRow[]): ReadonlyMap<string, Position> {
+  const out = new Map<string, Position>();
+  const open: { count: number; rows: string[] }[] = [];
+  const close = (depth: number) => {
+    while (open.length > depth) {
+      const group = open.pop();
+      group?.rows.forEach((key, i) =>
+        out.set(key, { setsize: group.count, posinset: i + 1 }),
+      );
+    }
+  };
+  for (const row of rows) {
+    close(row.depth + 1);
+    while (open.length <= row.depth) open.push({ count: 0, rows: [] });
+    const level = open[row.depth];
+    if (!level) continue;
+    level.count += 1;
+    level.rows.push(row.key);
+  }
+  close(0);
+  return out;
+}
+
+/** The collapsed groups: they belong to the proposal on show, another view starts expanded. */
+function useCollapsed(proposalId: string) {
+  const [state, set] = useState<{
+    readonly id: string;
+    readonly keys: ReadonlySet<string>;
+  }>({ id: proposalId, keys: NO_KEYS });
+  const collapsed = state.id === proposalId ? state.keys : NO_KEYS;
+  const setKeys = (keys: ReadonlySet<string>) => set({ id: proposalId, keys });
+  const toggle = (key: string, open?: boolean) => {
+    const next = new Set(collapsed);
+    if (open === undefined ? !next.has(key) : !open) next.add(key);
+    else next.delete(key);
+    setKeys(next);
+  };
+  return { collapsed, setKeys, toggle };
+}
+
+/** The rows with nothing collapsed (to find a change's groups) and as drawn, with their positions. */
+function useChangeRows(fresh: Names, collapsed: ReadonlySet<string>) {
+  const { review } = useEditor();
+  const d = review.derived;
+  // `useReviewNames` builds a new object on every render: the rows follow its three parts.
+  const names = useMemo(
+    (): Names => fresh,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fresh.current, fresh.preview, fresh.proposal],
+  );
+  const pages = d.changePages.value;
+  const proposed = d.fullPreview.value;
+  const types = d.changeTypes.value;
+  const all = useMemo(
+    () => changesRows({ names, pages, proposed, types, collapsed: NO_KEYS }),
+    [names, pages, proposed, types],
+  );
+  const rows = useMemo(
+    () =>
+      collapsed.size === 0
+        ? all
+        : changesRows({ names, pages, proposed, types, collapsed }),
+    [all, names, pages, proposed, types, collapsed],
+  );
+  const positions = useMemo(() => positionsOf(rows), [rows]);
+  return { all, rows, positions };
+}
+
+/**
+ * The keyboard's row: the selected change's, until a key or a click moves it. A change selected
+ * elsewhere (the canvas, Details) opens its groups and the cursor follows it.
+ */
+function useCursor(
+  all: readonly ChangesRow[],
+  collapsed: ReadonlySet<string>,
+  setKeys: (keys: ReadonlySet<string>) => void,
+) {
+  const { review } = useEditor();
+  const [cursor, setCursor] = useState<string | null>(null);
+  const selected = review.selected.value;
+  const wanted = selected?.level === 'change' ? selected.id : null;
+  useEffect(() => {
+    if (wanted === null) return;
+    const closed = groupsOf(all, wanted).filter((k) => collapsed.has(k));
+    if (closed.length > 0)
+      setKeys(new Set([...collapsed].filter((k) => !closed.includes(k))));
+    setCursor((now) => {
+      const here = all.find((r) => r.key === now);
+      if (here?.kind === 'change' && here.changeId === wanted) return now;
+      return all.find((r) => r.kind === 'change' && r.changeId === wanted)?.key ?? now;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, all]);
+  return { cursor, setCursor };
+}
+
+function ChangesList({ names }: { readonly names: Names }) {
+  const goTo = useGoTo();
+  const selectedChanges = useSelectedChanges();
+  const scroller = useRef<HTMLDivElement>(null);
+  const { collapsed, setKeys, toggle } = useCollapsed(names.proposal.id);
+  const { all, rows, positions } = useChangeRows(names, collapsed);
+  const { cursor, setCursor } = useCursor(all, collapsed, setKeys);
+
+  const keys = useMemo(() => rows.map((r) => r.key), [rows]);
+  const large = rows.length > LARGE_PROPOSAL;
+  const win = useVirtualWindow(keys, NO_TALL, scroller);
+  const start = large ? win.start : 0;
+  const end = large ? win.end : rows.length;
+  const cursorAt = cursor === null ? -1 : keys.indexOf(cursor);
+
+  // Scrolls to the cursor row when it moves (a key, the canvas) and keeps it drawn.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || cursorAt < 0 || !win.measured) return;
+    el.scrollTop = scrollTopToShow(win.offsets, cursorAt, el.scrollTop, el.clientHeight);
+    win.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursor, win.measured]);
+
+  const pick = (row: ChangesRow) => {
+    setCursor(row.key);
+    scroller.current?.focus({ preventScroll: true });
+    if (row.kind === 'change') goTo(row);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const move = keyMove(rows, cursor, e.key);
+    if (!move) return;
+    e.preventDefault();
+    if (move.kind === 'toggle') {
+      toggle(move.key, move.open);
+      return;
+    }
+    setCursor(move.key);
+    const row = rows.find((r) => r.key === move.key);
+    if (row?.kind === 'change') goTo(row);
+  };
+  const described = cursor !== null && cursorAt >= start && cursorAt < end;
+
+  return (
+    <div
+      ref={scroller}
+      class="changes-list"
+      role="tree"
+      aria-label={t('history.changes.list')}
+      tabIndex={0}
+      aria-activedescendant={described ? rowDomId(cursor) : undefined}
+      onKeyDown={onKeyDown}
+    >
+      <div style={{ height: `${large ? win.before : 0}px` }} aria-hidden="true" />
+      {rows.slice(start, end).map((row) => (
+        <Row
+          key={row.key}
+          row={row}
+          selected={row.kind === 'change' && selectedChanges.has(row.changeId)}
+          cursor={row.key === cursor}
+          position={positions.get(row.key) ?? { setsize: 1, posinset: 1 }}
+          onToggle={toggle}
+          onPick={pick}
+        />
+      ))}
+      <div style={{ height: `${large ? win.after : 0}px` }} aria-hidden="true" />
+    </div>
+  );
+}
+
+function ChangesBody() {
+  const { review, open } = useEditor();
+  const names = useReviewNames();
+  const history = open.history;
+  const types = review.derived.changeTypes.value;
+  const total = names?.proposal.changes.length ?? 0;
+  // A commit whose parent cannot be read is a plain snapshot: no diff, and the window says so.
+  if (history?.proposalId === null) {
+    return <p class="muted changes-empty">{t('history.changes.noParent')}</p>;
+  }
+  if (!history || !names) return null;
+  return (
+    <div class="changes-window">
+      <Header
+        total={total}
+        compared={comparedText(history.target)}
+        kinds={kindsText(kindCounts(types))}
+      />
+      {total === 0 ? (
+        <p class="muted changes-empty">{t('history.changes.empty')}</p>
+      ) : (
+        <ChangesList names={names} />
+      )}
+    </div>
+  );
+}
+
+/** The left window of a History view. The open project's own editor, behind the view, draws nothing. */
+export function ChangesWindow() {
+  const { open } = useEditor();
+  if (!open.history) return null;
+  return (
+    <ToolWindow id="changes">
+      <ChangesBody />
+    </ToolWindow>
+  );
+}
