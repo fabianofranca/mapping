@@ -101,6 +101,7 @@ The coordinator applies **type A** requests without asking the owner; the list i
 - **At each resume, and when the owner finds the queue stopped,** look in the coordinator's log for a refused hourly check and at the `atrasadas:` of `show`: without the check the queue only wakes on children's notices, so give the owner the authorization text to paste in the current coordinator's chat (it holds only for that coordinator).
 - **When `show` reports the coordinator above the limit,** look in its log for the no-room-in-the-lineage line and give the owner, in the same turn, the resume command of "Lineage limit" in `implementar-fila` and how long the queue has been like that: the coordinator's `notify-owner` may not have arrived and is not repeated.
 - **When a waiting stage is held only by `arquivo X com #N`,** it is the coordinator's own check (`check conflicts:` in `show`, the `pair` lines in the `log`): the supervisor sends no type B request to remove a citation and does not ask the owner. When the owner asks, list every citation the stage shares with the started stages (and with one in Testador, for the early start), not only the first one `show` prints: registry citations outside `APPEND_ONLY` and generated files (`examples/full-example.zip`, `public/guide/index.html`) hold the queue without a real conflict.
+- **When asked about the usage limit,** report the `quota:`, `quota hold:` and `quota pauses:` lines of `show` and send no request about them: the coordinator is the only one that acts on them (stage #4470, decision 20).
 
 ## Session switch
 
