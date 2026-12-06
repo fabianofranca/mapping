@@ -1446,8 +1446,10 @@ button.tree-toggle:hover {
 }
 
 .history-bar-text {
-  flex: 1;
-  min-width: 0;
+  /* Never squeezed to "Viewing …": the notes beside it give way first (finding 2.8 of #4338). */
+  flex: 1 0 auto;
+  max-width: 60%;
+  min-width: calc(var(--space-8) * 4);
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -1476,6 +1478,18 @@ button.tree-toggle:hover {
   overflow: hidden;
   font: var(--t-text-small);
   white-space: nowrap;
+}
+
+/* The note's sentence is what gives way (ellipsis, the full text in its `title`); the icon and the button stay whole. */
+.history-bar-note-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-bar-note .icon,
+.history-bar-note-button {
+  flex: none;
 }
 
 /* The Changes window (stage #4338, HC4): the header, then a tree of pages, containers and changes, one line each */

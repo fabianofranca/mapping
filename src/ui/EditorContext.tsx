@@ -1,5 +1,5 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { signal, type Signal } from '@preact/signals';
+import { effect, signal, type Signal } from '@preact/signals';
 import { useContext, useEffect, useMemo } from 'preact/hooks';
 import type { HistoryInfo, OpenProject } from '../app/controller';
 import {
@@ -24,7 +24,7 @@ import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
 import type { ProjectSession } from '../store/session';
-import { createEditorUi, showToast, type EditorUi } from '../store/ui';
+import { createEditorUi, hideToast, showToast, type EditorUi } from '../store/ui';
 import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
 import { attachViewDrawingModePersistence } from '../store/viewDrawingMode';
@@ -90,6 +90,33 @@ function carryNotice(missing: readonly MissingPiece[]): string {
     .join(' ');
 }
 
+/**
+ * The carry notice describes the view the History view opened on ("The first page is open"): it
+ * ends when the review view or the open page changes, so it never contradicts what is shown
+ * (finding 2.9 of #4338). Stops itself once the notice is gone.
+ */
+function endNoticeOnChange(
+  ui: EditorUi,
+  review: ReviewState,
+  session: ProjectSession,
+  text: string,
+): void {
+  let first = true;
+  let seen = '';
+  const stop = effect(() => {
+    // Reading both subscribes the effect to them.
+    const watched = `${review.view.value}|${session.page.id.value}`;
+    if (first) {
+      seen = watched;
+      first = false;
+      return;
+    }
+    if (watched === seen) return;
+    if (ui.toast.peek() === text) hideToast(ui);
+    queueMicrotask(() => stop());
+  });
+}
+
 /** "Changes in this commit" asks the review to open on the first item it changed (stage #3219, CL1). */
 function wantsFirstChanged(history: HistoryInfo): boolean {
   return (
@@ -142,7 +169,11 @@ function openHistoryReview(
   const missing = first
     ? result.missing.filter((piece) => piece.kind === 'perspective')
     : result.missing;
-  if (missing.length > 0) showToast(ui, carryNotice(missing));
+  if (missing.length > 0) {
+    const notice = carryNotice(missing);
+    showToast(ui, notice);
+    endNoticeOnChange(ui, review, session, notice);
+  }
   return { ...result, missing, start: first ? null : result.start };
 }
 

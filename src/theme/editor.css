@@ -988,8 +988,10 @@
 }
 
 /* Page menu (stage #883, PG2): button beside the perspective picker, list in a popover */
+/* The page keeps its name (up to `.page-trigger-name`'s own cap): the project and perspective names, which have
+   ellipsis, give way first (finding 2.7 of #4338: "T." at 1280×720 with long names). */
 .page-picker {
-  flex: 0 1 auto;
+  flex: none;
   min-width: 0;
 }
 

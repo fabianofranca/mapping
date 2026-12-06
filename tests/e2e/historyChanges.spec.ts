@@ -150,6 +150,24 @@ for (const size of SIZES) {
       await expect(page.locator('[data-history-before]')).toContainText(
         'Showing the version before this commit',
       );
+      // Findings 2.7 and 2.8 of #4338: the page name and the bar's text are never cut, and the
+      // note's sentence gives way with an ellipsis, its full text in a `title`.
+      const cut = await page.evaluate(() => {
+        const shown = (el: Element) => (el as HTMLElement).offsetWidth > 0;
+        const text = [...document.querySelectorAll('.history-bar-text')].find(shown);
+        const name = [...document.querySelectorAll('.page-trigger-name')].find(shown);
+        const note = [...document.querySelectorAll('.history-bar-note-text')].find(shown);
+        const over = (el: Element | undefined) =>
+          el ? (el as HTMLElement).scrollWidth - (el as HTMLElement).clientWidth : -1;
+        return {
+          text: over(text),
+          name: over(name),
+          noteTitle: note?.getAttribute('title'),
+        };
+      });
+      expect(cut.text).toBeLessThanOrEqual(1);
+      expect(cut.name).toBeLessThanOrEqual(0);
+      expect(cut.noteTitle).toBe('Showing the version before this commit');
       await page.getByRole('button', { name: 'Show this commit' }).click();
       await expect(host(page)).toHaveAttribute('data-review-view', 'after');
       // Other changes only selects.

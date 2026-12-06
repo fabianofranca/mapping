@@ -160,18 +160,26 @@ export function HistoryBarView({
       data-history-restore={restore?.status.status}
     >
       <Icon name="history" />
-      <span class="history-bar-text">{barText(target, subjectOf)}</span>
+      <span class="history-bar-text" title={barText(target, subjectOf)}>
+        {barText(target, subjectOf)}
+      </span>
       {before && (
         <span class="history-bar-note" role="status" data-history-before>
           <Icon name="info" />
-          {t('history.bar.before')}
-          <Button onClick={before.onShowCommit}>{t('history.bar.showCommit')}</Button>
+          <span class="history-bar-note-text" title={t('history.bar.before')}>
+            {t('history.bar.before')}
+          </span>
+          <Button class="history-bar-note-button" onClick={before.onShowCommit}>
+            {t('history.bar.showCommit')}
+          </Button>
         </span>
       )}
       {lfsMissing > 0 && (
         <span class="history-bar-note" role="status">
           <Icon name="info" />
-          {lfsText(lfsMissing)}
+          <span class="history-bar-note-text" title={lfsText(lfsMissing)}>
+            {lfsText(lfsMissing)}
+          </span>
         </span>
       )}
       {restore && <RestoreStatusLine status={restore.status} />}

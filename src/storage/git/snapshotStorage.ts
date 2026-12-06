@@ -9,6 +9,7 @@ import {
 import {
   MAX_POINTER_BYTES,
   createLfsTracker,
+  parseLfsPointer,
   type LfsReport,
   type LfsTracker,
 } from './lfs';
@@ -41,6 +42,11 @@ export interface SnapshotFiles {
    * skipped where this is the way in (the LFS notice).
    */
   smallFiles?(dir: string, maxBytes: number): Promise<Uint8Array[]>;
+  /**
+   * The raw bytes (before LFS resolution) of one file, only when it is at most `maxBytes`; `null`
+   * when it is larger or not there. Like `smallFiles`, only a version read from git has it.
+   */
+  readSmall?(path: string, maxBytes: number): Promise<Uint8Array | null>;
 }
 
 export interface SnapshotSide {
@@ -144,6 +150,18 @@ export function gitTreeFiles(
       await walkEntries(folder, `${parts.join('/')}/`, entries);
       return sortedPaths(entries.map((entry) => entry.path));
     },
+    async readSmall(path, maxBytes) {
+      const parts = segmentsOf(path);
+      if (!parts || tree === null) return null;
+      const folder = await folderAt(parts.slice(0, -1));
+      if (folder === null) return null;
+      const entry = fileEntry(
+        await repo.readTree(folder),
+        parts[parts.length - 1] as string,
+      );
+      const content = entry ? await repo.readSmallBlob(entry.hash, maxBytes) : null;
+      return content === 'large' ? null : content;
+    },
     async smallFiles(dir, maxBytes) {
       const parts = segmentsOf(dir);
       const folder = parts ? await folderAt(parts) : null;
@@ -194,7 +212,22 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
     // A stored proposal's own files never show: only the synthetic one has any.
     if (!target || (target.files === a.files && path.startsWith(`${PROPOSALS_DIR}/`)))
       return null;
+    if (target.files === a.files && (await missingInAfter(path))) return null;
     return target.files.readFile(target.path);
+  };
+
+  /**
+   * An image the commit (B) keeps as an LFS pointer whose object is not in this clone: B's file has
+   * the parent's name, so it is not listed as changed and would be read from A, showing the
+   * parent's real image. It is missing (finding 1.2 of #4338). A's own view reads the same path, so
+   * the Before view of that one image shows it missing too.
+   */
+  const missingInAfter = async (path: string): Promise<boolean> => {
+    if (!b || !path.startsWith(`${IMAGES_DIR}/`)) return false;
+    const raw = await b.files.readSmall?.(path, MAX_POINTER_BYTES);
+    return (
+      raw != null && parseLfsPointer(raw) !== null && (await lfs.resolve(raw)) === null
+    );
   };
 
   const text = async (path: string): Promise<string | null> =>
