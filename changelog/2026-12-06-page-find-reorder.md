@@ -1,4 +1,4 @@
-# Page find and reorder — [Não lançado] (épico `epic/page-find-reorder`, PR #4393, MCP unchanged, schema v30 unchanged)
+# Page find and reorder — 2026-12-06 (épico `epic/page-find-reorder`, PR #4393, MCP unchanged, schema v30 unchanged)
 
 ## Adicionado
 
