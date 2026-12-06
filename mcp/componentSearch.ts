@@ -28,7 +28,7 @@ import {
   type PackageSource,
 } from './library';
 import type { Roots } from './paths';
-import { findProject, loadProject } from './projects';
+import { findProject, loadProject, type LoadedProject } from './projects';
 
 // `search_components` (stage #3588, FC3, decisions 9, 13 and 14): the candidates of a purpose, ranked, with
 // why each matched. Read-only. The ranking, the filters and the answer live in `src/model/componentSearch/`;
@@ -64,7 +64,14 @@ const KINDS: readonly string[] = VOCABULARY.filter((g) => g.kind === 'component'
 const invalid = (message: string, details?: Record<string, unknown>) =>
   new ToolError('invalid-arguments', message, details);
 
-function checkScope(args: ComponentSearchArgs): void {
+/** The arguments that choose the libraries in scope (shared with `list_patterns` and `get_pattern`). */
+export interface ScopeArgs {
+  project?: string | undefined;
+  specId?: string | undefined;
+  path?: string | undefined;
+}
+
+export function checkScope(args: ScopeArgs): void {
   if (
     args.path !== undefined &&
     (args.project !== undefined || args.specId !== undefined)
@@ -87,7 +94,7 @@ function checkOneOf(
   throw invalid(`unknown ${name}: ${value}`, { available: [...available] });
 }
 
-function checkQuery(query: string | undefined): void {
+export function checkQuery(query: string | undefined): void {
   if (query === undefined) return;
   if (query.trim() === '' || query.length > MAX_QUERY_CHARS)
     throw invalid(`\`query\` is 1 to ${MAX_QUERY_CHARS} characters`);
@@ -122,7 +129,7 @@ function checkArguments(args: ComponentSearchArgs): void {
 }
 
 /** The component file of each type that loads; a file that is missing or does not load is skipped. */
-async function componentsOf(source: PackageSource): Promise<Map<string, ComponentFile>> {
+export async function componentsOf(source: PackageSource): Promise<Map<string, ComponentFile>> {
   const found = new Map<string, ComponentFile>();
   for (const layer of source.spec.layers) {
     for (const type of layer.annotationTypes) {
@@ -173,19 +180,21 @@ export async function libraryOf(opened: PackageSource): Promise<SearchLibrary> {
   };
 }
 
-/** The libraries in scope and the ids of those a `sheet` can draw (`null`: all, a library by `path`). */
-interface Scope {
-  readonly libraries: SearchLibrary[];
-  readonly sheets: ReadonlySet<string> | null;
+/** The packages the request is about and, by `project`, the project they were read from. */
+export interface PackageScope {
+  readonly sources: PackageSource[];
+  /** By `project`: the loaded project and the file of the applied copy behind each source. */
+  readonly project?: { readonly loaded: LoadedProject; readonly files: readonly string[] };
 }
 
-/** The libraries the request is about: every applied one, one by `specId`, or one by `path`. */
-async function librariesInScope(roots: Roots, args: ComponentSearchArgs): Promise<Scope> {
+/**
+ * The packages the request is about, in order: every applied specialization, one by `specId`, or one by `path`
+ * (decision 9 of #3588, decision 16 of #3591). The scope, the `not-found` of a `specId` and the copy that is
+ * missing or invalid are the same for every tool that takes these arguments.
+ */
+export async function packagesInScope(roots: Roots, args: ScopeArgs): Promise<PackageScope> {
   if (args.path !== undefined)
-    return {
-      libraries: [await libraryOf(await packageByPath(roots, args.path))],
-      sheets: null,
-    };
+    return { sources: [await packageByPath(roots, args.path)] };
   const location = await findProject(roots, args.project!);
   const loaded = await loadProject(roots, location);
   const all = loaded.project.specializations;
@@ -202,16 +211,34 @@ async function librariesInScope(roots: Roots, args: ComponentSearchArgs): Promis
       { applied: all.map((s) => s.id) },
     );
   }
-  const libraries: SearchLibrary[] = [];
-  const sheets = new Set<string>();
+  const sources: PackageSource[] = [];
+  const files: string[] = [];
   for (const s of applied) {
     // A copy that is missing or invalid has no specialization and is left out.
     if (s.spec === null) continue;
-    libraries.push(
-      await libraryOf(packageOfProject(roots, location.dir, s.file, s.spec)),
-    );
+    sources.push(packageOfProject(roots, location.dir, s.file, s.spec));
+    files.push(s.file);
+  }
+  return { sources, project: { loaded, files } };
+}
+
+/** The libraries in scope and the ids of those a `sheet` can draw (`null`: all, a library by `path`). */
+interface Scope {
+  readonly libraries: SearchLibrary[];
+  readonly sheets: ReadonlySet<string> | null;
+}
+
+/** The libraries the request is about, as the search reads them. */
+async function librariesInScope(roots: Roots, args: ComponentSearchArgs): Promise<Scope> {
+  const { sources, project } = await packagesInScope(roots, args);
+  const libraries: SearchLibrary[] = [];
+  for (const source of sources) libraries.push(await libraryOf(source));
+  if (project === undefined) return { libraries, sheets: null };
+  const sheets = new Set<string>();
+  for (const [i, source] of sources.entries()) {
     // `render_catalog` draws only a copy that is a package folder: a single file gets no `sheet`.
-    if ((await listPackageFiles(roots, location.dir, s.file)) !== null) sheets.add(s.id);
+    if ((await listPackageFiles(roots, project.loaded.location.dir, project.files[i]!)) !== null)
+      sheets.add(source.spec.id);
   }
   return { libraries, sheets };
 }

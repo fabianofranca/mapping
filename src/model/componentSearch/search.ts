@@ -107,15 +107,17 @@ function hasEmphasis(profile: TypeProfile, level: EmphasisLevel): boolean {
   return 'level' in emphasis ? emphasis.level === level : emphasis[level].length > 0;
 }
 
-/** `containerClasses` leaves out a type whose `appliesIn` names the set without the class. */
-function classesAllow(
-  type: SpecAnnotationType,
+/**
+ * `containerClasses` leaves out what names a set in its `appliesIn` without the class asked for; a set the
+ * `appliesIn` does not name leaves it in. Shared with the pattern search (own keys only: a set id such as
+ * `constructor` is not a set the entry names).
+ */
+export function appliesInAllows(
+  appliesIn: Readonly<Record<string, readonly string[]>> | undefined,
   classes: Readonly<Record<string, string>> | undefined,
 ): boolean {
-  const { appliesIn } = type;
   if (classes === undefined || appliesIn === undefined) return true;
   return Object.entries(classes).every(([set, id]) => {
-    // Own keys only: a set id such as `constructor` is not a set the type names.
     const allowed = Object.hasOwn(appliesIn, set) ? appliesIn[set] : undefined;
     return allowed === undefined || allowed.includes(id);
   });
@@ -129,7 +131,7 @@ function passesFilters(entry: SearchEntry, request: SearchRequest): boolean {
     request.emphasis === undefined || hasEmphasis(profile, request.emphasis),
     request.layer === undefined || entry.layerId === request.layer,
   ];
-  return checks.every(Boolean) && classesAllow(entry.type, request.containerClasses);
+  return checks.every(Boolean) && appliesInAllows(entry.type.appliesIn, request.containerClasses);
 }
 
 /** An empty `containerClasses` filters nothing, so it is not a filter. */

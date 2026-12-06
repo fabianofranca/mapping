@@ -78,6 +78,8 @@ export * from './specDesign';
 export * from './specUsage';
 export * from './specPatterns';
 export * from './patternFile';
+export * from './patternSearch';
+export * from './projectScreens';
 export * from './specStyles';
 export * from './formatPlugin';
 export * from './formatInput';
