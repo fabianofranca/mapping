@@ -34,6 +34,8 @@ function setup(
   annotationId: string,
   fieldKey: string,
   project: Project = cadastroProject(),
+  /** Draw a `table` field through the bound table (its cells), not the Details' summary. */
+  bound = false,
 ) {
   const harness = createHarness(project);
   const onGoToAnnotation = vi.fn();
@@ -43,7 +45,16 @@ function setup(
       (f) => f.key === fieldKey,
     );
     if (!field) throw new Error(`field ${fieldKey} does not exist`);
-    return (
+    // The Details only summarize a `table` field: its cells live in the bound table (the Table window).
+    return bound && field.type === 'table' ? (
+      <BoundTable
+        field={field}
+        project={p}
+        annotation={annotation}
+        readOnly={false}
+        onGoToAnnotation={onGoToAnnotation}
+      />
+    ) : (
       <TypedField
         field={field}
         project={p}
@@ -719,8 +730,8 @@ describe('TypedFields: color and icon fields', () => {
   });
 
   it('table: a color cell commits upper case and rejects text', async () => {
-    const { harness, user } = setup('AC', 'rows', styledProject());
-    const cell = screen.getByLabelText(/^shade/);
+    const { harness, user } = setup('AC', 'rows', styledProject(), true);
+    const cell = screen.getByLabelText(/^shade \(/);
     await user.type(cell, 'red{Enter}');
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     await user.clear(cell);
@@ -730,8 +741,8 @@ describe('TypedFields: color and icon fields', () => {
   });
 
   it('table: an icon cell commits the name', async () => {
-    const { harness, user } = setup('AC', 'rows', styledProject());
-    await user.type(screen.getByLabelText(/^mark/), 'star{Enter}');
+    const { harness, user } = setup('AC', 'rows', styledProject(), true);
+    await user.type(screen.getByLabelText(/^mark \(/), 'star{Enter}');
     const rows = valueOf(harness, 'AC', 'rows') as { mark?: string }[];
     expect(rows[0]?.mark).toBe('star');
   });
@@ -794,9 +805,9 @@ describe('TypedFields — fields that read a style (stage #4147, TS7)', () => {
       const field = typeOfAnnotation(live, annotation)?.type.fields.find(
         (f) => f.key === 'frame',
       );
-      if (!field) throw new Error('field frame does not exist');
+      if (!field || field.type !== 'table') throw new Error('field frame does not exist');
       return (
-        <TypedField
+        <BoundTable
           field={field}
           project={live}
           annotation={annotation}
@@ -806,7 +817,7 @@ describe('TypedFields — fields that read a style (stage #4147, TS7)', () => {
       );
     });
     expect(screen.getByText('From style')).toBeTruthy();
-    expect((screen.getByLabelText(/^width/) as HTMLInputElement).value).toBe('4');
+    expect((screen.getByLabelText(/^width \(/) as HTMLInputElement).value).toBe('4');
   });
 
   it('a field the style does not set has no mark', () => {
