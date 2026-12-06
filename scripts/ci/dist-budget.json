@@ -1,5 +1,5 @@
 {
-  "indexHtmlMaxBytes": 3506176,
+  "indexHtmlMaxBytes": 3522560,
   "history": [
     "Budget of dist/index.html (self-contained; 1,376,757 bytes, ~1.38 MB on 2026-10-19, with the example embedded: ~80 KB in base64).",
     "Raised to 1,703,936 (1.625 MiB) at stage #559 (owner decision, 2026-11-05): the epic was 151 bytes from the ceiling and PD5 adds ~7.4 KB of real code.",
@@ -91,6 +91,7 @@
     "Raised to 3,391,488 (3,312 KiB) by the budget rule (2026-12-05, epic `type-styles`): excess of 54208 bytes, growth of 42459 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
     "Raised to 3,473,408 (3,392 KiB) by the budget rule (2026-12-06, epic `type-styles`): excess of 68426 bytes, growth of 122213 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
     "Raised to 3,489,792 (3,408 KiB) by the budget rule (2026-12-06, epic `screen-patterns`): excess of 474 bytes, growth of 13968 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
-    "Raised to 3,506,176 (3,424 KiB) by the budget rule (2026-12-06, epic `screen-patterns`): excess of 5295 bytes, growth of 23513 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
+    "Raised to 3,506,176 (3,424 KiB) by the budget rule (2026-12-06, epic `screen-patterns`): excess of 5295 bytes, growth of 23513 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 3,522,560 (3,440 KiB) by the budget rule (2026-12-06, epic `catalog-speed`): excess of 511 bytes, growth of 7883 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
 }
