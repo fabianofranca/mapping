@@ -9,7 +9,7 @@ import {
 // The shape of a role tree (stage #3591, SP4, decisions 20 and 24): every problem at once, by node path, in
 // pre-order and capped at 100; a valid tree gives none.
 
-const problems = (tree: unknown): RoleProblem[] => {
+const problems = (tree: unknown): readonly RoleProblem[] => {
   const checked = checkRoleTree(tree);
   return checked.ok ? [] : checked.problems;
 };

@@ -741,7 +741,7 @@ describe('the answer (decision 23)', () => {
   const answer = run(
     {
       type: 'host',
-      children: [{ role: 'button' }, { role: 'button' }, { role: 'nope' }],
+      children: [{ role: 'button' }, { role: 'button' }, { type: 'nope' }],
     },
     types,
   );
@@ -798,7 +798,7 @@ describe('deterministic and pure', () => {
   ];
   const tree: RoleNode = {
     type: 'host',
-    children: [{ role: 'button', emphasis: 'high', query: 'go' }, { role: 'nope' }],
+    children: [{ role: 'button', emphasis: 'high', query: 'go' }, { type: 'nope' }],
   };
 
   it('the same input gives the same answer, twice and with the libraries rebuilt', () => {
