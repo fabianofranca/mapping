@@ -62,6 +62,8 @@ interface PickerOptionProps {
   readonly onPick: () => void;
   /** The row cannot be picked (a perspective the proposal deletes). */
   readonly disabled?: boolean;
+  /** The review's count of changes on the row, as `data-page-changes` (the Page menu; tests read it). */
+  readonly changes?: number;
   /** What follows the name (counts, notes), with the caller's classes. */
   readonly children?: ComponentChildren;
 }
@@ -72,6 +74,7 @@ export function PickerOption({
   selected,
   onPick,
   disabled,
+  changes,
   children,
 }: PickerOptionProps) {
   return (
@@ -82,6 +85,7 @@ export function PickerOption({
       class={rowClass}
       aria-selected={selected}
       data-name={name}
+      data-page-changes={changes}
       disabled={disabled}
       onClick={onPick}
     >

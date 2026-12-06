@@ -1066,14 +1066,6 @@
   cursor: pointer;
 }
 
-.page-row:hover {
-  background: var(--color-hover);
-}
-
-.page-row:active {
-  background: var(--color-pressed);
-}
-
 .page-row-check {
   display: inline-flex;
   color: var(--color-accent);
@@ -1105,6 +1097,39 @@
   font: var(--t-text-small);
   color: var(--color-accent-text);
   white-space: nowrap;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
+/* The review's count of changes on the page: neutral (green and red stay for accept and reject) */
+.page-row-changes {
+  padding: 0 var(--space-1-5);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  background: var(--color-hover);
+  border-radius: var(--radius-full);
+}
+
+/* A page the proposal deletes: listed last, as the perspective picker's deleted row */
+.page-row:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.page-row:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.page-row:active:not(:disabled) {
+  background: var(--color-pressed);
+}
+
+/* The Page button's dot: another listed page has changes */
+.page-trigger-dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
   background: var(--color-accent);
   border-radius: var(--radius-full);
 }
