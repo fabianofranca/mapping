@@ -30,7 +30,8 @@ const screen = (
   effectiveClasses: Record<string, string> = {},
 ): ScreenCandidate => ({ name, effectiveClasses });
 
-const idsOf = (list: { item: PatternCandidate }[]) => list.map((r) => r.item.pattern.id);
+const idsOf = (list: readonly { item: PatternCandidate }[]) =>
+  list.map((r) => r.item.pattern.id);
 
 describe('the weights of a pattern', () => {
   it('lists the weights of decision 17', () => {
@@ -63,7 +64,10 @@ describe('the weights of a pattern', () => {
   });
 
   it('`when` weighs 4', () => {
-    const found = only(pattern('one', { when: 'A screen that shows a receipt.' }), 'receipt');
+    const found = only(
+      pattern('one', { when: 'A screen that shows a receipt.' }),
+      'receipt',
+    );
     expect(found?.why).toEqual([{ words: 'receipt', in: 'when', weight: 4 }]);
   });
 
@@ -73,7 +77,8 @@ describe('the weights of a pattern', () => {
   });
 
   it('the headings and the first paragraph of the document weigh 2', () => {
-    const doc = '# Receipt\n\nFirst paragraph about totals.\n\nSecond paragraph about taxes.';
+    const doc =
+      '# Receipt\n\nFirst paragraph about totals.\n\nSecond paragraph about taxes.';
     expect(only(pattern('one', {}, doc), 'receipt')?.why).toEqual([
       { words: 'receipt', in: 'doc', weight: 2 },
     ]);
@@ -99,11 +104,9 @@ describe('the weights of a pattern', () => {
   });
 
   it('`whenNot` is never read', () => {
-    const only1 = rankPatterns(
-      [pattern('one', { whenNot: 'Not for a receipt.' })],
-      [],
-      { query: 'receipt' },
-    );
+    const only1 = rankPatterns([pattern('one', { whenNot: 'Not for a receipt.' })], [], {
+      query: 'receipt',
+    });
     expect(only1.patterns).toEqual([]);
     expect(only1.unmatched).toEqual(['receipt']);
   });
@@ -198,19 +201,25 @@ describe('`containerClasses`', () => {
   ];
 
   it('leaves out a pattern that names the set without the class and a screen that has another class', () => {
-    const ranking = rankPatterns(patterns, screens, { containerClasses: { window: 'expanded' } });
+    const ranking = rankPatterns(patterns, screens, {
+      containerClasses: { window: 'expanded' },
+    });
     expect(idsOf(ranking.patterns)).toEqual(['wide', 'other-set', 'anywhere']);
     expect(ranking.screens.map((s) => s.item.name)).toEqual(['Desktop', 'Plain']);
   });
 
   it('a set nobody names leaves the entry in', () => {
-    const ranking = rankPatterns(patterns, screens, { containerClasses: { shape: 'round' } });
+    const ranking = rankPatterns(patterns, screens, {
+      containerClasses: { shape: 'round' },
+    });
     expect(idsOf(ranking.patterns)).toEqual(['narrow', 'wide', 'other-set', 'anywhere']);
     expect(ranking.screens).toHaveLength(3);
   });
 
   it('an empty map filters nothing; a set named like a property is not one the pattern names', () => {
-    expect(rankPatterns(patterns, screens, { containerClasses: {} }).patterns).toHaveLength(4);
+    expect(
+      rankPatterns(patterns, screens, { containerClasses: {} }).patterns,
+    ).toHaveLength(4);
     const ranking = rankPatterns(patterns, screens, {
       containerClasses: { constructor: 'x' },
     });
@@ -254,12 +263,22 @@ describe('what is read of a pattern file', () => {
   it('gives the root type, the number of nodes and the ids of the states', () => {
     const summary = summarizePattern(
       file(
-        { type: 'lib/screen', children: [{ type: 'lib/list', children: [{ type: 'row' }] }] },
-        [{ id: 'empty', tree: { type: 'screen' } }, { id: 'loading', tree: { type: 'screen' } }],
+        {
+          type: 'lib/screen',
+          children: [{ type: 'lib/list', children: [{ type: 'row' }] }],
+        },
+        [
+          { id: 'empty', tree: { type: 'screen' } },
+          { id: 'loading', tree: { type: 'screen' } },
+        ],
       ),
       'lib',
     );
-    expect(summary).toEqual({ root: 'lib/screen', nodes: 3, states: ['empty', 'loading'] });
+    expect(summary).toEqual({
+      root: 'lib/screen',
+      nodes: 3,
+      states: ['empty', 'loading'],
+    });
   });
 
   it('writes a type that the file wrote bare as <specId>/<typeId>', () => {
@@ -297,7 +316,11 @@ describe('`qualifyTree`', () => {
       type: 'lib/screen',
       values: { title: 'Team' },
       children: [
-        { type: 'lib/list', slot: 'content', children: [{ type: 'lib/row', name: 'Row' }] },
+        {
+          type: 'lib/list',
+          slot: 'content',
+          children: [{ type: 'lib/row', name: 'Row' }],
+        },
       ],
     });
     expect(tree.type).toBe('screen');

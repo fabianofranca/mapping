@@ -8,10 +8,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  NO_PATTERNS_HINT,
-  NO_PATTERN_MATCH_HINT,
-} from '../../src/model';
+import { NO_PATTERNS_HINT, NO_PATTERN_MATCH_HINT } from '../../src/model';
 import type { IntentNode } from '../../src/model/intentTree';
 import {
   SCREEN_LIBRARIES,
@@ -71,7 +68,7 @@ interface Listing {
   hint?: string;
 }
 
-interface Pattern extends Entry {
+interface Pattern extends Omit<Entry, 'states'> {
   file: string;
   doc?: string;
   tree: IntentNode;
@@ -194,7 +191,9 @@ describe('a library by path (decisions 14 and 16)', () => {
       hasDoc: false,
     });
     expect(result.patterns[1]!.aliases).toBeUndefined();
-    expect(result.libraries).toEqual([{ spec: 'ui', name: expect.any(String), patterns: 2 }]);
+    expect(result.libraries).toEqual([
+      { spec: 'ui', name: expect.any(String), patterns: 2 },
+    ]);
     expect(result.more).toEqual({ patterns: 0, screens: 0 });
     expect(result).not.toHaveProperty('screens');
     expect(result).not.toHaveProperty('hint');
@@ -282,10 +281,13 @@ describe('the libraries of a project and its screens (decisions 16 and 18)', () 
   it('a screen read back: get_tree with its ref returns the tree get_pattern gives for ui/team-list', async () => {
     const { screens } = await list({ project: PROJECT });
     const read = ok(
-      await ws.mcp.call<{ trees: { tree: IntentNode; omitted: unknown[] }[] }>('get_tree', {
-        project: PROJECT,
-        ref: screens![0]!.ref,
-      }),
+      await ws.mcp.call<{ trees: { tree: IntentNode; omitted: unknown[] }[] }>(
+        'get_tree',
+        {
+          project: PROJECT,
+          ref: screens![0]!.ref,
+        },
+      ),
     );
     expect(read.trees).toHaveLength(1);
     expect(read.trees[0]!.omitted).toEqual([]);
@@ -316,7 +318,9 @@ describe('the question (decision 17)', () => {
 
   it('an alias and the document are read; `whenNot` is not', async () => {
     const byAlias = await list({ path: 'screens/specs/ui', query: 'members' });
-    expect(byAlias.patterns[0]!.why).toEqual([{ words: 'member', in: 'alias', weight: 5 }]);
+    expect(byAlias.patterns[0]!.why).toEqual([
+      { words: 'member', in: 'alias', weight: 5 },
+    ]);
     // The words of `whenNot` of team-list ("A list without search or without a main action.").
     const byWhenNot = await list({ path: 'screens/specs/ui', query: 'without' });
     expect(byWhenNot.patterns).toEqual([]);
@@ -347,11 +351,20 @@ describe('`containerClasses` and `limit` (decision 16)', () => {
   });
 
   it('leaves out the screens whose effective classes have the set with another class', async () => {
-    const expanded = await list({ project: PROJECT, containerClasses: { window: 'expanded' } });
+    const expanded = await list({
+      project: PROJECT,
+      containerClasses: { window: 'expanded' },
+    });
     expect(expanded.screens).toEqual([]);
-    const compact = await list({ project: PROJECT, containerClasses: { window: 'compact' } });
+    const compact = await list({
+      project: PROJECT,
+      containerClasses: { window: 'compact' },
+    });
     expect(compact.screens).toHaveLength(4);
-    const unknown = await list({ project: PROJECT, containerClasses: { shape: 'round' } });
+    const unknown = await list({
+      project: PROJECT,
+      containerClasses: { shape: 'round' },
+    });
     expect(unknown.screens).toHaveLength(4);
     expect(ids(unknown)).toHaveLength(2);
   });
@@ -405,10 +418,7 @@ describe('get_pattern (decision 19)', () => {
   it('writes every node type as <specId>/<typeId>, also when the file wrote it bare', async () => {
     const path = copyUi('bare', () => undefined);
     const file = join(bareRoot, 'bare', 'patterns', 'ui-team-list-wide.json');
-    writeFileSync(
-      file,
-      readFileSync(file, 'utf8').replaceAll('"ui/', '"'),
-    );
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll('"ui/', '"'));
     const found = await get({ path, id: 'team-list-wide' });
     const types = (node: IntentNode): string[] => [
       node.type,
@@ -448,9 +458,11 @@ describe('get_pattern (decision 19)', () => {
   it('a pattern file with an error is invalid-library with the issues', async () => {
     const path = copyUi('invalid', () => undefined);
     const file = join(bareRoot, 'invalid', 'patterns', 'ui-team-list-wide.json');
-    const json = JSON.parse(readFileSync(file, 'utf8')) as { tree: IntentNode };
+    const json = JSON.parse(readFileSync(file, 'utf8')) as {
+      tree: { children: IntentNode[] };
+    };
     // A type the library does not have, in the first child.
-    json.tree.children![0] = { type: 'ui/not-a-type' };
+    json.tree.children[0] = { type: 'ui/not-a-type' };
     writeFileSync(file, JSON.stringify(json));
     const error = await getFailure({ path, id: 'team-list-wide' });
     expect(error.code).toBe('invalid-library');
