@@ -8,6 +8,8 @@ export const catalogEnUS = {
   'catalog.view.validation': 'Package validation',
   'catalog.view.valid': 'Valid package, no errors or warnings.',
   'catalog.view.summary': '{errors} error(s) and {warnings} warning(s) in the package.',
+  'catalog.view.validating': 'Checking the drawings…',
+  'catalog.view.proofsFailed': 'The drawings could not be checked.',
   'catalog.view.hasErrors':
     'The package has errors, but you can still browse what was loaded.',
   'catalog.view.showIssues': 'Show issues',
@@ -93,6 +95,7 @@ export const catalogEnUS = {
   'catalog.gallery.preview': 'Preview',
   'catalog.gallery.empty': 'This component has no examples or preview.',
   'catalog.gallery.unavailable': 'This example could not be drawn.',
+  'catalog.gallery.drawing': 'Drawing…',
   'catalog.preview.viewFull': 'View at 100%',
   'catalog.mode.label': 'Mode',
   'catalog.mode.prefix': 'Mode:',
@@ -143,6 +146,8 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.view.validation': 'Validação do pacote',
   'catalog.view.valid': 'Pacote válido, sem erros nem avisos.',
   'catalog.view.summary': '{errors} erro(s) e {warnings} aviso(s) no pacote.',
+  'catalog.view.validating': 'Conferindo os desenhos…',
+  'catalog.view.proofsFailed': 'Não foi possível conferir os desenhos.',
   'catalog.view.hasErrors':
     'O pacote tem erros, mas você ainda pode navegar pelo que foi carregado.',
   'catalog.view.showIssues': 'Mostrar problemas',
@@ -230,6 +235,7 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.gallery.preview': 'Prévia',
   'catalog.gallery.empty': 'Este componente não tem exemplos nem prévia.',
   'catalog.gallery.unavailable': 'Não foi possível desenhar este exemplo.',
+  'catalog.gallery.drawing': 'Desenhando…',
   'catalog.preview.viewFull': 'Ver a 100%',
   'catalog.mode.label': 'Modo',
   'catalog.mode.prefix': 'Modo:',

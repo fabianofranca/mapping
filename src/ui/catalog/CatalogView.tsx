@@ -8,6 +8,7 @@ import {
   type Project,
   findEntry,
 } from '../../model';
+import type { LibraryReport } from '../../model/library';
 import type { TokenSelection } from '../../model/components/tokens';
 import type { AppLibraryIssue } from '../../storage/specPackage';
 import { Button, TextField } from '../controls';
@@ -54,6 +55,12 @@ export interface CatalogViewProps {
   readonly formatRunner?: FormatRunner;
   /** Problems found after the validation (the formats' checks, which run a plugin): counted in the validation line. */
   readonly extraIssues?: readonly AppLibraryIssue[];
+  /** The validation report to show (default `catalog.report`); the proofs grow it while they run. */
+  readonly report?: LibraryReport;
+  /** The drawing proofs are still running: the line says so and never says "valid". */
+  readonly validating?: boolean;
+  /** The drawing proofs stopped on an error: the package is not reported as valid. */
+  readonly proofsFailed?: boolean;
 }
 
 const ISSUES_COLLAPSE_AT = 6;
@@ -94,6 +101,55 @@ function matchesDocument(document: CatalogDocument, query: string): boolean {
   return `${document.name} ${document.id}`.toLowerCase().includes(query);
 }
 
+interface ValidationLineProps {
+  readonly errors: number;
+  readonly warnings: number;
+  readonly issueCount: number;
+  readonly validating: boolean;
+  readonly proofsFailed: boolean;
+  readonly issuesShown: boolean;
+  readonly toggle: () => void;
+}
+
+/** The validation line: "valid" only when the proofs are over; while they run, the problems known so far. */
+function ValidationLine({
+  errors,
+  warnings,
+  issueCount,
+  validating,
+  proofsFailed,
+  issuesShown,
+  toggle,
+}: ValidationLineProps) {
+  const summary = issueCount > 0 ? t('catalog.view.summary', { errors, warnings }) : '';
+  return (
+    <p
+      class={errors > 0 ? 'catalog-validation-bad' : 'muted'}
+      role={errors > 0 ? 'alert' : undefined}
+    >
+      {validating || issueCount > 0
+        ? summary
+        : proofsFailed
+          ? t('catalog.view.proofsFailed')
+          : t('catalog.view.valid')}
+      {issueCount > 0 && (
+        <>
+          {' '}
+          <Button size="sm" variant="ghost" aria-expanded={issuesShown} onClick={toggle}>
+            {issuesShown ? t('catalog.view.hideIssues') : t('catalog.view.showIssues')}
+          </Button>
+        </>
+      )}
+      {validating && (
+        <>
+          {' '}
+          <span role="status">{t('catalog.view.validating')}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
 export function CatalogView({
   catalog,
   specId,
@@ -109,6 +165,9 @@ export function CatalogView({
   renderer,
   formatRunner,
   extraIssues = NO_ISSUES,
+  report = catalog.report,
+  validating = false,
+  proofsFailed = false,
 }: CatalogViewProps) {
   const engine = renderer ?? defaultCatalogRenderer();
   const initial =
@@ -154,25 +213,16 @@ export function CatalogView({
     (layout === 'split' ? firstEntry : undefined);
 
   const issues = useMemo(
-    () =>
-      extraIssues.length === 0
-        ? catalog.report.issues
-        : [...catalog.report.issues, ...extraIssues],
-    [catalog, extraIssues],
+    () => (extraIssues.length === 0 ? report.issues : [...report.issues, ...extraIssues]),
+    [report, extraIssues],
   );
   const errors = useMemo(
-    () => [
-      ...catalog.report.errors,
-      ...extraIssues.filter((i) => i.severity === 'error'),
-    ],
-    [catalog, extraIssues],
+    () => [...report.errors, ...extraIssues.filter((i) => i.severity === 'error')],
+    [report, extraIssues],
   );
   const warnings = useMemo(
-    () => [
-      ...catalog.report.warnings,
-      ...extraIssues.filter((i) => i.severity !== 'error'),
-    ],
-    [catalog, extraIssues],
+    () => [...report.warnings, ...extraIssues.filter((i) => i.severity !== 'error')],
+    [report, extraIssues],
   );
   const issueCount = errors.length + warnings.length;
   const issuesShown = issuesOpen ?? issueCount < ISSUES_COLLAPSE_AT;
@@ -279,33 +329,20 @@ export function CatalogView({
 
   return (
     <div class={layout === 'list' ? 'catalog catalog-list-layout' : 'catalog'}>
-      <section class="catalog-validation" aria-label={t('catalog.view.validation')}>
-        <p
-          class={errors.length > 0 ? 'catalog-validation-bad' : 'muted'}
-          role={errors.length > 0 ? 'alert' : undefined}
-        >
-          {issueCount === 0
-            ? t('catalog.view.valid')
-            : t('catalog.view.summary', {
-                errors: errors.length,
-                warnings: warnings.length,
-              })}
-          {issueCount > 0 && (
-            <>
-              {' '}
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-expanded={issuesShown}
-                onClick={() => setIssuesOpen(!issuesShown)}
-              >
-                {issuesShown
-                  ? t('catalog.view.hideIssues')
-                  : t('catalog.view.showIssues')}
-              </Button>
-            </>
-          )}
-        </p>
+      <section
+        class="catalog-validation"
+        aria-label={t('catalog.view.validation')}
+        data-validating={validating ? 'true' : 'false'}
+      >
+        <ValidationLine
+          errors={errors.length}
+          warnings={warnings.length}
+          issueCount={issueCount}
+          validating={validating}
+          proofsFailed={proofsFailed}
+          issuesShown={issuesShown}
+          toggle={() => setIssuesOpen(!issuesShown)}
+        />
         {errors.length > 0 && <p class="muted">{t('catalog.view.hasErrors')}</p>}
         {issuesShown && <LibraryIssueList issues={issues} />}
       </section>

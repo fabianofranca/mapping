@@ -45,7 +45,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #4146 (merge of main into the epic of #4146, at the closing) kept 296,000: R87 (from main, 14 steps) joined block 2, the roomiest, instead of block 5, which with R87 and R95 together measured 309,134; block 2 measures 291,121 with it after the second merge (R93, from the epic of #4118, also sits there).
 // SM1 of #4147 (merge of main into the epic of #4147, at the closing) raised the ceiling by 4,000 (296,000 -> 300,000): R96 (from the epic, 18 steps) went to block 3, the roomiest after R87, R93 and R99 grew the others, and the block measures 299,994 with it; no other block of 296,000 holds it either.
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
-const MAX_BLOCK_GUIDE_CHARS = 300_000;
+// SM2 of #4338 (merge of main into the epic of #4338) raised it by 3,000 (300,000 -> 303,000): R104 (from the epic, 14 steps) and R101 (from main) did not fit together in block 8, and no block of 300,000 holds R104; block 2, the roomiest, measures 302,493 with it.
+const MAX_BLOCK_GUIDE_CHARS = 303_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -56,7 +57,8 @@ const MAX_BLOCK_GUIDE_CHARS = 300_000;
 // GH5 of #3219 raised the base ceiling by 1,000 (46,000 -> 47,000): the History window and History bar in the section 5 map and the `data-history-*` line of appendix A took block 2's base from 45,901 to 46,354.
 // SM4 of #3585 raised the base ceiling by 1,000 (47,000 -> 48,000): R79 in block 2 (its guide items belong to the base) took the base to 47,058.
 // SM2 of #3587 raised the base ceiling by 1,000 (48,000 -> 49,000): R80 (from the epic) in block 8 (its guide items belong to the base) took the base to 48,050.
-const MAX_BLOCK_BASE_CHARS = 49_000;
+// SM2 of #4338 raised it by 1,000 (49,000 -> 50,000): R104 (from the epic) in block 2 took the base to 49,189.
+const MAX_BLOCK_BASE_CHARS = 50_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');

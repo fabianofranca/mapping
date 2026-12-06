@@ -357,9 +357,25 @@ function locateSpecPath(texts: ReadonlyMap<string, unknown>, spec: Spec): string
   return root;
 }
 
-/** Builds the package catalog (validation at all three levels included). Never throws. */
-export function buildCatalog(files: readonly LibraryFile[]): Catalog {
-  const report = validateLibrary({ files });
+/** What `buildCatalog` can be asked. */
+export interface BuildCatalogOptions {
+  /**
+   * Run the level-3 drawing proofs (the default). With `false` the build validates up to level 2
+   * (`report.summary.level` 2) and builds everything else as usual: the proofs, the bulk of the
+   * cost on a library with many examples, run afterwards through `libraryProofSteps`.
+   */
+  readonly proofs?: boolean;
+}
+
+/**
+ * Builds the package catalog (validation at all three levels included, unless `proofs: false`).
+ * Never throws.
+ */
+export function buildCatalog(
+  files: readonly LibraryFile[],
+  options: BuildCatalogOptions = {},
+): Catalog {
+  const report = validateLibrary({ files, level: options.proofs === false ? 2 : 3 });
   const spec = report.spec ?? null;
   if (spec === null)
     return {
