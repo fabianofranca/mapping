@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { effect } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadedFont } from '../../src/model/components/library';
+import * as library from '../../src/model/library';
+import { validateLibrary } from '../../src/model/library';
 import type { FontRegistry } from '../../src/storage/fonts';
-import { openLibraryPreview } from '../../src/store/libraryPreview';
+import { openLibraryPreview, type LibraryPreview } from '../../src/store/libraryPreview';
+import { libraryInputFiles } from '../../src/store/packageValidation';
+import * as packageValidation from '../../src/store/packageValidation';
+import * as report from '../../src/utils/report';
+import { largeLibrary } from '../support/largeLibrary';
 import { material3Package } from '../storage/packageFixture';
 import { pngBytes } from '../support/imageBytes';
 import {
@@ -11,6 +18,45 @@ import {
   behaviorsOf,
   runnerOf,
 } from '../support/notesFormat';
+
+vi.mock('../../src/model/library', async (original) => {
+  const actual = await original<typeof import('../../src/model/library')>();
+  return { ...actual, libraryProofSteps: vi.fn(actual.libraryProofSteps) };
+});
+vi.mock('../../src/store/packageValidation', async (original) => {
+  const actual = await original<typeof import('../../src/store/packageValidation')>();
+  return { ...actual, formatIssuesOf: vi.fn(actual.formatIssuesOf) };
+});
+vi.mock('../../src/utils/report', async (original) => {
+  const actual = await original<typeof import('../../src/utils/report')>();
+  return { ...actual, reportError: vi.fn() };
+});
+
+/** Resolves when the proofs reach `done` or `failed` (no sleeps: a subscription on the signal). */
+function proofsSettled(preview: LibraryPreview): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const stop = effect(() => {
+      const { status } = preview.proofs.value;
+      if (status === 'done' || status === 'failed')
+        queueMicrotask(() => {
+          stop();
+          resolve();
+        });
+    });
+  });
+}
+
+/** A clock that advances 100 ms per read, so every step ends its slice. */
+function steppingClock() {
+  let time = 0;
+  return { now: () => (time += 100), yieldNow: () => Promise.resolve() };
+}
+
+function packageOf(files: ReturnType<typeof largeLibrary>): Map<string, string | Blob> {
+  return new Map(
+    files.map((f) => [f.path, f.text ?? new Blob([])] as [string, string | Blob]),
+  );
+}
 
 // B5: library opened without a project: catalog and fonts in memory.
 
@@ -30,6 +76,72 @@ describe('openLibraryPreview', () => {
     expect(preview.name).toBe('Material Design 3 (baseline)');
     expect(preview.version).toBeGreaterThan(0);
     expect(preview.catalog.report.errors).toEqual([]);
+    preview.dispose();
+  });
+
+  it('builds the structure at once and proves the drawings afterwards (stage #4339)', async () => {
+    const files = packageOf(largeLibrary({ components: 4, examples: 1 }));
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(files, {
+      fonts: registry,
+      slices: steppingClock(),
+    });
+    expect(preview.catalog.report.summary.level).toBe(2);
+    expect(['pending', 'running']).toContain(preview.proofs.value.status);
+    expect(preview.proofs.value.report).toBe(preview.catalog.report);
+    await proofsSettled(preview);
+    expect(preview.proofs.value.status).toBe('done');
+    expect(preview.proofs.value.report.summary.level).toBe(3);
+    expect(preview.proofs.value.report).toEqual(
+      validateLibrary({ files: libraryInputFiles(files) }),
+    );
+    preview.dispose();
+  });
+
+  it('closing the preview before the proofs end cancels them', async () => {
+    const files = packageOf(largeLibrary({ components: 4, examples: 1 }));
+    const { registry } = fakeRegistry();
+    const published: string[] = [];
+    let closed = false;
+    const clock = steppingClock();
+    const preview = openLibraryPreview(files, {
+      fonts: registry,
+      slices: {
+        now: clock.now,
+        yieldNow: async () => {
+          await Promise.resolve();
+          if (!closed) preview.dispose();
+          closed = true;
+          published.push('yield');
+        },
+      },
+    });
+    const stop = effect(() => {
+      published.push(preview.proofs.value.status);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop();
+    expect(published).not.toContain('done');
+    expect(preview.proofs.value.status).not.toBe('done');
+  });
+
+  it('a step that throws fails the proofs and reports the error', async () => {
+    const failure = new Error('boom');
+    vi.mocked(library.libraryProofSteps).mockImplementationOnce(() => ({
+      total: 1,
+      next() {
+        throw failure;
+      },
+      report() {
+        throw failure;
+      },
+    }));
+    const { registry } = fakeRegistry();
+    const preview = openLibraryPreview(material3Package(), { fonts: registry });
+    await proofsSettled(preview);
+    expect(preview.proofs.value.status).toBe('failed');
+    expect(preview.proofs.value.report).toBe(preview.catalog.report);
+    expect(report.reportError).toHaveBeenCalledWith('library.preview.proofs', failure);
     preview.dispose();
   });
 
@@ -156,6 +268,55 @@ describe('openLibraryPreview: the file formats', () => {
     });
     expect(checked).not.toHaveBeenCalled();
     preview.dispose();
+  });
+
+  it('runs the format checks only after the proofs, with the full report', async () => {
+    const { registry } = fakeRegistry();
+    const spy = vi.mocked(packageValidation.formatIssuesOf);
+    spy.mockClear();
+    const preview = openLibraryPreview(notesPackage('THROWS-ON-LOAD'), {
+      fonts: registry,
+      run: run('THROWS-ON-LOAD'),
+      slices: steppingClock(),
+    });
+    expect(spy).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(preview.formatIssues.value).toHaveLength(1));
+    expect(preview.proofs.value.status).toBe('done');
+    const given = spy.mock.calls[0]?.[1];
+    expect(given?.summary.level).toBe(3);
+    expect(given).toBe(preview.proofs.value.report);
+    preview.dispose();
+  });
+
+  it('skips the format checks when the proofs are canceled or failed', async () => {
+    const { registry } = fakeRegistry();
+    const spy = vi.mocked(packageValidation.formatIssuesOf);
+    spy.mockClear();
+    const checked = vi.fn(run('NOTES'));
+    const early = openLibraryPreview(notesPackage('NOTES'), {
+      fonts: registry,
+      run: checked,
+    });
+    early.dispose();
+    vi.mocked(library.libraryProofSteps).mockImplementationOnce(() => ({
+      total: 1,
+      next() {
+        throw new Error('boom');
+      },
+      report() {
+        throw new Error('boom');
+      },
+    }));
+    const failed = openLibraryPreview(notesPackage('NOTES'), {
+      fonts: registry,
+      run: checked,
+    });
+    await proofsSettled(failed);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(failed.proofs.value.status).toBe('failed');
+    expect(spy).not.toHaveBeenCalled();
+    expect(checked).not.toHaveBeenCalled();
+    failed.dispose();
   });
 
   it('closing the preview while the checks run drops their result', async () => {

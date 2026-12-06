@@ -43,6 +43,7 @@ describe('.claude/settings.json', () => {
       `${repo.replace('%s', 'POST')}pulls -f:*`,
       `${repo.replace('%s', 'PATCH')}pulls/:*`,
       `${repo.replace('%s', 'POST')}actions/runs/*/rerun-failed-jobs`,
+      `${repo.replace('%s', 'POST')}actions/workflows/tester-api.yml/dispatches:*`,
     ].map((e) => `Bash(${e})`);
     expect(allow()).toEqual(expect.arrayContaining(entries));
     const merge =
@@ -51,6 +52,18 @@ describe('.claude/settings.json', () => {
       const rule = e.slice('Bash('.length, -1).replace(/:\*$/, '').replace(/\*/g, '.*');
       expect(merge, e).not.toMatch(new RegExp(`^${rule}`));
     }
+  });
+
+  // Bug #4454: the Auto mode classifier denied the tester dispatch (rule R23) as it was not allowed.
+  it('permissions.allow allows the tester-api.yml dispatch, and no `actions` write beyond it and the rerun', () => {
+    const actions = allow().filter((e) => e.includes('/actions/'));
+    expect(actions).toContain(
+      'Bash(gh api -X POST repos/fabianofranca/mapping/actions/workflows/tester-api.yml/dispatches:*)',
+    );
+    for (const e of actions)
+      expect(e).toMatch(
+        /\/actions\/(runs\/\*\/rerun-failed-jobs|workflows\/tester-api\.yml\/dispatches)/,
+      );
   });
 
   it('the tester docs never put `APOIO=` before the command (the allow rule would not match); FLOW "Limits" lists the entries', () => {

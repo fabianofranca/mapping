@@ -104,7 +104,8 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 92 | R99 — The MCP on a large workspace | `REPO` built (`npm run build:mcp`) and `npm run perf:mcp -- --write` (the 14 MB project `big` and the package folder `m3c`), the shell, `python3`, Node and the MCP over stdio (without section 6); no app, no visual pass | 20 min |
 | 93 | R83 — Screen patterns and role trees | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`; the shell copies them and writes the role trees and eight edited copies), `npm run build:mcp`, the shell, `jq`, ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app for R83.6, R83.11 and R83.13; the drawings of R83.5, R83.7 and R83.8 are opened and looked at; no visual pass | 30 min |
 | 94 | R103 — Find and reorder pages | `REPO` (`scripts/testing/many-pages.mjs`: a project of 30 pages), the shell, `jq`, `sha256sum`, Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); no MCP and no section 6; with its own visual pass | 25 min |
-| 95 | R104 — Changes by page in the History view | `REPO/examples/full-example.zip`, the shell with `git`, `jq` and `unzip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 25 min |
+| 95 | R101 — Large library in the Catalog | `REPO` built (`npm run build`) and `npm run perf:catalog -- --write` (the 80-component library and the project that applies it), the shell, `jq`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 25 min |
+| 96 | R104 — Changes by page in the History view | `REPO/examples/full-example.zip`, the shell with `git`, `jq` and `unzip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -754,6 +755,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R103 -->
 
 - R103 uses a work folder `W103` (the project `pages` that `scripts/testing/many-pages.mjs` writes: 30 pages, opened with `select_folder`, and the screenshots in `shots/`), the shell, `jq`, `sha256sum`, Playwright over CDP and the app; no MCP client and no section 6. R103.7, R103.9 and R103.10 change the order of the pages on disk and undo it; the steps follow in sequence (each starts from the base order) and depend on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R101 -->
+
+- R101 uses a work folder `W101` (the project `proj` that `npm run perf:catalog -- --write` writes, with the library `specs/large-library` and the small `specs/pinned-mode`, `shots/` and `helpers.js`), the shell, `jq`, Playwright over CDP and the app; no section 6, no MCP. Every timed step runs with the CPU 4× slower; the steps follow in sequence (R101.7 and R101.8 change the files of `proj` from the shell).
 
 <!-- /roteiros -->
 <!-- roteiros: R104 -->
@@ -7461,6 +7467,80 @@ ordem | head -c 140; echo
 | R103.11 | **Visual pass.** With `page.setViewportSize`, at `1280×720` and `900×720`, in **Settings** › **Theme** › **Light** and **Dark** (back to **System** at the end), capture into `$W103/shots/` as `<what>-<width>-<theme>.png`: `menu-filtered` (the menu with `cart` typed), `menu-empty` (the menu with `zzz`: the "No page matches" line) and `manage-drag` (**Manage pages** with a drag in progress, **Page 24** over the first row, before the release; release with **Esc**). Look at the pictures. | **Visual:** `ls "$W103/shots" \| wc -l` prints **12**. In every picture nothing is cut off or overlaps; the field stays pinned at the top of the menu and **New page…** and **Manage pages…** at the bottom, with the list scrolling between them; the empty line is muted, on one or two lines and legible; the grip is aligned with the name and the drop line is the accent color, legible on both themes; the dragged row is dimmed but readable; the dialog fits at 900×720 with its own scroll and no horizontal bar. |
 
 R103 leaves `W103` and the opened folder `pages`, with the order of `base.json` after the undos; no other script uses them.
+
+### R101 — Large library in the Catalog
+
+**What it covers:** the stage "The Catalog on a large library" (#4339, CK1 to CK4; MCP patch, schema and formats unchanged) on the library and the project that `npm run perf:catalog -- --write` writes: the synthetic `large-library` (80 components, 4 examples and a document each, two token axes so each case is proved in 6 modes, every 4th component nesting another) and the small `pinned-mode` library, both applied to a project. It checks that the Catalog shows the **list at once** and checks the drawings in the background (the validation line says "Checking the drawings…" with `data-validating="true"`, never "Valid package" while checking, and ends with the final line), that a component page opens and its **Gallery** fills in (every image drawn, no "Drawing…" left) while the proofs still run, that the **project's Catalog window** lists and opens a page at once, and that an external change (a file of the small library, or only `mapping.json`) **does not send the large library back to checking**. **Rule to check at the end:** no step freezes the page for more than the caps below, and the files on disk are what the shell wrote.
+
+**Setup.** The shell, `jq`, Playwright over CDP and the app (`select_folder` and `accept_permission_prompt` for the pickers and the permission prompt, as in R58), in **English (US)** at **1280×720**. No MCP client and no section 6: the library and the project come from `npm run perf:catalog -- --write`. `REPO` is the Mapping clone at the commit under test and `W101` a work folder of its own. The steps follow in sequence and depend on no other script. **Every timed step runs with the CPU 4× slower**, so the cloud container's speed does not decide: right after the page loads, open a CDP session and send `Emulation.setCPUThrottlingRate` with `{ rate: 4 }` (again after a reload).
+
+```bash
+export W101=<working folder>/r101 && rm -rf "$W101" && mkdir -p "$W101/shots"
+(cd "$REPO" && npm run build > /dev/null && npm run perf:catalog -- --write "$W101/proj")
+ls "$W101/proj" "$W101/proj/specs"
+jq -c '[.revision,(.markings|length),(.specializations|map(.id))]' "$W101/proj/mapping.json"
+(cd "$W101/proj" && sha256sum mapping.json specs/large-library/large-library.spec.json) > "$W101/base.txt"
+# The in-page helpers: `page.evaluate` of this file's text once after the app loads (and again after a reload).
+cat > "$W101/helpers.js" <<'JS'
+(() => {
+  window.__lt ??= [];
+  if (!window.__ltObserver) {
+    window.__ltObserver = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) window.__lt.push(e.duration);
+    });
+    window.__ltObserver.observe({ type: 'longtask' });
+  }
+  const line = () => document.querySelector('.catalog-validation');
+  const checking = () => line()?.getAttribute('data-validating') === 'true';
+  window.__r101 ??= { again: 0, maxBusy: 0, reloads: 0, was: false, notice: false };
+  if (!window.__r101Timer) {
+    // Sampled every 20 ms: the line going to checking, the Gallery's "Drawing…" placeholders and the reload notice.
+    window.__r101Timer = setInterval(() => {
+      const r = window.__r101;
+      const now = checking();
+      if (now && !r.was) r.again++;
+      r.was = now;
+      r.maxBusy = Math.max(r.maxBusy, document.querySelectorAll('li.catalog-gallery-item [aria-busy="true"]').length);
+      const toast = (document.body?.textContent ?? '').includes('Project updated from outside');
+      if (toast && !r.notice) r.reloads++;
+      r.notice = toast;
+    }, 20);
+  }
+  window.r101 = {
+    start: () => { window.__lt.length = 0; Object.assign(window.__r101, { again: 0, maxBusy: 0, reloads: 0 }); },
+    longest: () => Math.max(0, ...window.__lt),
+    again: () => window.__r101.again,
+    maxBusy: () => window.__r101.maxBusy,
+    reloads: () => window.__r101.reloads,
+    validating: () => line()?.getAttribute('data-validating'),
+    text: () => line()?.innerText ?? '',
+    status: () => line()?.querySelector('[role="status"]')?.textContent ?? '',
+    items: () => document.querySelectorAll('button[data-type-id]').length,
+    gallery: () => ({
+      items: document.querySelectorAll('li.catalog-gallery-item').length,
+      images: document.querySelectorAll('li.catalog-gallery-item img').length,
+      busy: document.querySelectorAll('li.catalog-gallery-item [aria-busy="true"]').length,
+    }),
+  };
+})();
+JS
+```
+
+`r101.longest()` is the longest `longtask` since `r101.start()` (a task under 50 ms is not reported, so `0` means none); read it 300 ms after the step's last action, because the browser reports a long task late. **A reading above its cap is repeated once** (redo the step's action when it can be redone, or read again after 5 s); two readings above the cap are a finding. The caps are twice the median of `npm run perf:catalog -- --runs 3 --cpu 4` on this epic's build, rounded up to the next 100 ms, never above the before value (the before values are `main` at the epic's start): opening the library from the home screen **1,100 ms** (before 1,319), opening the Catalog window **300 ms** (before 1,155), tapping a component in the window **180 ms** (before 182), a reload that changes the other library's file **89 ms** (before 89). Where the before value is under 50 ms (the component page on the home screen, a reload that changes only `mapping.json`) the cap is the stage's target while the proofs run, **100 ms**.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R101.1 | **Open the library from the home screen.** **App:** the home screen (no project open), set the CPU throttling to 4×, `page.evaluate` the text of `helpers.js`, `r101.start()`; click **Open library** and `select_folder` `$W101/proj/specs/large-library` (`accept_permission_prompt`); wait until `r101.items()` is 80. Right then read `r101.validating()`, `r101.status()` and `r101.text()` and capture the page (`$W101/shots/checking.png`); read `r101.longest()` 300 ms later. | **Screen:** the catalog screen with the **80 components** in the list. **Page:** `r101.items()` is **80**; while the proofs run `r101.validating()` is `"true"`, `r101.status()` is **Checking the drawings…** and `r101.text()` never contains **Valid package**; `r101.longest()` under **1,100 ms**. (If `r101.validating()` is already `"false"` at 4×, redo the step once with the CPU 6× slower; both times already `"false"` is a finding.) |
+| R101.2 | **A component page while checking.** `r101.start()`; click **Label 01** (`button[data-type-id="label-01"]`) in the list as soon as step 1 is read and wait until the page of **Label 01** is visible (an `article` titled **Label 01**). Read `r101.validating()` and, 300 ms later, `r101.longest()`. | **Screen:** the page of **Label 01** with its header, document and properties; the list stays usable. **Page:** `r101.validating()` is still `"true"` (the page never waits for the proofs) and `r101.longest()` under **100 ms**. |
+| R101.3 | **The Gallery.** Wait until `r101.gallery().busy` is 0 (up to 10 s), then read `r101.gallery()` and `r101.maxBusy()`; capture the page (`$W101/shots/gallery.png`). | **Page:** `r101.gallery()` is `{ items: 5, images: 5, busy: 0 }` (the preview and the 4 examples, every one drawn) and no item says **Drawing…**; `r101.maxBusy()` is any number (a placeholder may come and go between two samples: it is not a finding when it is 0). **Screen (capture):** the five images of **Label 01** drawn, none empty. |
+| R101.4 | **The final line.** Wait until `r101.validating()` is `"false"` (up to 120 s), then read `r101.status()` and `r101.text()`; capture the page (`$W101/shots/final.png`). | **Page:** `r101.status()` is empty and `r101.text()` is **Valid package, no errors or warnings.** (or the issue summary of a package with problems, never **Checking the drawings…**). **Screen (capture):** the validation line final, the list and the page of **Label 01** unchanged. |
+| R101.5 | **Open the project and the Catalog window.** **App:** reload the page (F5), set the CPU throttling to 4× and `page.evaluate` `helpers.js`; **Open folder** `$W101/proj` (`select_folder`, `accept_permission_prompt`) and wait for the canvas; `r101.start()`, press **Ctrl+Shift+9** (focus outside text fields) and choose **Large library** in the window's select (`.catalog-window select`); wait until `r101.items()` is 80; read `r101.validating()`, and `r101.longest()` 300 ms later. | **Screen:** the Catalog window with the 80 components (**Reading the libraries…** may show first), the validation line saying **Checking the drawings…** while it runs. **Page:** `r101.items()` is **80**; `r101.validating()` is `"true"` right after the list shows; `r101.longest()` under **300 ms**. |
+| R101.6 | **Tap a component.** `r101.start()`; click **Label 01** in the window's list; wait until `dialog[open]` shows **Label 01**. Read `r101.validating()` and, 300 ms later, `r101.longest()`; close the dialog (**Esc**) and wait until `r101.validating()` is `"false"` (up to 120 s). | **Screen:** the page of **Label 01** in the dialog, opened while the line was still checking (`"true"`), and the final line after closing it. **Page:** `r101.longest()` under **180 ms**. |
+| R101.7 | **A file of the small library changes.** With the window on **Large library** and its line final, `r101.start()`. **Shell:** `printf '\n' >> "$W101/proj/specs/pinned-mode/components/label.json" && jq '.revision += 1' "$W101/proj/mapping.json" > "$W101/m.json" && mv "$W101/m.json" "$W101/proj/mapping.json"`. Wait until `r101.reloads()` is 1 (the **Project updated from outside** notice, up to 20 s), then read `r101.again()`, `r101.validating()` and, 300 ms later, `r101.longest()`. | **Screen:** the notice; the Catalog window stays on **Large library** with the list and the final line. **Page:** `r101.again()` is **0** (the large library's line never went back to **Checking the drawings…**: its files did not change) and `r101.validating()` is `"false"`; `r101.longest()` under **89 ms**. **Disk:** `revision` 2 in `mapping.json`; `specs/large-library/large-library.spec.json` has the hash of `base.txt`. |
+| R101.8 | **Only `mapping.json` changes.** `r101.start()`. **Shell:** `jq '.revision += 1 \| .markings[0].name = "Edited by R101"' "$W101/proj/mapping.json" > "$W101/m.json" && mv "$W101/m.json" "$W101/proj/mapping.json"`. Wait until `r101.reloads()` is 1 (up to 20 s), then read `r101.again()` and, 300 ms later, `r101.longest()`; switch the window's select to the small library (**Pinned drawing mode**) and back to **Large library** and read `r101.validating()`. | **Page:** `r101.again()` is **0** (no library goes back to checking) and `r101.longest()` under **100 ms**; after switching back the large library's line is `"false"` at once. **Disk:** `revision` 3 and the first marking's name **Edited by R101**; the app wrote nothing of its own (`jq .revision` is 3). |
+| R101.9 | **Visual pass.** Look at `$W101/shots/checking.png`, `$W101/shots/gallery.png` and `$W101/shots/final.png` (1280×720, light theme). | **Screen:** in `checking.png` the validation line is a single line in the muted style with **Checking the drawings…** at its end and no **Valid package**; in `gallery.png` the five images of **Label 01** are fully drawn and aligned in their cells, with their names under them and no empty frame; in `final.png` the validation line has the final text with no leftover **Checking the drawings…**, nothing is clipped and nothing overlaps at 1280×720. |
+
+R101 leaves `W101` and the opened folder `proj` (changed by R101.7 and R101.8); no other script uses them.
 
 ### R104 — Changes by page in the History view
 
