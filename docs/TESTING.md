@@ -6736,7 +6736,7 @@ R83.5 builds the Team screen from the pattern, in a project of its own, and draw
 
 ```bash
 cd "$W83"
-jq -nc --argjson p "$(resp o1.txt 8)" '[{op:"apply_specialization",file:"ui"}] + ([{as:"$team",name:"Team",tree:$p.tree}] + ($p.states|map({as:("$"+.id),name:("Team — "+.id),tree:.tree,variantOf:"$team"})) | map([{op:"add_container",as:.as,name:.name,width:360,height:800,background:{"$token":"surface"},variantOf:.variantOf},{op:"create_tree",container:.as,tree:.tree}]) | add)' > batch5.json
+jq -nc --argjson p "$(resp o1.txt 8)" '[{op:"apply_specialization",file:"ui"}] + ([{as:"$team",name:"Team",tree:$p.tree}] + ($p.states|map({as:("$"+.id),name:("Team — "+.id),tree:.tree,variantOf:"$team"})) | map([({op:"add_container",as:.as,name:.name,width:360,height:800,background:{"$token":"surface"},variantOf:.variantOf}|with_entries(select(.value!=null))),{op:"create_tree",container:.as,tree:.tree}]) | add)' > batch5.json
 jq -c --slurpfile f "$FX/screens/ui-team.operations.json" -n '[{"op":"apply_specialization","file":"ui"}] + $f[0]' > batch5ref.json
 jq -nc --slurpfile b batch5.json --slurpfile r batch5ref.json '[{"name":"create_project","args":{"path":"pattern-ui","name":"Pattern UI","root":"projects"}},
  {"name":"plan_changes","args":{"project":"pattern-ui","operations":$b[0]}},
@@ -6820,7 +6820,7 @@ jq '.tree.children[2].children[0].slot="nope"' $S/ui/$P > $S/ui-slot/$P
 jq '.states[1].id=.states[0].id' $S/ui/$P > $S/ui-dupstate/$P
 jq 'del(.patterns)' $S/ui/ui.spec.json > $S/ui-nokey/ui.spec.json
 jq 'del(.patterns)' $S/ui/ui.spec.json > $S/ui-nofiles/ui.spec.json && rm -r $S/ui-nofiles/patterns
-jq -n '[old,nofile,type,field,slot,dupstate,nokey,nofiles|"ui-"+.|{"name":"validate_library","args":{"path":.}}] + [{"name":"list_patterns","args":{"path":"ui-nofiles"}}]' > c12.json && mcp c12.json o12.txt
+jq -n '[(["old","nofile","type","field","slot","dupstate","nokey","nofiles"][]|"ui-"+.|{"name":"validate_library","args":{"path":.}})] + [{"name":"list_patterns","args":{"path":"ui-nofiles"}}]' > c12.json && mcp c12.json o12.txt
 for i in 1 2 3 4 5 6; do resp o12.txt $i | jq -c '[.valid,(.errors|map([.path,.message]))]'; done
 for i in 7 8; do resp o12.txt $i | jq -c '[.valid,(.errors|length),(.warnings|map([.file,.message]))]'; done
 resp o12.txt 9 | jq -c '[.patterns,.libraries[0].hint]'
