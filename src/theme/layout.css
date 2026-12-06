@@ -309,6 +309,25 @@ a.home-nav-item {
     display: none;
   }
 
+  /* Narrow bar: the button keeps only a small value (no chevron), cut with an ellipsis, and the bar's gaps tighten, so the project, perspective and page names keep their share. */
+  .main-bar:has(.drawing-view-picker) {
+    gap: var(--space-1);
+  }
+
+  .drawing-view-trigger .drawing-view-chevron {
+    display: none;
+  }
+
+  .main-bar .drawing-view-trigger {
+    padding: 0 var(--space-1);
+  }
+
+  .drawing-view-trigger .drawing-view-value {
+    max-width: var(--size-drawing-view-value-max);
+    font: var(--t-text-small);
+    font-weight: 600;
+  }
+
   /* `Segmented` `compact`: icons only; the text stays in the DOM for the accessible name. */
   .segmented-compact .segmented-text {
     position: absolute;

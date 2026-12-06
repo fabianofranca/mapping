@@ -1274,6 +1274,10 @@
   color: var(--color-text-muted);
 }
 
+.drawing-view-chevron {
+  display: inline-flex;
+}
+
 .drawing-view-value {
   min-width: 0;
   overflow: hidden;

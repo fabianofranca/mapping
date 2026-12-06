@@ -159,7 +159,9 @@ export function DrawingModeMenu(props: DrawingModeMenuProps) {
           >
             <span class="drawing-view-prefix">{prefix}</span>
             <span class="drawing-view-value">{value}</span>
-            <Icon name="chevronDown" />
+            <span class="drawing-view-chevron" aria-hidden="true">
+              <Icon name="chevronDown" />
+            </span>
           </button>
         </Tooltip>
       )}
