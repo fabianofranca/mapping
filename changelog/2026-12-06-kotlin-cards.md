@@ -1,8 +1,8 @@
-# Kotlin cards — [Não lançado] (épico `epic/kotlin-cards`, PR #4354, MCP 0.105.1 (patch, provisional), schema v29 unchanged)
+# Kotlin cards — 2026-12-06 (épico `epic/kotlin-cards`, PR #4354, MCP 0.106.1, schema v29 unchanged)
 
 ## Adicionado
 
-- Stage #4299 in progress: details are filled in as the phases land.
+- Stage #4299: the Kotlin library cards, the example and the test script (see below).
 
 ## Alterado
 
