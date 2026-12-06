@@ -1,0 +1,82 @@
+{
+  "tree": {
+    "type": "ui/screen",
+    "children": [
+      {
+        "type": "ui/app-bar",
+        "values": {
+          "title": "Team"
+        }
+      },
+      {
+        "type": "ui/row",
+        "children": [
+          {
+            "type": "ui/column",
+            "children": [
+              {
+                "type": "ui/search-field",
+                "values": {
+                  "placeholder": "Search members"
+                }
+              },
+              {
+                "type": "ui/list",
+                "children": [
+                  {
+                    "type": "ui/list-item",
+                    "values": {
+                      "title": "Amara Okafor",
+                      "subtitle": "Owner",
+                      "trailing": "chevron"
+                    }
+                  },
+                  {
+                    "type": "ui/divider"
+                  },
+                  {
+                    "type": "ui/list-item",
+                    "values": {
+                      "title": "Jonas Berg",
+                      "subtitle": "Designer",
+                      "trailing": "chevron"
+                    }
+                  },
+                  {
+                    "type": "ui/divider"
+                  },
+                  {
+                    "type": "ui/list-item",
+                    "values": {
+                      "title": "Lucia Torres",
+                      "subtitle": "Engineer",
+                      "trailing": "chevron"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "ui/card",
+            "children": [
+              {
+                "type": "ui/text",
+                "values": {
+                  "text": "Invite people to start working together."
+                }
+              },
+              {
+                "type": "ui/button",
+                "values": {
+                  "label": "Invite member",
+                  "variant": "primary"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
