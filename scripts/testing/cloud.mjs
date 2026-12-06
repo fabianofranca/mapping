@@ -1565,7 +1565,6 @@ async function setWindowOpen(page, id, wanted) {
   if (pressed !== wanted) await button.click();
   await page
     .locator(`[data-window="${id}"]:visible`)
-    .first()
     .waitFor({ state: wanted ? 'visible' : 'hidden' });
 }
 
