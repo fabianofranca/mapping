@@ -42,9 +42,10 @@ The library and the project may already hold a structure the plan can start from
 
 - `list_patterns({ project, query })` lists the screen patterns the library's author wrote (or `{ path }` for a library not applied yet) and the project's own screens, ranked by the question with a `why` per entry; `containerClasses` leaves out what does not apply to the container. A pattern is the library's example of a screen, not a rule.
 - `get_pattern({ project, id })` returns one pattern's tree and the tree of each state, in the form `create_tree` takes: on `ui`, `ui/team-list` and its `empty`, `loading` and `error` states.
+- `translate_roles({ project, tree })` translates a tree of roles you write (each node says what the part is: `role`, `kind`, `emphasis`, `query`, or a `type`) into the library's types and returns the trees in the form `create_tree` takes, each node with its `source`, and an `unmapped` list of what it found no type for; the content is filled in the returned tree.
 - `get_tree` with the `ref` of a project screen returns its tree the same way.
 
-`list_patterns` and `get_pattern` read the library and never choose, convert or create anything. The guide's "Sources of structure for a screen" says what each one reads and returns.
+`list_patterns`, `get_pattern` and `translate_roles` read the library and never choose a layout, invent content or create anything; `translate_roles` fills a role the library lacks only with the `otherwise` you wrote. The guide's "Sources of structure for a screen" says what each one reads and returns.
 
 ### 4. Choose the components
 
@@ -211,6 +212,8 @@ Neutral defaults, version 1:
 `search_components` says in `libraries[].usage` how many types the library describes with `usage`: when it is low, the answers rest on names and descriptions, so say so in the rationale and name `usage` (when, aliases, emphasis) as what the library could declare.
 
 `list_patterns` lists each library in `libraries` with its number of patterns. A library with `patterns: 0` carries the `hint` `this library declares no screen pattern`: the library lists none, nothing is wrong, and the screen is built from its components as before; a pattern the library could declare is a way to say what a good screen of it looks like.
+
+In the answer of `translate_roles`, each `unmapped` entry gives the reason, up to three `candidates` that fit the place and where the children went (`childrenTo`). What to do with it is yours to decide: another role for the node, one of the candidates, composing the part from other types of the library, or asking the developer; say in the rationale what the library could not give.
 
 No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 

@@ -43,6 +43,7 @@ import { Threads, resolveExtended } from './threads';
 import { registerCatalogSheetTool } from './catalogSheet';
 import { registerComponentSearchTools } from './componentSearch';
 import { registerPatternTools } from './patternTools';
+import { registerRoleTranslateTools } from './roleTranslate';
 import { registerDesignAuditTools } from './designAuditTools';
 import { DESIGN_KEY_TEXT } from './designAuditViews';
 import { registerDesignTools } from './designTools';
@@ -1094,6 +1095,7 @@ export function registerTools(
   registerDesignTools(server, { roots, respond });
   registerComponentSearchTools(server, { roots, respond });
   registerPatternTools(server, { roots, respond });
+  registerRoleTranslateTools(server, { roots, respond });
   registerCatalogSheetTool(server, { roots, respondWithImage, images });
 
   server.registerTool(

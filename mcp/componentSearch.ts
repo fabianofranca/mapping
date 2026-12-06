@@ -64,7 +64,7 @@ const KINDS: readonly string[] = VOCABULARY.filter((g) => g.kind === 'component'
 const invalid = (message: string, details?: Record<string, unknown>) =>
   new ToolError('invalid-arguments', message, details);
 
-/** The arguments that choose the libraries in scope (shared with `list_patterns` and `get_pattern`). */
+/** The arguments that choose the libraries in scope (shared with `list_patterns`, `get_pattern` and `translate_roles`). */
 export interface ScopeArgs {
   project?: string | undefined;
   specId?: string | undefined;
