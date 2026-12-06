@@ -2613,6 +2613,12 @@ export interface PathException {
  */
 export const ANNOTATED_FILES: readonly PathException[] = [
   {
+    path: 'scripts/testing/many-pages.mjs',
+    annotated: true,
+    reason:
+      'the page name `Configurações` tests the search that ignores accents and case (script R103)',
+  },
+  {
     path: 'tests/app/shortcuts.test.ts',
     annotated: true,
     reason:
@@ -3583,6 +3589,12 @@ export const PORTUGUESE_LINES: readonly LineException[] = [
       '`quando` is the field name of the exported SECOES_SOB_DEMANDA records of scripts/testing/round-guide.mjs',
   },
   // ID10 sweep: line entries added by area B
+  {
+    path: 'docs/TESTING.md',
+    pattern: /Café|Configurações/,
+    reason:
+      'the page names of the project that scripts/testing/many-pages.mjs writes for script R103 (accents are what the search is tested on)',
+  },
   {
     path: 'docs/TESTING.md',
     pattern: /Português \(Brasil\)/,

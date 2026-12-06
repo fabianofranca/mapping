@@ -570,6 +570,33 @@
   overflow-wrap: anywhere;
 }
 
+.page-name .grid-grip {
+  margin-inline-end: var(--space-1);
+  vertical-align: middle;
+}
+
+.page-name .grid-grip:disabled {
+  cursor: default;
+  opacity: var(--opacity-dimmed);
+}
+
+.page-table tr.is-dragging {
+  opacity: var(--opacity-dimmed);
+}
+
+.page-table tr.is-dragging .grid-grip {
+  cursor: grabbing;
+}
+
+/* Drop line on the cells of the target row (a pseudo-element of a <tr> is unreliable) */
+.page-table tr[data-drop='before'] > * {
+  box-shadow: inset 0 2px 0 var(--color-accent);
+}
+
+.page-table tr[data-drop='after'] > * {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
 .page-open-mark {
   margin-inline-start: var(--space-2);
   font: var(--t-text-small);

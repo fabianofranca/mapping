@@ -1049,6 +1049,22 @@
   gap: var(--space-1);
 }
 
+/* The filter field stays pinned above the scrolling list; the first match shows what Enter opens */
+.page-list > .field {
+  flex: none;
+}
+
+.page-list:has(input[type='search']:focus) .page-row[data-first-match] {
+  background: var(--color-hover);
+}
+
+.page-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
 .page-row {
   display: grid;
   grid-template-columns: var(--control-icon) 1fr auto;
