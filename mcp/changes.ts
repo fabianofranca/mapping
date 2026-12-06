@@ -67,13 +67,14 @@ export async function readMapping(roots: Roots, dir: string): Promise<string | n
  * Reads an image cited in an operation: relative to the project folder, to a root or to a scratch
  * folder (roots first), or absolute inside a root or a scratch folder.
  */
-async function readSource(
+export async function readSource(
   roots: Roots,
-  projectDir: string,
+  projectDir: string | undefined,
   path: string,
 ): Promise<{ bytes: Uint8Array; name: string }> {
   let real: string | null = null;
-  if (!isAbsolute(path)) real = await resolveProjectFile(roots, projectDir, path);
+  if (projectDir !== undefined && !isAbsolute(path))
+    real = await resolveProjectFile(roots, projectDir, path);
   if (real === null) real = (await roots.resolveInputFile(path)).real;
   const info = await stat(real);
   if (!info.isFile()) {

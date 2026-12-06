@@ -182,6 +182,119 @@ At most 100 problems are listed per tree. Past that, one last `invalid-arguments
 - The trees of **one batch** have together at most **5,000 nodes** in `plan_changes` and in the renders and previews, and at most **1,000 nodes** in `propose_changes` and `revise_proposal`. The operation that goes over gets `invalid-arguments` with the count and the limit, and nothing of it is created. A valid `plan_changes` whose trees add up to more than 1,000 nodes has a `hint` that says `propose_changes` takes at most 1,000 and that the batch must be split.
 - To build more than a tree holds, split it into trees of its own, each with `inside` the marking that receives it.
 
+## Role trees
+
+A **role tree** is the input of the MCP tool `translate_roles` (stage #3591): a tree whose nodes say what each part is, not which type draws it. The tool translates it, for the libraries in scope, into an intent tree that `create_tree` takes. A role tree is not stored anywhere and not read by the app, and it carries no version number; the server has no list of kinds of screen: what a node names is what the libraries are asked for. The tool's arguments and errors are in `docs/MCP.md`, "Role trees (`translate_roles`)".
+
+### The node of a role tree
+
+A node has these keys, and any other key is a problem of that node:
+
+| Key         | Value                                                                                      | Meaning                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `role`      | An accessibility role, except `none` (the roles of `docs/SPEC-FORMAT.md`, "Accessibility") | What the part is to the user.                                                                                             |
+| `kind`      | A component kind (the vocabulary of `docs/MCP.md`, "Component search")                     | What the part is in the layout (`screen`, `list`, `list-item`, `row`…).                                                   |
+| `emphasis`  | `high`, `medium` or `low`                                                                  | The emphasis wanted. It orders the candidates and never excludes one.                                                     |
+| `query`     | Text, 1 to 200 characters                                                                  | Words that order the candidates, read like the `query` of `search_components`.                                            |
+| `otherwise` | 1 to 3 alternatives, each `{ role?, kind?, emphasis?, query? }` or `{ type }`              | What to use, in order, when no type fits the node. The only way a substitute enters the answer.                           |
+| `type`      | A type of a library in scope, `<specId>/<typeId>` or a bare id                             | A type the caller already chose. It excludes `role`, `kind`, `emphasis`, `query` and `otherwise`, and may carry `values`. |
+| `values`    | An object                                                                                  | Only with `type`: copied to the result as written (`create_tree` checks them).                                            |
+| `name`      | Text                                                                                       | The marking's name, copied to the result.                                                                                 |
+| `children`  | A list of nodes                                                                            | The children, in order.                                                                                                   |
+
+A node has `type`, or at least one of `role` and `kind` (with both, the type must have both). A role node has no `values` (the caller does not know the fields of the type yet), and no node has a `slot` (the translation places the child) or any geometry. The limits are the tree's own: 1,000 nodes and 32 levels.
+
+### The steps of the translation
+
+Node by node, from the root down, in code that is pure and deterministic (`src/model/roleTree/`): the same input gives the same answer.
+
+1. **The candidates** are the types with a component, of the libraries in scope, whose profile (the one `search_components` reads) has the node's `role` and `kind`, and that `containerClasses` does not leave out. The parent's library comes first, then the others in the applied order; inside a library, the file order.
+2. **`emphasis` and `query` order, they never exclude.** The types whose profile has the wanted emphasis level come first, then the ones the `query` scores higher.
+3. **The fit.** A node with children needs a type whose component has a slot. Under a translated parent, the type must be accepted by a slot of the parent that is not full.
+4. **The first candidate that fits is the node's type.** The node of the result is `{ type: "<specId>/<typeId>", values?, slot?, name?, children? }`: `values` holds the option of the wanted emphasis level when the profile reads emphasis from a field, and `slot` is given when the parent's component has more than one slot.
+5. **No candidate fits:** each alternative of `otherwise` goes through steps 1 to 4, in order. The first that fits gives the node, and the answer marks it as a substitute (`substituteFor`).
+6. **Still nothing:** the node goes to `unmapped` and leaves the tree. Its children are translated as children of the nearest translated ancestor, and the children of an unmapped root become roots, so the answer may hold more than one tree.
+
+A `type` node is kept when a library in scope has that type with a component (`source: "given"`) and it passes the fit of step 3; otherwise it is `unmapped` with the reason `unknown-type`.
+
+**The kind `screen`, read from the structure.** When no type of a library is `screen` by its name or its declaration, the types of that library whose component's root `sizing` is the literal `fill` on both axes and whose template has a slot count as that kind, with `source: "structure"`. It is the test the design audit uses to find the root of a screen. No other kind or role has a structural reading, and the server has no list of kinds of screen.
+
+### The answer
+
+| Key         | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trees`     | `[{ tree, nodes, from }]`: each `tree` is a valid `tree` of `create_tree` (only the keys of "The node"), `from` is the path of its root in the role tree.                                                                                                                                                                                                                                                                                                                         |
+| `mapped`    | One entry per node kept: `node` (its path in the role tree), `to` (its path in the answer), `type`, `source` (`declared` and `inferred` say which words of the library's profile gave the role or kind, `structure` and `given` are above), `substituteFor` (what the node asked for, when an alternative of `otherwise` was used), `emphasis` (`{ asked, applied }`, `applied: false` when the type has no such level) and `alternatives` (up to two other candidates that fit). |
+| `unmapped`  | One entry per node left out: `node`, `wanted`, `reason` (`no-type`, `no-slot`, `not-accepted` or `unknown-type`), `candidates` (up to three types that fit the place, each `{ type, name, why }`; it may be empty) and `childrenTo` (the path, in the answer, of the node that received its children, or `null`).                                                                                                                                                                 |
+| `types`     | One entry per type used, `{ type, name, fields, slots }`, to fill the content without one read per type.                                                                                                                                                                                                                                                                                                                                                                          |
+| `counts`    | `{ nodes, mapped, substituted, given, unmapped }`.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `libraries` | The libraries in scope, `[{ spec, name }]`.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `hint`      | Only when `unmapped` is not empty: `<n> node(s) had no type: see "unmapped" (candidates, and where their children went)`.                                                                                                                                                                                                                                                                                                                                                         |
+
+The tool fills no content: the tree is a starting point, and the caller adds the `values` of each node before or after `create_tree`.
+
+### An example
+
+A role tree for a list screen, with no type named:
+
+```json
+{
+  "kind": "screen",
+  "children": [
+    { "kind": "app-bar" },
+    { "role": "searchbox" },
+    {
+      "kind": "list",
+      "children": [
+        { "kind": "list-item" },
+        { "kind": "list-item" },
+        { "kind": "list-item" }
+      ]
+    },
+    { "role": "button", "emphasis": "high" }
+  ]
+}
+```
+
+On `ui` (which declares its roles, kinds and emphasis) the answer has one tree and every node mapped, 8 of 8:
+
+```json
+{
+  "type": "ui/screen",
+  "children": [
+    { "type": "ui/app-bar", "slot": "top" },
+    { "type": "ui/search-field", "slot": "content" },
+    {
+      "type": "ui/list",
+      "slot": "content",
+      "children": [
+        { "type": "ui/list-item" },
+        { "type": "ui/list-item" },
+        { "type": "ui/list-item" }
+      ]
+    },
+    { "type": "ui/button", "values": { "variant": "primary" }, "slot": "content" }
+  ]
+}
+```
+
+On a library that declares nothing (types only, read by their names) the same role tree gives the tree it can build, and the rest in `unmapped`: the root comes by `structure` (`pane`); the `searchbox` has no type (its `candidates` is empty); the `list` has none either, so its three items are placed under the nearest translated ancestor (its `childrenTo` is `trees[0].tree`) and its `candidates` lists the types with a slot that could hold it; and the button carries the option of its emphasis level:
+
+```json
+{
+  "type": "blocks/pane",
+  "children": [
+    { "type": "blocks/header" },
+    { "type": "blocks/entry" },
+    { "type": "blocks/entry" },
+    { "type": "blocks/entry" },
+    { "type": "blocks/action", "values": { "tone": "solid" } }
+  ]
+}
+```
+
+with `counts` `{ nodes: 8, mapped: 6, substituted: 0, given: 0, unmapped: 2 }` and the `hint` `2 node(s) had no type: see "unmapped" (candidates, and where their children went)`. Writing `"otherwise": [{ "role": "textbox" }]` on the search node, and `"otherwise": [{ "kind": "column" }]` on the list node, gives them a substitute when a library has one, and the answer marks it with `substituteFor`.
+
 ## Compatibility
 
 The tree carries no version number, as the tree of `import_measured` does not: it is an argument of the MCP, so the MCP version governs it. Keys are only added, and an unknown key is refused, so an older server refuses a tree with a newer key instead of dropping the key in silence. A file read as a tree holds the root node itself, with no wrapper.

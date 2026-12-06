@@ -5,6 +5,7 @@ import {
   readOperations,
   readSpecJson,
 } from '../support/screenLibraries';
+import { TEAM_BY_ROLES } from '../support/roleTreeSamples';
 import { runOperations } from './designAuditSupport';
 import {
   PROJECT,
@@ -210,4 +211,90 @@ describe('team-list is the Team screen of the fixture', () => {
     expect(read[0]).toEqual(file.tree);
     expect((file.states ?? []).map((s) => s.tree)).toEqual(read.slice(1));
   });
+});
+
+/**
+ * What the plan and the audit give for the translated Team sample, as observed and judged. On `ui` there is
+ * nothing. On `blocks` (nothing declared) the library's own Team screen gives the same `edge-crowded` findings
+ * (its `pane` pads its content by less than the margin the server infers) and the same skipped `type-scale`
+ * check (no `design.typography.roles`), so they come from the library and not from the translation; the plan
+ * has no pending item.
+ */
+const EDGE = (side: string) => ['edge-crowded', 'spacing.screen-margin', side];
+const OBSERVED: Record<
+  string,
+  { pending: string[]; findings: unknown[]; skipped: unknown[] }
+> = {
+  ui: { pending: [], findings: [], skipped: [] },
+  blocks: {
+    pending: [],
+    findings: [
+      'left',
+      'right',
+      'left',
+      'right',
+      'left',
+      'right',
+      'left',
+      'right',
+      'left',
+    ].map(EDGE),
+    skipped: [
+      {
+        check: 'type-scale',
+        inputs: ['typography.roles'],
+        message: expect.stringContaining('The type roles of the library are unknown'),
+        reason: 'unknown-input',
+        rule: 'typography.roles-only',
+      },
+    ],
+  },
+};
+
+// The proof of the role translation (stage #3591, SP5, decision 25): the Team sample, translated by
+// `translate_roles` on each shared library and created in the container of the library's own Team screen. The
+// tool returns a starting tree (the content is filled by the caller), so the tree is created as the tool gave it.
+describe.each(SCREEN_LIBRARIES)('the translated Team sample on $id', (lib) => {
+  let ws: Served;
+  beforeAll(async () => {
+    ws = await libraryWorkspace([lib]);
+  }, 60_000);
+  afterAll(async () => {
+    await ws?.close();
+  });
+
+  /** The container of the library's own Team screen and the trees the tool returned, as one batch. */
+  async function creation(): Promise<Record<string, unknown>[]> {
+    const answer = await ws.mcp.call<{ trees: { tree: IntentNode }[] }>(
+      'translate_roles',
+      { path: `${PROJECT}/specs/${lib.id}`, tree: TEAM_BY_ROLES },
+    );
+    expect(answer.isError).not.toBe(true);
+    expect(answer.data.trees).toHaveLength(1);
+    const frame = readOperations(lib.screens.team)[0]!;
+    return [
+      frame,
+      { op: 'create_tree', container: frame.as, tree: answer.data.trees[0]!.tree },
+    ];
+  }
+
+  it('is created by create_tree with no error', async () => {
+    const planned = await plan(ws.mcp, await creation());
+    expect(planned.errors ?? []).toEqual([]);
+    expect(planned.valid).toBe(true);
+  });
+
+  it('gives what the audit and the plan observe, pinned', async () => {
+    const operations = await creation();
+    const planned = await plan(ws.mcp, operations);
+    const { containers } = await runOperations(lib, operations);
+    expect(containers).toHaveLength(1);
+    const { audit } = containers[0]!;
+    const observed = {
+      pending: planned.issues.new.flatMap((i) => i.issues.map((x) => x.code)).sort(),
+      findings: audit.findings.map((f) => [f.check, f.rule, f.discriminator]),
+      skipped: audit.skipped,
+    };
+    expect(observed).toEqual(OBSERVED[lib.id]);
+  }, 60_000);
 });
