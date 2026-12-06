@@ -10,5 +10,5 @@
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3473408 para 3489792, pela regra do orçamento; acima dos limites, `bug` para o dono revisar.
+- Teto do `dist/index.html` subiu 16 KiB, de 3473408 para 3489792, pela regra do orçamento; acima dos limites, `bug` #4437 para o dono revisar.
 - A tap on a commit in the History window now opens its diff against its parent on the Proposed side (the commit view), instead of the plain snapshot: the review's markers show what the commit changed, and the first commit is read against an empty project.
