@@ -223,9 +223,8 @@ describe('usage-limit text (QL4, #4470): the terms come from the real output of 
     }
   });
 
-  it('the queue skill stays under the line ceiling', () => {
+  it('the queue skill adds no net line (620 `split` items, decision 17; the 625 ceilings follow)', () => {
     const lines = SKILL.split('\n').length;
     expect(lines).toBeLessThanOrEqual(620);
-    expect(lines).toBeLessThan(625);
   });
 });
