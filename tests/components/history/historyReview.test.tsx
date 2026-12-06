@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/preact';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../../src/i18n';
@@ -21,6 +21,8 @@ import {
   renderInEditor,
   type ReviewHarness,
 } from '../review/reviewHarness';
+import { EditorContext } from '../../../src/ui/EditorContext';
+import { COMMIT_TARGET, PAIR_TARGET, openHistoryContext } from './commitView';
 
 // A git-history diff is shown as a read-only synthetic proposal (stage #3219, GH4, decision 8):
 // the review is reused, but no decision control appears anywhere (Details, list, Replacement
@@ -243,5 +245,51 @@ describe('a writable session still shows every control', () => {
         ),
       ).toBe(true),
     );
+  });
+});
+
+describe('a commit view: a tap on a commit opens its diff at After (HC2, decisions 10 and 13)', () => {
+  it('opens its review at After, with no first item selected', async () => {
+    const { base, proposal } = importScenario();
+    const view = await openHistoryContext(base, proposal, COMMIT_TARGET);
+    expect(view.review.proposalId.value).toBe(proposal.id);
+    expect(view.review.view.value).toBe('after');
+    expect(view.review.selected.value?.level).toBe('proposal');
+    expect(view.review.decidable.value).toBe(false);
+  });
+
+  it('Details shows What changes for a changed item, and no decision control', async () => {
+    const { base, proposal } = importScenario();
+    const view = await openHistoryContext(base, proposal, COMMIT_TARGET);
+    act(() => view.review.select({ level: 'item', id: 'M1' }));
+    renderInEditor(
+      { ...view, context: view.context } as unknown as ReviewHarness,
+      <PanelWithShortcuts />,
+      { form: false },
+    );
+    expect(document.querySelector('.what-changes-row')).toBeTruthy();
+    expect(names(decisionControls())).toEqual([]);
+    expect(document.querySelector('[data-decision-control]')).toBeNull();
+  });
+
+  it("a pair still opens at Both, and the commit view's side is its own", async () => {
+    const { base, proposal } = importScenario();
+    const pair = await openHistoryContext(base, proposal, PAIR_TARGET);
+    expect(pair.review.view.value).toBe('both');
+    cleanup();
+    const commit = await openHistoryContext(base, proposal, COMMIT_TARGET);
+    expect(commit.review.view.value).toBe('after');
+    render(
+      <EditorContext.Provider value={commit.context}>
+        <PanelWithShortcuts />
+      </EditorContext.Provider>,
+    );
+    expect(commit.review.view.value).toBe('after');
+  });
+
+  it('a snapshot with no diff (an unreadable parent) opens no review', async () => {
+    const { base, proposal } = importScenario();
+    const view = await openHistoryContext(base, proposal, COMMIT_TARGET, null);
+    expect(view.review.proposalId.value).toBeNull();
   });
 });

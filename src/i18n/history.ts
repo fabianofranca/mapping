@@ -83,6 +83,9 @@ export const historyEnUS = {
   'history.restore.error.not-found': "Couldn't find this commit in the repository.",
   'history.restore.error.unexpected':
     "Couldn't restore this version. Nothing was changed.",
+  // The commit view's Before line (stage #4338, HC2)
+  'history.bar.before': 'Showing the version before this commit',
+  'history.bar.showCommit': 'Show this commit',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -162,5 +165,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.restore.error.not-found': 'Não foi possível achar este commit no repositório.',
   'history.restore.error.unexpected':
     'Não foi possível restaurar esta versão. Nada foi alterado.',
+  'history.bar.before': 'Mostrando a versão anterior a este commit',
+  'history.bar.showCommit': 'Mostrar este commit',
 };
 // portuguese-guard:end

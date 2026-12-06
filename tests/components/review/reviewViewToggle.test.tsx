@@ -6,6 +6,7 @@ import { locale } from '../../../src/store/settings';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ReviewCanvasControls } from '../../../src/ui/review/ReviewCanvasControls';
 import { richScenario } from '../../store/proposalHarness';
+import { COMMIT_TARGET, PAIR_TARGET, openHistoryContext } from '../history/commitView';
 import { PanelWithShortcuts, firstImport, openReviewHarness } from './reviewHarness';
 
 // Stage #3206 (RV1): the review canvas shows Both / Before / After; P toggles Before ↔ After
@@ -84,5 +85,50 @@ describe('"not in this view" notices', () => {
     expect(screen.getByText(t('review.panel.notInView.before'))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: t('review.panel.seeAfter') }));
     expect(h.review.view.value).toBe('after');
+  });
+});
+
+describe('the selector in the History view (HC2, decision 11)', () => {
+  const groupName = () => screen.queryByRole('group', { name: t('review.view.label') });
+
+  it('a commit view has no Both/Before/After group; the legend button stays', async () => {
+    const { base, proposal } = firstImport();
+    const view = await openHistoryContext(base, proposal, COMMIT_TARGET);
+    render(
+      <EditorContext.Provider value={view.context}>
+        <ReviewCanvasControls />
+      </EditorContext.Provider>,
+    );
+    expect(groupName()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Both$/ })).toBeNull();
+    expect(screen.getByRole('button', { name: t('review.legend.open') })).toBeTruthy();
+  });
+
+  it('a pair keeps the group as before', async () => {
+    const { base, proposal } = firstImport();
+    const view = await openHistoryContext(base, proposal, PAIR_TARGET);
+    render(
+      <EditorContext.Provider value={view.context}>
+        <ReviewCanvasControls />
+      </EditorContext.Provider>,
+    );
+    expect(groupName()).toBeTruthy();
+  });
+
+  it('a snapshot with no diff has no review controls at all', async () => {
+    const { base, proposal } = firstImport();
+    const view = await openHistoryContext(base, proposal, COMMIT_TARGET, null);
+    render(
+      <EditorContext.Provider value={view.context}>
+        <ReviewCanvasControls />
+      </EditorContext.Provider>,
+    );
+    expect(groupName()).toBeNull();
+  });
+
+  it("a proposal's review (no History view) keeps the group", async () => {
+    const h = await mount();
+    expect(groupName()).toBeTruthy();
+    expect(h.review.view.value).toBe('both');
   });
 });

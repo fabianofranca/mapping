@@ -96,6 +96,14 @@ describe('captureViewState', () => {
     expect(captureViewState(source).reviewView).toBe('before');
   });
 
+  it("reads no review side in the commit view, so a tap in between keeps the pair's (HC2, decision 12)", async () => {
+    const { source, review } = await setup(true);
+    expect(review.open('P1').ok).toBe(true);
+    review.setView('after');
+    expect(captureViewState({ ...source, commitView: true }).reviewView).toBeNull();
+    expect(captureViewState({ ...source, commitView: false }).reviewView).toBe('after');
+  });
+
   it('reads with peek: an effect that captures does not rerun when the editor changes', async () => {
     const { source, ui, view, session } = await setup();
     let runs = 0;
@@ -277,6 +285,49 @@ describe('applyViewState', () => {
     });
     expect(review.view.peek()).toBe('before');
     expect(second.applied.reviewView).toBe('before');
+  });
+
+  it('the commit view hands the preview over but never applies the wanted side (HC2, decision 12)', async () => {
+    const { target, review, session } = await setup(true);
+    expect(review.open('P1').ok).toBe(true);
+    review.setView('after');
+    const result = applyViewState(
+      target,
+      state({ reviewView: 'before', page: { id: 'PG9', name: 'Page 9' } }),
+      { comparison: true, commitView: true },
+    );
+    // The wanted Before is not applied, and nothing is reported as applied.
+    expect(review.view.peek()).toBe('after');
+    expect(result.applied.reviewView).toBeNull();
+    // A page only the commit has still opens, through the preview.
+    expect(session.page.id.peek()).toBe('PG9');
+    expect(result.missing).toEqual([]);
+  });
+
+  it("a pair's Before survives a commit view in between", async () => {
+    const { target, review, source } = await setup(true);
+    expect(review.open('P1').ok).toBe(true);
+    // The pair, opened with the wanted Before.
+    const pair = applyViewState(target, state({ reviewView: 'before' }), {
+      comparison: true,
+    });
+    expect(pair.applied.reviewView).toBe('before');
+    const wanted0 = nextWanted(
+      state({ reviewView: 'before' }),
+      pair.applied,
+      state({ reviewView: 'before' }),
+    );
+    // A plain tap: the commit view applies nothing and captures nothing.
+    review.setView('after');
+    const tap = applyViewState(target, wanted0, { comparison: true, commitView: true });
+    const captured = captureViewState({ ...source, commitView: true });
+    const wanted1 = nextWanted(wanted0, tap.applied, captured);
+    expect(wanted1.reviewView).toBe('before');
+    // The pair again: still Before.
+    review.setView('both');
+    const again = applyViewState(target, wanted1, { comparison: true });
+    expect(review.view.peek()).toBe('before');
+    expect(again.applied.reviewView).toBe('before');
   });
 
   it('a comparison opens a page only B has, through the review preview', async () => {

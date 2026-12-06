@@ -357,6 +357,19 @@ describe('the selection (decision 10)', () => {
     expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c3, s.c1] });
   });
 
+  it('a commit row carries its parent, and a root commit the empty project (HC2, decision 8)', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    expect(history.target.value).toMatchObject({
+      kind: 'snapshot',
+      source: { id: s.c3.slice(0, 7) },
+      parent: { id: s.c2.slice(0, 7) },
+    });
+    history.select(s.c1);
+    expect(history.target.value).toMatchObject({ kind: 'snapshot', parent: 'empty' });
+  });
+
   it('is Before the lower row whichever was clicked first', async () => {
     const s = await seed();
     const { history } = await ready(s);

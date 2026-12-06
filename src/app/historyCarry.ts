@@ -60,6 +60,11 @@ export interface ViewSource {
   readonly ui: EditorUi;
   readonly review: Pick<ReviewState, 'proposalId' | 'view'>;
   readonly view: Pick<CanvasViewState, 'viewport' | 'size'>;
+  /**
+   * The editor is the commit view (stage #4338, HC2, decision 12): its side is always After and is
+   * not the person's choice, so it captures no review side.
+   */
+  readonly commitView?: boolean;
 }
 
 /** What `applyViewState` writes to: the same pieces, through their own actions. */
@@ -76,6 +81,11 @@ export interface ViewTarget {
 export interface ApplyOptions {
   /** The view opens a comparison (two commits), so it has a review and a side. */
   readonly comparison: boolean;
+  /**
+   * The view is the commit view: it has a review (so its preview is handed over like a
+   * comparison's) at After, whatever side was wanted, and reports no side as applied.
+   */
+  readonly commitView?: boolean;
 }
 
 const sameKey = (a: SelectionItem, b: SelectionItem): boolean =>
@@ -126,9 +136,21 @@ export function captureViewState(source: ViewSource): HistoryViewState {
     viewport: { viewport: source.view.viewport.peek(), size: source.view.size.peek() },
     selection: peekSelectedItems(source.ui),
     reviewView:
-      source.review.proposalId.peek() === null ? null : source.review.view.peek(),
+      source.commitView === true || source.review.proposalId.peek() === null
+        ? null
+        : source.review.view.peek(),
     canvasFilter: source.ui.canvasFilter.peek(),
   };
+}
+
+/**
+ * What the view's review takes from the carry: its preview (a page or perspective only the other
+ * side has opens through it) and the wanted side. A comparison takes both; the commit view has a
+ * review too, so it takes the preview, but it is always at After and takes no side (HC2, decision 12).
+ */
+function reviewUse(options: ApplyOptions): { preview: boolean; side: boolean } {
+  const commit = options.commitView === true;
+  return { preview: options.comparison || commit, side: options.comparison && !commit };
 }
 
 /**
@@ -141,7 +163,8 @@ export function applyViewState(
   options: ApplyOptions,
 ): ApplyResult {
   const { page, perspective, ui, review } = target;
-  if (options.comparison) {
+  const { preview, side } = reviewUse(options);
+  if (preview) {
     // A page or perspective only B has opens through the review's preview (as `revealReviewItem`).
     const proposed = review.derived.proposedProject.peek();
     page.setProposed(proposed);
@@ -149,7 +172,7 @@ export function applyViewState(
   }
   perspective.open(wanted.perspective?.id ?? null);
   page.open(wanted.page.id);
-  if (options.comparison && wanted.reviewView !== null) review.setView(wanted.reviewView);
+  if (side && wanted.reviewView !== null) review.setView(wanted.reviewView);
   ui.canvasFilter.value = wanted.canvasFilter;
   const shown = shownRefs(target);
   const selection = selectWanted(target, wanted);
@@ -162,7 +185,7 @@ export function applyViewState(
       perspective: shown.perspective,
       viewport: wanted.viewport,
       selection: selection.items,
-      reviewView: options.comparison ? review.view.peek() : null,
+      reviewView: side ? review.view.peek() : null,
       canvasFilter: wanted.canvasFilter,
     },
     missing: missingPieces(shown, wanted, selection.missing),
