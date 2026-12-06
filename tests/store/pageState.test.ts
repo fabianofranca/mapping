@@ -320,6 +320,31 @@ describe("the open page with the review's proposed pages", () => {
     expect(session.page.perspectiveCounts.value.get('V')).toBe(0);
   });
 
+  it('lists the pages the proposal deletes, in committed order, only while a proposed project is set', async () => {
+    const { session } = await start();
+    expect(session.page.deletedByProposal.value.size).toBe(0);
+    expect(session.page.deletedPages.value).toEqual([]);
+    let preview = deletePage(pagesProject(), 'PG3', { discard: true });
+    preview = deletePage(preview, 'PG2', { discard: true });
+    session.page.setProposed(preview);
+    expect([...session.page.deletedByProposal.value]).toEqual(['PG2', 'PG3']);
+    expect(session.page.deletedPages.value.map((g) => g.id)).toEqual(['PG2', 'PG3']);
+    // `pages` stays the list of openable pages.
+    expect(session.page.pages.value.map((g) => g.id)).toEqual(['PG1']);
+    session.page.setProposed(null);
+    expect(session.page.deletedByProposal.value.size).toBe(0);
+    expect(session.page.deletedPages.value).toEqual([]);
+  });
+
+  it('counts a deleted page as the committed project has it', async () => {
+    const { session } = await start();
+    const was = session.page.rootCounts.value;
+    expect(was.get('PG2')).toBe(2);
+    session.page.setProposed(deletePage(pagesProject(), 'PG2', { discard: true }));
+    expect(session.page.rootCounts.value.get('PG2')).toBe(2);
+    expect(session.page.rootCounts.value.get('PG1')).toBe(was.get('PG1'));
+  });
+
   it('a perspective the proposal deletes keeps its count of the current project', async () => {
     const { session } = await start();
     expect(session.page.perspectiveCounts.value.get('V')).toBe(1);
