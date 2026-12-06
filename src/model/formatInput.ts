@@ -23,6 +23,7 @@ import { projectIndex } from './projectIndex';
 import { formatAnyRef } from './refGrammar';
 import { parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
+import { resolvedPlain, resolvedValues } from './styleResolve';
 import type { Spec, SpecColumn, SpecField } from './spec';
 import type {
   Annotation,
@@ -111,10 +112,18 @@ function rowCodesOf(
   const cacheKey = `${annotation.id}\0${key}`;
   let codes = ctx.rowCodes.get(cacheKey);
   if (codes === undefined) {
-    codes = shortCodesFor(tableRows(annotation.values?.[key]).map((r) => r._id));
+    codes = shortCodesFor(tableRows(resolvedOf(ctx, annotation)[key]).map((r) => r._id));
     ctx.rowCodes.set(cacheKey, codes);
   }
   return codes;
+}
+
+/** The meaning of the annotation's fields (a linked field that follows a style carries the style's value). */
+function resolvedOf(ctx: Context, annotation: Annotation): Record<string, JsonValue> {
+  const type = annotation.type
+    ? findSpecType(ctx.project, annotation.type)?.type
+    : undefined;
+  return type ? resolvedPlain(ctx.project, annotation, type) : (annotation.values ?? {});
 }
 
 function refOf(ctx: Context, kind: ItemKind, id: string): string {
@@ -193,21 +202,36 @@ function cellValue(
   return column.type === 'ref' ? refValueText(ctx, value) : (value ?? null);
 }
 
+/** Whether the table's rows come from the annotation's style: they are not stored in the annotation. */
+function rowsFromStyle(ctx: Context, annotation: Annotation, key: string): boolean {
+  const type = annotation.type
+    ? findSpecType(ctx.project, annotation.type)?.type
+    : undefined;
+  return (
+    type !== undefined &&
+    resolvedValues(ctx.project, annotation, type)[key]?.from === 'style'
+  );
+}
+
 function rowsOf(
   ctx: Context,
   annotation: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
-  const rows = tableRows(annotation.values?.[field.key]);
+  const rows = tableRows(resolvedOf(ctx, annotation)[field.key]);
   const codes = rowCodesOf(ctx, annotation, field.key);
   const code = shortCode(ctx.project, 'a', annotation.id);
+  // A row of the style is the style's, shared by every annotation that follows it: no reference can find it.
+  const fromStyle = rowsFromStyle(ctx, annotation, field.key);
   return rows.map((row) => ({
-    ref: formatAnyRef(ctx.name, {
-      type: 'row',
-      annotation: code,
-      key: field.key,
-      row: codes.get(row._id) ?? normalizeId(row._id).slice(0, 8),
-    }),
+    ref: fromStyle
+      ? null
+      : formatAnyRef(ctx.name, {
+          type: 'row',
+          annotation: code,
+          key: field.key,
+          row: codes.get(row._id) ?? normalizeId(row._id).slice(0, 8),
+        }),
     values: Object.fromEntries(
       field.columns.map((c) => [c.key, cellValue(ctx, c, row[c.key])]),
     ),
@@ -226,9 +250,10 @@ function fieldsOf(
     : [];
   const values: Record<string, JsonValue> = {};
   const rows: Record<string, FormatInputRow[]> = {};
+  const resolved = resolvedOf(ctx, annotation);
   for (const field of fields) {
     if (field.type === 'table') rows[field.key] = rowsOf(ctx, annotation, field);
-    else values[field.key] = cellValue(ctx, field, annotation.values?.[field.key]);
+    else values[field.key] = cellValue(ctx, field, resolved[field.key]);
   }
   return { values, rows };
 }

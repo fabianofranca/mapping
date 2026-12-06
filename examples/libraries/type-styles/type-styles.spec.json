@@ -1,0 +1,115 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 31,
+  "id": "type-styles",
+  "name": "Type styles",
+  "version": 1,
+  "description": "Example of the fields that let a project keep named styles of a type: a Tag with a `color` and an `icon` field, `appearance` on a field (linked or copied) and example `styles`. The Tag draws its color, its icon and its variant, and shows the name of its style through the `$style.name` pseudo-field.",
+  "icons": "icons/icons.json",
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "tag",
+          "name": "Tag",
+          "description": "A small label with an icon, a color and a variant. Its look (color, icon and variant) is linked in a style; the label and the note are copied.",
+          "component": "components/tag.json",
+          "doc": "docs/tag.md",
+          "labelField": "label",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "default": "Tag"
+            },
+            {
+              "key": "variant",
+              "label": "Variant",
+              "type": "enum",
+              "options": ["solid", "outline"],
+              "default": "solid"
+            },
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "color",
+              "default": "#2563EB"
+            },
+            {
+              "key": "icon",
+              "label": "Icon",
+              "type": "icon",
+              "default": "dot"
+            },
+            {
+              "key": "notes",
+              "label": "Notes",
+              "type": "string",
+              "appearance": true,
+              "codeOnly": true
+            },
+            {
+              "key": "legend",
+              "label": "Legend",
+              "type": "table",
+              "appearance": false,
+              "columns": [
+                {
+                  "key": "name",
+                  "label": "Name",
+                  "type": "string"
+                },
+                {
+                  "key": "color",
+                  "label": "Color",
+                  "type": "color"
+                },
+                {
+                  "key": "icon",
+                  "label": "Icon",
+                  "type": "icon"
+                }
+              ],
+              "codeOnly": true
+            }
+          ],
+          "examples": [
+            {
+              "name": "Default",
+              "values": {
+                "label": "New",
+                "variant": "solid",
+                "color": "#2563EB",
+                "icon": "dot"
+              }
+            }
+          ],
+          "styles": [
+            {
+              "name": "Success",
+              "description": "A finished or healthy state, in green with a check.",
+              "values": {
+                "variant": "solid",
+                "color": "#15803D",
+                "icon": "check"
+              }
+            },
+            {
+              "name": "Warning",
+              "description": "Something that needs attention, outlined in amber with a bell.",
+              "values": {
+                "variant": "outline",
+                "color": "#B45309",
+                "icon": "bell"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

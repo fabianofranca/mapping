@@ -198,6 +198,21 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **Scripts.** R54 in `docs/TESTING.md` ("Intended overflow and absolute children").
 
+### `examples/libraries/type-styles/`
+
+**What it is.** The example of the **type styles** stage (#4147): one type, **Tag** (`tag`, a pill that hugs its content, 28 high), with the fields `label` (`string`), `variant` (`enum`, `solid` or `outline`), `color` (`color`), `icon` (`icon`), `notes` (`string`, `appearance: true`) and `legend` (a `table` with a `color` and an `icon` column). The icon set (`icons/icons.json`) has `dot`, `check` and `bell`. The type has two example `styles` (**Success** and **Warning**) and its document has a "Styles" section that explains them. The specialization is `formatVersion` 31.
+
+**How to open.** **Specializations** › **Apply folder…** and pick the folder; mark a Tag. With the MCP server, apply the folder to a project and call `render_marking` on it, or read it with `list_reference_libraries` (`id` `type-styles`) and `get_reference_file`.
+
+**What you can see.**
+
+- The Tag draws its `color` (a filled pill in `solid`, only the border and the content in `outline`), its `icon` from the set and its `label`. When the annotation has a style, the tag also writes the style's name after the label (`{ "$field": "$style.name" }`); without a style that text is empty.
+- `variant`, `color` and `icon` are **linked** in a style (the type's field types decide it: `enum`, `color` and `icon`), `label` is copied (a `string`), and `notes` is linked because it says `appearance: true`. The `legend` table is copied and `notes` and `legend` are `codeOnly`: no drawing reads them, and the package still validates with no warning.
+- The two `styles` are suggestions: they do not enter a project by themselves. An agent reads them with `get_specialization` and the type's document, and proposes them to the person (`docs/AGENT-GUIDE.md`, "Styles and settings").
+- The package validates with no error and no warning, and each example style draws with no warning (`tests/examples/typeStylesLibrary.test.ts`).
+
+**Scripts.** R95 in `docs/TESTING.md` ("Type styles and icon packs").
+
 ### `examples/libraries/data-model/`
 
 **What it is.** The example of the **file formats** (`fileFormats`, `formatVersion` 20) for a specialization **without components**: the data model of a service. Two types, **Class** (the `attributes` table: name, type, required, example) and **Endpoint** (method, path, request, response, timeout), and two formats, each one a plugin with `generate` and `parse`: **OpenAPI** (`yaml`, OpenAPI 3.0.3: the classes become `components.schemas`, the endpoints become `paths`) and **Attributes CSV** (`csv`, one line per attribute of each class).
@@ -408,6 +423,11 @@ When one exists, the example is from `libraries/`. The features of the file form
 | `enum` and boolean as `enum`                                                      | `button.enabled` and `button.style` (`material3-compose`); class visibility (`kotlin`)                                    |
 | `table`                                                                           | Note: `rows` (`notes`); Properties and Functions (`kotlin`); `action.parameters` (`sdui.json`)                            |
 | `ref` and `accepts`                                                               | `outer` and **Mapped type** (`kotlin`); `input.data` with `free` (`sdui.json`)                                            |
+| `color` field and `color` table column                                            | Tag `color` and the `legend` column `color` (`type-styles`)                                                               |
+| `icon` field and `icon` table column                                              | Tag `icon` and the `legend` column `icon` (`type-styles`)                                                                 |
+| `appearance` on a field (linked or copied)                                        | Tag `notes` (`type-styles`)                                                                                               |
+| `styles` on a type (example styles)                                               | Tag: **Success** and **Warning** (`type-styles`)                                                                          |
+| `$style.name` in a component                                                      | Tag, the text after the label (`type-styles`)                                                                             |
 | Tags (`tags`) and `rowLabel`                                                      | Properties with `data-field` and `kotlin-property` (`kotlin`); `class.attributes` (`data-model.json`)                     |
 | `suggestions`                                                                     | **Type** column of Properties (`kotlin`); icon fields (`material3-compose`)                                               |
 | `linkedRef`                                                                       | **Type** columns of Properties and Supertypes (`kotlin`); `examples/suggestions-kotlin.zip` shows the use                 |

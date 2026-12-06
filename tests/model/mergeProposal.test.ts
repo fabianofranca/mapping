@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PROPOSAL_STYLES_FORMAT_VERSION,
   addPerspective,
   buildMergeProposal,
   mergeProjects,
@@ -102,5 +103,29 @@ describe('buildMergeProposal', () => {
     if (!back.ok) throw new Error(back.errors.join('; '));
     expect(back.proposal).toEqual(p);
     expect(serializeProposal(back.proposal)).toBe(text);
+  });
+
+  it('writes formatVersion 16 with no style, icon pack or annotation style, and 18 with one', () => {
+    const { result } = merged();
+    const plain = buildMergeProposal(result, { id: 'MERGE5', createdAt: AT });
+    expect(plain.formatVersion).toBe(16);
+    const change = {
+      id: 'c2',
+      kind: 'create' as const,
+      entity: 'style' as const,
+      entityId: 'S1',
+      imageId: null,
+      markingId: null,
+      field: null,
+      from: null,
+      to: { id: 'S1', name: 'New', type: { specId: 'x', typeId: 'y' }, values: {} },
+    };
+    const styled = buildMergeProposal(
+      { ...result, conflicts: [...result.conflicts, change] },
+      { id: 'MERGE6', createdAt: AT },
+    );
+    expect(styled.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
+    expect(styled.formatVersion).toBe(18);
+    expect(styled.merge).toBeDefined();
   });
 });

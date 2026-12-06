@@ -4,6 +4,7 @@ import { annotationWithLinked, checkRole } from './links';
 import { findById, moveItem, normalizeOptionalName, updateById } from './project';
 import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
+import { sameFieldValue } from './specStyles';
 import {
   DEFAULT_LABEL_TEXTS,
   isRecord,
@@ -14,7 +15,6 @@ import {
   type LabelTexts,
 } from './refs';
 import {
-  isIsoDate,
   typeAppliesTo,
   type SpecAnnotationType,
   type SpecColumn,
@@ -47,30 +47,15 @@ import type {
 // links with `allowedChildren`/`requiresOwner` and conversion to a free annotation. See
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
-/** Empty field: `null`, absent or empty text. */
-export function isEmptyValue(value: JsonValue | undefined): boolean {
-  return value === undefined || value === null || value === '';
-}
+import { checkSimpleValue, isEmptyValue } from './fieldValues';
+import {
+  resolvedPlain,
+  styleLinkedValue,
+  styleOf,
+  valuesWithStyle,
+} from './styleResolve';
 
-export type ValueProblem = 'invalid-value' | 'unknown-option';
-
-/** Checks a non-empty value against a simple field (or column). */
-export function checkSimpleValue(
-  field: SpecSimpleColumn,
-  value: JsonValue,
-): ValueProblem | null {
-  switch (field.type) {
-    case 'string':
-      return typeof value === 'string' ? null : 'invalid-value';
-    case 'number':
-      return typeof value === 'number' && Number.isFinite(value) ? null : 'invalid-value';
-    case 'date':
-      return typeof value === 'string' && isIsoDate(value) ? null : 'invalid-value';
-    case 'enum':
-      if (typeof value !== 'string') return 'invalid-value';
-      return field.options.includes(value) ? null : 'unknown-option';
-  }
-}
+export { checkSimpleValue, isEmptyValue, type ValueProblem } from './fieldValues';
 
 /** Initial value of the field: the `default`, `[]` for `table` and `null` for the rest. */
 export function defaultFieldValue(field: SpecField): JsonValue {
@@ -151,6 +136,35 @@ export interface NewTypedAnnotationArgs {
   readonly parentAnnotationId?: string | null;
   /** Role in the owner (id of a `childRoles` of the owner's type); only with an owner. */
   readonly parentRole?: string | null;
+  /**
+   * Id of a style of the type (v30): the annotation is created using it: the linked fields it sets are stored empty,
+   * the copied ones take its values and the rest take their defaults (decision 16).
+   */
+  readonly style?: string;
+  /** Id of a new table row copied from the style (default: a random UUID). */
+  readonly newRowId?: () => string;
+}
+
+/** The values of a new annotation: the defaults, with the style's on top when it is created using one (decision 16). */
+function initialValues(
+  p: Project,
+  type: SpecAnnotationType,
+  args: NewTypedAnnotationArgs,
+): TypedValues {
+  const defaults = defaultValues(type);
+  if (args.style === undefined) return defaults;
+  const style =
+    projectIndex(p).styles.get(args.style) ?? fail('unknown-style', args.style);
+  if (style.type.specId !== args.type.specId || style.type.typeId !== args.type.typeId) {
+    fail('style-type-mismatch', args.style);
+  }
+  return valuesWithStyle(
+    defaults,
+    type,
+    style,
+    args.newRowId ?? (() => crypto.randomUUID()),
+    false,
+  );
 }
 
 /**
@@ -208,8 +222,9 @@ export function withTypedAnnotation(p: Project, args: NewTypedAnnotationArgs): P
     parentAnnotationId: ownerId,
     parentRole: role,
     type: { specId: args.type.specId, typeId: args.type.typeId },
-    values: defaultValues(resolved.type),
+    values: initialValues(p, resolved.type, args),
     entries: [],
+    ...(args.style === undefined ? {} : { style: args.style }),
   };
   return { ...p, annotations: [...p.annotations, annotation] };
 }
@@ -289,6 +304,24 @@ function fieldValueOf(
 }
 
 /**
+ * A linked field edited to the very value its style gives is stored empty, which keeps the link (decision 18);
+ * any other value is stored as it is.
+ */
+function followStyle(
+  p: Project,
+  a: Annotation,
+  type: SpecAnnotationType,
+  key: string,
+  value: JsonValue,
+): JsonValue {
+  const style = styleOf(p, a);
+  const field = fieldOf(type, key);
+  if (style === undefined || !field) return value;
+  const given = styleLinkedValue(style, field);
+  return given !== undefined && sameFieldValue(field, given, value) ? null : value;
+}
+
+/**
  * Sets several fields at once (a single project update, one undo entry), with the same rules as
  * `setFieldValue` for each value. If any fails, nothing is written.
  */
@@ -300,7 +333,7 @@ export function setFieldValues(
   return updateValues(p, annotationId, (current, type, a) => {
     const next: Record<string, JsonValue> = { ...current };
     for (const [key, value] of Object.entries(values)) {
-      next[key] = fieldValueOf(p, type, a.id, key, value);
+      next[key] = followStyle(p, a, type, key, fieldValueOf(p, type, a.id, key, value));
     }
     return next;
   });
@@ -492,12 +525,20 @@ export function freeVersionOf(
 ): Annotation {
   if (!a.type) return a;
   const newId = options.newId ?? (() => crypto.randomUUID());
-  const entries: Entry[] = typedValuesToPairs(p, a, options.texts).map((pair) => ({
+  // The pairs say what the annotation meant, so a value that came from its style is written too (v30).
+  const type = typeOfAnnotation(p, a)?.type;
+  const meant =
+    a.style !== undefined && type !== undefined
+      ? { ...a, values: { ...a.values, ...resolvedPlain(p, a, type) } }
+      : a;
+  const entries: Entry[] = typedValuesToPairs(p, meant, options.texts).map((pair) => ({
     id: newId(),
     ...pair,
   }));
+  const { style: _style, ...rest } = a;
+  void _style;
   return {
-    ...a,
+    ...rest,
     name: a.name ?? instanceLabel(p, a) ?? typeOfAnnotation(p, a)?.type.name ?? null,
     type: null,
     values: null,

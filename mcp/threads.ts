@@ -11,6 +11,7 @@ import {
   extractCitations,
   fail,
   lastMessage,
+  meaningValues,
   layerShortCode,
   matchLayerCode,
   liveCitation,
@@ -283,7 +284,9 @@ function targetPath(env: Env, target: CitationTarget): string {
 function partValue(env: Env, target: CitationTarget): unknown {
   const owner =
     'annotationId' in target ? annotationOf(env, target.annotationId) : undefined;
-  if (target.kind === 'field') return owner?.values?.[target.key] ?? null;
+  if (target.kind === 'field') {
+    return (owner ? meaningValues(env.refs.project, owner)?.[target.key] : null) ?? null;
+  }
   if (target.kind === 'entry') {
     return owner?.entries.find((e) => e.id === target.entryId)?.value ?? null;
   }
@@ -1169,7 +1172,7 @@ function fieldView(item: ResolvedItem, annotation: Annotation, base: SubBase): J
     ref: partRefOf(item.refs.projectName, item.refs.project, target),
     ...base,
     key: sub.key,
-    value: annotation.values?.[sub.key] ?? null,
+    value: meaningValues(item.refs.project, annotation)?.[sub.key] ?? null,
   };
 }
 

@@ -15,15 +15,26 @@ import {
   addContainer,
   addLayer,
   buildProposal,
+  createIconPack,
   imageCanvasRect,
   parseProposalText,
   rectsOverlap,
   proposalFilePath,
   serializeProposal,
+  type Change,
+  type Project,
   type Proposal,
   type ProjectContainer,
   type Rect,
 } from '../../src/model';
+import {
+  ICONS_FORMAT,
+  ICONS_FORMAT_VERSION,
+  type IconSet,
+} from '../../src/model/components/icons';
+import { Refs } from '../../mcp/items';
+import type { LoadedProject } from '../../mcp/projects';
+import { ProposalLabels } from '../../mcp/proposalViews';
 import { ToolError } from '../../mcp/errors';
 import { Roots } from '../../mcp/paths';
 import {
@@ -604,6 +615,7 @@ describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
       ['specs/lib/lib.spec.json', bytes(123, 125)],
       ['specs/lib/components/a.json', bytes(91, 93)],
     ]),
+    iconPacks: new Map([['icons/brand.json', bytes(123, 125)]]),
   };
 
   it('writes the images and the package files under the new folder, proposal.json last', async () => {
@@ -622,7 +634,15 @@ describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
       Buffer.from([91, 93]),
     );
     expect(read(dir, id).id).toBe('merge-1');
-    expect(readdirSync(folder).sort()).toEqual(['images', 'proposal.json', 'specs']);
+    expect(readFileSync(join(folder, 'icons', 'brand.json'))).toEqual(
+      Buffer.from([123, 125]),
+    );
+    expect(readdirSync(folder).sort()).toEqual([
+      'icons',
+      'images',
+      'proposal.json',
+      'specs',
+    ]);
   });
 
   it('a failure while writing a file removes the new folder whole, with proposals/ if it was the only one', async () => {
@@ -631,6 +651,7 @@ describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
     const bad = {
       images: files.images,
       packages: new Map([['specs/../escape.json', bytes(1)]]),
+      iconPacks: new Map<string, Uint8Array>(),
     };
     await expect(
       writeMergeProposal(
@@ -665,7 +686,11 @@ describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
         dir,
         () => 'merge-1',
         (proposalId) => ({ ...proposal, id: proposalId }),
-        { images: new Map([['elsewhere/x.png', bytes(1)]]), packages: new Map() },
+        {
+          images: new Map([['elsewhere/x.png', bytes(1)]]),
+          packages: new Map(),
+          iconPacks: new Map(),
+        },
       ),
     ).rejects.toThrow(/invalid path/);
     expect(existsSync(join(dir, 'proposals'))).toBe(false);
@@ -682,5 +707,146 @@ describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
     expect(
       readFileSync(join(dir, 'proposals', 'merge-1', 'images', 'theirs-I1.png'), 'utf8'),
     ).toBe('mine');
+  });
+});
+
+describe('icon pack files of a proposal (stage #4147, TS5)', () => {
+  const pack = {
+    format: ICONS_FORMAT,
+    formatVersion: ICONS_FORMAT_VERSION,
+    viewBox: [24, 24],
+    icons: { a: { paths: [{ d: 'M0 0h24v24H0z' }] } },
+  } as unknown as IconSet;
+  const packBytes = new Uint8Array(Buffer.from(JSON.stringify(pack)));
+
+  /** The proposal that creates the pack `brand`, and the same one with that change withdrawn. */
+  function packSetup() {
+    const base = setup();
+    const baseProject = projectWithLayer({
+      name: 'P',
+      now: NOW,
+      firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },
+    });
+    const withPack = createIconPack(baseProject, {
+      id: 'brand',
+      name: 'Brand',
+      icons: pack,
+    });
+    const proposal = buildProposal(baseProject, withPack, {
+      id: 'prop-1',
+      title: 'Pack',
+      createdAt: NOW,
+    });
+    const without: Proposal = {
+      ...proposal,
+      changes: proposal.changes.filter((c) => c.entity !== 'iconPack'),
+    };
+    return { ...base, proposal, without };
+  }
+
+  const revise = ({ roots, location }: ReturnType<typeof packSetup>, next: Proposal) =>
+    reviseStored(roots, location, 'prop-1', true, async () => ({
+      proposal: next,
+      images: new Map(),
+      check: async () => {},
+      result: null,
+    }));
+
+  it('writes the pack file at proposals/<id>/icons/<id>.json, before the proposal.json', async () => {
+    const { roots, dir, location, proposal } = packSetup();
+    expect(proposal.formatVersion).toBe(18);
+    const result = await writeNewProposal(
+      roots,
+      location,
+      proposal,
+      new Map(),
+      new Map(),
+      new Map([['icons/brand.json', packBytes]]),
+    );
+    expect(result.writtenIconPack).toEqual(['proposals/prop-1/icons/brand.json']);
+    expect(readFileSync(join(dir, 'proposals', 'prop-1', 'icons', 'brand.json'))).toEqual(
+      Buffer.from(packBytes),
+    );
+    expect(readdirSync(join(dir, 'proposals', 'prop-1')).sort()).toEqual([
+      'icons',
+      'proposal.json',
+    ]);
+  });
+
+  it('refuses a path that is not icons/<id>.json with a valid id, and leaves nothing behind', async () => {
+    const { roots, dir, location, proposal } = packSetup();
+    for (const bad of [
+      'icons/Brand.json',
+      'icons/../escape.json',
+      'icons/a/b.json',
+      'icons/brand.png',
+      'images/brand.json',
+      'specs/lib/brand.json',
+      '../icons/brand.json',
+      'icons/brand\\x.json',
+      'icons/.json',
+    ]) {
+      await expect(
+        writeNewProposal(
+          roots,
+          location,
+          proposal,
+          new Map(),
+          new Map(),
+          new Map([[bad, packBytes]]),
+        ),
+      ).rejects.toThrow(/invalid path/);
+      expect(existsSync(join(dir, 'proposals', 'prop-1'))).toBe(false);
+    }
+  });
+
+  it('a revision that still cites the pack keeps its file; one that drops the change removes it', async () => {
+    const ctx = packSetup();
+    await writeNewProposal(
+      ctx.roots,
+      ctx.location,
+      ctx.proposal,
+      new Map(),
+      new Map(),
+      new Map([['icons/brand.json', packBytes]]),
+    );
+    const file = join(ctx.dir, 'proposals', 'prop-1', 'icons', 'brand.json');
+    await revise(ctx, ctx.proposal);
+    expect(existsSync(file)).toBe(true);
+    await revise(ctx, ctx.without);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('names the style and the icon pack in the text of a change: the proposed name, else the current one', () => {
+    const refsOf = (project: Project) =>
+      new Refs({ project, location: { name: 'p' } } as unknown as LoadedProject);
+    const current = createIconPack(
+      projectWithLayer({
+        name: 'P',
+        now: NOW,
+        firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },
+      }),
+      { id: 'old', name: 'Old pack', icons: pack },
+    );
+    const proposed = createIconPack(current, { id: 'brand', name: 'Brand', icons: pack });
+    const labels = ProposalLabels.ofRefs(refsOf(proposed), refsOf(current));
+    const target = (entity: 'style' | 'iconPack', entityId: string) =>
+      labels.target({ entity, entityId } as Change);
+    expect(target('iconPack', 'brand')).toBe('icon pack "Brand"');
+    expect(target('iconPack', 'old')).toBe('icon pack "Old pack"');
+    expect(target('iconPack', 'nope')).toBe('icon pack "nope"');
+    expect(target('style', 'S9')).toBe('style "S9"');
+  });
+
+  it('reviseStored refuses an icons folder that points outside the roots', async () => {
+    const ctx = packSetup();
+    await writeNewProposal(ctx.roots, ctx.location, ctx.without, new Map());
+    const outside = mkdtempSync(join(tmpdir(), 'mapping-out-'));
+    writeFileSync(join(outside, 'segredo.txt'), 'do not delete');
+    symlinkSync(outside, join(ctx.dir, 'proposals', 'prop-1', 'icons'), 'dir');
+    await expect(revise(ctx, ctx.without)).rejects.toMatchObject({
+      code: 'outside-roots',
+    });
+    expect(readdirSync(outside)).toEqual(['segredo.txt']);
   });
 });

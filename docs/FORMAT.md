@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v29)
+# Format of `mapping.json` (schema v30)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -16,6 +16,7 @@ my-project/
 │   └── material3/    # library package (formatVersion 4): the specialization's folder
 │       ├── material3.spec.json
 │       ├── components/ docs/ examples/ fonts/
+├── icons/            # icon packs of the project (v30): one `mapping-icons` file per pack, `icons/<id>.json`
 ├── proposals/        # change proposals (see PROPOSAL-FORMAT.md)
 │   └── 8c1f…/
 │       ├── proposal.json
@@ -100,7 +101,7 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 
 | Field              | Type    | Description                                                                                                                                 |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`    | `21`    | Schema version.                                                                                                                             |
+| `schemaVersion`    | `30`    | Schema version.                                                                                                                             |
 | `revision`         | integer | Write counter (v6, see below).                                                                                                              |
 | `app`              | string  | Always `"mapping"` (reading also accepts `"mapeador-imagens"`).                                                                             |
 | `coordinateSystem` | string  | Always `"image-pixels-exif-oriented"`: image pixels, EXIF applied.                                                                          |
@@ -108,6 +109,8 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 | `specializations`  | array   | Applied specializations (see v4).                                                                                                           |
 | `platformRepos`    | object  | Local clone of each platform (v7; only `localPath` since v11, see below).                                                                   |
 | `docRepos`         | object  | Local clone of each documents repository (v14, see "Fields of v14").                                                                        |
+| `styles`           | array   | Type styles (v30, optional, never written empty): `{ id, name, type: { specId, typeId }, values }`, see "Fields of v30".                    |
+| `iconPacks`        | array   | Icon packs (v30, optional, never written empty): `{ id, name, file }`, see "Fields of v30".                                                 |
 | `pages`            | array   | The project's pages (v21, at least one): `id` and `name` (see "Fields of v21"). Absent reads as `[]`, which the repair turns into one page. |
 | `drawingMode`      | object  | The project's drawing mode (v18; a map axis → entry since v24, optional, see "Fields of v24").                                              |
 | `direction`        | string  | The project's reading direction (v20, optional, see "Fields of v20").                                                                       |
@@ -146,7 +149,7 @@ See "Fields of v16 (perspectives)", "Fields of v28 (arrow layout per perspective
 
 **`annotations[]`**: `id`; `markingId` (the id of a marking **or of an arrow**, v13); `layerId`; `name` (`string` or `null`);
 `parentAnnotationId`; `parentRole` (v14: the role in the owner, `string` or `null`; see "Fields of v14"); `type`, `values` and `entries` (see v4). Free: `type` and `values` are `null`.
-Typed: both filled in and `entries` empty.
+Typed: both filled in and `entries` empty. `style` (v30, optional): the id of a type style of the annotation's own type; absent when none, `null` is never written.
 
 ## Validity rules
 
@@ -172,6 +175,8 @@ file on read.
   (`arrow-endpoint-missing`, `arrow-self`); its id does not repeat that of a marking or of another arrow
   (`duplicate-id`). Nothing else is an invariant: two identical arrows are allowed.
 - Perspective and arrival (v16): see "Fields of v16 (perspectives)" (`perspective-*`, `arrival-*` and the `duplicate-id` between perspectives).
+- Type styles (v30): style `id` unique; `name` trimmed, non-empty and unique per type ignoring case; `values` holds only fields of the style's type, never a `ref` field, and each `table` row carries a `_id`. An annotation's `style` names a style of its own type, otherwise the repair drops the link. A style whose type no applied specialization declares is kept and inert; a value its field now refuses is kept and ignored by the resolution (`get_project` and the configuration window flag them `orphan`/`invalidValues`; Diagnostics has no entry). See "Fields of v30".
+- Icon packs (v30): `id` matches `^[a-z0-9][a-z0-9-]*$` and is unique; `name` is non-empty and unique ignoring case; `file` is exactly `icons/<id>.json`.
 - Pairs (`entries`): key non-empty (after `trim`) and unique within the annotation; pair ids unique in the project.
 - `table` rows: `_id` unique within the list.
 - `source` (v8): `null` or `{ system, id, url }`, with `system` and `id` non-empty strings and `url` a string or
@@ -1365,6 +1370,29 @@ v29 takes layers out of the perspective: a perspective is only a **cut of contai
 
 Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a conversation anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
 
+## Fields of v30 (type styles and icon packs)
+
+v30 adds two optional root lists and one optional annotation field. Each is absent when empty and never written empty; an older app opens a v30 project read-only.
+
+- **`styles`**: `[{ id, name, type: { specId, typeId }, values }]`. A style is a named set of values for one annotation type. `values` has the same shape as a typed annotation's, holds only fields of the type and never a `ref` field; `table` rows carry `_id`.
+- **`iconPacks`**: `[{ id, name, file }]`, with `file` exactly `icons/<id>.json`. The content is a `mapping-icons` file (formatVersion 1 to 4) that lives in memory (`ProjectIconPack.icons: IconSet | null`), not in `mapping.json`; a missing or invalid file loads as a pack with no icons and an `open.readIconPack` entry in Diagnostics. The session writes `icons/<id>.json` before `mapping.json` and removes a file no longer cited after it; the zip carries the `icons/` folder.
+- **`annotations[].style`**: a style id of the annotation's own type; absent when none.
+
+**Resolution order, per field** (`resolvedValues` in `src/model/styleResolve.ts`, memoized by project version): the stored non-empty value of the annotation; else, with a style of the type, a linked field and a valid non-empty style value, the style's; else the stored empty value.
+
+**Linked and copied.** `enum`, `number`, `color` and `icon` are linked: the annotation can keep the field empty and follow the style. `string`, `date` and `table` are copied into the annotation, unless the library field says `appearance` (`true` linked, `false` copied). A `ref` field never goes in a style.
+
+**Operations** (`src/model/styles.ts`, one undo entry each):
+
+- Creating an annotation with a style stores the linked fields the style sets empty and copies the copied fields (new row ids). `applyStyle` sets `style`, clears the linked fields the style sets and writes copied fields only where empty (an annotation that already had a style detaches from it first).
+- An **override** is a linked field the style sets that the annotation stores non-empty. Editing a linked field to the style's own value stores it empty (the link stays). Reset clears one or all overrides.
+- **Detach** writes the style's linked values into the cleared fields and drops `style`, so the look does not change. It is the only way to leave a style ("None" in the picker and `style: null` in an MCP batch detach).
+- Editing a style changes its name or values for every user in one undo entry; a linked key the style gains is cleared on the users whose stored value is empty or equals the field's spec default. Deleting a style detaches every user first, in one undo entry.
+
+### Migration v29 → v30
+
+Adds nothing: the keys are absent. The file only gets the number bumped on save.
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1375,7 +1403,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). On save, the
-file becomes v29 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). On save, the
+file becomes v30 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
-Files of a newer version open read-only.
+Files of a newer version open read-only (an older app opens a v30 project read-only).

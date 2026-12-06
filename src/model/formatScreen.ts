@@ -1,6 +1,6 @@
 import type { SpecComponents } from './componentCatalog';
 import { createDrawingCache, type ComponentDrawing } from './componentDrawings';
-import { drawingValues } from './componentValues';
+import { drawingValues, type DrawingValues } from './componentValues';
 import { resolveBackground } from './containerBackground';
 import { specContainerClasses } from './containerClasses';
 import { effectiveDensity } from './density';
@@ -10,6 +10,7 @@ import type { FormatFailureCode, FormatRunner } from './formatPlugin';
 import { withHostTokens, type Library } from './components/library';
 import type { HostFonts, TokenSelection } from './components/tokens';
 import type { TextMeasurer } from './components/instantiate';
+import { isReservedFieldName } from './components/expressions';
 import type { Instance, Screen } from './components/screen';
 import { parseSpec, type Spec } from './spec';
 import { findSpecType } from './specLookup';
@@ -200,6 +201,16 @@ interface Drawn {
   readonly warnings: string[];
 }
 
+/**
+ * The values a plugin sees: the annotation's fields only. The reserved pseudo-fields the drawing reads
+ * (`$style.name`, ...) are the engine's, never the plugin's.
+ */
+function pluginValues(values: DrawingValues['values']): DrawingValues['values'] {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key]) => !isReservedFieldName(key)),
+  );
+}
+
 /** The component markings (those with a drawing) of each container, in project order, in a single pass. */
 function markingsByContainer(
   project: Project,
@@ -215,7 +226,7 @@ function markingsByContainer(
   return byContainer;
 }
 
-function instancesOf(
+export function instancesOf(
   project: Project,
   own: readonly Marking[],
   drawings: ReadonlyMap<string, ComponentDrawing>,
@@ -246,7 +257,7 @@ function instancesOf(
         width: width / density,
         height: height / density,
       },
-      values: values.values,
+      values: pluginValues(values.values),
       ...(parent === undefined ? {} : { parentId: ids.get(parent.id)! }),
       ...(slot === undefined ? {} : { slot }),
     };

@@ -21,7 +21,10 @@ import {
   EPSILON,
   changeImageFile,
   imageCanvasRect,
+  createdIconPackFile,
+  isProposalIconPackFile,
   packageDirOf,
+  proposalIconPackPath,
   rectsOverlap,
   serializeProposal,
   type Change,
@@ -414,15 +417,29 @@ const MERGE_ID_ATTEMPTS = 5;
 
 /**
  * The files a merge proposal carries besides `proposal.json` (stage #3231, MR3): theirs' images
- * (`images/<name>`) and library package files (`specs/<folder>/<relative>`), by the final path
- * they have in the project; they wait under `proposals/<id>/` plus that path.
+ * (`images/<name>`), library package files (`specs/<folder>/<relative>`) and icon pack files
+ * (`icons/<id>.json`, stage #4147), by the final path they have in the project; they wait under
+ * `proposals/<id>/` plus that path.
  */
 export interface MergeProposalFiles {
   readonly images: ReadonlyMap<string, Uint8Array>;
   readonly packages: ReadonlyMap<string, Uint8Array>;
+  readonly iconPacks: ReadonlyMap<string, Uint8Array>;
 }
 
-const NO_MERGE_FILES: MergeProposalFiles = { images: new Map(), packages: new Map() };
+const NO_MERGE_FILES: MergeProposalFiles = {
+  images: new Map(),
+  packages: new Map(),
+  iconPacks: new Map(),
+};
+
+/** Path of an icon pack file of a merge proposal: exactly `icons/<id>.json` under the proposal folder. */
+function mergeIconPackPath(proposalId: string, file: string): string {
+  if (!isProposalIconPackFile(file)) {
+    throw new Error(`merge icon pack with an invalid path: ${file}`);
+  }
+  return proposalIconPackPath(proposalId, file);
+}
 
 /** Path of an image of a merge proposal: `images/<name>` under the proposal folder, never leaving it. */
 function mergeImagePath(proposalId: string, file: string): string {
@@ -477,6 +494,9 @@ export async function writeMergeProposal(
       for (const [file, data] of files.packages) {
         await putNewFile(projectDir, packageFilePath(id, file), data);
       }
+      for (const [file, data] of files.iconPacks) {
+        await putNewFile(projectDir, mergeIconPackPath(id, file), data);
+      }
       await writeNewFile(join(dir, PROPOSAL_FILE), serializeProposal(build(id)));
     } catch (error) {
       await rm(dir, { recursive: true, force: true });
@@ -528,6 +548,17 @@ function packageFilePath(proposalId: string, file: string): string {
   return `${proposalDir(proposalId)}/${file}`;
 }
 
+/**
+ * Path of an icon pack file in the proposal folder: the final path (`icons/<id>.json`, a valid pack id) under
+ * `proposals/<id>/`. Refuses anything else, so a pack file never lands outside its own file name.
+ */
+function iconPackFilePath(proposalId: string, file: string): string {
+  if (!isProposalIconPackFile(file)) {
+    throw new Error(`icon pack file with an invalid path: ${file}`);
+  }
+  return proposalIconPackPath(proposalId, file);
+}
+
 // The writes in progress (stage #3560, decision 12): the server exits when stdin ends, but not in the middle of a
 // proposal write, so a disconnected client never leaves a half-written proposal. `trackWrite` counts each one.
 let writing = 0;
@@ -563,7 +594,7 @@ export function whenWritesDone(): Promise<void> {
  * Writes a new proposal: the `proposals/<id>/` folder, the new or replaced images in
  * `proposals/<id>/images/`, the library package files in
  * `proposals/<id>/specs/<folder>/…` (the same rule as images: the final path under the
- * proposal folder) and, last, the `proposal.json` (a folder without it never looks like a
+ * proposal folder), the icon pack files in `proposals/<id>/icons/<pack>.json` and, last, the `proposal.json` (a folder without it never looks like a
  * ready proposal). No file is overwritten. If something fails, the created folder is removed.
  */
 export function writeNewProposal(
@@ -572,10 +603,18 @@ export function writeNewProposal(
   proposal: Proposal,
   images: ReadonlyMap<string, Uint8Array>,
   packageFiles: ReadonlyMap<string, Uint8Array> = new Map(),
-): Promise<{ written: string[]; writtenPackage: string[] }> {
+  iconPackFiles: ReadonlyMap<string, Uint8Array> = new Map(),
+): Promise<WrittenProposalFiles> {
   return trackWrite(() =>
-    writeProposalFiles(roots, location, proposal, images, packageFiles),
+    writeProposalFiles(roots, location, proposal, images, packageFiles, iconPackFiles),
   );
+}
+
+/** The paths `writeNewProposal` wrote under the project folder, by kind of file. */
+export interface WrittenProposalFiles {
+  readonly written: string[];
+  readonly writtenPackage: string[];
+  readonly writtenIconPack: string[];
 }
 
 async function writeProposalFiles(
@@ -584,7 +623,8 @@ async function writeProposalFiles(
   proposal: Proposal,
   images: ReadonlyMap<string, Uint8Array>,
   packageFiles: ReadonlyMap<string, Uint8Array>,
-): Promise<{ written: string[]; writtenPackage: string[] }> {
+  iconPackFiles: ReadonlyMap<string, Uint8Array>,
+): Promise<WrittenProposalFiles> {
   const parent = join(location.dir, PROPOSALS_DIR);
   await mkdir(parent, { recursive: true });
   await roots.assertInside(await realpath(parent), PROPOSALS_DIR);
@@ -593,6 +633,7 @@ async function writeProposalFiles(
   await mkdir(dir);
   const written: string[] = [];
   const writtenPackage: string[] = [];
+  const writtenIconPack: string[] = [];
   const put = async (relative: string, data: Uint8Array, into: string[]) => {
     await mkdir(dirname(join(location.dir, relative)), { recursive: true });
     try {
@@ -613,12 +654,15 @@ async function writeProposalFiles(
     for (const [file, data] of packageFiles) {
       await put(packageFilePath(proposal.id, file), data, writtenPackage);
     }
+    for (const [file, data] of iconPackFiles) {
+      await put(iconPackFilePath(proposal.id, file), data, writtenIconPack);
+    }
     await writeNewFile(join(dir, PROPOSAL_FILE), serializeProposal(proposal));
   } catch (error) {
     await rm(dir, { recursive: true, force: true });
     throw error;
   }
-  return { written, writtenPackage };
+  return { written, writtenPackage, writtenIconPack };
 }
 
 /**
@@ -669,6 +713,11 @@ export interface RevisionPlan<R> {
   readonly proposal: Proposal;
   /** Content of the batch's new images, by file (`images/…`); only the cited ones are written. */
   readonly images: ReadonlyMap<string, Uint8Array>;
+  /**
+   * The `mapping-icons` files of the icon packs the revised proposal creates, by file (`icons/<id>.json`): written over
+   * the earlier copy (a revision may change the pack); an earlier file no change cites any more is deleted.
+   */
+  readonly iconPacks?: ReadonlyMap<string, Uint8Array>;
   /** Checks, immediately before writing, that the calculation still holds (e.g. `mapping.json`). */
   readonly check: () => Promise<void>;
   readonly result: R;
@@ -714,14 +763,14 @@ async function listFilesUnder(root: string, relative: string): Promise<string[]>
   return files;
 }
 
-/** Files in `images/` and in the package folders that the proposal keeps, relative to the project. */
+/** Files in `images/`, in the package folders and in `icons/` that the proposal keeps, relative to the project. */
 export async function proposalFiles(
   roots: Roots,
   location: ProjectLocation,
   proposalId: string,
 ): Promise<string[]> {
   const base = proposalDir(proposalId);
-  const subfolders = ['images', 'specs'];
+  const subfolders = ['images', 'specs', 'icons'];
   for (const sub of subfolders) {
     await assertSubfolderInside(roots, location, `${base}/${sub}`);
   }
@@ -731,7 +780,7 @@ export async function proposalFiles(
   return lists.flat();
 }
 
-/** The files the proposal's changes still cite: images and package folders. */
+/** The files the proposal's changes still cite: images, package folders and the files of created icon packs. */
 function citedFiles(p: Proposal): { files: Set<string>; packageDirs: string[] } {
   const files = new Set<string>();
   const packageDirs: string[] = [];
@@ -743,6 +792,8 @@ function citedFiles(p: Proposal): { files: Set<string>; packageDirs: string[] } 
       const dir = typeof file === 'string' ? packageDirOf(file) : null;
       if (dir !== null) packageDirs.push(`${proposalDir(p.id)}/${dir}/`);
     }
+    const pack = createdIconPackFile(c);
+    if (pack !== null) files.add(proposalIconPackPath(p.id, pack));
   }
   return { files, packageDirs };
 }
@@ -764,6 +815,36 @@ async function removeUncited(
       );
     }
   }
+}
+
+/** Writes the pack files of a revision over the earlier ones; returns the ones that did not exist before. */
+async function writeRevisionIconPacks(
+  roots: Roots,
+  location: ProjectLocation,
+  next: Proposal,
+  files: ReadonlyMap<string, Uint8Array>,
+): Promise<string[]> {
+  const created: string[] = [];
+  try {
+    for (const [file, data] of files) {
+      const relative = iconPackFilePath(next.id, file);
+      await assertSubfolderInside(roots, location, `${proposalDir(next.id)}/icons`);
+      const target = join(location.dir, relative);
+      const existed = await stat(target).then(
+        () => true,
+        () => false,
+      );
+      await writeFileAtomic(target, new TextDecoder().decode(data), {
+        createFolder: true,
+      });
+      if (!existed) created.push(relative);
+    }
+  } catch (error) {
+    for (const relative of created)
+      await rm(join(location.dir, relative), { force: true });
+    throw error;
+  }
+  return created;
 }
 
 async function writeRevisionImages(
@@ -837,6 +918,14 @@ export async function reviseStored<R>(
     if (again === null || again.text !== read.text) continue;
     await trackWrite(async () => {
       const written = await writeRevisionImages(roots, location, next, plan.images);
+      written.push(
+        ...(await writeRevisionIconPacks(
+          roots,
+          location,
+          next,
+          plan.iconPacks ?? new Map(),
+        )),
+      );
       try {
         await writeFileAtomic(read.real, serializeProposal(next));
       } catch (error) {

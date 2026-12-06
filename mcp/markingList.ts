@@ -1,5 +1,6 @@
 import {
   matchShortCode,
+  meaningValues,
   parseRef,
   projectIndex,
   typeOfAnnotation,
@@ -70,7 +71,7 @@ function annotationTexts(p: Project, a: Annotation): string[] {
     out.push(a.type.typeId);
     const resolved = typeOfAnnotation(p, a);
     if (resolved) out.push(resolved.type.name);
-    collectText(a.values ?? undefined, out);
+    collectText(meaningValues(p, a) ?? undefined, out);
   }
   return out;
 }

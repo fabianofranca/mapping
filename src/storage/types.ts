@@ -1,5 +1,7 @@
 /** Folder of the copies of the applied specializations (`specs/<id>.json`). */
 export const SPECS_DIR = 'specs';
+/** Folder of the icon pack files of the project (`icons/<id>.json`, v30). */
+export const ICONS_DIR = 'icons';
 import {
   COMMENTS_DIR,
   PEOPLE_DIR,
@@ -9,6 +11,7 @@ import {
   PROPOSAL_ID_RE,
   RESOLVED_DIR,
   THREAD_ID_RE,
+  isProposalIconPackFile,
 } from '../model';
 // Project folder names: defined in the model, shared with the MCP server.
 export {
@@ -82,6 +85,15 @@ export interface ProjectStorage {
   writeSpec(path: string, text: string): Promise<void>;
   /** Removes the copy of the specialization. Does not fail if it no longer exists. */
   removeSpec(path: string): Promise<void>;
+  /**
+   * Text of an icon pack file (`icons/brand.json`, v30), or `null` if it does not exist. Refuses a path that is not
+   * `icons/<id>.json`.
+   */
+  readIconPack(path: string): Promise<string | null>;
+  /** Writes the icon pack file, creating the folder. */
+  writeIconPack(path: string, text: string): Promise<void>;
+  /** Removes the icon pack file. Does not fail if it no longer exists. */
+  removeIconPack(path: string): Promise<void>;
   /**
    * Paths (relative to the project root) of all the files in `dir` (`specs/material3`),
    * recursive, in alphabetical order. `[]` if the folder does not exist.
@@ -249,6 +261,22 @@ export function isSpecDirPath(path: string): boolean {
   return parts !== null && parts.length >= 2 && parts[0] === SPECS_DIR;
 }
 
+/** `true` for `icons/<id>.json`, the file of an icon pack (v30): one level, a `.json` name, no `..` or empty segment. */
+export function isIconPackPath(path: string): boolean {
+  const parts = cleanSegments(path);
+  return (
+    parts !== null &&
+    parts.length === 2 &&
+    parts[0] === ICONS_DIR &&
+    (parts[1] ?? '').toLowerCase().endsWith('.json')
+  );
+}
+
+/** Refuses (throws) a path that is not `icons/<id>.json`; used by all the implementations. */
+export function assertIconPackPath(path: string): void {
+  if (!isIconPackPath(path)) throw new Error(`invalid icons path: ${path}`);
+}
+
 /** Refuses (throws) a path that is not under `specs/`; used by all the implementations. */
 export function assertSpecPath(path: string, kind: 'file' | 'dir' | 'package'): void {
   const ok =
@@ -298,6 +326,16 @@ export function isProposalPackagePath(path: string): boolean {
   const match = PROPOSAL_PATH_RE.exec(path);
   if (!match || !PROPOSAL_ID_RE.test(match[1] ?? '')) return false;
   return isSpecPackagePath(match[2] ?? '');
+}
+
+/**
+ * `true` for the file of an icon pack waiting in a proposal (`proposals/<id>/icons/<pack>.json`): exactly
+ * `icons/<id>.json` with a valid pack id, under the folder of a valid proposal id.
+ */
+export function isProposalIconPackPath(path: string): boolean {
+  const match = PROPOSAL_PATH_RE.exec(path);
+  if (!match || !PROPOSAL_ID_RE.test(match[1] ?? '')) return false;
+  return isProposalIconPackFile(match[2] ?? '');
 }
 
 const THREAD_PATH_RE = new RegExp(

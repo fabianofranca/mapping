@@ -163,9 +163,12 @@ export interface FormatInputMarking {
   readonly source: ExternalSource | null;
 }
 
-/** A row of a `table` field: its reference and the values of its columns. */
+/**
+ * A row of a `table` field: its reference (`null` for a row that comes from the annotation's style, which no
+ * reference can find) and the values of its columns.
+ */
 export interface FormatInputRow {
-  readonly ref: string;
+  readonly ref: string | null;
   readonly values: { readonly [column: string]: JsonValue };
 }
 

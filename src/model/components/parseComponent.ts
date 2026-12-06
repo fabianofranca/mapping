@@ -37,6 +37,8 @@ import {
   NUMERIC_OPS,
   isAnchorFieldName,
   isContainerFieldName,
+  isStyleFieldName,
+  STYLE_NAME_FIELD,
   isContainerFieldShape,
   isNumericOp,
   isTextOp,
@@ -2960,6 +2962,36 @@ function containerFieldIssues(
   return out;
 }
 
+/**
+ * `$style.*` (the annotation's style, decision 23 of #4147): before 4 `only allowed with formatVersion 4`; in 4 only
+ * `$style.name` exists (another name is `field does not exist`). Walks the template and the `sizing` (valid there too).
+ */
+function styleFieldIssues(
+  version: unknown,
+  root: unknown,
+  rootPath: string,
+): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v4 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
+  const walk = (node: unknown, at: string): void => {
+    if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${at}[${i}]`));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      const cited = citedField(key, value);
+      if (cited !== undefined && isStyleFieldName(cited.name)) {
+        const where = `${here}${cited.suffix}`;
+        if (!v4) addIssue(out, where, V4_ONLY_MESSAGE);
+        else if (cited.name !== STYLE_NAME_FIELD)
+          addIssue(out, where, `field does not exist: ${cited.name}`);
+      }
+      walk(value, here);
+    }
+  };
+  walk(root, rootPath);
+  return out;
+}
+
 /** The `component` node in a version before 4: `only allowed with formatVersion 4`, at the `type`'s path. */
 function componentNodeVersionIssues(
   version: unknown,
@@ -3202,6 +3234,7 @@ function checkRootWeight(value: unknown, version: unknown, out: Ctx): void {
   checkExpr(value, 'weight', checkPositiveNumber, out);
   if (isExprObject(value)) sizingForbiddenOps(value, 'weight', out);
   out.issues.push(...containerFieldIssues(version, value, 'weight'));
+  out.issues.push(...styleFieldIssues(version, value, 'weight'));
 }
 
 /** `screen` (v4 only, root only): an object with an optional `anchor`, from `SCREEN_ANCHORS`. */
@@ -3338,7 +3371,10 @@ function collectIssues(
       typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
     checkSizing(input.sizing, 'sizing', v4, out);
     // Before 4 the expression itself is already refused; from 4 the container names are checked in it too.
-    if (v4) issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
+    if (v4) {
+      issues.push(...containerFieldIssues(version, input.sizing, 'sizing'));
+      issues.push(...styleFieldIssues(version, input.sizing, 'sizing'));
+    }
   }
 
   if ('weight' in input) checkRootWeight(input.weight, version, out);
@@ -3415,6 +3451,7 @@ function collectIssues(
     issues.push(...joinScopeIssues(template));
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
+    issues.push(...styleFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {
       for (const node of nodesOfTypes(template, 'template', ['image'])) {
         add(out, node.path, 'the image node only exists in formatVersion 3');

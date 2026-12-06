@@ -123,10 +123,13 @@ function indexOurs(changes: readonly Change[], base: Project, ours: Project): Ou
 
 /**
  * A change whose files the proposal does not carry unless the driver copies theirs': a specialization's
- * content, a container's image. A repository (`platformRepo`, `docRepo`) carries only `{ localPath }`: no file.
+ * content, a container's image, the file of a created icon pack (`icons/<id>.json`). A repository
+ * (`platformRepo`, `docRepo`) carries only `{ localPath }`: no file; an `icons.<name>` update of a pack
+ * carries the icon whole, so it needs none.
  */
 function needsFiles(c: Change): boolean {
   if (c.entity === 'specialization') return true;
+  if (c.entity === 'iconPack') return c.kind === 'create';
   return c.entity === 'image' && (c.field === 'file' || c.field === 'size');
 }
 
@@ -288,6 +291,8 @@ function resolveRef(
     layer: index.layers.has(id),
     annotation: index.annotations.has(id),
     page: pageIds.has(id),
+    style: index.styles.has(id),
+    iconPack: (theirs.iconPacks ?? []).some((x) => x.id === id),
   };
   return known[kind] === true ? { entity: kind as ChangeEntity, id } : null;
 }
@@ -331,6 +336,12 @@ function withoutRefs(theirs: Project, set: ReadonlyMap<string, Ref>): Project {
   const has = (entity: ChangeEntity, id: string) => set.has(`${entity}:${id}`);
   return {
     ...theirs,
+    ...(theirs.styles === undefined
+      ? {}
+      : { styles: theirs.styles.filter((s) => !has('style', s.id)) }),
+    ...(theirs.iconPacks === undefined
+      ? {}
+      : { iconPacks: theirs.iconPacks.filter((x) => !has('iconPack', x.id)) }),
     pages: theirs.pages.filter((g) => !has('page', g.id)),
     layers: theirs.layers.filter((l) => !has('layer', l.id)),
     containers: theirs.containers.filter((c) => !has('image', c.id)),
@@ -417,7 +428,8 @@ function withoutFileChanges(
     : conflicts.filter(
         (c) =>
           changeImageFile(c) !== null ||
-          (c.entity === 'specialization' && c.kind !== 'remove'),
+          (c.entity === 'specialization' && c.kind !== 'remove') ||
+          (c.entity === 'iconPack' && c.kind === 'create'),
       );
   if (needing.length === 0) return { conflicts: [...conflicts], kept: [] };
   const out = new Set([
@@ -436,7 +448,10 @@ function withoutFileChanges(
   };
 }
 
+// Packs first (a style's value can cite an icon of one), then styles (an annotation cites one).
 const CREATION_ORDER: readonly ChangeEntity[] = [
+  'iconPack',
+  'style',
   'page',
   'layer',
   'image',

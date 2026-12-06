@@ -764,6 +764,29 @@ function renderImpact(project: Project, spec: Spec) {
   return render(<UpdateImpact project={project} impact={impact} current={1} next={2} />);
 }
 
+// Stage #4147, TS8: each library has "Configure…", which opens its style and icon window.
+describe('SpecsDialog: Configure', () => {
+  it('opens the configuration window of the library, also in read-only', async () => {
+    const onConfigure = vi.fn();
+    const harness: Harness = createHarness(libProject(libSpec(1), []), true);
+    renderLive(harness, (p) => (
+      <SpecsDialog project={p} readOnly onConfigure={onConfigure} onClose={() => {}} />
+    ));
+    const button = screen.getByRole('button', { name: 'Configure…' });
+    expect(button).toHaveProperty('disabled', false);
+    await userEvent.setup().click(button);
+    expect(onConfigure).toHaveBeenCalledWith(libSpec(1).id);
+  });
+
+  it('has no Configure button when the host does not wire it', () => {
+    const harness: Harness = createHarness(libProject(libSpec(1), []));
+    renderLive(harness, (p) => (
+      <SpecsDialog project={p} readOnly={false} onClose={() => {}} />
+    ));
+    expect(screen.queryByRole('button', { name: 'Configure…' })).toBeNull();
+  });
+});
+
 // Stage #2035, AF5 (decision 13): applying a package runs the checks of its file formats in the
 // app's runner; an error of a format blocks the apply, and nothing runs without a format.
 describe('SpecsDialog: file formats of a package', () => {

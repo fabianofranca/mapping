@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PROPOSAL_STYLES_FORMAT_VERSION,
   addAnnotation,
   addLayer,
   addPerspective,
   applyAccepted,
   buildMergeProposal,
   changeImageFile,
+  applyStyle,
+  createIconPack,
   createMarking,
   createPage,
   decide,
+  deleteIconPack,
+  deleteStyle,
+  detachStyle,
+  addPackIcons,
+  parseProposal,
+  renameIconPack,
+  serializeProposal,
+  updateStyle,
   patchProject,
   removeMarking,
   removeSpecialization,
@@ -29,7 +40,13 @@ import {
   type Project,
 } from '../../src/model';
 import { deserialize, serialize } from '../../src/model';
+import {
+  ICONS_FORMAT,
+  ICONS_FORMAT_VERSION,
+  type IconSet,
+} from '../../src/model/components/icons';
 import { expectValid, moveLayerForTest, sampleProject } from './fixtures';
+import { addChip, addStyle, chipProject } from './styleFixtures';
 import {
   PLAIN_LAYER,
   find as markingById,
@@ -896,6 +913,228 @@ describe('mergeProjects: images and libraries in the proposal (stage #3231, MR3)
       });
       expect(created).toBeDefined();
       expect(changeImageFile(created as Change)).toBe('images/frente.jpg');
+    });
+  });
+});
+
+// Type styles and icon packs in the merge (stage #4147, TS5): `style` and `iconPack` merge by entity like the
+// others, the annotation's `style` depends on its style, and a merge proposal that carries one is formatVersion 18.
+describe('mergeProjects: type styles and icon packs', () => {
+  const AT = '2026-10-01T00:00:00.000Z';
+  const square = { paths: [{ d: 'M0 0h24v24H0z' }] };
+  const circle = { paths: [{ d: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z' }] };
+  const iconSet = (icons: Record<string, unknown>): IconSet =>
+    ({
+      format: ICONS_FORMAT,
+      formatVersion: ICONS_FORMAT_VERSION,
+      viewBox: [24, 24],
+      icons,
+    }) as unknown as IconSet;
+
+  /** A project with the style `S0` ("Base") used by the annotation `A1`, and the pack `brand`. */
+  function styled(): Project {
+    let p = chipProject();
+    p = addStyle(p, 'S0', { tint: '#ff0000' }, 'Base');
+    p = addChip(p, 'A1', { style: 'S0' });
+    return createIconPack(p, {
+      id: 'brand',
+      name: 'Brand',
+      icons: iconSet({ a: square }),
+    });
+  }
+
+  const styleOf = (p: Project, id: string) => p.styles?.find((s) => s.id === id);
+  const packOf = (p: Project, id: string) => p.iconPacks?.find((s) => s.id === id);
+
+  it('two styles added, one on each side: both are in the result, no conflict', () => {
+    const b = styled();
+    const r = merge(
+      b,
+      addStyle(b, 'S1', { tint: '#00ff00' }, 'Ours'),
+      addStyle(b, 'S2', { tint: '#0000ff' }, 'Theirs'),
+    );
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect(r.fallback).toBe(false);
+    expect(styleOf(r.project, 'S1')).toBeDefined();
+    expect(styleOf(r.project, 'S2')).toBeDefined();
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('two new styles with the same name for the same type: the invariant breaks, so the fallback sends theirs to the proposal', () => {
+    const b = styled();
+    const r = merge(
+      b,
+      addStyle(b, 'S1', { tint: '#00ff00' }, 'Same'),
+      addStyle(b, 'S2', { tint: '#0000ff' }, 'Same'),
+    );
+    expect(r.fallback).toBe(true);
+    expect(styleOf(r.project, 'S1')).toBeDefined();
+    expect(styleOf(r.project, 'S2')).toBeUndefined();
+    expect(r.conflicts.map((c) => [c.entity, c.entityId, c.kind])).toEqual([
+      ['style', 'S2', 'create'],
+    ]);
+  });
+
+  it('the same value of one style changed on both sides: one conflict with from = base, and the merge proposal is formatVersion 18', () => {
+    const b = styled();
+    const change = (to: string) => updateStyle(b, 'S0', { values: { tint: to } });
+    const r = merge(b, change('#111111'), change('#222222'));
+    expect(r.conflicts).toHaveLength(1);
+    expect(r.conflicts[0]).toMatchObject({
+      kind: 'update',
+      entity: 'style',
+      entityId: 'S0',
+      field: 'values.tint',
+      from: '#ff0000',
+      to: '#222222',
+    });
+    expect(styleOf(r.project, 'S0')?.values.tint).toBe('#111111');
+    const proposal = buildMergeProposal(r, { id: 'merge-style', createdAt: AT });
+    expect(proposal.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
+    const read = parseProposal(JSON.parse(serializeProposal(proposal)));
+    expect(read.ok).toBe(true);
+  });
+
+  it('different values of one style changed on each side: both merge', () => {
+    let b = styled();
+    b = updateStyle(b, 'S0', { values: { tint: '#ff0000', size: 's' } });
+    const r = merge(
+      b,
+      updateStyle(b, 'S0', { values: { tint: '#111111', size: 's' } }),
+      updateStyle(b, 'S0', { values: { tint: '#ff0000', size: 'l' } }),
+    );
+    expect(r.conflicts).toEqual([]);
+    expect(styleOf(r.project, 'S0')?.values).toEqual({ tint: '#111111', size: 'l' });
+  });
+
+  it('two packs added with different ids: both are in the result, no conflict', () => {
+    const b = styled();
+    const r = merge(
+      b,
+      createIconPack(b, { id: 'ours', name: 'Ours', icons: iconSet({ x: square }) }),
+      createIconPack(b, { id: 'theirs', name: 'Theirs', icons: iconSet({ y: circle }) }),
+    );
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect(packOf(r.project, 'ours')).toBeDefined();
+    expect(packOf(r.project, 'theirs')?.icons).not.toBeNull();
+  });
+
+  it('an icon added on each side to one pack: both merge', () => {
+    const b = styled();
+    const r = merge(
+      b,
+      addPackIcons(b, 'brand', iconSet({ b: circle })),
+      addPackIcons(b, 'brand', iconSet({ c: square })),
+    );
+    expect(r.conflicts).toEqual([]);
+    expect(Object.keys(packOf(r.project, 'brand')?.icons?.icons ?? {}).sort()).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  describe('a pack created on both sides with different content', () => {
+    function branches() {
+      const b = styled();
+      return {
+        b,
+        ours: createIconPack(b, {
+          id: 'new',
+          name: 'New',
+          icons: iconSet({ x: square }),
+        }),
+        theirs: createIconPack(b, {
+          id: 'new',
+          name: 'New',
+          icons: iconSet({ x: circle }),
+        }),
+      };
+    }
+
+    it('stays as ours: a creation with the same id cannot be accepted', () => {
+      const { b, ours, theirs } = branches();
+      const r = merge(b, ours, theirs);
+      expect(r.conflicts).toEqual([]);
+      expect(r.kept).toContainEqual({ entity: 'iconPack', id: 'new', field: null });
+    });
+  });
+
+  it('a creation of a pack that conflicts needs its file: kept without files, in the proposal with them', () => {
+    const b = styled();
+    // Ours deletes the pack `brand`, theirs renames it: the rename conflicts and the pack comes back whole.
+    // Its file must travel with it: without the driver's files the whole stays kept.
+    const without = mergeWith(
+      b,
+      deleteIconPack(b, 'brand'),
+      renameIconPack(b, 'brand', 'Theirs'),
+    );
+    expect(without.kept).toContainEqual({ entity: 'iconPack', id: 'brand', field: null });
+    expect(without.conflicts.filter((c) => c.entity === 'iconPack')).toEqual([]);
+    const withFiles = mergeWith(
+      b,
+      deleteIconPack(b, 'brand'),
+      renameIconPack(b, 'brand', 'Theirs'),
+      { files: true },
+    );
+    expect(withFiles.kept).toEqual([]);
+    expect(withFiles.conflicts.find((c) => c.entity === 'iconPack')).toMatchObject({
+      kind: 'create',
+      entityId: 'brand',
+    });
+  });
+
+  describe('the annotation style depends on its style', () => {
+    it('theirs applies a style ours removed: the annotation change and the style come back, both conflicts', () => {
+      let b = styled();
+      b = addStyle(b, 'S1', { tint: '#00ff00' }, 'Other');
+      const ours = deleteStyle(b, 'S1');
+      const theirs = applyStyle(b, 'A1', 'S1');
+      const r = merge(b, ours, theirs);
+      expect(styleOf(r.project, 'S1')).toBeUndefined();
+      expect(annotation(r.project, 'A1')?.style).toBe('S0');
+      expect(r.conflicts.map((c) => `${c.entity}:${c.kind}:${c.field ?? ''}`)).toEqual([
+        'style:create:',
+        'annotation:update:style',
+      ]);
+      let proposal = buildMergeProposal(r, { id: 'merge-dep', createdAt: AT });
+      for (const c of proposal.changes) {
+        const decided = decide(
+          proposal,
+          reviewTree(proposal, r.project),
+          { level: 'change', id: c.id },
+          'accepted',
+          AT,
+        );
+        if (!decided.ok) throw new Error(decided.reason);
+        proposal = { ...proposal, decisions: decided.decisions };
+      }
+      const applied = applyAccepted(r.project, proposal, AT);
+      expect(applied.ok).toBe(true);
+    });
+
+    it('ours detaches an annotation, theirs changes a value of its style: both merge', () => {
+      const b = styled();
+      const r = merge(
+        b,
+        detachStyle(b, 'A1'),
+        updateStyle(b, 'S0', { values: { tint: '#222222' } }),
+      );
+      expect(r.conflicts).toEqual([]);
+      expect(annotation(r.project, 'A1')?.style).toBeUndefined();
+    });
+
+    it('theirs removes a style ours still uses: the removal conflicts', () => {
+      let b = styled();
+      b = addStyle(b, 'S1', { tint: '#00ff00' }, 'Other');
+      const r = merge(b, applyStyle(b, 'A1', 'S1'), deleteStyle(b, 'S1'));
+      // theirs' removal of S1 conflicts with ours citing it
+      expect(r.conflicts.some((c) => c.entity === 'style' && c.kind === 'remove')).toBe(
+        true,
+      );
+      expect(styleOf(r.project, 'S1')).toBeDefined();
     });
   });
 });

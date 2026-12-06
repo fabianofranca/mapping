@@ -116,6 +116,10 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `TreeRow` | `src/ui/MarkingTree.tsx` | Row of the Tree; window in `src/ui/TreeWindow.tsx`. |
 | `KeyValueGrid` | `src/ui/KeyValueGrid.tsx` |  |
 | `PropertyGrid` | `src/ui/PropertyGrid.tsx` |  |
+| `ColorField` | `src/ui/ColorField.tsx` | The `color` field type and the cell editor of a `color` column. |
+| `IconPickerField` | `src/ui/IconPickerField.tsx` | The `icon` field type and the cell editor of an `icon` column; sections for the project's icon packs. |
+| `StyleField` | `src/ui/StyleField.tsx` | The Style row of the Details. |
+| `FieldStyleNote` | `src/ui/StyleField.tsx` | The "From style" / "Differs from the style" mark under a field; has its own guide. |
 | `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx`, `src/ui/ListView.tsx` | Two uses under one name: the `table` field of Details and the List as a table. `LayerCell` and `MarkingCell` (button of the first column) are exported from `ListView.tsx` and also used by `IncompleteView.tsx` and `NoticesView.tsx`. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as a summary (`TableField`: label, row count, **Edit table**, up to 8 row-name buttons, the warning icon on a row with a pending item, the `is-shown` accent border while the window shows the field), with no cell editing. |
 | `RefCell` | `src/ui/RefCell.tsx`, `src/ui/RefPicker.tsx` | Picker in `compact` mode. |
 | `ReferenceField` | `src/ui/TypedFields.tsx`, `src/ui/RefPicker.tsx` | `RefField` is an internal function of `TypedFields.tsx`. |
@@ -148,9 +152,10 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `UpdateImpact` | `src/ui/UpdateImpact.tsx` |  |
 | `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
 | `CatalogScreen` | `src/app/CatalogScreen.tsx` | Uses `src/store/libraryPreview.ts`. |
-| `CatalogWindow` | `src/ui/CatalogWindow.tsx` | Also `LibraryPalette.tsx` and `useAddComponent.ts`. |
+| `CatalogWindow` | `src/ui/CatalogWindow.tsx` | Also `LibraryPalette.tsx` (with the Palette style entries, `.library-type-style`) and `useAddComponent.ts`. |
 | `CodeDefinitions` | `src/ui/CodeDefinitions.tsx` | Resolves the variant by `typeCodeDefinitions` (`src/model/codeVariants.ts`). |
-| `SpecsDialog` | `src/ui/SpecsDialog.tsx` | Also `specPackageImport.ts`. |
+| `SpecsDialog` | `src/ui/SpecsDialog.tsx` | Also `specPackageImport.ts`; its Configure… button opens `SpecConfigWindow`. |
+| `SpecConfigWindow` | `src/ui/SpecConfigWindow.tsx` | Styles and Icons tabs; also `StyleEditor.tsx`, `StylePreview.tsx` and `IconPacksPane.tsx`. |
 | `LibraryIssueList` | `src/ui/LibraryIssueList.tsx` |  |
 | `NoticesView` | `src/ui/NoticesView.tsx`, `src/ui/BottomTabs.tsx` | Notices window (`Ctrl+Shift+8`): only the Accessibility section (every layer), and the tab with the count of annotations with an accessibility warning. |
 | `Janela Comentários` | `src/ui/toolWindowMeta.ts`, `src/store/toolWindows.ts` | Tab of the bottom window, the last one (`WINDOW_NUMBER.comments = 0`, shortcut `Ctrl+Shift+0`, icon `chat`). |

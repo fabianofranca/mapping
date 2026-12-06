@@ -536,7 +536,13 @@ function drawnWithSlots(
   containerId: string | null,
 ): ReturnType<typeof componentForDrawing> | null {
   if (mc === null) return null;
-  const drawn = componentForDrawing(p, mc.component, containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    containerId,
+    mc.specId,
+    mc.annotation,
+  );
   return drawn === null || componentSlots(drawn.component).length === 0 ? null : drawn;
 }
 

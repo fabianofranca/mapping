@@ -359,7 +359,13 @@ export function componentMinSize(
   const scale = density ?? effectiveDensity(p, containerId);
   const { values } = drawingValues(p, drawn.annotation, drawn.type);
   // The same tokens (drawing mode) and reserved values (`$anchor`, direction, `$container`) the layout reads.
-  const space = componentForDrawing(p, drawn.component, containerId, drawn.specId);
+  const space = componentForDrawing(
+    p,
+    drawn.component,
+    containerId,
+    drawn.specId,
+    drawn.annotation,
+  );
   const reserved = {
     anchor:
       marking === undefined ? undefined : measuringAnchor(p, marking, drawn.component),
@@ -396,6 +402,7 @@ export function markingHugAxes(
     drawn.component,
     marking?.containerId ?? null,
     drawn.specId,
+    drawn.annotation,
   );
   const sizing = resolveSizing(drawn.component, values, space.tokens, {
     anchor:

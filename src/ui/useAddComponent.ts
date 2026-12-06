@@ -13,7 +13,7 @@ import { libraryErrorMessage } from './labels';
 
 export interface AddComponent {
   /** Adds the type; returns `true` if it created. The translated error stays in `error`. */
-  readonly add: (specId: string, typeId: string) => boolean;
+  readonly add: (specId: string, typeId: string, style?: string) => boolean;
   /** Button label with the destination: "Add inside X", "Add on screen X", "Add on the canvas". */
   readonly label: string;
   /**
@@ -77,7 +77,7 @@ export function useAddComponent(): AddComponent {
     return target?.anchorTo === undefined ? null : addLabel(target);
   }).value;
 
-  const add = (specId: string, typeId: string): boolean => {
+  const add = (specId: string, typeId: string, style?: string): boolean => {
     if (!ui.editing.peek()) return false;
     const type = editor.derived.componentTypes
       .peek()
@@ -93,6 +93,7 @@ export function useAddComponent(): AddComponent {
       parentId: target.parentId,
       specId,
       typeId,
+      ...(style === undefined ? {} : { style }),
       ...placementOf(target),
       ...writtenDrawings(editor),
     });

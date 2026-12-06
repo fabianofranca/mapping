@@ -104,6 +104,8 @@ describe('dictionaries', () => {
       'page.count.itemsOne',
       'page.move.refusedArrow',
       'language.en-US',
+      // The hex format hint of the color field is the same text in both languages.
+      'typed.colorPlaceholder',
       // Container classes: "Classes" is the same word in both languages.
       'review.field.classes',
       // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.
@@ -212,6 +214,11 @@ describe('dictionaries', () => {
       // "Base" (the common ancestor of a git merge) is the same word in both languages (the review of a merge proposal, #3231).
       'review.merge.diff.before',
       'review.merge.what.base',
+      // "{type} · {style}" and "{label}: {name} · {style}": only parameters and separators, the same in both languages (Type · Style entries, #4147 TS7).
+      'typed.typeStyle',
+      'library.styleAdd',
+      // "{file}: {message}": two parameters and a colon, the same in both languages (icon import errors, #4147 TS8).
+      'iconWin.errorLine',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

@@ -97,7 +97,21 @@ export type ModelErrorCode =
   // Copy and paste (#3249): the copy cannot be pasted as asked (a kind not pasted yet), or uses a specialization
   // type the project no longer applies
   | 'invalid-arguments'
-  | 'spec-missing';
+  | 'spec-missing'
+  // Type styles (v30): an unknown style, a name that is empty or already used by a style of the type, a style of
+  // another type, a value of a `ref` field
+  | 'unknown-style'
+  | 'style-name-empty'
+  | 'style-name-taken'
+  | 'style-type-mismatch'
+  | 'style-ref-field'
+  // Icon packs (v30): an unknown pack or icon, a pack name that is empty or already used, content that is not a valid
+  // `mapping-icons` file (or an id that does not fit the pattern)
+  | 'unknown-icon-pack'
+  | 'unknown-pack-icon'
+  | 'icon-pack-name-empty'
+  | 'icon-pack-name-taken'
+  | 'invalid-icon-pack';
 
 /**
  * Structured facts that some errors carry (a plain, serializable object). The model keeps

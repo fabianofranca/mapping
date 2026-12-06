@@ -66,7 +66,8 @@ export interface LoadedFont {
   readonly bytes?: ArrayBuffer;
 }
 
-export type FieldType = 'string' | 'number' | 'date' | 'enum' | 'table' | 'ref';
+export type FieldType =
+  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
 
 export interface FieldDef {
   readonly key: string;

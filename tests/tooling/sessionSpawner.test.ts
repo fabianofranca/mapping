@@ -28,6 +28,7 @@ const WHITELIST = [
   'phase-slots=<1-4>',
   'sem-confirmar',
   'mesclar=auto',
+  'testador=actions',
 ];
 
 describe('skill session-spawner: frontmatter and layout (decision 1)', () => {

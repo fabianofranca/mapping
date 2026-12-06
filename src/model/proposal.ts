@@ -29,6 +29,13 @@ import {
   perspectiveWholeSchema,
   usesPerspectives,
 } from './proposalPerspectives';
+import {
+  annotationStyleSchema,
+  checkStylesHeader,
+  styleFieldSchema,
+  styleWholeSchema,
+  usesStyles,
+} from './proposalStyles';
 import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
@@ -40,7 +47,10 @@ import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
 export const PROPOSAL_FORMAT = 'mapping-proposal';
 export const PROPOSAL_FORMAT_VERSION = 4;
 /**
- * Versions read, from 1 to 17: 17 adds the `perspective` entity (create, remove, `name` and `items.<rootId>`
+ * Versions read, from 1 to 18: 18 adds the `style` and `iconPack` entities (create, remove, `name` and `values.<key>` /
+ * `icons.<name>` changes of the type styles and icon packs, stage #4147) and the annotation's `style` field (and a
+ * `style` in the value of a created or removed annotation), and is only written when the proposal carries one (it
+ * includes what 17 and the earlier ones have); an earlier file with them is refused; 17 adds the `perspective` entity (create, remove, `name` and `items.<rootId>`
  * changes of the "For everyone" perspectives, stage #2802) and is only written when the proposal carries one
  * (it includes what 16 and the earlier ones have, the merge marker included); an earlier file with the entity
  * is refused; 16 adds the `merge` marker of the merge proposal (the optional root field `merge`,
@@ -77,7 +87,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
 ] as const;
 
 /**
@@ -310,6 +320,17 @@ export const PROPOSAL_MERGE_FORMAT_VERSION = 16;
  */
 export const PROPOSAL_PERSPECTIVES_FORMAT_VERSION = 17;
 
+/**
+ * Proposal version that carries the type styles and icon packs (stage #4147, schema v30): the `style` entity
+ * (created and removed whole, updated by `name` and `values.<key>`), the `iconPack` entity (created and removed
+ * whole as `{ id, name, file, icons }`, updated by `name` and `icons.<name>`; the file of a created pack waits in
+ * `proposals/<id>/icons/<pack>.json`) and the annotation's `style` field, also as the `style` of a created or
+ * removed annotation. An earlier reader would refuse the entities and the field, but would silently drop the `style`
+ * of a created annotation; the version makes the refusal explicit ("styles only exist in formatVersion 18 or
+ * later"). 18 includes what 17 and the earlier ones have.
+ */
+export const PROPOSAL_STYLES_FORMAT_VERSION = 18;
+
 /** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
 export const MERGE_KEPT_ENTITIES = [
   'specialization',
@@ -323,6 +344,8 @@ export const MERGE_KEPT_ENTITIES = [
   'arrow',
   'annotation',
   'perspective',
+  'style',
+  'iconPack',
   'arrival',
   'projectInfo',
 ] as const satisfies readonly (
@@ -434,11 +457,14 @@ function hasContainerClasses(value: JsonValue): boolean {
   );
 }
 
-/** 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+/** 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
+    return PROPOSAL_STYLES_FORMAT_VERSION;
+  }
   if (current === PROPOSAL_PERSPECTIVES_FORMAT_VERSION || usesPerspectives(changes)) {
     return PROPOSAL_PERSPECTIVES_FORMAT_VERSION;
   }
@@ -448,9 +474,9 @@ function newestVersionFor(
 }
 
 /**
- * The `formatVersion` that creation or revision writes: 17 with perspectives, 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
+ * The `formatVersion` that creation or revision writes: 18 with styles, icon packs or an annotation's style, 17 with perspectives, 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
  * with a density, 6 with a drawing mode, otherwise `fallback` (4 on creation, 5 on revision).
- * `current` is the version of the proposal being rewritten: a 6 to 17 never goes down. `after` is the
+ * `current` is the version of the proposal being rewritten: a 6 to 18 never goes down. `after` is the
  * proposed project: with it, a created materialized marking that has a parent also asks for 15.
  */
 export function proposalFormatVersionFor(
@@ -552,7 +578,9 @@ export type ChangeEntity =
   | 'marking'
   | 'arrow'
   | 'annotation'
-  | 'perspective';
+  | 'perspective'
+  | 'style'
+  | 'iconPack';
 
 export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'specialization',
@@ -566,6 +594,8 @@ export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'arrow',
   'annotation',
   'perspective',
+  'style',
+  'iconPack',
 ];
 
 /**
@@ -636,6 +666,7 @@ export const ANNOTATION_FIELDS = [
   'markingId',
   'layerId',
   'type',
+  'style',
 ] as const;
 /** `position` is the index in the layer list (only when the relative order changes). */
 export const LAYER_FIELDS = ['name', 'color', 'spec', 'position'] as const;
@@ -788,6 +819,14 @@ export function proposalImagePath(proposalId: string, file: string): string {
 }
 
 /**
+ * Where the file of a created icon pack waits for acceptance: `proposals/<id>/` plus the final path
+ * (`icons/brand.json` → `proposals/<id>/icons/brand.json`).
+ */
+export function proposalIconPackPath(proposalId: string, file: string): string {
+  return `${proposalDir(proposalId)}/${file}`;
+}
+
+/**
  * Where the library package files wait for acceptance: `proposals/<id>/` plus the final
  * folder (`specs/material3` → `proposals/<id>/specs/material3`).
  */
@@ -918,6 +957,8 @@ const entitySchemas: Record<ChangeEntity, z.ZodType> = {
   annotation: annotationValueSchema,
   // Creation and removal differ (`wholeEntitySchema`); this is the creation's.
   perspective: perspectiveWholeSchema('create'),
+  style: styleWholeSchema('style'),
+  iconPack: styleWholeSchema('iconPack'),
 };
 
 /** The schema of the whole value of a creation or removal. */
@@ -981,6 +1022,7 @@ const annotationFieldSchemas: Record<(typeof ANNOTATION_FIELDS)[number], z.ZodTy
   markingId: id,
   layerId: id,
   type: annotationTypeValue,
+  style: annotationStyleSchema,
 };
 
 const layerFieldSchemas: Record<(typeof LAYER_FIELDS)[number], z.ZodType> = {
@@ -1015,6 +1057,9 @@ function fieldSchema(entity: ChangeEntity, field: string): z.ZodType | null {
       return has(annotationFieldSchemas, field) ? annotationFieldSchemas[field] : null;
     case 'perspective':
       return perspectiveFieldSchema(field);
+    case 'style':
+    case 'iconPack':
+      return styleFieldSchema(entity, field);
     default:
       return null;
   }
@@ -1087,6 +1132,7 @@ const changeSchema = z
       add(['imageId'], 'project changes have neither imageId nor markingId');
     }
     if (c.entity === 'perspective') checkPerspectiveHeader(c, add);
+    checkStylesHeader(c, add);
     // A marking (and annotation) without a container belongs to a canvas marking; only the image
     // requires the id.
     if (c.entity === 'image' && c.imageId === null) add(['imageId'], 'required');
@@ -1369,6 +1415,26 @@ function checkPerspectivesVersion(
   });
 }
 
+/**
+ * Styles exist from formatVersion 18: an earlier file with the `style` or `iconPack` entity, an annotation's
+ * `style` field or a `style` in a created or removed annotation is refused (a reader of an earlier version would
+ * refuse the entities, and drop the `style` of a created annotation without a trace).
+ */
+function checkStylesVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_STYLES_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesStyles([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `styles only exist in formatVersion ${PROPOSAL_STYLES_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 export const proposalSchema = z
   .object({
     format: z.literal(PROPOSAL_FORMAT, { error: `must be "${PROPOSAL_FORMAT}"` }),
@@ -1391,8 +1457,11 @@ export const proposalSchema = z
         z.literal(15),
         z.literal(16),
         z.literal(17),
+        z.literal(18),
       ],
-      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 or 17' },
+      {
+        error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 or 18',
+      },
     ),
     id: proposalId,
     title: z.string().trim().min(1, 'cannot be empty'),
@@ -1468,6 +1537,7 @@ export const proposalSchema = z
     checkStructureVersion(p, add);
     checkMergeVersion(p, add);
     checkPerspectivesVersion(p, add);
+    checkStylesVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

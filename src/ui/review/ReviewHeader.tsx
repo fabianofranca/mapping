@@ -171,6 +171,16 @@ export function issueText(names: ReviewNames, issue: ProposalIssue): string {
       return t('review.issue.anchorCrossPage', params);
     case 'page-parent-mismatch':
       return t('review.issue.pageParent', params);
+    case 'style-missing':
+      // A style that exists nowhere has no name: say "style", never its id.
+      return t('review.issue.styleMissing', {
+        ...params,
+        other: entityName(names, issue.otherId ?? '') ?? kindText('style'),
+      });
+    case 'style-type-mismatch':
+      return t('review.issue.styleTypeMismatch', params);
+    case 'style-on-free':
+      return t('review.issue.styleOnFree', params);
     default:
       return t('review.issue.generic', { ...params, code: issue.code });
   }

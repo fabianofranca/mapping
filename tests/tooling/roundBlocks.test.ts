@@ -43,8 +43,9 @@ import { describe, expect, it } from 'vitest';
 // SM2 of #3587/#3596 (merge of main into the epic of #3587) (second merge of main into the epic of #3596, at the closing) raised the ceiling by 4,000 (281,000 -> 285,000): block 5 holds R75 (from the epic, which grew it by 3 steps) and R81 (from main) and measures 284,133; no other block of 281,000 holds either. R80 (from the epic of #3587) joined block 8 (block 2 with it passed the base ceiling), which measures 286,384, so the ceiling went up by 2,000 in all (287,000).
 // PE8 of #4146 raised the ceiling by 11,000 (285,000 -> 296,000): the new script R95 (17 steps, about 11 thousand characters) went to block 5, as the stage's decision 20 says, and the block measures 295,151 with it; no other block of 285,000 holds it either.
 // SM1 of #4146 (merge of main into the epic of #4146, at the closing) kept 296,000: R87 (from main, 14 steps) joined block 2, the roomiest, instead of block 5, which with R87 and R95 together measured 309,134; block 2 measures 291,121 with it after the second merge (R93, from the epic of #4118, also sits there).
+// SM1 of #4147 (merge of main into the epic of #4147, at the closing) raised the ceiling by 4,000 (296,000 -> 300,000): R96 (from the epic, 18 steps) went to block 3, the roomiest after R87, R93 and R99 grew the others, and the block measures 299,994 with it; no other block of 296,000 holds it either.
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
-const MAX_BLOCK_GUIDE_CHARS = 296_000;
+const MAX_BLOCK_GUIDE_CHARS = 300_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -174,6 +175,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
+    expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
   });
 
   it('every step from R0 to R99 is in exactly one block, and R0 in all of them', () => {

@@ -55,6 +55,8 @@ import {
   sameContainer,
   type InstanceContainer,
 } from './components/container';
+import { withIconPacks, type IconPackSource, type IconSet } from './components/icons';
+import type { InstanceStyle } from './components/style';
 import type { ModelMessage } from './modelMessage';
 import { DEFAULT_LABEL_TEXTS } from './refs';
 import { effectiveDensity, unitSpaceOf, type UnitSpace } from './density';
@@ -62,6 +64,7 @@ import { effectiveDirection } from './direction';
 import {
   effectiveDrawingMode,
   instanceAnchorOf,
+  instanceStyleOf,
   readContainerOf,
   sameDrawingMode,
   type DrawingModeSelection,
@@ -272,6 +275,13 @@ interface Entry {
    * them, so a change in the container never redraws the others.
    */
   readonly container: InstanceContainer | undefined;
+  /**
+   * The icon set the drawing reads: the library's with the project's icon packs merged in (stage #4147, decision 22;
+   * `withIconPacks` memoizes it, so it compares by identity). `undefined` when the component has none.
+   */
+  readonly icons: IconSet | undefined;
+  /** The `$style.name` the drawing reads (`undefined` without a style); compared by name. */
+  readonly style: InstanceStyle | undefined;
   /**
    * The marking's anchor (side and target rectangle); `undefined` without an anchor (decision
    * 15).
@@ -688,6 +698,11 @@ function instantiateOptions(
   anchor: InstantiateOptions['anchor'],
   container: InstanceContainer | undefined,
   tokenNamed: NamedTokenLookup,
+  extra: {
+    readonly style: InstanceStyle | undefined;
+    readonly icons: IconSet | undefined;
+    readonly iconPacks: readonly IconPackSource[];
+  },
 ): InstantiateOptions {
   return {
     measure,
@@ -698,6 +713,9 @@ function instantiateOptions(
     ...(direction === 'rtl' ? { direction } : {}),
     ...(anchor === undefined ? {} : { anchor }),
     ...(container === undefined ? {} : { container }),
+    ...(extra.style === undefined ? {} : { style: extra.style }),
+    ...(extra.icons === undefined ? {} : { icons: extra.icons }),
+    ...(extra.iconPacks.length === 0 ? {} : { iconPacks: extra.iconPacks }),
   };
 }
 
@@ -1007,6 +1025,10 @@ interface DrawInput {
   readonly density: number;
   readonly direction: ReadingDirection;
   readonly container: InstanceContainer | undefined;
+  readonly style: InstanceStyle | undefined;
+  readonly icons: IconSet | undefined;
+  /** The project's icon packs: a nested component merges them into its own icon set. */
+  readonly iconPacks: readonly IconPackSource[];
   readonly anchor: DrawingAnchor | undefined;
 }
 
@@ -1152,6 +1174,7 @@ function draw(input: DrawInput): Drawn {
       instanceAnchor(anchor, rect, mc.component, space.density),
       container,
       input.tokenNamed,
+      { style: input.style, icons: input.icons, iconPacks: input.iconPacks },
     ),
   );
   const { messages, provides } = instantiated;
@@ -1280,6 +1303,14 @@ export function createDrawingCache(): DrawingCache {
 
     const { children, markings: markingsById } = projectIndex(p);
     const allSpecTokens = p.specializations.map((s) => s.spec?.tokens);
+    // The project's icon packs, merged into the icon set of each instance (`<pack>:<name>`).
+    const packSources: readonly IconPackSource[] = p.iconPacks ?? [];
+    // One merge per distinct component icon set in this run (`withIconPacks` filters the packs on every call).
+    const mergedIcons = new Map<IconSet | undefined, IconSet | undefined>();
+    const iconsOf = (base: IconSet | undefined): IconSet | undefined => {
+      if (!mergedIcons.has(base)) mergedIcons.set(base, withIconPacks(base, packSources));
+      return mergedIcons.get(base);
+    };
     const next = new Map<string, Entry>();
     const drawings = new Map<string, ComponentDrawing>();
     const components = new Map<string, MarkingComponent | null>();
@@ -1348,6 +1379,8 @@ export function createDrawingCache(): DrawingCache {
       const direction = effectiveDirection(p, marking.containerId);
       const anchor = anchorOfMarking(marking, markingsById);
       const container = readContainerOf(p, mc.component, marking.containerId, mc.specId);
+      const style = instanceStyleOf(p, mc.annotation);
+      const icons = iconsOf(mc.component.resolvedIcons);
       const specTokens = readsTokenNamed(mc.component) ? allSpecTokens : NO_SPEC_TOKENS;
       const before = entries.get(marking.id);
       if (
@@ -1364,6 +1397,8 @@ export function createDrawingCache(): DrawingCache {
         before.density === density &&
         before.direction === direction &&
         sameContainer(before.container, container) &&
+        before.icons === icons &&
+        before.style?.name === style?.name &&
         sameAnchor(before.anchor, anchor) &&
         shallowEqual(before.values, values) &&
         before.valueWarnings.length === valueWarnings.length &&
@@ -1410,6 +1445,9 @@ export function createDrawingCache(): DrawingCache {
         density,
         direction,
         container,
+        style,
+        icons,
+        iconPacks: packSources,
         anchor,
       });
       const stableClips = stableSlotClips(before?.slotClips, slotClips);
@@ -1438,6 +1476,8 @@ export function createDrawingCache(): DrawingCache {
         density,
         direction,
         container,
+        icons,
+        style,
         anchor,
         kids,
         slotDefs,

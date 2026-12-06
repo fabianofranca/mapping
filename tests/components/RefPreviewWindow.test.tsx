@@ -188,9 +188,9 @@ describe('RefPreviewWindow', () => {
     open(h, opener);
     await screen.findByRole('dialog');
     h.actions.removeMarking('M1');
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(h.ui.refPreview.value).toBeNull();
-    expect(dialog).toThrow();
+    await vi.waitFor(() => expect(h.ui.refPreview.value).toBeNull());
+    await vi.waitFor(() => expect(dialog).toThrow());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { fieldLabel, tableRows, type SpecField, type TableRow } from '../model';
+import { fieldLabel, typeOfAnnotation, type SpecField, type TableRow } from '../model';
 import { fieldLocation, tableLocation } from '../store/tableWindow';
 import { isToolWindowOpen } from '../store/toolWindows';
 import { Button, HelpTip } from './controls';
@@ -8,7 +8,9 @@ import { useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { Icon } from './icons';
+import { styledTableRows } from './table/BoundTable';
 import { openTableAt } from './table/tableFocus';
+import { FieldStyleNote } from './StyleField';
 import { issueMessage } from './typedText';
 import { useIssuesOf } from './useIssues';
 
@@ -154,7 +156,8 @@ export function TableField({
   const editor = useEditor();
   const ext = useDetailsExtension();
   const { project, annotation } = ctx;
-  const rows = tableRows(annotation.values?.[field.key]);
+  const { rows } = styledTableRows(project, annotation, field);
+  const resolvedType = typeOfAnnotation(project, annotation)?.type;
   const issues = useIssuesOf(annotation.id).filter(
     (i) => i.key === field.key && i.rowId !== undefined,
   );
@@ -202,6 +205,16 @@ export function TableField({
             open={open}
           />
         </ul>
+      )}
+      {resolvedType && (
+        <FieldStyleNote
+          project={project}
+          annotation={annotation}
+          type={resolvedType}
+          fieldKey={field.key}
+          fieldLabel={fieldLabel(field)}
+          readOnly={ctx.readOnly}
+        />
       )}
       {extra?.note && <p class="muted table-field-note">{extra.note}</p>}
     </div>

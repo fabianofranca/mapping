@@ -962,3 +962,65 @@ describe('component node: instance swap', () => {
     expect(hug('b') - hug('a')).toBeCloseTo(44, 5);
   });
 });
+
+describe('component node: the inner icon set (stage #4147, TS7)', () => {
+  const iconSet = (d: string) =>
+    ({
+      viewBox: [24, 24],
+      icons: { star: { paths: [{ d }] } },
+    }) as unknown as NonNullable<ComponentFile['resolvedIcons']>;
+  const withIcon = (resolvedIcons: ComponentFile['resolvedIcons']): ComponentFile => ({
+    ...file(
+      'chip',
+      { resolvedIcons },
+      {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [{ type: 'icon', name: 'star', width: 24, height: 24 }],
+      },
+    ),
+  });
+
+  it('draws the inner component with its own icon set, not the outer one', () => {
+    const drawn = run(
+      outer({ width: 60, height: 24 }, withIcon(iconSet('M1 1h2v2z'))),
+      {},
+      {
+        icons: iconSet('M9 9h9v9z'),
+      },
+    );
+    const json = JSON.stringify(inner(drawn.root));
+    expect(json).toContain('M1 1h2v2z');
+    expect(json).not.toContain('M9 9h9v9z');
+  });
+
+  it('still merges the project icon packs into the inner set', () => {
+    const innerFile = file(
+      'chip',
+      { resolvedIcons: iconSet('M1 1h2v2z') },
+      {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [{ type: 'icon', name: 'brand:star', width: 24, height: 24 }],
+      },
+    );
+    const drawn = run(
+      outer({ width: 60, height: 24 }, innerFile),
+      {},
+      {
+        iconPacks: [{ id: 'brand', icons: iconSet('M5 5h5v5z') }],
+      },
+    );
+    expect(JSON.stringify(inner(drawn.root))).toContain('M5 5h5v5z');
+  });
+});
+
+describe('drawOptions: the project icon packs reach the nested measurements (stage #4147, TS7)', () => {
+  it('carries the packs only when there are some', async () => {
+    const { drawOptions } = await import('../../../src/model/drawingMode');
+    const base = { tokens: undefined, direction: 'ltr' as const };
+    expect(drawOptions({ ...base, iconPacks: [] })).not.toHaveProperty('iconPacks');
+    const packs = [{ id: 'brand', icons: null }];
+    expect(drawOptions({ ...base, iconPacks: packs }).iconPacks).toBe(packs);
+  });
+});

@@ -23,6 +23,7 @@ import { arrowText, imageLabel, markingLabel } from '../ui/labels';
 import { HELP_SHORTCUTS, HelpDialog } from '../ui/HelpDialog';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NOTES_LIBRARY } from '../../libraries/notes';
+import { SpecConfigWindow } from '../ui/SpecConfigWindow';
 import { SpecsDialog } from '../ui/SpecsDialog';
 import { selectItems } from '../store/ui';
 import { closeProject } from './controller';
@@ -102,6 +103,17 @@ function renderDialog(
           readOnly={readOnly}
           bundled={[NOTES_LIBRARY]}
           formatRunner={runFormat}
+          onConfigure={(specId) => dialogs.show({ kind: 'specConfig', specId })}
+          onClose={close}
+        />
+      );
+    case 'specConfig':
+      return (
+        <SpecConfigWindow
+          project={project}
+          specId={dialog.specId}
+          {...(dialog.typeId === undefined ? {} : { typeId: dialog.typeId })}
+          readOnly={readOnly}
           onClose={close}
         />
       );
@@ -454,6 +466,13 @@ export function EditorDialogs(props: EditorDialogsProps) {
       onGoToMarking: (anchor) => goToAnchorEnd(ctx, anchor, refusal.roots),
     });
   }, [refusal, ctx, show]);
+  // "Configure styles…" in Details (stage #4147, TS8): the window opens on the annotation's type.
+  const configure = ctx.configureStyles.value;
+  useEffect(() => {
+    if (configure === null) return;
+    ctx.configureStyles.value = null;
+    show({ kind: 'specConfig', specId: configure.specId, typeId: configure.typeId });
+  }, [configure, ctx, show]);
   return (
     <>
       {current && (
