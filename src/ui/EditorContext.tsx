@@ -27,6 +27,7 @@ import type { ProjectSession } from '../store/session';
 import { createEditorUi, showToast, type EditorUi } from '../store/ui';
 import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
+import { attachViewDrawingModePersistence } from '../store/viewDrawingMode';
 
 /** Everything the editor components share, without going through props. */
 /**
@@ -67,6 +68,8 @@ export interface EditorContextValue {
   readonly configureStyles: Signal<AnnotationTypeRef | null>;
   /** Stops storing the view mode choice (when closing the editor). */
   readonly stopCanvasFilter: () => void;
+  /** Stops storing the drawing mode the person sees (`store/viewDrawingMode.ts`). */
+  readonly stopViewDrawingMode: () => void;
   /**
    * What the History carry showed when this view opened (stage #3902): the baseline that tells what
    * the person changed since. `null` for a project's own editor and for a view with no carry.
@@ -193,6 +196,11 @@ export function createEditorContextValue(
       ui,
       session.remember ? session.storage.copyId : undefined,
     ),
+    // The drawing mode the person sees is restored and stored the same way (stage #4347, decision 12).
+    stopViewDrawingMode: attachViewDrawingModePersistence(
+      ui,
+      session.remember ? session.storage.copyId : undefined,
+    ),
     applied: carried?.applied ?? null,
   };
 }
@@ -229,6 +237,7 @@ export function EditorProvider({
       value.review.dispose();
       value.quick.dispose();
       value.stopCanvasFilter();
+      value.stopViewDrawingMode();
     },
     [value],
   );

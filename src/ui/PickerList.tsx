@@ -21,6 +21,12 @@ interface PickerListProps {
   readonly children: ComponentChildren;
   /** The buttons under the list. */
   readonly actions: ComponentChildren;
+  /** Optional header above the listbox (the Page menu's filter field); inside the root's keys. */
+  readonly head?: ComponentChildren;
+  /** `id` of the listbox (for the header field's `aria-controls`). */
+  readonly listId?: string;
+  /** Runs before the ↑/↓ cycle; a handler that calls `preventDefault` takes the key. */
+  readonly onKey?: (e: KeyboardEvent) => void;
 }
 
 export function PickerList({
@@ -30,6 +36,9 @@ export function PickerList({
   actionsClass,
   children,
   actions,
+  head,
+  listId,
+  onKey,
 }: PickerListProps) {
   const root = useRef<HTMLDivElement>(null);
 
@@ -44,9 +53,13 @@ export function PickerList({
     <div
       class={className}
       ref={root}
-      onKeyDown={(e) => cycleStops(root.current, e, stops)}
+      onKeyDown={(e) => {
+        onKey?.(e);
+        if (!e.defaultPrevented) cycleStops(root.current, e, stops);
+      }}
     >
-      <div role="listbox" aria-label={label}>
+      {head}
+      <div role="listbox" id={listId} aria-label={label}>
         {children}
       </div>
       <div class={actionsClass}>{actions}</div>
@@ -64,6 +77,8 @@ interface PickerOptionProps {
   readonly disabled?: boolean;
   /** The review's count of changes on the row, as `data-page-changes` (the Page menu; tests read it). */
   readonly changes?: number;
+  /** The row Enter opens from the filter field (`data-first-match`). */
+  readonly firstMatch?: boolean;
   /** What follows the name (counts, notes), with the caller's classes. */
   readonly children?: ComponentChildren;
 }
@@ -75,6 +90,7 @@ export function PickerOption({
   onPick,
   disabled,
   changes,
+  firstMatch,
   children,
 }: PickerOptionProps) {
   return (
@@ -87,6 +103,7 @@ export function PickerOption({
       data-name={name}
       data-page-changes={changes}
       disabled={disabled}
+      data-first-match={firstMatch ? '' : undefined}
       onClick={onPick}
     >
       <span class={`${rowClass}-check`} aria-hidden="true">

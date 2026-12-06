@@ -12,6 +12,7 @@ import {
   type ThreadStatusFilter,
 } from '../model';
 import { FILTER_START, type CanvasFilter } from './canvasFilter';
+import { VIEW_DRAWING_START, type ViewDrawingMode } from './viewDrawingMode';
 
 /**
  * **Primary** item of the selection (the last one clicked): what Details, the breadcrumb, the
@@ -60,6 +61,12 @@ export interface EditorUi {
   readonly editing: Signal<boolean>;
   /** What the canvas shows (the eye; `store/canvasFilter.ts`), the same in View and in Edit; kept per project copy. */
   readonly canvasFilter: Signal<CanvasFilter>;
+  /**
+   * The drawing mode the person sees (`store/viewDrawingMode.ts`, stage #4347): the axes where their
+   * view differs from the project's `drawingMode`, in this browser only. Never in the project, undo or
+   * the session; kept per project copy.
+   */
+  readonly viewDrawingMode: Signal<ViewDrawingMode>;
   /** The "Show on canvas" panel is open (opened only by the eye trigger). */
   readonly viewPanel: Signal<boolean>;
   /** List view: also show markings with no annotation. */
@@ -176,6 +183,7 @@ function buildEditorUi(): EditorUi {
     mode: signal<EditorMode>('navigate'),
     editing: signal<boolean>(false),
     canvasFilter: signal<CanvasFilter>(FILTER_START),
+    viewDrawingMode: signal<ViewDrawingMode>(VIEW_DRAWING_START),
     viewPanel: signal<boolean>(false),
     listShowEmpty: signal<boolean>(false),
     listIncompleteOnly: signal<boolean>(false),

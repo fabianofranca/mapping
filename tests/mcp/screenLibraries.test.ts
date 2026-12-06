@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +14,7 @@ import { decodeImage } from '../../mcp/image/codecs';
 import {
   SCREEN_LIBRARIES,
   readOperations,
+  readSpecJson,
   type ScreenLibrary,
 } from '../support/screenLibraries';
 import { acceptAllAndApply, ok, propose } from './proposalSupport';
@@ -117,6 +126,39 @@ describe.each(SCREEN_LIBRARIES)(
       } else {
         expect('usage' in button).toBe(false);
       }
+    });
+
+    it('validate_library shows the number of screen patterns the library lists (stage #3591)', async () => {
+      const validated = ok(
+        await mcp.call<{ valid: boolean; spec: Record<string, unknown> }>(
+          'validate_library',
+          { path },
+        ),
+      );
+      expect(validated.valid).toBe(true);
+      expect(validated.spec.patterns).toBe(lib.id === 'ui' ? 2 : 0);
+    });
+
+    it('the proposal carries the patterns folder and the key as written, for the app to copy (stage #3591)', async () => {
+      const { name, dir } = await newProject();
+      const proposed = await propose(mcp, name, batchOf(lib, lib.screens.team));
+      expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
+      const copy = join(dir, 'proposals', proposed.proposal.id, 'specs', lib.id);
+      const written = JSON.parse(readFileSync(join(copy, lib.specFile), 'utf8')) as {
+        patterns?: unknown;
+      };
+      expect(written.patterns).toEqual(readSpecJson(lib).patterns);
+      const folder = join(copy, 'patterns');
+      const files = existsSync(folder) ? readdirSync(folder).sort() : [];
+      expect(files).toEqual(
+        lib.id === 'ui'
+          ? ['ui-team-list-wide.json', 'ui-team-list.json', 'ui-team-list.md']
+          : [],
+      );
+      for (const file of files)
+        expect(readFileSync(join(folder, file), 'utf8')).toBe(
+          readFileSync(join(lib.dir, 'patterns', file), 'utf8'),
+        );
     });
 
     it('get_library_document reads the two documents of the rich library, and only they', async () => {

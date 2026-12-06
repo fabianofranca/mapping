@@ -8,6 +8,7 @@ import {
   type Project,
   findEntry,
 } from '../../model';
+import type { TokenSelection } from '../../model/components/tokens';
 import type { AppLibraryIssue } from '../../storage/specPackage';
 import { Button, TextField } from '../controls';
 import { ContainerMark } from '../ContainerMark';
@@ -42,6 +43,8 @@ export interface CatalogViewProps {
   /** Reason Add is disabled (becomes the `title`). */
   readonly addDisabledReason?: string;
   readonly initialTypeId?: string;
+  /** Where the drawing mode starts (axis → entry); an axis or entry the library does not declare is ignored. Never written back. */
+  readonly initialMode?: TokenSelection;
   /** Measurer, rasterizer and cache; the default uses Konva (tests inject a fake). */
   readonly renderer?: CatalogRenderer;
   /**
@@ -102,6 +105,7 @@ export function CatalogView({
   onAddToScreen,
   addDisabledReason,
   initialTypeId,
+  initialMode,
   renderer,
   formatRunner,
   extraIssues = NO_ISSUES,
@@ -118,9 +122,9 @@ export function CatalogView({
   const [dialogOpen, setDialogOpen] = useState(layout === 'list' && initial !== null);
   const [issuesOpen, setIssuesOpen] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // The drawing mode of the Gallery and the Playground: kept while the catalog is open (across
-  // components), never stored; absent = the library's default (first) mode (decision 16 of #3300).
-  const [mode, setMode] = useState<string | undefined>(undefined);
+  // The drawing mode of the Gallery and the Playground, a token selection: kept while the catalog is open
+  // (across components), never stored; it starts from `initialMode`, else the library's default entries.
+  const [mode, setMode] = useState<TokenSelection | undefined>(initialMode);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);

@@ -30,6 +30,7 @@ import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
 import { createIconPackActions } from './iconPackActions';
 import { createdFromStyle, createStyleActions } from './styleActions';
 import { textMeasurer } from './textMeasure';
+import { withViewDrawingMode, type ViewDrawingMode } from './viewDrawingMode';
 
 /** Point in pixels (of the image or of the canvas, depending on the action). */
 export interface Point {
@@ -766,12 +767,19 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         model.setBackgroundContainer(p, containerId, patch, settleOptions(p)),
       ),
     /** Replaces a token background with its resolved `#RRGGBB`, read from the real project (not the review's view). */
-    useFixedBackgroundColor: (containerId: string) =>
+    // Freezes the color the swatch shows: the project's mode, or the person's view of it when given.
+    useFixedBackgroundColor: (containerId: string, personView?: ViewDrawingMode) =>
       store.apply((p) =>
         model.setBackgroundContainer(
           p,
           containerId,
-          { background: model.containerBackgroundColor(p, containerId) ?? '#FFFFFF' },
+          {
+            background:
+              model.containerBackgroundColor(
+                personView ? withViewDrawingMode(p, personView) : p,
+                containerId,
+              ) ?? '#FFFFFF',
+          },
           settleOptions(p),
         ),
       ),

@@ -4,6 +4,7 @@ import { createDrawingCache, type Project, type Rect } from '../model';
 import { t } from '../i18n';
 import { locale } from '../store/settings';
 import { memoizedTextMeasurer, textMeasurer } from '../store/textMeasure';
+import { withViewDrawingMode } from '../store/viewDrawingMode';
 import { useEditor } from '../ui/EditorContext';
 import { PreviewController, type PreviewOutline } from './PreviewController';
 
@@ -22,13 +23,16 @@ export function PreviewHost(props: {
   /** Rectangles outlined over the preview: what comes solid, what leaves dashed. */
   readonly outlines?: readonly PreviewOutline[];
 }) {
-  const { display, review } = useEditor();
+  const { display, review, ui } = useEditor();
   const { components } = review;
+  // The preview follows the drawing mode the person sees (stage #4347, decision 15): the project it
+  // draws is `props.project` with the person's view over it, the same object without a view.
+  const project = withViewDrawingMode(props.project, ui.viewDrawingMode.value);
   const ref = useRef<HTMLDivElement>(null);
   const controller = useRef<PreviewController | null>(null);
   const cache = useRef(createDrawingCache());
   const latest = useRef(props);
-  latest.current = props;
+  latest.current = { ...props, project };
 
   const drawingsOf = (project: Project) => {
     const catalog = components.catalog.peek();
@@ -79,15 +83,15 @@ export function PreviewHost(props: {
 
   useEffect(() => {
     controller.current?.update({
-      project: props.project,
+      project,
       itemId: props.itemId,
-      drawings: drawingsOf(props.project),
+      drawings: drawingsOf(project),
       // Always sent: a host reused for an item without them must not keep the last one's.
       frame: props.frame ?? null,
       outlines: props.outlines ?? NO_OUTLINES,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.project, props.itemId, props.frame, props.outlines]);
+  }, [project, props.itemId, props.frame, props.outlines]);
 
   return <div ref={ref} class="preview-host" />;
 }

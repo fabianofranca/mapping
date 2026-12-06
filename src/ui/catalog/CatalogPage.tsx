@@ -9,19 +9,27 @@ import {
   type ModelMessage,
   rawMessage,
   type Project,
-  catalogModes,
   catalogSurface,
   codeLink,
   exampleDrawing,
   sortNotices,
 } from '../../model';
+import type { TokenSelection } from '../../model/components/tokens';
 import { docFolderAccess, type DocFolderAccess } from '../../storage/docRepoFolders';
 import { ContainerMark } from '../ContainerMark';
-import { Button, Segmented, type SegmentedItem } from '../controls';
+import { Button } from '../controls';
+import { DrawingModeMenu } from '../DrawingModeMenu';
 import { messageText } from '../modelMessage';
 import { NoticeBlock, NoticeLines } from '../NoticeBadge';
 import { Markdown } from '../markdown/Markdown';
 import type { ExampleImage } from '../../canvas/components/exampleImages';
+import {
+  catalogEntryOf,
+  catalogModeAxes,
+  catalogModeKey,
+  catalogModeText,
+  normalizeCatalogMode,
+} from './catalogMode';
 import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
 import { PreviewImage } from './PreviewImage';
@@ -43,9 +51,9 @@ export interface CatalogPageProps {
   readonly renderer: CatalogRenderer;
   readonly fontsEpoch?: number;
   readonly images?: CatalogImages;
-  /** The library's drawing mode (absent = its default); the Mode selector shows when `onModeChange` is given. */
-  readonly mode?: string;
-  readonly onModeChange?: (mode: string) => void;
+  /** The drawing mode as a token selection (absent = the default entry of every axis); the Mode menu shows when `onModeChange` is given. */
+  readonly mode?: TokenSelection;
+  readonly onModeChange?: (mode: TokenSelection) => void;
   readonly project?: Project | null;
   readonly onLink?: (href: string) => void;
   readonly onAddToScreen?: (typeId: string) => void;
@@ -335,32 +343,28 @@ interface GalleryItem {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** The Mode selector item of an entry of the library's `mode` axis. */
-function modeItem(mode: string): SegmentedItem<string> {
-  if (mode === 'light') {
-    return { id: mode, label: t('catalog.mode.light'), icon: 'sun', showLabel: true };
-  }
-  if (mode === 'dark') {
-    return { id: mode, label: t('catalog.mode.dark'), icon: 'moon', showLabel: true };
-  }
-  return { id: mode, label: mode.charAt(0).toUpperCase() + mode.slice(1) };
-}
-
-function ModeSelector({
-  modes,
+/** The Gallery's Mode menu: one list per library axis of 2 or more entries (decision 21 of #4347). */
+function ModeMenu({
+  axes,
   mode,
   onChange,
 }: {
-  readonly modes: readonly string[];
-  readonly mode: string;
-  readonly onChange: (mode: string) => void;
+  readonly axes: ReadonlyMap<string, readonly string[]>;
+  readonly mode: TokenSelection;
+  readonly onChange: (mode: TokenSelection) => void;
 }) {
+  const value = catalogModeText(axes, mode);
   return (
-    <Segmented
-      label={t('catalog.mode.label')}
-      items={modes.map(modeItem)}
-      value={mode}
-      onSelect={onChange}
+    <DrawingModeMenu
+      axes={axes}
+      effective={(axis) => catalogEntryOf(axes, mode, axis)}
+      onPick={(axis, entry) =>
+        onChange(normalizeCatalogMode(axes, { ...mode, [axis]: entry }))
+      }
+      prefix={t('catalog.mode.prefix')}
+      value={value}
+      buttonLabel={t('catalog.mode.button', { value })}
+      listLabel={t('catalog.mode.label')}
     />
   );
 }
@@ -374,6 +378,7 @@ function Gallery({
   fontsEpoch,
   images,
   mode,
+  modeKey,
 }: {
   readonly catalog: Catalog;
   readonly entry: CatalogEntry;
@@ -382,7 +387,9 @@ function Gallery({
   readonly renderer: CatalogRenderer;
   readonly fontsEpoch: number;
   readonly images: CatalogImages | undefined;
-  readonly mode: string | undefined;
+  /** The drawing mode (absent = the default entry of every axis) and its image cache key (decision 21). */
+  readonly mode: TokenSelection | undefined;
+  readonly modeKey: string;
 }) {
   const surface = catalogSurface(catalog, mode);
   // A remote image that finishes loading (or the consent that changes) or a package image that
@@ -414,7 +421,7 @@ function Gallery({
         example: example?.name ?? 'preview',
         width: drawing.root.width,
         height: drawing.root.height,
-        mode: mode ?? '',
+        mode: modeKey,
         fontsEpoch,
         imagesEpoch,
       };
@@ -450,6 +457,7 @@ function Gallery({
     imagesEpoch,
     imageSource,
     mode,
+    modeKey,
   ]);
 
   if (items.length === 0) return <p class="muted">{t('catalog.gallery.empty')}</p>;
@@ -538,9 +546,11 @@ export function CatalogPage({
   const uid = useId();
   const layer = catalog.layers.find((l) => l.id === entry.layerId);
   const section = (name: string) => `${uid}-${name}`;
-  const modes = catalogModes(catalog);
-  // A mode the library does not declare (another library was opened) is the default one.
-  const activeMode = mode !== undefined && modes.includes(mode) ? mode : modes[0];
+  const modeAxes = useMemo(() => catalogModeAxes(catalog), [catalog]);
+  // What the library does not declare (another library was opened) is the default; the empty selection is `undefined`.
+  const selection = useMemo(() => normalizeCatalogMode(modeAxes, mode), [modeAxes, mode]);
+  const activeMode = Object.keys(selection).length === 0 ? undefined : selection;
+  const modeKey = catalogModeKey(selection);
   return (
     <article class="catalog-page" aria-label={entry.type.name}>
       <header class="catalog-page-header">
@@ -606,11 +616,9 @@ export function CatalogPage({
       <section aria-labelledby={section('gallery')} class="catalog-section">
         <div class="catalog-gallery-heading">
           <h3 id={section('gallery')}>{t('catalog.gallery.title')}</h3>
-          {modes.length >= 2 &&
-            activeMode !== undefined &&
-            onModeChange !== undefined && (
-              <ModeSelector modes={modes} mode={activeMode} onChange={onModeChange} />
-            )}
+          {modeAxes.size > 0 && onModeChange !== undefined && (
+            <ModeMenu axes={modeAxes} mode={selection} onChange={onModeChange} />
+          )}
         </div>
         <Gallery
           catalog={catalog}
@@ -621,6 +629,7 @@ export function CatalogPage({
           fontsEpoch={fontsEpoch}
           images={images}
           mode={activeMode}
+          modeKey={modeKey}
         />
       </section>
 

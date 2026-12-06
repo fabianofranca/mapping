@@ -160,6 +160,13 @@ export interface RemovedGhost {
 /** Everything a frame draws. Changing any item schedules a new frame. */
 export interface Frame {
   readonly project: Project | null;
+  /**
+   * `project` with the drawing mode the person sees over the project's (stage #4347, decision 15): what the
+   * container backgrounds are painted from. Absent (or `null`) means the project itself; picking, placement
+   * and every other reader keep `project`. The same object as `project` while the person has no view of
+   * their own, so the frame compares equal.
+   */
+  readonly viewProject?: Project | null;
   readonly readOnly: boolean;
   readonly bitmaps: ReadonlyMap<string, DisplayImage<ImageBitmap>>;
   readonly preview: ImagePreview | null;
@@ -263,6 +270,7 @@ export function sameFrame(
 /** What changes the drawing of the images (the viewport offset does not change it). */
 export const IMAGE_KEYS = [
   'project',
+  'viewProject',
   'bitmaps',
   'preview',
   'tokens',

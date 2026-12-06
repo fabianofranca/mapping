@@ -5,6 +5,7 @@ import { workingFilesOf } from '../../src/app/historyView';
 import type { Project } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
 import { FILTER_START } from '../../src/store/canvasFilter';
+import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 import { MemoryDirectory } from '../storage/memoryFs';
 
 // The open project's files as a History snapshot reads them (Uncommitted changes, stage #3219).
@@ -150,6 +151,7 @@ describe('openHistoryView carries the wanted state', () => {
       selection: [],
       reviewView: null,
       canvasFilter: FILTER_START,
+      viewDrawingMode: VIEW_DRAWING_START,
       ...patch,
     };
   }

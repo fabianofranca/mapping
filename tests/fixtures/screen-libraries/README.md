@@ -23,7 +23,7 @@ library is one entry.
 
 ## The reuse contract
 
-1. **`ui` is at specialization `formatVersion` 30 and `version` 3, and `blocks` at `formatVersion` 28 and `version` 1**
+1. **`ui` is at specialization `formatVersion` 32 and `version` 4, and `blocks` at `formatVersion` 28 and `version` 1**
    (a library of an older version must keep working), one package folder each, and every
    component and document file carries the library prefix (`components/ui-button.json`, `docs/ui-button.md`), so a
    phase can cite a file by its prefix.
@@ -31,7 +31,7 @@ library is one entry.
    `tests/model/screenLibraries.test.ts`; a test of a later stage can rely on them. Sizes, drawings and token
    values are not part of the contract.
 3. **`ui` is the library that declares the roadmap's new optional metadata** (`design` and `topics` on its documents, `usage`, patterns), each
-   added by the stage that creates it. `ui` declares `usage` on every one of its types (`formatVersion` 30). **`blocks` never declares any of it**, `usage` included, and stays at its older `formatVersion`: it is the proof that every tool
+   added by the stage that creates it. `ui` declares `usage` on every one of its types (`formatVersion` 30) and two screen patterns, `team-list` and `team-list-wide` (`formatVersion` 32; the pattern files and the document are in `ui/patterns/`; `team-list` is the Team screen of `screens/ui-team.operations.json`, with its three states). **`blocks` never declares any of it**, `usage` and `patterns` included, and stays at its older `formatVersion`: it is the proof that every tool
    works on a library as it is today (its deny list is in `tests/model/screenLibraries.test.ts`).
 4. **Extending `ui`:** raise its `version`, keep every existing id and key, add the new metadata, and update the
    tests in the same PR. Nothing in a name, a description or a document may cite a real library, design system or

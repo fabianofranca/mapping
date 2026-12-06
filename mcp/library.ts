@@ -450,6 +450,17 @@ async function readJsonText(
 
 const isJsonPath = (path: string): boolean => path.toLowerCase().endsWith('.json');
 
+/** Examples of the types plus those of the origins. */
+function exampleCount(
+  spec: Spec,
+  types: readonly { examples?: readonly unknown[] }[],
+): number {
+  const own = types.reduce((sum, t) => sum + (t.examples ?? []).length, 0);
+  return (
+    own + (spec.origins ?? []).reduce((sum, o) => sum + (o.examples ?? []).length, 0)
+  );
+}
+
 /** Summary of the specialization (counts of what it declares). */
 export function libraryCounts(spec: Spec): Json {
   const types = spec.layers.flatMap((layer) => layer.annotationTypes);
@@ -458,9 +469,9 @@ export function libraryCounts(spec: Spec): Json {
     // The types with a component that say when to use them (`usage`); a type without it is never a problem.
     usage: types.filter((t) => t.component !== undefined && t.usage !== undefined).length,
     docs: types.filter((t) => t.doc !== undefined).length + (spec.documents ?? []).length,
-    examples:
-      types.reduce((sum, t) => sum + (t.examples ?? []).length, 0) +
-      (spec.origins ?? []).reduce((sum, o) => sum + (o.examples ?? []).length, 0),
+    examples: exampleCount(spec, types),
+    // The screen patterns the library lists (`formatVersion` 32); a library without them is never a problem.
+    patterns: (spec.patterns ?? []).length,
     ...(types.some((t) => t.structural === true)
       ? { structural: types.filter((t) => t.structural === true).length }
       : {}),

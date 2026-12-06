@@ -205,7 +205,7 @@ function measure(tree: unknown): { nodes: number; levels: number } {
 }
 
 /** The problems of the limits, at the operation (no node); empty within them. */
-function limitProblems(tree: unknown): TreeProblem[] {
+export function limitProblems(tree: unknown): TreeProblem[] {
   const { nodes, levels } = measure(tree);
   const found: TreeProblem[] = [];
   if (nodes > MAX_TREE_NODES) {
@@ -233,14 +233,15 @@ function limitProblems(tree: unknown): TreeProblem[] {
  * Reads the shape of a tree: the object nodes in pre-order and every problem of the shape (a node that is not an
  * object, an unknown key, a key of the wrong type, a `children` that is not a list), by node path, and the limits.
  * A tree over a limit gives the limit's problem and no nodes. The problems are not capped (see `checkIntentTree`).
+ * `rootPath` names the root in the node paths (`tree` for an operation; a pattern file's states use `states[0].tree`).
  */
-export function scanIntentTree(tree: unknown): TreeScan {
+export function scanIntentTree(tree: unknown, rootPath: string = ROOT_PATH): TreeScan {
   const limits = limitProblems(tree);
   if (limits.length > 0) return { nodes: [], problems: limits };
   const nodes: TreeNode[] = [];
   const problems: TreeProblem[] = [];
   type Pending = { value: unknown; path: string; parent: number | null; depth: number };
-  const stack: Pending[] = [{ value: tree, path: ROOT_PATH, parent: null, depth: 0 }];
+  const stack: Pending[] = [{ value: tree, path: rootPath, parent: null, depth: 0 }];
   for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
     const { value, path, parent, depth } = next;
     if (!isRecord(value)) {

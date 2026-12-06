@@ -11,7 +11,11 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DESIGN_CHECKS } from '../../src/model/design/audit';
 import { MUST_SHOULD_SENTENCE } from '../../src/model/design/guideText';
-import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries';
+import {
+  SCREEN_LIBRARIES,
+  retargetPatterns,
+  type ScreenLibrary,
+} from '../support/screenLibraries';
 import { acceptAllAndApply, errorOf, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
@@ -447,6 +451,7 @@ describe('audit_container, modes, checks and limit (rich library)', () => {
       reason: 'the grid is optical',
     });
     writeFileSync(specFile, JSON.stringify(spec, null, 2));
+    retargetPatterns(copy, lib.id, 'ui-off');
     const name = `audit-${++counter}`;
     ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
     const proposed = await propose(mcp, name, [

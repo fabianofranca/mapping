@@ -1587,7 +1587,20 @@ export const ptBR: Dictionary = {
     'Desenha o componente por cima da foto. Nos containers sem arquivo ele sempre aparece.',
   'drawingMode.title': 'Modo do desenho',
   'drawingMode.intro':
-    'Escolhe o modo (claro, escuro…) dos tokens das especializações com que os componentes são desenhados. Não muda o tema da interface.',
+    'O padrão do projeto: fica salvo no projeto, vale para as renderizações e auditorias do agente e é o que todos veem até escolherem a própria visão com Desenho na barra de ferramentas.',
+  'drawingView.label': 'Desenho: {value}',
+  'drawingView.prefix': 'Desenho:',
+  'drawingView.tooltip':
+    'Modo do desenho que você vê: {value}. Padrão do projeto: {project}. Só para você, neste navegador; não é o tema da interface.',
+  'drawingView.list': 'Modo do desenho que você vê',
+  'drawingView.heading': 'Sua visão',
+  'drawingView.intro':
+    'Só para você, neste navegador. O padrão do projeto fica em Configurações › Modo do desenho.',
+  'drawingView.projectTag': 'padrão do projeto',
+  'drawingView.pin': '{container} fixa {axis}: {entry}',
+  'drawingView.useProject': 'Usar o padrão do projeto',
+  'drawingView.toast': 'Sua visão: {value}',
+  'shortcuts.drawingView': 'Modo do desenho que você vê: próximo (Shift: anterior)',
   'drawingMode.label': 'Modo do desenho',
   'drawingMode.light': 'Claro',
   'drawingMode.dark': 'Escuro',
