@@ -124,7 +124,7 @@ describe('specialization examples', () => {
 /** Each case: the mutation and the path (and excerpt) expected in the message. */
 const semantic: [string, (s: Json) => void, string][] = [
   ['wrong format', (s) => (s.format = 'x'), 'format:'],
-  ['wrong formatVersion', (s) => (s.formatVersion = 32), 'formatVersion:'],
+  ['wrong formatVersion', (s) => (s.formatVersion = 33), 'formatVersion:'],
   ['missing id', (s) => delete s.id, 'id:'],
   ['missing name', (s) => delete s.name, 'name:'],
   ['version zero', (s) => (s.version = 0), 'version:'],
@@ -331,7 +331,7 @@ describe('format validation (13.2)', () => {
 /** Purely structural errors: the JSON Schema must reject them too. */
 const structural: [string, (s: Json) => void][] = [
   ['wrong format', (s) => (s.format = 'x')],
-  ['wrong formatVersion', (s) => (s.formatVersion = 32)],
+  ['wrong formatVersion', (s) => (s.formatVersion = 33)],
   ['missing id', (s) => delete s.id],
   ['version zero', (s) => (s.version = 0)],
   ['key with a space', (s) => (s.layers[0].annotationTypes[0].fields[0].key = 'a b')],
@@ -713,7 +713,7 @@ describe('formatVersion 2 validation (platforms and code)', () => {
 
 /** Structural v2 errors that the JSON Schema must reject too. */
 const structuralV2: [string, (s: Json) => void][] = [
-  ['formatVersion 32', (s) => (s.formatVersion = 32)],
+  ['formatVersion 33', (s) => (s.formatVersion = 33)],
   ['platforms[].id outside the format', (s) => (s.platforms[0].id = 'Android')],
   ['platforms[].name missing', (s) => delete s.platforms[0].name],
   ['platforms[] with an unknown property', (s) => (s.platforms[0].extra = 1)],
