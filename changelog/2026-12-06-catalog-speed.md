@@ -1,4 +1,4 @@
-# Catalog speed — [Não lançado] (épico `epic/catalog-speed`, PR #4421, MCP 0.107.1 (patch), schema v29 unchanged)
+# Catalog speed — 2026-12-06 (épico `epic/catalog-speed`, PR #4421, MCP 0.107.1 (patch), schema v29 unchanged)
 
 ## Alterado
 
