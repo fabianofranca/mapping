@@ -4,10 +4,10 @@
 // Vitest project, the e2e (Node) and the perf scripts (esbuild) all use it.
 import type { LibraryFile } from '../../src/model/library';
 import { SPEC_FORMAT_VERSION } from '../../src/model/spec';
-import carousel from '../fixtures/pinned-mode/components/carousel.json';
-import label from '../fixtures/pinned-mode/components/label.json';
-import pageIndicator from '../fixtures/pinned-mode/components/page-indicator.json';
-import panel from '../fixtures/pinned-mode/components/panel.json';
+import carousel from '../fixtures/pinned-mode/components/carousel.json' with { type: 'json' };
+import label from '../fixtures/pinned-mode/components/label.json' with { type: 'json' };
+import pageIndicator from '../fixtures/pinned-mode/components/page-indicator.json' with { type: 'json' };
+import panel from '../fixtures/pinned-mode/components/panel.json' with { type: 'json' };
 
 export interface LargeLibraryOptions {
   /** How many components (and types). Default 80. */
