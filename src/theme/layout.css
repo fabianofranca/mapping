@@ -311,15 +311,21 @@ a.home-nav-item {
 
   /* Narrow bar: the button keeps only a small value (no chevron), cut with an ellipsis, and the bar's gaps tighten, so the project, perspective and page names keep their share. */
   .main-bar:has(.drawing-view-picker) {
-    gap: var(--space-1);
+    gap: var(--space-0-5);
   }
 
   .drawing-view-trigger .drawing-view-chevron {
     display: none;
   }
 
+  /* Snug against Redo and with no padding or border: at 900 px in Edit every pixel goes to the names. */
+  .main-bar .drawing-view-picker {
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+
   .main-bar .drawing-view-trigger {
-    padding: 0 var(--space-1);
+    padding: 0;
+    border-width: 0;
   }
 
   .drawing-view-trigger .drawing-view-value {
