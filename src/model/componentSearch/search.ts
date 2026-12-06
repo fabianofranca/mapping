@@ -101,7 +101,8 @@ interface Candidate {
   readonly passes: boolean;
 }
 
-function hasEmphasis(profile: TypeProfile, level: EmphasisLevel): boolean {
+/** Does the profile have the emphasis level: its own level, or at least one option of a field at that level? */
+export function hasEmphasis(profile: TypeProfile, level: EmphasisLevel): boolean {
   const { emphasis } = profile;
   if (emphasis === undefined) return false;
   return 'level' in emphasis ? emphasis.level === level : emphasis[level].length > 0;
