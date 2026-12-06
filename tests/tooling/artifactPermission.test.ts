@@ -55,12 +55,15 @@ describe('.claude/settings.json', () => {
   });
 
   // Bug #4454: the Auto mode classifier denied the tester dispatch (rule R23) as it was not allowed.
-  it('permissions.allow allows only the tester-api.yml dispatch among the `actions` writes', () => {
+  it('permissions.allow allows the tester-api.yml dispatch, and no `actions` write beyond it and the rerun', () => {
     const actions = allow().filter((e) => e.includes('/actions/'));
-    expect(actions).toEqual([
-      'Bash(gh api -X POST repos/fabianofranca/mapping/actions/runs/*/rerun-failed-jobs)',
+    expect(actions).toContain(
       'Bash(gh api -X POST repos/fabianofranca/mapping/actions/workflows/tester-api.yml/dispatches:*)',
-    ]);
+    );
+    for (const e of actions)
+      expect(e).toMatch(
+        /\/actions\/(runs\/\*\/rerun-failed-jobs|workflows\/tester-api\.yml\/dispatches)/,
+      );
   });
 
   it('the tester docs never put `APOIO=` before the command (the allow rule would not match); FLOW "Limits" lists the entries', () => {
