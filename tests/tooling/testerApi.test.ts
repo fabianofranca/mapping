@@ -32,6 +32,38 @@ describe('tester-api.yml', () => {
   });
 });
 
+describe('tester-api.yml hang guard (#4497)', () => {
+  const flow = readFileSync('docs/FLOW.md', 'utf8');
+
+  it('bounds the CLI call below the job timeout and caps the turns', () => {
+    const job = Number(/timeout-minutes: (\d+)/.exec(yml)?.[1]);
+    const cli = Number(/timeout --kill-after=\d+s (\d+)m claude -p/.exec(yml)?.[1]);
+    expect(cli).toBeGreaterThan(0);
+    expect(cli).toBeLessThan(job);
+    expect(yml).toMatch(/--max-turns \d+/);
+  });
+
+  it('records the exit code and keeps the failing exit status', () => {
+    expect(yml).toContain('exit-code.txt');
+    expect(yml).toMatch(/\|\| STATUS=\$\?/);
+    expect(yml).toMatch(/exit "\$STATUS"/);
+  });
+
+  it('tells the tester not to leave background subagents running', () => {
+    expect(yml).toMatch(/Do not leave subagents running in the background/);
+  });
+
+  it('comments the exit code and the last stderr lines when there is no result', () => {
+    expect(yml).toContain('tail -n 20 stderr.txt');
+    expect(yml).toContain('124');
+    expect(yml).not.toMatch(/cat stderr\.txt[^|\n]*\| head -c 300/);
+    expect(flow).toContain('the last 20 lines of the error output');
+    expect(flow).not.toContain(
+      'the first 300 characters of the result text or of the error output',
+    );
+  });
+});
+
 describe('queue switch testador=actions (#4346)', () => {
   const flow = readFileSync('docs/FLOW.md', 'utf8');
   const skill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
