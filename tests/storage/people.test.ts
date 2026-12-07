@@ -260,6 +260,19 @@ describe('loadPeople', () => {
     expect(reported[0]?.message).toContain('people/bad.json');
   });
 
+  it('a shared-folder problem path carries the declared path as a prefix (decision 19)', async () => {
+    const root = new MemoryDirectory('shared');
+    root.put(personFilePath('good'), serializePerson(person('good')));
+    root.put(personFilePath('bad'), '{ not json');
+    const loaded = await loadPeople(createFolderStorage(root), '../../shared');
+    expect(loaded.people.map((p) => p.person.id)).toEqual(['good']);
+    const reported = reportedErrors.value.filter((e) => e.context === 'people.invalid');
+    expect(reported).toHaveLength(1);
+    expect(reported[0]?.message).toMatch(
+      /^\.\.\/\.\.\/shared\/people\/bad\.json: invalid JSON/,
+    );
+  });
+
   it('a file that cannot be read becomes a problem, not an exception', async () => {
     const root = new MemoryDirectory('p');
     root.put(personFilePath('A'), serializePerson(person('A')));

@@ -2,7 +2,7 @@ import { parsePersonText, personFilePath, type Person } from '../model';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
 import { FOLDER_CONCURRENCY } from './folderConcurrency';
-import type { ProjectStorage } from './types';
+import type { PeopleStorage } from './types';
 
 // Reading the people (`people/<id>.json`): on opening the project and on each check. An invalid
 // file does not bring anything down: it becomes a problem listed apart (the profile vanishes from
@@ -66,7 +66,7 @@ export function parsePersonFile(
  * error) and a file that does not exist is `missing`.
  */
 export async function readPerson(
-  storage: ProjectStorage,
+  storage: PeopleStorage,
   id: string,
   stamp: string | null = null,
 ): Promise<ReadPersonResult> {
@@ -90,15 +90,20 @@ export async function readPerson(
 /** Path of the person file, the key of the invalid texts. */
 export const personProblemPath = personFilePath;
 
-/** Records a read problem in the Diagnostics (one line per file). */
-export function reportPersonProblem(problem: PersonProblem): void {
+/**
+ * Records a read problem in the Diagnostics (one line per file). `prefix` is the declared path of
+ * a shared folder (`../../shared`), put before the file so the line says where the profile is
+ * (`../../shared/people/bad.json: …`); the project's own `people/` has none.
+ */
+export function reportPersonProblem(problem: PersonProblem, prefix = ''): void {
+  const where = prefix === '' ? '' : `${prefix.replace(/\/+$/, '')}/`;
   reportError(
     'people.invalid',
-    `${personFilePath(problem.id)}: ${problem.errors.join('; ')}`,
+    `${where}${personFilePath(problem.id)}: ${problem.errors.join('; ')}`,
   );
 }
 
-async function listIds(storage: ProjectStorage): Promise<readonly string[]> {
+async function listIds(storage: PeopleStorage): Promise<readonly string[]> {
   if (!storage.listPeople) return [];
   try {
     return await storage.listPeople();
@@ -110,7 +115,7 @@ async function listIds(storage: ProjectStorage): Promise<readonly string[]> {
 
 /** The stamps of the folder in a single pass (id → stamp); empty where it is not implemented. */
 async function stampsOf(
-  storage: ProjectStorage,
+  storage: PeopleStorage,
 ): Promise<ReadonlyMap<string, string | null>> {
   if (!storage.stampPeople) return new Map();
   try {
@@ -121,8 +126,14 @@ async function stampsOf(
   }
 }
 
-/** Reads the people from storage. An invalid file goes to the problems and to the Diagnostics. */
-export async function loadPeople(storage: ProjectStorage): Promise<LoadedPeople> {
+/**
+ * Reads the people from storage. An invalid file goes to the problems and to the Diagnostics;
+ * `prefix` is the shared folder's declared path (see `reportPersonProblem`).
+ */
+export async function loadPeople(
+  storage: PeopleStorage,
+  prefix = '',
+): Promise<LoadedPeople> {
   const ids = await listIds(storage);
   if (ids.length === 0) return NO_PEOPLE;
   const stamps = await stampsOf(storage);
@@ -141,7 +152,7 @@ export async function loadPeople(storage: ProjectStorage): Promise<LoadedPeople>
     if (read.missing) return;
     const problem = { id, errors: read.errors };
     problems.push(problem);
-    reportPersonProblem(problem);
+    reportPersonProblem(problem, prefix);
     if (read.text !== null) problemTexts.set(personProblemPath(id), read.text);
   });
   return { people, problems, problemTexts };
