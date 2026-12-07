@@ -77,7 +77,8 @@ function flatten<K, V>(
 /**
  * `base` with `changes` applied: the same entries and order as a map built by setting each change on a copy of `base`.
  * The new layer is merged into the layer below while that one is at most `MERGE_FACTOR` times its size (and into the
- * root when it reaches 1/`MERGE_FACTOR` of the root's size), so the work of a long run of small changes is O(change · log n) per version.
+ * root when it reaches 1/`MERGE_FACTOR` of the root's size), so the work of a long run of small changes is
+ * O(change · log n) per version.
  */
 export function layered<K, V>(
   base: ReadonlyMap<K, V>,
