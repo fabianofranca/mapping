@@ -222,11 +222,40 @@ export interface ProjectStorage {
    */
   stampPeople?(): Promise<Map<string, string | null>>;
   /**
+   * Text of `shared.json` (the shared folder declaration, `docs/SHARED-FORMAT.md`), or `null` if it
+   * does not exist. Only the folder implements the four `*SharedLink` methods: the local, zip and
+   * snapshot storages have none (a project outside a folder has no shared folder).
+   */
+  readSharedLink?(): Promise<string | null>;
+  /** Writes `shared.json` at the project's root. Only the session writes it. */
+  writeSharedLink?(text: string): Promise<void>;
+  /** Deletes `shared.json`. Does not fail if it no longer exists. */
+  removeSharedLink?(): Promise<void>;
+  /** Stamp (size and `lastModified`) of `shared.json`, or `null` if it does not exist. */
+  stampSharedLink?(): Promise<string | null>;
+  /**
    * Keeps a copy of the original `mapping.json` (before migrating the schema).
    * `name` is the file name (see `backupFileName`), without the folder.
    */
   writeBackup(name: string, text: string): Promise<void>;
 }
+
+/**
+ * The people subset of `ProjectStorage`: what `loadPeople` and the people store need. A project
+ * storage fits it as it is; the shared folder's storage (`peopleStorageOf`) is only this, so no
+ * project file can be written through it.
+ */
+export type PeopleStorage = Pick<
+  ProjectStorage,
+  | 'listPeople'
+  | 'readPerson'
+  | 'writePerson'
+  | 'removePerson'
+  | 'readPersonPhoto'
+  | 'writePersonPhoto'
+  | 'removePersonPhoto'
+  | 'stampPeople'
+>;
 
 function cleanSegments(path: string): string[] | null {
   const parts = path.split('/');
