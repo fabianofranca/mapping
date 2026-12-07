@@ -150,7 +150,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `ReviewPreview` | `src/ui/review/ReviewPreview.tsx` | The Before and After thumbnails at one frame (`size-review-thumb`); also `RectSketch.tsx`. |
 | `ReplacementCard` | `src/ui/review/ReplacementCard.tsx` | The Replacement card of a pair; the confirmation is `ReplacementApplyDialog.tsx`. |
 | `UpdateImpact` | `src/ui/UpdateImpact.tsx` |  |
-| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
+| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogPageIndex.tsx` (the maximized "On this page" index), `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
 | `CatalogScreen` | `src/app/CatalogScreen.tsx` | Uses `src/store/libraryPreview.ts`. |
 | `CatalogWindow` | `src/ui/CatalogWindow.tsx` | Also `LibraryPalette.tsx` (with the Palette style entries, `.library-type-style`) and `useAddComponent.ts`. |
 | `CodeDefinitions` | `src/ui/CodeDefinitions.tsx` | Resolves the variant by `typeCodeDefinitions` (`src/model/codeVariants.ts`). |
