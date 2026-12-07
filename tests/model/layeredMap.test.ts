@@ -29,7 +29,10 @@ function plainWith(
   return plain;
 }
 
-function expectSameAsPlain(actual: ReadonlyMap<string, number>, plain: Map<string, number>): void {
+function expectSameAsPlain(
+  actual: ReadonlyMap<string, number>,
+  plain: Map<string, number>,
+): void {
   expect(actual.size).toBe(plain.size);
   expect([...actual]).toEqual([...plain]);
   expect([...actual.entries()]).toEqual([...plain.entries()]);
@@ -104,17 +107,22 @@ describe('layered', () => {
   });
 
   describe('layer bound (decision 12)', () => {
-    it.each([100, 1000, 5000])('has at most ceil(log4 N) + 2 layers after %i single-key changes', (n) => {
-      let map: ReadonlyMap<string, number> = new Map([['root', 0]]);
-      let widest = 0;
-      for (let i = 0; i < n; i++) {
-        map = layered(map, new Map([[`k${i}`, i]]));
-        widest = Math.max(widest, layerCount(map));
-        expect(layerCount(map)).toBeLessThanOrEqual(Math.ceil(Math.log(i + 1) / Math.log(4)) + 2);
-      }
-      expect(map.size).toBe(n + 1);
-      expect(widest).toBeLessThanOrEqual(Math.ceil(Math.log(n) / Math.log(4)) + 2);
-    });
+    it.each([100, 1000, 5000])(
+      'has at most ceil(log4 N) + 2 layers after %i single-key changes',
+      (n) => {
+        let map: ReadonlyMap<string, number> = new Map([['root', 0]]);
+        let widest = 0;
+        for (let i = 0; i < n; i++) {
+          map = layered(map, new Map([[`k${i}`, i]]));
+          widest = Math.max(widest, layerCount(map));
+          expect(layerCount(map)).toBeLessThanOrEqual(
+            Math.ceil(Math.log(i + 1) / Math.log(4)) + 2,
+          );
+        }
+        expect(map.size).toBe(n + 1);
+        expect(widest).toBeLessThanOrEqual(Math.ceil(Math.log(n) / Math.log(4)) + 2);
+      },
+    );
 
     it('also holds on a root too big to be merged into (the 2x factor goes over at about 11,000 changes)', () => {
       const base = new Map<string, number>();
@@ -122,7 +130,9 @@ describe('layered', () => {
       let map: ReadonlyMap<string, number> = base;
       for (let i = 0; i < 16000; i++) {
         map = layered(map, new Map([[`k${i}`, i]]));
-        expect(layerCount(map)).toBeLessThanOrEqual(Math.ceil(Math.log(i + 1) / Math.log(4)) + 2);
+        expect(layerCount(map)).toBeLessThanOrEqual(
+          Math.ceil(Math.log(i + 1) / Math.log(4)) + 2,
+        );
       }
       expect(map.get('k15999')).toBe(15999);
       expect(map.get('b99999')).toBe(99999);
@@ -139,7 +149,10 @@ describe('layered', () => {
       }
     }
 
-    function layeredOverCountingRoot(): { map: ReadonlyMap<string, number>; root: CountingMap } {
+    function layeredOverCountingRoot(): {
+      map: ReadonlyMap<string, number>;
+      root: CountingMap;
+    } {
       const root = new CountingMap();
       for (let i = 0; i < 50; i++) root.set(`r${i}`, i);
       let map: ReadonlyMap<string, number> = layered(root, new Map([['a', 1]]));
