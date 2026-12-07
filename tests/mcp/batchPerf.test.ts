@@ -60,6 +60,16 @@ const RENAME_SPEEDUP_FLOOR = 5;
  */
 const BUDGET_1000_BOXES_MS = 20_000;
 /**
+ * Stage #4157 (CM2), decision 7: 1,000 creations `inside` 40 Boxes of the siblings project (10,000 materialized markings).
+ * A materialized creation derives the stored structure from the previous version, across the grown materialized set,
+ * instead of building it over every materialized marking. Measured on one machine: 24,688 ms on the epic before CM2 (the
+ * structure was built in full, a third of the time), 8,544 ms after (median of 3 batches, after a warm-up). Three times
+ * the measurement is 25.6 s, above the time before the change, which would let the case pass without the derivation; the
+ * cap is 20 s, which fails before the change and leaves 2.3× for a slower runner. The model tests of
+ * `tests/model/settleStructureDerive.test.ts` check that the structure is derived, and not only fast.
+ */
+const BUDGET_1000_BOXES_10K_MS = 20_000;
+/**
  * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): `plan_changes` of 4,000 creations `inside` 80
  * boxes in a project of 2,500 markings, ~27 s measured locally (~75 s on BL2's code in the cloud); cap = 3× the measurement.
  */
@@ -805,6 +815,25 @@ describe('MCP batch at scale', () => {
         expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
         return ms;
       }
+
+      // Stage #4157 (CM2), decision 7: 1,000 labels created `inside` 40 Boxes of this project cost what a creation costs
+      // with a stored structure derived from the previous version, not built over the 10,000 materialized markings.
+      budgetIt(
+        '1,000 creations inside 40 Boxes of a project of 10,000 materialized markings under budget',
+        OPTIONS,
+        async () => {
+          const boxes = loaded.project.annotations
+            .filter((a) => a.type?.typeId === 'box')
+            .slice(0, 40)
+            .map((a) => a.markingId);
+          expect(boxes).toHaveLength(40);
+          const ms = await medianInsideBatchMs(loaded, boxes, 1000);
+          console.info(
+            `budget · 1,000 creations inside 40 Boxes of 10,000 materialized markings: ${ms.toFixed(0)} ms (cap ${BUDGET_1000_BOXES_10K_MS} ms)`,
+          );
+          expect(ms).toBeLessThan(BUDGET_1000_BOXES_10K_MS);
+        },
+      );
 
       budgetIt(
         '1,000 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',

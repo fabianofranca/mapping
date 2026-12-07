@@ -262,3 +262,144 @@ describe('the derived stored structure on random sequences', () => {
     check(many);
   });
 });
+
+// Stage #4157 (CM2), decision 6: a version whose materialized set only grew (new component annotations) derives its
+// structure from the recent version that has the smaller set, instead of building it in full.
+describe('the derived stored structure across a grown materialized set', () => {
+  /** The map the followers are layered on (the map itself for a plain one): the derived structure shares its base's. */
+  const rootOf = (followers: ReadonlyMap<string, string>): unknown =>
+    (followers as { readonly root?: unknown }).root ?? followers;
+
+  function random(seed: number): () => number {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 2 ** 32;
+    };
+  }
+
+  it('materialized creations in a row are derived: the followers keep the first version’s root map', () => {
+    let p = chain(40);
+    const first = check(p);
+    for (let i = 0; i < 5; i++) {
+      p = typed(
+        append(p, raw(`M${i}`, r(500 + i * 10, 0, 8, 8), { parentId: `K${i * 3}` })),
+        `M${i}`,
+      );
+      const next = check(p, `creation ${i}`);
+      expect(next.followers.get(`M${i}`)).toBe(`K${i * 3}`);
+      expect(rootOf(next.followers), `creation ${i} derived`).toBe(
+        rootOf(first.followers),
+      );
+    }
+  });
+
+  it('versions that were not read in between: the growths in a row are derived as one', () => {
+    let p = chain(40);
+    const first = check(p);
+    for (let i = 0; i < 3; i++) {
+      p = typed(
+        append(p, raw(`S${i}`, r(500 + i * 10, 0, 8, 8), { parentId: `K${i}` })),
+        `S${i}`,
+      );
+      // Only the structure of the last version is read: the materialized set of the base is three growths behind.
+      materializedIds(p);
+    }
+    const last = check(p, 'after three unread creations');
+    expect(last.followers.get('S2')).toBe('K2');
+    expect(rootOf(last.followers)).toBe(rootOf(first.followers));
+  });
+
+  it('an annotation that makes an existing marking materialized is derived', () => {
+    let p = chain(40);
+    // A marking with a stored parent that is not materialized yet: it joins the structure with its annotation.
+    p = append(p, raw('E', r(600, 0, 8, 8), { parentId: 'K4' }));
+    const first = check(p);
+    p = typed(p, 'E');
+    const next = check(p, 'materialize an existing marking');
+    expect(next.followers.get('E')).toBe('K4');
+    expect(rootOf(next.followers)).toBe(rootOf(first.followers));
+  });
+
+  it('a newly materialized marking whose stored parent is not valid is invalid, as in the full build', () => {
+    let p = chain(40);
+    p = append(p, raw('E', r(600, 0, 8, 8), { parentId: 'gone' }));
+    check(p);
+    p = typed(p, 'E');
+    expect(check(p, 'invalid parent').invalid).toHaveLength(1);
+  });
+
+  it('a newly materialized parent keeps the children that named it', () => {
+    let p = chain(40);
+    p = append(
+      p,
+      raw('P', r(700, 0, 20, 20)),
+      raw('C', r(702, 2, 8, 8), { parentId: 'P' }),
+    );
+    p = typed(p, 'C');
+    check(p, 'the child is materialized, its parent is not');
+    p = typed(p, 'P');
+    check(p, 'the parent becomes materialized');
+    p = typed(append(p, raw('D', r(704, 4, 4, 4), { parentId: 'P' })), 'D');
+    expect(check(p, 'a sibling is created').followers.get('D')).toBe('P');
+  });
+
+  it('a second component annotation of a materialized marking changes nothing', () => {
+    let p = chain(40);
+    const first = check(p);
+    p = {
+      ...addTypedAnnotation(p, {
+        id: 'A_K3_second',
+        markingId: 'K3',
+        layerId: COMPONENT_LAYER,
+        type: { specId: SPEC_ID, typeId: 'text' },
+      }),
+      markings: p.markings,
+    };
+    expect(check(p).followers).toBe(first.followers);
+  });
+
+  it('a creation that closes a cycle is built in full and still equal', () => {
+    let p = chain(6);
+    check(p);
+    p = typed(append(p, raw('Z', r(800, 0, 8, 8), { parentId: 'K5' })), 'Z');
+    check(p);
+    p = edit(p, 'K0', { parentId: 'Z' });
+    check(p, 'the cycle');
+    p = typed(append(p, raw('Y', r(820, 0, 8, 8), { parentId: 'Z' })), 'Y');
+    check(p, 'a creation next to the cycle');
+  });
+
+  it.each([11, 12, 13, 14, 15, 16])(
+    'seed %i: creations, annotations on existing markings, removals and edits, each version read',
+    (seed) => {
+      const rand = random(seed);
+      let p = chain(14);
+      check(p);
+      for (let k = 0; k < 120; k++) {
+        const ids = p.markings.map((m) => m.id);
+        const pick = () => ids[Math.floor(rand() * ids.length)] as string;
+        const roll = Math.floor(rand() * 9);
+        const id = `G${k}`;
+        if (roll <= 2) {
+          p = typed(append(p, raw(id, r(k * 3, 760, 5, 5), { parentId: pick() })), id);
+        } else if (roll === 3) {
+          p = typed(append(p, raw(id, r(k * 3, 770, 5, 5))), id);
+        } else if (roll === 4) {
+          const at = pick();
+          p = p.annotations.some((a) => a.id === `A_${at}_text`) ? p : typed(p, at);
+        } else if (roll === 5) {
+          p = append(p, raw(id, r(k * 3, 780, 5, 5), { parentId: pick() }));
+        } else if (roll === 6) {
+          p = edit(p, pick(), { parentId: rand() < 0.2 ? null : pick() });
+        } else if (roll === 7) {
+          p = edit(p, pick(), { containerId: null, pageId: 'PG1' });
+        } else {
+          const a = p.annotations.find((x) => x.id.endsWith('_text'));
+          if (a !== undefined) p = { ...removeAnnotation(p, a.id), markings: p.markings };
+        }
+        if (rand() < 0.85) check(p, `seed ${seed} step ${k}`);
+      }
+    },
+  );
+});
