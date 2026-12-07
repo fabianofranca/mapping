@@ -39,7 +39,7 @@ export function CatalogWindow({ onOpenSpecs, formatRunner }: CatalogWindowProps)
           onChange={setTab}
           label={t('catalog.window.tabs')}
         />
-        <div role="tabpanel">
+        <div role="tabpanel" class="catalog-window-panel" data-tab={tab}>
           {tab === 'components' ? (
             <CatalogComponents
               onOpenSpecs={onOpenSpecs}

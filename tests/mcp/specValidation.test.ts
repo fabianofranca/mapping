@@ -196,6 +196,52 @@ describe('valid files', () => {
     expect(without.spec).toMatchObject({ patterns: 0 });
   });
 
+  it('accepts catalogPage at 33 with no error and no warning, and refuses it one version below (stage #4351)', async () => {
+    const spec = (formatVersion: number, catalogPage: unknown): Json => ({
+      format: 'mapping-spec',
+      formatVersion,
+      id: 'ui',
+      name: 'UI',
+      version: 1,
+      layers: [
+        {
+          id: 'controls',
+          name: 'Controls',
+          color: '#112233',
+          annotationTypes: [{ id: 'button', name: 'Button', fields: [] }],
+        },
+      ],
+      catalogPage,
+    });
+    const page = { sections: ['gallery', 'doc'], header: ['notices'] };
+    const valid = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(spec(33, page)),
+      }),
+    );
+    expect(valid.valid).toBe(true);
+    expect(valid.errors).toEqual([]);
+    expect(valid.warnings ?? []).toEqual([]);
+    const below = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(spec(32, page)),
+      }),
+    );
+    expect(below.valid).toBe(false);
+    expect(below.issues).toEqual([
+      { path: 'catalogPage', message: 'only allowed with formatVersion 33' },
+    ]);
+    const repeated = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(spec(33, { sections: ['doc', 'notes', 'doc'] })),
+      }),
+    );
+    expect(repeated.issues?.map((i) => i.path)).toEqual([
+      'catalogPage.sections[1]',
+      'catalogPage.sections[2]',
+    ]);
+  });
+
   it('warns about a declared but unused platform and a type without code, without invalidating', async () => {
     const spec = sdui();
     // The SDUI `screen` no longer has `code`; the `desktop` platform is used by nobody.

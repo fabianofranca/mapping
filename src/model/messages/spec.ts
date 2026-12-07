@@ -387,6 +387,12 @@ export const specMessages = {
   'spec.usageAliasesMax': 'at most {max} aliases',
   'spec.usageAliasRepeated': 'alias "{alias}" repeated',
   'spec.patternsShape': 'must be a list of patterns',
+  'spec.catalogSectionsShape': 'must be a list of section ids',
+  'spec.catalogSectionInvalid': 'section "{id}" is invalid; use {list} or {last}',
+  'spec.catalogSectionRepeated': 'section "{id}" repeated',
+  'spec.catalogHeaderShape': 'must be a list of header parts',
+  'spec.catalogHeaderPartInvalid': 'header part "{id}" is invalid; use {list} or {last}',
+  'spec.catalogHeaderPartRepeated': 'header part "{id}" repeated',
   'spec.patternsMax': 'at most {max} patterns',
   'spec.patternFileRepeated': 'file "{path}" is already the file of the pattern "{id}"',
   'spec.usageEmphasisShape':

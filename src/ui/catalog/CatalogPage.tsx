@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   type Catalog,
@@ -9,6 +9,8 @@ import {
   type ModelMessage,
   rawMessage,
   type Project,
+  catalogPageLayout,
+  type CatalogSectionId,
   catalogSurface,
   codeLink,
   exampleDrawing,
@@ -35,6 +37,7 @@ import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
 import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
+import { CatalogPageIndex } from './CatalogPageIndex';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -61,6 +64,8 @@ export interface CatalogPageProps {
   readonly addDisabledReason?: string;
   /** Access to the folders of the documents repositories (tests inject a fake). */
   readonly docAccess?: DocFolderAccess;
+  /** Shows the "On this page" index (the maximized dialog) beside the sections. */
+  readonly index?: boolean;
 }
 
 const TYPE_LABEL = {
@@ -88,7 +93,6 @@ function flatten(fields: readonly CatalogField[], depth = 0): FieldRow[] {
 
 function PropertiesTable({ fields }: { readonly fields: readonly CatalogField[] }) {
   const rows = flatten(fields);
-  if (rows.length === 0) return <p class="muted">{t('catalog.page.noFields')}</p>;
   return (
     <div class="catalog-table-wrap">
       <table class="catalog-table catalog-props">
@@ -216,7 +220,6 @@ function CodeSection({
   readonly specId: string;
   readonly project: Project | null;
 }) {
-  if (entry.code.length === 0) return <p class="muted">{t('catalog.page.noCode')}</p>;
   return (
     <ul class="catalog-code-list">
       {entry.code.map((code) => {
@@ -304,8 +307,6 @@ function CodeSection({
 }
 
 function SourcesSection({ entry }: { readonly entry: CatalogEntry }) {
-  if (entry.sources.length === 0)
-    return <p class="muted">{t('catalog.page.noSources')}</p>;
   return (
     <ul class="catalog-sources">
       {entry.sources.map((group) => (
@@ -587,7 +588,6 @@ function Gallery({
     modeKey,
   });
 
-  if (slots.length === 0) return <p class="muted">{t('catalog.gallery.empty')}</p>;
   return (
     <ul class="catalog-gallery">
       {slots.map((slot, i) => (
@@ -651,7 +651,7 @@ export interface DocumentBodyProps {
   readonly external: CatalogDocExternal | null;
   readonly text: string | null;
   /** Message when there is neither an external reference nor text. */
-  readonly emptyKey: 'catalog.page.noDoc' | 'catalog.documentPage.noText';
+  readonly emptyKey: 'catalog.documentPage.noText';
   readonly access: DocFolderAccess;
   readonly onLink?: (href: string) => void;
 }
@@ -694,8 +694,10 @@ export function CatalogPage({
   onAddToScreen,
   addDisabledReason,
   docAccess = docFolderAccess,
+  index = false,
 }: CatalogPageProps) {
   const uid = useId();
+  const pageRef = useRef<HTMLElement>(null);
   const layer = catalog.layers.find((l) => l.id === entry.layerId);
   const section = (name: string) => `${uid}-${name}`;
   const modeAxes = useMemo(() => catalogModeAxes(catalog), [catalog]);
@@ -703,8 +705,83 @@ export function CatalogPage({
   const selection = useMemo(() => normalizeCatalogMode(modeAxes, mode), [modeAxes, mode]);
   const activeMode = Object.keys(selection).length === 0 ? undefined : selection;
   const modeKey = catalogModeKey(selection);
+  const layout = catalogPageLayout(catalog.spec ?? {}, entry);
+  // The Mode selector sits in the first shown section that draws: Gallery or Playground.
+  const modeIn = layout.sections.find((id) => id === 'gallery' || id === 'playground');
+  const modeMenu =
+    modeAxes.size > 0 && onModeChange !== undefined ? (
+      <ModeMenu axes={modeAxes} mode={selection} onChange={onModeChange} />
+    ) : null;
+  const heading = (id: CatalogSectionId, title: string) => (
+    <div class="catalog-gallery-heading">
+      <h3 id={section(id)} tabIndex={-1}>
+        {title}
+      </h3>
+      {modeIn === id && modeMenu}
+    </div>
+  );
+  const body: Record<CatalogSectionId, () => preact.ComponentChild> = {
+    doc: () => (
+      <DocumentBody
+        external={entry.docExternal}
+        text={entry.docText}
+        emptyKey="catalog.documentPage.noText"
+        access={docAccess}
+        {...(onLink === undefined ? {} : { onLink })}
+      />
+    ),
+    props: () => <PropertiesTable fields={entry.fields} />,
+    code: () => <CodeSection entry={entry} specId={specId} project={project} />,
+    sources: () => <SourcesSection entry={entry} />,
+    gallery: () => (
+      <Gallery
+        catalog={catalog}
+        entry={entry}
+        specId={specId}
+        version={version}
+        renderer={renderer}
+        fontsEpoch={fontsEpoch}
+        images={images}
+        mode={activeMode}
+        modeKey={modeKey}
+      />
+    ),
+    playground: () => (
+      <Playground
+        key={entry.type.id}
+        catalog={catalog}
+        entry={entry}
+        renderer={renderer}
+        fontsEpoch={fontsEpoch}
+        specId={specId}
+        {...(activeMode === undefined ? {} : { mode: activeMode })}
+        {...(images === undefined ? {} : { images })}
+      />
+    ),
+  };
+  const titles: Record<CatalogSectionId, string> = {
+    doc: t('catalog.page.document'),
+    props: t('catalog.page.properties'),
+    code: t('catalog.page.code'),
+    sources: t('catalog.page.sources'),
+    gallery: t('catalog.gallery.title'),
+    playground: t('catalog.playground.title'),
+  };
+  const showIndex = index && layout.sections.length > 0;
   return (
-    <article class="catalog-page" aria-label={entry.type.name}>
+    <article
+      class={showIndex ? 'catalog-page catalog-page-indexed' : 'catalog-page'}
+      aria-label={entry.type.name}
+      ref={pageRef}
+    >
+      {showIndex && (
+        <CatalogPageIndex
+          entries={layout.sections.map((id) => ({ id, title: titles[id] }))}
+          headingId={section}
+          rows={layout.sections.length + 1}
+          page={pageRef}
+        />
+      )}
       <header class="catalog-page-header">
         <div class="catalog-page-title">
           <h2 class="catalog-page-name">{entry.type.name}</h2>
@@ -722,14 +799,19 @@ export function CatalogPage({
             </Button>
           )}
         </div>
-        <p class="muted catalog-page-meta">
-          <code>{entry.type.id}</code>
-          {layer !== undefined && <> · {layer.name}</>}
-        </p>
-        {entry.type.description !== undefined && <p>{entry.type.description}</p>}
-        {sortNotices(entry.type.notices ?? []).map((notice, index) => (
-          <NoticeBlock key={`${notice.kind}-${index}`} notice={notice} />
-        ))}
+        {layout.header.id && (
+          <p class="muted catalog-page-meta">
+            <code>{entry.type.id}</code>
+            {layer !== undefined && <> · {layer.name}</>}
+          </p>
+        )}
+        {layout.header.description && entry.type.description !== undefined && (
+          <p>{entry.type.description}</p>
+        )}
+        {layout.header.notices &&
+          sortNotices(entry.type.notices ?? []).map((notice, index) => (
+            <NoticeBlock key={`${notice.kind}-${index}`} notice={notice} />
+          ))}
         {entry.componentProblem !== undefined && (
           <p class="field-error" role="alert">
             {t('catalog.page.componentProblem', {
@@ -739,65 +821,18 @@ export function CatalogPage({
         )}
       </header>
 
-      <section aria-labelledby={section('doc')} class="catalog-section">
-        <h3 id={section('doc')}>{t('catalog.page.document')}</h3>
-        <DocumentBody
-          external={entry.docExternal}
-          text={entry.docText}
-          emptyKey="catalog.page.noDoc"
-          access={docAccess}
-          {...(onLink === undefined ? {} : { onLink })}
-        />
-      </section>
-
-      <section aria-labelledby={section('props')} class="catalog-section">
-        <h3 id={section('props')}>{t('catalog.page.properties')}</h3>
-        <PropertiesTable fields={entry.fields} />
-      </section>
-
-      <section aria-labelledby={section('code')} class="catalog-section">
-        <h3 id={section('code')}>{t('catalog.page.code')}</h3>
-        <CodeSection entry={entry} specId={specId} project={project} />
-      </section>
-
-      <section aria-labelledby={section('sources')} class="catalog-section">
-        <h3 id={section('sources')}>{t('catalog.page.sources')}</h3>
-        <SourcesSection entry={entry} />
-      </section>
-
-      <section aria-labelledby={section('gallery')} class="catalog-section">
-        <div class="catalog-gallery-heading">
-          <h3 id={section('gallery')}>{t('catalog.gallery.title')}</h3>
-          {modeAxes.size > 0 && onModeChange !== undefined && (
-            <ModeMenu axes={modeAxes} mode={selection} onChange={onModeChange} />
+      {layout.sections.map((id) => (
+        <section key={id} aria-labelledby={section(id)} class="catalog-section">
+          {id === 'gallery' || id === 'playground' ? (
+            heading(id, titles[id])
+          ) : (
+            <h3 id={section(id)} tabIndex={-1}>
+              {titles[id]}
+            </h3>
           )}
-        </div>
-        <Gallery
-          catalog={catalog}
-          entry={entry}
-          specId={specId}
-          version={version}
-          renderer={renderer}
-          fontsEpoch={fontsEpoch}
-          images={images}
-          mode={activeMode}
-          modeKey={modeKey}
-        />
-      </section>
-
-      <section aria-labelledby={section('playground')} class="catalog-section">
-        <h3 id={section('playground')}>{t('catalog.playground.title')}</h3>
-        <Playground
-          key={entry.type.id}
-          catalog={catalog}
-          entry={entry}
-          renderer={renderer}
-          fontsEpoch={fontsEpoch}
-          specId={specId}
-          {...(activeMode === undefined ? {} : { mode: activeMode })}
-          {...(images === undefined ? {} : { images })}
-        />
-      </section>
+          {body[id]()}
+        </section>
+      ))}
     </article>
   );
 }

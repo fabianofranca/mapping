@@ -227,6 +227,11 @@ const uz = (s: Raw, usage: unknown): void => {
 };
 /** A valid screen pattern (formatVersion 32) and the helper that puts a `patterns` value in the spec. */
 const pat = (id: string): Raw => ({ id, name: id, file: `patterns/${id}.json` });
+/** `catalogPage` at formatVersion 33, for the `catalog*` codes. */
+const cz = (s: Raw, catalogPage: unknown): void => {
+  s.formatVersion = 33;
+  s.catalogPage = catalogPage;
+};
 const pz = (s: Raw, patterns: unknown): void => {
   s.formatVersion = 32;
   s.patterns = patterns;
@@ -1376,6 +1381,12 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.designTextMax', rulesOf({ ...own, text: 'x'.repeat(501) })],
   ['spec.designSeverity', rulesOf({ ...own, severity: 'never' })],
   ['spec.patternsShape', (s) => pz(s, 'x')],
+  ['spec.catalogSectionsShape', (s) => cz(s, { sections: 'doc' })],
+  ['spec.catalogSectionInvalid', (s) => cz(s, { sections: ['notes'] })],
+  ['spec.catalogSectionRepeated', (s) => cz(s, { sections: ['doc', 'doc'] })],
+  ['spec.catalogHeaderShape', (s) => cz(s, { header: 'id' })],
+  ['spec.catalogHeaderPartInvalid', (s) => cz(s, { header: ['name'] })],
+  ['spec.catalogHeaderPartRepeated', (s) => cz(s, { header: ['id', 'id'] })],
   [
     'spec.patternsMax',
     (s) =>

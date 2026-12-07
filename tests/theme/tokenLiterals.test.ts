@@ -116,6 +116,8 @@ describe('literals outside the tokens', () => {
       '--legend-left',
       '--legend-width',
       '--legend-room',
+      // Height of the Catalog's sticky notice, written by `CatalogView`.
+      '--catalog-notice-offset',
     ]);
     const unknown = all
       .flatMap((d) => [...d.value.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]!))

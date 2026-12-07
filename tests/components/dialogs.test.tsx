@@ -50,6 +50,38 @@ describe('Dialog', () => {
     expect(dialogEl().hasAttribute('aria-describedby')).toBe(false);
   });
 
+  // CP4 (#4368): the header can carry actions before the close button, and the `max` size fills the window.
+  it('headerActions render in the header before the close button', () => {
+    render(
+      <Dialog
+        title="Title"
+        onCancel={() => undefined}
+        actions={<button>Action</button>}
+        headerActions={<button>Extra</button>}
+      >
+        <p>Content</p>
+      </Dialog>,
+    );
+    const header = dialogEl().querySelector('.dialog-header') as HTMLElement;
+    const buttons = within(header).getAllByRole('button', { hidden: true });
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Extra',
+      t('dialog.close'),
+    ]);
+  });
+
+  it('size="max" gives the dialog-max class', () => {
+    render(
+      <Dialog
+        title="Title"
+        size="max"
+        onCancel={() => undefined}
+        actions={<button>Action</button>}
+      />,
+    );
+    expect(dialogEl().classList.contains('dialog-max')).toBe(true);
+  });
+
   it('header with title and close, body and footer', async () => {
     const onCancel = vi.fn();
     render(

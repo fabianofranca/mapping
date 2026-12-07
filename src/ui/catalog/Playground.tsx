@@ -149,9 +149,8 @@ export function Playground({
     [component],
   );
 
-  if (component === null || range === null) {
-    return <p class="muted">{t('catalog.playground.noComponent')}</p>;
-  }
+  // The page mounts the Playground only for a type with a component (`catalogPageLayout`).
+  if (component === null || range === null) return null;
 
   const setDimension = (dimension: 'width' | 'height') => (text: string) => {
     const n = Number(text);
