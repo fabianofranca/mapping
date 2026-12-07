@@ -363,6 +363,19 @@ describe('readSharedOnOpen and peopleSourceOf (decision 20)', () => {
   });
 });
 
+describe('setUp: a photo that is not there', () => {
+  it('copies the profile without the photo it names but cannot find', async () => {
+    const w = await world({
+      own: [person('A', { photo: 'A.webp' })],
+      team: 'empty',
+    });
+    const out = await w.shared.setUp({ status: 'empty', handle: w.team }, PATH);
+    expect(out).toEqual({ ok: true, moved: 1 });
+    expect(await diskPerson(w.team, 'A')).toEqual(person('A', { photo: null }));
+    expect(w.team.dirs.get('people')?.files.has('A.webp')).toBe(false);
+  });
+});
+
 describe('setUp (decisions 22 and 23)', () => {
   it('on an empty folder: marker, copies with photos, shared.json, switch, own files deleted, in that order', async () => {
     const w = await world({
@@ -757,6 +770,45 @@ describe('connect and allow (decisions 22 and 27)', () => {
     expect(await w.shared.connect()).toEqual({ ok: false, error: 'not-using' });
   });
 
+  it('connect and allow start the picker and the request in the click, before the queued work', async () => {
+    const w = await world({
+      team: 'shared',
+      teamPeople: [person('T')],
+      declared: { id: ID, path: PATH },
+      known: true,
+      permission: 'prompt',
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const stamp = w.storage.stampSharedLink!.bind(w.storage);
+    w.storage.stampSharedLink = async () => {
+      await gate;
+      return stamp();
+    };
+    const started: string[] = [];
+    const pick = w.folders.pick.bind(w.folders);
+    const request = w.folders.request.bind(w.folders);
+    w.folders.pick = (project) => {
+      started.push('pick');
+      return pick(project);
+    };
+    w.folders.request = (id) => {
+      started.push('request');
+      return request(id);
+    };
+    // Work ahead in the queue, waiting on the gate.
+    w.projectRoot.put('shared.json', '{ nope');
+    const ahead = w.shared.refresh();
+    const allowed = w.shared.allow();
+    expect(started).toEqual(['request']);
+    release();
+    await ahead;
+    await allowed;
+    const connected = w.shared.connect();
+    expect(started).toEqual(['request', 'pick']);
+    await connected;
+  });
+
   it('allow: asks the permission and connects; a refusal keeps permission', async () => {
     const w = await world({
       team: 'shared',
@@ -833,6 +885,34 @@ describe('refresh: a declaration changed from outside (decision 29)', () => {
     await w.shared.refresh();
     expect(w.shared.status.value).toBe('none');
     expect(w.people.list.value.map((p) => p.id)).toEqual(['A']);
+  });
+
+  it('a refresh that fails is tried again on the next check', async () => {
+    const w = await world({
+      own: [person('A')],
+      team: 'shared',
+      teamPeople: [person('T')],
+      known: true,
+    });
+    w.projectRoot.put(
+      'shared.json',
+      serializeSharedLink({
+        format: SHARED_LINK_FORMAT,
+        formatVersion: SHARED_FORMAT_VERSION,
+        id: ID,
+        path: PATH,
+      }),
+    );
+    const locate = w.folders.locate.bind(w.folders);
+    let calls = 0;
+    w.folders.locate = async (id) => {
+      if (calls++ === 0) throw new Error('boom');
+      return locate(id);
+    };
+    await w.shared.refresh().catch(() => undefined);
+    await w.shared.refresh();
+    expect(w.shared.status.value).toBe('connected');
+    expect(w.people.list.value.map((p) => p.id)).toEqual(['T']);
   });
 
   it('does nothing while the declaration is the same', async () => {

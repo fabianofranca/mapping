@@ -306,6 +306,19 @@ describe('session and the shared folder (stage #4378)', () => {
     await session.close();
   });
 
+  it('the export does not report the invalid own files to Diagnostics again', async () => {
+    const { session, root } = await sharedHarness({ own: [person('A')], team: [] });
+    root.put('people/broken.json', '{ not json');
+    const report = await import('../../src/utils/report');
+    clearReportedErrors();
+    await session.collectFiles();
+    await session.collectFiles();
+    expect(
+      report.reportedErrors.value.filter((e) => e.context === 'people.invalid'),
+    ).toEqual([]);
+    await session.close();
+  });
+
   it('the export of a project not connected also carries only its own people', async () => {
     const { session } = await sharedHarness({ own: [person('A')], connected: false });
     expect(session.shared.status.value).toBe('no-folder');

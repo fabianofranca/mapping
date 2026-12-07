@@ -1682,7 +1682,10 @@ export function openSession(options: SessionOptions): ProjectSession {
    */
   const collectOwnPeople = async (): Promise<Map<string, string | Blob>> => {
     if (!shared.using()) return people.collect();
-    const own = createPeopleStore({ storage, initial: await loadPeople(storage) });
+    const own = createPeopleStore({
+      storage,
+      initial: await loadPeople(storage, '', false),
+    });
     try {
       await own.settled();
       return await own.collect();

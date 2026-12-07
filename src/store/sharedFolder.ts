@@ -221,6 +221,11 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
   const folderName = signal<string | null>(null);
   const ownCount = signal(0);
   let handle: SharedFolderHandle | null = null;
+  // The declaration the session last finished resolving: a resolve that failed halfway is not it.
+  let resolved: { link: SharedLink | null; errors: readonly string[] } = {
+    link: options.open.link,
+    errors: options.open.errors,
+  };
   // The stamp of `shared.json` the session last read or wrote (`undefined`: not read yet).
   let stamp: string | null | undefined;
   const enqueue = createSerialQueue();
@@ -285,6 +290,7 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     if (next === null) {
       status.value = errors.length > 0 ? 'invalid' : 'none';
       await switchToOwn();
+      resolved = { link: next, errors };
       return;
     }
     const located = await folders.locate(next.id);
@@ -298,6 +304,7 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
       await people.switchTo(null, NO_PEOPLE);
     }
     await countOwn();
+    resolved = { link: next, errors };
   };
 
   const stampNow = async (): Promise<string | null> => {
@@ -338,7 +345,12 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
   const copyOne = async (target: MoveTarget, person: Person): Promise<boolean> => {
     const photo = await readOwnPhoto(person);
     if (photo === 'error') return false;
-    const out = await target.adopt(person, photo);
+    // A photo the own folder names but does not have: the profile goes without it, so the person
+    // file never names a missing photo.
+    const out = await target.adopt(
+      photo === null ? { ...person, photo: null } : person,
+      photo,
+    );
     return out.ok;
   };
 
@@ -521,12 +533,13 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     return { ok: true };
   };
 
-  const connectNow = async (): Promise<SharedOutcome> => {
-    const current = link.peek();
-    if (!current) return fail('not-using');
-    const project = options.projectFolder();
-    if (!project) return fail('read-only');
-    const picked = await folders.pick(project);
+  // The picker and the permission request need the click's user activation: they start in the click,
+  // before the queue, and only what follows them waits its turn.
+  const connectNow = async (
+    current: SharedLink,
+    pending: Promise<PickSharedFolderResult>,
+  ): Promise<SharedOutcome> => {
+    const picked = await pending;
     if (picked.status === 'cancelled') return fail('cancelled');
     if (picked.status !== 'shared' || picked.id !== current.id)
       return fail('wrong-folder');
@@ -535,15 +548,11 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     return { ok: true };
   };
 
-  const allowNow = async (): Promise<SharedOutcome> => {
-    const current = link.peek();
-    if (!current || status.peek() !== 'permission') return fail('not-using');
-    let granted = false;
-    try {
-      granted = await folders.request(current.id);
-    } catch (e) {
-      reportError('shared.request', e);
-    }
+  const allowNow = async (
+    current: SharedLink,
+    pending: Promise<boolean>,
+  ): Promise<SharedOutcome> => {
+    const granted = await pending;
     if (!granted) return fail('permission');
     await resolve(current, []);
     return { ok: true };
@@ -553,8 +562,8 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     next: SharedLink | null,
     errors: readonly string[],
   ): boolean => {
-    const current = link.peek();
-    const sameErrors = errors.join('\n') === linkErrors.peek().join('\n');
+    const current = resolved.link;
+    const sameErrors = errors.join('\n') === resolved.errors.join('\n');
     if (!sameErrors) return false;
     if (next === null || current === null) return next === current;
     return next.id === current.id && next.path === current.path;
@@ -564,12 +573,14 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     if (options.readOnly() || !storage.stampSharedLink) return;
     const seen = await stampNow();
     if (seen === stamp) return;
-    stamp = seen;
     const read = await readDeclaration(storage);
-    if (sameDeclaration(read.link, read.errors)) return;
-    if (read.errors.length > 0)
-      reportError('shared.invalid', `shared.json: ${read.errors.join('; ')}`);
-    await resolve(read.link, read.errors);
+    if (!sameDeclaration(read.link, read.errors)) {
+      if (read.errors.length > 0)
+        reportError('shared.invalid', `shared.json: ${read.errors.join('; ')}`);
+      await resolve(read.link, read.errors);
+    }
+    // Only a check that went through is remembered: a failed one is tried again.
+    stamp = seen;
   };
 
   // The profiles still in the project's own `people/`, counted once the session is up.
@@ -586,8 +597,24 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     ownCount,
     using: () => link.peek() !== null,
     setUp: (choice, path) => enqueue(() => setUpNow(choice, path)),
-    connect: () => enqueue(connectNow),
-    allow: () => enqueue(allowNow),
+    connect() {
+      const current = link.peek();
+      if (!current) return Promise.resolve(fail('not-using'));
+      const project = options.projectFolder();
+      if (!project) return Promise.resolve(fail('read-only'));
+      const pending = folders.pick(project);
+      return enqueue(() => connectNow(current, pending));
+    },
+    allow() {
+      const current = link.peek();
+      if (!current || status.peek() !== 'permission')
+        return Promise.resolve(fail('not-using'));
+      const pending = folders.request(current.id).catch((e: unknown) => {
+        reportError('shared.request', e);
+        return false;
+      });
+      return enqueue(() => allowNow(current, pending));
+    },
     setPath: (path) => enqueue(() => setPathNow(path)),
     moveOwn: () => enqueue(moveOwnNow),
     stopUsing: () => enqueue(stopUsingNow),
