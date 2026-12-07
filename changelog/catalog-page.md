@@ -12,4 +12,5 @@
 
 ## Alterado
 
+- The `dist/index.html` ceiling rose 16 KiB, from 3538944 to 3555328 bytes, by the budget rule (CP4, #4368); above the limits, `bug` for the owner to review.
 - The component page of the Catalog follows `catalogPage`: the sections come in the library's order, a section that is empty for a type is not shown in any library (the six empty-state texts are gone) and the header parts the key leaves out are hidden; the Mode selector sits in the first shown Gallery or Playground heading (CP3, #4367).
