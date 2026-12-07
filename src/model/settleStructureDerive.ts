@@ -1,5 +1,6 @@
 import { diffItems, type Delta } from './indexDerive';
 import { layered } from './layeredMap';
+import { grownBy } from './nature';
 import {
   buildStructure,
   storedStructure,
@@ -14,12 +15,16 @@ import type { Marking, ProjectSpecialization } from './types';
 // of a recent one derives its structure from that one instead, as `indexDerive.ts` derives the index: it reads again
 // the materialized markings that changed and those whose stored parent changed, and reuses the rest. The result is
 // what `storedStructure` gives (`tests/model/settleStructureDerive.test.ts`); a change the derivation does not cover
-// (a removal, a reorder, another materialized set, a stored parent that stops being valid, a cycle) builds in full.
+// (a removal, a reorder, a materialized set that lost a marking, a stored parent that stops being valid, a cycle) builds
+// in full. A set that only grew (stage #4157, CM2, decision 6: the markings of new component annotations, recorded by
+// `grownBy`) is covered: the markings it added are read again, and the derived entry carries the new set.
 
 /** The most markings that may differ between two versions for the new one to be derived (as the index's). */
 const CHANGE_LIMIT = 64;
 /** How many recent versions are kept (as the index's ring). */
 const RECENT = 8;
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** What the derivation keeps of a version: its structure and the stored-parent groups the next derivation reads. */
 interface Entry {
@@ -95,30 +100,44 @@ function deriveFromRecent(
   byIdOf: () => ReadonlyMap<string, Marking> | null,
 ): Entry | null {
   for (const base of recent) {
-    if (base.materialized !== materialized || base.specs !== specs || base.cyclic)
-      continue;
+    if (base.specs !== specs || base.cyclic) continue;
+    // The same set, or one that only grew from the base's: the markings it added are read again with the delta.
+    const grown =
+      base.materialized === materialized
+        ? NO_IDS
+        : grownBy(base.materialized, materialized);
+    if (grown === null) continue;
     const delta = diffItems(base.list, list, CHANGE_LIMIT);
     if (delta === null) continue;
-    const entry = derive(base, list, byIdOf, delta);
+    const entry = derive(base, { list, materialized, grown }, byIdOf, delta);
     if (entry !== null) return entry;
   }
   return null;
 }
 
-/** The entry of `list` from `base` and the markings that differ, or `null` when the change is not one this covers. */
+/** The version being derived: its list, its materialized set, and the ids that set added to the base's. */
+interface Next {
+  readonly list: readonly Marking[];
+  readonly materialized: ReadonlySet<string>;
+  readonly grown: ReadonlySet<string>;
+}
+
+/** The entry of the next version from `base` and the markings that differ, or `null` when the change is not one this covers. */
 function derive(
   base: Entry,
-  list: readonly Marking[],
+  next: Next,
   byIdOf: () => ReadonlyMap<string, Marking> | null,
   delta: Delta<Marking>,
 ): Entry | null {
+  const { list, materialized, grown } = next;
   // An appended id that may already be in the list makes `byId` null in the full build: leave it to that.
   const ids = (base.ids ??= new Set(base.list.map((m) => m.id)));
   if (delta.added.some((m) => ids.has(m.id))) return null;
   const byParent = (base.byParent ??= membersByParent(base.list, base.materialized));
-  const affected = affectedIds(delta, byParent, base.list.length);
+  const affected = affectedIds(delta, byParent, base.list.length, grown);
   const found: Found = { followerChanges: new Map(), invalidAdded: new Map() };
-  if (!reread(base, new Reader(list, byIdOf), affected, found)) return null;
+  const read = new Reader(list, byIdOf);
+  if (!reread(materialized, base, read, affected, found)) return null;
   const { followerChanges } = found;
   if (
     followerChanges.size > 0 &&
@@ -133,14 +152,20 @@ function derive(
       ? base.structure
       : { followers, invalid };
   for (const m of delta.added) ids.add(m.id);
+  const members = grownMembers(next, delta, read);
   return {
     list,
-    materialized: base.materialized,
+    materialized,
     specs: base.specs,
     structure,
     cyclic: false,
     ids,
-    byParent: parentGroupsAfter(byParent, delta, base.materialized),
+    byParent: parentGroupsAfter(
+      byParent,
+      delta,
+      [base.materialized, materialized],
+      members,
+    ),
   };
 }
 
@@ -161,19 +186,21 @@ function membersByParent(
 
 /**
  * The ids whose stored structure may have changed: the markings that were replaced or appended, and the materialized
- * markings that name one of them as stored parent (a parent that moved, became floating, or appeared). The value is the
- * marking's position in the new list when the delta knows it, else -1.
+ * markings that name one of them as stored parent (a parent that moved, became floating, or appeared), and the ids the
+ * materialized set gained (`grown`). The value is the marking's position in the new list when the delta knows it, else -1.
  */
 function affectedIds(
   delta: Delta<Marking>,
   byParent: ReadonlyMap<string, readonly string[]>,
   appendedFrom: number,
+  grown: ReadonlySet<string>,
 ): Map<string, number> {
   const out = new Map<string, number>();
   delta.changed.forEach(([, after], k) =>
     out.set(after.id, delta.changedAt[k] as number),
   );
   delta.added.forEach((m, j) => out.set(m.id, appendedFrom + j));
+  for (const id of grown) if (!out.has(id)) out.set(id, -1);
   for (const id of [...out.keys()]) {
     for (const child of byParent.get(id) ?? []) if (!out.has(child)) out.set(child, -1);
   }
@@ -232,13 +259,14 @@ interface Found {
  * cannot drop one.
  */
 function reread(
+  materialized: ReadonlySet<string>,
   base: Entry,
   read: Reader,
   affected: ReadonlyMap<string, number>,
   found: Found,
 ): boolean {
   for (const [id, at] of affected) {
-    if (!base.materialized.has(id)) continue;
+    if (!materialized.has(id)) continue;
     const byId = read.markings();
     if (byId === null) return false;
     const m = byId.get(id);
@@ -296,12 +324,41 @@ function invalidAfter(
   return [...kept, ...added.values()].sort((a, b) => a - b);
 }
 
-/** The stored-parent groups after the delta: the lists of a parent that gained or lost a member are copied. */
+/**
+ * The newly materialized members that the delta does not carry: the markings the set gained (`next.grown`) that are
+ * neither replaced nor appended, so no walk of the delta sees them.
+ */
+function grownMembers(
+  next: Next,
+  delta: Delta<Marking>,
+  read: Reader,
+): readonly Marking[] {
+  if (next.grown.size === 0) return [];
+  const byId = read.markings() as ReadonlyMap<string, Marking>;
+  const touched = new Set<string>();
+  for (const [, after] of delta.changed) touched.add(after.id);
+  for (const m of delta.added) touched.add(m.id);
+  const out: Marking[] = [];
+  for (const id of next.grown) {
+    const m = byId.get(id);
+    if (m !== undefined && !touched.has(id) && isMember(m, next.materialized))
+      out.push(m);
+  }
+  return out;
+}
+
+/**
+ * The stored-parent groups after the delta: the lists of a parent that gained or lost a member are copied. A marking
+ * was a member under the base's set (`sets[0]`) and is one under the next version's (`sets[1]`); `extra` are the
+ * members the set added, which the delta does not carry.
+ */
 function parentGroupsAfter(
   groups: ReadonlyMap<string, readonly string[]>,
   delta: Delta<Marking>,
-  materialized: ReadonlySet<string>,
+  sets: readonly [ReadonlySet<string>, ReadonlySet<string>],
+  extra: readonly Marking[],
 ): ReadonlyMap<string, readonly string[]> {
+  const [wasSet, nowSet] = sets;
   const changes = new Map<string, string[]>();
   const copyOf = (parentId: string): string[] => {
     const own = changes.get(parentId);
@@ -311,8 +368,8 @@ function parentGroupsAfter(
     return copy;
   };
   for (const [before, after] of delta.changed) {
-    const was = isMember(before, materialized);
-    const now = isMember(after, materialized);
+    const was = isMember(before, wasSet);
+    const now = isMember(after, nowSet);
     if (was && now && before.parentId === after.parentId) continue;
     if (was) {
       const group = copyOf(before.parentId as string);
@@ -321,8 +378,8 @@ function parentGroupsAfter(
     }
     if (now) copyOf(after.parentId as string).push(after.id);
   }
-  for (const m of delta.added) {
-    if (isMember(m, materialized)) copyOf(m.parentId as string).push(m.id);
+  for (const m of [...delta.added, ...extra]) {
+    if (isMember(m, nowSet)) copyOf(m.parentId as string).push(m.id);
   }
   return layered(groups, changes);
 }

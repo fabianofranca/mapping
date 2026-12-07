@@ -48,13 +48,41 @@ const RECENT_LISTS = 4;
 // as one job of microtasks, so every intermediate version would stay alive until the batch ends.
 let recentLists: (readonly Annotation[])[] = [];
 
+/** A materialized set that grew into another one by a pure addition (stage #4157, CM2, decision 4). */
+interface Growth {
+  readonly from: ReadonlySet<string>;
+  readonly to: ReadonlySet<string>;
+  /** The ids `to` has and `from` has not: the whole difference, as nothing left the set. */
+  readonly added: ReadonlySet<string>;
+}
+
+/**
+ * The last growths: a set copied to add the markings of new component annotations records the pair here, so the readers
+ * of the set (the nature changes, the stored structure) read what was added instead of walking both sets. An entry
+ * references its two sets and nothing older, so no chain of sets stays alive. Strong references, as `recentLists`.
+ */
+const GROWTH_RING = 4;
+let growths: Growth[] = [];
+
+/**
+ * The ids that `to` has and `from` has not, when `to` was made from `from` by adding markings and nothing else; `null`
+ * when the ring holds no such pair (a set read in full, any removal, a pair too old). The result is read-only.
+ */
+export function grownBy(
+  from: ReadonlySet<string>,
+  to: ReadonlySet<string>,
+): ReadonlySet<string> | null {
+  for (const g of growths) if (g.to === to && g.from === from) return g.added;
+  return null;
+}
+
 const isComponentAnnotation = (a: Annotation, types: ReadonlySet<string>): boolean =>
   a.type !== null && a.values !== null && types.has(keyOf(a.type.specId, a.type.typeId));
 
 /**
  * The ids of `annotations` from those of a recent list that differs only by replaced annotations (none changes whether
- * it is a component annotation or its marking) and appended ones: the same set when no appended annotation is a
- * component one, else a copy with their markings. `null` for any other change (the caller reads them all).
+ * it is a component annotation or its marking) and appended ones: the same set when no appended annotation makes a
+ * marking materialized, else a copy with those markings (recorded as a growth). `null` for any other change (the caller reads them all).
  */
 function deriveMaterialized(
   base: readonly Annotation[],
@@ -69,10 +97,14 @@ function deriveMaterialized(
     if (isComponentAnnotation(before, types) !== isComponentAnnotation(after, types))
       return null;
   }
-  const added = delta.added.filter((a) => isComponentAnnotation(a, types));
-  if (added.length === 0) return ids;
+  const added = new Set<string>();
+  for (const a of delta.added) {
+    if (isComponentAnnotation(a, types) && !ids.has(a.markingId)) added.add(a.markingId);
+  }
+  if (added.size === 0) return ids;
   const out = new Set(ids);
-  for (const a of added) out.add(a.markingId);
+  for (const id of added) out.add(id);
+  growths = [{ from: ids, to: out, added }, ...growths].slice(0, GROWTH_RING);
   return out;
 }
 
@@ -122,7 +154,8 @@ export function natureOf(p: Project, markingId: string): Nature {
 
 /**
  * The ids whose nature differs between `before` and `next` (delta form for the clipped settle): empty
- * for an operation that touched neither the annotations nor the specializations, which costs nothing.
+ * for an operation that touched neither the annotations nor the specializations, which costs nothing. A set that
+ * only grew from the other (`grownBy`) gives what it added, without walking either set (stage #4157, CM2).
  */
 export function natureChanges(before: Project, next: Project): ReadonlySet<string> {
   if (
@@ -134,6 +167,11 @@ export function natureChanges(before: Project, next: Project): ReadonlySet<strin
   const was = materializedIds(before);
   const now = materializedIds(next);
   if (was === now || (was.size === 0 && now.size === 0)) return NO_IDS;
+  return grownBy(was, now) ?? differenceOf(was, now);
+}
+
+/** The ids in one set and not in the other, read by walking both. */
+function differenceOf(was: ReadonlySet<string>, now: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const id of was) if (!now.has(id)) out.add(id);
   for (const id of now) if (!was.has(id)) out.add(id);
