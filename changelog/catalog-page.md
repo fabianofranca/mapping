@@ -4,3 +4,7 @@
 
 - In progress (#4351)
 - The wheel over the Catalog window's component list scrolls the list itself, with the tabs, the Library selector, the validation line and the search box in view; the Palette tab scrolls inside its panel (CP1, #4365).
+
+## Adicionado
+
+- Specialization `formatVersion` 33: the optional root key `catalogPage` chooses which sections the Catalog's component page shows (`doc`, `props`, `code`, `sources`, `gallery`, `playground`), in what order, and which optional parts of its header show (`id`, `description`, `notices`). It is kept as written and outside the version contract; `validate_specialization`, `validate_library` and the app's import check it with the same code and `get_specialization` returns it as written. The page itself follows it in the next phase (#4351).

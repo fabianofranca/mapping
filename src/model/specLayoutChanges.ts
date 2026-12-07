@@ -26,7 +26,7 @@ export type KeyClass = 'library' | 'types' | 'none';
  *   `icons` (the icon set the components draw), `containerClasses` (`specContainerClasses`, read by
  *   `containerValues`) and the identity of the library (`format`, `formatVersion`, `id`).
  * Everything else is documentation, tooling or an audit (`name`, `description`, `platforms`, `docRepos`, `origins`,
- * `migrations`, `fieldModels`, `accessibility`, `fileFormats`, `documents`, `design`, `patterns`) or a suggestion
+ * `migrations`, `fieldModels`, `accessibility`, `fileFormats`, `documents`, `design`, `patterns`, `catalogPage`) or a suggestion
  * (`containers`' presets: `suggestDensity`), and `version` is the identity the catalog entry is matched against, which
  * both catalogs of an update agree with.
  */
@@ -53,6 +53,7 @@ export const SPEC_KEY_CLASS: Record<keyof Spec, KeyClass> = {
   documents: 'none',
   design: 'none',
   patterns: 'none',
+  catalogPage: 'none',
 };
 
 /** What changed in a library: all of it, or the ids of the changed types (possibly none). */
