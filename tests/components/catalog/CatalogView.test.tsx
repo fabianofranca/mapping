@@ -779,6 +779,125 @@ describe('layout list', () => {
   });
 });
 
+describe('layout list: maximize (CP4, #4368)', () => {
+  const maximize = () =>
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('catalog.view.maximize'),
+    });
+  const restore = () =>
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('catalog.view.restore'),
+    });
+  const dialogClass = () => screen.getByRole('dialog').classList;
+
+  it('Maximize switches the button and the size; Restore switches back', async () => {
+    const { user } = view({ layout: 'list' });
+    await user.click(entryButton('Card'));
+    await screen.findByRole('dialog');
+    expect(dialogClass().contains('dialog-lg')).toBe(true);
+    await user.click(maximize());
+    expect(dialogClass().contains('dialog-max')).toBe(true);
+    expect(dialogClass().contains('dialog-lg')).toBe(false);
+    await user.click(restore());
+    expect(dialogClass().contains('dialog-lg')).toBe(true);
+    expect(maximize()).toBeTruthy();
+  });
+
+  it('navigating to another component keeps the size', async () => {
+    const catalog = patched(base, 'm3-card', {
+      docText: '[go](mapping://material3/m3-chip)',
+    });
+    const { user } = view({ layout: 'list' }, catalog);
+    await user.click(entryButton('Card'));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(maximize());
+    await user.click(within(dialog).getByRole('link', { name: 'go' }));
+    expect(within(dialog).getByRole('article', { name: 'Chip' })).toBeTruthy();
+    expect(dialogClass().contains('dialog-max')).toBe(true);
+  });
+
+  it('closing and reopening starts at the normal size', async () => {
+    const { user } = view({ layout: 'list' });
+    await user.click(entryButton('Card'));
+    await screen.findByRole('dialog');
+    await user.click(maximize());
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('catalog.view.close'),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(entryButton('Card'));
+    await screen.findByRole('dialog');
+    expect(dialogClass().contains('dialog-lg')).toBe(true);
+    expect(dialogClass().contains('dialog-max')).toBe(false);
+  });
+
+  it('the button is also on a library document and on File formats', async () => {
+    const format = {
+      id: 'screen',
+      name: 'Screen',
+      extension: 'json',
+      scope: 'project' as const,
+      plugin: 'plugins/screen.js',
+      pluginText: null,
+      examples: [],
+    };
+    const catalog: Catalog = {
+      ...base,
+      documents: [{ id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null }],
+      formats: [format],
+    };
+    const { user } = view({ layout: 'list' }, catalog);
+    await user.click(entryButton('Guide'));
+    await screen.findByRole('dialog');
+    expect(maximize()).toBeTruthy();
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('catalog.view.close'),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: t('catalog.formats') }));
+    await screen.findByRole('dialog');
+    expect(maximize()).toBeTruthy();
+  });
+
+  it('a dialog that disappears without closing does not leave the next one maximized', async () => {
+    const { user, rerender } = view({ layout: 'list' });
+    await user.click(entryButton('Card'));
+    await screen.findByRole('dialog');
+    await user.click(maximize());
+    // The selected type leaves the catalog (e.g. a reload): the dialog stops rendering without `closeDialog`.
+    const without: Catalog = {
+      ...base,
+      layers: base.layers.map((layer) => ({
+        ...layer,
+        entries: layer.entries.filter((e) => e.type.id !== 'm3-card'),
+      })),
+    };
+    rerender(
+      <CatalogView
+        catalog={without}
+        specId="material3"
+        version={1}
+        layout="list"
+        renderer={renderer()}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(entryButton('Chip'));
+    await screen.findByRole('dialog');
+    expect(dialogClass().contains('dialog-lg')).toBe(true);
+    expect(dialogClass().contains('dialog-max')).toBe(false);
+  });
+
+  it('the split layout has no maximize button', () => {
+    view({ initialTypeId: 'm3-button' });
+    expect(screen.queryByRole('button', { name: t('catalog.view.maximize') })).toBeNull();
+  });
+});
+
 describe('Add to container', () => {
   it('calls the callback with the type id', async () => {
     const onAddToScreen = vi.fn();

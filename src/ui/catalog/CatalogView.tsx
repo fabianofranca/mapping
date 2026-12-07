@@ -11,7 +11,7 @@ import {
 import type { LibraryReport } from '../../model/library';
 import type { TokenSelection } from '../../model/components/tokens';
 import type { AppLibraryIssue } from '../../storage/specPackage';
-import { Button, TextField } from '../controls';
+import { Button, IconButton, TextField } from '../controls';
 import { ContainerMark } from '../ContainerMark';
 import { TypeNoticeBadge } from '../NoticeBadge';
 import { Dialog } from '../Dialog';
@@ -179,6 +179,12 @@ export function CatalogView({
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [formatsOpen, setFormatsOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(layout === 'list' && initial !== null);
+  // Maximized dialog (list layout): never stored; every closing goes back to the normal size.
+  const [maximized, setMaximized] = useState(false);
+  const closeDialog = () => {
+    setDialogOpen(false);
+    setMaximized(false);
+  };
   const [issuesOpen, setIssuesOpen] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The drawing mode of the Gallery and the Playground, a token selection: kept while the catalog is open
@@ -224,6 +230,14 @@ export function CatalogView({
     () => [...report.warnings, ...extraIssues.filter((i) => i.severity !== 'error')],
     [report, extraIssues],
   );
+  const dialogShown =
+    layout === 'list' &&
+    dialogOpen &&
+    (formatsOpen || (selectedDocument ?? selected) !== undefined);
+  // The dialog can stop rendering without `closeDialog` (the selection left the catalog): the next one is normal.
+  useEffect(() => {
+    if (!dialogShown) setMaximized(false);
+  }, [dialogShown]);
   const issueCount = errors.length + warnings.length;
   const issuesShown = issuesOpen ?? issueCount < ISSUES_COLLAPSE_AT;
 
@@ -319,6 +333,7 @@ export function CatalogView({
         {...(images === undefined ? {} : { images })}
         {...(mode === undefined ? {} : { mode })}
         onModeChange={setMode}
+        index={layout === 'list' && maximized}
         project={project}
         onLink={onLink}
         {...(onAddToScreen === undefined ? {} : { onAddToScreen })}
@@ -452,34 +467,35 @@ export function CatalogView({
         )}
       </div>
 
-      {layout === 'list' &&
-        dialogOpen &&
-        (formatsOpen || (selectedDocument ?? selected) !== undefined) && (
-          <Dialog
-            title={
-              formatsOpen
-                ? t('catalog.formats')
-                : (selectedDocument?.name ?? selected?.type.name ?? '')
-            }
-            size="lg"
-            returnFocus={() => openerRef.current}
-            onCancel={() => setDialogOpen(false)}
-            actions={
-              <Button onClick={() => setDialogOpen(false)}>
-                {t('catalog.view.close')}
-              </Button>
-            }
-          >
-            <div class="catalog-dialog-content" ref={dialogContentRef}>
-              {notice !== null && (
-                <p class="catalog-notice muted" role="status">
-                  {notice}
-                </p>
-              )}
-              {page}
-            </div>
-          </Dialog>
-        )}
+      {dialogShown && (
+        <Dialog
+          title={
+            formatsOpen
+              ? t('catalog.formats')
+              : (selectedDocument?.name ?? selected?.type.name ?? '')
+          }
+          size={maximized ? 'max' : 'lg'}
+          returnFocus={() => openerRef.current}
+          onCancel={closeDialog}
+          headerActions={
+            <IconButton
+              icon={maximized ? 'minimize' : 'maximize'}
+              label={maximized ? t('catalog.view.restore') : t('catalog.view.maximize')}
+              onClick={() => setMaximized(!maximized)}
+            />
+          }
+          actions={<Button onClick={closeDialog}>{t('catalog.view.close')}</Button>}
+        >
+          <div class="catalog-dialog-content" ref={dialogContentRef}>
+            {notice !== null && (
+              <p class="catalog-notice muted" role="status">
+                {notice}
+              </p>
+            )}
+            {page}
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -136,6 +136,34 @@
   min-width: 0;
 }
 
+/* Maximized dialog: the "On this page" column beside the page; the dialog body stays the only scroller. */
+.catalog-page-indexed {
+  display: grid;
+  grid-template-columns: var(--size-catalog-index) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  row-gap: var(--space-4);
+}
+
+.catalog-page-indexed > :not(.catalog-page-index) {
+  grid-column: 2;
+}
+
+.catalog-page-index {
+  grid-column: 1;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.catalog-page-index .button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .catalog-page-header p {
   margin: var(--space-1) 0 0;
 }

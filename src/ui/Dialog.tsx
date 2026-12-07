@@ -12,8 +12,11 @@ import {
 
 export type { FocusOrigin, FocusReturn } from './focus';
 
-/** Dialog width: 480px (default), 560px or 820px (Layouts section of DS 2.0). */
-export type DialogSize = 'sm' | 'md' | 'lg';
+/**
+ * Dialog width: 480px (default), 560px or 820px (Layouts section of DS 2.0); `max` fills the app
+ * window (the Catalog's maximized page).
+ */
+export type DialogSize = 'sm' | 'md' | 'lg' | 'max';
 
 /** Where the closing came from: Esc (`cancel` of the `<dialog>`), click on the backdrop or the X. */
 export type DialogCancelCause = 'cancel' | 'backdrop' | 'close-button';
@@ -36,6 +39,8 @@ interface DialogBaseProps {
   /** Footer buttons. */
   readonly actions: ComponentChildren;
   readonly size?: DialogSize;
+  /** Controls in the header, before the close button (e.g. maximize). */
+  readonly headerActions?: ComponentChildren;
   /** Body with no inner margin or own scrolling: the content handles both (e.g. Help). */
   readonly flush?: boolean;
   /** Focus target on close when whoever opened it is no longer in the DOM (`restoreFocus`). */
@@ -67,6 +72,27 @@ type DialogProps = DialogBaseProps &
     | { readonly closable: false; readonly onCancel?: undefined }
   );
 
+/** Header controls (e.g. maximize) and the close button, together on the right. */
+function DialogHeaderControls({
+  actions,
+  closable,
+  onClose,
+}: {
+  readonly actions: ComponentChildren;
+  readonly closable: boolean;
+  readonly onClose: () => void;
+}) {
+  if (!closable && !actions) return null;
+  return (
+    <div class="dialog-header-actions">
+      {actions}
+      {closable && (
+        <IconButton icon="close" label={t('dialog.close')} onClick={onClose} />
+      )}
+    </div>
+  );
+}
+
 /**
  * Modal dialog with native `<dialog>` (trapped focus and Esc for free). 44px header with
  * title and close, scrolling body and footer with a border.
@@ -78,6 +104,7 @@ export function Dialog({
   children,
   actions,
   size = 'sm',
+  headerActions,
   flush = false,
   returnFocus,
   alert = false,
@@ -148,13 +175,11 @@ export function Dialog({
         <h2 id={titleId} class="dialog-title">
           {title}
         </h2>
-        {closable && (
-          <IconButton
-            icon="close"
-            label={t('dialog.close')}
-            onClick={() => onCancel?.('close-button')}
-          />
-        )}
+        <DialogHeaderControls
+          actions={headerActions}
+          closable={closable}
+          onClose={() => onCancel?.('close-button')}
+        />
       </header>
       <div
         class={flush ? 'dialog-body dialog-body-flush' : 'dialog-body'}
