@@ -178,16 +178,30 @@ describe('grownBy', () => {
       p = materialize(p, `X${i}`);
       sets.push(materializedIds(p));
     }
+    const at = (i: number) => sets[i] as ReadonlySet<string>;
     // The ring holds the last four growths: the first two are gone, the last one is there.
-    expect(
-      grownBy(sets[0] as ReadonlySet<string>, sets[1] as ReadonlySet<string>),
-    ).toBeNull();
-    expect(
-      grownBy(sets[1] as ReadonlySet<string>, sets[2] as ReadonlySet<string>),
-    ).toBeNull();
-    expect(
-      sorted(grownBy(sets[5] as ReadonlySet<string>, sets[6] as ReadonlySet<string>)),
-    ).toEqual(['X5']);
+    expect(grownBy(at(0), at(1))).toBeNull();
+    expect(grownBy(at(1), at(2))).toBeNull();
+    expect(sorted(grownBy(at(5), at(6)))).toEqual(['X5']);
+  });
+
+  it('growths in a row answer as one: the ids added along the chain, as far as the ring holds it', () => {
+    const sets: ReadonlySet<string>[] = [];
+    let p = materialize(base(), 'A');
+    sets.push(materializedIds(p));
+    for (let i = 0; i < 6; i++) {
+      p = { ...p, markings: [...p.markings, raw(`X${i}`, r(i * 6, 450, 5, 5))] };
+      p = materialize(p, `X${i}`);
+      sets.push(materializedIds(p));
+    }
+    const at = (i: number) => sets[i] as ReadonlySet<string>;
+    expect(sorted(grownBy(at(4), at(6)))).toEqual(['X4', 'X5']);
+    expect(sorted(grownBy(at(2), at(6)))).toEqual(['X2', 'X3', 'X4', 'X5']);
+    // Five steps back: the first of them left the ring.
+    expect(grownBy(at(1), at(6))).toBeNull();
+    // Never the other way round, and never from a set to itself.
+    expect(grownBy(at(6), at(4))).toBeNull();
+    expect(grownBy(at(6), at(6))).toBeNull();
   });
 
   it('the recorded ids are read-only data: a later version cannot change them', () => {

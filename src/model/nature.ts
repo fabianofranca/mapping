@@ -65,14 +65,24 @@ const GROWTH_RING = 4;
 let growths: Growth[] = [];
 
 /**
- * The ids that `to` has and `from` has not, when `to` was made from `from` by adding markings and nothing else; `null`
- * when the ring holds no such pair (a set read in full, any removal, a pair too old). The result is read-only.
+ * The ids that `to` has and `from` has not, when `to` was made from `from` by adding markings and nothing else, in one
+ * growth or in a chain of the ring's growths (a version read after skipping some of the versions in between); `null`
+ * when the ring holds no such chain (a set read in full, any removal, a chain too old). The result is read-only.
  */
 export function grownBy(
   from: ReadonlySet<string>,
   to: ReadonlySet<string>,
 ): ReadonlySet<string> | null {
-  for (const g of growths) if (g.to === to && g.from === from) return g.added;
+  if (from === to) return null;
+  let added: ReadonlySet<string> | null = null;
+  let at = to;
+  for (let steps = 0; steps < GROWTH_RING; steps++) {
+    const step = growths.find((g) => g.to === at);
+    if (step === undefined) return null;
+    added = added === null ? step.added : new Set([...step.added, ...added]);
+    if (step.from === from) return added;
+    at = step.from;
+  }
   return null;
 }
 
@@ -155,7 +165,8 @@ export function natureOf(p: Project, markingId: string): Nature {
 /**
  * The ids whose nature differs between `before` and `next` (delta form for the clipped settle): empty
  * for an operation that touched neither the annotations nor the specializations, which costs nothing. A set that
- * only grew from the other (`grownBy`) gives what it added, without walking either set (stage #4157, CM2).
+ * only grew from the other (`grownBy`) gives what it added, without walking either set (stage #4157, CM2). The result
+ * may be shared (as the empty one is): read it, never change it.
  */
 export function natureChanges(before: Project, next: Project): ReadonlySet<string> {
   if (

@@ -294,6 +294,22 @@ describe('the derived stored structure across a grown materialized set', () => {
     }
   });
 
+  it('versions that were not read in between: the growths in a row are derived as one', () => {
+    let p = chain(40);
+    const first = check(p);
+    for (let i = 0; i < 3; i++) {
+      p = typed(
+        append(p, raw(`S${i}`, r(500 + i * 10, 0, 8, 8), { parentId: `K${i}` })),
+        `S${i}`,
+      );
+      // Only the structure of the last version is read: the materialized set of the base is three growths behind.
+      materializedIds(p);
+    }
+    const last = check(p, 'after three unread creations');
+    expect(last.followers.get('S2')).toBe('K2');
+    expect(rootOf(last.followers)).toBe(rootOf(first.followers));
+  });
+
   it('an annotation that makes an existing marking materialized is derived', () => {
     let p = chain(40);
     // A marking with a stored parent that is not materialized yet: it joins the structure with its annotation.

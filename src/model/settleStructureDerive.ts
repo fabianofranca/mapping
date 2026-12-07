@@ -138,21 +138,11 @@ function derive(
   const found: Found = { followerChanges: new Map(), invalidAdded: new Map() };
   const read = new Reader(list, byIdOf);
   if (!reread(materialized, base, read, affected, found)) return null;
-  const { followerChanges } = found;
-  if (
-    followerChanges.size > 0 &&
-    closesCycle(base.structure.followers, followerChanges)
-  ) {
-    return null;
-  }
-  const followers = layered(base.structure.followers, followerChanges);
-  const invalid = invalidAfter(base, affected, found.invalidAdded);
-  const structure =
-    followers === base.structure.followers && invalid === base.structure.invalid
-      ? base.structure
-      : { followers, invalid };
-  for (const m of delta.added) ids.add(m.id);
+  const structure = structureAfter(base, affected, found);
+  if (structure === null) return null;
   const members = grownMembers(next, delta, read);
+  if (members === null) return null;
+  for (const m of delta.added) ids.add(m.id);
   return {
     list,
     materialized,
@@ -167,6 +157,22 @@ function derive(
       members,
     ),
   };
+}
+
+/** The base's structure with what was read again applied; `null` when a new edge closes a cycle. */
+function structureAfter(
+  base: Entry,
+  affected: ReadonlyMap<string, number>,
+  found: Found,
+): Structure | null {
+  const { followerChanges } = found;
+  if (followerChanges.size > 0 && closesCycle(base.structure.followers, followerChanges))
+    return null;
+  const followers = layered(base.structure.followers, followerChanges);
+  const invalid = invalidAfter(base, affected, found.invalidAdded);
+  return followers === base.structure.followers && invalid === base.structure.invalid
+    ? base.structure
+    : { followers, invalid };
 }
 
 /** The markings of `list` that are materialized and name a stored parent, grouped by that parent. */
@@ -332,9 +338,10 @@ function grownMembers(
   next: Next,
   delta: Delta<Marking>,
   read: Reader,
-): readonly Marking[] {
+): readonly Marking[] | null {
   if (next.grown.size === 0) return [];
-  const byId = read.markings() as ReadonlyMap<string, Marking>;
+  const byId = read.markings();
+  if (byId === null) return null;
   const touched = new Set<string>();
   for (const [, after] of delta.changed) touched.add(after.id);
   for (const m of delta.added) touched.add(m.id);
