@@ -212,6 +212,14 @@ describe('planPeopleMove', () => {
     });
   });
 
+  it('an update may leave two team profiles with one email: duplicates are read, not refused', () => {
+    const own = person('a', { email: 'x@example.com', updatedAt: NEW });
+    const sameId = person('a', { email: 'y@example.com', updatedAt: OLD });
+    const holder = person('b', { email: 'x@example.com', updatedAt: OLD });
+    const plan = planPeopleMove([own], [sameId, holder]);
+    expect(plan.update).toEqual([{ own, team: sameId }]);
+  });
+
   it('does not mutate its inputs', () => {
     const own = deepFreeze([person('b'), person('a', { updatedAt: NEW })]);
     const team = deepFreeze([person('a', { updatedAt: OLD })]);

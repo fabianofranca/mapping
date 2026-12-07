@@ -1,5 +1,5 @@
 import type { Person } from './people';
-import { peopleDirectory, personFor } from './peopleDirectory';
+import { peopleDirectory, personFor, type PeopleDirectory } from './peopleDirectory';
 
 // The move plan (stage #4378, decision 15): what happens to each readable profile of a project's own
 // `people/` when the project starts using a shared folder. Pure: it plans, the session executes
@@ -33,11 +33,9 @@ function compareNewest(a: Person, b: Person): number {
 function matchOf(
   own: Person,
   byId: ReadonlyMap<string, Person>,
-  team: readonly Person[],
+  directory: PeopleDirectory,
 ): Person | null {
-  const sameId = byId.get(own.id);
-  if (sameId) return sameId;
-  return personFor(peopleDirectory(team, []), own.email);
+  return byId.get(own.id) ?? personFor(directory, own.email);
 }
 
 /**
@@ -52,11 +50,12 @@ export function planPeopleMove(
   team: readonly Person[],
 ): PeopleMovePlan {
   const byId = new Map(team.map((p) => [p.id, p]));
+  const directory = peopleDirectory(team, []);
   const sorted = [...own].sort((a, b) => compareText(a.id, b.id));
   const matches = new Map<Person, Person>();
   const winners = new Map<Person, Person>();
   for (const p of sorted) {
-    const match = matchOf(p, byId, team);
+    const match = matchOf(p, byId, directory);
     if (!match) continue;
     matches.set(p, match);
     const leader = winners.get(match);

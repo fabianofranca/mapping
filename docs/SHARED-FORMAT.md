@@ -110,6 +110,7 @@ When a project that has its own `people/` starts using a shared folder, the app 
   - own newer → **`update`** (`{ own, team }`): the team profile takes the own name, email, role, color and photo;
   - team newer or tied → **`drop`** (`{ own, team }`): the own file goes and the team's stays.
 - **Two own profiles matched to the same team profile**: only the newest (then the smaller id) may `update`; the other is a `drop`.
+- **An update can leave two team profiles with one email** (the own profile matched by id takes an email that another team profile already has). The plan does not refuse it: duplicates are read and marked by the People dialog, as in [`PEOPLE-FORMAT.md`](PEOPLE-FORMAT.md) ("The email as key").
 - **Two own profiles with the same email and no match** are both copied: they stay duplicates, marked by the People dialog as today.
 
 An unreadable own file is never moved or deleted (it is not in the plan). After the shared folder received the copies and updates and the declaration was written, the moved and dropped own profiles are deleted from the project's `people/` (the person file, then the photo).
