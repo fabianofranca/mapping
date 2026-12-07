@@ -303,6 +303,14 @@ print the line when it is not `none`. Guards (decision 8): with a ficha that car
 `until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
 usual, but does not count the expiry (`expiries` stays, no second-expiry escalation) and logs `<job>: lease expired during a quota pause (not counted)`; `claim` of the same runner on its stale
 lease keeps the attempt and its `emit` is `late`.
+Multi-queue registry (MQ1, decisions 6 to 9 and 11 to 14 of #4476): `config/queues.json` maps each queue `<key>` (`^[a-z0-9][a-z0-9-]{2,39}$`) to `{owner_login, label, folder, lock_ttl_minutes?}`,
+with one default entry (`default`, `folder: "state"`, matching `config/queue.json`'s `owner_login`) and guest entries in `queues/<key>/state` (unique labels matching `^[a-z0-9][a-z0-9 ._-]{0,29}$`,
+optional `lock_ttl_minutes >= 30`); validated by `validate_queues_config` in `config-check` and `load_store_configs`. `queue-add <store> --owner <login> --label <label>` creates a guest queue
+(`q-<8 hex>` via `secrets`), initializes its empty state and writes the registry (seeding `default` when absent). `queues <store> [--login <login> | --key <key>]` lists `<key> <label> @<login> <folder> lock <holder|free>`
+(printing `folder: <path>` when a filter matches one queue, and exiting 1 with `no queue <key>` on an unknown `--key`). `find_store_root` walks up from any state folder to `config/queue.json`
+for `load_render_config`, `max_sessions_ceiling` and `QUOTA_DIR` lookups. With >= 2 queues, `render-md` and `push` (when paths include `state` or `queues`) render `## Queue <label> (<key>, @<login>)`
+with demoted headings (byte-identical with <= 1 queue), and `show` prints `queue: <key> (<label>, @<login>)` first. `STORE_DEFAULT_PUSH_PATHS` includes `queues` and `reservations`; `init-store` creates `reservations/.gitkeep`;
+`pin` in a guest folder exits 2 with `pin: runner jobs run only from the default queue`.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -316,6 +324,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shlex
 import shutil
 import statistics
@@ -3157,9 +3166,9 @@ def cmd_published(a):
     print("alterados: meta.json")
 
 
-STORE_GITKEEP_DIRS = ("jobs", "leases", "events/inbox", "events/archive")
-STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "events/inbox", "events/archive", "handoffs", "dashboard")
-STORE_DEFAULT_PUSH_PATHS = "state,handoffs,README.md,dashboard,config"
+STORE_GITKEEP_DIRS = ("jobs", "leases", "reservations", "events/inbox", "events/archive")
+STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "reservations", "events/inbox", "events/archive", "handoffs", "dashboard")
+STORE_DEFAULT_PUSH_PATHS = "state,queues,reservations,handoffs,README.md,dashboard,config"
 
 STORE_DEFAULT_QUEUE_CONFIG = {
     "target_repo": "fabianofranca/mapping",
@@ -3606,8 +3615,18 @@ def cmd_pull(a):
     return 0
 
 
+def push_triggers_readme(norm_paths):
+    """True when the pushed paths include `state` or `queues` (or any file inside them)."""
+    return any(
+        p in ("state", "queues")
+        or p.startswith("state" + os.sep)
+        or p.startswith("queues" + os.sep)
+        for p in norm_paths
+    )
+
+
 def render_readme_for_push(repo_dir, raw_paths):
-    """Renders README.md from state (as `render-md --out` does) when the push carries `state`, listed or not; returns the paths to stage.
+    """Renders README.md from state (as `render-md --out` does) when the push carries `state` or `queues`; returns the paths to stage.
 
     A new list comes back when it rendered (with README.md added unless listed), the same list when it did not.
 
@@ -3615,14 +3634,14 @@ def render_readme_for_push(repo_dir, raw_paths):
     """
     norm = [os.path.normpath(p) for p in raw_paths]
     state_dir = os.path.join(repo_dir, "state")
-    if not os.path.isdir(state_dir) or not any(p == "state" or p.startswith("state" + os.sep) for p in norm):
+    if not os.path.isdir(state_dir) or not push_triggers_readme(norm):
         return raw_paths
-    q_rows, meta, log_entries = load_render_state(state_dir)
     cfg = load_render_config(state_dir, None)
     q_errors = validate_queue_config(cfg, partial=True) if cfg else []
     if q_errors:
         raise Erro("invalid config/queue.json: " + "; ".join(f"{key} — {reason}" for key, reason in q_errors))
-    write_render_output(os.path.join(repo_dir, "README.md"), "README.md", render_queue_markdown(q_rows, meta, log_entries, cfg, resolve_render_repo(None, cfg), tower=False))
+    readme_md = render_store_readme_markdown(state_dir, cfg, resolve_render_repo(None, cfg), tower=False)
+    write_render_output(os.path.join(repo_dir, "README.md"), "README.md", readme_md)
     return [*raw_paths] if "README.md" in norm else [*raw_paths, "README.md"]
 
 
@@ -3871,16 +3890,30 @@ def load_render_state(state_dir):
     return q_rows, meta_obj, log_entries
 
 
+def find_store_root(start_dir):
+    """Walks up from `start_dir` to the first folder containing `config/queue.json`, or returns None."""
+    if not start_dir:
+        return None
+    cur = os.path.abspath(start_dir)
+    while True:
+        if os.path.isfile(os.path.join(cur, "config", "queue.json")):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
 def load_render_config(state_dir, config_path):
     if config_path is not None:
         if not os.path.isfile(config_path):
             raise Erro(f"config file not found: {config_path}")
         target = config_path
     else:
-        candidate = os.path.normpath(os.path.join(state_dir, "..", "config", "queue.json"))
-        if not os.path.isfile(candidate):
+        store_root = find_store_root(state_dir)
+        if store_root is None:
             return {}
-        target = candidate
+        target = os.path.join(store_root, "config", "queue.json")
     try:
         with open(target, encoding="utf-8") as f:
             data = json.load(f)
@@ -4362,8 +4395,7 @@ def render_owner_commands_section(cfg):
     return lines
 
 
-def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
-    heading = "# Development Queue — Control Tower" if tower else "# Development Queue"
+def render_queue_body_lines(q_rows, meta, log_entries, cfg, repo):
     current_text = md_escape(meta.get("current")) or "—"
     slots_text = format_slots_md(q_rows, meta, cfg)
     raw_auto = cfg.get("auto_merge")
@@ -4373,8 +4405,6 @@ def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
     updated_text = format_updated_at_md(meta.get("updatedAt"))
 
     lines = [
-        heading,
-        "",
         f"- **Status:** {current_text}",
         f"- **Slots:** {slots_text}",
         f"- **Merge mode:** `{merge_mode}`",
@@ -4387,9 +4417,46 @@ def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
     lines.extend(render_completed_section(q_rows, meta, repo))
     lines.extend(render_rules_and_canaries_sections(meta))
     lines.extend(render_recent_log_section(log_entries))
+    return lines
+
+
+def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
+    heading = "# Development Queue — Control Tower" if tower else "# Development Queue"
+    lines = [heading, ""]
+    lines.extend(render_queue_body_lines(q_rows, meta, log_entries, cfg, repo))
     if tower:
         lines.extend(render_owner_commands_section(cfg))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def demote_markdown_headings(lines):
+    """Shifts markdown headings (`## ` .. `##### `) one level down for per-queue README sections."""
+    return [f"#{line}" if re.match(r"^#{2,5} ", line) else line for line in lines]
+
+
+def render_multi_queue_markdown(store_root, queues, cfg, repo):
+    """Renders `# Development Queue` with one `## Queue <label> (<key>, @<login>)` section per queue."""
+    lines = ["# Development Queue", ""]
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        q_state_dir = os.path.join(store_root, entry["folder"])
+        q_rows, meta, log_entries = load_render_state(q_state_dir)
+        lines.append(f"## Queue {entry['label']} ({key}, @{entry['owner_login']})")
+        lines.append("")
+        lines.extend(demote_markdown_headings(render_queue_body_lines(q_rows, meta, log_entries, cfg, repo)))
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_store_readme_markdown(state_dir, cfg, repo, tower=False):
+    """Renders README (multi-queue when the store registry has >= 2 queues, byte-identical otherwise) or Control Tower."""
+    if not tower:
+        store_root = find_store_root(state_dir)
+        if store_root is not None and os.path.isfile(os.path.join(store_root, "config", "queues.json")):
+            queues, _ = load_store_queues(store_root, cfg)
+            if len(queues) >= 2:
+                return render_multi_queue_markdown(store_root, queues, cfg, repo)
+    q_rows, meta, log_entries = load_render_state(state_dir)
+    return render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=tower)
 
 
 def write_render_output(dest, flag_name, content):
@@ -4402,7 +4469,6 @@ def write_render_output(dest, flag_name, content):
 
 
 def cmd_render_md(a):
-    q_rows, meta, log_entries = load_render_state(a.dir)
     cfg = load_render_config(a.dir, a.config)
     if cfg:
         q_errors = validate_queue_config(cfg, partial=True)
@@ -4412,16 +4478,16 @@ def cmd_render_md(a):
             return 1
     repo = resolve_render_repo(a.repo, cfg)
     if a.out is None and a.tower is None:
-        sys.stdout.write(render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False))
+        sys.stdout.write(render_store_readme_markdown(a.dir, cfg, repo, tower=False))
         return 0
     if a.out is not None and a.tower is not None:
         if os.path.abspath(a.out) == os.path.abspath(a.tower):
             raise Erro("--out and --tower cannot point to the same file")
     if a.out is not None:
-        readme_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False)
+        readme_md = render_store_readme_markdown(a.dir, cfg, repo, tower=False)
         write_render_output(a.out, "--out", readme_md)
     if a.tower is not None:
-        tower_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=True)
+        tower_md = render_store_readme_markdown(a.dir, cfg, repo, tower=True)
         write_render_output(a.tower, "--tower", tower_md)
     return 0
 
@@ -4647,8 +4713,203 @@ def validate_tools_config(cfg):
     return errors
 
 
+QUEUE_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,39}$")
+QUEUE_LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9 ._-]{0,29}$")
+DEFAULT_QUEUE_KEY = "default"
+DEFAULT_QUEUE_LABEL = "default"
+DEFAULT_QUEUE_FOLDER = "state"
+MIN_LOCK_TTL_MINUTES = 30
+
+
+def validate_queue_folder(prefix, key, entry, expected_owner):
+    """Validates `folder` (and default key/owner rules) for one `config/queues.json` entry."""
+    errors = []
+    folder = entry.get("folder")
+    if folder == DEFAULT_QUEUE_FOLDER:
+        if key != DEFAULT_QUEUE_KEY:
+            errors.append((f"{prefix}.folder", "only the 'default' queue may use folder 'state'"))
+        owner = entry.get("owner_login")
+        if expected_owner and non_empty_string(owner) and owner.strip() != expected_owner:
+            errors.append((f"{prefix}.owner_login", "must match config/queue.json owner_login"))
+        return errors, True
+    if key == DEFAULT_QUEUE_KEY:
+        errors.append((f"{prefix}.folder", "default queue must use folder 'state'"))
+    elif folder != f"queues/{key}/state":
+        errors.append((f"{prefix}.folder", f"must be 'queues/{key}/state'"))
+    return errors, False
+
+
+def validate_queue_entry(key, entry, expected_owner, seen_labels):
+    """Validates one `<key>: {...}` entry of `config/queues.json`; returns `(errors, is_state_folder)`."""
+    prefix = f"queues.{key}"
+    errors = []
+    if not (isinstance(key, str) and QUEUE_KEY_RE.fullmatch(key)):
+        errors.append((prefix, "key must match ^[a-z0-9][a-z0-9-]{2,39}$"))
+    if not isinstance(entry, dict):
+        errors.append((prefix, "must be a JSON object"))
+        return errors, False
+    if not non_empty_string(entry.get("owner_login")):
+        errors.append((f"{prefix}.owner_login", "must be a non-empty string"))
+    label = entry.get("label")
+    if not (isinstance(label, str) and QUEUE_LABEL_RE.fullmatch(label)):
+        errors.append((f"{prefix}.label", "label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$"))
+    elif label in seen_labels:
+        errors.append((f"{prefix}.label", f"duplicate label '{label}'"))
+    else:
+        seen_labels.add(label)
+    folder_errors, is_state = validate_queue_folder(prefix, key, entry, expected_owner)
+    errors.extend(folder_errors)
+    if "lock_ttl_minutes" in entry:
+        ttl = entry["lock_ttl_minutes"]
+        if not (is_plain_int(ttl) and ttl >= MIN_LOCK_TTL_MINUTES):
+            errors.append((f"{prefix}.lock_ttl_minutes", "must be an integer >= 30"))
+    return errors, is_state
+
+
+def validate_queues_config(cfg, queue_cfg=None):
+    """Validates `config/queues.json` (decision 6 of #4476); returns list of `(key, reason)` pairs."""
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    queues = cfg.get("queues")
+    if not isinstance(queues, dict):
+        return [("queues", "must be a JSON object")]
+    expected_owner = (
+        queue_cfg["owner_login"].strip()
+        if isinstance(queue_cfg, dict) and non_empty_string(queue_cfg.get("owner_login"))
+        else ""
+    )
+    errors, seen_labels, state_count = [], set(), 0
+    for key, entry in queues.items():
+        entry_errors, is_state = validate_queue_entry(key, entry, expected_owner, seen_labels)
+        errors.extend(entry_errors)
+        if is_state:
+            state_count += 1
+    if state_count != 1:
+        msg = "must declare exactly one queue with folder 'state'" if state_count == 0 else "must declare only one queue with folder 'state'"
+        errors.append(("queues", msg))
+    return errors
+
+
+def load_optional_queues_errors(store_dir, queue_cfg):
+    """Validates `config/queues.json` when present in `store_dir`; returns formatted `invalid:` lines."""
+    queues_path = os.path.join(store_dir, "config", "queues.json")
+    if not os.path.exists(queues_path):
+        return []
+    try:
+        with open(queues_path, encoding="utf-8") as f:
+            queues_cfg = json.load(f)
+    except OSError as e:
+        return [f"invalid: config/queues.json: file — {e.strerror or e}"]
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        return [f"invalid: config/queues.json: json — {e}"]
+    return [f"invalid: config/queues.json: {k} — {r}" for k, r in validate_queues_config(queues_cfg, queue_cfg)]
+
+
+def default_queue_entry(queue_cfg):
+    """Returns the implicit default queue entry backed by `state/`."""
+    owner = (
+        queue_cfg["owner_login"].strip()
+        if isinstance(queue_cfg, dict) and non_empty_string(queue_cfg.get("owner_login"))
+        else DEFAULT_OWNER_LOGIN
+    )
+    return {"owner_login": owner, "label": DEFAULT_QUEUE_LABEL, "folder": DEFAULT_QUEUE_FOLDER}
+
+
+def ordered_queue_keys(queues):
+    """Returns queue keys in deterministic order: `default` first, then remaining keys sorted."""
+    rest = sorted(k for k in queues if k != DEFAULT_QUEUE_KEY)
+    return ([DEFAULT_QUEUE_KEY] + rest) if DEFAULT_QUEUE_KEY in queues else rest
+
+
+def load_store_queues(store_dir, queue_cfg=None):
+    """Loads `config/queues.json` if present (validating it), or returns the implicit default queue."""
+    if queue_cfg is None:
+        q_path = os.path.join(store_dir, "config", "queue.json")
+        if os.path.isfile(q_path):
+            queue_cfg = load_render_config(store_dir, q_path)
+        else:
+            queue_cfg = {}
+    queues_path = os.path.join(store_dir, "config", "queues.json")
+    if not os.path.isfile(queues_path):
+        return {DEFAULT_QUEUE_KEY: default_queue_entry(queue_cfg)}, False
+    try:
+        with open(queues_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise Erro(f"invalid config/queues.json: {e}")
+    q_errors = validate_queues_config(data, queue_cfg)
+    if q_errors:
+        raise Erro("invalid config/queues.json: " + "; ".join(f"{k} — {r}" for k, r in q_errors))
+    return data["queues"], True
+
+
+def queue_for_state_dir(state_dir):
+    """Returns `(key, entry, total_queues)` for `state_dir` inside a store, or None outside a store."""
+    store_root = find_store_root(state_dir)
+    if store_root is None:
+        return None
+    queues, _ = load_store_queues(store_root)
+    target = os.path.realpath(state_dir)
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        if os.path.realpath(os.path.join(store_root, entry["folder"])) == target:
+            return key, entry, len(queues)
+    return None
+
+
+def cmd_queue_add(a):
+    """Adds a guest queue (`queues/<key>/state`) and updates `config/queues.json` (decision 7 of #4476)."""
+    store_dir = a.dir
+    q_cfg_path = os.path.join(store_dir, "config", "queue.json")
+    if not os.path.isfile(q_cfg_path):
+        raise Erro(f"config/queue.json not found in {store_dir}")
+    queue_cfg = load_render_config(store_dir, q_cfg_path)
+    if not non_empty_string(a.owner):
+        raise Erro("--owner must be a non-empty string")
+    owner = a.owner.strip()
+    label = a.label or ""
+    if not QUEUE_LABEL_RE.fullmatch(label):
+        raise Erro("label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$")
+    queues, _ = load_store_queues(store_dir, queue_cfg)
+    if any(entry.get("label") == label for entry in queues.values()):
+        raise Erro(f"label already in use: '{label}'")
+    key = f"q-{secrets.token_hex(4)}"
+    while key in queues:
+        key = f"q-{secrets.token_hex(4)}"
+    folder = f"queues/{key}/state"
+    init_empty_state(os.path.join(store_dir, "queues", key, "state"), force=False)
+    updated = dict(queues)
+    updated[key] = {"owner_login": owner, "label": label, "folder": folder}
+    write_json_atomic(os.path.join(store_dir, "config", "queues.json"), {"queues": updated}, indent=2)
+    print(f"queue added: {key} ({label}, @{owner}), folder {folder}")
+    return 0
+
+
+def cmd_queues(a):
+    """Lists registered queues in a store, optionally filtered by `--login` or `--key` (decision 8 of #4476)."""
+    store_dir = a.dir
+    queues, _ = load_store_queues(store_dir)
+    if a.key is not None and a.key not in queues:
+        print(f"no queue {a.key}")
+        return 1
+    matched = []
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        if a.key is not None and key != a.key:
+            continue
+        if a.login is not None and entry["owner_login"] != a.login:
+            continue
+        matched.append((key, entry))
+    for key, entry in matched:
+        print(f"{key} {entry['label']} @{entry['owner_login']} {entry['folder']} lock free")
+    if (a.key is not None or a.login is not None) and len(matched) == 1:
+        _, entry = matched[0]
+        print(f"folder: {os.path.normpath(os.path.join(store_dir, entry['folder']))}")
+    return 0
+
+
 def load_store_configs(store_dir):
-    """Loads and validates config/queue.json and config/tools.json.
+    """Loads and validates config/queue.json, config/tools.json, and optional config/queues.json.
 
     Returns (queue_cfg, tools_cfg, error_lines). Missing job_board/max_attempts default to off/3.
     """
@@ -4683,6 +4944,8 @@ def load_store_configs(store_dir):
     else:
         for key, reason in validate_tools_config(tools_cfg):
             error_lines.append(f"invalid: config/tools.json: {key} — {reason}")
+
+    error_lines.extend(load_optional_queues_errors(store_dir, queue_cfg))
 
     return queue_cfg, tools_cfg, error_lines
 
@@ -5524,6 +5787,11 @@ def cmd_brief(a):
 
 
 def cmd_pin(a):
+    store_root = find_store_root(a.dir)
+    if store_root is not None:
+        default_state = os.path.realpath(os.path.join(store_root, DEFAULT_QUEUE_FOLDER))
+        if os.path.realpath(a.dir) != default_state:
+            raise Erro("pin: runner jobs run only from the default queue")
     if a.clear and a.tool is not None:
         raise Erro("specify either <tool> or --clear, not both")
     if not a.clear and not a.tool:
@@ -5531,7 +5799,11 @@ def cmd_pin(a):
 
     tool = "" if a.clear else a.tool
     if tool:
-        tools_path = os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        tools_path = (
+            os.path.join(store_root, "config", "tools.json")
+            if store_root is not None
+            else os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        )
         if os.path.isfile(tools_path):
             try:
                 with open(tools_path, encoding="utf-8") as f:
@@ -6528,9 +6800,8 @@ def cmd_reconcile(a):
                     pass
 
     # Step 7: render README.md and optional --tower
-    q_rows, meta_r, log_entries = load_render_state(state_dir)
     repo = resolve_render_repo(a.repo, queue_cfg)
-    readme_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=False)
+    readme_md = render_store_readme_markdown(state_dir, queue_cfg, repo, tower=False)
     readme_path = os.path.join(store_dir, "README.md")
     should_write_readme = True
     if os.path.exists(readme_path):
@@ -6543,7 +6814,7 @@ def cmd_reconcile(a):
     if should_write_readme:
         write_text_atomic(readme_path, readme_md)
     if a.tower is not None:
-        tower_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=True)
+        tower_md = render_store_readme_markdown(state_dir, queue_cfg, repo, tower=True)
         write_render_output(a.tower, "--tower", tower_md)
 
     total_events = processed_count + rejected_count + stale_count
@@ -6555,8 +6826,8 @@ def cmd_reconcile(a):
 
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "queue-add", "queues",
+                  "jobs", "next", "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -8152,6 +8423,10 @@ def cmd_show(a):
         print_pair_verdicts((m or [{}])[0], row["issue"])
         print_questions((m or [{}])[0], row["issue"])
         return
+    q_info = queue_for_state_dir(a.dir)
+    if q_info is not None and q_info[2] >= 2:
+        q_key, q_entry, _ = q_info
+        print(f"queue: {q_key} ({q_entry['label']}, @{q_entry['owner_login']})")
     print(f"fila: {len(q)} linhas")
     for st in STATUS:
         print(f"  {st}: {sum(1 for r in q if r['status'] == st)}")
@@ -8396,9 +8671,19 @@ def build_parser():
     sp.add_argument("--config", help="path to config/queue.json (defaults to <state-dir>/../config/queue.json if present)")
     sp.add_argument("--repo", help="target GitHub repository slug owner/repo (defaults to config target_repo or fabianofranca/mapping)")
     sp.set_defaults(fn=cmd_render_md)
-    sp = sub.add_parser("config-check", help="validates config/queue.json and config/tools.json in a Git queue store")
+    sp = sub.add_parser("config-check", help="validates config/queue.json, config/tools.json, and optional config/queues.json in a Git queue store")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.set_defaults(fn=cmd_config_check)
+    sp = sub.add_parser("queue-add", help="registers a new guest queue in config/queues.json and initializes its state folder")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--owner", required=True, help="GitHub login of the queue owner")
+    sp.add_argument("--label", required=True, help="unique queue label (^[a-z0-9][a-z0-9 ._-]{0,29}$)")
+    sp.set_defaults(fn=cmd_queue_add)
+    sp = sub.add_parser("queues", help="lists registered queues in a Git queue store (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--login", default=None, help="filter by queue owner GitHub login")
+    sp.add_argument("--key", default=None, help="filter by queue key (exits 1 if not found)")
+    sp.set_defaults(fn=cmd_queues)
     sp = sub.add_parser("jobs", help="derives and lists queue jobs from the Git queue store")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
