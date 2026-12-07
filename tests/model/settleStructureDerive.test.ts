@@ -82,6 +82,13 @@ function chain(n: number): Project {
   );
 }
 
+/**
+ * The chain of the tests that keep the first version's root map. A layered map merges layers like a log-structured
+ * tree (`MERGE_FACTOR` 4), so a new item cascades into the root when the layers of the first version sit near that
+ * boundary; from about 70 markings up the layers stay clear of it.
+ */
+const GROWN_CHAIN = 100;
+
 describe('the derived stored structure equals the full build', () => {
   it('a plain creation shares the structure of the version it follows', () => {
     const base = chain(6);
@@ -279,7 +286,7 @@ describe('the derived stored structure across a grown materialized set', () => {
   }
 
   it('materialized creations in a row are derived: the followers keep the first version’s root map', () => {
-    let p = chain(40);
+    let p = chain(GROWN_CHAIN);
     const first = check(p);
     for (let i = 0; i < 5; i++) {
       p = typed(
@@ -295,7 +302,7 @@ describe('the derived stored structure across a grown materialized set', () => {
   });
 
   it('versions that were not read in between: the growths in a row are derived as one', () => {
-    let p = chain(40);
+    let p = chain(GROWN_CHAIN);
     const first = check(p);
     for (let i = 0; i < 3; i++) {
       p = typed(
@@ -311,7 +318,7 @@ describe('the derived stored structure across a grown materialized set', () => {
   });
 
   it('an annotation that makes an existing marking materialized is derived', () => {
-    let p = chain(40);
+    let p = chain(GROWN_CHAIN);
     // A marking with a stored parent that is not materialized yet: it joins the structure with its annotation.
     p = append(p, raw('E', r(600, 0, 8, 8), { parentId: 'K4' }));
     const first = check(p);
