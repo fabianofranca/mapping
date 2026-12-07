@@ -388,13 +388,36 @@ interface LoadedSpec {
  * A child of a component's slot a step created (stage #3596): the batch quotes its size and decides its "did not fit"
  * warning at its end, from the laid-out project, so a creation inside a slot never lays out the tree of its target.
  */
+/** The step's line of a slot child for the size it ends with (a module-level function: it captures nothing). */
+function slotChildLine(label: string, tail: string, size: Size): string {
+  return `Create the marking "${label}" (${size.width}×${size.height}, placed by the slot's layout${tail}`;
+}
+
+/** The final line of each slot child that has one, by the index of its operation. */
+function slotChildLines(
+  children: readonly (SlotChildStep & { index: number })[],
+  markings: ReadonlyMap<string, { readonly rect: Size }>,
+): Map<number, string> {
+  const lines = new Map<number, string>();
+  for (const child of children) {
+    if (child.label === undefined || child.tail === undefined) continue;
+    const { width, height } = markings.get(child.markingId)?.rect ?? child.born;
+    lines.set(child.index, slotChildLine(child.label, child.tail, { width, height }));
+  }
+  return lines;
+}
+
 interface SlotChildStep {
   readonly markingId: string;
   readonly fit: SlotChildFit;
   /** The node of a `create_tree` (its warning carries it). */
   readonly node?: string;
-  /** The step's line for the size the marking ends with; only a `create_marking`'s (a tree's line cites no rectangle). */
-  readonly line?: (size: Size) => string;
+  /**
+   * The pieces of the step's line, for the size the marking ends with; only a `create_marking`'s (a tree's line cites no
+   * rectangle). Data, never a closure: a closure would keep the project version its function captured alive (stage #4157).
+   */
+  readonly label?: string;
+  readonly tail?: string;
   /** The size the marking was born with: the line's when the marking is gone by the end. */
   readonly born: Size;
 }
@@ -864,12 +887,7 @@ class Batch {
   private settleSlotChildren(): void {
     if (this.slotChildren.length === 0) return;
     const { markings } = projectIndex(this.p);
-    const lines = new Map<number, string>();
-    for (const child of this.slotChildren) {
-      if (child.line === undefined) continue;
-      const rect = markings.get(child.markingId)?.rect ?? child.born;
-      lines.set(child.index, child.line({ width: rect.width, height: rect.height }));
-    }
+    const lines = slotChildLines(this.slotChildren, markings);
     if (lines.size > 0) {
       this.steps = this.steps.map((step) => {
         const description = lines.get(step.index);
@@ -2754,8 +2772,6 @@ class Batch {
     })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.tail}`;
     // A child of a slot cites only its size, read once the batch is laid out (stage #3596, decision 2): its position
     // depends on the siblings the layout has not placed yet, and reading it here would lay out the target's whole tree.
-    const slotLine = (size: Size) =>
-      `Create the marking "${label}" (${size.width}×${size.height}, placed by the slot's layout${tail}`;
     // The summary quotes the size the layout gives, like the ignored-size note (a fixed-height leaf is not born at it).
     const rect =
       made.slotChild !== null
@@ -2767,7 +2783,7 @@ class Batch {
       ...(notes.length > 0 ? { notes: [...notes] } : {}),
       description:
         made.slotChild !== null
-          ? slotLine(rect)
+          ? slotChildLine(label, tail, rect)
           : `Create the marking "${label}" (x ${rect.x}, y ${rect.y}, ${rect.width}×${rect.height}${tail}`,
       ...(made.slotChild === null
         ? {}
@@ -2776,7 +2792,8 @@ class Batch {
               {
                 markingId: made.markingId,
                 fit: made.slotChild,
-                line: slotLine,
+                label,
+                tail,
                 born: { width: rect.width, height: rect.height },
               },
             ],
