@@ -325,6 +325,15 @@ and deletes reservations of `concluída`/`recusada` rows. `drop <folder> '#n' [-
 queue on another queue's not-started reservation). In store queue folders, creating a new row (`row`) or `reentra` without this queue's live reservation exits 2
 with `no reservation: take #n first`. `reservations <store>` lists all reservations (`reserved|started|expired`); `show` prints `reservations:` and `without reservation:`;
 README adds a `## Reservations` section when any reservation exists.
+Multi-queue slot rules (MQ4, decisions 22 to 26 of #4476): `slots_plan`, `conflict_checks`, `freed_marks`, `holder_outcome`, `open_deps`, `pair`, and `conflito --pasta`
+read the started, unmerged rows (and `concluída`/`merged` outcomes) of every other registered queue in the same store, read-only. Other queues' started stages enter `taking`
+(files, `(append)`, `APPEND_ONLY`, `pair` verdicts, `formato=`, schema, and exclusive) with reason suffix ` (queue <label>)`, while `busy`, `paralelo`, phase slots, and
+usage quota (`quota hold until ...`) stay strictly per queue. An eligible holder in another queue opens `começa cedo`, and its `concluída`/`merged` state resolves
+`pode sincronizar:` and `dep=`. `row '#n' exclusive=sim` is allowed only in queues whose `owner_login` matches `config/queue.json`'s `owner_login` (else exit 2 with
+`exclusive: only the repository owner's queues`); an exclusive stage at the front drains every queue (`segurada para a exclusiva #N (queue <label>)`), starts only when
+no queue has a started, unmerged stage, and once started holds every queue. `pair '#E' '#N'` accepts an open `#N` of another queue (stored in the candidate's queue);
+`conflito --pasta` reports conflicts with other queues' started stages (`... (queue <label>)`); with >= 2 queues, `show` prints `other queues: <label> k started (#a, #b); ...`
+or `other queues: none`. Without a registry or with only the default queue, every existing output stays identical.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -526,16 +535,19 @@ class Sessao:
         filled = False
         for row in self.get("queue"):
             filled = fill_phases(row) or filled
-        filled = sync_delivery_steps(self.get("queue"), meta[0]) or filled
+        other_queues = load_other_queues(self.d)
+        filled = sync_delivery_steps(self.get("queue"), meta[0], other_queues=other_queues) or filled
         if filled:
             # The ficha completed phases: the change goes into the publication, even on a `context`, which alone is quiet.
             self.touch("queue")
             self.loud = True
-        prune_pairs(self.get("queue"), meta[0])
-        text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0])
+        prune_pairs(self.get("queue"), meta[0], other_queues=other_queues)
+        text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0], other_queues=other_queues)
         meta[0]["vagas"] = text
         meta[0]["vagasItens"] = items
-        meta[0]["grafoNos"], meta[0]["grafoSetas"] = queue_graph(self.get("queue"), meta[0], reasons)
+        meta[0]["grafoNos"], meta[0]["grafoSetas"] = queue_graph(
+            self.get("queue"), meta[0], reasons, other_queues=other_queues
+        )
         if update_canaries(self.get("queue"), meta[0], self.get("log")):
             self.touch("log")  # a canary reverted: the line goes into the publication
             self.loud = True
@@ -747,9 +759,10 @@ def stamp_early_start(s, pairs, row):
     if row is None or row["status"] != "aguardando" or row.get("started"):
         return
     q, meta = s.get("queue"), s.get("meta")[0]
-    _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY)
+    other_queues = load_other_queues(s.d)
+    _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY, other_queues=other_queues)
     if "freed" not in pairs and "plan" not in pairs:  # a ficha written in the same call has no verdicts yet (`drop_stale_pairs` runs after this)
-        marks = freed_marks(row, taking_of(q, starting, row), meta)
+        marks = freed_marks(row, taking_of(q, starting, row, other_queues=other_queues), meta)
         if marks:
             pairs["freed"] = " ".join(marks)
     if "cedo" in pairs:
@@ -820,6 +833,7 @@ def cmd_row(a):
     issue = norm_issue(a.issue)
     pairs = parse_pairs(a.pairs)
     validate_row_pairs(pairs, issue)
+    check_exclusive_owner_guard(a.dir, pairs)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
     check_phases_merged(pairs, row)
@@ -2203,14 +2217,44 @@ def pair_cites(raw, field):
     return cites
 
 
-def pair_rows(q, issues):
-    """Both rows of a pair verdict must be in the queue and open (not `concluída` or `recusada`)."""
+def _find_other_row(issue, other_queues):
+    """Finds `issue` across `other_queues`, preferring a non-`recusada` row over a stale `recusada` one."""
+    fallback = None
+    for oq in other_queues or ():
+        other = find_row(oq["rows"], issue)
+        if other is None:
+            continue
+        if other["status"] != "recusada":
+            return other
+        fallback = fallback or other
+    return fallback
+
+
+def _find_row_across(q, issue, other_queues):
+    """Finds `issue` in `q` first, then in `other_queues`; returns `(row, in_local)` without letting a stale `recusada` shadow an open row."""
+    row = find_row(q, issue)
+    if row is not None and row["status"] != "recusada":
+        return row, True
+    other = _find_other_row(issue, other_queues)
+    if other is not None and other["status"] != "recusada":
+        return other, False
+    if row is not None:
+        return row, True
+    return (other, False) if other is not None else (None, False)
+
+
+def pair_rows(q, issues, other_queues=None):
+    """Both rows of a pair verdict must be open (not `concluída` or `recusada`); at least one must be in this queue."""
+    any_local = False
     for issue in issues:
-        row = find_row(q, issue)
+        row, in_local = _find_row_across(q, issue, other_queues)
         if row is None:
             raise Erro(f"{issue} is not in the queue")
         if row["status"] in ("concluída", "recusada"):
             raise Erro(f"{issue} is '{row['status']}': a pair verdict needs two open rows")
+        any_local = any_local or in_local
+    if not any_local:
+        raise Erro(f"{issues[0]} is not in the queue")
 
 
 def cmd_pair(a):
@@ -2226,7 +2270,7 @@ def cmd_pair(a):
     if len(verdicts) + (a.checking is not None) != 1:
         raise Erro("pair needs exactly one of free=<citations>, real=<citations> or --checking")
     s = open_session(a.dir)
-    pair_rows(s.get("queue"), (first, second))
+    pair_rows(s.get("queue"), (first, second), other_queues=load_other_queues(a.dir))
     cites = pair_cites(given[verdicts[0]], verdicts[0]) if verdicts else []
     entry = s.get("meta")[0].setdefault("conflictPairs", {}).setdefault(pair_key(first, second), {})
     entry.setdefault("free", [])
@@ -2270,14 +2314,25 @@ def drop_stale_pairs(s, issue, row, pairs):
     s.touch("log")
 
 
-def prune_pairs(q, meta):
+def _other_queues_live_issues(other_queues):
+    """Open, unmerged issue ids across `other_queues` (for preserving cross-queue pair verdicts)."""
+    live = set()
+    for oq in other_queues or ():
+        for r in oq["rows"]:
+            if r["status"] not in ("concluída", "recusada") and r["issue"] not in oq["merged"]:
+                live.add(r["issue"])
+    return live
+
+
+def prune_pairs(q, meta, other_queues=None):
     """Decision 8 of #4097, on every write: drops the pair entries with a row that is not open any more (`concluída`, `recusada`, in
     `meta.merged`, or gone from the queue)."""
     entries = meta.get("conflictPairs")
     if not entries:
         meta.pop("conflictPairs", None)
         return
-    live = {r["issue"] for r in q if r["status"] not in ("concluída", "recusada")} - set(meta.get("merged") or [])
+    live = ({r["issue"] for r in q if r["status"] not in ("concluída", "recusada")}
+            | _other_queues_live_issues(other_queues)) - set(meta.get("merged") or [])
     for k in [k for k in entries if any(i not in live for i in k.split())]:
         del entries[k]
     if not entries:
@@ -5329,12 +5384,12 @@ def escalated_effort(base_effort, attempt, escalate):
     return EFFORTS[min(idx + (attempt - 1), len(EFFORTS) - 1)]
 
 
-def can_sync_row(r, q, merged):
+def can_sync_row(r, q, merged, other_queues=None):
     """True when an `esperando entrega` row has all holders resolved with at least one merged."""
     holders = (r.get("cedo") or "").split()
     if not holders:
         return False
-    outcomes = [holder_outcome(h, q, merged) for h in holders]
+    outcomes = [holder_outcome(h, q, merged, other_queues=other_queues) for h in holders]
     return all(outcomes) and "mesclada" in outcomes
 
 
@@ -5450,7 +5505,8 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
 
     closing_design, design_waiting = compute_design_waiting(q, live_leases, mapping_dir)
 
-    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
+    other_queues = load_other_queues(state_dir)
+    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting, other_queues=other_queues)
     agora_set = set(agora)
 
     jobs_out = []
@@ -5519,7 +5575,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
                 requires = ["code", "claude-design"] if req_ds else ["code"]
                 if unknown_ds:
                     unknown_design_ids.add(job_id_for(r["issue"], "closing"))
-        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
+        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged, other_queues=other_queues):
             kind = "sync_main"
             code = next_sync_code(row_phases)
         elif status == "concluída" and r.get("review") == "pending":
@@ -8251,6 +8307,129 @@ def families_excluded(a, b):
     return a is None or b is None or bool(a & b)
 
 
+def _read_queue_snapshot(store_root, key, entry, repo_owner, precedes_self=False):
+    """Read-only snapshot of one registered queue's rows and merged issues."""
+    q_dir = os.path.join(store_root, entry["folder"])
+    rows = load(q_dir, "queue") if os.path.isfile(os.path.join(q_dir, "queue.json")) else []
+    meta_list = load(q_dir, "meta") if os.path.isfile(os.path.join(q_dir, "meta.json")) else []
+    merged = set((meta_list[0] if meta_list else {}).get("merged") or [])
+    return {
+        "key": key,
+        "label": entry["label"],
+        "owner_login": entry["owner_login"],
+        "is_repo_owner": entry["owner_login"] == repo_owner,
+        "precedes_self": precedes_self,
+        "rows": rows,
+        "merged": merged,
+    }
+
+
+def load_other_queues(state_dir):
+    """Read-only snapshots of every other registered queue in the same store (MQ4, decision 22)."""
+    if not state_dir:
+        return []
+    store_root = find_store_root(state_dir)
+    q_info = queue_for_state_dir(state_dir) if store_root is not None else None
+    if store_root is None or q_info is None or q_info[2] < 2:
+        return []
+    self_key = q_info[0]
+    cfg_path = os.path.join(store_root, "config", "queue.json")
+    queue_cfg = load_render_config(store_root, cfg_path) if os.path.isfile(cfg_path) else {}
+    repo_owner = default_queue_entry(queue_cfg)["owner_login"]
+    queues, _ = load_store_queues(store_root, queue_cfg)
+    ordered = ordered_queue_keys(queues)
+    self_idx = ordered.index(self_key)
+    return [
+        _read_queue_snapshot(store_root, key, queues[key], repo_owner, precedes_self=idx < self_idx)
+        for idx, key in enumerate(ordered)
+        if key != self_key
+    ]
+
+
+def external_started_rows(other_queues):
+    """Started, unmerged rows of other queues, tagged with `_queue_label` for reason formatting."""
+    return [
+        {**r, "_queue_label": oq["label"]}
+        for oq in (other_queues or ())
+        for r in oq["rows"]
+        if is_started(r)
+    ]
+
+
+def queue_suffix(row):
+    """` (queue <label>)` for a row from another queue, or `""` for a local row."""
+    label = row.get("_queue_label")
+    return f" (queue {label})" if label else ""
+
+
+def other_queues_done_merged(other_queues):
+    """Returns `(done_issues, merged_issues)` across all other queues (decision 23)."""
+    done = set()
+    merged = set()
+    for oq in other_queues or ():
+        merged.update(oq["merged"])
+        for r in oq["rows"]:
+            if r["status"] == "concluída":
+                done.add(r["issue"])
+    return done, merged
+
+
+def _queue_front_exclusive(oq, all_done, all_merged):
+    """Returns `(issue, label)` if `oq`'s first eligible candidate is exclusive, else `("", "")`."""
+    cands = sorted(
+        (r for r in oq["rows"] if r["status"] == "aguardando" and not r.get("started")),
+        key=lambda r: r["order"],
+    )
+    refused = refused_issues(oq["rows"])
+    for r in cands:
+        if r.get("hold") or plan_block(r, all_merged, all_done, refused):
+            continue
+        if r.get("exclusive") == "sim":
+            return r["issue"], oq["label"]
+        return "", ""
+    return "", ""
+
+
+def other_queue_front_exclusive(other_queues, all_done, all_merged, self_has_front=False):
+    """Returns `(issue, label)` of the winning repository-owner queue draining for an exclusive stage (decision 24).
+
+    Breaks ties deterministically by `ordered_queue_keys` order (`precedes_self`) when two repository-owner queues
+    both have an eligible exclusive stage at their front.
+    """
+    for oq in other_queues or ():
+        if not oq["is_repo_owner"] or (self_has_front and not oq.get("precedes_self")):
+            continue
+        issue, label = _queue_front_exclusive(oq, all_done, all_merged)
+        if issue:
+            return issue, label
+    return "", ""
+
+
+def check_exclusive_owner_guard(state_dir, pairs):
+    """Decision 24: `exclusive=sim` is allowed only in queues owned by the repository owner."""
+    if pairs.get("exclusive") != "sim":
+        return
+    q_info = queue_for_state_dir(state_dir)
+    if q_info is None:
+        return
+    store_root = find_store_root(state_dir)
+    cfg_path = os.path.join(store_root, "config", "queue.json")
+    queue_cfg = load_render_config(store_root, cfg_path) if os.path.isfile(cfg_path) else {}
+    repo_owner = default_queue_entry(queue_cfg)["owner_login"]
+    if q_info[1]["owner_login"] != repo_owner:
+        raise Erro("exclusive: only the repository owner's queues")
+
+
+def format_other_queues_show(other_queues):
+    """Formats `other queues: <label> k started (#a, #b); ...` or `other queues: none` (decision 25)."""
+    parts = []
+    for oq in other_queues or ():
+        issues = [r["issue"] for r in oq["rows"] if is_started(r)]
+        if issues:
+            parts.append(f"{oq['label']} {len(issues)} started ({', '.join(issues)})")
+    return "other queues: " + ("; ".join(parts) if parts else "none")
+
+
 def eligible_holder(r):
     """Decision 1 of #2373: a started row that opens the early start: `em andamento` or `esperando dono` in a stage of EARLY_STAGES, not
     exclusive, not a fast track and with no `cedo` pending (so the second level of decision 9 comes from the empty `cedo`)."""
@@ -8258,20 +8437,48 @@ def eligible_holder(r):
             and r.get("exclusive") != "sim" and r.get("kind") != "via-rapida" and not r.get("cedo"))
 
 
-def holder_outcome(issue, q, merged):
-    """How the holder `issue` ended (decision 5 of #2373): `mesclada` (a `concluída` row or `meta.merged`), `falhou`, `recusada`,
-    `fora da fila` (no row) or None while it is still open (`em andamento`, `esperando dono`, `aguardando`, `esperando entrega`)."""
-    row = find_row(q, issue)
-    if issue in merged or (row and row["status"] == "concluída"):
+def _row_holder_outcome(row):
+    """Outcome of a single row: `mesclada`, `falhou`, `recusada`, or None while still open."""
+    st = row["status"]
+    if st == "concluída":
         return "mesclada"
-    if row is None:
-        return "fora da fila"
-    return row["status"] if row["status"] in ("falhou", "recusada") else None
+    return st if st in ("falhou", "recusada") else None
 
 
-def open_holders(r, q, merged):
+def _other_holder_outcome(issue, other_queues):
+    """Resolves `issue` across `other_queues`, returning `(found, outcome)` and preferring non-`recusada` rows."""
+    saw_refused = False
+    for oq in other_queues or ():
+        if issue in oq["merged"]:
+            return True, "mesclada"
+        row = find_row(oq["rows"], issue)
+        if row is None:
+            continue
+        outcome = _row_holder_outcome(row)
+        if outcome != "recusada":
+            return True, outcome
+        saw_refused = True
+    return (True, "recusada") if saw_refused else (False, None)
+
+
+def holder_outcome(issue, q, merged, other_queues=None):
+    """How the holder `issue` ended (decision 5 of #2373, decision 23 of #4476): `mesclada` (a `concluída` row or `meta.merged`),
+    `falhou`, `recusada`, `fora da fila` (no row) or None while it is still open."""
+    if issue in merged:
+        return "mesclada"
+    row = find_row(q, issue)
+    local = _row_holder_outcome(row) if row is not None else None
+    if row is not None and local != "recusada":
+        return local
+    found, outcome = _other_holder_outcome(issue, other_queues)
+    if found and outcome != "recusada":
+        return outcome
+    return "recusada" if (row is not None or found) else "fora da fila"
+
+
+def open_holders(r, q, merged, other_queues=None):
     """The holders of `r.cedo` that are still open."""
-    return [h for h in (r.get("cedo") or "").split() if holder_outcome(h, q, merged) is None]
+    return [h for h in (r.get("cedo") or "").split() if holder_outcome(h, q, merged, other_queues=other_queues) is None]
 
 
 def delivery_rows(q):
@@ -8279,19 +8486,19 @@ def delivery_rows(q):
     return [r for r in q if r["status"] == WAITS_DELIVERY]
 
 
-def delivery_step(r, q, merged):
+def delivery_step(r, q, merged, other_queues=None):
     """The step of an `esperando entrega` row, rewritten on every write: `espera merge de #S, #T para testar`, with the holders still open
     (the step stays as it is when none is left: the row is in `pode sincronizar:`)."""
-    holders = open_holders(r, q, merged)
+    holders = open_holders(r, q, merged, other_queues=other_queues)
     return "espera merge de " + ", ".join(holders) + " para testar" if holders else r.get("step", "")
 
 
-def sync_delivery_steps(q, meta):
+def sync_delivery_steps(q, meta, other_queues=None):
     """Rewrites the step of each `esperando entrega` row; True when one changed."""
     merged = set(meta.get("merged", []))
     changed = False
     for r in delivery_rows(q):
-        step = delivery_step(r, q, merged)
+        step = delivery_step(r, q, merged, other_queues=other_queues)
         if step != r.get("step"):
             r["step"], changed = step, True
     return changed
@@ -8305,7 +8512,7 @@ def starting_text(issue, reasons):
 
 def print_starting(s):
     """`começar agora:` after a write (#2480): the `slots_plan` calculation `show` uses, on the state just written; silent when `nenhuma`."""
-    _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0])
+    _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0], other_queues=load_other_queues(s.d))
     if agora:
         print("começar agora: " + " ".join(starting_text(i, reasons) for i in agora))
 
@@ -8366,14 +8573,14 @@ def print_phases_to_start(s):
         print("phases to start: " + text)
 
 
-def waiting_delivery_text(q, meta):
+def waiting_delivery_text(q, meta, other_queues=None):
     """`#E (espera #S, #T); …` of the `esperando entrega` rows with a holder still open, or `nenhuma`."""
     merged = set(meta.get("merged", []))
-    return "; ".join(f"{r['issue']} (espera {', '.join(open_holders(r, q, merged))})"
-                     for r in delivery_rows(q) if open_holders(r, q, merged)) or "nenhuma"
+    return "; ".join(f"{r['issue']} (espera {', '.join(open_holders(r, q, merged, other_queues=other_queues))})"
+                     for r in delivery_rows(q) if open_holders(r, q, merged, other_queues=other_queues)) or "nenhuma"
 
 
-def can_sync_text(q, meta):
+def can_sync_text(q, meta, other_queues=None):
     """`#E (#S mesclada; #T falhou); …` of the `esperando entrega` rows whose holders are all resolved, or `nenhuma`."""
     if session_held(q, meta):
         return "nenhuma"
@@ -8381,7 +8588,7 @@ def can_sync_text(q, meta):
     out = []
     for r in delivery_rows(q):
         holders = (r.get("cedo") or "").split()
-        outcomes = [holder_outcome(h, q, merged) for h in holders]
+        outcomes = [holder_outcome(h, q, merged, other_queues=other_queues) for h in holders]
         if holders and all(outcomes):
             out.append(f"{r['issue']} (" + "; ".join(f"{h} {o}" for h, o in zip(holders, outcomes)) + ")")
     return "; ".join(out) or "nenhuma"
@@ -8415,22 +8622,23 @@ def dep_reason(r, merged, done, refused=()):
     return "dep " + ", ".join(miss) if miss else ""
 
 
-def exclusive_block(r, taking, front=""):
+def exclusive_block(r, taking, front="", front_label=""):
     """Decision 12: the exclusive stage only starts with nothing started; with an exclusive one started, nothing starts.
 
     Decisions 2 and 3 of #1595: the exclusive stage holds the queue in any state, and the reason says the row's `status`
     (`falhou`, `esperando dono`, `aguardando` with `started`); `em andamento` and the one that starts in the same calculation give
     `em andamento`. Decisions 3 and 4 of #1813: with the exclusive stage at the front (`front`, the `#N`), the candidates after it
     give `segurada para a exclusiva #N`; itself, and the exclusive stage that is not at the front, give `exclusiva (espera a fila
-    esvaziar)`.
+    esvaziar)`. Decision 24 of #4476: reasons from another queue end in ` (queue <label>)`.
     """
     for o in taking:
         if o.get("exclusive") == "sim":
             # an `aguardando` without `started` is the one that starts in the same calculation (it just entered `taking`)
             state = "em andamento" if o["status"] == "aguardando" and not o.get("started") else o["status"]
-            return f"exclusiva {o['issue']} {state}"
+            return f"exclusiva {o['issue']} {state}{queue_suffix(o)}"
     if front:
-        return f"segurada para a exclusiva {front}"
+        suffix = f" (queue {front_label})" if front_label else ""
+        return f"segurada para a exclusiva {front}{suffix}"
     if r.get("exclusive") == "sim" and taking:
         return EXCLUSIVE_WAITS
     return ""
@@ -8464,7 +8672,7 @@ def file_block(r, conflicts):
         stuck = conflicts[:1]  # the first code path by kind in `slots_plan`: no tester step to wait before
     if stuck:
         o, c = stuck[0]
-        return f"arquivo {c} com {o['issue']}", o["issue"], []
+        return f"arquivo {c} com {o['issue']}{queue_suffix(o)}", o["issue"], []
     return "", "", [o["issue"] for o, _ in conflicts]
 
 
@@ -8472,7 +8680,7 @@ def format_block(plan, conflicts):
     """`(reason, holder)` of the same-format pair check of the early start (decision 8 of #2373); `("", "")` if none holds."""
     for o, c in conflicts:
         if format_pair_excluded(plan, o.get("plan", "")):
-            return f"arquivo {c} com {o['issue']}", o["issue"]
+            return f"arquivo {c} com {o['issue']}{queue_suffix(o)}", o["issue"]
     return "", ""
 
 
@@ -8480,11 +8688,11 @@ def schema_block(plan, taking):
     """`(reason, holder)` of the schema rule: it holds against every started stage, early or not (decision 10 of #2373)."""
     for o in taking:
         if changes_schema(plan) and changes_schema(o.get("plan", "")):
-            return f"schema com {o['issue']}", o["issue"]
+            return f"schema com {o['issue']}{queue_suffix(o)}", o["issue"]
     return "", ""
 
 
-def slots_plan(q, meta, exclude_busy=()):
+def slots_plan(q, meta, exclude_busy=(), other_queues=None):
     """(text of meta.vagas, [issues that start now], pieces of the text, reasons, exclusive stage at the front).
 
     Decisions 4 and 5 of #1440. The reasons (decision 4 of #1761) are `{issue: (reason text, #N that holds, early holders)}` per
@@ -8498,10 +8706,15 @@ def slots_plan(q, meta, exclude_busy=()):
     Decision 1 of #1813: the exclusive stage at the front is the first candidate, by `order`, without `hold`, with a complete ficha and
     merged dependencies, that does not start in this calculation, if it is exclusive and waits for the queue to empty ("" if the first
     is ordinary, or if there is none). Recalculated on every call, stateless.
+
+    Decisions 22 to 24 of #4476: started, unmerged rows of `other_queues` enter `taking` (never `busy`), their `concluída`/`merged`
+    rows satisfy `dep=`, and a repository-owner queue's front exclusive drains this queue too.
     """
     n = meta.get("paralelo") or DEFAULT_PARALELO
     merged = set(meta.get("merged", []))
-    done = {r["issue"] for r in q if r["status"] == "concluída"}
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    dep_merged = merged | other_merged
+    done = {r["issue"] for r in q if r["status"] == "concluída"} | other_done
     refused = refused_issues(q)
     excluded = set(exclude_busy)
     busy = sum(1 for r in q if takes_slot(r) and r["issue"] not in excluded)
@@ -8512,22 +8725,24 @@ def slots_plan(q, meta, exclude_busy=()):
     parts = [f"Vagas {busy}/{n}"]
     now_list = []
     reasons = {}
-    taking = list(started)
+    taking = list(started) + external_started_rows(other_queues)
     released = released_pairs(meta)
     hold_why = hold_reason(current_holds(q, meta))
-    front, decided = "", False
+    self_has_front = bool(_queue_front_exclusive({"rows": q, "label": ""}, done, dep_merged)[0])
+    front, front_label = other_queue_front_exclusive(other_queues, done, dep_merged, self_has_front=self_has_front)
+    decided = False
     for r in cands:
         plan = r.get("plan", "")
         holder, early = "", []
         why = r.get("hold") or ""
         counts = not why
         if not why:
-            why = plan_block(r, merged, done, refused)
+            why = plan_block(r, dep_merged, done, refused)
             counts = not why
         if not why:
-            why = exclusive_block(r, taking, front)
+            why = exclusive_block(r, taking, front, front_label)
             if why == EXCLUSIVE_WAITS and not decided:
-                front = r["issue"]
+                front, front_label = r["issue"], ""
         conflicts = file_conflicts(r, taking, released) if not why else []
         if conflicts:
             why, holder, early = file_block(r, conflicts)
@@ -8551,12 +8766,14 @@ def slots_plan(q, meta, exclude_busy=()):
         reasons[r["issue"]] = (why, holder, early)
     if free > 0:
         parts.append("nenhuma ready elegível")
-    return " · ".join(parts), now_list, parts, reasons, front
+    front_out = f"{front} (queue {front_label})" if front and front_label else front
+    return " · ".join(parts), now_list, parts, reasons, front_out
 
 
-def taking_of(q, starting, r):
-    """The stages candidate `r` is compared with, as `slots_plan` builds its `taking`: every started row, and the ones that start now ahead of it."""
-    return [o for o in q if is_started(o) or (o["issue"] in starting and o["order"] < r["order"])]
+def taking_of(q, starting, r, other_queues=None):
+    """The stages candidate `r` is compared with, as `slots_plan` builds its `taking`: every started row (local and other queues), and the ones that start now ahead of it."""
+    local = [o for o in q if is_started(o) or (o["issue"] in starting and o["order"] < r["order"])]
+    return local + external_started_rows(other_queues)
 
 
 def pair_settled(entry, shared):
@@ -8593,25 +8810,25 @@ def candidate_checks(r, taking, meta):
     return out
 
 
-def conflict_checks(q, meta):
+def conflict_checks(q, meta, other_queues=None):
     """`[(candidate, holder, [citations])]` of `check conflicts:` (decision 9 of #4097): the candidates whose `vagas:` reason is a file hold, in queue order."""
-    _, starting, _, reasons, _ = slots_plan(q, meta)
+    _, starting, _, reasons, _ = slots_plan(q, meta, other_queues=other_queues)
     out = []
     for r in sorted((r for r in q if r["issue"] in reasons), key=lambda x: x["order"]):
         if not reasons[r["issue"]][0].startswith("arquivo ") or r.get("exclusive") == "sim":
             continue
-        out += [(r["issue"], n, cites) for n, cites in candidate_checks(r, taking_of(q, starting, r), meta) or []]
+        out += [(r["issue"], n, cites) for n, cites in candidate_checks(r, taking_of(q, starting, r, other_queues=other_queues), meta) or []]
     return out
 
 
-def conflict_checks_text(q, meta):
+def conflict_checks_text(q, meta, other_queues=None):
     """`#E with #N: <c1>, <c2>; #F with #M: <c3>`, or `none`."""
-    return "; ".join(f"{e} with {n}: {', '.join(c)}" for e, n, c in conflict_checks(q, meta)) or "none"
+    return "; ".join(f"{e} with {n}: {', '.join(c)}" for e, n, c in conflict_checks(q, meta, other_queues=other_queues)) or "none"
 
 
 def print_check_conflicts(s):
     """`check conflicts:` after a write, as `começar agora:` (decision 9 of #4097): the pairs the coordinator's classifier must check in this cycle; silent when `none`."""
-    text = conflict_checks_text(s.get("queue"), s.get("meta")[0])
+    text = conflict_checks_text(s.get("queue"), s.get("meta")[0], other_queues=load_other_queues(s.d))
     if text != "none":
         print("check conflicts: " + text)
 
@@ -8802,9 +9019,14 @@ def blocker_graph(r, why, placed, wave, ctx, released):
     return ("; ".join(parts) if parts else why), holders
 
 
-def graph_blockers(nodes, state, wave, q, meta):
+def graph_blockers(nodes, state, wave, q, meta, other_queues=None):
     """`{issue: (motivo, holders)}` of every node of decision 4 of #2293: not started, outside wave 0, not `segurada` or `ficha`."""
-    ctx = (set(meta.get("merged", [])), {r["issue"] for r in q if r["status"] == "concluída"}, refused_issues(q))
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    ctx = (
+        set(meta.get("merged", [])) | other_merged,
+        {r["issue"] for r in q if r["status"] == "concluída"} | other_done,
+        refused_issues(q),
+    )
     placed = [(k, wave_key(nodes[k]), wave[k]) for k in sorted(nodes, key=lambda k: (wave[k], nodes[k]["order"]))]
     released = released_pairs(meta)
     return {k: blocker_graph(r, state[k][1], placed, wave, ctx, released) for k, r in nodes.items()
@@ -8816,7 +9038,7 @@ def open_phases_text(r):
     return ", ".join(row_open_phases(r))
 
 
-def queue_graph(q, meta, reasons):
+def queue_graph(q, meta, reasons, other_queues=None):
     """(grafoNos, grafoSetas) of the queue; decisions 3 to 8 of #1761. Reads what `slots_plan` already decided.
 
     Early start (decisions 7 and 11 of #2373): the node has `cedo` (the holders still open, `#S, #T`, or ""), a started `esperando entrega`
@@ -8824,8 +9046,9 @@ def queue_graph(q, meta, reasons):
     `(holder, row, "entrega")`. A `começa cedo` candidate is in wave 0 like a `começa` one (the reason is read by prefix)."""
     rows = sorted((r for r in q if r["status"] not in ("concluída", "recusada")), key=lambda r: r["order"])
     nodes = {r["issue"]: r for r in rows}
+    other_done, other_merged = other_queues_done_merged(other_queues)
     merged = set(meta.get("merged", []))
-    deps = {k: graph_deps(r, nodes, merged) for k, r in nodes.items()}
+    deps = {k: graph_deps(r, nodes, merged | other_merged | other_done) for k, r in nodes.items()}
     state = {}
     for r in rows:
         why = reasons.get(r["issue"], ("", ""))[0]
@@ -8833,7 +9056,7 @@ def queue_graph(q, meta, reasons):
     wave = {r["issue"]: 0 for r in rows
             if is_started(r) or reasons.get(r["issue"], ("", ""))[0].startswith(STARTS_NOW)}
     assign_waves(rows, wave, deps, released_pairs(meta))
-    blocked = graph_blockers(nodes, state, wave, q, meta)
+    blocked = graph_blockers(nodes, state, wave, q, meta, other_queues=other_queues)
     ranked = sorted((r for r in rows if not is_started(r) and state[r["issue"]][0] not in ("segurada", "ficha")),
                     key=lambda r: (wave[r["issue"]], r["order"]))
     rank = {r["issue"]: i for i, r in enumerate(ranked, 1)}
@@ -8846,13 +9069,13 @@ def queue_graph(q, meta, reasons):
         holders = blocked[k][1] if k in blocked else [reasons.get(k, ("", ""))[1]]
         edges += [(h, k, "arquivo") for h in holders if h and h in nodes]
         if is_started(nodes[k]):
-            edges += [(h, k, "entrega") for h in open_holders(nodes[k], q, merged) if h in nodes]
+            edges += [(h, k, "entrega") for h in open_holders(nodes[k], q, merged, other_queues=other_queues) if h in nodes]
     edges.sort(key=lambda e: (pos[e[1]], pos[e[0]]))
     graph_nodes = [{
         "issue": r["issue"], "titulo": r.get("title", ""), "onda": wave[r["issue"]],
         "rank": rank.get(r["issue"]), "estado": state[r["issue"]][0], "motivo": blocked.get(r["issue"], (None,))[0] or state[r["issue"]][1],
         "fase": open_phases_text(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
-        "cedo": ", ".join(open_holders(r, q, merged)),
+        "cedo": ", ".join(open_holders(r, q, merged, other_queues=other_queues)),
     } for r in listed]
     return graph_nodes, [{"de": d, "para": k, "tipo": t} for d, k, t in edges]
 
@@ -8993,11 +9216,12 @@ def print_questions(meta, issue=None):
         print(line)
 
 
-def refused_dependents(q, meta):
+def refused_dependents(q, meta, other_queues=None):
     """[(#M, [#N recusada that holds it])]: the `aguardando` rows not yet started whose open dependencies include a `recusada` row,
     in the order of the queue (decision 4 of #2204)."""
-    merged = set(meta.get("merged", []))
-    done = {r["issue"] for r in q if r["status"] == "concluída"}
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    merged = set(meta.get("merged", [])) | other_merged
+    done = {r["issue"] for r in q if r["status"] == "concluída"} | other_done
     refused = refused_issues(q)
     out = []
     for r in sorted(q, key=lambda r: r["order"]):
@@ -9009,8 +9233,8 @@ def refused_dependents(q, meta):
     return out
 
 
-def refused_dependents_text(q, meta):
-    return "; ".join(f"{i} ({', '.join(held)})" for i, held in refused_dependents(q, meta)) or "nenhum"
+def refused_dependents_text(q, meta, other_queues=None):
+    return "; ".join(f"{i} ({', '.join(held)})" for i, held in refused_dependents(q, meta, other_queues=other_queues)) or "nenhum"
 
 
 def show_row(r):
@@ -9194,16 +9418,21 @@ def cmd_phase_plan(a):
 
 
 def conflict_others(d):
-    """[(#N, status, plan_side)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
-    (`is_started`) and the ones it makes start now. Read-only."""
+    """[(#N, status, plan_side, label)] of the folder (and other registered queues) that a new `toca` must respect, as `slots_plan`
+    reads them: the started ones (`is_started`) and the ones it makes start now in `d`. Read-only."""
     q, m = load(d, "queue"), load(d, "meta")
-    starting = slots_plan(q, m[0] if m else {})[1]
+    other_queues = load_other_queues(d)
+    starting = slots_plan(q, m[0] if m else {}, other_queues=other_queues)[1]
     out = []
     for r in q:
         if is_started(r):
-            out.append((r["issue"], r["status"], plan_side(r.get("plan", ""))))
+            out.append((r["issue"], r["status"], plan_side(r.get("plan", "")), ""))
         elif r["issue"] in starting:
-            out.append((r["issue"], "começa agora", plan_side(r.get("plan", ""))))
+            out.append((r["issue"], "começa agora", plan_side(r.get("plan", "")), ""))
+    for oq in other_queues:
+        for r in oq["rows"]:
+            if is_started(r):
+                out.append((r["issue"], r["status"], plan_side(r.get("plan", "")), oq["label"]))
     return out
 
 
@@ -9220,18 +9449,21 @@ def parse_com(items):
 
 
 def conflict_lines(mine, others):
-    """One `conflito: <citation> com #N (<status>)` line per stage of `others` that touches the same place (`side_conflict`); `mine` is a
-    `plan_side`."""
+    """One `conflito: <citation> com #N (<status>)` (plus ` (queue <label>)` for another queue) line per stage of `others` that touches
+    the same place (`side_conflict`); `mine` is a `plan_side`."""
     out = []
-    for n, status, side in others:
+    for item in others:
+        n, status, side = item[0], item[1], item[2]
+        label = item[3] if len(item) > 3 else ""
         cite = side_conflict(mine, side)
         if cite:
-            out.append(f"conflito: {cite} com {n} ({status})")
+            suffix = f" (queue {label})" if label else ""
+            out.append(f"conflito: {cite} com {n} ({status}){suffix}")
     return out
 
 
 def cmd_conflito(a):
-    """Checks a `toca` against the queue (decision 9 of #1864): `livre` (0), `conflito: …` (1) or `inválida: …` (2)."""
+    """Checks a `toca` against the queue (decision 9 of #1864, decision 25 of #4476): `livre` (0), `conflito: …` (1) or `inválida: …` (2)."""
     extra = parse_com(a.com)
     mine = norm_toca(a.toca)
     bad = [f"inválida: {a.toca} — {ONLY_IGNORED_REASON}"] if only_ignored(a.toca) else invalid_lines(mine)
@@ -9239,7 +9471,7 @@ def cmd_conflito(a):
         print("\n".join(bad))
         return 2
     others = conflict_others(a.pasta) if a.pasta else []
-    others += [(n, "fora do painel", side) for n, side in extra]
+    others += [(n, "fora do painel", side, "") for n, side in extra]
     found = conflict_lines((mine, append_cites(a.toca), set(), False), others)  # the checked toca raises no format family and no schema change (decision 5 of #4097)
     print("\n".join(found) if found else "livre")
     return 1 if found else 0
@@ -9256,20 +9488,22 @@ def cmd_show(a):
         print_questions((m or [{}])[0], row["issue"])
         return
     q_info = queue_for_state_dir(a.dir)
+    other_queues = load_other_queues(a.dir)
     if q_info is not None and q_info[2] >= 2:
         q_key, q_entry, _ = q_info
         print(f"queue: {q_key} ({q_entry['label']}, @{q_entry['owner_login']})")
         print(format_queue_lock_show(find_store_root(a.dir), q_key, now()))
+        print(format_other_queues_show(other_queues))
     print(f"fila: {len(q)} linhas")
     for st in STATUS:
         print(f"  {st}: {sum(1 for r in q if r['status'] == st)}")
     meta = m[0] if m else {}
     print(f"atual: {meta.get('current') or '—'}")
-    vagas, agora, _, reasons, drena = slots_plan(q, meta)
+    vagas, agora, _, reasons, drena = slots_plan(q, meta, other_queues=other_queues)
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
-    print("check conflicts: " + conflict_checks_text(q, meta))
+    print("check conflicts: " + conflict_checks_text(q, meta, other_queues=other_queues))
     print("phases to start: " + phases_to_start_text(q, meta))
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
@@ -9290,7 +9524,7 @@ def cmd_show(a):
     print(f"canários: {canary_text(meta)}")
     print(f"pedidos do supervisor: {requests_summary(meta)}")
     print_questions(meta)
-    print(f"dependem de recusada: {refused_dependents_text(q, meta)}")
+    print(f"dependem de recusada: {refused_dependents_text(q, meta, other_queues=other_queues)}")
     print_rules(meta)
     ctx = meta.get("contextTokens")
     if ctx is None:  # no record, or only the legacy percentage (before #3635): the next measure fills it in
@@ -9318,8 +9552,8 @@ def cmd_show(a):
     print("CI esperando o coordenador: " + ("; ".join(
         ci_wait_text(r) for r in ci_wait_rows(q)) or "nenhuma"))
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
-    print("esperando merge para testar: " + waiting_delivery_text(q, meta))
-    print("pode sincronizar: " + can_sync_text(q, meta))
+    print("esperando merge para testar: " + waiting_delivery_text(q, meta, other_queues=other_queues))
+    print("pode sincronizar: " + can_sync_text(q, meta, other_queues=other_queues))
     print("últimas do log:")
     for e in lg[-5:]:
         print(f"  {e['at']}  {e['text']}")
