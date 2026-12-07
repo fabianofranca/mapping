@@ -728,6 +728,12 @@ let idRing: {
 }[] = [];
 const markingIdMaps = new WeakMap<readonly Marking[], ReadonlyMap<string, true>>();
 
+/** Empties the rings of recent versions: the index's and the marking-id maps' (`releaseRecentProjects`). */
+export function clearRecentIndexes(): void {
+  recent = [];
+  idRing = [];
+}
+
 /** The ids of `list` (a repeated id counts once), derived from a recent list when it differs by a few items. */
 function markingIds(list: readonly Marking[]): ReadonlyMap<string, true> {
   const known = markingIdMaps.get(list);

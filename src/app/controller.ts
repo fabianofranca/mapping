@@ -13,6 +13,7 @@ import {
   updateBundledLibrary,
   deserialize,
   migrations,
+  releaseRecentProjects,
   serialize,
   SCHEMA_VERSION,
   type DiscardedInherit,
@@ -250,6 +251,8 @@ async function openLoaded(
   // The "Only me" perspectives stay in this browser, by `project.id` (stage #659).
   const localStore = await localPerspectiveStore();
   const localInitial = localStore ? await localStore.load(project.project.id) : [];
+  // The previous project's versions leave the model's rings before the new one fills them (stage #4157, decision 14).
+  releaseRecentProjects();
   const session = openSession({
     storage,
     project,
@@ -674,6 +677,7 @@ export async function closeProject(): Promise<void> {
   try {
     await current.session.close();
   } finally {
+    releaseRecentProjects();
     if (current.folderId !== undefined && name !== undefined) {
       await touchFolder(current.folderId, name);
     }

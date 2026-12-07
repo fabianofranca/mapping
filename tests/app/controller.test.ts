@@ -37,6 +37,12 @@ const pickDirectory = vi.fn<() => Promise<DirectoryHandleLike | null>>();
 const originPrivate =
   vi.fn<(handle: DirectoryHandleLike) => Promise<boolean> | undefined>();
 
+// Spies on the release of the model's recent rings, keeping the real function (stage #4157, CM5, decision 14).
+vi.mock('../../src/model/recentCaches', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/model/recentCaches')>();
+  return { ...actual, releaseRecentProjects: vi.fn(actual.releaseRecentProjects) };
+});
+
 vi.mock('../../src/storage/folder', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/storage/folder')>();
   return {
@@ -648,6 +654,19 @@ describe('close', () => {
     expect(app.openProject.value).toBeNull();
     expect(order).toEqual(['dispose', 'close', 'saved:true']);
     expect(await root.files.get('mapping.json')?.text()).toContain('Edited');
+  });
+
+  it('releases the recent rings once when a project closes and once when another opens', async () => {
+    const { releaseRecentProjects } = await import('../../src/model/recentCaches');
+    const release = vi.mocked(releaseRecentProjects);
+    await app.createLocalProject('Release');
+    release.mockClear();
+    await app.closeProject();
+    expect(release).toHaveBeenCalledTimes(1);
+
+    release.mockClear();
+    await app.createLocalProject('Release 2');
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('closing without an open project does nothing', async () => {
