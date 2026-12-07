@@ -7,7 +7,20 @@ import {
   serializePerson,
   type Person,
 } from '../../src/model';
+import 'fake-indexeddb/auto';
+import JSZip from 'jszip';
+import {
+  createSharedMarker,
+  serializeSharedLink,
+  serializeSharedMarker,
+  SHARED_FORMAT_VERSION,
+  SHARED_LINK_FORMAT,
+} from '../../src/model';
+import { createSharedFolders } from '../../src/storage/sharedFolders';
+import { writeProjectZip } from '../../src/storage/zip';
+import { clearIdentity, setIdentity } from '../../src/store/identity';
 import { clearReportedErrors } from '../../src/utils/report';
+import { keepDirectoriesInClone, PermissionDirectory } from '../storage/memoryFs';
 import { openHarness } from './proposalHarness';
 
 afterEach(() => {
@@ -168,5 +181,192 @@ describe('session and people', () => {
     expect(await diskPerson(root, 'A')).toMatchObject({ name: 'Last edit', revision: 1 });
     expect(revoke).toHaveBeenCalledWith(url);
     expect(session.people.photoUrl('A')).toBeNull();
+  });
+});
+
+describe('session and the shared folder (stage #4378)', () => {
+  const FOLDER_ID = 'team-folder';
+  const declaration = (id = FOLDER_ID, path = '../../shared') =>
+    serializeSharedLink({
+      format: SHARED_LINK_FORMAT,
+      formatVersion: SHARED_FORMAT_VERSION,
+      id,
+      path,
+    });
+
+  async function sharedHarness(
+    options: {
+      connected?: boolean;
+      own?: Person[];
+      team?: Person[];
+      declared?: boolean;
+    } = {},
+  ) {
+    vi.stubGlobal('structuredClone', keepDirectoriesInClone());
+    const team = new PermissionDirectory('shared');
+    team.put(
+      'mapping-shared.json',
+      serializeSharedMarker(createSharedMarker({ id: FOLDER_ID, at: AT })),
+    );
+    for (const p of options.team ?? []) put(team, p);
+    const folders = createSharedFolders({
+      picker: async () => team,
+      openStore: async () => null,
+    });
+    if (options.connected !== false)
+      await folders.remember(FOLDER_ID, team, '../../shared');
+    const files: Record<string, string> = {};
+    for (const p of options.own ?? []) files[personFilePath(p.id)] = serializePerson(p);
+    if (options.declared !== false) files['shared.json'] = declaration();
+    const harness = await openHarness({ files, shared: { folders } });
+    await harness.session.shared.settled();
+    return { ...harness, team, folders };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearIdentity();
+  });
+
+  it('opens with the team people while connected, and the project own people stay apart', async () => {
+    const { session, root } = await sharedHarness({
+      own: [person('A')],
+      team: [person('T')],
+    });
+    expect(session.shared.status.value).toBe('connected');
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['T']);
+    expect(session.shared.ownCount.value).toBe(1);
+    expect(await root.read(personFilePath('T'))).toBeNull();
+    await session.close();
+  });
+
+  it('the people check follows the shared folder: what the team adds from outside appears', async () => {
+    const { session, team, root } = await sharedHarness({
+      own: [person('A')],
+      team: [person('T')],
+    });
+    put(team, person('U'));
+    put(root, person('B'));
+    await session.sync();
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['T', 'U']);
+    // The project's own folder is not what is checked.
+    expect(session.people.get('B')).toBeNull();
+    team.dirs.get('people')?.files.delete('T.json');
+    await session.sync();
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['U']);
+    await session.close();
+  });
+
+  it('the full check rereads shared.json: a declaration changed from outside is followed', async () => {
+    const { session, root } = await sharedHarness({
+      own: [person('A')],
+      team: [person('T')],
+    });
+    // The cycle check does not reread it; the full one (focus, return to the page) does.
+    root.put('shared.json', declaration('another'));
+    await session.sync();
+    expect(session.shared.link.value?.id).toBe(FOLDER_ID);
+    await session.sync({ images: true });
+    expect(session.shared.link.value?.id).toBe('another');
+    expect(session.shared.status.value).toBe('no-folder');
+    expect(session.people.list.value).toEqual([]);
+
+    root.files.delete('shared.json');
+    await session.sync({ images: true });
+    expect(session.shared.status.value).toBe('none');
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['A']);
+
+    root.put('shared.json', declaration());
+    await session.sync({ images: true });
+    expect(session.shared.status.value).toBe('connected');
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['T']);
+    await session.close();
+  });
+
+  it('the export carries the project own people/ as on disk, never the team profiles nor shared.json', async () => {
+    const own = person('A', 'a@example.com', 'A.webp');
+    const { session, root } = await sharedHarness({
+      own: [own],
+      team: [person('T')],
+    });
+    root.put('people/A.webp', 'photo bytes');
+    root.put('people/broken.json', '{ not json');
+    const exported = await session.collectFiles();
+    expect([...(exported.people ?? new Map()).keys()].sort()).toEqual([
+      'people/A.json',
+      'people/A.webp',
+      'people/broken.json',
+    ]);
+    expect(exported.people?.get('people/A.json')).toBe(serializePerson(own));
+    expect(exported.people?.get('people/broken.json')).toBe('{ not json');
+    const blob = await writeProjectZip(exported);
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    expect(Object.keys(zip.files).some((f) => f.includes('shared.json'))).toBe(false);
+    expect(zip.file('people/T.json')).toBeNull();
+    await session.close();
+  });
+
+  it('the export of a project not connected also carries only its own people', async () => {
+    const { session } = await sharedHarness({ own: [person('A')], connected: false });
+    expect(session.shared.status.value).toBe('no-folder');
+    const exported = await session.collectFiles();
+    expect([...(exported.people ?? new Map()).keys()]).toEqual(['people/A.json']);
+    await session.close();
+  });
+
+  it('a project with no declaration exports its people as before', async () => {
+    const { session } = await sharedHarness({ own: [person('A')], declared: false });
+    expect(session.shared.status.value).toBe('none');
+    const exported = await session.collectFiles();
+    expect([...(exported.people ?? new Map()).keys()]).toEqual(['people/A.json']);
+    await session.close();
+  });
+
+  it('while not connected the identity is the Settings one and "Who are you?" does not open', async () => {
+    setIdentity('Dev', 'dev@example.com');
+    const { session } = await sharedHarness({
+      own: [person('A')],
+      team: [person('T')],
+      connected: false,
+    });
+    expect(session.people.list.value).toEqual([]);
+    expect(session.who.effective.value).toEqual({
+      name: 'Dev',
+      email: 'dev@example.com',
+    });
+    expect(session.who.needsChoice.value).toBe(false);
+    // Connecting switches without reopening: the faces and "Who are you?" follow.
+    await session.shared.connect();
+    expect(session.shared.status.value).toBe('connected');
+    expect(session.who.needsChoice.value).toBe(true);
+    await session.close();
+  });
+
+  it('a read-only project ignores its shared.json', async () => {
+    vi.stubGlobal('structuredClone', keepDirectoriesInClone());
+    const team = new PermissionDirectory('shared');
+    const folders = createSharedFolders({
+      picker: async () => team,
+      openStore: async () => null,
+    });
+    const { session } = await openHarness({
+      files: {
+        [personFilePath('A')]: serializePerson(person('A')),
+        'shared.json': declaration(),
+      },
+      readOnly: true,
+      shared: { folders },
+    });
+    expect(session.shared.status.value).toBe('none');
+    expect(session.people.list.value.map((p) => p.id)).toEqual(['A']);
+    await session.close();
+  });
+
+  it('closing waits for the shared folder work in progress', async () => {
+    const { session, team } = await sharedHarness({ own: [person('A')], team: [] });
+    const moving = session.shared.moveOwn();
+    await session.close();
+    expect((await moving).ok).toBe(true);
+    expect(await team.read(personFilePath('A'))).not.toBeNull();
   });
 });

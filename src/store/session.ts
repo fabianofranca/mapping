@@ -38,7 +38,7 @@ import {
   type LibraryIssues,
 } from '../storage/specPackage';
 import type { LoadedProposals } from '../storage/loadProposals';
-import type { LoadedPeople } from '../storage/loadPeople';
+import { loadPeople, type LoadedPeople } from '../storage/loadPeople';
 import type { LoadedThreads } from '../storage/loadThreads';
 import { backupFileName, imageMimeType, type ProjectStorage } from '../storage/types';
 import type { ProjectFiles } from '../storage/zip';
@@ -81,6 +81,18 @@ import { createProposalStore, type ProposalStore } from './proposals';
 import { createProjectIdentity, identity, type ProjectIdentity } from './identity';
 import { createThreadActions, type ThreadActions } from './threadActions';
 import { createPeopleStore, type PeopleStore } from './people';
+import {
+  NO_SHARED_OPEN,
+  createSharedFolder,
+  peopleSourceOf,
+  type SharedFolder,
+  type SharedOpen,
+} from './sharedFolder';
+import {
+  sharedFolders as appSharedFolders,
+  type ProjectFolderHandle,
+  type SharedFolders,
+} from '../storage/sharedFolders';
 import { createThreadStore, type ThreadStore } from './threads';
 
 // The session is the only writer of the `mapping.json` of an open project and the only place that reads it
@@ -151,8 +163,22 @@ export interface SessionOptions {
    * opens reading only `comments/` passes `false`: the resolved ones come on request (`threads.loadResolved`).
    */
   readonly threadsResolvedLoaded?: boolean;
-  /** The people read from storage on open (see `loadPeople`). */
+  /**
+   * The people read on open (see `loadPeople`): from the shared folder when `sharedFolder` says the
+   * project uses a connected one, else from the project's own `people/`.
+   */
   readonly people?: LoadedPeople;
+  /**
+   * The project's shared folder as the controller found it on open (stage #4378, decision 20):
+   * ignored by a read-only project. Without it the project has none.
+   */
+  readonly sharedFolder?: {
+    readonly open: SharedOpen;
+    /** The shared folders of this computer; default the app's. */
+    readonly folders?: SharedFolders;
+    /** The project folder, for `session.shared.connect()`'s picker; `null` outside a folder. */
+    readonly projectFolder?: ProjectFolderHandle | null;
+  };
   /**
    * The "Only me" perspectives (stage #659): `store` is this browser's IndexedDB (`null` without it:
    * the option is unavailable) and `initial` is what it had for this `project.id`. They go into the
@@ -296,6 +322,12 @@ export interface ProjectSession {
    * writes nothing without the storage's people methods, and refuses writes when read-only.
    */
   readonly people: PeopleStore;
+  /**
+   * The project's shared folder (stage #4378): the declaration (`shared.json`), where this computer
+   * finds the folder and the actions that set it up, move the own profiles and stop using it. The
+   * only writer of `shared.json` and of the shared folder. `session.people` follows it.
+   */
+  readonly shared: SharedFolder;
   /**
    * Who signs in this project (stage #4146, decisions 12 and 13): the chosen person, else the
    * Settings identity in a project without people, else nobody. The conversations read it.
@@ -594,13 +626,31 @@ export function openSession(options: SessionOptions): ProjectSession {
     resolvedLoaded: options.threadsResolvedLoaded ?? options.threads !== undefined,
     onChanged: () => options.onChanged?.(),
   });
+  // A read-only project ignores its `shared.json` (decision 4).
+  const sharedOpen = options.readOnly
+    ? NO_SHARED_OPEN
+    : (options.sharedFolder?.open ?? NO_SHARED_OPEN);
+  const sharedFolders = options.sharedFolder?.folders ?? appSharedFolders;
+  const peopleSource = peopleSourceOf(sharedOpen, storage, sharedFolders);
   const people = createPeopleStore({
-    storage,
+    storage: peopleSource.storage,
     ...(options.people === undefined ? {} : { initial: options.people }),
+    prefix: peopleSource.prefix,
+    tracked: peopleSource.tracked,
     readOnly: () => store.readOnly.peek(),
     now,
     ...(options.newId === undefined ? {} : { newId: options.newId }),
     onChanged: () => options.onChanged?.(),
+  });
+  const shared = createSharedFolder({
+    storage,
+    people,
+    folders: sharedFolders,
+    open: sharedOpen,
+    projectFolder: () => options.sharedFolder?.projectFolder ?? null,
+    readOnly: () => store.readOnly.peek(),
+    now,
+    newId: options.newId ?? (() => crypto.randomUUID()),
   });
 
   const who = createProjectIdentity({
@@ -1600,6 +1650,10 @@ export function openSession(options: SessionOptions): ProjectSession {
       // `comments/`, each with its own queue): they run together.
       // The full check (focus, return to the page: `images`) also looks at the final proposals;
       // the cycle one skips them, already read (stage #1777, decision 8).
+      // The full check also rereads `shared.json` (it may re-resolve the people's source).
+      if (!closed && entry.images) {
+        await shared.refresh().catch((e: unknown) => reportError('shared.refresh', e));
+      }
       await Promise.all([
         !closed && storage.statProposal
           ? proposals
@@ -1611,7 +1665,7 @@ export function openSession(options: SessionOptions): ProjectSession {
           : undefined,
         // The people too, by stamp, only in a folder (the other storages change only through
         // the session itself).
-        !closed && storage.stampPeople
+        !closed && people.canScan()
           ? people.scan().catch((e: unknown) => reportError('people.scan', e))
           : undefined,
       ]);
@@ -1619,6 +1673,22 @@ export function openSession(options: SessionOptions): ProjectSession {
     });
     pendingSync = entry;
     return entry.promise;
+  };
+
+  /**
+   * The people the zip carries (decision 30): the project's own `people/` exactly as on disk. While
+   * the shared folder is in use `session.people` shows the team's, so the own ones are read again
+   * through a store of their own; the team profiles and `shared.json` never go in the zip.
+   */
+  const collectOwnPeople = async (): Promise<Map<string, string | Blob>> => {
+    if (!shared.using()) return people.collect();
+    const own = createPeopleStore({ storage, initial: await loadPeople(storage) });
+    try {
+      await own.settled();
+      return await own.collect();
+    } finally {
+      own.dispose();
+    }
   };
 
   const resolveConflict = async (choice: 'reload' | 'keep') => {
@@ -1680,6 +1750,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     proposalActions,
     threads,
     people,
+    shared,
     who,
     threadActions,
     perspective,
@@ -1838,7 +1909,7 @@ export function openSession(options: SessionOptions): ProjectSession {
       const iconPacks = await collectIconPacks(p);
       const withProposals = await proposals.collect();
       const withThreads = await threads.collect();
-      const withPeople = await people.collect();
+      const withPeople = await collectOwnPeople();
       return {
         mapping: serialize({ ...fileOf(p), revision: disk.revision }),
         images,
@@ -1864,6 +1935,7 @@ export function openSession(options: SessionOptions): ProjectSession {
       stopWatching();
       await proposals.settled();
       await threads.settled();
+      await shared.settled();
       await people.settled();
       people.dispose();
       // In the queue: waits for the check or reload in progress and writes the pending change.

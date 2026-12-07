@@ -48,6 +48,8 @@ import { reportError } from '../utils/report';
 export type PeopleStoreError =
   /** The project is read-only, or its storage has no people. */
   | 'read-only'
+  /** The project uses a shared folder this computer has not connected (stage #4378, decision 21). */
+  | 'not-connected'
   /** There is no profile with that id. */
   | 'unknown-person'
   /** The file vanished from outside. */
@@ -117,6 +119,24 @@ export interface PeopleStore {
   removePhoto(id: string): Promise<PersonOutcome>;
   /** Deletes the person file and then its photo. */
   remove(id: string): Promise<PersonRemoveOutcome>;
+  /**
+   * Writes a person as it is (id, fields and `revision` included, the exact canonical text) and its
+   * photo bytes, for the move to the shared folder (stage #4378). Refuses an id that is taken with
+   * `exists` and never overwrites. The photo goes first, so the person file never names a missing one.
+   */
+  adopt(person: Person, photo: Blob | null): Promise<PersonOutcome>;
+  /**
+   * Moves the store to another storage (`null`: not connected): waits for the writes in flight,
+   * releases the photo URLs, reseeds the list and the problems from `loaded` and publishes. The
+   * only store of the session stays the same object, so what reads it follows the switch.
+   */
+  switchTo(
+    storage: PeopleStorage | null,
+    loaded: LoadedPeople,
+    options?: SwitchOptions,
+  ): Promise<void>;
+  /** Can the active storage be checked by stamp (a folder, connected)? */
+  canScan(): boolean;
   /** Checks `people/`: profiles added, changed and deleted from outside. Never writes. */
   scan(): Promise<PeopleScan>;
   /**
@@ -130,8 +150,20 @@ export interface PeopleStore {
   dispose(): void;
 }
 
+/** How the store treats the storage it moves to (`switchTo`). */
+export interface SwitchOptions {
+  /** The shared folder's declared path, written before the file of a problem (`people.invalid`). */
+  readonly prefix?: string;
+  /**
+   * `false` for a storage the zip does not carry (the shared folder): its writes do not light the
+   * "Changes not exported" indicator. Default `true`.
+   */
+  readonly tracked?: boolean;
+}
+
 export interface PeopleStoreOptions {
-  readonly storage: PeopleStorage;
+  /** `null`: not connected (a project whose shared folder this computer has not connected). */
+  readonly storage: PeopleStorage | null;
   readonly initial?: LoadedPeople;
   /** `true` while the project is read-only: every write is refused with `read-only`. */
   readonly readOnly?: () => boolean;
@@ -139,6 +171,10 @@ export interface PeopleStoreOptions {
   readonly newId?: () => string;
   /** After each successful write or removal (the "Changes not exported" indicator). */
   readonly onChanged?: () => void;
+  /** The shared folder's declared path of the initial storage (see `SwitchOptions.prefix`). */
+  readonly prefix?: string;
+  /** See `SwitchOptions.tracked`. */
+  readonly tracked?: boolean;
 }
 
 type Failure = { readonly ok: false; readonly error: PeopleStoreError };
@@ -176,8 +212,14 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
 const byName = (a: Person, b: Person): number =>
   a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en');
 
+/** The storage of a store that is not connected: it has none of the people methods. */
+const NOT_CONNECTED: PeopleStorage = {};
+
 export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
-  const { storage } = options;
+  let storage: PeopleStorage = options.storage ?? NOT_CONNECTED;
+  let connected = options.storage !== null;
+  let prefix = options.prefix ?? '';
+  let tracked = options.tracked ?? true;
   const now = options.now ?? (() => new Date().toISOString());
   const newId = options.newId ?? (() => crypto.randomUUID());
   const known = new Map<string, LoadedPerson>();
@@ -212,7 +254,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     const previous = problemMap.get(problem.id);
     problemMap.set(problem.id, { problem, stamp, text });
     // Once per file text: the check that finds it again, unchanged, does not repeat the warning.
-    if (!previous || previous.text !== text) reportPersonProblem(problem);
+    if (!previous || previous.text !== text) reportPersonProblem(problem, prefix);
   };
 
   // --- Photo URLs ---------------------------------------------------------
@@ -294,13 +336,17 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   // Single queue: writes and checks never run in parallel.
   const enqueue = createSerialQueue();
 
-  for (const item of (options.initial ?? NO_PEOPLE).people) setEntry(item);
-  for (const problem of (options.initial ?? NO_PEOPLE).problems) {
-    const text =
-      options.initial?.problemTexts?.get(personProblemPath(problem.id)) ?? null;
-    // `loadPeople` already reported it: seeded without repeating the warning.
-    problemMap.set(problem.id, { problem, stamp: null, text });
-  }
+  /** Seeds the list and the problems from what a storage was read as. */
+  const seed = (loaded: LoadedPeople) => {
+    for (const item of loaded.people) setEntry(item);
+    for (const problem of loaded.problems) {
+      const text = loaded.problemTexts?.get(personProblemPath(problem.id)) ?? null;
+      // `loadPeople` already reported it: seeded without repeating the warning.
+      problemMap.set(problem.id, { problem, stamp: null, text });
+    }
+  };
+
+  seed(options.initial ?? NO_PEOPLE);
   publish();
   void enqueue(async () => {
     for (const id of [...known.keys()]) await syncPhoto(id);
@@ -345,10 +391,16 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   // --- Writing --------------------------------------------------------------
 
   /** `read-only` while the project is read-only or the storage lacks one of the methods. */
-  const refused = (...needs: ReadonlyArray<keyof PeopleStorage>): Failure | null =>
-    options.readOnly?.() || needs.some((method) => !storage[method])
-      ? fail('read-only')
-      : null;
+  const refused = (...needs: ReadonlyArray<keyof PeopleStorage>): Failure | null => {
+    if (options.readOnly?.()) return fail('read-only');
+    if (!connected) return fail('not-connected');
+    return needs.some((method) => !storage[method]) ? fail('read-only') : null;
+  };
+
+  /** The "Changes not exported" indicator: only for what the zip carries. */
+  const changed = () => {
+    if (tracked) options.onChanged?.();
+  };
 
   const writePersonFile = async (next: Person): Promise<PersonOutcome> => {
     const text = serializePerson(next);
@@ -360,7 +412,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     }
     setEntry({ person: next, text, stamp: null });
     publish();
-    options.onChanged?.();
+    changed();
     return { ok: true, person: next };
   };
 
@@ -498,8 +550,64 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     await deletePhotoFile(read.entry.person.photo);
     forget(id);
     publish();
-    options.onChanged?.();
+    changed();
     return { ok: true };
+  };
+
+  /** Is the id free to adopt? `null` when it is, else the refusal. */
+  const adoptRefusal = async (
+    id: string,
+    withPhoto: boolean,
+  ): Promise<Failure | null> => {
+    const refusal = refused('readPerson', 'writePerson');
+    if (refusal) return refusal;
+    if (withPhoto && !storage.writePersonPhoto) return fail('read-only');
+    let raw: string | null;
+    try {
+      raw = (await storage.readPerson!(id)) ?? null;
+    } catch (e) {
+      reportError('people.read', e);
+      return fail('unreadable');
+    }
+    return raw !== null || known.has(id) ? fail('exists') : null;
+  };
+
+  /** The person file as it is, after its photo: the person file never names a missing photo. */
+  const adoptNow = async (person: Person, photo: Blob | null): Promise<PersonOutcome> => {
+    const refusal = await adoptRefusal(person.id, photo !== null);
+    if (refusal) return refusal;
+    const name = photo === null ? null : person.photo;
+    if (photo !== null && name !== null) {
+      try {
+        await storage.writePersonPhoto!(name, photo);
+      } catch (e) {
+        reportError('people.photo', e);
+        return fail('write-failed');
+      }
+    }
+    const outcome = await writePersonFile(person);
+    if (!outcome.ok) await deletePhotoFile(name);
+    else if (photo !== null && name !== null) setPhotoUrl(person.id, name, photo);
+    return outcome;
+  };
+
+  const switchNow = async (
+    next: PeopleStorage | null,
+    loaded: LoadedPeople,
+    switchOptions: SwitchOptions,
+  ): Promise<void> => {
+    if (disposed) return;
+    for (const id of [...photos.keys()]) dropPhoto(id);
+    known.clear();
+    problemMap.clear();
+    missingPhotos.clear();
+    storage = next ?? NOT_CONNECTED;
+    connected = next !== null;
+    prefix = switchOptions.prefix ?? '';
+    tracked = switchOptions.tracked ?? true;
+    seed(loaded);
+    publish();
+    for (const id of [...known.keys()]) await syncPhoto(id);
   };
 
   // --- Checking the folder from outside --------------------------------------
@@ -645,6 +753,10 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     setPhoto: (id, photo) => enqueue(() => setPhotoNow(id, photo)),
     removePhoto: (id) => enqueue(() => removePhotoNow(id)),
     remove: (id) => enqueue(() => removeNow(id)),
+    adopt: (person, photo) => enqueue(() => adoptNow(person, photo)),
+    switchTo: (next, loaded, switchOptions = {}) =>
+      enqueue(() => switchNow(next, loaded, switchOptions)),
+    canScan: () => connected && storage.stampPeople !== undefined,
     scan: () => enqueue(scanNow),
     collect: () => enqueue(collectNow),
     settled: () => enqueue(() => Promise.resolve()),
