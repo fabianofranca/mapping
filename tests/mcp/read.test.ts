@@ -1109,6 +1109,7 @@ describe('resources and instructions', () => {
       'list_components',
       'list_markings',
       'list_patterns',
+      'list_people',
       'list_projects',
       'list_proposals',
       'list_reference_libraries',

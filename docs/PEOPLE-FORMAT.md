@@ -4,7 +4,7 @@ A **person** is a profile of someone who works on the project: name, email, role
 
 The project format is in [`FORMAT.md`](FORMAT.md) and the conversation format is in [`COMMENT-FORMAT.md`](COMMENT-FORMAT.md).
 
-**The format is new** (stage #4146, "Project people"). `mapping.json` stays on schema 29 and the spec, component, proposal and conversation formats do not change. The MCP server neither reads nor writes `people/`: the agent keeps signing with its own name and has no profile.
+**The format is new** (stage #4146, "Project people"). `mapping.json` stays on schema 29 and the spec, component, proposal and conversation formats do not change. The MCP server **reads** the profiles (`list_people`, and the authors' current name and role in the conversations) and never writes them: the agent keeps signing with its own name and has no profile.
 
 Validation (zod) and all the rules live in `src/model/` (`people.ts` and `peopleDirectory.ts`), as pure functions used by the app. This document is not served by the MCP.
 
@@ -107,7 +107,7 @@ Two files with the same email (a git merge of two creations) are **both read**: 
 ## Who writes what
 
 - **Only the app session** writes `people/` (`session.people`, the store in `src/store/people.ts`), as it does `comments/`. No component writes to storage: the interface calls the store.
-- **The MCP server neither reads nor writes `people/`** in this stage.
+- **The MCP server never writes `people/`.** It reads it (the project's own, or the shared folder's, [`SHARED-FORMAT.md`](SHARED-FORMAT.md)) through `mcp/people.ts`: `list_people` lists the profiles without the photo, and `get_thread`, `list_threads` and `wait_for_comment` show an author whose email has a profile with the profile's current name and `role`. The agent has no profile (`role: null`).
 - **By hand or by git:** whoever edits a person file outside the app must keep the format valid (see "Validity rules"). The app reads what it can and never overwrites a file it cannot read.
 
 ## `revision` and writing

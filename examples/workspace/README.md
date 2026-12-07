@@ -171,6 +171,8 @@ All of them point to the same command: `node tools/mapping-mcp.js --root project
 
 `projects/` is where the server looks for `mapping.json` (at any depth). `specializations/` holds the sources of the specializations, which must be inside a root for `validate_specialization({ path })` and `apply_specialization` to read them. `.git/` and `tools/` stay out.
 
+`shared/` is **not** a root: it holds the team's profiles (`people/`) and a project that uses it declares it in its `shared.json`. The server reads it, read only, when a project declares it (`list_people`, and the authors' name and role in the conversations): only `mapping-shared.json` and `people/*.json`, and only because the folder is inside the directory where the client was opened. It never writes it.
+
 `scratch/` is a third folder, **read-only** for the server: put there the temporary batches (`operationsFile`) and the images a batch reads (exported screens). The server never writes in it and never looks for projects or specializations in it (a `mapping.json` copied there is not a project, and a library package must be inside a root). It is ignored by git: delete what you no longer need. Create the folder when you write the first file.
 
 ## Writing the solution from the markings
