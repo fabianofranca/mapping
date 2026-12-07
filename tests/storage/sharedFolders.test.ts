@@ -1,5 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createPerson,
@@ -56,6 +57,7 @@ function memoryStore(): SharedFolderStore & { map: Map<string, StoredSharedFolde
 
 beforeEach(() => {
   vi.stubGlobal('structuredClone', keepDirectoriesInClone());
+  vi.stubGlobal('indexedDB', new IDBFactory());
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -118,6 +120,61 @@ describe('pick: what the person chose (decision 17)', () => {
       });
       expect(await folders.pick(project)).toEqual({ status: 'inside-project' });
     }
+  });
+
+  it('a folder that contains the project (its parent, the workspace) is inside-project too', async () => {
+    const { root, project } = await workspace();
+    const projects = (await root.getDirectoryHandle('projects')) as PermissionDirectory;
+    for (const chosen of [root, projects]) {
+      const folders = createSharedFolders({
+        picker: async () => chosen,
+        openStore: async () => memoryStore(),
+      });
+      expect(await folders.pick(project)).toEqual({ status: 'inside-project' });
+    }
+  });
+
+  it('a marker that is a folder is not an empty folder: invalid-marker', async () => {
+    const { project } = await workspace();
+    // The in-memory folder does not tell a folder from a file by name: a real one answers so.
+    class MarkerIsAFolder extends PermissionDirectory {
+      override async getFileHandle(name: string, options: { create?: boolean } = {}) {
+        if (name === 'mapping-shared.json') {
+          throw new DOMException('is a directory', 'TypeMismatchError');
+        }
+        return super.getFileHandle(name, options);
+      }
+    }
+    const folder = new MarkerIsAFolder('shared');
+    const folders = createSharedFolders({
+      picker: async () => folder,
+      openStore: async () => memoryStore(),
+    });
+    expect((await folders.pick(project)).status).toBe('invalid-marker');
+  });
+
+  it('a picker that fails for another reason than a cancel is cancelled, but reported', async () => {
+    const { project } = await workspace();
+    const folders = createSharedFolders({
+      picker: async () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+      openStore: async () => memoryStore(),
+    });
+    expect(await folders.pick(project)).toEqual({ status: 'cancelled' });
+    expect(reportedErrors.value.map((e) => e.context)).toContain('sharedFolders.pick');
+  });
+
+  it('a cancel is not reported', async () => {
+    const { project } = await workspace();
+    const folders = createSharedFolders({
+      picker: async () => {
+        throw new DOMException('cancelled', 'AbortError');
+      },
+      openStore: async () => memoryStore(),
+    });
+    await folders.pick(project);
+    expect(reportedErrors.value).toHaveLength(0);
   });
 
   it('a broken marker is invalid-marker, with the errors, and is not kept', async () => {
@@ -209,6 +266,17 @@ describe('makeShared', () => {
         2,
       )}\n`,
     );
+  });
+
+  it('refuses to overwrite a marker that appeared after pick, or a project folder', async () => {
+    const folders = createSharedFolders({ openStore: async () => memoryStore() });
+    const taken = sharedFolder('first');
+    await expect(folders.makeShared(taken, ID, AT)).rejects.toThrow('already');
+    expect(await taken.read('mapping-shared.json')).toBe(marker('first'));
+    const project = new PermissionDirectory('beta');
+    project.put('mapping.json', '{}');
+    await expect(folders.makeShared(project, ID, AT)).rejects.toThrow('project');
+    expect(project.files.has('mapping-shared.json')).toBe(false);
   });
 
   it('refuses an invalid id before writing anything', async () => {
@@ -397,6 +465,27 @@ describe('without IndexedDB everything works in memory (decision 17)', () => {
     expect((await folders.locate(ID)).status).toBe('ok');
   });
 
+  it('known() pairs each id with its own folder under concurrent writes (one transaction)', async () => {
+    const folders = createSharedFolders();
+    await Promise.all(
+      ['a', 'b', 'c', 'd'].map((id) =>
+        folders.remember(id, sharedFolder(id, `team-${id}`), `../${id}`),
+      ),
+    );
+    const again = createSharedFolders();
+    const listed = await Promise.all([
+      again.known(),
+      again.remember('e', sharedFolder('e', 'team-e'), '../e'),
+      again.known(),
+    ]);
+    for (const list of [listed[0], listed[2]]) {
+      for (const item of list) {
+        expect(item.name).toBe(`team-${item.id}`);
+        expect(item.path).toBe(`../${item.id}`);
+      }
+    }
+  });
+
   it('the real IndexedDB (fake-indexeddb) keeps the folder across instances', async () => {
     const shared = sharedFolder();
     await createSharedFolders().remember(ID, shared, '../../shared');
@@ -439,6 +528,15 @@ describe('peopleStorageOf', () => {
     expect(await (await storage.readPersonPhoto('ana.png'))?.text()).toBe('PNG');
     await storage.removePersonPhoto('ana.png');
     expect(await storage.readPersonPhoto('ana.png')).toBeNull();
+  });
+
+  it('gives the same storage (and handle cache) for the same folder', () => {
+    const shared = sharedFolder();
+    const folders = createSharedFolders({ openStore: async () => memoryStore() });
+    expect(folders.peopleStorageOf(shared)).toBe(folders.peopleStorageOf(shared));
+    expect(folders.peopleStorageOf(sharedFolder())).not.toBe(
+      folders.peopleStorageOf(shared),
+    );
   });
 
   it('has only the people methods: no way to write a project through it', () => {

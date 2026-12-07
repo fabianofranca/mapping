@@ -28,6 +28,7 @@ const DB_VERSION = 1;
 
 /** A directory handle the browser can ask permission for again (`readwrite`) and compare. */
 export interface SharedFolderHandle extends DirectoryHandleLike {
+  resolve?(possibleDescendant: DirectoryHandleLike): Promise<string[] | null>;
   /** Absent on handles the browser cannot query: the folder is used anyway. */
   queryPermission?(descriptor: { mode: 'readwrite' }): Promise<FolderPermission>;
   requestPermission?(descriptor: { mode: 'readwrite' }): Promise<FolderPermission>;
@@ -140,11 +141,14 @@ async function openIdbStore(): Promise<SharedFolderStore | null> {
       await db.put('folders', value, id);
     },
     all: async () => {
-      const [keys, values] = await Promise.all([
-        db.getAllKeys('folders'),
-        db.getAll('folders'),
-      ]);
-      return keys.map((id, i) => ({ id, value: values[i] as StoredSharedFolder }));
+      // One read transaction, key and value together: a write in another tab cannot split them.
+      const found: Array<{ id: string; value: StoredSharedFolder }> = [];
+      let cursor = await db.transaction('folders').store.openCursor();
+      while (cursor) {
+        found.push({ id: cursor.key, value: cursor.value });
+        cursor = await cursor.continue();
+      }
+      return found;
     },
   };
 }
@@ -155,12 +159,10 @@ function defaultPicker(): SharedFoldersDeps['picker'] | null {
   return (options) => picker.call(globalThis, options) as Promise<SharedFolderHandle>;
 }
 
-function isMissing(error: unknown): boolean {
-  const name = (error as { name?: string } | null)?.name;
-  return name === 'NotFoundError' || name === 'TypeMismatchError';
-}
-
-/** The text of a file at the root, or `null` if it is not there. Other failures are thrown. */
+/**
+ * The text of a file at the root, or `null` if it is not there. Other failures are thrown, a
+ * folder with that name (`TypeMismatchError`) included: it is not a missing file.
+ */
 async function readRootText(
   folder: DirectoryHandleLike,
   name: string,
@@ -168,12 +170,16 @@ async function readRootText(
   try {
     return await (await (await folder.getFileHandle(name)).getFile()).text();
   } catch (error) {
-    if (isMissing(error)) return null;
+    if ((error as { name?: string } | null)?.name === 'NotFoundError') return null;
     throw error;
   }
 }
 
-/** Is `chosen` the project folder or a folder inside it? */
+/**
+ * Is `chosen` the project folder, a folder inside it, or a folder that contains it (its parent,
+ * the workspace)? None can be the shared folder: the declared path leaves the project and then
+ * names a folder (`isValidSharedPath`), so a folder that contains the project has no valid path.
+ */
 async function isInsideProject(
   chosen: SharedFolderHandle,
   project: ProjectFolderHandle,
@@ -181,6 +187,7 @@ async function isInsideProject(
   try {
     if (chosen.isSameEntry && (await chosen.isSameEntry(project))) return true;
     if (project.resolve && (await project.resolve(chosen)) !== null) return true;
+    if (chosen.resolve && (await chosen.resolve(project)) !== null) return true;
   } catch (e) {
     reportError('sharedFolders.resolve', e);
   }
@@ -245,6 +252,8 @@ export function createSharedFolders(deps: SharedFoldersDeps = {}): SharedFolders
   const picker = deps.picker ?? defaultPicker();
   const now = deps.now ?? Date.now;
   let store: Promise<SharedFolderStore | null> | null = null;
+  // One folder storage (one handle cache) per shared folder handle.
+  const peopleOf = new WeakMap<DirectoryHandleLike, SharedPeopleStorage>();
 
   const getStore = (): Promise<SharedFolderStore | null> => {
     store ??= (deps.openStore ?? openIdbStore)().catch((e: unknown) => {
@@ -285,8 +294,11 @@ export function createSharedFolders(deps: SharedFoldersDeps = {}): SharedFolders
       let chosen: SharedFolderHandle;
       try {
         chosen = await picker({ mode: 'readwrite' });
-      } catch {
-        // Cancelled (AbortError) or the browser refused: nothing changed.
+      } catch (e) {
+        // Cancelled (AbortError) or the browser refused: nothing changed. Only a refusal is reported.
+        if ((e as { name?: string } | null)?.name !== 'AbortError') {
+          reportError('sharedFolders.pick', e);
+        }
         return { status: 'cancelled' };
       }
       if (await isInsideProject(chosen, project)) return { status: 'inside-project' };
@@ -296,6 +308,14 @@ export function createSharedFolders(deps: SharedFoldersDeps = {}): SharedFolders
     async makeShared(handle, id, at) {
       const marker = createSharedMarker({ id, at });
       const text = serializeSharedMarker(marker);
+      // The folder was checked at `pick`, before the person confirmed: check again, so a marker
+      // another person or tab wrote meanwhile is never replaced (it would orphan their id).
+      if ((await readRootText(handle, SHARED_MARKER_FILE)) !== null) {
+        throw new Error('the folder is already a shared folder');
+      }
+      if ((await readRootText(handle, MAPPING_FILE)) !== null) {
+        throw new Error('the folder is a project, not a shared folder');
+      }
       const file = await handle.getFileHandle(SHARED_MARKER_FILE, { create: true });
       const writable = await file.createWritable();
       try {
@@ -347,8 +367,10 @@ export function createSharedFolders(deps: SharedFoldersDeps = {}): SharedFolders
     },
 
     peopleStorageOf(handle) {
+      const cached = peopleOf.get(handle);
+      if (cached) return cached;
       const storage = createFolderStorage(handle);
-      return {
+      const people: SharedPeopleStorage = {
         listPeople: () => storage.listPeople!(),
         readPerson: (id) => storage.readPerson!(id),
         writePerson: (id, text) => storage.writePerson!(id, text),
@@ -358,6 +380,8 @@ export function createSharedFolders(deps: SharedFoldersDeps = {}): SharedFolders
         removePersonPhoto: (name) => storage.removePersonPhoto!(name),
         stampPeople: () => storage.stampPeople!(),
       };
+      peopleOf.set(handle, people);
+      return people;
     },
   };
 }
