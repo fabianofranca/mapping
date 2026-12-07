@@ -1,4 +1,4 @@
-# Catalog page: the wheel scrolls the Catalog window list — [Não lançado] (épico `epic/catalog-page`, PR #0, MCP 0.108.0 (minor), schema v30 unchanged)
+# Catalog page: the wheel scrolls the Catalog window list — [Não lançado] (épico `epic/catalog-page`, PR #4515, MCP 0.108.0 (minor), schema v30 unchanged)
 
 ## Corrigido
 
