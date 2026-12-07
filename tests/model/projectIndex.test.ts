@@ -4,6 +4,7 @@ import {
   addBackgroundContainer,
   createArrow,
   getBacklinks,
+  idInUse,
   linkVariant,
   projectIndex,
   projectIssues,
@@ -252,5 +253,64 @@ describe('projectIndex: pages and variant groups (decision 8 of #3113)', () => {
     expect(afterPages.variantGroups).toBe(groups);
     expect(afterPages.variantsOf).toBe(variantsOf);
     expect(afterPages.pages).not.toBe(pages);
+  });
+});
+
+describe('idInUse', () => {
+  // Stage #4157 (CM3), decision 9: the answer is a scan's, whatever the sequence of versions it is asked on.
+  const scan = (p: Project, id: string): boolean =>
+    p.markings.some((m) => m.id === id) ||
+    p.arrows.some((a) => a.id === id) ||
+    p.containers.some((c) => c.id === id) ||
+    p.pages.some((g) => g.id === id);
+
+  function sequence(seed: number): void {
+    let state = seed;
+    const next = (n: number): number => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state % n;
+    };
+    let p = emptyProject();
+    const probes = Array.from({ length: 40 }, (_, i) => `m${i}`);
+    const versions: Project[] = [p];
+    for (let step = 0; step < 60; step++) {
+      const kind = next(4);
+      const id = `m${next(40)}`;
+      if (kind === 0) {
+        // appended (a repeated id too)
+        p = { ...p, markings: [...p.markings, mk(id, null, rect(0, 0, 5, 5))] };
+      } else if (kind === 1 && p.markings.length > 0) {
+        // replaced by one with the same id
+        const at = next(p.markings.length);
+        const copy = [...p.markings];
+        copy[at] = { ...(copy[at] as Project['markings'][number]), name: `n${step}` };
+        p = { ...p, markings: copy };
+      } else if (kind === 2 && p.markings.length > 0) {
+        // removed
+        const at = next(p.markings.length);
+        p = { ...p, markings: p.markings.filter((_, i) => i !== at) };
+      } else if (kind === 3) {
+        // an older version asked again
+        p = versions[next(versions.length)] as Project;
+      }
+      versions.push(p);
+      for (const probe of probes) {
+        expect(idInUse(p, probe), `seed ${seed} step ${step} ${probe}`).toBe(
+          scan(p, probe),
+        );
+      }
+    }
+  }
+
+  it('equals the scan on random sequences of appended, replaced and removed markings', () => {
+    for (let seed = 1; seed <= 25; seed++) sequence(seed);
+  });
+
+  it('finds the ids of arrows, containers and pages', () => {
+    const p = cadastroProject();
+    for (const id of ['I1', 'LM', 'MN', 'nothing']) {
+      expect(idInUse(p, id), id).toBe(scan(p, id));
+    }
+    for (const c of p.containers) expect(idInUse(p, c.id)).toBe(true);
   });
 });

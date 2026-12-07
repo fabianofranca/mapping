@@ -803,16 +803,16 @@ describe('MCP batch at scale', () => {
         })),
       ];
 
-      async function plainMs(project: LoadedProject): Promise<number> {
+      async function plainMs(project: LoadedProject, count = 1000): Promise<number> {
         const start = performance.now();
         const result = await runBatch(
           project,
-          plainCreations(1000) as never,
+          plainCreations(count) as never,
           BATCH_IO as never,
         );
         const ms = performance.now() - start;
         expect(result.errors).toEqual([]);
-        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
+        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(count);
         return ms;
       }
 
@@ -860,6 +860,38 @@ describe('MCP batch at scale', () => {
             ratio,
             PLAIN_MATERIALIZED_RATIO,
             'plain materialized/observation ratio (the value is a ratio, not ms)',
+          );
+        },
+      );
+
+      // Stage #4157 (CM3), decisions 9 to 11: `idInUse` reads a map of ids and the settle scan looks up the materialized set
+      // only for what passes the geometry, so the R75.11 batch (3,999 creations and the container) does not grow with the
+      // materialized markings.
+      budgetIt(
+        '3,999 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
+        OPTIONS,
+        async () => {
+          const observation = {
+            project: buildLargeProject({ images: 400 }),
+            location: { name: 'big' },
+          } as never as LoadedProject;
+          await plainMs(observation, 3999); // warm-up
+          await plainMs(loaded, 3999);
+          const materialized: number[] = [];
+          const plain: number[] = [];
+          for (let i = 0; i < 3; i++) {
+            plain.push(await plainMs(observation, 3999));
+            materialized.push(await plainMs(loaded, 3999));
+          }
+          const [m, o] = [median(materialized), median(plain)];
+          const ratio = m / o;
+          console.info(
+            `budget · 3,999 plain creations: 10,000 materialized ${m.toFixed(0)} ms · 10,000 observation ${o.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${PLAIN_MATERIALIZED_RATIO}×)`,
+          );
+          expectBelow(
+            ratio,
+            PLAIN_MATERIALIZED_RATIO,
+            'plain materialized/observation ratio at 3,999 (the value is a ratio, not ms)',
           );
         },
       );
