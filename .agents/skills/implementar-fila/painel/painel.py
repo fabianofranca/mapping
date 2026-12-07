@@ -311,6 +311,12 @@ optional `lock_ttl_minutes >= 30`); validated by `validate_queues_config` in `co
 for `load_render_config`, `max_sessions_ceiling` and `QUOTA_DIR` lookups. With >= 2 queues, `render-md` and `push` (when paths include `state` or `queues`) render `## Queue <label> (<key>, @<login>)`
 with demoted headings (byte-identical with <= 1 queue), and `show` prints `queue: <key> (<label>, @<login>)` first. `STORE_DEFAULT_PUSH_PATHS` includes `queues` and `reservations`; `init-store` creates `reservations/.gitkeep`;
 `pin` in a guest folder exits 2 with `pin: runner jobs run only from the default queue`.
+Coordinator lock (MQ2, decisions 8 and 10 of #4476): `lock <store> --queue <key> --session <id> --login <login> [--previous <id>]` (and `--release`)
+writes or deletes `queues/<key>/coordinator.json` (`{v, queue, session, owner_login, acquired_at, renewed_at, expires_at}`) with a clean, pushed checkout
+and optimistic Git push retry (first push wins; refused inside `apply`). Default TTL is 150 min (overridden by the entry's `lock_ttl_minutes`).
+`queues <store> --holder <id>` matches a queue whose live or expired lock is held by `<id>` (printing `folder: <path>`, or exiting 1 with `no queue held by <id>`),
+and the `queues` listing shows `lock <holder|free>` using live lock state. With >= 2 queues, `show` prints `lock: <holder> until <HH:MMZ>`, `lock: free`,
+or `lock: expired <HH:MMZ>` right after `queue:`.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -4719,6 +4725,7 @@ DEFAULT_QUEUE_KEY = "default"
 DEFAULT_QUEUE_LABEL = "default"
 DEFAULT_QUEUE_FOLDER = "state"
 MIN_LOCK_TTL_MINUTES = 30
+DEFAULT_LOCK_TTL_MINUTES = 150
 
 
 def validate_queue_folder(prefix, key, entry, expected_owner):
@@ -4898,8 +4905,64 @@ def cmd_queue_add(a):
     return 0
 
 
-def filter_store_queues(queues, key_filter=None, login_filter=None):
-    """Returns ordered `(key, entry)` pairs matching optional `--key` and `--login` filters."""
+def coordinator_lock_rel(queue_key):
+    """Returns the relative path of a queue's coordinator lock file inside the store."""
+    return f"queues/{queue_key}/coordinator.json"
+
+
+def read_coordinator_lock(store_dir, queue_key):
+    """Reads and validates a queue's coordinator lock file, or returns None if absent/invalid."""
+    data = read_single_json(os.path.join(store_dir, coordinator_lock_rel(queue_key)))
+    if data is None or not non_empty_string(data.get("session")):
+        return None
+    exp_raw = data.get("expires_at")
+    if not isinstance(exp_raw, str):
+        return None
+    try:
+        check_iso(exp_raw)
+    except Erro:
+        return None
+    return data
+
+
+def lock_is_live(lock_data, current_now):
+    """Returns True when a coordinator lock dict has not expired against `current_now`."""
+    if not lock_data:
+        return False
+    try:
+        return check_iso(lock_data.get("expires_at", "")) >= current_now
+    except Erro:
+        return False
+
+
+def format_locked_line(queue_key, lock_data):
+    """Formats the contention line for a held coordinator lock."""
+    renewed = format_hhmm(lock_data.get("renewed_at", ""))
+    until = format_hhmm(lock_data.get("expires_at", ""))
+    return f"locked: {queue_key} by {lock_data.get('session', '')} (renewed {renewed}Z, until {until}Z)"
+
+
+def format_queue_lock_show(store_root, queue_key, current_now):
+    """Formats the `lock:` line printed by `show` right after `queue:`."""
+    lock_data = read_coordinator_lock(store_root, queue_key) if store_root else None
+    if lock_data is None:
+        return "lock: free"
+    until = format_hhmm(lock_data["expires_at"])
+    if lock_is_live(lock_data, current_now):
+        return f"lock: {lock_data['session']} until {until}Z"
+    return f"lock: expired {until}Z"
+
+
+def queue_lock_display(store_dir, queue_key, current_now):
+    """Returns `<holder>` when a queue's lock is live, else `free`."""
+    lock_data = read_coordinator_lock(store_dir, queue_key)
+    if lock_data is not None and lock_is_live(lock_data, current_now):
+        return lock_data["session"]
+    return "free"
+
+
+def filter_store_queues(queues, key_filter=None, login_filter=None, holder_filter=None, store_dir=None):
+    """Returns ordered `(key, entry)` pairs matching optional `--key`, `--login`, and `--holder` filters."""
     matched = []
     for key in ordered_queue_keys(queues):
         entry = queues[key]
@@ -4907,6 +4970,10 @@ def filter_store_queues(queues, key_filter=None, login_filter=None):
             continue
         if login_filter is not None and entry["owner_login"] != login_filter:
             continue
+        if holder_filter is not None:
+            lock_data = read_coordinator_lock(store_dir, key) if store_dir else None
+            if lock_data is None or lock_data.get("session") != holder_filter:
+                continue
         matched.append((key, entry))
     return matched
 
@@ -4920,17 +4987,25 @@ def ensure_store_dir(store_dir):
 
 
 def cmd_queues(a):
-    """Lists registered queues in a store, optionally filtered by `--login` or `--key` (decision 8 of #4476)."""
+    """Lists registered queues in a store, optionally filtered by `--login`, `--holder`, or `--key` (decision 8 of #4476)."""
     store_dir = a.dir
     ensure_store_dir(store_dir)
     queues, _ = load_store_queues(store_dir)
     if a.key is not None and a.key not in queues:
         print(f"no queue {a.key}")
         return 1
-    matched = filter_store_queues(queues, key_filter=a.key, login_filter=a.login)
+    holder_filter = getattr(a, "holder", None)
+    matched = filter_store_queues(
+        queues, key_filter=a.key, login_filter=a.login, holder_filter=holder_filter, store_dir=store_dir
+    )
+    if holder_filter is not None and not matched:
+        print(f"no queue held by {holder_filter}")
+        return 1
+    current_now = now()
     for key, entry in matched:
-        print(f"{key} {entry['label']} @{entry['owner_login']} {entry['folder']} lock free")
-    has_filter = a.key is not None or a.login is not None
+        lock_state = queue_lock_display(store_dir, key, current_now)
+        print(f"{key} {entry['label']} @{entry['owner_login']} {entry['folder']} lock {lock_state}")
+    has_filter = a.key is not None or a.login is not None or holder_filter is not None
     if has_filter and len(matched) == 1:
         print(f"folder: {os.path.normpath(os.path.join(store_dir, matched[0][1]['folder']))}")
     return 0
@@ -6204,6 +6279,200 @@ def cmd_release(a):
     return 0
 
 
+def read_remote_json(repo_dir, remote, branch, rel_path):
+    """Reads a JSON object from `<remote>/<branch>:<rel_path>`, or returns None."""
+    show = run_git(repo_dir, "show", f"{remote}/{branch}:{rel_path}")
+    if show.returncode != 0:
+        return None
+    try:
+        data = json.loads(show.stdout)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def can_acquire_lock(lock_data, session_id, previous_id, current_now):
+    """Returns True when `session_id` may acquire or renew a coordinator lock."""
+    if lock_data is None or not lock_is_live(lock_data, current_now):
+        return True
+    holder = lock_data.get("session")
+    return holder == session_id or (previous_id is not None and holder == previous_id)
+
+
+def build_lock_payload(queue_key, entry, session_id, existing, current_now):
+    """Builds the `queues/<key>/coordinator.json` payload (decision 10 of #4476)."""
+    raw_ttl = entry.get("lock_ttl_minutes")
+    ttl = raw_ttl if (is_plain_int(raw_ttl) and raw_ttl >= MIN_LOCK_TTL_MINUTES) else DEFAULT_LOCK_TTL_MINUTES
+    expires_at = iso_plus_minutes(current_now, ttl)
+    is_renewal = (
+        existing is not None
+        and existing.get("session") == session_id
+        and lock_is_live(existing, current_now)
+        and isinstance(existing.get("acquired_at"), str)
+    )
+    acquired_at = existing["acquired_at"] if is_renewal else current_now
+    return {
+        "v": 1,
+        "queue": queue_key,
+        "session": session_id,
+        "owner_login": entry["owner_login"],
+        "acquired_at": acquired_at,
+        "renewed_at": current_now,
+        "expires_at": expires_at,
+    }
+
+
+def validate_lock_target(repo_dir, queue_key, login):
+    """Validates that `queue_key` exists in the store and belongs to `login` (when given)."""
+    ensure_store_dir(repo_dir)
+    queues, _ = load_store_queues(repo_dir)
+    if queue_key not in queues:
+        return None, f"no queue {queue_key}"
+    entry = queues[queue_key]
+    if login is not None and login != entry["owner_login"]:
+        return None, f"not your queue: {queue_key} belongs to @{entry['owner_login']}"
+    return entry, None
+
+
+def commit_lock_file(repo_dir, remote, branch, lock_rel, lock_path, lock_data, message):
+    """Writes, stages, and commits the lock file; returns False when nothing changed."""
+    write_text_atomic(lock_path, json.dumps(lock_data, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    added = run_git(repo_dir, "add", "--", lock_rel)
+    if added.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    if run_git(repo_dir, "diff", "--cached", "--quiet", "--", lock_rel).returncode == 0:
+        return False
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", lock_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+    return True
+
+
+def report_lock_lost(repo_dir, queue_key, fallback):
+    """Prints the winning holder from the local checkout (after reset) or a fallback line."""
+    remote_lock = read_coordinator_lock(repo_dir, queue_key)
+    print(format_locked_line(queue_key, remote_lock) if remote_lock is not None else fallback)
+
+
+def recheck_lock_after_rebase(repo_dir, remote, branch, queue_key, login, session_id, previous_id, current_now):
+    """Re-checks remote lock and queue ownership after a clean rebase."""
+    remote_lock = read_remote_json(repo_dir, remote, branch, coordinator_lock_rel(queue_key))
+    if remote_lock is not None and not can_acquire_lock(remote_lock, session_id, previous_id, current_now):
+        reset_to_remote(repo_dir, remote, branch)
+        print(format_locked_line(queue_key, remote_lock))
+        return False
+    _, err_msg = validate_lock_target(repo_dir, queue_key, login)
+    if err_msg is not None:
+        reset_to_remote(repo_dir, remote, branch)
+        print(err_msg)
+        return False
+    return True
+
+
+def push_lock_acquire(repo_dir, remote, branch, retries, queue_key, login, session_id, previous_id, current_now):
+    """Pushes a committed lock with rebase+recheck retry; first push wins."""
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            return True
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            break
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            report_lock_lost(repo_dir, queue_key, f"locked: {queue_key} (conflict)")
+            return False
+        if not recheck_lock_after_rebase(repo_dir, remote, branch, queue_key, login, session_id, previous_id, current_now):
+            return False
+    reset_to_remote(repo_dir, remote, branch)
+    report_lock_lost(repo_dir, queue_key, f"locked: {queue_key} (push retries exhausted)")
+    return False
+
+
+def release_queue_lock(repo_dir, remote, branch, retries, queue_key, session_id):
+    """Deletes `queues/<key>/coordinator.json` and pushes only when `session_id` holds it."""
+    lock_rel = coordinator_lock_rel(queue_key)
+    lock_path = os.path.join(repo_dir, lock_rel)
+    existing = read_coordinator_lock(repo_dir, queue_key)
+    if existing is None or existing.get("session") != session_id:
+        if existing is not None and lock_is_live(existing, now()):
+            print(format_locked_line(queue_key, existing))
+        else:
+            print(f"lock not held by {session_id}: {queue_key}")
+        return 1
+    try:
+        os.unlink(lock_path)
+    except OSError as e:
+        raise Erro(f"cannot delete {lock_rel}: {e.strerror or e}")
+    staged = run_git(repo_dir, "add", "-A", "--", lock_rel)
+    if staged.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(staged)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"release lock {queue_key} ({session_id})", "--", lock_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        report_lock_lost(repo_dir, queue_key, f"lock not held by {session_id}: {queue_key}")
+        return 1
+    print(f"lock released: {queue_key}")
+    return 0
+
+
+def parse_lock_args(a):
+    """Validates and normalizes `lock` CLI arguments."""
+    queue_key = (a.queue or "").strip()
+    if not queue_key:
+        raise Erro("--queue must be a non-empty string")
+    if not non_empty_string(a.session):
+        raise Erro("--session must be a non-empty string")
+    session_id = a.session.strip()
+    login = a.login.strip() if non_empty_string(a.login) else None
+    if not a.release and login is None:
+        raise Erro("--login is required unless --release is set")
+    previous_id = a.previous.strip() if non_empty_string(a.previous) else None
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    if a.retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    return queue_key, session_id, login, previous_id, remote, branch, a.retries
+
+
+def cmd_lock(a):
+    """Acquires, renews, or releases a queue's coordinator lock via optimistic Git push (decision 10 of #4476)."""
+    repo_dir = a.dir
+    queue_key, session_id, login, previous_id, remote, branch, retries = parse_lock_args(a)
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+    entry, err_msg = validate_lock_target(repo_dir, queue_key, login)
+    if err_msg is not None:
+        print(err_msg)
+        return 1
+    if a.release:
+        return release_queue_lock(repo_dir, remote, branch, retries, queue_key, session_id)
+    current_now = now()
+    existing = read_coordinator_lock(repo_dir, queue_key)
+    if not can_acquire_lock(existing, session_id, previous_id, current_now):
+        print(format_locked_line(queue_key, existing))
+        return 1
+    lock_data = build_lock_payload(queue_key, entry, session_id, existing, current_now)
+    lock_rel = coordinator_lock_rel(queue_key)
+    committed = commit_lock_file(
+        repo_dir, remote, branch, lock_rel, os.path.join(repo_dir, lock_rel), lock_data, f"lock {queue_key} ({session_id})"
+    )
+    if committed and not push_lock_acquire(repo_dir, remote, branch, retries, queue_key, login, session_id, previous_id, current_now):
+        return 1
+    print(f"lock: {queue_key} held by {session_id} until {format_hhmm(lock_data['expires_at'])}Z")
+    return 0
+
+
 def parse_findings_arg(raw):
     parts = [p.strip() for p in raw.split(",") if p.strip()]
     out = {}
@@ -6855,7 +7124,7 @@ def cmd_reconcile(a):
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "queue-add", "queues",
-                  "jobs", "next", "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
+                  "lock", "jobs", "next", "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -8455,6 +8724,7 @@ def cmd_show(a):
     if q_info is not None and q_info[2] >= 2:
         q_key, q_entry, _ = q_info
         print(f"queue: {q_key} ({q_entry['label']}, @{q_entry['owner_login']})")
+        print(format_queue_lock_show(find_store_root(a.dir), q_key, now()))
     print(f"fila: {len(q)} linhas")
     for st in STATUS:
         print(f"  {st}: {sum(1 for r in q if r['status'] == st)}")
@@ -8710,8 +8980,20 @@ def build_parser():
     sp = sub.add_parser("queues", help="lists registered queues in a Git queue store (read-only)")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--login", default=None, help="filter by queue owner GitHub login")
+    sp.add_argument("--holder", default=None, help="filter by coordinator lock holder session id (live or expired)")
     sp.add_argument("--key", default=None, help="filter by queue key (exits 1 if not found)")
     sp.set_defaults(fn=cmd_queues)
+    sp = sub.add_parser("lock", help="acquires, renews, or releases a queue's coordinator lock via optimistic Git push")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--queue", required=True, help="queue key (e.g. default or q-3f9a2c1e)")
+    sp.add_argument("--session", required=True, help="coordinator session id")
+    sp.add_argument("--login", default=None, help="GitHub login of the queue owner (required unless --release)")
+    sp.add_argument("--previous", default=None, help="previous coordinator session id for session-switch takeover")
+    sp.add_argument("--release", action="store_true", help="release the lock if held by --session")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_lock)
     sp = sub.add_parser("jobs", help="derives and lists queue jobs from the Git queue store")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
