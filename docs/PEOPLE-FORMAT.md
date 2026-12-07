@@ -25,6 +25,7 @@ my-project/
 - **Outside `mapping.json`.** A profile does not enter undo, does not become a proposal and does not raise the schema.
 - `repairProject` (mechanical repair) and the session cleanup **never read** `people/`: nothing deletes a profile on its own.
 - Only the app session writes `people/` (as it does `comments/`).
+- **The shared location** (stage #4378). A project may declare a **shared folder** in `shared.json`; the profiles then live in `<shared>/people/`, with exactly this format and these rules, and the project's own `people/` is what the move empties into it. A project that declares one uses only the team's profiles; one that does not keeps using its own `people/`. The two files, the path rule and the move are in [`SHARED-FORMAT.md`](SHARED-FORMAT.md).
 
 ## Example
 
@@ -128,6 +129,7 @@ The operations follow the same rules as the conversations:
 ## Zip, local project and read-only
 
 - **Exported zip:** carries `people/`: the person files as they are on disk, the photos as bytes, the exact text of invalid files, and a photo that sits next to an invalid file. Nothing is lost for not being understood.
+  - **With a shared folder** (stage #4378): the zip carries only the project's own `people/`, exactly as on disk, never the team's profiles and never `shared.json` ([`SHARED-FORMAT.md`](SHARED-FORMAT.md)).
 - **Local project** (IndexedDB): writes the same paths and marks the project as "not exported".
 - **Read-only:** in a project opened for reading, or with a storage that has no people methods, every write is refused with `read-only`.
 - **History snapshot storage:** the History view's storage (`SnapshotStorage`) has no people methods, so the snapshot shows no people writes and nothing is written there.
