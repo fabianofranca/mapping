@@ -665,6 +665,11 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.107.2 — creation at scale (stage #4157)
+
+- **The `layout` error names the operation that left the trees pending.** A flush of the continuous layout lays out the trees that changed since the last flush, so a layout that throws is reported with `op` `"layout"` and `index` = the first operation since the last flush whose step changed the project (not the one that ran the flush). The new optional field `flushedAt` holds the `index` of the operation whose flush ran the layout (at the end of the batch, the last operation). It is absent when the two indexes are the same. The field is additive: the other errors, the codes and the steps of the batch are unchanged.
+- **Large batches.** A batch of thousands of creations `inside` component slots no longer keeps one project version in memory per created child, and the stored structure derives from the previous version instead of being rebuilt at each creation, so memory stays flat and the time grows with the batch, not with its square (measurements in `docs/ARCHITECTURE.md#performance`).
+
 ### Change in 0.106.0 — type styles and icon packs in the batch and the reads (stage #4147)
 
 A minor (provisional): new operations, one new `style` argument and new fields in the reads; nothing that worked changes. Schema v30 and proposal `formatVersion` 18 (a proposal that has no style and no icon pack keeps its version). The model is in `docs/MODEL.md`; the proposal entities `style` and `iconPack` and the git merge are in `docs/ARCHITECTURE.md`. Everything goes through a proposal, as always.
