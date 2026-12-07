@@ -3,3 +3,4 @@
 ## Corrigido
 
 - A batch creating many markings inside component slots no longer keeps one project version in memory per created child until the end of the batch; the summary lines are unchanged (CM1 #4463, stage #4157)
+- A batch that creates materialized markings `inside` component slots no longer builds the stored structure over every materialized marking at each creation: the structure derives from the previous version across the grown materialized set (1,000 creations in 40 Boxes of a project of 10,000 materialized markings: 24.7 s to 8.5 s; the R75.13 batch in process: 172 s to 59 s on the same machine).
