@@ -203,6 +203,7 @@ describe('the server does not open code files (static)', () => {
       'libraryInstall.ts',
       'operationsFile.ts',
       'paths.ts',
+      'people.ts',
       'previewFonts.ts',
       'projects.ts',
       'proposalStore.ts',
