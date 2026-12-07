@@ -1447,7 +1447,7 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    (args) => respond(() => planLibraryUpdate(roots, args)),
+    (args, extra) => respond(() => planLibraryUpdate(roots, args, extra.signal)),
   );
 
   server.registerTool(

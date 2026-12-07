@@ -17,6 +17,7 @@ import { isImagePath } from '../src/model/components/imagePath';
 import { MAX_IMAGE_BYTES } from '../src/model/libraryImages';
 import type { pluginIssues as PluginIssues } from './pluginChecks';
 import {
+  libraryProofSteps,
   validateLibrary,
   type LibraryFile,
   type LibraryIssue,
@@ -222,6 +223,26 @@ function specDigest(spec: Spec): string {
   return found;
 }
 
+/** The report cache key of a package read: the package key, the level (3 when absent) and `digest(previous)`. */
+function reportKey(
+  pkg: ReadPackage,
+  level: 1 | 2 | 3 | undefined,
+  previous: Spec | undefined,
+): string | undefined {
+  const base = packageKeys.get(pkg);
+  if (base === undefined) return undefined;
+  return `${base}|${level ?? 3}|${previous === undefined ? '-' : specDigest(previous)}`;
+}
+
+/** What `validateLibrary` and `libraryProofSteps` take for a package read. */
+function libraryInput(pkg: ReadPackage, previous: Spec | undefined) {
+  return {
+    files: pkg.files,
+    ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
+    ...(previous === undefined ? {} : { previous }),
+  };
+}
+
 /**
  * The validator's report of a package read (decision 19): cached by the package key, the level (3 when absent) and
  * `digest(previous)`. The report is shared between calls and no caller changes it.
@@ -233,18 +254,47 @@ export function packageReport(
 ): LibraryReport {
   const run = () =>
     validateLibrary({
-      files: pkg.files,
-      ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
-      ...(previous === undefined ? {} : { previous }),
+      ...libraryInput(pkg, previous),
       ...(level === undefined ? {} : { level }),
     });
-  const base = packageKeys.get(pkg);
-  if (base === undefined) return run();
-  const key = `${base}|${level ?? 3}|${previous === undefined ? '-' : specDigest(previous)}`;
+  const key = reportKey(pkg, level, previous);
+  if (key === undefined) return run();
   const cached = reportCache.get(key);
   if (cached !== undefined) return cached;
   const report = run();
   reportCache.set(key, report);
+  return report;
+}
+
+/**
+ * `packageReport` for a call that can be cancelled (stage #3887, decisions 1 and 3): level 3 walks the steps of
+ * `libraryProofSteps` and calls `checkpoint(signal)` before each one, so a cancel stops the validation between two
+ * steps (a step in progress is not interrupted). The report is the one `packageReport` gives (deep equal) and goes
+ * into the same cache entry, but only once drained: a `Cancelled` thrown in the middle stores nothing. Levels 1 and 2,
+ * and a call with no `signal`, are `packageReport`.
+ */
+export async function steppedPackageReport(
+  pkg: ReadPackage,
+  level: 1 | 2 | 3 | undefined,
+  previous: Spec | undefined,
+  signal: AbortSignal | undefined,
+): Promise<LibraryReport> {
+  if (signal === undefined || (level !== undefined && level < 3)) {
+    return packageReport(pkg, level, previous);
+  }
+  const key = reportKey(pkg, 3, previous);
+  const cached = key === undefined ? undefined : reportCache.get(key);
+  if (cached !== undefined) {
+    await checkpoint(signal);
+    return cached;
+  }
+  const steps = libraryProofSteps(libraryInput(pkg, previous));
+  for (;;) {
+    await checkpoint(signal);
+    if (!steps.next()) break;
+  }
+  const report = steps.report();
+  if (key !== undefined) reportCache.set(key, report);
   return report;
 }
 
@@ -593,8 +643,11 @@ async function checkedLibrary(
   previous: Spec | undefined,
   level: 1 | 2 | 3 | undefined,
   formatChecks: typeof PluginIssues,
+  signal: AbortSignal | undefined,
 ): Promise<LibraryReport> {
-  const checked = packageReport(pkg, level, previous);
+  const checked = await steppedPackageReport(pkg, level, previous, signal);
+  // The file formats' checks (QuickJS plugins and their examples) are not stepped: one checkpoint before them.
+  await checkpoint(signal);
   const specPath =
     pkg.specPath ??
     (checked.spec === undefined ? undefined : specFileInPackage(pkg.files, checked.spec));
@@ -625,9 +678,16 @@ export async function validateLibraryTool(
     args.previous === undefined
       ? undefined
       : await readPreviousSpec(roots, args.previous);
-  // Between reading and validating (decision 11): the validation itself is not stepped.
+  // Between reading and validating, then between the validation's steps (stage #3887).
   await checkpoint(signal);
-  const report = await checkedLibrary(roots, pkg, previous, args.level, formatChecks);
+  const report = await checkedLibrary(
+    roots,
+    pkg,
+    previous,
+    args.level,
+    formatChecks,
+    signal,
+  );
   const errors = report.errors.map(issueView);
   // Document in an external repository: outside the package, it is checked here (a warning, never an error).
   const docWarnings = await docWarningsOf(

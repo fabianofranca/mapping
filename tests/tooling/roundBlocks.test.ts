@@ -170,7 +170,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(17);
-    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R77.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(13);

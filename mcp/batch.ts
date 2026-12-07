@@ -1265,7 +1265,7 @@ class Batch {
     const { spec, specName } = parsePackage(input.pkg);
     const impact = mode === 'update' ? checkUpdate(p, spec) : undefined;
     const warnings = requireValid(
-      validatePackage(input.pkg, previousCopy(p, spec, mode)),
+      await validatePackage(input.pkg, previousCopy(p, spec, mode), this.io.signal),
     );
     return {
       spec,
