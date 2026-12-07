@@ -745,3 +745,37 @@ describe('settle equivalence with the frozen reference', () => {
     expect(allCases()).toHaveLength(CASES);
   });
 });
+
+// Stage #4157 (CM3), decision 10: the local scan looks up the materialized set only for what passes the geometry. A
+// `before` that lacks a few markings makes those the changed ones, so the scan visits the rest of the space, with the
+// materialized markings among them, and the result must still be the frozen reference's.
+describe('the local settle with materialized markings in the visited space', () => {
+  /** `p` as it was before `count` of its markings (chosen by `rng`) existed. */
+  function withoutSome(rng: Rng, p: Project, count: number): Project {
+    const drop = new Set<string>();
+    for (let k = 0; k < count && p.markings.length > 0; k++) {
+      drop.add(rng.pick(p.markings).id);
+    }
+    return { ...p, markings: p.markings.filter((m) => !drop.has(m.id)) };
+  }
+
+  it('gives the reference result when 1 to 3 markings are new and the space holds materialized ones', () => {
+    let withMaterialized = 0;
+    for (const c of allCases()) {
+      if (materializedIds(c.project).size === 0) continue;
+      withMaterialized++;
+      const rng = makeRng(SEED + c.index * SEED_STEP + 4157);
+      const label = `seed ${SEED} case ${c.index} (materialized)`;
+      for (const count of [1, 2, 3]) {
+        const before = withoutSome(rng, c.project, count);
+        expectSameSettle(c.project, { before }, `${label} without ${count}`);
+        expectSameSettle(
+          c.project,
+          { before, minSizeOf: c.minSizeOf },
+          `${label} without ${count}, with minSizeOf`,
+        );
+      }
+    }
+    expect(withMaterialized).toBeGreaterThanOrEqual(50);
+  });
+});

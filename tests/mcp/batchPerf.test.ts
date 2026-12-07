@@ -60,6 +60,16 @@ const RENAME_SPEEDUP_FLOOR = 5;
  */
 const BUDGET_1000_BOXES_MS = 20_000;
 /**
+ * Stage #4157 (CM2), decision 7: 1,000 creations `inside` 40 Boxes of the siblings project (10,000 materialized markings).
+ * A materialized creation derives the stored structure from the previous version, across the grown materialized set,
+ * instead of building it over every materialized marking. Measured on one machine: 24,688 ms on the epic before CM2 (the
+ * structure was built in full, a third of the time), 8,544 ms after (median of 3 batches, after a warm-up). Three times
+ * the measurement is 25.6 s, above the time before the change, which would let the case pass without the derivation; the
+ * cap is 20 s, which fails before the change and leaves 2.3× for a slower runner. The model tests of
+ * `tests/model/settleStructureDerive.test.ts` check that the structure is derived, and not only fast.
+ */
+const BUDGET_1000_BOXES_10K_MS = 20_000;
+/**
  * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): `plan_changes` of 4,000 creations `inside` 80
  * boxes in a project of 2,500 markings, ~27 s measured locally (~75 s on BL2's code in the cloud); cap = 3× the measurement.
  */
@@ -81,10 +91,11 @@ const PLAIN_MATERIALIZED_RATIO = 2;
  * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
  * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
  * types the new version changes; here none, so its extra cost is the package validation and the catalog, not a tree per
- * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR); the target is 1.5×, and
- * the budget leaves headroom for the runner.
+ * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR).
+ * Stage #4157, decision 18 (#3968): the real guard is the structural assertion that no tree was laid out; this ratio stays
+ * only as a loose guard at 4× (6.6× before the fix still fails it), so the runner's noise cannot turn it red. R75.8 keeps 1.6×.
  */
-const UPDATE_VS_PLAIN_RATIO = 2.5;
+const UPDATE_VS_PLAIN_RATIO = 4;
 /** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
 const TREE_VS_LIST_RATIO = 2;
 /** The size of that comparison (stage #3596, CS3): the list is blind inside a slot, so 1,000 of them cost what the tree's 1,000 nodes do. */
@@ -793,18 +804,37 @@ describe('MCP batch at scale', () => {
         })),
       ];
 
-      async function plainMs(project: LoadedProject): Promise<number> {
+      async function plainMs(project: LoadedProject, count = 1000): Promise<number> {
         const start = performance.now();
         const result = await runBatch(
           project,
-          plainCreations(1000) as never,
+          plainCreations(count) as never,
           BATCH_IO as never,
         );
         const ms = performance.now() - start;
         expect(result.errors).toEqual([]);
-        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
+        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(count);
         return ms;
       }
+
+      // Stage #4157 (CM2), decision 7: 1,000 labels created `inside` 40 Boxes of this project cost what a creation costs
+      // with a stored structure derived from the previous version, not built over the 10,000 materialized markings.
+      budgetIt(
+        '1,000 creations inside 40 Boxes of a project of 10,000 materialized markings under budget',
+        OPTIONS,
+        async () => {
+          const boxes = loaded.project.annotations
+            .filter((a) => a.type?.typeId === 'box')
+            .slice(0, 40)
+            .map((a) => a.markingId);
+          expect(boxes).toHaveLength(40);
+          const ms = await medianInsideBatchMs(loaded, boxes, 1000);
+          console.info(
+            `budget · 1,000 creations inside 40 Boxes of 10,000 materialized markings: ${ms.toFixed(0)} ms (cap ${BUDGET_1000_BOXES_10K_MS} ms)`,
+          );
+          expect(ms).toBeLessThan(BUDGET_1000_BOXES_10K_MS);
+        },
+      );
 
       budgetIt(
         '1,000 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
@@ -831,6 +861,38 @@ describe('MCP batch at scale', () => {
             ratio,
             PLAIN_MATERIALIZED_RATIO,
             'plain materialized/observation ratio (the value is a ratio, not ms)',
+          );
+        },
+      );
+
+      // Stage #4157 (CM3), decisions 9 to 11: `idInUse` reads a map of ids and the settle scan looks up the materialized set
+      // only for what passes the geometry, so the R75.11 batch (3,999 creations and the container) does not grow with the
+      // materialized markings.
+      budgetIt(
+        '3,999 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
+        OPTIONS,
+        async () => {
+          const observation = {
+            project: buildLargeProject({ images: 400 }),
+            location: { name: 'big' },
+          } as never as LoadedProject;
+          await plainMs(observation, 3999); // warm-up
+          await plainMs(loaded, 3999);
+          const materialized: number[] = [];
+          const plain: number[] = [];
+          for (let i = 0; i < 3; i++) {
+            plain.push(await plainMs(observation, 3999));
+            materialized.push(await plainMs(loaded, 3999));
+          }
+          const [m, o] = [median(materialized), median(plain)];
+          const ratio = m / o;
+          console.info(
+            `budget · 3,999 plain creations: 10,000 materialized ${m.toFixed(0)} ms · 10,000 observation ${o.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${PLAIN_MATERIALIZED_RATIO}×)`,
+          );
+          expectBelow(
+            ratio,
+            PLAIN_MATERIALIZED_RATIO,
+            'plain materialized/observation ratio at 3,999 (the value is a ratio, not ms)',
           );
         },
       );
@@ -1054,7 +1116,7 @@ describe('MCP batch at scale', () => {
     // plain batch on the same project. Before the change every tree of the library was laid out again (the ratio between
     // project sizes cannot tell it apart: a linear re-layout grows like the plain batch).
     budgetIt(
-      'a library update that changes no used component costs under 2.5× a plain batch on 4,000 markings',
+      'a library update that changes no used component lays out no tree and costs under 4× a plain batch on 4,000 markings',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-update-'));
@@ -1074,6 +1136,12 @@ describe('MCP batch at scale', () => {
         };
         const plain = [{ op: 'update_project' }] as Operation[];
         const update = [{ op: 'update_specialization', file: v2 }] as Operation[];
+        // Structural guard (stage #4157, decision 18): no tree was laid out, so the markings are the very array of `before`.
+        const probe = await prepareBatch(workspace, location, update, {
+          now: () => Date.now(),
+        });
+        expect(probe.result.errors).toEqual([]);
+        expect(probe.result.project.markings).toBe(probe.result.before.markings);
         // 1 warm-up, then 7 interleaved rounds, so both see the same heap and cache state.
         await batchMs(plain);
         await batchMs(update);

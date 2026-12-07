@@ -7,6 +7,7 @@ import {
   type AnnotationGroup,
   type MarkingGroup,
 } from './indexDerive';
+import { layered } from './layeredMap';
 import type { Spec, SpecLayer } from './spec';
 import type { ResolvedType } from './specLookup';
 import type {
@@ -717,17 +718,52 @@ export function annotationOf(p: Project, id: string): Annotation {
   return projectIndex(p).annotations.get(id) ?? fail('not-found', id);
 }
 
+/** Lists whose id maps `markingIds` derives the next one from: the last few, newest first. */
+const ID_RING_LIMIT = 4;
+// Strong references on purpose, like `recent` (see `docs/ARCHITECTURE.md`, "Performance": a `WeakRef` would keep every
+// intermediate list of a batch alive until the batch ends). The ring holds the lists; the maps hold ids only.
+let idRing: {
+  readonly list: readonly Marking[];
+  readonly ids: ReadonlyMap<string, true>;
+}[] = [];
+const markingIdMaps = new WeakMap<readonly Marking[], ReadonlyMap<string, true>>();
+
+/** Empties the rings of recent versions: the index's and the marking-id maps' (`releaseRecentProjects`). */
+export function clearRecentIndexes(): void {
+  recent = [];
+  idRing = [];
+}
+
+/** The ids of `list` (a repeated id counts once), derived from a recent list when it differs by a few items. */
+function markingIds(list: readonly Marking[]): ReadonlyMap<string, true> {
+  const known = markingIdMaps.get(list);
+  if (known !== undefined) return known;
+  let ids: ReadonlyMap<string, true> | undefined;
+  for (const prev of idRing) {
+    const delta = diffItems(prev.list, list);
+    if (delta === null) continue;
+    const added = new Map<string, true>();
+    for (const m of delta.added) added.set(m.id, true);
+    ids = layered(prev.ids, added);
+    break;
+  }
+  ids ??= new Map(list.map((m) => [m.id, true as const]));
+  markingIdMaps.set(list, ids);
+  idRing = [{ list, ids }, ...idRing].slice(0, ID_RING_LIMIT);
+  return ids;
+}
+
 /**
  * The id already belongs to a marking, an arrow or a container (`projectIndex` treats them as a
- * single space). It scans the arrays instead of using the index: whoever creates an item at each
- * project version cannot pay for building the index per creation.
-
+ * single space). It reads maps of ids derived from the previous version's instead of the index or a scan: whoever
+ * creates an item at each project version cannot pay for building the index per creation, nor for a pass over the
+ * markings. The answer is the scan's.
  */
 export function idInUse(p: Project, id: string): boolean {
   return (
-    p.markings.some((m) => m.id === id) ||
-    p.arrows.some((a) => a.id === id) ||
-    p.containers.some((c) => c.id === id) ||
-    p.pages.some((g) => g.id === id)
+    markingIds(p.markings).has(id) ||
+    sharedIds(p.arrows).has(id) ||
+    sharedIds(p.containers).has(id) ||
+    sharedIds(p.pages).has(id)
   );
 }

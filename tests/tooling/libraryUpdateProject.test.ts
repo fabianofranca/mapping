@@ -114,6 +114,40 @@ describe('scripts/testing/library-update-project.mjs', () => {
     }
   }, 120_000);
 
+  it('writes the same containers and markings as plain markings with --plain, and refuses biblio', () => {
+    const root = mkdtempSync(join(tmpdir(), 'library-update-project-plain-'));
+    try {
+      const run = (name: string, extra: string[]) =>
+        execFileSync(
+          'node',
+          [SCRIPT, '--containers', '1', '--name', name, '--root', root, ...extra],
+          { encoding: 'utf8' },
+        );
+      run('mat', []);
+      run('obs', ['--plain']);
+      type Saved = {
+        markings: { rect: unknown; containerId: string | null; annotationId?: unknown }[];
+        containers: unknown[];
+        annotations: unknown[];
+      };
+      const read = (name: string) =>
+        JSON.parse(readText(join(root, name, 'mapping.json'))) as Saved;
+      const mat = read('mat');
+      const obs = read('obs');
+      expect(obs.markings).toHaveLength(mat.markings.length);
+      expect(obs.containers).toHaveLength(mat.containers.length);
+      expect(obs.annotations).toHaveLength(0);
+      expect(mat.annotations.length).toBeGreaterThan(0);
+      expect(() =>
+        execFileSync('node', [SCRIPT, '--containers', '1', '--plain', '--root', root], {
+          stdio: 'pipe',
+        }),
+      ).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it('prints the usage, and writes nothing, when --root is missing', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'library-update-project-cwd-'));
     try {

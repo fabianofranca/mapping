@@ -104,6 +104,20 @@ function insideAny(
   return false;
 }
 
+/** Does the rectangle `(x, y, x2, y2)` contain (equal included) any of the boxes `[x, y, x2, y2, ...]`? */
+function coversAny(
+  box: readonly number[],
+  x: number,
+  y: number,
+  x2: number,
+  y2: number,
+): boolean {
+  for (let q = 0; q < box.length; q += 4) {
+    if (coversBox(box, q, x, y, x2, y2)) return true;
+  }
+  return false;
+}
+
 interface Scan {
   /** The markings to review. */
   readonly entries: readonly Entry[];
@@ -129,8 +143,11 @@ function scan(
   const entries: Entry[] = [];
   const seeded: Entry[][] = seeds.map(() => []);
   const complete = visitSpace(list, entry, skip, seeds, (i, x, y, x2, y2) => {
+    // Geometry first: the materialized set is looked up only for a marking inside a changed rectangle or covering a seed.
+    const inside = insideAny(box, x, y, x2, y2);
+    if (!inside && !coversAny(seedBox, x, y, x2, y2)) return true;
     if (solid.has((list[i] as Marking).id)) return true;
-    if (insideAny(box, x, y, x2, y2)) {
+    if (inside) {
       if (entries.length >= LOCAL_DIRTY) return false;
       entries.push({ m: list[i] as Marking, i });
     }
@@ -162,6 +179,7 @@ function candidatesOf(
   const out: Entry[][] = dirty.map(() => []);
   const dirtyBox = boxesOf(dirty.map((d) => d.m.rect));
   visitSpace(list, entry, skip, extras, (i, x, y, x2, y2) => {
+    if (!coversAny(dirtyBox, x, y, x2, y2)) return true;
     if (solid.has((list[i] as Marking).id)) return true;
     for (let k = 0; k < dirty.length; k++) {
       if ((dirty[k] as Entry).i !== i && coversBox(dirtyBox, k * 4, x, y, x2, y2)) {

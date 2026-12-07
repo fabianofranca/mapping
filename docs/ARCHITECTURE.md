@@ -554,6 +554,17 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   project of 10,000 markings take ~7.4 s, the same as the 1,000 `create_marking` operations of its list (tree/list 1.04×,
   budget 2×; `TREE_VS_LIST_NODES` is 1,000 since the list is blind inside a slot). The growth budget (250 → 1,000 nodes,
   cap 6×) measures 5.0×.
+  **Stage #4157 (materialized batch at scale):** a batch that grows the materialized set (creations `inside` Boxes) no longer
+  rebuilds the stored structure and the indexes in full at each creation: the derivation covers a **grown** materialized set
+  (the markings appended since the recent version are read, everything else is reused), a new id is checked against the
+  ids of the version it derives from instead of scanning the list, the scan of the settle looks up the materialized set only
+  for what passes the geometry test, and the layered maps merge with a larger factor (about 7 layers to look up in a
+  10,000-key index instead of about 13). Closing or switching a project in the app releases the recent-version rings. Measured
+  on a 4-CPU cloud container with the epic's `dist-mcp` (R75): 4,000 plain creations in a project of 10,000 materialized
+  markings take 1.45× the same batch in its twin of 10,000 plain markings (budget 2×); 800 creations in one Box take 3.6× 200
+  (budget 6×); 4,040 creations in 40 Boxes of the 10,000-marking project take 44 to 47 s (141 s before the stage; the 30 s
+  goal is not met yet) and 35.8 s under `--max-old-space-size=1024` with no abort (R75.14). The `update_specialization`
+  budget asserts structurally that no tree was laid out and keeps its time ratio only as a 4× guard.
 - **The design audit in a batch** (stage #3587, DA6): `plan_changes`, `propose_changes` and `revise_proposal` audit, after the
   batch, only the containers that hold a marking it created, changed or deleted and those it changed itself
   (`changedContainers`, `mcp/drawingProof.ts`), with the nine design checks in the effective drawing mode, on the drawings

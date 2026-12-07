@@ -3,12 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
+  addTypedAnnotation,
   materializedIds,
   natureOf,
   removeAnnotation,
+  type Annotation,
   type Project,
 } from '../../src/model';
+import { grownBy, natureChanges } from '../../src/model/nature';
+import { SPEC_ID } from './componentFixtures';
 import {
+  COMPONENT_LAYER,
   materialize,
   plainTyped,
   r,
@@ -69,5 +74,179 @@ describe('natureOf', () => {
     const p = materialize(base(), 'A');
     const moved = { ...p, markings: [...p.markings].reverse() };
     expect(materializedIds(moved)).toBe(materializedIds(p));
+  });
+});
+
+/** The ids whose nature differs, read by walking both sets: the reference `natureChanges` must give. */
+function walked(before: Project, next: Project): Set<string> {
+  const was = materializedIds(before);
+  const now = materializedIds(next);
+  const out = new Set<string>();
+  for (const id of was) if (!now.has(id)) out.add(id);
+  for (const id of now) if (!was.has(id)) out.add(id);
+  return out;
+}
+
+const sorted = (ids: ReadonlySet<string> | null): string[] | null =>
+  ids === null ? null : [...ids].sort();
+
+/** Another annotation of a component type on the same marking (the `box` type of the structure fixtures also declares one). */
+let extra = 0;
+const secondComponent = (p: Project, markingId: string): Project => ({
+  ...addTypedAnnotation(p, {
+    id: `A_${markingId}_text${extra++}`,
+    markingId,
+    layerId: COMPONENT_LAYER,
+    type: { specId: SPEC_ID, typeId: 'text' },
+  }),
+  markings: p.markings,
+});
+
+// Stage #4157 (CM2), decisions 4 and 5: the materialized set records its own growth, and `natureChanges` reads it.
+describe('grownBy', () => {
+  it('a pure addition: the ids the new set has and the old one has not', () => {
+    const from = materialize(base(), 'A');
+    const to = materialize(from, 'B');
+    const was = materializedIds(from);
+    const now = materializedIds(to);
+    expect(now).not.toBe(was);
+    expect(sorted(grownBy(was, now))).toEqual(['B']);
+  });
+
+  it('several annotations appended at once: only the markings that were not materialized', () => {
+    const from = materialize(base(), 'A');
+    const own = from.annotations[0] as Annotation;
+    // One version that appends three annotations (a component one for the materialized `A`, and two new markings).
+    const to: Project = {
+      ...from,
+      annotations: [
+        ...from.annotations,
+        { ...own, id: 'X_A' },
+        { ...own, id: 'X_B', markingId: 'B' },
+        { ...own, id: 'X_N', markingId: 'N' },
+      ],
+    };
+    expect(sorted(grownBy(materializedIds(from), materializedIds(to)))).toEqual([
+      'B',
+      'N',
+    ]);
+  });
+
+  it('a component annotation on an already materialized marking adds nothing: the same set, no growth', () => {
+    const from = materialize(base(), 'A');
+    const to = secondComponent(from, 'A');
+    const was = materializedIds(from);
+    expect(materializedIds(to)).toBe(was);
+    expect(grownBy(was, materializedIds(to))).toBeNull();
+    expect(natureChanges(from, to).size).toBe(0);
+  });
+
+  it('a replaced annotation that stays a component one adds nothing', () => {
+    const from = materialize(base(), 'A');
+    const to: Project = {
+      ...from,
+      annotations: from.annotations.map((a) => ({ ...a })),
+    };
+    const was = materializedIds(from);
+    expect(grownBy(was, materializedIds(to))).toBeNull();
+    expect(natureChanges(from, to).size).toBe(0);
+  });
+
+  it('a removal is not a growth', () => {
+    const from = materialize(materialize(base(), 'A'), 'B');
+    const to = removeAnnotation(from, 'A_B_text');
+    const was = materializedIds(from);
+    const now = materializedIds(to);
+    expect(now.has('B')).toBe(false);
+    expect(grownBy(was, now)).toBeNull();
+    expect([...natureChanges(from, to)]).toEqual(['B']);
+  });
+
+  it('a set read in full has no recorded growth, and neither have two unrelated sets', () => {
+    const one = materializedIds(materialize(base(), 'A'));
+    const other = materializedIds(materialize(base(), 'B'));
+    expect(grownBy(one, other)).toBeNull();
+    expect(grownBy(one, one)).toBeNull();
+  });
+
+  it('a pair that left the ring is forgotten, so the caller builds in full', () => {
+    const sets: ReadonlySet<string>[] = [];
+    let p = materialize(base(), 'A');
+    sets.push(materializedIds(p));
+    for (let i = 0; i < 6; i++) {
+      p = { ...p, markings: [...p.markings, raw(`X${i}`, r(i * 6, 450, 5, 5))] };
+      p = materialize(p, `X${i}`);
+      sets.push(materializedIds(p));
+    }
+    const at = (i: number) => sets[i] as ReadonlySet<string>;
+    // The ring holds the last four growths: the first two are gone, the last one is there.
+    expect(grownBy(at(0), at(1))).toBeNull();
+    expect(grownBy(at(1), at(2))).toBeNull();
+    expect(sorted(grownBy(at(5), at(6)))).toEqual(['X5']);
+  });
+
+  it('growths in a row answer as one: the ids added along the chain, as far as the ring holds it', () => {
+    const sets: ReadonlySet<string>[] = [];
+    let p = materialize(base(), 'A');
+    sets.push(materializedIds(p));
+    for (let i = 0; i < 6; i++) {
+      p = { ...p, markings: [...p.markings, raw(`X${i}`, r(i * 6, 450, 5, 5))] };
+      p = materialize(p, `X${i}`);
+      sets.push(materializedIds(p));
+    }
+    const at = (i: number) => sets[i] as ReadonlySet<string>;
+    expect(sorted(grownBy(at(4), at(6)))).toEqual(['X4', 'X5']);
+    expect(sorted(grownBy(at(2), at(6)))).toEqual(['X2', 'X3', 'X4', 'X5']);
+    // Five steps back: the first of them left the ring.
+    expect(grownBy(at(1), at(6))).toBeNull();
+    // Never the other way round, and never from a set to itself.
+    expect(grownBy(at(6), at(4))).toBeNull();
+    expect(grownBy(at(6), at(6))).toBeNull();
+  });
+
+  it('the recorded ids are read-only data: a later version cannot change them', () => {
+    const from = materialize(base(), 'A');
+    const mid = materialize(from, 'B');
+    const added = grownBy(materializedIds(from), materializedIds(mid));
+    materialize(mid, 'N');
+    expect(sorted(added)).toEqual(['B']);
+  });
+});
+
+describe('natureChanges from the growth', () => {
+  it('gives the ids the annotations made materialized', () => {
+    const from = materialize(base(), 'A');
+    const to = materialize(from, 'B');
+    expect([...natureChanges(from, to)]).toEqual(['B']);
+  });
+
+  it('is the walk of both sets on random sequences of additions, removals and replacements', () => {
+    let seed = 7;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const ids = ['A', 'B', 'N'];
+    let p = base();
+    for (let k = 0; k < 120; k++) {
+      const id = ids[Math.floor(rand() * ids.length)] as string;
+      const roll = Math.floor(rand() * 5);
+      let next: Project;
+      const has = (suffix: string) =>
+        p.annotations.some((a) => a.id === `A_${id}_${suffix}`);
+      if (roll === 0) next = has('text') ? p : materialize(p, id);
+      else if (roll === 1) next = secondComponent(p, id);
+      else if (roll === 2)
+        next = p.annotations.some((a) => a.id === `A_${id}_text`)
+          ? removeAnnotation(p, `A_${id}_text`)
+          : p;
+      else if (roll === 3) next = has('plain') ? p : plainTyped(p, id);
+      else next = { ...p, annotations: p.annotations.map((a) => ({ ...a })) };
+      // The answer is the walk's, whether or not the growth was recorded.
+      expect(sorted(natureChanges(p, next)), `step ${k}`).toEqual(
+        sorted(walked(p, next)),
+      );
+      p = next;
+    }
   });
 });
