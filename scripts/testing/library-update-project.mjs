@@ -6,6 +6,8 @@
 // N is from 1 to 50. Prints the three paths, one per line. Refuses a project folder that already exists.
 // `--name <folder>` (default `biblio`): with a name other than `biblio` it writes only `<root>/<name>/`, without `ms-v2`
 // and `ms-v3`, and prints that one path (R75.11 and R75.13: `--containers 50 --name grande10k`, 10,000 markings).
+// `--plain` (needs a `--name` other than `biblio`): the same containers and the same markings in the same order, but each one a
+// plain `create_marking` with its container and `rect`, no annotation and no `inside` (R75.11's observation-only twin).
 import { build } from 'esbuild';
 import {
   cpSync,
@@ -30,6 +32,11 @@ const option = (name) => {
 const count = Number(option('containers'));
 const rootArg = option('root');
 const name = option('name') ?? 'biblio';
+const plain = args.includes('--plain');
+if (plain && name === 'biblio') {
+  console.error('--plain needs a --name other than biblio');
+  process.exit(2);
+}
 if (
   !Number.isInteger(count) ||
   count < 1 ||
@@ -38,7 +45,7 @@ if (
   !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)
 ) {
   console.error(
-    'usage: library-update-project.mjs --containers <1 to 50> --root <dir> [--name <folder>]',
+    'usage: library-update-project.mjs --containers <1 to 50> --root <dir> [--name <folder>] [--plain]',
   );
   process.exit(2);
 }
@@ -143,7 +150,29 @@ try {
   };
   const built = await m.runBatch(loaded, operations, io);
   if (built.errors.length > 0) throw new Error(JSON.stringify(built.errors.slice(0, 3)));
-  writeFileSync(join(biblio, 'mapping.json'), m.serialize(built.project));
+  let written = built.project;
+  if (plain) {
+    // The built project's containers and markings, in list order, as plain observation markings over the same library.
+    const index = new Map(built.project.containers.map((c, i) => [c.id, i]));
+    const plainOperations = [
+      ...built.project.containers.map((_, i) => ({
+        op: 'add_container',
+        as: `$c${i}`,
+        width: 1200,
+        height: 900,
+        background: '#FFFFFF',
+      })),
+      ...built.project.markings.map((marking) => ({
+        op: 'create_marking',
+        container: `$c${index.get(marking.containerId)}`,
+        rect: { ...marking.rect },
+      })),
+    ];
+    const flat = await m.runBatch(loaded, plainOperations, io);
+    if (flat.errors.length > 0) throw new Error(JSON.stringify(flat.errors.slice(0, 3)));
+    written = flat.project;
+  }
+  writeFileSync(join(biblio, 'mapping.json'), m.serialize(written));
 
   if (withVersions) {
     const bump = (dir, version) => {

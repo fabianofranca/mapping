@@ -91,10 +91,11 @@ const PLAIN_MATERIALIZED_RATIO = 2;
  * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
  * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
  * types the new version changes; here none, so its extra cost is the package validation and the catalog, not a tree per
- * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR); the target is 1.5×, and
- * the budget leaves headroom for the runner.
+ * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR).
+ * Stage #4157, decision 18 (#3968): the real guard is the structural assertion that no tree was laid out; this ratio stays
+ * only as a loose guard at 4× (6.6× before the fix still fails it), so the runner's noise cannot turn it red. R75.8 keeps 1.6×.
  */
-const UPDATE_VS_PLAIN_RATIO = 2.5;
+const UPDATE_VS_PLAIN_RATIO = 4;
 /** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
 const TREE_VS_LIST_RATIO = 2;
 /** The size of that comparison (stage #3596, CS3): the list is blind inside a slot, so 1,000 of them cost what the tree's 1,000 nodes do. */
@@ -1115,7 +1116,7 @@ describe('MCP batch at scale', () => {
     // plain batch on the same project. Before the change every tree of the library was laid out again (the ratio between
     // project sizes cannot tell it apart: a linear re-layout grows like the plain batch).
     budgetIt(
-      'a library update that changes no used component costs under 2.5× a plain batch on 4,000 markings',
+      'a library update that changes no used component lays out no tree and costs under 4× a plain batch on 4,000 markings',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-update-'));
@@ -1135,6 +1136,12 @@ describe('MCP batch at scale', () => {
         };
         const plain = [{ op: 'update_project' }] as Operation[];
         const update = [{ op: 'update_specialization', file: v2 }] as Operation[];
+        // Structural guard (stage #4157, decision 18): no tree was laid out, so the markings are the very array of `before`.
+        const probe = await prepareBatch(workspace, location, update, {
+          now: () => Date.now(),
+        });
+        expect(probe.result.errors).toEqual([]);
+        expect(probe.result.project.markings).toBe(probe.result.before.markings);
         // 1 warm-up, then 7 interleaved rounds, so both see the same heap and cache state.
         await batchMs(plain);
         await batchMs(update);
