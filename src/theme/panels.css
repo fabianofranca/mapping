@@ -837,6 +837,12 @@ button.tree-toggle:hover {
   overflow-y: auto;
 }
 
+/* Components: the list keeps a floor (`--size-catalog-list-min`); when the area above it is tall
+   (warnings in a narrow window), that area scrolls with the list instead of squeezing it. */
+.catalog-window-panel[data-tab='components'] > .catalog {
+  overflow-y: auto;
+}
+
 .catalog-window .tabs {
   margin-bottom: 0;
 }

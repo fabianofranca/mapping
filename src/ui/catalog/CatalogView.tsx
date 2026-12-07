@@ -275,7 +275,7 @@ export function CatalogView({
   // index sits below the notice (its height, margin included, goes in `--catalog-notice-offset`).
   useEffect(() => {
     const content = dialogContentRef.current;
-    const note = content?.querySelector<HTMLElement>('[role="status"]');
+    const note = content?.querySelector<HTMLElement>('[data-catalog-notice]');
     if (!content || !note) return;
     const sync = () => {
       const margin = Number.parseFloat(getComputedStyle(note).marginBottom) || 0;
@@ -481,7 +481,7 @@ export function CatalogView({
         {layout === 'split' && (
           <div class="catalog-detail" ref={detailRef}>
             {notice !== null && (
-              <p class="catalog-notice muted" role="status">
+              <p class="catalog-notice muted" role="status" data-catalog-notice>
                 {notice}
               </p>
             )}
@@ -511,7 +511,7 @@ export function CatalogView({
         >
           <div class="catalog-dialog-content" ref={dialogContentRef}>
             {notice !== null && (
-              <p class="catalog-notice muted" role="status">
+              <p class="catalog-notice muted" role="status" data-catalog-notice>
                 {notice}
               </p>
             )}

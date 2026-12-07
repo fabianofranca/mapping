@@ -43,7 +43,8 @@
 
 .catalog-list-scroll {
   flex: 1;
-  min-height: 0;
+  /* A floor, so a tall block above (warnings in a narrow window) never leaves the list a sliver. */
+  min-height: var(--size-catalog-list-min);
   min-width: 0;
   position: relative;
   overflow-y: auto;
@@ -204,6 +205,8 @@
 }
 
 .catalog-section h3 {
+  /* Below the sticky notice when one is shown, so "On this page" never leaves a heading under it. */
+  scroll-margin-top: var(--catalog-notice-offset, 0);
   margin: 0 0 var(--space-2);
   font: var(--t-text-heading);
 }

@@ -816,6 +816,17 @@ describe('layout list: maximize (CP4, #4368)', () => {
     expect(dialogClass().contains('dialog-max')).toBe(true);
   });
 
+  it('without a notice, the index offset stays unset even while validating', async () => {
+    const { user } = view({ layout: 'list', validating: true });
+    await user.click(entryButton('Card'));
+    const dialog = await screen.findByRole('dialog');
+    const content = dialog.querySelector<HTMLElement>('.catalog-dialog-content');
+    if (content === null) throw new Error('no dialog content');
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+    expect(content.querySelector('.catalog-notice')).toBeNull();
+    expect(content.style.getPropertyValue('--catalog-notice-offset')).toBe('');
+  });
+
   it('closing and reopening starts at the normal size', async () => {
     const { user } = view({ layout: 'list' });
     await user.click(entryButton('Card'));

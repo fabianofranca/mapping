@@ -114,3 +114,31 @@ test.describe('minimum window', () => {
     });
   }
 });
+
+// Review of #4351 (finding 4): on the Components tab everything above the list used to stay fixed
+// and the list shrank without a floor. With a tall block above it (a tall validation line stands
+// in for several warnings in a narrow window), at least a few rows must stay reachable and the
+// window body scrolls instead.
+test.describe('minimum window: list floor', () => {
+  test.use({ viewport: { width: 900, height: 720 } });
+
+  test('the list keeps room for about four rows when the area above it is tall', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await openCatalogWindow(page);
+    const list = page.locator('.catalog-window .catalog-list-scroll');
+    await expect(list.locator('button[data-type-id]').first()).toBeVisible();
+    await page.locator('.catalog-validation').evaluate((el: HTMLElement) => {
+      const filler = document.createElement('div');
+      filler.style.height = '600px';
+      el.append(filler);
+    });
+    const row = await list
+      .locator('button[data-type-id]')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().height);
+    const height = await list.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(row * 4);
+  });
+});
