@@ -1,4 +1,4 @@
-# Tester on Actions hang guard — [Não lançado] (épico `epic/tester-actions-hang`, PR #4498, MCP unchanged, schema v30 unchanged)
+# Tester on Actions hang guard — 2026-12-06 (épico `epic/tester-actions-hang`, PR #4498, MCP unchanged, schema v30 unchanged)
 
 ## Corrigido
 
