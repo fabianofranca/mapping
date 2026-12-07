@@ -442,6 +442,13 @@ export const templatePtBR: {
   'model.spec.usageAliasesMax': 'no máximo {max} apelidos',
   'model.spec.usageAliasRepeated': 'o apelido "{alias}" está repetido',
   'model.spec.patternsShape': 'deve ser uma lista de padrões',
+  'model.spec.catalogSectionsShape': 'deve ser uma lista de ids de seção',
+  'model.spec.catalogSectionInvalid': 'a seção "{id}" é inválida; use {list} ou {last}',
+  'model.spec.catalogSectionRepeated': 'a seção "{id}" está repetida',
+  'model.spec.catalogHeaderShape': 'deve ser uma lista de partes do cabeçalho',
+  'model.spec.catalogHeaderPartInvalid':
+    'a parte do cabeçalho "{id}" é inválida; use {list} ou {last}',
+  'model.spec.catalogHeaderPartRepeated': 'a parte do cabeçalho "{id}" está repetida',
   'model.spec.patternsMax': 'no máximo {max} padrões',
   'model.spec.patternFileRepeated': 'o arquivo "{path}" já é o arquivo do padrão "{id}"',
   'model.spec.usageEmphasisShape':
