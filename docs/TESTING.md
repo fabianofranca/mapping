@@ -673,7 +673,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- /roteiros -->
 <!-- roteiros: R75 -->
 
-- R75 uses its own project `lotes` in `ROOT`, a copy of `REPO/tests/fixtures/materialized-size/`, batches that the shell writes in `S/scratch/`, the projects `biblio`, `grande10k` and `grande10k-obs` and the library copies `ms-v2` and `ms-v3` that `scripts/testing/library-update-project.mjs` writes in `ROOT` (R75.8 to R75.10), the two 10,000-marking projects `grande10k` and `grande10k-obs` that the same generator writes (R75.11 to R75.14) and a work folder `W75`; the shell, `jq`, ImageMagick, Node (the generator) and the MCP client over stdio. Its steps follow in sequence and depend on no other script. No app, no visual pass. Without the MCP, mark the whole script "not executed (no MCP)".
+- R75 uses its own project `lotes` in `ROOT` (a copy of `REPO/tests/fixtures/materialized-size/`), batches that the shell writes in `S/scratch/`, the projects `biblio`, `grande10k` and `grande10k-obs` and the copies `ms-v2` and `ms-v3` that `scripts/testing/library-update-project.mjs` writes in `ROOT`, and a work folder `W75`. Its steps follow in sequence and depend on no other script. No app, no visual pass. Without the MCP, mark the whole script "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R79 -->
