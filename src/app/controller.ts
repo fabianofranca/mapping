@@ -54,7 +54,9 @@ import { readProjectZip, writeProjectZip, zipFileName } from '../storage/zip';
 import type { DisplayImages } from '../store/displayImages';
 import type { HistoryTarget } from '../store/historySession';
 import { openLibraryPreview, type LibraryPreview } from '../store/libraryPreview';
+import { peopleSourceOf, readSharedOnOpen } from '../store/sharedFolder';
 import { openSession, type ProjectSession } from '../store/session';
+import { sharedFolders } from '../storage/sharedFolders';
 import {
   pickPackageDirectory,
   readPackageFromDirectory,
@@ -253,6 +255,13 @@ async function openLoaded(
   const localInitial = localStore ? await localStore.load(project.project.id) : [];
   // The previous project's versions leave the model's rings before the new one fills them (stage #4157, decision 14).
   releaseRecentProjects();
+  // The project's shared folder (stage #4378, decisions 20 and 28): the declaration and where this
+  // computer finds the folder, read in the open's click so a dropped permission is asked for once.
+  const sharedOpen = await readSharedOnOpen(storage, sharedFolders, {
+    readOnly: loaded.readOnly,
+    fromClick: true,
+  });
+  const peopleSource = peopleSourceOf(sharedOpen, storage, sharedFolders);
   const session = openSession({
     storage,
     project,
@@ -272,7 +281,18 @@ async function openLoaded(
     localPerspectives: { store: localStore, initial: localInitial },
     proposals: await loadProposals(storage),
     threads: await loadThreads(storage),
-    people: await loadPeople(storage),
+    ...(peopleSource.storage === null
+      ? {}
+      : { people: await loadPeople(peopleSource.storage, peopleSource.prefix) }),
+    ...(target.handle === undefined
+      ? {}
+      : {
+          sharedFolder: {
+            open: sharedOpen,
+            folders: sharedFolders,
+            projectFolder: target.handle,
+          },
+        }),
     prepareImage,
     // Wrote the `mapping.json` (with content that has not yet left in a zip), a `proposal.json` or a
     // thread (`comments/`):

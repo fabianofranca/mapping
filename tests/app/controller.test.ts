@@ -7,6 +7,12 @@ import {
   deserialize,
   parsePersonText,
   parseProposalText,
+  SCHEMA_VERSION,
+  createSharedMarker,
+  serializeSharedLink,
+  serializeSharedMarker,
+  SHARED_FORMAT_VERSION,
+  SHARED_LINK_FORMAT,
   serialize,
   serializePerson,
   serializeProposal,
@@ -939,6 +945,141 @@ describe('anchored conversations (stage Comments)', () => {
     if (!exported.ok) throw new Error(exported.error);
     const zip = await JSZip.loadAsync(await exported.value.file.arrayBuffer());
     expect(Object.keys(zip.files).some((p) => p.startsWith('comments'))).toBe(false);
+  });
+});
+
+describe('project shared folder (stage #4378)', () => {
+  // A new id per test: the folders database outlives the tests.
+  let counter = 0;
+  let ID = '';
+  beforeEach(() => {
+    ID = `team-${++counter}`;
+  });
+  const PATH = '../../shared';
+  const AT = '2026-12-04T12:00:00.000Z';
+  const ana = createPerson({ id: 'A', name: 'Ana', email: 'ana@example.com', at: AT });
+  const bia = createPerson({ id: 'B', name: 'Bia', email: 'bia@example.com', at: AT });
+  const declaration = () =>
+    serializeSharedLink({
+      format: SHARED_LINK_FORMAT,
+      formatVersion: SHARED_FORMAT_VERSION,
+      id: ID,
+      path: PATH,
+    });
+
+  /** A project folder with its own `ana` and, optionally, a declaration; the team folder has `bia`. */
+  function scenario(declared: string | null) {
+    const root = folderWith({ 'mapping.json': serialize(sampleProject()) });
+    root.put('people/A.json', serializePerson(ana));
+    if (declared !== null) root.put('shared.json', declared);
+    const team = new PermissionDirectory('shared');
+    team.put(
+      'mapping-shared.json',
+      serializeSharedMarker(createSharedMarker({ id: ID, at: AT })),
+    );
+    team.put('people/B.json', serializePerson(bia));
+    pickDirectory.mockResolvedValue(root);
+    return { root, team };
+  }
+
+  async function known(team: PermissionDirectory) {
+    const { sharedFolders } = await import('../../src/storage/sharedFolders');
+    await sharedFolders.remember(ID, team, PATH);
+    return sharedFolders;
+  }
+
+  const opened = async () => {
+    expect(await app.openFolder()).toEqual({ ok: true, value: { kind: 'opened' } });
+    return openedOf(app);
+  };
+
+  it('a project without a declaration uses its own people', async () => {
+    scenario(null);
+    const current = await opened();
+    expect(current.session.shared.status.value).toBe('none');
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['A']);
+  });
+
+  it('an invalid declaration goes to Diagnostics and the project keeps its own people', async () => {
+    scenario('{ not json');
+    const current = await opened();
+    expect(current.session.shared.status.value).toBe('invalid');
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['A']);
+    const report = await import('../../src/utils/report');
+    expect(
+      report.reportedErrors.value.filter((e) => e.context === 'shared.invalid'),
+    ).toHaveLength(1);
+  });
+
+  it('a valid declaration with the folder connected shows the people of the shared folder', async () => {
+    const { team } = scenario(declaration());
+    await known(team);
+    const current = await opened();
+    expect(current.session.shared.status.value).toBe('connected');
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['B']);
+  });
+
+  it.each([
+    ['no-folder', false, 'granted'],
+    ['wrong-folder', true, 'granted'],
+  ] as const)(
+    'the status %s opens without people',
+    async (status, remembered, permission) => {
+      const { team } = scenario(declaration());
+      team.permission = permission;
+      if (status === 'wrong-folder') {
+        team.files.delete('mapping-shared.json');
+        team.put(
+          'mapping-shared.json',
+          serializeSharedMarker(createSharedMarker({ id: 'other', at: AT })),
+        );
+      }
+      if (remembered) await known(team);
+      const current = await opened();
+      expect(current.session.shared.status.value).toBe(status);
+      expect(current.session.people.list.value).toEqual([]);
+    },
+  );
+
+  it('a dropped permission is asked for once, in the same click', async () => {
+    const { team } = scenario(declaration());
+    team.permission = 'prompt';
+    team.answer = 'granted';
+    await known(team);
+    const current = await opened();
+    expect(team.requests).toBe(1);
+    expect(current.session.shared.status.value).toBe('connected');
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['B']);
+  });
+
+  it('a refused permission opens without people', async () => {
+    const { team } = scenario(declaration());
+    team.permission = 'prompt';
+    team.answer = 'denied';
+    await known(team);
+    const current = await opened();
+    expect(team.requests).toBe(1);
+    expect(current.session.shared.status.value).toBe('permission');
+    expect(current.session.people.list.value).toEqual([]);
+  });
+
+  it('a read-only project ignores the declaration', async () => {
+    const { root, team } = scenario(declaration());
+    await known(team);
+    const json = JSON.parse(serialize(sampleProject())) as Record<string, unknown>;
+    json.schemaVersion = SCHEMA_VERSION + 1;
+    root.put('mapping.json', JSON.stringify(json));
+    const current = await opened();
+    expect(current.session.store.readOnly.value).toBe(true);
+    expect(current.session.shared.status.value).toBe('none');
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['A']);
+    expect(team.requests).toBe(0);
+  });
+
+  it('a zip project has no shared folder', async () => {
+    await app.createLocalProject('New');
+    const current = await openedOf(app);
+    expect(current.session.shared.status.value).toBe('none');
   });
 });
 
