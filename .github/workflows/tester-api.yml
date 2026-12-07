@@ -94,10 +94,11 @@ jobs:
             STATS="$STATS, is_error $IS_ERROR"
           fi
           DETAIL=''
-          if [ ! -s result.json ] || [ "${IS_ERROR:-}" != false ]; then
-            CODE=$(cat exit-code.txt 2>/dev/null || echo n/a)
+          CODE=$(cat exit-code.txt 2>/dev/null || echo n/a)
+          if [ ! -s result.json ] || [ "${IS_ERROR:-}" != false ] || [ "$CODE" != 0 ]; then
             REASON="exit code $CODE"
-            [ "$CODE" = 124 ] && REASON="$REASON (the CLI hit the 80-minute timeout and was stopped)"
+            # 124 is the timeout; 137 and 143 are the KILL and TERM that follow it on a stuck CLI
+            case "$CODE" in 124 | 137 | 143) REASON="$REASON (the CLI hit the 80-minute timeout and was stopped)" ;; esac
             RAW=$(jq -r '.result // empty' result.json 2>/dev/null | head -c 300 | tr -d '\000`')
             ERR=$(tail -n 20 stderr.txt 2>/dev/null | tail -c 1500 | tr -d '\000`')
             DETAIL=$(printf '\n\nWhy: %s.\n\nFirst 300 characters of the result:\n\n```text\n%s\n```\n\nLast 20 lines of the error output:\n\n```text\n%s\n```' "$REASON" "$RAW" "$ERR")

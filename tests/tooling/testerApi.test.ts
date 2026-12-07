@@ -55,7 +55,8 @@ describe('tester-api.yml hang guard (#4497)', () => {
 
   it('comments the exit code and the last stderr lines when there is no result', () => {
     expect(yml).toContain('tail -n 20 stderr.txt');
-    expect(yml).toContain('124');
+    expect(yml).toContain('case "$CODE" in 124 | 137 | 143)');
+    expect(yml).toContain('"$CODE" != 0');
     expect(yml).not.toMatch(/cat stderr\.txt[^|\n]*\| head -c 300/);
     expect(flow).toContain('the last 20 lines of the error output');
     expect(flow).not.toContain(
