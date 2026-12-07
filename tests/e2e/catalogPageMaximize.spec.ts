@@ -13,7 +13,7 @@ const SIZES = [
 
 async function fixtureZip(): Promise<Buffer> {
   const zip = new JSZip();
-  for (const file of catalogPageFiles()) zip.file(file.path, file.text);
+  for (const file of catalogPageFiles()) zip.file(file.path, file.text ?? '');
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
