@@ -98,6 +98,7 @@ describe('the table of the keys of Spec', () => {
         'migrations',
         'name',
         'origins',
+        'catalogPage',
         'patterns',
         'platforms',
         'version',
