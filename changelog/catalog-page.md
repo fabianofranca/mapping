@@ -3,3 +3,4 @@
 ## Corrigido
 
 - In progress (#4351)
+- The wheel over the Catalog window's component list scrolls the list itself, with the tabs, the Library selector, the validation line and the search box in view; the Palette tab scrolls inside its panel (CP1, #4365).

@@ -49,6 +49,16 @@ async function openButtonPage(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Catalog window', () => {
+  it('gives the tab panel the class that bounds its height', async () => {
+    const harness = await libraryHarness();
+    const { user } = renderWindow(harness);
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.classList.contains('catalog-window-panel')).toBe(true);
+    expect(panel.getAttribute('data-tab')).toBe('components');
+    await user.click(screen.getByRole('tab', { name: t('catalog.window.palette') }));
+    expect(screen.getByRole('tabpanel').getAttribute('data-tab')).toBe('palette');
+  });
+
   it('has the Components (default) and Palette tabs', async () => {
     const harness = await libraryHarness();
     const { user } = renderWindow(harness);
