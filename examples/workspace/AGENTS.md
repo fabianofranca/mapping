@@ -16,6 +16,7 @@ This folder centralizes the **Mapping** projects: containers (images of screens,
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `projects/<name>/`       | A Mapping project: `mapping.json`, `images/`, `specs/` (copies of the applied specializations), `proposals/`.                                            |
 | `specializations/`       | The **sources** of the specializations (`<id>.json`). The copy in `projects/*/specs/` is derived; edit here and reapply.                                 |
+| `shared/`                | The team's shared folder (`people/` and `mapping-shared.json`), outside the roots. Read only for you: `list_people` lists the team of a project; never edit it.|
 | `tools/mapping-mcp.js`   | The Mapping MCP server (self-contained; Node ≥ 20).                                                                                                      |
 | `tools/libraries.json`   | The record `setup.sh --libraries` keeps of the official libraries installed in `specializations/<id>/` (version and the hash of each file). Managed: do not edit. |
 | `.agents/skills/`        | Skills in the Agent Skills standard (`spec-author`, `watch-conversations` and `screen-builder`); `.claude/skills/<name>` is a link to each folder (or a copy, where links do not exist; `setup.sh` recopies it). |

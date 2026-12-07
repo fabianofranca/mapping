@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   truncateSync,
@@ -8,7 +9,12 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { threadFilePath } from '../../src/model';
+import {
+  createPerson,
+  personFilePath,
+  serializePerson,
+  threadFilePath,
+} from '../../src/model';
 import {
   HUMAN,
   commentFiles,
@@ -55,7 +61,12 @@ interface Row {
   messages: number;
   last: {
     id: string;
-    author: { kind: string; name: string; email: string | null };
+    author: {
+      kind: string;
+      name: string;
+      email: string | null;
+      role: string | null;
+    };
     at: string;
     text: string;
     cites: Cite[];
@@ -84,7 +95,12 @@ interface Got {
   };
   messages: {
     id: string;
-    author: { kind: string; name: string; email: string | null };
+    author: {
+      kind: string;
+      name: string;
+      email: string | null;
+      role: string | null;
+    };
     text: string;
     proposal: string | null;
     cites: Cite[];
@@ -145,6 +161,7 @@ describe('list_threads', () => {
       kind: 'human',
       name: HUMAN.name,
       email: HUMAN.email,
+      role: null,
     });
   });
 
@@ -752,5 +769,120 @@ describe('what the server never does', () => {
     expect(got.status).toBe('resolved');
     expect(got.awaiting).toBeNull();
     expect(existsSync(join(dir(), threadFilePath(t.id, true)))).toBe(true);
+  });
+});
+
+describe('the authors: current name and role (stage #4378, decision 38)', () => {
+  const PROFILE_ID = '44444444-4444-4444-8444-444444444444';
+  type AuthorView = {
+    kind: string;
+    name: string;
+    email: string | null;
+    role: string | null;
+  };
+  const peopleDir = () => join(dir(), 'people');
+
+  beforeAll(() => {
+    mkdirSync(peopleDir(), { recursive: true });
+    const person = createPerson({
+      id: PROFILE_ID,
+      name: 'Marina Alves Souza',
+      email: 'Marina@Example.com',
+      role: 'Designer',
+      at: '2026-11-01T09:00:00.000Z',
+    });
+    writeFileSync(join(dir(), personFilePath(PROFILE_ID)), serializePerson(person));
+  });
+
+  afterAll(() => {
+    rmSync(peopleDir(), { recursive: true, force: true });
+  });
+
+  it('get_thread: the profile name and role for a person, role null for the agent, resolved.by too', async () => {
+    const t = seedThread(dir(), {
+      anchor: { kind: 'marking', id: id('MF') },
+      messages: [
+        { by: 'human', text: 'Question' },
+        { by: 'agent', text: 'Answer' },
+      ],
+      resolved: true,
+    });
+    const got = ok(
+      await mcp.call<{
+        messages: { author: AuthorView }[];
+        resolved: { by: { name: string; email: string; role: string | null } };
+      }>('get_thread', { ref: threadRef(t.id) }),
+    );
+    expect(got.messages[0]!.author).toEqual({
+      kind: 'human',
+      name: 'Marina Alves Souza',
+      email: HUMAN.email,
+      role: 'Designer',
+    });
+    expect(got.messages[1]!.author).toMatchObject({ kind: 'agent', role: null });
+    expect(got.resolved.by).toMatchObject({
+      name: 'Marina Alves Souza',
+      email: HUMAN.email,
+      role: 'Designer',
+    });
+  });
+
+  it('list_threads: the last message carries the current name and role', async () => {
+    const t = seedThread(dir(), {
+      anchor: { kind: 'marking', id: id('MN') },
+      messages: [{ by: 'human', text: 'Look at this one' }],
+    });
+    const listed = ok(await mcp.call<Listed>('list_threads', { project: 'cadastro' }));
+    const row = listed.threads.find((r) => r.ref === threadRef(t.id))!;
+    expect(row.last.author).toEqual({
+      kind: 'human',
+      name: 'Marina Alves Souza',
+      email: HUMAN.email,
+      role: 'Designer',
+    });
+  });
+
+  it('without a profile the stored name stays and role is null', async () => {
+    rmSync(join(dir(), personFilePath(PROFILE_ID)));
+    const t = seedThread(dir(), {
+      anchor: { kind: 'marking', id: id('MT') },
+      messages: [{ by: 'human', text: 'No profile now' }],
+    });
+    const got = ok(await mcp.call<Got>('get_thread', { ref: threadRef(t.id) }));
+    expect(got.messages[0]!.author).toEqual({
+      kind: 'human',
+      name: HUMAN.name,
+      email: HUMAN.email,
+      role: null,
+    });
+  });
+
+  it('wait_for_comment: the thread it returns carries the current name and role', async () => {
+    const person = createPerson({
+      id: PROFILE_ID,
+      name: 'Marina Alves Souza',
+      email: 'marina@example.com',
+      role: 'Designer',
+      at: '2026-11-01T09:00:00.000Z',
+    });
+    writeFileSync(join(dir(), personFilePath(PROFILE_ID)), serializePerson(person));
+    const t = seedThread(dir(), {
+      anchor: { kind: 'marking', id: id('MF') },
+      messages: [
+        { by: 'human', text: 'First' },
+        { by: 'agent', text: 'Reply' },
+      ],
+    });
+    const waiting = mcp.call<{ changed: boolean; thread: Row }>('wait_for_comment', {
+      project: 'cadastro',
+      timeoutSeconds: 20,
+    });
+    setTimeout(() => humanReplies(dir(), t.id, 'Again', 120), 1500);
+    const result = ok(await waiting);
+    expect(result.changed).toBe(true);
+    expect(result.thread.last.author).toMatchObject({
+      name: 'Marina Alves Souza',
+      role: 'Designer',
+    });
   });
 });

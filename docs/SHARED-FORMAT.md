@@ -122,13 +122,14 @@ An unreadable own file is never moved or deleted (it is not in the plan). After 
 - The app never checks the path: it asks for the folder, reads the marker's id and compares it with the declaration's.
 - The shared folder's profiles follow the revision check of [`PEOPLE-FORMAT.md`](PEOPLE-FORMAT.md) ("`revision` and writing").
 
-## The MCP read (planned for the MCP stage of #4378)
+## The MCP read
 
-The MCP server reads the shared folder and never writes it. This is planned (decisions 36 and 37 of the stage), not in the code yet:
+The MCP server reads the shared folder and never writes it (`mcp/people.ts`):
 
 - `loadProjectPeople` reads the project's `shared.json`. With none, or an invalid one (a `shared-link-invalid` warning), it lists the project's own `people/`.
 - A valid declaration is followed at its path, only when the folder's real path is inside the client's working directory and its marker has the declared id; otherwise it looks for a `shared/` with the same id in the folders above the project, up to the working directory.
-- `list_people { project }` answers `source` (`shared` or `project`), where the folder was found (or why not: `missing`, `other-id`, `outside-working-directory`) and the people with name, email, role and color, never the photo.
+- `list_people { project }` answers `source` (`shared` or `project`), `shared` (`path`, `status` `found` or `not-found`, `folder` relative to the working directory, `fallback`, and, when not found, `reason` (`missing`, `other-id`, `outside-working-directory`) with a `hint`), the people with name, email, role and color (never the photo, sorted by name) and `invalid`, the count of person files that could not be read. A folder not found lists no people.
+- It reads only the marker and `people/*.json`, never follows a link out of the working directory and writes nothing. The conversation tools (`get_thread`, `list_threads`, `wait_for_comment`) use the same people to show an author's current name and `role`.
 
 ## Zip, local project and read-only
 
