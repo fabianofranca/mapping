@@ -64,6 +64,12 @@ interface Growth {
 const GROWTH_RING = 4;
 let growths: Growth[] = [];
 
+/** Empties the rings of recent annotation lists and of growths (`releaseRecentProjects`). */
+export function clearRecentNature(): void {
+  recentLists = [];
+  growths = [];
+}
+
 /**
  * The ids that `to` has and `from` has not, when `to` was made from `from` by adding markings and nothing else, in one
  * growth or in a chain of the ring's growths (a version read after skipping some of the versions in between); `null`

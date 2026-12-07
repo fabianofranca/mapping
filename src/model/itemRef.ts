@@ -65,6 +65,13 @@ const RECENT_CODES = 4;
 // Strong references on purpose (a `WeakRef` target lives to the end of the job, and a batch is one job of microtasks).
 const recent: Record<ItemKind, Project[]> = { m: [], i: [], a: [] };
 
+/** Empties the rings of recent projects (`releaseRecentProjects`). */
+export function clearRecentCodes(): void {
+  recent.m = [];
+  recent.i = [];
+  recent.a = [];
+}
+
 /**
  * Short code of each id in a list, in one pass (O(n log n)): the first 8 characters of
  * the normalized id; if another id in the list starts the same, 12, then 16 and so on,

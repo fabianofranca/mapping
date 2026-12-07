@@ -51,6 +51,11 @@ interface Entry {
 // runs as one job of microtasks, so every intermediate version would stay alive until the batch ends (`nature.ts`).
 let recent: Entry[] = [];
 
+/** Empties the ring of recent structures (`releaseRecentProjects`). */
+export function clearRecentStructures(): void {
+  recent = [];
+}
+
 /** Is `m` a materialized marking that has a stored parent to read (the members `storedStructure` reads)? */
 const isMember = (m: Marking, materialized: ReadonlySet<string>): boolean =>
   m.parentId !== null && !m.floating && materialized.has(m.id);
