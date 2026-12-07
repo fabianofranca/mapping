@@ -2217,16 +2217,30 @@ def pair_cites(raw, field):
     return cites
 
 
-def _find_row_across(q, issue, other_queues):
-    """Finds `issue` in `q` first, then in `other_queues`; returns `(row, in_local)`."""
-    row = find_row(q, issue)
-    if row is not None:
-        return row, True
+def _find_other_row(issue, other_queues):
+    """Finds `issue` across `other_queues`, preferring a non-`recusada` row over a stale `recusada` one."""
+    fallback = None
     for oq in other_queues or ():
         other = find_row(oq["rows"], issue)
-        if other is not None:
-            return other, False
-    return None, False
+        if other is None:
+            continue
+        if other["status"] != "recusada":
+            return other
+        fallback = fallback or other
+    return fallback
+
+
+def _find_row_across(q, issue, other_queues):
+    """Finds `issue` in `q` first, then in `other_queues`; returns `(row, in_local)` without letting a stale `recusada` shadow an open row."""
+    row = find_row(q, issue)
+    if row is not None and row["status"] != "recusada":
+        return row, True
+    other = _find_other_row(issue, other_queues)
+    if other is not None and other["status"] != "recusada":
+        return other, False
+    if row is not None:
+        return row, True
+    return (other, False) if other is not None else (None, False)
 
 
 def pair_rows(q, issues, other_queues=None):
@@ -8293,7 +8307,7 @@ def families_excluded(a, b):
     return a is None or b is None or bool(a & b)
 
 
-def _read_queue_snapshot(store_root, key, entry, repo_owner):
+def _read_queue_snapshot(store_root, key, entry, repo_owner, precedes_self=False):
     """Read-only snapshot of one registered queue's rows and merged issues."""
     q_dir = os.path.join(store_root, entry["folder"])
     rows = load(q_dir, "queue") if os.path.isfile(os.path.join(q_dir, "queue.json")) else []
@@ -8304,6 +8318,7 @@ def _read_queue_snapshot(store_root, key, entry, repo_owner):
         "label": entry["label"],
         "owner_login": entry["owner_login"],
         "is_repo_owner": entry["owner_login"] == repo_owner,
+        "precedes_self": precedes_self,
         "rows": rows,
         "merged": merged,
     }
@@ -8322,9 +8337,11 @@ def load_other_queues(state_dir):
     queue_cfg = load_render_config(store_root, cfg_path) if os.path.isfile(cfg_path) else {}
     repo_owner = default_queue_entry(queue_cfg)["owner_login"]
     queues, _ = load_store_queues(store_root, queue_cfg)
+    ordered = ordered_queue_keys(queues)
+    self_idx = ordered.index(self_key)
     return [
-        _read_queue_snapshot(store_root, key, queues[key], repo_owner)
-        for key in ordered_queue_keys(queues)
+        _read_queue_snapshot(store_root, key, queues[key], repo_owner, precedes_self=idx < self_idx)
+        for idx, key in enumerate(ordered)
         if key != self_key
     ]
 
@@ -8373,10 +8390,14 @@ def _queue_front_exclusive(oq, all_done, all_merged):
     return "", ""
 
 
-def other_queue_front_exclusive(other_queues, all_done, all_merged):
-    """Returns `(issue, label)` of the first repository-owner queue draining for an exclusive stage (decision 24)."""
+def other_queue_front_exclusive(other_queues, all_done, all_merged, self_has_front=False):
+    """Returns `(issue, label)` of the winning repository-owner queue draining for an exclusive stage (decision 24).
+
+    Breaks ties deterministically by `ordered_queue_keys` order (`precedes_self`) when two repository-owner queues
+    both have an eligible exclusive stage at their front.
+    """
     for oq in other_queues or ():
-        if not oq["is_repo_owner"]:
+        if not oq["is_repo_owner"] or (self_has_front and not oq.get("precedes_self")):
             continue
         issue, label = _queue_front_exclusive(oq, all_done, all_merged)
         if issue:
@@ -8416,27 +8437,43 @@ def eligible_holder(r):
             and r.get("exclusive") != "sim" and r.get("kind") != "via-rapida" and not r.get("cedo"))
 
 
+def _row_holder_outcome(row):
+    """Outcome of a single row: `mesclada`, `falhou`, `recusada`, or None while still open."""
+    st = row["status"]
+    if st == "concluída":
+        return "mesclada"
+    return st if st in ("falhou", "recusada") else None
+
+
 def _other_holder_outcome(issue, other_queues):
-    """Resolves `issue` across `other_queues`, returning `(found, outcome)`."""
+    """Resolves `issue` across `other_queues`, returning `(found, outcome)` and preferring non-`recusada` rows."""
+    saw_refused = False
     for oq in other_queues or ():
-        row = find_row(oq["rows"], issue)
-        if issue in oq["merged"] or (row and row["status"] == "concluída"):
+        if issue in oq["merged"]:
             return True, "mesclada"
-        if row is not None:
-            return True, row["status"] if row["status"] in ("falhou", "recusada") else None
-    return False, None
+        row = find_row(oq["rows"], issue)
+        if row is None:
+            continue
+        outcome = _row_holder_outcome(row)
+        if outcome != "recusada":
+            return True, outcome
+        saw_refused = True
+    return (True, "recusada") if saw_refused else (False, None)
 
 
 def holder_outcome(issue, q, merged, other_queues=None):
     """How the holder `issue` ended (decision 5 of #2373, decision 23 of #4476): `mesclada` (a `concluída` row or `meta.merged`),
     `falhou`, `recusada`, `fora da fila` (no row) or None while it is still open."""
-    row = find_row(q, issue)
-    if issue in merged or (row and row["status"] == "concluída"):
+    if issue in merged:
         return "mesclada"
-    if row is not None:
-        return row["status"] if row["status"] in ("falhou", "recusada") else None
+    row = find_row(q, issue)
+    local = _row_holder_outcome(row) if row is not None else None
+    if row is not None and local != "recusada":
+        return local
     found, outcome = _other_holder_outcome(issue, other_queues)
-    return outcome if found else "fora da fila"
+    if found and outcome != "recusada":
+        return outcome
+    return "recusada" if (row is not None or found) else "fora da fila"
 
 
 def open_holders(r, q, merged, other_queues=None):
@@ -8691,7 +8728,8 @@ def slots_plan(q, meta, exclude_busy=(), other_queues=None):
     taking = list(started) + external_started_rows(other_queues)
     released = released_pairs(meta)
     hold_why = hold_reason(current_holds(q, meta))
-    front, front_label = other_queue_front_exclusive(other_queues, done, dep_merged)
+    self_has_front = bool(_queue_front_exclusive({"rows": q, "label": ""}, done, dep_merged)[0])
+    front, front_label = other_queue_front_exclusive(other_queues, done, dep_merged, self_has_front=self_has_front)
     decided = False
     for r in cands:
         plan = r.get("plan", "")
@@ -8981,9 +9019,14 @@ def blocker_graph(r, why, placed, wave, ctx, released):
     return ("; ".join(parts) if parts else why), holders
 
 
-def graph_blockers(nodes, state, wave, q, meta):
+def graph_blockers(nodes, state, wave, q, meta, other_queues=None):
     """`{issue: (motivo, holders)}` of every node of decision 4 of #2293: not started, outside wave 0, not `segurada` or `ficha`."""
-    ctx = (set(meta.get("merged", [])), {r["issue"] for r in q if r["status"] == "concluída"}, refused_issues(q))
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    ctx = (
+        set(meta.get("merged", [])) | other_merged,
+        {r["issue"] for r in q if r["status"] == "concluída"} | other_done,
+        refused_issues(q),
+    )
     placed = [(k, wave_key(nodes[k]), wave[k]) for k in sorted(nodes, key=lambda k: (wave[k], nodes[k]["order"]))]
     released = released_pairs(meta)
     return {k: blocker_graph(r, state[k][1], placed, wave, ctx, released) for k, r in nodes.items()
@@ -9003,8 +9046,9 @@ def queue_graph(q, meta, reasons, other_queues=None):
     `(holder, row, "entrega")`. A `começa cedo` candidate is in wave 0 like a `começa` one (the reason is read by prefix)."""
     rows = sorted((r for r in q if r["status"] not in ("concluída", "recusada")), key=lambda r: r["order"])
     nodes = {r["issue"]: r for r in rows}
+    other_done, other_merged = other_queues_done_merged(other_queues)
     merged = set(meta.get("merged", []))
-    deps = {k: graph_deps(r, nodes, merged) for k, r in nodes.items()}
+    deps = {k: graph_deps(r, nodes, merged | other_merged | other_done) for k, r in nodes.items()}
     state = {}
     for r in rows:
         why = reasons.get(r["issue"], ("", ""))[0]
@@ -9012,7 +9056,7 @@ def queue_graph(q, meta, reasons, other_queues=None):
     wave = {r["issue"]: 0 for r in rows
             if is_started(r) or reasons.get(r["issue"], ("", ""))[0].startswith(STARTS_NOW)}
     assign_waves(rows, wave, deps, released_pairs(meta))
-    blocked = graph_blockers(nodes, state, wave, q, meta)
+    blocked = graph_blockers(nodes, state, wave, q, meta, other_queues=other_queues)
     ranked = sorted((r for r in rows if not is_started(r) and state[r["issue"]][0] not in ("segurada", "ficha")),
                     key=lambda r: (wave[r["issue"]], r["order"]))
     rank = {r["issue"]: i for i, r in enumerate(ranked, 1)}

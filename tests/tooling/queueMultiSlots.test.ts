@@ -603,4 +603,141 @@ describe('painel.py — multi-queue slot rules (MQ4, #4547)', () => {
     },
     SUBPROCESS_TIMEOUT,
   );
+
+  it(
+    'review finding 1: two repository-owner queues both with a front exclusive break ties deterministically without deadlock',
+    () => {
+      const { storeDir, dirA, dirB, keyB } = createTwoQueueStore('excl-tie', {
+        ownerB: 'fabianofranca',
+        labelB: 'owner-two',
+      });
+      addStage(
+        storeDir,
+        'default',
+        'fabianofranca',
+        dirA,
+        '#201',
+        'src/x1.ts',
+        {},
+        'exclusive=sim',
+      );
+      addStage(
+        storeDir,
+        keyB,
+        'fabianofranca',
+        dirB,
+        '#150',
+        'src/x2.ts',
+        {},
+        'exclusive=sim',
+      );
+
+      // `default` precedes `owner-two` in `ordered_queue_keys` order: `default` wins and starts `#201`,
+      // while `owner-two` holds `#150` for `#201 (queue default)`.
+      expect(line(run('show', dirA), 'começar agora:')).toBe('começar agora: #201');
+      const showB = run('show', dirB);
+      expect(line(showB, 'vagas:')).toContain(
+        '#150 segurada para a exclusiva #201 (queue default)',
+      );
+      expect(line(showB, 'começar agora:')).toBe('começar agora: nenhuma');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+
+  it(
+    'review finding 2: stale local recusada row does not shadow another queue live or concluída row in pair and holder_outcome',
+    () => {
+      const { storeDir, dirA, dirB, keyB } = createTwoQueueStore('stale-recusada');
+
+      // Queue A previously had `#101` as `recusada` (released reservation), then Queue B took and started `#101`
+      addStage(
+        storeDir,
+        'default',
+        'fabianofranca',
+        dirA,
+        '#101',
+        'src/a.ts',
+        {},
+        'status=recusada',
+      );
+      addStage(
+        storeDir,
+        keyB,
+        'maria',
+        dirB,
+        '#101',
+        'src/a.ts',
+        {},
+        'status=em andamento',
+        `started=${NOW}`,
+        'stage=Testador',
+      );
+      addStage(storeDir, 'default', 'fabianofranca', dirA, '#201', 'src/a.ts');
+
+      // `pair` in Queue A must see Queue B's open `#101`, not Queue A's stale `recusada` row
+      const pairRes = runRaw(
+        'pair',
+        dirA,
+        '#201',
+        '#101',
+        'real=src/a.ts',
+        'evidence=same lines',
+      );
+      expect(pairRes.status, pairRes.stderr).toBe(0);
+
+      // Early start `#201` in Queue A -> `esperando entrega` must wait on Queue B's live `#101`
+      run('row', dirA, '#201', 'status=em andamento', `started=${NOW}`, 'stage=Fases');
+      run('phase', dirA, '#201', 'X1=ok');
+      run('row', dirA, '#201', 'status=esperando entrega');
+
+      const waitingOut = run('show', dirA);
+      expect(line(waitingOut, 'esperando merge para testar:')).toBe(
+        'esperando merge para testar: #201 (espera #101)',
+      );
+      expect(line(waitingOut, 'pode sincronizar:')).toBe('pode sincronizar: nenhuma');
+
+      // Once Queue B finishes `#101`, `pode sincronizar:` reports `#101 mesclada` (not `recusada`)
+      run('row', dirB, '#101', 'status=concluída');
+      expect(line(run('show', dirA), 'pode sincronizar:')).toBe(
+        'pode sincronizar: #201 (#101 mesclada)',
+      );
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+
+  it(
+    'review finding 3: queue_graph graph_blockers honors other queues concluída/merged rows for dep= in meta.grafoNos',
+    () => {
+      const { storeDir, dirA, dirB, keyB } = createTwoQueueStore('graph-dep', {
+        paraleloA: '1',
+      });
+
+      // Queue B finishes `#101`
+      addStage(storeDir, keyB, 'maria', dirB, '#101', 'src/b.ts', {}, 'status=concluída');
+
+      // Queue A has `#200` running (taking the only slot, so `#202` lands in wave >= 1 as `vagas cheias`)
+      addStage(
+        storeDir,
+        'default',
+        'fabianofranca',
+        dirA,
+        '#200',
+        'src/a.ts',
+        {},
+        'status=em andamento',
+        `started=${NOW}`,
+        'stage=Fases',
+      );
+      addStage(storeDir, 'default', 'fabianofranca', dirA, '#202', 'src/c.ts', {
+        dep: '#101',
+      });
+
+      const metaA = readJson<JsonObj[]>(path.join(dirA, 'meta.json'))[0] ?? {};
+      const grafoNos = (metaA.grafoNos ?? []) as Array<Record<string, unknown>>;
+      const node202 = grafoNos.find((n) => n.issue === '#202');
+      expect(node202).toBeDefined();
+      expect(String(node202?.motivo ?? '')).not.toContain('dep #101');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
 });
