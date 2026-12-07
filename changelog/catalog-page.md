@@ -9,6 +9,7 @@
 
 - Specialization `formatVersion` 33: the optional root key `catalogPage` chooses which sections the Catalog's component page shows (`doc`, `props`, `code`, `sources`, `gallery`, `playground`), in what order, and which optional parts of its header show (`id`, `description`, `notices`). It is kept as written and outside the version contract; `validate_specialization`, `validate_library` and the app's import check it with the same code and `get_specialization` returns it as written. The page itself follows it in the next phase (#4351).
 - In the Catalog window's dialog, the component page can be maximized to fill the app window, with an "On this page" index listing its sections (CP4, #4368).
+- Test script R102, "Catalog page: sections, maximize and the window's wheel" (16 steps, in full-round block 7) checks the page's sections in the library's order, the empty sections hidden, the Mode selector place, the `catalogPage` errors through the MCP, the Catalog window's wheel and the maximized dialog (CP5, #4369).
 
 ## Alterado
 
