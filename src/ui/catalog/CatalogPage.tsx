@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   type Catalog,
@@ -37,6 +37,7 @@ import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
 import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
+import { CatalogPageIndex } from './CatalogPageIndex';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -63,6 +64,8 @@ export interface CatalogPageProps {
   readonly addDisabledReason?: string;
   /** Access to the folders of the documents repositories (tests inject a fake). */
   readonly docAccess?: DocFolderAccess;
+  /** Shows the "On this page" index (the maximized dialog) beside the sections. */
+  readonly index?: boolean;
 }
 
 const TYPE_LABEL = {
@@ -691,8 +694,10 @@ export function CatalogPage({
   onAddToScreen,
   addDisabledReason,
   docAccess = docFolderAccess,
+  index = false,
 }: CatalogPageProps) {
   const uid = useId();
+  const pageRef = useRef<HTMLElement>(null);
   const layer = catalog.layers.find((l) => l.id === entry.layerId);
   const section = (name: string) => `${uid}-${name}`;
   const modeAxes = useMemo(() => catalogModeAxes(catalog), [catalog]);
@@ -709,7 +714,9 @@ export function CatalogPage({
     ) : null;
   const heading = (id: CatalogSectionId, title: string) => (
     <div class="catalog-gallery-heading">
-      <h3 id={section(id)}>{title}</h3>
+      <h3 id={section(id)} tabIndex={-1}>
+        {title}
+      </h3>
       {modeIn === id && modeMenu}
     </div>
   );
@@ -760,8 +767,21 @@ export function CatalogPage({
     gallery: t('catalog.gallery.title'),
     playground: t('catalog.playground.title'),
   };
+  const showIndex = index && layout.sections.length > 0;
   return (
-    <article class="catalog-page" aria-label={entry.type.name}>
+    <article
+      class={showIndex ? 'catalog-page catalog-page-indexed' : 'catalog-page'}
+      aria-label={entry.type.name}
+      ref={pageRef}
+    >
+      {showIndex && (
+        <CatalogPageIndex
+          entries={layout.sections.map((id) => ({ id, title: titles[id] }))}
+          headingId={section}
+          rows={layout.sections.length + 1}
+          page={pageRef}
+        />
+      )}
       <header class="catalog-page-header">
         <div class="catalog-page-title">
           <h2 class="catalog-page-name">{entry.type.name}</h2>
@@ -806,7 +826,9 @@ export function CatalogPage({
           {id === 'gallery' || id === 'playground' ? (
             heading(id, titles[id])
           ) : (
-            <h3 id={section(id)}>{titles[id]}</h3>
+            <h3 id={section(id)} tabIndex={-1}>
+              {titles[id]}
+            </h3>
           )}
           {body[id]()}
         </section>
