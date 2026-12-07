@@ -691,7 +691,27 @@ describe('painel.py queue registry (MQ1, #4544)', { timeout: SUBPROCESS_TIMEOUT 
       const key = extractAddedKey(add.stdout);
       const guestState = path.join(storeDir, 'queues', key, 'state');
 
-      // Add a row to both default and guest
+      // Seed live reservations (Decision 20 row guard) and add a row to both default and guest
+      writeJson(path.join(storeDir, 'reservations', 'stage-101.json'), {
+        v: 1,
+        issue: '#101',
+        queue: 'default',
+        owner_login: 'fabianofranca',
+        session: 'sess-d1',
+        reserved_at: NOW,
+        renewed_at: NOW,
+        expires_at: '2026-12-08T12:00:00Z',
+      });
+      writeJson(path.join(storeDir, 'reservations', 'stage-202.json'), {
+        v: 1,
+        issue: '#202',
+        queue: key,
+        owner_login: 'maria',
+        session: 'sess-m1',
+        reserved_at: NOW,
+        renewed_at: NOW,
+        expires_at: '2026-12-08T12:00:00Z',
+      });
       expect(
         runPainel('row', stateDir, '#101', 'title=Default stage', 'kind=etapa').status,
       ).toBe(0);
