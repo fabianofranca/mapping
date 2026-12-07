@@ -37,7 +37,7 @@ import { errorOf, ok } from './proposalSupport';
 import type { Call } from './workspace';
 
 // Stage #4074, decisions 18 to 20 (MP4): a library package is read and validated once while its files do not change. The
-// validations are counted at `validateLibrary` (the model's single entry point) and the file reads at `node:fs/promises`.
+// validations are counted at `validateLibrary` (levels 1 and 2) and `libraryProofSteps` (level 3, stage #3887) and the file reads at `node:fs/promises`.
 const validations = vi.hoisted(() => ({ levels: [] as number[] }));
 const reads = vi.hoisted(() => ({ paths: [] as string[] }));
 
@@ -48,6 +48,11 @@ vi.mock('../../src/model/library', async (importOriginal) => {
     validateLibrary: (...args: Parameters<typeof actual.validateLibrary>) => {
       validations.levels.push(args[0].level ?? 3);
       return actual.validateLibrary(...args);
+    },
+    // The server walks level 3 through the proof steps (stage #3887): building them is one level-3 validation.
+    libraryProofSteps: (...args: Parameters<typeof actual.libraryProofSteps>) => {
+      validations.levels.push(3);
+      return actual.libraryProofSteps(...args);
     },
   };
 });
