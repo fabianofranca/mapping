@@ -11,18 +11,24 @@ const SIZES = [
   { width: 900, height: 720 },
 ];
 
-async function fixtureZip(): Promise<Buffer> {
+async function fixtureZip(extraCardText = ''): Promise<Buffer> {
   const zip = new JSZip();
-  for (const file of catalogPageFiles()) zip.file(file.path, file.text ?? '');
+  for (const file of catalogPageFiles())
+    zip.file(
+      file.path,
+      file.path === 'docs/card.md'
+        ? (file.text ?? '') + extraCardText
+        : (file.text ?? ''),
+    );
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-async function openCardPage(page: Page): Promise<Locator> {
+async function openCardPage(page: Page, extraCardText = ''): Promise<Locator> {
   await page.goto('/');
   await createProject(page, 'Page');
   await enterEdit(page);
   await projectAction(page, 'Specializations');
-  await applyPackageZip(page, 'catalog-page.zip', await fixtureZip());
+  await applyPackageZip(page, 'catalog-page.zip', await fixtureZip(extraCardText));
   await page.keyboard.press('Control+Shift+9');
   await page
     .locator('.catalog-window select')
@@ -58,6 +64,43 @@ async function box(locator: Locator) {
   if (!b) throw new Error('no bounding box');
   return b;
 }
+
+// Pending defect of CP5: the sticky notice sat on top of the sticky index when the maximized
+// dialog scrolled with a notice shown.
+test.describe('notice and index in the maximized dialog', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the index stays below the notice when scrolled (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const dialog = await openCardPage(
+        page,
+        '\n\n[Missing target](mapping://catalog-page/does-not-exist)\n',
+      );
+      await dialog.getByRole('button', { name: 'Maximize' }).click();
+      await expect(dialog).toHaveClass(/dialog-max/);
+      await dialog.getByRole('link', { name: 'Missing target' }).click();
+      const notice = dialog.locator('.catalog-notice');
+      await expect(notice).toBeVisible();
+      await dialog.locator('.dialog-body').evaluate((el) => {
+        el.scrollTop = 40;
+      });
+      const first = dialog
+        .getByRole('navigation', { name: 'On this page' })
+        .getByRole('button')
+        .first();
+      await expect
+        .poll(async () => {
+          const n = await box(notice);
+          const f = await box(first);
+          return f.y >= n.y + n.height - 1 || f.y + f.height <= n.y + 1;
+        })
+        .toBe(true);
+    });
+  }
+});
 
 for (const size of SIZES) {
   test.describe(`catalog page at ${size.width}x${size.height}`, () => {

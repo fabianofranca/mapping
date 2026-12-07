@@ -271,6 +271,29 @@ export function CatalogView({
     open();
   };
 
+  // The sticky notice and the sticky "On this page" index share the top of the dialog body: the
+  // index sits below the notice (its height, margin included, goes in `--catalog-notice-offset`).
+  useEffect(() => {
+    const content = dialogContentRef.current;
+    const note = content?.querySelector<HTMLElement>('[role="status"]');
+    if (!content || !note) return;
+    const sync = () => {
+      const margin = Number.parseFloat(getComputedStyle(note).marginBottom) || 0;
+      content.style.setProperty(
+        '--catalog-notice-offset',
+        `${note.getBoundingClientRect().height + margin}px`,
+      );
+    };
+    sync();
+    const observer =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
+    observer?.observe(note);
+    return () => {
+      observer?.disconnect();
+      content.style.removeProperty('--catalog-notice-offset');
+    };
+  }, [notice, dialogShown, maximized]);
+
   // Navigating to a component opens the page at the top (full screen and dialog).
   useEffect(() => {
     if (navigation === 0) return;
