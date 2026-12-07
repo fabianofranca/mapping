@@ -27,7 +27,7 @@ import {
   revokePhotoUrl,
   type CroppedPhoto,
 } from '../storage/personPhoto';
-import type { ProjectStorage } from '../storage/types';
+import type { PeopleStorage } from '../storage/types';
 import { reportError } from '../utils/report';
 
 // The open project's people (stage #4146): the in-memory list, reading the folder and writing.
@@ -131,7 +131,7 @@ export interface PeopleStore {
 }
 
 export interface PeopleStoreOptions {
-  readonly storage: ProjectStorage;
+  readonly storage: PeopleStorage;
   readonly initial?: LoadedPeople;
   /** `true` while the project is read-only: every write is refused with `read-only`. */
   readonly readOnly?: () => boolean;
@@ -345,7 +345,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
   // --- Writing --------------------------------------------------------------
 
   /** `read-only` while the project is read-only or the storage lacks one of the methods. */
-  const refused = (...needs: ReadonlyArray<keyof ProjectStorage>): Failure | null =>
+  const refused = (...needs: ReadonlyArray<keyof PeopleStorage>): Failure | null =>
     options.readOnly?.() || needs.some((method) => !storage[method])
       ? fail('read-only')
       : null;

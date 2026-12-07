@@ -313,3 +313,30 @@ describe('folder permission (recents, phase 6.6)', () => {
     expect(seen).toEqual(['query=prompt', 'request=denied']);
   });
 });
+
+describe('FolderStorage: the shared folder declaration (shared.json, stage #4378)', () => {
+  it('a missing shared.json reads and stamps as null', async () => {
+    const storage = createFolderStorage(new MemoryDirectory('project'));
+    expect(await storage.readSharedLink?.()).toBeNull();
+    expect(await storage.stampSharedLink?.()).toBeNull();
+  });
+
+  it('writes shared.json at the root and reads the same text back', async () => {
+    const root = new MemoryDirectory('project');
+    const storage = createFolderStorage(root);
+    const text = '{"format":"mapping-shared-link"}\n';
+    await storage.writeSharedLink?.(text);
+    expect(await root.read('shared.json')).toBe(text);
+    expect(await storage.readSharedLink?.()).toBe(text);
+    expect(await storage.stampSharedLink?.()).toMatch(/^\d+:\d+$/);
+  });
+
+  it('removes shared.json and does not fail when it is already missing', async () => {
+    const root = new MemoryDirectory('project');
+    const storage = createFolderStorage(root);
+    await storage.writeSharedLink?.('x');
+    await storage.removeSharedLink?.();
+    expect(await storage.readSharedLink?.()).toBeNull();
+    await storage.removeSharedLink?.();
+  });
+});
