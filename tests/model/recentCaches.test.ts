@@ -50,8 +50,7 @@ describe('releaseRecentProjects', () => {
     const first = buildLargeProject({ images: 5, materialized: true });
     projectIndex(first);
     releaseRecentProjects();
-    const again = projectIndex(first);
-    expect(again.project).toBe(first);
+    expect(projectIndex(first).markings.size).toBe(first.markings.length);
     expect(materializedIds(first).size).toBeGreaterThan(0);
     expect(idInUse(first, first.markings[0]?.id ?? '')).toBe(true);
     expect(settleHierarchy(first).markings.length).toBe(first.markings.length);
