@@ -17,6 +17,7 @@ import {
 import type { LibraryIssue, LibraryReport } from '../src/model/library';
 import { LocalFileChecker } from './codeFiles';
 import { externalDocWarnings, projectDocChecker } from './docFiles';
+import { checkpoint } from './cancel';
 import { ToolError } from './errors';
 import { plainWarnings } from './specValidation';
 import { Refs } from './items';
@@ -28,6 +29,7 @@ import {
   checkBuiltinArgument,
   ignoredPathsIssues,
   packageReport,
+  steppedPackageReport,
   readSpecInput,
   type ReadPackage,
   type SpecInput,
@@ -108,8 +110,12 @@ export function parsePackage(pkg: ReadPackage): ParsedPackage {
 }
 
 /** The three validator levels, with `previous` (the applied copy) wiring up the version contract. */
-export function validatePackage(pkg: ReadPackage, previous?: Spec): LibraryReport {
-  const report = packageReport(pkg, undefined, previous);
+export async function validatePackage(
+  pkg: ReadPackage,
+  previous?: Spec,
+  signal?: AbortSignal,
+): Promise<LibraryReport> {
+  const report = await steppedPackageReport(pkg, undefined, previous, signal);
   const ignored = ignoredPathsIssues(pkg.ignoredPaths);
   return ignored.length === 0
     ? report
@@ -412,7 +418,9 @@ function updateHint(impact: SpecUpdateImpact, valid: boolean, via: string): stri
 export async function planLibraryUpdate(
   roots: Roots,
   args: { project: string; path?: string | undefined; builtin?: string | undefined },
+  signal?: AbortSignal,
 ): Promise<Json> {
+  await checkpoint(signal);
   checkBuiltinArgument(args.path, args.builtin, 'path');
   const location = await findProject(roots, args.project);
   const loaded = await loadProject(roots, location);
@@ -465,7 +473,7 @@ export async function planLibraryUpdate(
       decision === 'update' && renameFrom === undefined
         ? (applied?.spec ?? undefined)
         : undefined;
-    const report = validatePackage(input.pkg, previous);
+    const report = await validatePackage(input.pkg, previous, signal);
     const errors = issuesView(report.errors);
     // The external document is checked by the clone the project already keeps (`docRepos`).
     const docWarnings = await externalDocWarnings(
