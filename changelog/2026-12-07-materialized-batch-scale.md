@@ -1,4 +1,4 @@
-# Creation at scale: slot-child memory, derived structure, plain creations — [Não lançado] (épico `epic/materialized-batch-scale`, PR #4496, MCP 0.107.2 (patch), schema v30 unchanged)
+# Creation at scale: slot-child memory, derived structure, plain creations — 2026-12-07 (épico `epic/materialized-batch-scale`, PR #4496, MCP 0.107.4 (patch), schema v30 unchanged)
 
 ## Corrigido
 
