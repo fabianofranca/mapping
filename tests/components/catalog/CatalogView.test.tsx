@@ -863,6 +863,35 @@ describe('layout list: maximize (CP4, #4368)', () => {
     expect(maximize()).toBeTruthy();
   });
 
+  it('a dialog that disappears without closing does not leave the next one maximized', async () => {
+    const { user, rerender } = view({ layout: 'list' });
+    await user.click(entryButton('Card'));
+    await screen.findByRole('dialog');
+    await user.click(maximize());
+    // The selected type leaves the catalog (e.g. a reload): the dialog stops rendering without `closeDialog`.
+    const without: Catalog = {
+      ...base,
+      layers: base.layers.map((layer) => ({
+        ...layer,
+        entries: layer.entries.filter((e) => e.type.id !== 'm3-card'),
+      })),
+    };
+    rerender(
+      <CatalogView
+        catalog={without}
+        specId="material3"
+        version={1}
+        layout="list"
+        renderer={renderer()}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(entryButton('Chip'));
+    await screen.findByRole('dialog');
+    expect(dialogClass().contains('dialog-lg')).toBe(true);
+    expect(dialogClass().contains('dialog-max')).toBe(false);
+  });
+
   it('the split layout has no maximize button', () => {
     view({ initialTypeId: 'm3-button' });
     expect(screen.queryByRole('button', { name: t('catalog.view.maximize') })).toBeNull();

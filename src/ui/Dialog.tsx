@@ -82,7 +82,7 @@ function DialogHeaderControls({
   readonly closable: boolean;
   readonly onClose: () => void;
 }) {
-  if (!closable && actions === undefined) return null;
+  if (!closable && !actions) return null;
   return (
     <div class="dialog-header-actions">
       {actions}

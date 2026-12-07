@@ -230,6 +230,14 @@ export function CatalogView({
     () => [...report.warnings, ...extraIssues.filter((i) => i.severity !== 'error')],
     [report, extraIssues],
   );
+  const dialogShown =
+    layout === 'list' &&
+    dialogOpen &&
+    (formatsOpen || (selectedDocument ?? selected) !== undefined);
+  // The dialog can stop rendering without `closeDialog` (the selection left the catalog): the next one is normal.
+  useEffect(() => {
+    if (!dialogShown) setMaximized(false);
+  }, [dialogShown]);
   const issueCount = errors.length + warnings.length;
   const issuesShown = issuesOpen ?? issueCount < ISSUES_COLLAPSE_AT;
 
@@ -459,37 +467,35 @@ export function CatalogView({
         )}
       </div>
 
-      {layout === 'list' &&
-        dialogOpen &&
-        (formatsOpen || (selectedDocument ?? selected) !== undefined) && (
-          <Dialog
-            title={
-              formatsOpen
-                ? t('catalog.formats')
-                : (selectedDocument?.name ?? selected?.type.name ?? '')
-            }
-            size={maximized ? 'max' : 'lg'}
-            returnFocus={() => openerRef.current}
-            onCancel={closeDialog}
-            headerActions={
-              <IconButton
-                icon={maximized ? 'minimize' : 'maximize'}
-                label={maximized ? t('catalog.view.restore') : t('catalog.view.maximize')}
-                onClick={() => setMaximized(!maximized)}
-              />
-            }
-            actions={<Button onClick={closeDialog}>{t('catalog.view.close')}</Button>}
-          >
-            <div class="catalog-dialog-content" ref={dialogContentRef}>
-              {notice !== null && (
-                <p class="catalog-notice muted" role="status">
-                  {notice}
-                </p>
-              )}
-              {page}
-            </div>
-          </Dialog>
-        )}
+      {dialogShown && (
+        <Dialog
+          title={
+            formatsOpen
+              ? t('catalog.formats')
+              : (selectedDocument?.name ?? selected?.type.name ?? '')
+          }
+          size={maximized ? 'max' : 'lg'}
+          returnFocus={() => openerRef.current}
+          onCancel={closeDialog}
+          headerActions={
+            <IconButton
+              icon={maximized ? 'minimize' : 'maximize'}
+              label={maximized ? t('catalog.view.restore') : t('catalog.view.maximize')}
+              onClick={() => setMaximized(!maximized)}
+            />
+          }
+          actions={<Button onClick={closeDialog}>{t('catalog.view.close')}</Button>}
+        >
+          <div class="catalog-dialog-content" ref={dialogContentRef}>
+            {notice !== null && (
+              <p class="catalog-notice muted" role="status">
+                {notice}
+              </p>
+            )}
+            {page}
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
