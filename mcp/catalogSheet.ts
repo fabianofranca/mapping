@@ -22,6 +22,7 @@ import {
   type Spec,
 } from '../src/model';
 import { resolvePath } from '../src/model/components/library';
+import { libraryProofSteps } from '../src/model/library';
 import type { SceneNode } from '../src/model/components/scene';
 import { isImagePath } from '../src/model/components/imagePath';
 import { parseFormatColor, type TokenSelection } from '../src/model/components/tokens';
@@ -165,6 +166,23 @@ async function checkAppliedPackage(
   }
 }
 
+/**
+ * The package's catalog (stage #3887, decision 4): built without the level-3 proofs, then the proofs drained step by
+ * step with a checkpoint before each one, so a cancel stops between two steps. Deep-equals `buildCatalog(pkg.files)`.
+ */
+export async function openCatalog(
+  pkg: ReadPackage,
+  signal: AbortSignal | undefined,
+): Promise<Catalog> {
+  const catalog = buildCatalog(pkg.files, { proofs: false });
+  const steps = libraryProofSteps({ files: pkg.files });
+  for (;;) {
+    await checkpoint(signal);
+    if (!steps.next()) break;
+  }
+  return { ...catalog, report: steps.report() };
+}
+
 async function openLibrary(
   roots: Roots,
   args: CatalogSheetArgs,
@@ -174,7 +192,7 @@ async function openLibrary(
   await checkAppliedPackage(roots, args, opened);
   const { source } = opened;
   const pkg = await read(roots, source.dir, { real: source.dir });
-  return { source, pkg, catalog: buildCatalog(pkg.files) };
+  return { source, pkg, catalog: await openCatalog(pkg, args.signal) };
 }
 
 // ---------------------------------------------------------------------------------------
