@@ -638,6 +638,11 @@ class Batch {
    * sets `laidOut`. A flush with another measurer lays out every tree: the delta compares projects, not font books.
    */
   private laidOutMeasurer: TextMeasurer;
+  /**
+   * The index of the first operation since the last flush whose step changed the project (stage #4157, decision 16):
+   * the operation a deferred layout error is attributed to. Reset by each flush.
+   */
+  private pendingSince: number | undefined;
   /** The font book the batch ends with, set by the library step that changed it (`BatchResult.fonts`). */
   private fonts: FontBook | undefined;
   /** The content key of the book `measurer` was built from; computed from the start project at the first library step with fonts. */
@@ -694,6 +699,7 @@ class Batch {
         const step = await this.apply(op);
         if (!isPlainCreation(op)) this.anchored = undefined;
         this.checkRowAliases(step, [alias, secondAlias]);
+        if (step.project !== projectBefore) this.pendingSince ??= index;
         this.p = step.project;
         this.steps.push({ index, description: step.description });
         const deprecated = DEPRECATED_OPS[op.op];
@@ -871,8 +877,14 @@ class Batch {
       if (isCancelled(error)) throw error;
       // A layout that throws is reported once, as an error of the batch, and the pending trees stay as they are:
       // the operations and steps already done are kept, and the next flush does not repeat the same failure.
-      this.errors.push(this.describeError(this.current, 'layout', error));
+      // The error names the first operation that left the trees pending; `flushedAt` the one whose flush ran the layout.
+      const index = this.pendingSince ?? this.current;
+      const described = this.describeError(index, 'layout', error);
+      this.errors.push(
+        index === this.current ? described : { ...described, flushedAt: this.current },
+      );
     }
+    this.pendingSince = undefined;
     this.laidOut = this.p;
     this.laidOutCatalog = this.catalog;
     this.laidOutMeasurer = this.measurer;
