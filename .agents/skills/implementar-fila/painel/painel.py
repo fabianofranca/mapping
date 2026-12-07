@@ -4724,19 +4724,41 @@ MIN_LOCK_TTL_MINUTES = 30
 def validate_queue_folder(prefix, key, entry, expected_owner):
     """Validates `folder` (and default key/owner rules) for one `config/queues.json` entry."""
     errors = []
+    if key == DEFAULT_QUEUE_KEY and expected_owner:
+        owner = entry.get("owner_login")
+        if non_empty_string(owner) and owner.strip() != expected_owner:
+            errors.append((f"{prefix}.owner_login", "must match config/queue.json owner_login"))
     folder = entry.get("folder")
     if folder == DEFAULT_QUEUE_FOLDER:
         if key != DEFAULT_QUEUE_KEY:
             errors.append((f"{prefix}.folder", "only the 'default' queue may use folder 'state'"))
-        owner = entry.get("owner_login")
-        if expected_owner and non_empty_string(owner) and owner.strip() != expected_owner:
-            errors.append((f"{prefix}.owner_login", "must match config/queue.json owner_login"))
         return errors, True
     if key == DEFAULT_QUEUE_KEY:
         errors.append((f"{prefix}.folder", "default queue must use folder 'state'"))
     elif folder != f"queues/{key}/state":
         errors.append((f"{prefix}.folder", f"must be 'queues/{key}/state'"))
     return errors, False
+
+
+def validate_queue_label(prefix, entry, seen_labels):
+    """Validates a queue entry's `label` format and uniqueness."""
+    label = entry.get("label")
+    if not (isinstance(label, str) and QUEUE_LABEL_RE.fullmatch(label)):
+        return [(f"{prefix}.label", "label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$")]
+    if label in seen_labels:
+        return [(f"{prefix}.label", f"duplicate label '{label}'")]
+    seen_labels.add(label)
+    return []
+
+
+def validate_lock_ttl(prefix, entry):
+    """Validates optional `lock_ttl_minutes` (>= 30) on a queue entry."""
+    if "lock_ttl_minutes" not in entry:
+        return []
+    ttl = entry["lock_ttl_minutes"]
+    if not (is_plain_int(ttl) and ttl >= MIN_LOCK_TTL_MINUTES):
+        return [(f"{prefix}.lock_ttl_minutes", "must be an integer >= 30")]
+    return []
 
 
 def validate_queue_entry(key, entry, expected_owner, seen_labels):
@@ -4750,19 +4772,10 @@ def validate_queue_entry(key, entry, expected_owner, seen_labels):
         return errors, False
     if not non_empty_string(entry.get("owner_login")):
         errors.append((f"{prefix}.owner_login", "must be a non-empty string"))
-    label = entry.get("label")
-    if not (isinstance(label, str) and QUEUE_LABEL_RE.fullmatch(label)):
-        errors.append((f"{prefix}.label", "label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$"))
-    elif label in seen_labels:
-        errors.append((f"{prefix}.label", f"duplicate label '{label}'"))
-    else:
-        seen_labels.add(label)
+    errors.extend(validate_queue_label(prefix, entry, seen_labels))
     folder_errors, is_state = validate_queue_folder(prefix, key, entry, expected_owner)
     errors.extend(folder_errors)
-    if "lock_ttl_minutes" in entry:
-        ttl = entry["lock_ttl_minutes"]
-        if not (is_plain_int(ttl) and ttl >= MIN_LOCK_TTL_MINUTES):
-            errors.append((f"{prefix}.lock_ttl_minutes", "must be an integer >= 30"))
+    errors.extend(validate_lock_ttl(prefix, entry))
     return errors, is_state
 
 
@@ -4885,26 +4898,41 @@ def cmd_queue_add(a):
     return 0
 
 
+def filter_store_queues(queues, key_filter=None, login_filter=None):
+    """Returns ordered `(key, entry)` pairs matching optional `--key` and `--login` filters."""
+    matched = []
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        if key_filter is not None and key != key_filter:
+            continue
+        if login_filter is not None and entry["owner_login"] != login_filter:
+            continue
+        matched.append((key, entry))
+    return matched
+
+
+def ensure_store_dir(store_dir):
+    """Verifies `store_dir` is an existing queue store (has `config/queue.json` or `state/`)."""
+    has_cfg = os.path.isfile(os.path.join(store_dir, "config", "queue.json"))
+    has_state = os.path.isdir(os.path.join(store_dir, DEFAULT_QUEUE_FOLDER))
+    if not (os.path.isdir(store_dir) and (has_cfg or has_state)):
+        raise Erro(f"not a queue store: {store_dir}")
+
+
 def cmd_queues(a):
     """Lists registered queues in a store, optionally filtered by `--login` or `--key` (decision 8 of #4476)."""
     store_dir = a.dir
+    ensure_store_dir(store_dir)
     queues, _ = load_store_queues(store_dir)
     if a.key is not None and a.key not in queues:
         print(f"no queue {a.key}")
         return 1
-    matched = []
-    for key in ordered_queue_keys(queues):
-        entry = queues[key]
-        if a.key is not None and key != a.key:
-            continue
-        if a.login is not None and entry["owner_login"] != a.login:
-            continue
-        matched.append((key, entry))
+    matched = filter_store_queues(queues, key_filter=a.key, login_filter=a.login)
     for key, entry in matched:
         print(f"{key} {entry['label']} @{entry['owner_login']} {entry['folder']} lock free")
-    if (a.key is not None or a.login is not None) and len(matched) == 1:
-        _, entry = matched[0]
-        print(f"folder: {os.path.normpath(os.path.join(store_dir, entry['folder']))}")
+    has_filter = a.key is not None or a.login is not None
+    if has_filter and len(matched) == 1:
+        print(f"folder: {os.path.normpath(os.path.join(store_dir, matched[0][1]['folder']))}")
     return 0
 
 

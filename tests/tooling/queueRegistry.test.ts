@@ -275,6 +275,37 @@ describe('painel.py queue registry (MQ1, #4544)', { timeout: SUBPROCESS_TIMEOUT 
       expect(res.status).toBe(1);
       expect(res.stdout).toContain('config/queues.json');
     });
+
+    it('gates owner_login mismatch on key default (catches default with bad folder + wrong owner, avoids spurious error on non-default using state)', () => {
+      const storeDir = initStore();
+
+      // default with bad folder AND wrong owner_login must report both errors
+      writeJson(path.join(storeDir, 'config', 'queues.json'), {
+        queues: {
+          default: {
+            owner_login: 'someoneelse',
+            label: 'default',
+            folder: 'queues/default/state',
+          },
+        },
+      });
+      let res = runPainel('config-check', storeDir);
+      expect(res.status).toBe(1);
+      expect(res.stdout).toContain('queues.default.folder');
+      expect(res.stdout).toContain('queues.default.owner_login');
+
+      // non-default with folder "state" must report folder error, NOT spurious owner_login error
+      writeJson(path.join(storeDir, 'config', 'queues.json'), {
+        queues: {
+          default: { owner_login: 'fabianofranca', label: 'default', folder: 'state' },
+          'q-11223344': { owner_login: 'maria', label: 'maria', folder: 'state' },
+        },
+      });
+      res = runPainel('config-check', storeDir);
+      expect(res.status).toBe(1);
+      expect(res.stdout).toContain('queues.q-11223344.folder');
+      expect(res.stdout).not.toContain('queues.q-11223344.owner_login');
+    });
   });
 
   describe('queue-add (decision 7)', () => {
@@ -452,6 +483,19 @@ describe('painel.py queue registry (MQ1, #4544)', { timeout: SUBPROCESS_TIMEOUT 
 
       const res2 = runPainelWithInput('queues\n', 'apply', stateDir, '-');
       expect(res2.status).toBe(2);
+    });
+
+    it('exits 2 on a nonexistent or non-store directory instead of fabricating a default queue', () => {
+      const missingDir = path.join(root, 'does-not-exist');
+      const resMissing = runPainel('queues', missingDir);
+      expect(resMissing.status).toBe(2);
+      expect(resMissing.stderr).toContain('not a queue store');
+
+      const emptyDir = path.join(root, 'not-a-store');
+      mkdirSync(emptyDir, { recursive: true });
+      const resEmpty = runPainel('queues', emptyDir);
+      expect(resEmpty.status).toBe(2);
+      expect(resEmpty.stderr).toContain('not a queue store');
     });
   });
 
