@@ -1,4 +1,4 @@
-# Cancel of library package validation — [Não lançado] (épico `epic/library-validation-cancel`, PR #4501, MCP 0.107.3 (patch), schema v30 unchanged)
+# Cancel of library package validation — 2026-12-07 (épico `epic/library-validation-cancel`, PR #4501, MCP 0.107.3 (patch), schema v30 unchanged)
 
 ## Corrigido
 
