@@ -313,8 +313,8 @@ describe('package document', () => {
     expect(access.read).not.toHaveBeenCalled();
   });
 
-  it('no doc at all: the usual notice', () => {
+  it('no doc at all: the Document section is not shown', () => {
     page(fakeAccess([{ status: 'missing' }]), null);
-    expect(within(docSection()).getByText(t('catalog.page.noDoc'))).toBeTruthy();
+    expect(screen.queryByRole('region', { name: t('catalog.page.document') })).toBeNull();
   });
 });

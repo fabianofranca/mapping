@@ -190,9 +190,9 @@ describe('page', () => {
     expect(section.querySelector('.markdown')).toBeTruthy();
   });
 
-  it('with no document, shows the message', () => {
+  it('with no document, the Document section is not shown', () => {
     view({ initialTypeId: 'm3-button' }, patched(base, 'm3-button', { docText: null }));
-    expect(screen.getByText(t('catalog.page.noDoc'))).toBeTruthy();
+    expect(screen.queryByRole('region', { name: t('catalog.page.document') })).toBeNull();
   });
 
   it('a markdown image does not become <img>', () => {
@@ -220,7 +220,9 @@ describe('page', () => {
         t('catalog.page.componentProblem', { problem: 'missing file (x.json)' }),
       ),
     ).toBeTruthy();
-    expect(screen.getByText(t('catalog.playground.noComponent'))).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: t('catalog.playground.title') }),
+    ).toBeNull();
   });
 
   it('in en-US the problem of a missing component comes out in English (#945)', () => {
