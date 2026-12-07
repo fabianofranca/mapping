@@ -487,7 +487,7 @@ describe(
       const mariaStateB = queueStateDir(cloneB, mariaKey);
 
       // Default takes #501 (will stay expired & unclaimed), #502 (will expire and be taken by maria),
-      // #503 (concluída), #504 (recusada), #505 (falhou - stays)
+      // #503 (`concluída`), #504 (`recusada`), #505 (`falhou` - stays)
       expect(
         runPainelWithNow(
           '2026-12-07T10:00:00Z',
@@ -552,9 +552,9 @@ describe(
 
       // Now default runs `renew` at 17:00Z:
       // - #501 expired unclaimed -> re-taken/renewed until 23:00Z
-      // - #505 falhou -> renewed until 23:00Z
+      // - #505 `falhou` -> renewed until 23:00Z
       // - #502 taken by maria -> prints lost: #502 (expired 16:00Z, now queue maria), removes row with log
-      // - #503 concluída and #504 recusada -> reservations deleted
+      // - #503 `concluída` and #504 `recusada` -> reservations deleted
       // - All in ONE commit and push!
       git(cloneA, 'pull', '--rebase', 'origin', 'main');
       const headBefore = git(cloneA, 'rev-parse', 'HEAD');
@@ -594,6 +594,62 @@ describe(
       expect(
         defaultLog.some((e) => e.text.includes('#502') && e.text.includes('maria')),
       ).toBe(true);
+    });
+
+    it('renew finds original expiry in git history even after >10 renewals by the new holder', () => {
+      const { cloneA, cloneB, keys } = createBareAndClones({
+        guestQueues: [{ owner: 'maria', label: 'maria' }],
+        stageReservationTtlHours: 6,
+      });
+      const mariaKey = mustKey(keys, 0);
+      const defaultStateA = queueStateDir(cloneA, 'default');
+      const mariaStateB = queueStateDir(cloneB, mariaKey);
+
+      // Default takes #510 at 10:00Z (expires 16:00Z) and adds a not-started row
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'take',
+          defaultStateA,
+          '#510',
+          '--session',
+          'sess-d1',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'row',
+          defaultStateA,
+          '#510',
+          'title=Lost after many renewals',
+          'kind=etapa',
+        ).status,
+      ).toBe(0);
+      commitAndPush(cloneA, 'add row 510');
+
+      // Maria takes #510 at 17:00Z (after 16:00Z expiry) and renews 11 times
+      expect(
+        runPainelWithNow(
+          '2026-12-07T17:00:00Z',
+          'take',
+          mariaStateB,
+          '#510',
+          '--session',
+          'sess-m1',
+        ).status,
+      ).toBe(0);
+      for (let i = 1; i <= 11; i++) {
+        const minute = String(i).padStart(2, '0');
+        expect(
+          runPainelWithNow(`2026-12-07T17:${minute}:00Z`, 'renew', mariaStateB).status,
+        ).toBe(0);
+      }
+
+      // Default runs renew at 18:00Z and must still report its original 16:00Z expiry (not 17:00Z)
+      const renewRes = runPainelWithNow('2026-12-07T18:00:00Z', 'renew', defaultStateA);
+      expect(renewRes.status, renewRes.stderr).toBe(0);
+      expect(renewRes.stdout).toContain('lost: #510 (expired 16:00Z, now queue maria)');
     });
 
     it('drop releases not-started stage, refuses started rows (including falhou), and restricts --force to repository owner on another queue not-started reservation', () => {
@@ -691,9 +747,39 @@ describe(
       ).toBe(0);
       commitAndPush(cloneB, 'maria rows 604-605');
 
-      // Maria cannot --force drop default's #602 or anyone's reservation (not repository owner)
+      // Default also takes #606 (not started) to verify --force checks on a not-started reservation
+      expect(
+        runPainel('take', defaultStateA, '#606', '--session', 'sess-d1').status,
+      ).toBe(0);
+      expect(
+        runPainel('row', defaultStateA, '#606', 'title=Default waiting', 'kind=etapa')
+          .status,
+      ).toBe(0);
+      commitAndPush(cloneA, 'default row 606');
+
+      // Maria cannot --force drop default's #602 or not-started #606 (not repository owner)
       const mariaForce = runPainel('drop', mariaStateB, '#602', '--force');
       expect(mariaForce.status).toBe(1);
+      expect(mariaForce.stdout).toContain('--force requires the repository owner');
+
+      const mariaForceNotStarted = runPainel('drop', mariaStateB, '#606', '--force');
+      expect(mariaForceNotStarted.status).toBe(1);
+      expect(mariaForceNotStarted.stdout).toContain(
+        '--force requires the repository owner',
+      );
+      git(cloneA, 'pull', '--rebase', 'origin', 'main');
+      expect(existsSync(path.join(cloneA, 'reservations', 'stage-606.json'))).toBe(true);
+      expect(
+        readJson<JsonObj[]>(path.join(defaultStateA, 'queue.json')).map((r) => r.issue),
+      ).toContain('#606');
+
+      // Repo owner cannot --force drop its own queue's reservation
+      const selfForce = runPainel('drop', defaultStateA, '#606', '--force');
+      expect(selfForce.status).toBe(1);
+      expect(selfForce.stdout).toContain(
+        "--force is only for another queue's reservation",
+      );
+      expect(existsSync(path.join(cloneA, 'reservations', 'stage-606.json'))).toBe(true);
 
       // Repo owner's second queue (fab-2, owner_login = fabianofranca) cannot --force drop started #605
       const forceStarted = runPainel('drop', fab2StateA, '#605', '--force');
@@ -710,6 +796,168 @@ describe(
       expect(
         readJson<JsonObj[]>(path.join(mariaStateB, 'queue.json')).map((r) => r.issue),
       ).not.toContain('#604');
+    });
+
+    it('drop and drop --force preserve historical concluída and recusada rows', () => {
+      const { cloneA, cloneB, keys } = createBareAndClones({
+        guestQueues: [{ owner: 'maria', label: 'maria' }],
+      });
+      const mariaKey = mustKey(keys, 0);
+      const defaultStateA = queueStateDir(cloneA, 'default');
+      const mariaStateB = queueStateDir(cloneB, mariaKey);
+
+      // Default takes #611 (`concluída`, reservation deleted by renew) and #612 (`recusada`, lingering reservation)
+      expect(
+        runPainel('take', defaultStateA, '#611', '#612', '--session', 'sess-d1').status,
+      ).toBe(0);
+      expect(
+        runPainel(
+          'row',
+          defaultStateA,
+          '#611',
+          'title=Done history',
+          'kind=etapa',
+          'status=concluída',
+          `started=${NOW}`,
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainel(
+          'row',
+          defaultStateA,
+          '#612',
+          'title=Refused history',
+          'kind=etapa',
+          'status=recusada',
+        ).status,
+      ).toBe(0);
+      commitAndPush(cloneA, 'default final rows');
+
+      // Delete only #611 reservation via renew after temporarily keeping #612? Instead unlink #611 via renew then re-test #612 separately:
+      // Run renew -> both #611 and #612 reservations are deleted, rows stay.
+      expect(runPainel('renew', defaultStateA).status).toBe(0);
+      expect(existsSync(path.join(cloneA, 'reservations', 'stage-611.json'))).toBe(false);
+
+      // `drop` on #611 (final row, no reservation) must exit 1 and keep the historical row
+      const dropNoRes = runPainel('drop', defaultStateA, '#611');
+      expect(dropNoRes.status).toBe(1);
+      expect(dropNoRes.stdout).toContain('is not reserved by this queue');
+      expect(
+        readJson<JsonObj[]>(path.join(defaultStateA, 'queue.json')).map((r) => r.issue),
+      ).toContain('#611');
+
+      // Maria has a `concluída` row #613 with a lingering reservation (before renew)
+      expect(runPainel('take', mariaStateB, '#613', '--session', 'sess-m1').status).toBe(
+        0,
+      );
+      expect(
+        runPainel(
+          'row',
+          mariaStateB,
+          '#613',
+          'title=Maria done',
+          'kind=etapa',
+          'status=concluída',
+          `started=${NOW}`,
+        ).status,
+      ).toBe(0);
+      commitAndPush(cloneB, 'maria done row 613');
+
+      // Repo owner `drop --force` on #613 deletes the lingering reservation but preserves Maria's historical row
+      const forceDropFinal = runPainel('drop', defaultStateA, '#613', '--force');
+      expect(forceDropFinal.status, forceDropFinal.stderr).toBe(0);
+      expect(existsSync(path.join(cloneA, 'reservations', 'stage-613.json'))).toBe(false);
+      git(cloneB, 'pull', '--rebase', 'origin', 'main');
+      expect(
+        readJson<JsonObj[]>(path.join(mariaStateB, 'queue.json')).map((r) => r.issue),
+      ).toContain('#613');
+
+      // Own `drop` on a `recusada` row #614 with a lingering reservation also preserves the historical row
+      expect(
+        runPainel('take', defaultStateA, '#614', '--session', 'sess-d1').status,
+      ).toBe(0);
+      expect(
+        runPainel(
+          'row',
+          defaultStateA,
+          '#614',
+          'title=Default refused lingering',
+          'kind=etapa',
+          'status=recusada',
+        ).status,
+      ).toBe(0);
+      commitAndPush(cloneA, 'default refused row 614');
+      const ownDropFinal = runPainel('drop', defaultStateA, '#614');
+      expect(ownDropFinal.status, ownDropFinal.stderr).toBe(0);
+      expect(existsSync(path.join(cloneA, 'reservations', 'stage-614.json'))).toBe(false);
+      expect(
+        readJson<JsonObj[]>(path.join(defaultStateA, 'queue.json')).map((r) => r.issue),
+      ).toContain('#614');
+    });
+
+    it('treats STARTED_STATUS rows with empty started as started across take, drop, renew, and reservations', () => {
+      const { cloneA, cloneB, keys } = createBareAndClones({
+        guestQueues: [{ owner: 'maria', label: 'maria' }],
+        stageReservationTtlHours: 6,
+      });
+      const mariaKey = mustKey(keys, 0);
+      const defaultStateA = queueStateDir(cloneA, 'default');
+      const mariaStateB = queueStateDir(cloneB, mariaKey);
+
+      // Default takes #621 at 10:00Z (expires 16:00Z) and creates a row with status=`em andamento` and NO `started=`
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'take',
+          defaultStateA,
+          '#621',
+          '--session',
+          'sess-d1',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'row',
+          defaultStateA,
+          '#621',
+          'title=Active without started timestamp',
+          'kind=etapa',
+          'status=em andamento',
+        ).status,
+      ).toBe(0);
+      commitAndPush(cloneA, 'add row 621 without started timestamp');
+
+      // Past 16:00Z expiry (18:00Z): `reservations` reports `started`, not `expired`
+      const listRes = runPainelWithNow('2026-12-07T18:00:00Z', 'reservations', cloneA);
+      expect(listRes.status, listRes.stderr).toBe(0);
+      expect(listRes.stdout.trim()).toBe(
+        '#621 queue default (@fabianofranca) started until 16:00Z',
+      );
+
+      // Maria cannot steal #621 at 18:00Z
+      const takeRes = runPainelWithNow(
+        '2026-12-07T18:00:00Z',
+        'take',
+        mariaStateB,
+        '#621',
+        '--session',
+        'sess-m1',
+      );
+      expect(takeRes.status).toBe(1);
+      expect(takeRes.stdout).toContain('taken: #621');
+
+      // Default cannot drop #621
+      const dropRes = runPainelWithNow(
+        '2026-12-07T18:00:00Z',
+        'drop',
+        defaultStateA,
+        '#621',
+      );
+      expect(dropRes.status).toBe(1);
+      expect(dropRes.stdout.trim()).toBe(
+        'drop: #621 started; a started stage stays with its queue',
+      );
     });
 
     it('enforces the row guard in store queue folders for new row and reentra while leaving updates and outside-store folders unchanged', () => {
@@ -800,6 +1048,17 @@ describe(
       expect(runPainel('row', standalone, '#702', 'status=recusada').status).toBe(0);
       expect(
         runPainel('reentra', standalone, '#702', 'kind=etapa', 'plan=toca=src/a.ts')
+          .status,
+      ).toBe(0);
+
+      // Bare `../config/queue.json` fixture (no `reservations/`, `config/queues.json`, `config/tools.json`, or `.git`)
+      const bareFixture = path.join(root, 'bare-fixture');
+      const bareState = path.join(bareFixture, 'state');
+      mkdirSync(path.join(bareFixture, 'config'), { recursive: true });
+      writeJson(path.join(bareFixture, 'config', 'queue.json'), { max_sessions: 1 });
+      expect(runPainel('init', bareState).status).toBe(0);
+      expect(
+        runPainel('row', bareState, '#703', 'title=Bare config fixture', 'kind=etapa')
           .status,
       ).toBe(0);
     });

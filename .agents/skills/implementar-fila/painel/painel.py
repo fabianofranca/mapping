@@ -6566,8 +6566,23 @@ def list_reservations(store_dir):
 
 
 def row_is_started_active(row):
-    """True when a row has `started` set and is not in `concluída`/`recusada` (`falhou` counts as started)."""
-    return bool(row and row.get("started") and row.get("status") not in RESERVATION_FINAL_STATUS)
+    """True when a row is started (active `STARTED_STATUS` or `aguardando` with `started` set)."""
+    return bool(row and is_started(row))
+
+
+def is_reservation_store(store_root):
+    """True when `store_root` is an actual queue store (not a bare `../config/queue.json` fixture)."""
+    if store_root is None:
+        return False
+    return any(
+        os.path.exists(os.path.join(store_root, rel))
+        for rel in (
+            "reservations",
+            os.path.join("config", "queues.json"),
+            os.path.join("config", "tools.json"),
+            ".git",
+        )
+    )
 
 
 def reservation_status(res, owner_row, current_now):
@@ -6604,10 +6619,10 @@ def resolve_queue_folder(state_dir):
 def check_row_reservation_guard(state_dir, issue):
     """Decision 20: in a store queue folder, creating a new row or `reentra` requires this queue's live reservation."""
     q_info = queue_for_state_dir(state_dir)
-    if q_info is None:
+    store_root = find_store_root(state_dir) if q_info is not None else None
+    if q_info is None or not is_reservation_store(store_root):
         return
     queue_key = q_info[0]
-    store_root = find_store_root(state_dir)
     res = read_reservation(store_root, issue)
     if res is None or res.get("queue") != queue_key or check_iso(res["expires_at"]) < now():
         raise Erro(f"no reservation: take {issue} first")
@@ -6624,10 +6639,10 @@ def unreserved_queue_issues(q, live_issues):
 def format_show_reservation_lines(state_dir, q, current_now):
     """Formats `reservations:` and `without reservation:` lines for `show` inside a store (decisions 5, 21)."""
     q_info = queue_for_state_dir(state_dir)
-    if q_info is None:
+    store_root = find_store_root(state_dir) if q_info is not None else None
+    if q_info is None or not is_reservation_store(store_root):
         return []
     queue_key = q_info[0]
-    store_root = find_store_root(state_dir)
     parts = []
     live_issues = set()
     for res in list_reservations(store_root):
@@ -6690,7 +6705,7 @@ def check_other_queue_rows_for_take(store_root, queues, queue_key, issue, existi
         orow = find_queue_row(store_root, oentry, issue)
         if orow is None or orow.get("status") in RESERVATION_FINAL_STATUS:
             continue
-        if orow.get("started") or existing is None:
+        if row_is_started_active(orow) or existing is None:
             return f"taken: {issue} is a row of queue {oentry['label']}"
     return None
 
@@ -6791,7 +6806,7 @@ def cmd_take(a):
 def previous_expiry_for_queue(store_root, issue, queue_key, fallback_iso):
     """Looks up the last `expires_at` recorded for `(issue, queue_key)` in git history."""
     rel = reservation_rel(issue)
-    hist = run_git(store_root, "log", "-n", "10", "--format=%H", "--", rel)
+    hist = run_git(store_root, "log", "-n", "200", "--format=%H", "--", rel)
     if hist.returncode == 0:
         for sha in hist.stdout.splitlines():
             show = run_git(store_root, "show", f"{sha}:{rel}")
@@ -6844,7 +6859,7 @@ def collect_lost_rows(store_root, queues, queue_key, own_q, current_now):
     """Finds not-started rows whose reservation was taken by another queue after expiry."""
     removals = []
     for row in own_q:
-        if row.get("started") or row.get("status") in RESERVATION_FINAL_STATUS:
+        if row_is_started_active(row) or row.get("status") in RESERVATION_FINAL_STATUS:
             continue
         res = read_reservation(store_root, row["issue"])
         if res is None or res["queue"] == queue_key:
@@ -6893,7 +6908,7 @@ def cmd_renew(a):
 
 
 def delete_reservation_and_row(store_root, target_entry, issue, log_text, current_now):
-    """Deletes `reservations/stage-<n>.json` and removes `issue` from `target_entry`'s state with a log entry."""
+    """Deletes `reservations/stage-<n>.json` and removes a non-final `issue` row from `target_entry`'s state."""
     changed = []
     rel = reservation_rel(issue)
     fpath = os.path.join(store_root, rel)
@@ -6902,9 +6917,11 @@ def delete_reservation_and_row(store_root, target_entry, issue, log_text, curren
         changed.append(rel)
     if target_entry is not None:
         target_dir = os.path.join(store_root, target_entry["folder"])
-        if os.path.isfile(os.path.join(target_dir, "queue.json")) and find_row(load(target_dir, "queue"), issue) is not None:
-            remove_rows_with_logs(target_dir, [(issue, log_text)], current_now)
-            changed.extend([f"{target_entry['folder']}/queue.json", f"{target_entry['folder']}/log.json"])
+        if os.path.isfile(os.path.join(target_dir, "queue.json")):
+            row = find_row(load(target_dir, "queue"), issue)
+            if row is not None and row.get("status") not in RESERVATION_FINAL_STATUS:
+                remove_rows_with_logs(target_dir, [(issue, log_text)], current_now)
+                changed.extend([f"{target_entry['folder']}/queue.json", f"{target_entry['folder']}/log.json"])
     return changed
 
 
@@ -6938,7 +6955,8 @@ def attempt_own_drop(store_root, queues, queue_key, issue, current_now, remote, 
     res = read_reservation(store_root, issue)
     if res is not None and res["queue"] != queue_key:
         return (1, f"drop: {issue} belongs to queue {queue_label_for(queues, res['queue'])}"), False
-    if res is None and own_row is None:
+    has_droppable_row = own_row is not None and own_row.get("status") not in RESERVATION_FINAL_STATUS
+    if res is None and not has_droppable_row:
         return (1, f"drop: {issue} is not reserved by this queue"), False
     changed = delete_reservation_and_row(store_root, own_entry, issue, f"dropped {issue}", current_now)
     committed = stage_and_commit_paths(store_root, remote, branch, changed, f"drop {issue} ({queue_key})")
