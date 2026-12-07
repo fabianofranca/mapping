@@ -4,6 +4,7 @@
 
 - In progress (#4351)
 - The wheel over the Catalog window's component list scrolls the list itself, with the tabs, the Library selector, the validation line and the search box in view; the Palette tab scrolls inside its panel (CP1, #4365).
+- The Catalog window no longer grows a horizontal scrollbar at its minimum width (the search field and the component rows now fit), and in the maximized component dialog the "On this page" index sits below the notice instead of under it; the R102 script prints its Setup block without error, names the roles the page exposes (`article`, `nav`) and states what R102.14 expects when the dialog body cannot scroll to the heading (CL1, #4523).
 
 ## Adicionado
 

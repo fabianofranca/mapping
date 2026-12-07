@@ -80,3 +80,37 @@ test('Palette tab: the wheel scrolls the palette and the tabs stay in view', asy
     .toBeGreaterThan(0);
   expect(await inView(page, '.catalog-window [role="tablist"]')).toBe(true);
 });
+
+// Finding 6 of the CP5 tester round: at the minimum window the Catalog window's panel grew a
+// horizontal scrollbar of its own (search field cut, badges at the edge).
+test.describe('minimum window', () => {
+  test.use({ viewport: { width: 900, height: 720 } });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`Components tab has no horizontal overflow (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/');
+      await openCatalogWindow(page);
+      await expect(
+        page.locator('.catalog-window .catalog-list-scroll button[data-type-id]').first(),
+      ).toBeVisible();
+      // With Details open the left column is squeezed to its minimum (180 px, `WINDOW_LIMITS`).
+      await page
+        .locator('.tool-window[data-window="catalog"]')
+        .evaluate((el: HTMLElement) => {
+          el.style.width = '180px';
+        });
+      const overflow = await page.locator('.catalog-window-panel').evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+      const search = page.locator('.catalog-window input[type=search]');
+      const [box, panel] = await Promise.all([
+        search.boundingBox(),
+        page.locator('.catalog-window-panel').boundingBox(),
+      ]);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(panel!.x + panel!.width + 0.5);
+    });
+  }
+});
