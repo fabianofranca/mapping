@@ -21,8 +21,9 @@ describe('cloneStyleValue', () => {
       if (!Array.isArray(v)) return;
       for (const row of v) {
         if (typeof row !== 'object' || row === null || Array.isArray(row)) continue;
-        ids.push(String((row as { _id: JsonValue })._id));
-        for (const cell of Object.values(row)) collect(cell);
+        const record = row as { readonly [key: string]: JsonValue };
+        ids.push(String(record._id));
+        for (const cell of Object.values(record)) collect(cell);
       }
     };
     collect(copy);
