@@ -22,8 +22,9 @@ import {
 } from './specLookup';
 import { resolvedValues } from './styleResolve';
 import { checkSimpleValue, isEmptyValue } from './typed';
-import { typeAppliesTo, type SpecRefAccepts } from './spec';
-import type { Annotation, JsonValue, Project } from './types';
+import { typeAppliesTo, type SpecColumn, type SpecRefAccepts } from './spec';
+import type { TableShape } from './tableTree';
+import type { Annotation, JsonValue, Project, TableRow } from './types';
 
 // Issues ("incomplete", docs/ARCHITECTURE.md, "Specializations in the project and typed annotations"):
 // computed from the project and the specializations, never stored. Saving incomplete is always
@@ -179,15 +180,94 @@ function outsideItem(
   };
 }
 
-/** `unknown-field` items of the columns of a table row that the field does not declare. */
+/** `unknown-field` items of the columns of a table row that its table does not declare. */
 function unknownColumns(
-  field: { readonly key: string; readonly columns: readonly { readonly key: string }[] },
+  key: string,
+  table: TableShape,
   row: Readonly<Record<string, JsonValue>>,
   rowId: string,
 ): AnnotationIssue[] {
   return Object.keys(row)
-    .filter((col) => col !== '_id' && !field.columns.some((c) => c.key === col))
-    .map((col) => ({ code: 'unknown-field', key: field.key, rowId, column: col }));
+    .filter((col) => col !== '_id' && !table.columns.some((c) => c.key === col))
+    .map((col) => ({ code: 'unknown-field', key, rowId, column: col }));
+}
+
+/** An empty nested table: no value, `null` or no rows (a nested cell is a list, so `''` is not empty but invalid). */
+function emptyNested(cell: JsonValue | undefined): boolean {
+  return (
+    cell === undefined || cell === null || (Array.isArray(cell) && cell.length === 0)
+  );
+}
+
+/** Issues of one cell of a row, besides a nested table's (`nestedCellIssues`). */
+function cellIssue(
+  p: Project,
+  a: Annotation,
+  key: string,
+  row: TableRow,
+  col: Exclude<SpecColumn, { type: 'table' }>,
+): AnnotationIssue[] {
+  const cell = row[col.key];
+  if (cell === undefined || isEmptyValue(cell)) {
+    return col.required
+      ? [{ code: 'required-empty', key, rowId: row._id, column: col.key }]
+      : [];
+  }
+  const problem =
+    col.type === 'ref'
+      ? refProblem(p, a, col.accepts, cell)
+      : checkSimpleValue(col, cell);
+  return problem ? [{ code: problem, key, rowId: row._id, column: col.key }] : [];
+}
+
+/**
+ * Issues of a nested table cell (`formatVersion` 34): an empty required one is `required-empty` on the row that holds
+ * it; a cell that is not a list, or a list with an item that is not a row, is `invalid-value` there; the rows of the
+ * cell are then checked like the field's own.
+ */
+function nestedCellIssues(
+  p: Project,
+  a: Annotation,
+  key: string,
+  row: TableRow,
+  col: Extract<SpecColumn, { type: 'table' }>,
+  fromStyle: boolean,
+): AnnotationIssue[] {
+  const cell = row[col.key];
+  const at = { key, rowId: row._id, column: col.key };
+  if (emptyNested(cell)) return col.required ? [{ code: 'required-empty', ...at }] : [];
+  if (!Array.isArray(cell)) return [{ code: 'invalid-value', ...at }];
+  const rows = tableRowIssues(p, a, key, col, cell, fromStyle);
+  return tableRows(cell).length === cell.length
+    ? rows
+    : [{ code: 'invalid-value', ...at }, ...rows];
+}
+
+/**
+ * Issues of the rows of one table (the field's own, or a nested column's) and, depth first, of its nested tables'
+ * rows. An issue names the top-level field (`key`), the `_id` of the row it is about, at any level, and its column.
+ * A row that comes from the style is not the annotation's to fix: no unknown column is reported on it.
+ */
+function tableRowIssues(
+  p: Project,
+  a: Annotation,
+  key: string,
+  table: TableShape,
+  value: JsonValue | undefined,
+  fromStyle: boolean,
+): AnnotationIssue[] {
+  const issues: AnnotationIssue[] = [];
+  for (const row of tableRows(value)) {
+    if (!fromStyle) issues.push(...unknownColumns(key, table, row, row._id));
+    for (const col of table.columns) {
+      issues.push(
+        ...(col.type === 'table'
+          ? nestedCellIssues(p, a, key, row, col, fromStyle)
+          : cellIssue(p, a, key, row, col)),
+      );
+    }
+  }
+  return issues;
 }
 
 function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
@@ -235,29 +315,9 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
         issues.push({ code: 'required-empty', key });
       if (tableRows(value).length !== rows.length)
         issues.push({ code: 'invalid-value', key });
-      for (const row of tableRows(value)) {
-        const rowId = row._id;
-        // A row that comes from the style is not the annotation's to fix: no unknown column is reported on it.
-        if (meanings[key]?.from !== 'style') {
-          issues.push(...unknownColumns(field, row, rowId));
-        }
-        for (const col of field.columns) {
-          const cell = row[col.key];
-          if (cell === undefined || isEmptyValue(cell)) {
-            if (col.required) {
-              issues.push({ code: 'required-empty', key, rowId, column: col.key });
-            }
-            continue;
-          }
-          // A nested `table` column (`formatVersion` 34) is not checked yet: NT2 of #4119 checks its rows.
-          if (col.type === 'table') continue;
-          const problem =
-            col.type === 'ref'
-              ? refProblem(p, a, col.accepts, cell)
-              : checkSimpleValue(col, cell);
-          if (problem) issues.push({ code: problem, key, rowId, column: col.key });
-        }
-      }
+      issues.push(
+        ...tableRowIssues(p, a, key, field, value, meanings[key]?.from === 'style'),
+      );
       continue;
     }
     if (value === undefined || isEmptyValue(value)) {

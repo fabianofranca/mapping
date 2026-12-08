@@ -154,15 +154,22 @@ class Created {
       });
     }
     if (isRecord(values)) {
-      for (const [field, rows] of Object.entries(values)) {
-        if (!Array.isArray(rows)) continue;
-        rows.forEach((row, i) => {
-          if (isRecord(row) && typeof row._id === 'string') {
-            this.tokens.set(row._id, `@${path}/${field}[${i}]`);
-          }
-        });
-      }
+      for (const [field, rows] of Object.entries(values))
+        this.collectRows(`${path}/${field}`, rows);
     }
+  }
+
+  /** The generated `_id` of each row, at every level: `<field>[i]`, and a nested row `<field>[i]/<column>[j]`. */
+  private collectRows(path: string, rows: JsonValue | undefined): void {
+    if (!Array.isArray(rows)) return;
+    rows.forEach((row, i) => {
+      if (!isRecord(row) || typeof row._id !== 'string') return;
+      const at = `${path}[${i}]`;
+      this.tokens.set(row._id, `@${at}`);
+      for (const [column, cell] of Object.entries(row)) {
+        if (column !== '_id') this.collectRows(`${at}/${column}`, cell);
+      }
+    });
   }
 }
 

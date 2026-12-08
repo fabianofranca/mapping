@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   annotationShortLabel,
+  addTableRow,
   annotationTitle,
   buildListing,
   projectIssues,
@@ -8,12 +9,14 @@ import {
   removeTableRow,
   renameAnnotation,
   setFieldValue,
+  setTableCell,
   typedDisplayLines,
   updateEntry,
   type Project,
 } from '../../src/model';
 import { cadastroProject, codeProject } from './specFixtures';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
+import { nestedProject } from './nestedFixtures';
 
 function annotation(p: Project, id: string) {
   const a = p.annotations.find((x) => x.id === id);
@@ -182,5 +185,66 @@ describe('typed display with type styles', () => {
     let p = addStyle(chipProject(), 'S2', { caption: 'Hi' });
     p = addChip(p, 'A2', { style: 'S2' });
     expect(annotationShortLabel(p, annotation(p, 'A2'))).toBe('Chip Hi');
+  });
+});
+
+describe('typed display with nested rows (stage #4119, NT2)', () => {
+  function nested(): Project {
+    let p = nestedProject();
+    p = addTableRow(p, 'P', 'variations', 'O1', { rowId: 'V1', column: 'options' });
+    p = setTableCell(p, 'P', 'variations', 'O1', 'value', 'Black');
+    p = addTableRow(p, 'P', 'variations', 'O2', { rowId: 'V1', column: 'options' });
+    p = setTableCell(p, 'P', 'variations', 'O2', 'value', 'White');
+    return p;
+  }
+  const lines = (p: Project) =>
+    typedDisplayLines(p, annotation(p, 'P'), { tables: 'full' });
+
+  it('a nested cell is "<n> rows" in the table of its parent row', () => {
+    const table = lines(nested()).find(
+      (l) => l.kind === 'table' && l.key === 'variations',
+    );
+    expect(table).toMatchObject({
+      columns: [{ key: 'section' }, { key: 'options' }],
+      rows: [
+        { id: 'V1', cells: ['Color', '2 rows'] },
+        { id: 'V2', cells: ['Size', '0 rows'] },
+      ],
+    });
+  });
+
+  it('the alert of a table looks at every level', () => {
+    let p = nested();
+    // O1 and O2 have a value but their extras require a note: no alert until an extra exists without it.
+    const alertOf = (q: Project) =>
+      (
+        lines(q).find((l) => l.kind === 'table' && l.key === 'variations') as {
+          alert: boolean;
+        }
+      ).alert;
+    expect(alertOf(p)).toBe(false);
+    p = addTableRow(p, 'P', 'variations', 'X1', { rowId: 'O1', column: 'extras' });
+    expect(alertOf(p)).toBe(true);
+    p = setTableCell(p, 'P', 'variations', 'X1', 'note', 'n');
+    expect(alertOf(p)).toBe(false);
+    // A required cell empty in a nested row (the option's `value`) is an alert too.
+    p = addTableRow(p, 'P', 'variations', 'O3', { rowId: 'V2', column: 'options' });
+    expect(alertOf(p)).toBe(true);
+  });
+
+  it('a required nested table with no rows is an alert on its row', () => {
+    let p = nestedProject();
+    p = addTableRow(p, 'P', 'groups', 'G1');
+    const groups = () =>
+      lines(p).find((l) => l.kind === 'table' && l.key === 'groups') as {
+        alert: boolean;
+      };
+    expect(groups().alert).toBe(true);
+    p = addTableRow(p, 'P', 'groups', 'I1', { rowId: 'G1', column: 'items' });
+    expect(groups().alert).toBe(false);
+  });
+
+  it('the summary of the field counts the top-level rows only', () => {
+    expect(texts(nested(), 'P', 'summary')).toContain('variations: 2 rows');
   });
 });

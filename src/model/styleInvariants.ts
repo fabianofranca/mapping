@@ -20,16 +20,21 @@ export const ICON_PACK_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 const typeKeyOf = (s: Style): string => `${s.type.specId}\u0000${s.type.typeId}`;
 
-/** A table row of a style's value that has no text `_id`, or repeats another row's. */
-function rowsBroken(value: JsonValue): boolean {
-  if (!Array.isArray(value)) return false;
-  const ids = new Set<string>();
-  for (const row of value) {
-    if (!isRecord(row) || typeof row._id !== 'string' || row._id === '') return true;
-    if (ids.has(row._id)) return true;
-    ids.add(row._id);
-  }
-  return false;
+/**
+ * A table row of a style's value that has no text `_id`, or repeats another row's: `_id` is unique in the whole tree of
+ * the value, nested rows included (`formatVersion` 34).
+ */
+function rowsBroken(value: JsonValue, ids: Set<string> = new Set()): boolean {
+  return Array.isArray(value) && value.some((row) => rowBroken(row, ids));
+}
+
+function rowBroken(row: JsonValue, ids: Set<string>): boolean {
+  if (!isRecord(row) || typeof row._id !== 'string' || row._id === '') return true;
+  if (ids.has(row._id)) return true;
+  ids.add(row._id);
+  return Object.entries(row).some(
+    ([column, cell]) => column !== '_id' && rowsBroken(cell, ids),
+  );
 }
 
 /** Checks one style: its name, its table rows and (when its type is declared) that no value sits on a `ref` field. */

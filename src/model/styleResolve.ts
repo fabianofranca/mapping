@@ -1,7 +1,7 @@
 import { checkSimpleValue, isEmptyValue } from './fieldValues';
 import { isRecord } from './isRecord';
 import { memoByProject, projectIndex } from './projectIndex';
-import type { SpecAnnotationType, SpecField } from './spec';
+import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { findSpecType } from './specLookup';
 import { isLinkedField } from './specStyles';
 import type { Annotation, JsonValue, Project, Style, TypedValues } from './types';
@@ -33,23 +33,24 @@ export function emptyOf(field: SpecField): JsonValue {
   return field.type === 'table' ? [] : null;
 }
 
+/** A cell of a style's row that its column accepts (a `ref` cell never; a nested table's rows, at every level). */
+function validCell(column: SpecColumn, cell: JsonValue): boolean {
+  if (column.type === 'ref') return false;
+  if (column.type === 'table') return validRows(column, cell);
+  return checkSimpleValue(column, cell) === null;
+}
+
 /** A `table` value whose every row is an object with a text `_id` and whose cells are valid (a `ref` cell stays empty). */
 function validRows(
-  field: Extract<SpecField, { type: 'table' }>,
+  table: { readonly columns: readonly SpecColumn[] },
   value: JsonValue,
 ): boolean {
   if (!Array.isArray(value)) return false;
   return value.every((row) => {
     if (!isRecord(row) || typeof row._id !== 'string') return false;
-    return field.columns.every((column) => {
+    return table.columns.every((column) => {
       const cell = row[column.key];
-      if (cell === undefined || isEmptyValue(cell)) return true;
-      // A nested `table` column (`formatVersion` 34) is not valid in a style yet: NT2 of #4119.
-      return (
-        column.type !== 'ref' &&
-        column.type !== 'table' &&
-        checkSimpleValue(column, cell) === null
-      );
+      return cell === undefined || isEmptyStored(cell) || validCell(column, cell);
     });
   });
 }

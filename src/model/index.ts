@@ -114,6 +114,7 @@ export * from './styleResolve';
 export * from './annotationValues';
 export * from './styleInvariants';
 export * from './refs';
+export * from './tableTree';
 export * from './itemRef';
 export * from './refGrammar';
 export * from './clipboard';
