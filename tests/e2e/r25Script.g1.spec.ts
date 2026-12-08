@@ -21,7 +21,13 @@ import {
   type InkBox,
 } from './canvasProbe';
 import { solidPng } from './png';
-import { readFolderText, stubFolderPicker, writeFolderFile } from './projectFolder';
+import {
+  filesFromDir,
+  openFolderProject,
+  readFolderText,
+  stubFolderPicker,
+  writeFolderFile,
+} from './projectFolder';
 import {
   buildR25Library,
   libraryFiles,
@@ -30,6 +36,10 @@ import {
 } from '../support/r25Libraries';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 // The E2E part (app + disk + canvas pixels) of manual script R25 (docs/TESTING.md, R25.1 to
 // R25.60), step by step. The script's `medir`, `sonda`, `unid` and `caixa` become the helpers
@@ -1698,3 +1708,217 @@ test.describe('fiel-img: the button', () => {
     expect(whites, 'the white text').toBeGreaterThan(200);
   });
 });
+
+// AT7-BEGIN g1
+// R25.62 and R25.64 (CF11, the measured import in the app), R25.68 and R25.70 (FX2), R25.72 and R25.74 (FX3, FX4).
+
+const G1_TREE = (): Record<string, unknown> => {
+  const node = (
+    type: string,
+    classes: string[],
+    r: [number, number, number, number],
+    label?: string,
+    children: unknown[] = [],
+  ): Record<string, unknown> => ({
+    type,
+    classes,
+    rect: { x: r[0], y: r[1], width: r[2], height: r[3] },
+    ...(label ? { props: { label } } : {}),
+    children,
+  });
+  return node('main', ['page'], [0, 0, 400, 300], undefined, [
+    node('div', ['card'], [20, 20, 360, 180], undefined, [
+      node('button', ['btn-primary'], [36, 36, 120, 40], 'Salvar'),
+      node('button', ['btn-primary'], [172, 36, 120, 40], 'Cancelar'),
+    ]),
+    node('div', ['x-mysterious'], [20, 220, 360, 60], undefined, [
+      node('button', ['btn-primary'], [36, 230, 120, 40], 'Ajuda'),
+    ]),
+  ]);
+};
+
+/** R25.60's file: the root with the other nodes in pre-order as direct children, none with children. */
+const g1Flat = (): Record<string, unknown> => {
+  const tree = G1_TREE();
+  const flat: Record<string, unknown>[] = [];
+  const walk = (n: Record<string, unknown>): void => {
+    for (const child of n['children'] as Record<string, unknown>[]) {
+      flat.push({ ...child, children: [] });
+      walk(child);
+    }
+  };
+  walk(tree);
+  return { ...tree, children: flat };
+};
+
+interface G1Disk {
+  readonly containers: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly width: number;
+    readonly height: number;
+    readonly file: string | null;
+  }[];
+  readonly markings: readonly {
+    readonly id: string;
+    readonly containerId: string;
+    readonly parentId: string | null;
+    readonly rect: { x: number; y: number; width: number; height: number };
+  }[];
+  readonly annotations: readonly {
+    readonly markingId: string;
+    readonly type: { readonly typeId: string } | null;
+    readonly values: Record<string, unknown> | null;
+  }[];
+}
+
+const MEASURED = 'medido-tela';
+
+test.describe('medido-tela: the measured import in the app', () => {
+  test.describe.configure({ mode: 'serial', timeout: 90_000 });
+  let page: Page;
+  let root: string;
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    root = makeR25Root();
+    buildR25Library(root, 'measured');
+    writeFileSync(join(root, 'measured-tree.json'), JSON.stringify(G1_TREE(), null, 2));
+    writeFileSync(join(root, 'measured-flat.json'), JSON.stringify(g1Flat(), null, 2));
+    // R25.61, through the MCP in process: the proposal the script leaves in the project.
+    const client = new Client({ name: 'g1', version: '0' });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [resolve('dist-mcp/mapping-mcp.js'), '--root', root],
+      }),
+    );
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      const first = (result.content as { type: string; text?: string }[])[0]!;
+      return JSON.parse(first.text!) as Record<string, unknown>;
+    };
+    await call('create_project', { path: MEASURED, name: 'Measured' });
+    const container = (as: string, name: string, width: number, height: number) => ({
+      op: 'add_container',
+      as,
+      name,
+      width,
+      height,
+      background: '#FFFFFF',
+    });
+    const proposed = await call('propose_changes', {
+      project: MEASURED,
+      title: 'Measured layout',
+      operations: [
+        { op: 'apply_specialization', file: 'measured' },
+        container('$page', 'Page', 400, 300),
+        {
+          op: 'import_measured',
+          container: '$page',
+          system: 'dom',
+          file: 'measured-tree.json',
+        },
+        container('$double', 'Double', 900, 600),
+        {
+          op: 'import_measured',
+          container: '$double',
+          system: 'dom',
+          file: 'measured-tree.json',
+          offset: { x: 100, y: 50 },
+          scale: 2,
+        },
+        container('$flat', 'Flat', 400, 300),
+        {
+          op: 'import_measured',
+          container: '$flat',
+          system: 'dom',
+          file: 'measured-flat.json',
+        },
+      ],
+    });
+    expect(proposed['valid'], JSON.stringify(proposed)).toBe(true);
+    await client.close();
+    page = await newPage(browser, baseURL);
+    await openFolderProject(page, {
+      folder: MEASURED,
+      files: filesFromDir(join(root, MEASURED)),
+    });
+  });
+
+  test.afterAll(async () => {
+    await page.context().close();
+    removeR25Root(root);
+  });
+
+  test('R25.62 — review and apply the measured proposal in the app', async () => {
+    await page.keyboard.press('Control+Shift+7');
+    await page
+      .getByRole('button', { name: /^Review/ })
+      .first()
+      .click();
+    await page
+      .getByRole('button', { name: /^Accept all changes/ })
+      .first()
+      .click();
+    await page
+      .getByRole('button', { name: /^Apply accepted/ })
+      .first()
+      .click();
+    await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
+    await page
+      .getByRole('button', { name: /^Exit review/ })
+      .first()
+      .click();
+    const raw = await settled(page, MEASURED);
+    // Diagnostics with no error.
+    await page.keyboard.press('Control+Shift+6');
+    await expect(page.getByText('No errors recorded.')).toBeVisible();
+    const disk = JSON.parse(raw) as G1Disk;
+    expect(disk.containers.map((c) => [c.name, c.width, c.height, c.file])).toEqual([
+      ['Page', 400, 300, null],
+      ['Double', 900, 600, null],
+      ['Flat', 400, 300, null],
+    ]);
+    expect(disk.markings).toHaveLength(12);
+    const sizes: Record<string, [number, number]> = {
+      Card: [320, 160],
+      Salvar: [120, 40],
+      Cancelar: [120, 40],
+      Ajuda: [120, 40],
+    };
+    const origins: Record<string, Record<string, [number, number]>> = {
+      Page: { Card: [20, 20], Salvar: [36, 36], Cancelar: [172, 36], Ajuda: [36, 230] },
+      Flat: { Card: [20, 20], Salvar: [36, 36], Cancelar: [172, 36], Ajuda: [36, 230] },
+    };
+    for (const c of disk.containers) {
+      const inside = disk.markings.filter((m) => m.containerId === c.id);
+      expect(inside, c.name).toHaveLength(4);
+      const notes = inside.map((m) => ({
+        m,
+        a: disk.annotations.find((x) => x.markingId === m.id)!,
+      }));
+      expect(notes.every((n) => n.a.type !== null)).toBe(true);
+      expect(notes.filter((n) => n.a.type!.typeId === 'card')).toHaveLength(1);
+      expect(notes.filter((n) => n.a.type!.typeId === 'button')).toHaveLength(3);
+      for (const n of notes) {
+        const label =
+          n.a.type!.typeId === 'card' ? 'Card' : String(n.a.values?.['label']);
+        const [width, height] = sizes[label]!;
+        if (n.a.type!.typeId === 'button') {
+          expect(n.a.values?.['label'], c.name).toBe(label);
+          // The default tone: stored empty or `neutral`.
+          expect([undefined, null, 'neutral']).toContain(n.a.values?.['tone']);
+        }
+        const origin = origins[c.name]?.[label];
+        if (origin)
+          expect(n.m.rect, `${c.name} ${label}`).toEqual({
+            x: origin[0],
+            y: origin[1],
+            width,
+            height,
+          });
+      }
+    }
+  });
+});
+// AT7-END g1
