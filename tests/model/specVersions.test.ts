@@ -1361,3 +1361,78 @@ describe('migrationFor and missingMigrations: roles', () => {
     expect(missingMigrations(v1, next)).toEqual([]);
   });
 });
+
+describe('nested columns by path (stage #4119, NT5)', () => {
+  const picker = (state: string): SpecAnnotationType => ({
+    id: 'picker',
+    name: 'Picker',
+    fields: [
+      {
+        key: 'variations',
+        type: 'table',
+        columns: [
+          { key: 'section', type: 'string' },
+          {
+            key: 'options',
+            type: 'table',
+            columns: [
+              { key: 'value', type: 'string' },
+              { key: state, type: 'enum', options: ['available', 'selected'] },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const nested = (version: number, state: string, over: Partial<Spec> = {}): Spec =>
+    spec(version, [picker(state)], { formatVersion: 34, ...over });
+
+  it('a nested column renamed without a step is a removed-field at its path', () => {
+    const changes = plain(diffSpecs(nested(1, 'state'), nested(2, 'status'))).filter(
+      (c) => c.kind === 'breaking',
+    );
+    expect(changes).toMatchObject([
+      {
+        kind: 'breaking',
+        code: 'removed-field',
+        fieldKey: 'variations.options.state',
+        path: 'layers[0].annotationTypes[0].fields[0].columns[1].columns[1]',
+      },
+    ]);
+    expect(changes[0]?.message).toContain('"variations.options.state"');
+  });
+
+  it('a rename-field of the nested path covers it', () => {
+    const next = nested(2, 'status', {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            {
+              op: 'rename-field',
+              type: 'picker',
+              from: 'variations.options.state',
+              to: 'variations.options.status',
+            },
+          ],
+        },
+      ],
+    });
+    expect(missingMigrations(nested(1, 'state'), next)).toEqual([]);
+    expect(parseSpec(next).ok).toBe(true);
+  });
+
+  it('a step that cites only the column name does not cover it', () => {
+    const next = nested(2, 'status', {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-field', type: 'picker', field: 'options.state' }],
+        },
+      ],
+    });
+    expect(missingMigrations(nested(1, 'state'), next)).toHaveLength(1);
+  });
+});
