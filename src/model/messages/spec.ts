@@ -108,8 +108,7 @@ export const specMessages = {
   'spec.topLevelFieldOnly': 'only valid on a top-level field',
   'spec.visibleWhenUnknownSibling':
     'the field "{key}" is not a sibling in the same object',
-  'spec.innerNoTags':
-    'a field inside a table has no tags; use "tags" on the table',
+  'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
   'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
   'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
   'spec.rowLabelRequired': 'required in a table with tags',
@@ -136,7 +135,8 @@ export const specMessages = {
   'spec.exampleRowNotObject': 'must be an object (column → value)',
   'spec.exampleNotColumn': '"{key}" is not a column of "{field}"',
   'spec.exampleRefCell': 'a "ref" column takes no value in an example',
-  'spec.exampleObjectNeedsObject': 'an "object" field takes only an object (field → value)',
+  'spec.exampleObjectNeedsObject':
+    'an "object" field takes only an object (field → value)',
   'spec.exampleNotInnerField': '"{key}" is not a field of "{field}"',
   // Where it applies
   'spec.appliesToEmpty': 'cannot be empty; use "marking", "arrow" or both',

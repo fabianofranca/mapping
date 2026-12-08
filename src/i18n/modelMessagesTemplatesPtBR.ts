@@ -283,8 +283,7 @@ export const templatePtBR: {
     '"{key}" não é permitido em um objeto; declare-o nos campos internos',
   'model.spec.onlyObject': 'só é permitido em object',
   'model.spec.topLevelFieldOnly': 'só é válido em um campo do nível mais externo',
-  'model.spec.visibleWhenUnknownSibling':
-    'o campo "{key}" não é irmão no mesmo objeto',
+  'model.spec.visibleWhenUnknownSibling': 'o campo "{key}" não é irmão no mesmo objeto',
   'model.spec.innerNoTags':
     'um campo dentro de uma tabela não tem tags; use "tags" na tabela',
   'model.spec.innerTypeNotAllowed': '"{type}" não é permitido dentro de um objeto',

@@ -15,7 +15,11 @@ const TOO_DEEP =
   'a field nests at most 4 levels of tables and objects; the top-level field is level 1';
 
 /** A spec with one type whose fields are `fields`. */
-function specOf(formatVersion: number, fields: Json[], edit?: (spec: Json) => void): Json {
+function specOf(
+  formatVersion: number,
+  fields: Json[],
+  edit?: (spec: Json) => void,
+): Json {
   const result: Json = {
     format: 'mapping-spec',
     formatVersion,
@@ -91,7 +95,11 @@ describe('formatVersion 35: the object field', () => {
 
     it('below 35 an object inside an object is refused at its own type', () => {
       const fields = [
-        { key: 'outer', type: 'object', fields: [{ ...chainOfObjects(1), key: 'inner' }] },
+        {
+          key: 'outer',
+          type: 'object',
+          fields: [{ ...chainOfObjects(1), key: 'inner' }],
+        },
       ];
       const paths = issuesOf(specOf(34, fields)).map((i) => i.path);
       expect(paths).toContain(`${FIELD}.type`);
@@ -176,7 +184,11 @@ describe('formatVersion 35: the object field', () => {
     });
 
     it('objects and tables count together: table > object > table > object > table is level 5', () => {
-      const leafTable = { key: 'e', type: 'table', columns: [{ key: 'x', type: 'string' }] };
+      const leafTable = {
+        key: 'e',
+        type: 'table',
+        columns: [{ key: 'x', type: 'string' }],
+      };
       const field = {
         key: 'a',
         type: 'table',
@@ -217,7 +229,13 @@ describe('formatVersion 35: the object field', () => {
                   {
                     key: 'd',
                     type: 'object',
-                    fields: [{ key: 'e', type: 'table', columns: [{ key: 'x', type: 'string' }] }],
+                    fields: [
+                      {
+                        key: 'e',
+                        type: 'table',
+                        columns: [{ key: 'x', type: 'string' }],
+                      },
+                    ],
                   },
                 ],
               },
@@ -284,7 +302,9 @@ describe('formatVersion 35: the object field', () => {
           fields: [{ key: 'a', type: 'string' }],
           [key]: value,
         };
-        const hit = issuesOf(specOf(V, [field])).filter((i) => i.path === `${FIELD}.${key}`);
+        const hit = issuesOf(specOf(V, [field])).filter(
+          (i) => i.path === `${FIELD}.${key}`,
+        );
         expect(hit, key).toHaveLength(1);
         expect(hit[0]?.message, key).toContain(`"${key}"`);
       }
@@ -367,7 +387,9 @@ describe('formatVersion 35: the object field', () => {
     it('a field outside the object is an error, even one that exists at the top level', () => {
       const outer = { key: 'outer', type: 'enum', options: ['a'] };
       const fields = [{ key: 'x', type: 'string', visibleWhen: { outer: 'a' } }];
-      expect(pathsOf(fields, [outer])).toEqual([`${FIELD.replace('[0]', '[1]')}.fields[0].visibleWhen.outer`]);
+      expect(pathsOf(fields, [outer])).toEqual([
+        `${TYPE}.fields[1].fields[0].visibleWhen.outer`,
+      ]);
     });
 
     it('itself, a missing sibling and a non-citable sibling are errors', () => {
@@ -448,7 +470,10 @@ describe('formatVersion 35: the object field', () => {
     });
 
     it('a top-level object cannot be cited by a condition (it is not an enum, string or number)', () => {
-      const fields = [variant(), { key: 'x', type: 'string', visibleWhen: { variant: 'a' } }];
+      const fields = [
+        variant(),
+        { key: 'x', type: 'string', visibleWhen: { variant: 'a' } },
+      ];
       expect(issuesOf(specOf(V, fields))).toContainEqual(
         expect.objectContaining({
           path: `${TYPE}.fields[1].visibleWhen.variant`,
@@ -566,7 +591,10 @@ describe('formatVersion 35: the object field', () => {
     it('fields is only allowed in an object', () => {
       const field = { key: 's', type: 'string', fields: [{ key: 'a', type: 'string' }] };
       expect(issuesOf(specOf(V, [field]))).toContainEqual(
-        expect.objectContaining({ path: `${FIELD}.fields`, message: 'only allowed in an object' }),
+        expect.objectContaining({
+          path: `${FIELD}.fields`,
+          message: 'only allowed in an object',
+        }),
       );
     });
 
@@ -582,7 +610,11 @@ describe('formatVersion 35: the object field', () => {
             options: ['a'],
             sources: [{ system: 'figma', name: 'Kind', values: { x: 'gone' } }],
           },
-          { key: 'label', type: 'string', sources: [{ system: 'figma', name: 'L', values: { x: 'a' } }] },
+          {
+            key: 'label',
+            type: 'string',
+            sources: [{ system: 'figma', name: 'L', values: { x: 'a' } }],
+          },
         ],
       };
       const paths = issuesOf(specOf(V, [field])).map((i) => i.path);
@@ -653,9 +685,10 @@ describe('formatVersion 35: the object field', () => {
     });
 
     it('a non-object value for an object field is refused at its path', () => {
-      const paths = issuesWith({ variant: 'initial', items: [{ name: 'a', price: 3 }] }).map(
-        (i) => i.path,
-      );
+      const paths = issuesWith({
+        variant: 'initial',
+        items: [{ name: 'a', price: 3 }],
+      }).map((i) => i.path);
       expect(paths).toContain(`${EXAMPLE}.variant`);
       expect(paths).toContain(`${EXAMPLE}.items[0].price`);
     });
@@ -676,9 +709,9 @@ describe('formatVersion 35: the object field', () => {
     });
 
     it('a table inside an object takes a list of rows', () => {
-      expect(issuesWith({ filters: { inner: { chips: 'nope' } } }).map((i) => i.path)).toContain(
-        `${EXAMPLE}.filters.inner.chips`,
-      );
+      expect(
+        issuesWith({ filters: { inner: { chips: 'nope' } } }).map((i) => i.path),
+      ).toContain(`${EXAMPLE}.filters.inner.chips`);
     });
 
     it('null clears an object value and an inner value', () => {
