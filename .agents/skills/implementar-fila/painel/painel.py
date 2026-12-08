@@ -679,6 +679,7 @@ def delivery_problems(letters, codes, ancestors):
         problems.append(f"{INTEGRATION_PHASE} is not the last phase")
     if len(codes) > MAX_DELIVERY_PHASES:
         problems.append(f"{len(codes)} phases, at most {MAX_DELIVERY_PHASES}")
+    problems += [f"workstream {letter} has no phase" for letter in letters if not any(stream_of(c, letters) == letter for c in codes)]
     for letter in letters:
         mine = [c for c in codes if stream_of(c, letters) == letter]
         problems += [f"{cur} is not after {prev}, the previous phase of workstream {letter}"
@@ -5271,7 +5272,10 @@ def parse_plan_phases(plan):
 
 
 def plan_has_after(plan):
-    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before."""
+    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before. A ficha
+    with `streams=` always counts as having one."""
+    if plan_streams(plan) is not None:  # a delivery (valid or not) is always strict: INT must merge before the stage moves on
+        return True
     raw = plan_field(plan or "", "fases")
     return bool(raw) and any(len(item.split(":")) >= 4 for item in raw.split(","))
 
@@ -9564,7 +9568,7 @@ def cmd_phase_plan(a):
     if a.streams is not None:  # a delivery (decision 7 of #4639)
         pairs, streams_problems = parse_streams_value(a.streams)
         letters = [letter for letter, _ in pairs]
-    problems = [f"invalid: {p}" for p in streams_problems] + phase_plan_problems(rows, letters)
+    problems = [f"invalid: {p}" for p in streams_problems] if streams_problems else phase_plan_problems(rows, letters)
     if problems:
         print("\n".join(problems))
         return 1
@@ -9739,7 +9743,7 @@ def build_parser():
     sp.add_argument("--force", action="store_true")
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
-    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
+    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS}); a delivery row (`streams=`) opens one per workstream instead, under the queue cap of paralelo x this")
     sp.add_argument("--merge-mode", choices=["auto", "manual"], help="merge mode for this queue (auto or manual)")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")

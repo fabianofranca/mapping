@@ -403,6 +403,56 @@ describe('painel.py phases_to_start for a delivery (DL1)', () => {
   );
 });
 
+describe('painel.py delivery review fixes (DL1)', () => {
+  it(
+    '(s) a declared workstream with no phase is rejected, by phase-plan and by the ficha check',
+    () => {
+      const r = plan('A:#1,B:#2', [line('A1', 'none', X), line('INT', 'A1', Y)]);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('invalid: workstream B has no phase');
+      ok('row', dir, '#1', 'title=T', `plan=${ficha('A1:#10:high:-,INT:#11:high:A1')}`);
+      expect(rowLine('#1')).toMatch(/ficha incompleta \([^)]*fases[^)]*\)/);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '(t) a delivery ficha without explicit After parts is strict: a stage move with INT still todo is refused',
+    () => {
+      ok('start', dir, '--paralelo', '3');
+      ok(
+        'row',
+        dir,
+        '#7',
+        'title=D',
+        `plan=${ficha('A1:#10:high,B1:#11:high,INT:#12:high')}`,
+        'status=em andamento',
+        `started=${NOW}`,
+        'stage=Fases',
+      );
+      for (const c of ['A1', 'B1']) {
+        ok('phase', dir, '#7', `${c}=open`);
+        ok('phase', dir, '#7', `${c}=ok`);
+      }
+      const r = run(['row', dir, '#7', 'stage=Testador']);
+      expect(r.status).not.toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '(u) a malformed --streams prints only its own invalid: lines',
+    () => {
+      const r = plan('A:1', [line('A1', 'none', X), line('INT', 'A1', Y)]);
+      expect(r.status).toBe(1);
+      expect(r.stdout.trim().split('\n')).toEqual([
+        "invalid: malformed workstream 'A:1' (expected <letter A-H>:#<issue>)",
+      ]);
+    },
+    TIMEOUT,
+  );
+});
+
 describe('painel.py helpers for streams= (DL1)', () => {
   it(
     '(r) plan_streams reads the field: absent is None, malformed is an empty list, valid is (letter, issue) in order',
