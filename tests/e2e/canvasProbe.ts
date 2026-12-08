@@ -111,12 +111,16 @@ export async function decodePng(page: Page, png: Buffer): Promise<DecodedImage> 
       const context = canvas.getContext('2d')!;
       context.drawImage(image, 0, 0);
       const data = context.getImageData(0, 0, image.width, image.height).data;
-      return { width: image.width, height: image.height, data: Array.from(data) };
+      // The RGBA bytes travel as base64 (a plain array of millions of numbers takes seconds to serialize).
+      let binary = '';
+      for (let i = 0; i < data.length; i += 0x8000)
+        binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+      return { width: image.width, height: image.height, base64: btoa(binary) };
     }, png.toString('base64'));
     return {
       width: decoded.width,
       height: decoded.height,
-      data: Uint8ClampedArray.from(decoded.data),
+      data: Uint8ClampedArray.from(Buffer.from(decoded.base64, 'base64')),
     };
   } finally {
     await reader.close();

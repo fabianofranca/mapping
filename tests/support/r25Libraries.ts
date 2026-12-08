@@ -89,7 +89,11 @@ const builders: Record<R25Library, (root: string) => void> = {
   // R25.23
   'm3-tokens-error': (root) => {
     cpSync(M3, join(root, 'm3-tokens-error'), { recursive: true });
-    node(join(REPO, 'scripts/testing/tokens.mjs'), join(root, 'm3-tokens-error'), 'error');
+    node(
+      join(REPO, 'scripts/testing/tokens.mjs'),
+      join(root, 'm3-tokens-error'),
+      'error',
+    );
   },
   'm3-tokens-v14': (root) => {
     const dir = copyBuilt(root, 'm3-tokens', 'm3-tokens-v14');
@@ -170,7 +174,13 @@ const builders: Record<R25Library, (root: string) => void> = {
           size: { width: 40, height: 40 },
           screen: { anchor: 'top-left' },
           preview: { orientation: 'horizontal', thickness: 1, inset: 0 },
-          template: { type: 'frame', name: 'pino', width: 40, height: 40, fill: '#AA0044' },
+          template: {
+            type: 'frame',
+            name: 'pino',
+            width: 40,
+            height: 40,
+            fill: '#AA0044',
+          },
         },
         null,
         2,
