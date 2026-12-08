@@ -71,6 +71,7 @@ export function defaultValues(type: SpecAnnotationType): TypedValues {
 
 /** Initial value of a cell: the column's `default`; `null` in a `ref` column and with no default. */
 export function defaultColumnValue(column: SpecColumn): JsonValue {
+  if (column.type === 'table') return []; // a nested table (`formatVersion` 34) starts with no rows
   return column.type === 'ref' ? null : (column.default ?? null);
 }
 
@@ -401,6 +402,8 @@ export function setTableCells(
     for (const [column, value] of Object.entries(cells)) {
       const col =
         field.columns.find((c) => c.key === column) ?? fail('unknown-field', column);
+      // A nested `table` cell (`formatVersion` 34) is not set here yet: NT2 of #4119 brings the nested rows.
+      if (col.type === 'table') fail('invalid-value', column);
       checked[column] =
         col.type === 'ref'
           ? checkedRef(p, a.id, col.accepts, column, value)

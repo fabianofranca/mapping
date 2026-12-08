@@ -529,7 +529,8 @@ function simpleFieldIn(
   const table = type.fields.find((f) => f.key === target.table);
   if (table?.type !== 'table') return null;
   const column = table.columns.find((c) => c.key === target.column);
-  return column && column.type !== 'ref' ? column : null;
+  // A nested `table` column (`formatVersion` 34) has no step yet: NT5 of #4119 brings the paths.
+  return column && column.type !== 'ref' && column.type !== 'table' ? column : null;
 }
 
 function fillField(

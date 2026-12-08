@@ -393,8 +393,45 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     'spec.columnTypeNotAllowed',
     (s) =>
       (type(s).fields = [
-        { key: 'tb', type: 'table', columns: [{ key: 'c', type: 'table' }] },
+        { key: 'tb', type: 'table', columns: [{ key: 'c', type: 'codeRef' }] },
       ]),
+  ],
+  [
+    'spec.tableTooDeep',
+    (s) => {
+      s.formatVersion = 34;
+      type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          columns: [
+            {
+              key: 'b',
+              type: 'table',
+              columns: [
+                {
+                  key: 'c',
+                  type: 'table',
+                  columns: [
+                    {
+                      key: 'd',
+                      type: 'table',
+                      columns: [
+                        {
+                          key: 'e',
+                          type: 'table',
+                          columns: [{ key: 'f', type: 'string' }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    },
   ],
   [
     'spec.topLevelOnly',

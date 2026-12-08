@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 33,
+  "formatVersion": 34,
   "id": "completion",
   "name": "Test completion",
   "version": 1,

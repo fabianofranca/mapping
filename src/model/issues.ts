@@ -249,6 +249,8 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
             }
             continue;
           }
+          // A nested `table` column (`formatVersion` 34) is not checked yet: NT2 of #4119 checks its rows.
+          if (col.type === 'table') continue;
           const problem =
             col.type === 'ref'
               ? refProblem(p, a, col.accepts, cell)

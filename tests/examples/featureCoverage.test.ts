@@ -39,8 +39,6 @@ const EXCEPTIONS: Record<string, string> = {
     'key of the removed codeRef type; rejected in the other types',
   'spec:layers[].annotationTypes[].fields[].columns[].type=codeRef':
     'type removed in stage 9; the parser accepts it only to ignore it and warn',
-  'spec:layers[].annotationTypes[].fields[].columns[].type=table':
-    'the schema declares the column with the shape of the field, but a column of a column does not exist',
   'spec:layers[].annotationTypes[].fields[].columns[].codeOnly':
     'the schema declares the column with the shape of the field, but codeOnly is only valid on a top-level field (a column refuses it)',
   'spec:layers[].annotationTypes[].fields[].columns[].appearance':
@@ -74,6 +72,9 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // The nested `table` column (formatVersion 34, stage #4119, NT1): NT8 of #4119 adds `examples/libraries/nested-lists/`,
+  // which covers it. Covered meanwhile by tests/model/specNestedTables.test.ts.
+  'spec:layers[].annotationTypes[].fields[].columns[].type=table',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',
