@@ -8,6 +8,8 @@
 
 ## Alterado
 
+- Teto do `dist/index.html` subiu 16 KiB, de 3604480 para 3620864, pela regra do orçamento.
+
 - The error `spec.tableTooDeep` is now `spec.nestingTooDeep` ("a field nests at most 4 levels of tables and objects; the top-level field is level 1"): the depth cap of nested tables now counts objects too. The MCP server accepts specializations up to `formatVersion` 35.
 
 - Stage in progress (#4557): the native `object` field type with inner `fields`, `visibleWhen`, `default`, `table` and dotted `$field` access. The entries of each phase are added as the phases land.
