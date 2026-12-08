@@ -1766,6 +1766,52 @@ export const ptBR: Dictionary = {
     'Não foi possível ler este arquivo como imagem. Escolha outra foto.',
   'profile.error.saveFailed': 'Não foi possível salvar o perfil. Tente de novo.',
   'profile.error.readOnly': 'O projeto está somente leitura: o perfil não foi salvo.',
+  'shared.title': 'Pasta compartilhada',
+  'shared.intro':
+    'Mantenha as pessoas do time em uma pasta compartilhada por vários projetos.',
+  'shared.unsupported':
+    'Este navegador não consegue abrir pastas, então a pasta compartilhada não pode ser configurada aqui.',
+  'shared.choose': 'Escolher pasta compartilhada…',
+  'shared.chosenFolder': 'Pasta: {folder}',
+  'shared.becomesShared': 'Esta pasta passa a ser a pasta compartilhada do time.',
+  'shared.path': 'Caminho a partir do projeto',
+  'shared.pathInvalid': 'Use um caminho relativo que saia do projeto, como ../../shared.',
+  'shared.moveSummary': '{count} perfis vão para a pasta compartilhada.',
+  'shared.moveUpdates': '{updated} atualizam um perfil do time com o mesmo e-mail.',
+  'shared.moveDrops': '{dropped} são mais antigos que os do time e são removidos.',
+  'shared.use': 'Usar esta pasta',
+  'shared.refuse.project': 'Esta pasta é um projeto do Mapping. Escolha outra pasta.',
+  'shared.refuse.insideProject': 'Escolha uma pasta fora deste projeto.',
+  'shared.refuse.invalidMarker':
+    'O mapping-shared.json desta pasta não pode ser lido: {errors}',
+  'shared.savePath': 'Salvar caminho',
+  'shared.pathSaved': 'Caminho salvo.',
+  'shared.connected': 'Conectada: {folder} ({count} perfis)',
+  'shared.noFolder': 'Não conectada neste computador.',
+  'shared.permission':
+    'Este computador precisa da sua permissão para abrir a pasta compartilhada.',
+  'shared.wrongFolder':
+    'A pasta conectada neste computador não é a pasta compartilhada deste projeto.',
+  'shared.connect': 'Conectar…',
+  'shared.allow': 'Permitir acesso',
+  'shared.wrongPick': 'Esta não é a pasta compartilhada que este projeto usa.',
+  'shared.leftover': '{count} perfis ainda estão na pasta de pessoas deste projeto.',
+  'shared.moveOwn': 'Mover para a pasta compartilhada',
+  'shared.moved': '{count} perfis movidos para a pasta compartilhada.',
+  'shared.stop': 'Parar de usar a pasta compartilhada…',
+  'shared.stopTitle': 'Parar de usar a pasta compartilhada?',
+  'shared.stopBody':
+    'O projeto volta para a sua própria pasta de pessoas. Os perfis do time continuam na pasta compartilhada; nada é copiado de volta.',
+  'shared.stopConfirm': 'Parar de usar',
+  'shared.invalid': 'O shared.json deste projeto não pode ser lido: {errors}',
+  'shared.error.failed': 'Não foi possível concluir. Tente de novo.',
+  'shared.error.moveFailed':
+    'Não foi possível mover os perfis. Nenhum foi perdido; tente de novo.',
+  'shared.error.linkFailed': 'Não foi possível gravar o shared.json. Tente de novo.',
+  'shared.error.markerFailed': 'Não foi possível preparar esta pasta. Tente de novo.',
+  'shared.error.permission': 'O acesso não foi concedido.',
+  'profile.error.notConnected':
+    'A pasta compartilhada não está conectada neste computador. Conecte-a em Configurações › Pasta compartilhada para salvar perfis.',
   'crop.zoom': 'Nível de zoom',
   'crop.frame': 'Moldura da foto',
   'crop.hint':

@@ -929,3 +929,64 @@ describe('refresh: a declaration changed from outside (decision 29)', () => {
     expect(w.shared.status.value).toBe('connected');
   });
 });
+
+describe('pick, preview and supported (the Settings section, decision 31)', () => {
+  it('supported follows the browser', async () => {
+    const w = await world();
+    expect(w.shared.supported()).toBe(true);
+  });
+
+  it('pick opens the picker over the project folder and reports what was chosen', async () => {
+    const w = await world({ team: 'empty' });
+    const result = await w.shared.pick();
+    expect(result.status).toBe('empty');
+    w.pick(null);
+    expect((await w.shared.pick()).status).toBe('cancelled');
+  });
+
+  it('pick of a folder that is already shared brings its id', async () => {
+    const w = await world({ team: 'shared' });
+    expect(await w.shared.pick()).toMatchObject({ status: 'shared', id: ID });
+  });
+
+  it('preview counts what moves, updates and is dropped, and changes nothing', async () => {
+    const w = await world({
+      own: [
+        person('A'),
+        person('B', { email: 'team@example.com', at: LATER }),
+        person('C', { email: 'old@example.com', at: AT }),
+      ],
+      team: 'shared',
+      teamPeople: [
+        person('T', { email: 'team@example.com', at: AT }),
+        person('U', { email: 'old@example.com', at: LATER }),
+      ],
+    });
+    const choice = await w.shared.pick();
+    if (choice.status !== 'shared') throw new Error('expected a shared folder');
+    const preview = await w.shared.preview(choice);
+    expect(preview).toMatchObject({ copy: 1, update: 1, drop: 1, folderName: 'shared' });
+    expect(filesOf(w.team)).toEqual(['T.json', 'U.json']);
+    expect(w.shared.status.value).toBe('none');
+    expect(w.log).toEqual([]);
+  });
+
+  it('preview of an empty folder moves every own profile', async () => {
+    const w = await world({ own: [person('A'), person('B')], team: 'empty' });
+    const choice = await w.shared.pick();
+    expect(await w.shared.preview(choice as never)).toMatchObject({
+      copy: 2,
+      update: 0,
+      drop: 0,
+      path: null,
+    });
+    expect(w.log).toEqual([]);
+  });
+
+  it('preview brings the path remembered for a known folder', async () => {
+    const w = await world({ team: 'shared', known: true });
+    const choice = await w.shared.pick();
+    if (choice.status !== 'shared') throw new Error('expected a shared folder');
+    expect((await w.shared.preview(choice))?.path).toBe(PATH);
+  });
+});

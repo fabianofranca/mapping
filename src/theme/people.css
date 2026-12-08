@@ -359,3 +359,30 @@
 .dialog-actions:empty {
   display: none;
 }
+
+/* Settings › Shared folder (stage #4378, SF4): the inline confirmation and the section's notes. */
+.shared-folder p {
+  margin: 0;
+}
+
+.shared-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.shared-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.shared-note {
+  font: var(--t-text-small);
+}
+
+.shared-note-error {
+  color: var(--color-danger);
+}
