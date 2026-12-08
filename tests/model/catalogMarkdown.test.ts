@@ -651,9 +651,9 @@ describe('parseMarkdown stays as it was', () => {
   it('keeps the text of the markers in the other readers', () => {
     const q = parseMarkdown('> [!NOTE]\n> text')[0];
     if (q?.type !== 'quote') throw new Error('no quote');
-    expect(inlinesToText((q.children[0] as { inlines: MarkdownInline[] }).inlines)).toBe(
-      '[!NOTE] text',
-    );
+    const p = q.children[0];
+    if (p?.type !== 'paragraph') throw new Error('no paragraph');
+    expect(inlinesToText(p.inlines)).toBe('[!NOTE] text');
     const l = parseMarkdown('- [x] done')[0];
     if (l?.type !== 'list') throw new Error('no list');
     expect(inlinesToText(l.items[0]?.inlines ?? [])).toBe('[x] done');
