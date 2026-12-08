@@ -20,6 +20,7 @@ import {
   type Project,
   type Thread,
 } from '../../src/model';
+import { nestedWorld } from './nestedFixtures';
 import { build } from './refColumnFixtures';
 import { message, sampleThread, T0 } from './threadFixtures';
 
@@ -547,5 +548,78 @@ describe('citedTargets / citationTargetKey', () => {
     expect(citationTargetKey({ kind: 'marking', id: 'M2' })).toBe(
       citationTargetKey({ kind: 'marking', id: 'M2' }),
     );
+  });
+});
+
+// A nested row is a citation target by the same `row` target (its `_id` is unique in the field's tree): the address
+// walks the levels, each code among the rows of its own table (stage #4119, decision 15).
+describe('nested row citations', () => {
+  const ctx = ctxOf(nestedWorld(), []);
+  const resolve = (path: string) => resolveCitation(ctx, refOf(path));
+  const row = (rowId: string): CitationTarget => ({
+    kind: 'row',
+    annotationId: 'P',
+    key: 'variations',
+    rowId,
+  });
+
+  it('resolves a row at level 2 and at level 3 to the same target shape as a level-1 row', () => {
+    expect(resolve('a/p/f/variations/r/v1')).toEqual({ found: true, target: row('V1') });
+    expect(resolve('a/p/f/variations/r/v1/f/options/r/o1')).toEqual({
+      found: true,
+      target: row('O1'),
+    });
+    expect(resolve('a/p/f/variations/r/v1/f/options/r/o1/f/extras/r/x1')).toEqual({
+      found: true,
+      target: row('X1'),
+    });
+  });
+
+  it('a code is read among the rows of its own table', () => {
+    // `O3` is a row of `V2`, not of `V1`: the same code under the wrong row is missing.
+    expect(resolve('a/p/f/variations/r/v2/f/options/r/o3').found).toBe(true);
+    expect(resolve('a/p/f/variations/r/v1/f/options/r/o3')).toEqual({
+      found: false,
+      reason: 'missing',
+    });
+    expect(resolve('a/p/f/variations/r/o1')).toEqual({ found: false, reason: 'missing' });
+  });
+
+  it('a column that is not a table of that row, or a missing one, is missing', () => {
+    for (const path of [
+      'a/p/f/variations/r/v1/f/section/r/o1', // a `string` column
+      'a/p/f/variations/r/v1/f/nothing/r/o1',
+      'a/p/f/variations/r/v1/f/extras/r/x1', // `extras` belongs to the options, not to a variation
+      'a/p/f/variations/r/v1/f/options/r/o1/f/note/r/x1',
+      'a/p/f/groups/r/v1/f/items/r/o1', // another field
+    ]) {
+      expect(resolve(path)).toEqual({ found: false, reason: 'missing' });
+    }
+  });
+
+  it('a path deeper than the cap is invalid: the grammar does not close', () => {
+    const deep = 'a/p/f/variations/r/v1/f/options/r/o1/f/extras/r/x1/f/c/r/z/f/c/r/z';
+    expect(parseAnyRef(`mapping://f/${deep}`)).toBeNull();
+  });
+
+  it('labels the row with the rows above it, each by its own rowLabel', () => {
+    const label = (rowId: string) =>
+      liveLabel(ctx, { found: true, target: row(rowId) }, 'old');
+    expect(label('V1')).toEqual({ label: 'Color', broken: false });
+    expect(label('O1')).toEqual({ label: 'Color › Black', broken: false });
+    expect(label('X1')).toEqual({ label: 'Color › Black › #1', broken: false });
+    // `O3` has no `value`: its position in its own table.
+    expect(label('O3')).toEqual({ label: 'Size › #1', broken: false });
+  });
+
+  it('a row that is no longer in the tree is a broken citation', () => {
+    expect(liveLabel(ctx, { found: true, target: row('GONE') }, 'old')).toEqual({
+      label: 'old',
+      broken: true,
+    });
+  });
+
+  it('has the same key as any row target and the annotation id for the filter', () => {
+    expect(citationTargetKey(row('O1'))).toBe('row\u0000P\u0000variations\u0000O1');
   });
 });

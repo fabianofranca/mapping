@@ -155,3 +155,16 @@ describe('the item tools accept the sub-reference', () => {
     ).toBe('wrong-kind');
   });
 });
+
+describe('a nested row address is refused when malformed', () => {
+  it('a conversation anchor with a path through a column that is not a table is not found', async () => {
+    const bad = `${base('a', id('AC'))}/f/attributes/r/${codeOf(id('R1'))}/f/name/r/${codeOf(id('R1'))}`;
+    expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('not-found');
+  });
+
+  it('five row segments are invalid-ref', async () => {
+    const segment = `/f/c/r/${codeOf(id('R1'))}`;
+    const bad = `${base('a', id('AC'))}/f/attributes/r/${codeOf(id('R1'))}${segment.repeat(4)}`;
+    expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('invalid-ref');
+  });
+});

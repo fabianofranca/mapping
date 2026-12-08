@@ -1,6 +1,7 @@
 import { REF_SCHEME, encodeRefSegment, normalizeId, shortCodesFor } from './itemRef';
 import type { ItemKind } from './itemRef';
 import { fail } from './errors';
+import { TABLE_MAX_DEPTH } from './spec';
 import type { Project } from './types';
 
 // Full grammar of the `mapping://` reference (comments stage, decision 27):
@@ -9,6 +10,9 @@ import type { Project } from './types';
 //   mapping://<project>/a/<code>/f/<field>                typed field (the key, encoded)
 //   mapping://<project>/a/<code>/e/<code>                 entry of the free annotation
 //   mapping://<project>/a/<code>/f/<field>/r/<code>       table row
+//   mapping://<project>/a/<code>/f/<field>/r/<code>/f/<column>/r/<code>
+//                                                         row of a nested table (the `/f/<column>/r/<code>` pair
+//                                                         once per level, up to `TABLE_MAX_DEPTH` rows in all)
 //
 // The letters and segments come after the code, never as a suffix. Reading is strict:
 // any extra suffix, `?`, `#`, inner space, empty segment or unknown letter gives
@@ -47,12 +51,25 @@ export interface EntryAnyRef {
   readonly entry: string;
 }
 
+/** A level below a row: the `table` column of the row above and the code of the row among that column's rows. */
+export interface RowPathStep {
+  /** The column's key, already decoded. */
+  readonly column: string;
+  /** Code of the row among the rows of that column's table (as received). */
+  readonly row: string;
+}
+
 export interface RowAnyRef {
   readonly type: 'row';
   readonly annotation: string;
   readonly key: string;
-  /** Code of the row among the table's rows (as received). */
+  /** Code of the row among the field's own table's rows (level 1; as received). */
   readonly row: string;
+  /**
+   * The levels below that row (a nested table, `formatVersion` 34), outermost first, at most `TABLE_MAX_DEPTH - 1`.
+   * Absent (never an empty list) for a row of the field's own table: its address is the same as it always was.
+   */
+  readonly path?: readonly RowPathStep[];
 }
 
 /** Sub-reference: a part of an annotation. */
@@ -81,7 +98,11 @@ export function formatSubRef(project: string, ref: SubRef): string {
 function subPath(ref: SubRef): string {
   if (ref.type === 'entry') return `a/${ref.annotation}/e/${ref.entry}`;
   const field = `a/${ref.annotation}/f/${encodeRefSegment(ref.key)}`;
-  return ref.type === 'field' ? field : `${field}/r/${ref.row}`;
+  if (ref.type === 'field') return field;
+  const below = (ref.path ?? []).map(
+    (s) => `/f/${encodeRefSegment(s.column)}/r/${s.row}`,
+  );
+  return `${field}/r/${ref.row}${below.join('')}`;
 }
 
 const SEGMENT = /^(?:[A-Za-z0-9\-._~]|%[0-9A-Fa-f]{2})+$/;
@@ -124,14 +145,30 @@ function entryRef(annotation: string, segs: readonly string[]): SubRef | null {
     : null;
 }
 
+/** The `/f/<column>/r/<code>` levels after the first row (`segs` starts at the first `f`), outermost first. */
+function rowPath(segs: readonly string[]): RowPathStep[] | null {
+  const path: RowPathStep[] = [];
+  for (let at = 6; at < segs.length; at += 4) {
+    const column = decodeSegment(segs[at + 1]!);
+    const row = segs[at + 3]!;
+    if (segs[at] !== 'f' || column === null || segs[at + 2] !== 'r') return null;
+    if (!CODE_WIDE.test(row)) return null;
+    path.push({ column, row });
+  }
+  return path;
+}
+
 function fieldRef(annotation: string, segs: readonly string[]): SubRef | null {
   const key = decodeSegment(segs[3]!);
   if (key === null) return null;
   if (segs.length === 4) return { type: 'field', annotation, key };
   const row = segs[5]!;
-  return segs[4] === 'r' && CODE_WIDE.test(row)
+  if (segs[4] !== 'r' || !CODE_WIDE.test(row)) return null;
+  const path = rowPath(segs);
+  if (path === null) return null;
+  return path.length === 0
     ? { type: 'row', annotation, key, row }
-    : null;
+    : { type: 'row', annotation, key, row, path };
 }
 
 function subRef(segs: readonly string[]): SubRef | null {
@@ -143,7 +180,14 @@ function subRef(segs: readonly string[]): SubRef | null {
 
 function parseTail(segs: readonly string[]): AnyRef | null {
   if (segs.length === 2) return itemRef(segs[0]!, segs[1]!);
-  if (segs.length === 4 || segs.length === 6) return subRef(segs);
+  // `a/<code>/f/<field>` (4), then `/r/<row>` (6) and one `/f/<column>/r/<row>` (4) per nested level.
+  const levels = (segs.length - 6) / 4;
+  if (
+    segs.length === 4 ||
+    (Number.isInteger(levels) && levels >= 0 && levels < TABLE_MAX_DEPTH)
+  ) {
+    return subRef(segs);
+  }
   return null;
 }
 

@@ -141,3 +141,18 @@ export function nestedProject(edit: (raw: Raw) => void = () => undefined): Proje
   p = setTableCell(p, 'P', 'variations', 'V2', 'section', 'Size');
   return p;
 }
+
+/**
+ * `nestedProject()` with the options and the extra: `V1` "Color" holds `O1` "Black" (with the extra `X1`, no label)
+ * and `O2` "White"; `V2` "Size" holds `O3` (no label).
+ */
+export function nestedWorld(): Project {
+  let p = nestedProject();
+  p = addTableRow(p, 'P', 'variations', 'O1', { rowId: 'V1', column: 'options' });
+  p = setTableCell(p, 'P', 'variations', 'O1', 'value', 'Black');
+  p = addTableRow(p, 'P', 'variations', 'O2', { rowId: 'V1', column: 'options' });
+  p = setTableCell(p, 'P', 'variations', 'O2', 'value', 'White');
+  p = addTableRow(p, 'P', 'variations', 'O3', { rowId: 'V2', column: 'options' });
+  p = addTableRow(p, 'P', 'variations', 'X1', { rowId: 'O1', column: 'extras' });
+  return p;
+}
