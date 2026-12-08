@@ -779,6 +779,7 @@ export class CanvasController {
   private readyImages = 0;
   private drawnComponents = 0;
   private drawnArrows = 0;
+  private drawnDashed = 0;
   private countedProject: Project | null = null;
   private canvasMarkingCount = 0;
   /** What `publishHostAttributes` last wrote on the host, by attribute (`null`: absent); the DOM is never read back. */
@@ -1449,6 +1450,7 @@ export class CanvasController {
       ['components', String(this.drawnComponents)],
       ['canvasMarkings', String(canvasMarkings)],
       ['arrows', String(this.drawnArrows)],
+      ['arrowsDashed', String(this.drawnDashed)],
       ['drawnMarkings', String(this.markings.shown)],
       ['componentImages', String(componentImages)],
       ['pins', String(pins)],
@@ -1508,11 +1510,12 @@ export class CanvasController {
     this.arrows.setDragged(on ? set.arrows : null, groups.arrows);
   }
 
-  /** Marks the layers the arrows touched and stores how many are painted (`data-arrows`). */
+  /** Marks the layers the arrows touched and stores how many are painted and how many are dashed (`data-arrows`, `data-arrows-dashed`). */
   private updateArrows(changes: ArrowChanges): void {
     this.mark(this.layers.markings, changes.main);
     this.mark(this.layers.overlay, changes.drag);
     this.drawnArrows = this.arrows.painted;
+    this.drawnDashed = this.arrows.dashed;
   }
 
   /** Dirties the layer if the renderer touched any of its nodes. */

@@ -28,6 +28,8 @@ function record(s: WholeProjectScenario): string[] {
     stroke: () => calls.push('stroke'),
     fill: () => calls.push('fill'),
     setAttr: () => undefined,
+    setLineDash: () => undefined,
+    arc: () => undefined,
   };
   internals(s).arrows.paint(painter);
   return calls;
