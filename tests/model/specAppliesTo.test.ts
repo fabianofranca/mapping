@@ -211,12 +211,12 @@ describe('ref as a table column', () => {
     }
   });
 
-  it('table inside table is still forbidden', () => {
-    const errors = errorsOf(withColumn({ key: 'sub', type: 'table', columns: [] }));
+  it('a removed field type is still forbidden as a column', () => {
+    const errors = errorsOf(withColumn({ key: 'sub', type: 'codeRef' }));
     expect(errors[0]?.path).toBe(
       'layers[0].annotationTypes[0].fields[0].columns[1].type',
     );
-    expect(errors[0]?.message).toContain('"table" is not allowed inside a table');
+    expect(errors[0]?.message).toContain('"codeRef" is not allowed inside a table');
   });
 
   it('rowLabel cannot be a ref column', () => {

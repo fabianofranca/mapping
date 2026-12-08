@@ -44,9 +44,12 @@ export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 /**
  * A row of a `table` field, as `repeat` reads it: the value of each column (text, number or
- * empty; the `ref` cell arrives as the target's label).
+ * empty; the `ref` cell arrives as the target's label). A `table` column's cell is the list of its
+ * rows (`formatVersion` 34 of the specialization: the inner `repeat` and a `component` node read it).
  */
-export type FieldRow = Readonly<Record<string, string | number | null | undefined>>;
+export interface FieldRow {
+  readonly [column: string]: string | number | null | undefined | readonly FieldRow[];
+}
 
 /**
  * Field value as the annotation saves it: text, number or empty (enum and date are text). A
@@ -1276,6 +1279,8 @@ export interface ResolvedComponentField {
 export interface ResolvedComponentColumn {
   readonly key: string;
   readonly options?: readonly string[];
+  /** The columns of a `table` column (an inner `repeat` reads them; its `enum` columns resolve an `id` too). */
+  readonly columns?: readonly ResolvedComponentColumn[];
 }
 
 /** The inner component of a `component` node (with its own `resolvedComponents`) and its type's fields. */

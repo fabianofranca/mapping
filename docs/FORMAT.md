@@ -179,7 +179,7 @@ file on read.
 - Type styles (v30): style `id` unique; `name` trimmed, non-empty and unique per type ignoring case; `values` holds only fields of the style's type, never a `ref` field, and each `table` row carries a `_id`. An annotation's `style` names a style of its own type, otherwise the repair drops the link. A style whose type no applied specialization declares is kept and inert; a value its field now refuses is kept and ignored by the resolution (`get_project` and the configuration window flag them `orphan`/`invalidValues`; Diagnostics has no entry). See "Fields of v30".
 - Icon packs (v30): `id` matches `^[a-z0-9][a-z0-9-]*$` and is unique; `name` is non-empty and unique ignoring case; `file` is exactly `icons/<id>.json`.
 - Pairs (`entries`): key non-empty (after `trim`) and unique within the annotation; pair ids unique in the project.
-- `table` rows: `_id` unique within the list.
+- `table` rows: `_id` unique in the whole tree of the field (stage #4119): a row of a nested `table` column (`formatVersion` 34) is a row of the field's tree, so its `_id` differs from every other row's of the same field, at any level (`duplicate-row-id`, read by shape: a nested list is walked even when its type is gone). Two different fields may repeat an `_id`.
 - `source` (v8): `null` or `{ system, id, url }`, with `system` and `id` non-empty strings and `url` a string or
   `null` (all three keys present).
 - `platformRepos` (v11): keys in the format `[a-z0-9-]+`; each value with `localPath` (string). An
@@ -288,7 +288,7 @@ the project becomes self-contained and whoever reads it understands the meaning 
 - `annotations[].values`: `null` in the free one; in the typed one, an object with the values by the field's `key`,
   in **native JSON**:
   - `string` and `enum`: text; `number`: number; `date`: ISO text `YYYY-MM-DD`;
-  - `table`: array of rows; each row has the column keys and an internal id `_id`;
+  - `table`: array of rows; each row has the column keys and an internal id `_id`; a nested `table` column (`formatVersion` 34) holds its own array of rows, the same shape;
   - `ref`: reference object (below);
   - empty field: `null` (or absent); empty `table`: `[]` (`null` is valid too).
 - `annotations[].entries`: pairs of the free annotation; always `[]` in the typed one. Each pair has an `id`.
@@ -399,12 +399,14 @@ keys is not a reference.
    If the value has `entryId`: look in the `entries` of that (free) annotation for the pair with that `id`.
    The target is the pair; the label is `<annotation label>.<pair key>`.
 3. If it has `key` and `rowId`: in `values[key]` (an array), find the row with `_id` equal to
-   `rowId`. The label uses the value of the column indicated by `rowLabel` in the specialization's field.
+   `rowId`, searching the field's whole tree (a row of a nested `table` column too: `_id` is unique in it, so the
+   reference keeps the same three keys at any level). The label uses the value of the column indicated by `rowLabel` in
+   the row's **own** table (the field's, or the nested column's), and an unlabeled row is `#<position>` in its own table.
 4. If it has only `key`: the target is the `values[key]` field of the typed annotation; the label uses the field's
    `label` (or the `key`).
 5. To know whether the target is **accepted**, compare with the source field's `accepts`: a free pair is only
    valid with `"free": true`; a row or field must have, in the specialization, one of the
-   tags (`tags`) in `accepts.tags`; a whole annotation must be typed, of the **same
+   tags (`tags`) in `accepts.tags` (a row: the tags of its own table, so a nested table with `tags` makes its rows targets); a whole annotation must be typed, of the **same
    specialization** as the source annotation, and of a type covered by `accepts.annotations` (type ids and
    `{ layer, groups? }` clauses, resolved like `allowedChildren`). Never the source annotation
    itself. A field's accepted targets are the union of `tags`, `free` and `annotations`.

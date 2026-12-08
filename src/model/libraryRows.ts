@@ -1,0 +1,445 @@
+import { isRowsNode, isRunsKey, rowScopeKeys } from './components/componentFormat';
+import { isReservedFieldName } from './components/expressions';
+import { isRecord } from './isRecord';
+import type { ModelMessageTemplateCode } from './messages';
+import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
+
+// The library validator's checks of the nodes that read the rows of a `table`: `repeat`, `polyline`, `$join`, the
+// runs table, `$rows` and the `src` of an `image` inside a row. A `repeat` may sit inside a `repeat` (stage #4119,
+// decision 23), so every check walks the template with the chain of the row scopes around the node: the innermost
+// table first, then the enclosing ones, then the type's own fields. Pure: no DOM, no Node APIs.
+
+type Params = Readonly<Record<string, string | number>>;
+
+/** Where the checks put their findings (the validator's `Collector`). */
+export interface RowIssueSink {
+  error(
+    file: string,
+    path: string,
+    code: ModelMessageTemplateCode,
+    params?: Params,
+  ): void;
+  warning(
+    file: string,
+    path: string,
+    code: ModelMessageTemplateCode,
+    params?: Params,
+  ): void;
+}
+
+/**
+ * The table a rows node reads, as the checks know it: its dotted path (`variations.options`) and its columns
+ * (`undefined` when the node reads no known table: a `count` repeat or a field that is not a table).
+ */
+interface RowScope {
+  readonly path: string;
+  readonly columns: ReadonlyMap<string, SpecColumn> | undefined;
+}
+
+type Resolved =
+  | { readonly kind: 'table'; readonly scope: RowScope; readonly topLevel: string | null }
+  | { readonly kind: 'other'; readonly fieldType: string }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'none' };
+
+const NO_SCOPE: RowScope = { path: '', columns: undefined };
+
+const columnMap = (columns: readonly SpecColumn[]): Map<string, SpecColumn> =>
+  new Map(columns.map((c) => [c.key, c]));
+
+/**
+ * What a rows node's `field` names: a `table` column of the nearest enclosing row that has a column of that
+ * name, else a field of the type (`topLevel` is its key). A column that is not a table shadows a top-level table of
+ * the same name, like the engine's row scope does.
+ */
+function resolveField(
+  key: unknown,
+  scopes: readonly RowScope[],
+  fields: ReadonlyMap<string, SpecField>,
+): Resolved {
+  if (typeof key !== 'string') return { kind: 'none' };
+  for (const scope of scopes) {
+    const column = scope.columns?.get(key);
+    if (column === undefined) continue;
+    return column.type === 'table'
+      ? {
+          kind: 'table',
+          scope: { path: `${scope.path}.${key}`, columns: columnMap(column.columns) },
+          topLevel: null,
+        }
+      : { kind: 'other', fieldType: column.type };
+  }
+  const field = fields.get(key);
+  if (field === undefined) return { kind: 'missing' };
+  return field.type === 'table'
+    ? {
+        kind: 'table',
+        scope: { path: key, columns: columnMap(field.columns) },
+        topLevel: key,
+      }
+    : { kind: 'other', fieldType: field.type };
+}
+
+const scopeOf = (resolved: Resolved): RowScope =>
+  resolved.kind === 'table' ? resolved.scope : NO_SCOPE;
+
+/** The field an expression key cites: `$field`, `$has`, `$switch`, `$rows` (a text) or the first item of `$eq`. */
+function citedName(key: string, value: unknown): string | undefined {
+  if (key === '$eq') {
+    const first: unknown = Array.isArray(value) ? value[0] : undefined;
+    return typeof first === 'string' ? first : undefined;
+  }
+  const cites =
+    key === '$field' || key === '$has' || key === '$switch' || key === '$rows';
+  return cites && typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Notes a citation (first place of each name). `$index` is the row index of a `repeat`, `$anchor.*` come from the
+ * anchor and `$container.*` from the container: they are not fields of the type (but `$rows` names a table).
+ */
+function note(out: Map<string, string>, key: string, name: string, at: string): void {
+  if (key !== '$rows' && isReservedFieldName(name)) return;
+  if (!out.has(name)) out.set(name, key === '$eq' ? `${at}[0]` : at);
+}
+
+/**
+ * Where each field key is cited in the template's JSON (first place of each), with the path
+ * inside the file. Mirrors `referencedFields` (`$field`, `$has`, `$switch` and the first item of
+ * `$eq`), which only returns the keys. `inRow`: the scan of a row's own expressions, where a nested rows node's
+ * `field` is not a citation (the walk of `rowNodes` checks it against the row scopes).
+ */
+export function fieldReferences(
+  node: unknown,
+  path: string,
+  out: Map<string, string> = new Map(),
+  runsItem = false,
+  inRow = false,
+): Map<string, string> {
+  if (Array.isArray(node)) {
+    node.forEach((item, i) =>
+      fieldReferences(item, `${path}[${i}]`, out, runsItem, inRow),
+    );
+  } else if (isRecord(node)) {
+    const rows = isRowsNode(node, runsItem);
+    // `repeat` and `polyline`: the `template` (or the `x` and `y`) reads columns of the row (see `repeatChecks`), not fields of the type.
+    const skipped = rows ? rowScopeKeys(node) : [];
+    for (const [key, value] of Object.entries(node)) {
+      if (!skipped.includes(key))
+        scanEntry(node, key, value, `${path}.${key}`, out, rows, inRow);
+    }
+  }
+  return out;
+}
+
+/** One entry of an object: a citation, the `field` of a rows node, or a value to look into. */
+function scanEntry(
+  node: Record<string, unknown>,
+  key: string,
+  value: unknown,
+  at: string,
+  out: Map<string, string>,
+  rows: boolean,
+  inRow: boolean,
+): void {
+  const isField = rows && key === 'field' && typeof value === 'string';
+  const name = rows && key === 'field' ? undefined : citedName(key, value);
+  if (name !== undefined) note(out, key, name, at);
+  else if (!isField) fieldReferences(value, at, out, isRunsKey(node, key), inRow);
+  else if (!inRow && !out.has(value)) out.set(value, at);
+}
+
+/** A node of the template and the row scopes around it (innermost first). */
+type Visit = (
+  node: Record<string, unknown>,
+  path: string,
+  scopes: readonly RowScope[],
+  rows: boolean,
+) => void;
+
+/**
+ * Walks the template's JSON calling `visit` on every object. A rows node (`repeat`, `polyline`, runs table, `$join`)
+ * is visited with the scopes outside it, and only its row expressions (`template`, `x` and `y`) are entered, with
+ * its own table in front of the chain.
+ */
+function walk(
+  node: unknown,
+  path: string,
+  scopes: readonly RowScope[],
+  fields: ReadonlyMap<string, SpecField>,
+  visit: Visit,
+  runsItem = false,
+): void {
+  if (Array.isArray(node)) {
+    node.forEach((item, i) =>
+      walk(item, `${path}[${i}]`, scopes, fields, visit, runsItem),
+    );
+    return;
+  }
+  if (!isRecord(node)) return;
+  if (isRowsNode(node, runsItem)) {
+    visit(node, path, scopes, true);
+    const own = scopeOf(resolveField(node.field, scopes, fields));
+    for (const key of rowScopeKeys(node))
+      walk(node[key], `${path}.${key}`, [own, ...scopes], fields, visit);
+    return;
+  }
+  visit(node, path, scopes, false);
+  for (const [key, value] of Object.entries(node))
+    walk(value, `${path}.${key}`, scopes, fields, visit, isRunsKey(node, key));
+}
+
+/** The error code of a rows node whose field is not a table: the `polyline`, a `$join` (its body is at `….$join`) or a `repeat`. */
+function notTableCode(
+  node: Record<string, unknown>,
+  at: string,
+): 'library.polylineNotTable' | 'library.joinNotTable' | 'library.repeatNotTable' {
+  if (node.type === 'polyline') return 'library.polylineNotTable';
+  return at.endsWith('.$join') ? 'library.joinNotTable' : 'library.repeatNotTable';
+}
+
+/** The row's own citations that name neither a column of an enclosing row nor a field of the type. */
+function rowCitationIssues(
+  node: Record<string, unknown>,
+  at: string,
+  chain: readonly RowScope[],
+  fields: ReadonlyMap<string, SpecField>,
+  type: SpecAnnotationType,
+  report: (where: string, code: ModelMessageTemplateCode, params: Params) => void,
+  used: Set<string>,
+): void {
+  const inner = new Map<string, string>();
+  for (const rowKey of rowScopeKeys(node))
+    fieldReferences(node[rowKey], `${at}.${rowKey}`, inner, false, true);
+  const own = chain[0] as RowScope;
+  for (const [name, where] of inner) {
+    if (chain.some((scope) => scope.columns?.has(name) === true)) continue;
+    if (fields.has(name)) {
+      used.add(name);
+    } else if (own.columns !== undefined) {
+      report(where, 'library.repeatRowUnknownColumn', {
+        name,
+        key: own.path,
+        typeId: type.id,
+      });
+    } else {
+      report(where, 'library.repeatRowUnknown', { name, typeId: type.id });
+    }
+  }
+}
+
+/**
+ * The drawing's `repeat`s, `polyline`s and `$join`s, at every level: the cited field is a `table` column of an
+ * enclosing row or a `table` field of the type (error if it exists and is not; a nested one that exists nowhere is
+ * `library.repeatNotTable` too, since nothing else points it out) and the row's expressions (the `template` of a
+ * `repeat` or a `$join`, the `x` and `y` of a `polyline`) only read columns of that table, of an enclosing table or
+ * fields of the type (error on the others). Returns the type's field keys (that are not columns) read in them, for
+ * the unused-field warning.
+ */
+export function repeatChecks(
+  type: SpecAnnotationType,
+  path: string,
+  rawTemplate: unknown,
+  out: RowIssueSink,
+): Set<string> {
+  const fields = new Map(type.fields.map((f) => [f.key, f]));
+  const used = new Set<string>();
+  walk(rawTemplate, 'template', [], fields, (node, at, scopes, rows) => {
+    if (!rows) return;
+    const resolved = resolveField(node.field, scopes, fields);
+    const key = typeof node.field === 'string' ? node.field : '';
+    if (resolved.kind === 'other' || (resolved.kind === 'missing' && scopes.length > 0)) {
+      // A nonexistent top-level field was already pointed out ("the drawing uses the field ..., which the type does not declare").
+      out.error(path, `${at}.field`, notTableCode(node, at), {
+        key,
+        fieldType: resolved.kind === 'other' ? resolved.fieldType : 'nonexistent',
+        typeId: type.id,
+      });
+    }
+    if (resolved.kind === 'table' && resolved.topLevel !== null)
+      used.add(resolved.topLevel);
+    rowCitationIssues(
+      node,
+      at,
+      [scopeOf(resolved), ...scopes],
+      fields,
+      type,
+      (where, code, params) => out.error(path, where, code, params),
+      used,
+    );
+  });
+  return used;
+}
+
+/** Where a node's own `$rows` are cited, outside the row expressions of a rows node (`count`, …). */
+function rowsOutsideRow(
+  node: unknown,
+  path: string,
+  skip: readonly string[],
+  out: { key: string; path: string }[] = [],
+): { key: string; path: string }[] {
+  if (Array.isArray(node)) {
+    node.forEach((item, i) => rowsOutsideRow(item, `${path}[${i}]`, skip, out));
+    return out;
+  }
+  if (!isRecord(node)) return out;
+  for (const [key, value] of Object.entries(node)) {
+    if (skip.includes(key)) continue;
+    if (key === '$rows' && typeof value === 'string')
+      out.push({ key: value, path: `${path}.${key}` });
+    else rowsOutsideRow(value, `${path}.${key}`, [], out);
+  }
+  return out;
+}
+
+/**
+ * `$rows` counts the rows of a `table`: the column of the innermost enclosing row that has that name (it shadows the
+ * type's field) or, with none, a `table` field of the type; one of another kind is an error, a nonexistent one was
+ * already pointed out.
+ */
+export function rowsChecks(
+  type: SpecAnnotationType,
+  path: string,
+  rawTemplate: unknown,
+  out: RowIssueSink,
+): void {
+  const fields = new Map(type.fields.map((f) => [f.key, f]));
+  const check = (key: string, at: string, scopes: readonly RowScope[]): void => {
+    // The innermost enclosing row that has a column of this name decides, whatever its type (as the engine reads it:
+    // the column shadows the type's field); with none, the name reads the type's field.
+    const column = scopes.map((s) => s.columns?.get(key)).find((c) => c !== undefined);
+    const fieldType = column !== undefined ? column.type : fields.get(key)?.type;
+    if (fieldType !== undefined && fieldType !== 'table')
+      out.error(path, at, 'library.rowsNotTable', { key, fieldType, typeId: type.id });
+  };
+  walk(rawTemplate, 'template', [], fields, (node, at, scopes, rows) => {
+    if (rows) {
+      for (const ref of rowsOutsideRow(node, at, rowScopeKeys(node)))
+        check(ref.key, ref.path, scopes);
+    } else if (typeof node.$rows === 'string') {
+      check(node.$rows, `${at}.$rows`, scopes);
+    }
+  });
+}
+
+/**
+ * The `src` of an `image` node bound to a field (`{ "$field": k }`) reads a text: outside a
+ * `repeat`, `k` is a `string` field of the type; inside, it is a `string` column of the nearest enclosing row that
+ * has it (which shadows the type's field) or, if not a column, a `string` field of the type. A
+ * nonexistent key is already pointed out by the other checks; no origin is declared.
+ */
+export function imageChecks(
+  type: SpecAnnotationType,
+  path: string,
+  rawTemplate: unknown,
+  out: RowIssueSink,
+): void {
+  const fields = new Map(type.fields.map((f) => [f.key, f]));
+  walk(rawTemplate, 'template', [], fields, (node, at, scopes, rows) => {
+    const src = rows || node.type !== 'image' ? undefined : node.src;
+    if (isRecord(src) && typeof src.$field === 'string')
+      imageSrcIssue(type, path, `${at}.src.$field`, src.$field, scopes, fields, out);
+  });
+}
+
+/** One `image` `src` bound to the field `key`: a column of the nearest row that has it, else a field of the type. */
+function imageSrcIssue(
+  type: SpecAnnotationType,
+  path: string,
+  at: string,
+  key: string,
+  scopes: readonly RowScope[],
+  fields: ReadonlyMap<string, SpecField>,
+  out: RowIssueSink,
+): void {
+  const scope = scopes.find((s) => s.columns?.has(key) === true);
+  const column = scope?.columns?.get(key);
+  if (column !== undefined) {
+    if (column.type !== 'string')
+      out.error(path, at, 'library.imageColumnNotString', {
+        key,
+        table: scope?.path ?? '',
+        typeId: type.id,
+        fieldType: column.type,
+      });
+    return;
+  }
+  const own = fields.get(key);
+  if (own !== undefined && own.type !== 'string')
+    out.error(path, at, 'library.imageFieldNotString', {
+      key,
+      fieldType: own.type,
+      typeId: type.id,
+    });
+}
+
+/**
+ * The `preview` of a `table` field is a list of rows, and the rows' columns exist, at every level of the nested
+ * tables (a nested table's cell is a list of rows too). The path of a finding is the whole one:
+ * `preview.variations[0].options[1].state`.
+ */
+export function previewRows(
+  type: SpecAnnotationType,
+  field: Extract<SpecField, { type: 'table' }>,
+  key: string,
+  value: unknown,
+  path: string,
+  out: RowIssueSink,
+): void {
+  previewTable(type, field.columns, key, value, `preview.${key}`, path, out);
+}
+
+function previewTable(
+  type: SpecAnnotationType,
+  columns: readonly SpecColumn[],
+  tableKey: string,
+  value: unknown,
+  at: string,
+  path: string,
+  out: RowIssueSink,
+): void {
+  if (value === null) return;
+  if (!Array.isArray(value)) {
+    out.warning(path, at, 'library.previewTableNotList', {
+      key: tableKey,
+      typeId: type.id,
+    });
+    return;
+  }
+  const byKey = columnMap(columns);
+  value.forEach((row: unknown, i) => {
+    if (!isRecord(row)) return;
+    for (const [name, cell] of Object.entries(row)) {
+      if (name === '_id') continue;
+      const cellAt = `${at}[${i}].${name}`;
+      previewCell(type, byKey.get(name), name, tableKey, cell, cellAt, path, out);
+    }
+  });
+}
+
+/** One cell of a `preview` row: an unknown column, a list in a column that is not a table, or a nested table's rows. */
+function previewCell(
+  type: SpecAnnotationType,
+  column: SpecColumn | undefined,
+  name: string,
+  tableKey: string,
+  cell: unknown,
+  at: string,
+  path: string,
+  out: RowIssueSink,
+): void {
+  if (column === undefined) {
+    out.warning(path, at, 'library.previewColumnUnknown', {
+      column: name,
+      key: tableKey,
+      typeId: type.id,
+    });
+  } else if (column.type === 'table') {
+    previewTable(type, column.columns, `${tableKey}.${name}`, cell, at, path, out);
+  } else if (Array.isArray(cell)) {
+    out.warning(path, at, 'library.previewNotTable', {
+      key: `${tableKey}.${name}`,
+      typeId: type.id,
+    });
+  }
+}

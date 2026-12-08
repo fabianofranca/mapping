@@ -4,9 +4,11 @@ import {
   annotationShortLabel,
   annotationTitle,
   fieldLabel,
+  findTableRow,
   ownerRolesOf,
   ownerTypesOf,
   projectIndex,
+  rowPathText,
   tableRows,
   typeOfAnnotation,
   typedDisplayLines,
@@ -150,15 +152,18 @@ export function issueMessage(p: Project, a: Annotation, issue: AnnotationIssue):
   }
   let where = field ? fieldLabel(field) : issue.key;
   if (issue.rowId !== undefined) {
-    const rows = tableRows(a.values?.[issue.key]);
-    const row = rows.findIndex((r) => r._id === issue.rowId) + 1;
-    const column =
-      field?.type === 'table'
-        ? field.columns.find((c) => c.key === issue.column)
-        : undefined;
+    // The row at any level of the field's tree: a nested row's cell is named by the rows above it.
+    const found = findTableRow(
+      a.values?.[issue.key],
+      field?.type === 'table' ? field : null,
+      issue.rowId,
+    );
+    const column = found?.table?.columns.find((c) => c.key === issue.column);
     where = t('issue.cell', {
-      field: where,
-      row,
+      field: found?.parent
+        ? `${where}${t('marking.pathSeparator')}${rowPathText(found.parent)}`
+        : where,
+      row: (found?.index ?? -1) + 1,
       column: column ? fieldLabel(column) : (issue.column ?? ''),
     });
   }

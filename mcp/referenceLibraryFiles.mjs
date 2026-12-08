@@ -102,6 +102,14 @@ export const REFERENCE_LIBRARIES = [
     installable: false,
   },
   {
+    id: 'nested-lists',
+    kind: 'example',
+    source: 'examples/libraries/nested-lists',
+    shows:
+      'Tables inside tables: variations (2 levels) and a menu (3 levels, tagged sub-items and a ref field), drawn by a repeat inside a repeat and by a component node fed by a sub-table.',
+    installable: false,
+  },
+  {
     id: 'sdui-backend',
     kind: 'example',
     source: 'examples/libraries/sdui-backend',

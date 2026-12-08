@@ -1,5 +1,11 @@
 import { t } from '../i18n';
-import { fieldLabel, typeOfAnnotation, type SpecField, type TableRow } from '../model';
+import {
+  fieldLabel,
+  typeOfAnnotation,
+  walkTableTree,
+  type SpecField,
+  type TableRow,
+} from '../model';
 import { fieldLocation, tableLocation } from '../store/tableWindow';
 import { isToolWindowOpen } from '../store/toolWindows';
 import { Button, HelpTip } from './controls';
@@ -25,6 +31,18 @@ function rowName(field: TableFieldDef, row: TableRow, index: number): string {
   return typeof name === 'string' && name !== ''
     ? name
     : t('typed.row', { n: index + 1 });
+}
+
+/** Each row of the field's tree (any level) with the top-level row that holds it, so a pending item below shows on it. */
+function topRowOf(
+  field: TableFieldDef,
+  rows: readonly TableRow[],
+): ReadonlyMap<string, string> {
+  const owner = new Map<string, string>();
+  for (const top of rows) {
+    for (const entry of walkTableTree([top], field)) owner.set(entry.row._id, top._id);
+  }
+  return owner;
 }
 
 function countText(count: number): string {
@@ -172,6 +190,9 @@ export function TableField({
   const shown = rows.slice(0, SUMMARY_ROWS);
   const more = rows.length - shown.length;
   const hidden = new Set(rows.slice(SUMMARY_ROWS).map((r) => r._id));
+  // A pending item on a row below a top-level row shows on that row (decision 25 of #4119).
+  const owner = topRowOf(field, rows);
+  const topOf = (rowId: string | undefined): string => owner.get(rowId ?? '') ?? '';
   return (
     <div
       class={classes(
@@ -192,7 +213,7 @@ export function TableField({
               rowId={row._id}
               added={extra?.added.has(row._id) ? extra.addedLabel : null}
               reasons={issues
-                .filter((i) => i.rowId === row._id)
+                .filter((i) => topOf(i.rowId) === row._id)
                 .map((i) => issueMessage(project, annotation, i))}
               open={open}
             />
@@ -200,7 +221,7 @@ export function TableField({
           <MoreRow
             count={more}
             reasons={issues
-              .filter((i) => hidden.has(i.rowId ?? ''))
+              .filter((i) => hidden.has(topOf(i.rowId)))
               .map((i) => issueMessage(project, annotation, i))}
             open={open}
           />

@@ -7,15 +7,18 @@ import {
   annotationsOf,
   changeLayerId,
   imageField,
+  findTableRow,
   isRecord,
   markingField,
   projectIndex,
   type Annotation,
   type Change,
   type JsonValue,
+  type RowParent,
   type Layer,
   type Project,
   type Proposal,
+  walkTableTree,
 } from '../../model';
 import {
   reviewSide,
@@ -418,22 +421,36 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     return result.sort((a, b) => a.index - b.index);
   };
 
-  const tableRows = (annotationId: string, key: string): TableRowsExtra | null => {
+  const tableRows = (
+    annotationId: string,
+    key: string,
+    parent?: RowParent,
+  ): TableRowsExtra | null => {
     const c = index.entities
       .get(annotationId)
       ?.fields.get(`${VALUES_FIELD_PREFIX}${key}`);
     if (!c) return null;
-    const ids = (value: JsonValue) =>
+    // The rows of a level: the field's own, or the sub-table `parent.column` of the row `parent.rowId` (anywhere in the tree).
+    const level = (value: JsonValue): JsonValue => {
+      if (!parent) return value;
+      const holder = findTableRow(value, null, parent.rowId)?.row[parent.column];
+      return holder ?? null;
+    };
+    const ids = (value: JsonValue, whole: boolean) =>
       new Set(
-        Array.isArray(value)
-          ? value.flatMap((row) =>
-              isRecord(row) && typeof row._id === 'string' ? [row._id] : [],
-            )
-          : [],
+        whole
+          ? walkTableTree(value, null).map((r) => r.row._id)
+          : Array.isArray(value)
+            ? value.flatMap((row) =>
+                isRecord(row) && typeof row._id === 'string' ? [row._id] : [],
+              )
+            : [],
       );
-    const from = ids(c.from);
-    const to = ids(c.to);
-    const added = new Set([...to].filter((id) => !from.has(id)));
+    // A row is new when it is in no level of the earlier tree; one leaves a level when it is no longer in it.
+    const treeBefore = ids(c.from, true);
+    const added = new Set([...ids(c.to, true)].filter((id) => !treeBefore.has(id)));
+    const from = ids(level(c.from), false);
+    const to = ids(level(c.to), false);
     const removed = [...from].filter((id) => !to.has(id)).length;
     return {
       added,

@@ -13,6 +13,7 @@ import {
   type RowAliasTarget,
 } from '../../src/model';
 import { FORMAT_SPEC_ID, formatProject } from './formatFixtures';
+import { nestedProject, nestedWorld } from './nestedFixtures';
 
 // The annotation and arrow rules of the MCP batch (`create_annotation`, `update_annotation`,
 // `create_arrow`) live in `src/model/batchAnnotations.ts`: pure functions over the project and a resolver
@@ -406,5 +407,162 @@ describe('a `ref` value that is not a pair, field or row', () => {
     expect(annotationOf(made.project, 'A3').values?.parent).toEqual({
       annotationId: 'A4',
     });
+  });
+});
+
+// Nested rows (stage #4119, NT4, decision 18): a nested cell is a list of rows with the top-level rules at every level.
+describe('nested rows in `values`', () => {
+  const rowsOf = (p: Project, key = 'variations') =>
+    tableRows(projectIndex(p).annotations.get('P')!.values?.[key]);
+
+  it('creates nested rows with fresh `_id`s at every level, in order', () => {
+    const made = updateBatchAnnotation(resolver(), nestedProject(), {
+      annotation: 'P',
+      values: {
+        variations: [
+          {
+            section: 'Color:',
+            options: [
+              {
+                value: 'Black',
+                state: 'selected',
+                extras: [{ note: 'n1', _as: '$deep' }],
+              },
+              { value: 'White', _as: '$white' },
+            ],
+          },
+        ],
+      },
+    });
+    const [variation] = rowsOf(made.project);
+    const options = tableRows(variation!.options);
+    expect(options.map((o) => o.value)).toEqual(['Black', 'White']);
+    expect(options[0]!.state).toBe('selected');
+    expect(tableRows(options[0]!.extras).map((x) => x.note)).toEqual(['n1']);
+    const ids = [
+      variation!._id,
+      ...options.map((o) => o._id),
+      tableRows(options[0]!.extras)[0]!._id,
+    ];
+    expect(new Set(ids).size).toBe(4);
+    expect(made.rowAliases.map(([name]) => name)).toEqual(['$deep', '$white']);
+    expect(made.rowAliases[0]![1]).toMatchObject({
+      annotationId: 'P',
+      key: 'variations',
+      rowId: tableRows(options[0]!.extras)[0]!._id,
+    });
+  });
+
+  it('keeps a nested row by its `_id` and removes the nested rows left out', () => {
+    const made = updateBatchAnnotation(resolver(), nestedWorld(), {
+      annotation: 'P',
+      values: {
+        variations: [
+          { _id: 'V1', options: [{ _id: 'O1', value: 'Jet' }, { value: 'Red' }] },
+        ],
+      },
+    });
+    const [v1] = rowsOf(made.project);
+    expect(v1!._id).toBe('V1');
+    const options = tableRows(v1!.options);
+    expect(options.map((o) => o.value)).toEqual(['Jet', 'Red']);
+    expect(options[0]!._id).toBe('O1');
+    expect(options[1]!._id).not.toBe('O2');
+    // `V2` was left out; the sub-rows `X1` of `O1` stay because `extras` was not given
+    expect(rowsOf(made.project).map((r) => r._id)).toEqual(['V1']);
+    expect(tableRows(options[0]!.extras).map((x) => x._id)).toEqual(['X1']);
+  });
+
+  it('refuses a nested `_id` that is not in the field tree, or that repeats, at the cell path', () => {
+    const unknown = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'P',
+        values: { variations: [{ _id: 'V1', options: [{ _id: 'ZZ', value: 'x' }] }] },
+      }),
+    );
+    expect(unknown.code).toBe('invalid-value');
+    expect(unknown.message).toBe('field variations[0].options[0]: row ZZ does not exist');
+    const repeated = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'P',
+        values: {
+          variations: [{ _id: 'V1', options: [{ _id: 'O1' }, { _id: 'O1' }] }],
+        },
+      }),
+    );
+    expect(repeated.code).toBe('invalid-value');
+    expect(repeated.message).toBe('field variations[0].options[1]: row O1 is repeated');
+    // a row of another table of the tree is not a row of this one
+    const other = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'P',
+        values: { variations: [{ _id: 'V1', options: [{ _id: 'O3' }] }] },
+      }),
+    );
+    expect(other.code).toBe('invalid-value');
+  });
+
+  it('refuses a nested cell that is not a list of objects', () => {
+    const error = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'P',
+        values: { variations: [{ _id: 'V1', options: 'x' }] },
+      }),
+    );
+    expect(error.code).toBe('invalid-value');
+    expect(error.message).toBe('field variations[0].options: a table is a list of rows');
+  });
+
+  it('takes a `ref` cell at a nested level, by an alias of a deeper row', () => {
+    const alias: RowAliasTarget = {
+      kind: 'row',
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O2',
+    };
+    const made = updateBatchAnnotation(resolver({ $o2: alias }), nestedWorld(), {
+      annotation: 'C',
+      values: {
+        picks: [
+          { inner: [{ target: { annotation: 'P', key: 'variations', row: '$o2' } }] },
+        ],
+      },
+    });
+    const picks = tableRows(
+      projectIndex(made.project).annotations.get('C')!.values?.picks,
+    );
+    const inner = tableRows(picks[0]!.inner);
+    expect(inner[0]!.target).toEqual({
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O2',
+    });
+  });
+
+  it('a `ref` `row` is an id at any level and an index only at the top level', () => {
+    const byId = updateBatchAnnotation(resolver(), nestedWorld(), {
+      annotation: 'C',
+      values: { pick: { annotation: 'P', key: 'variations', row: 'O2' } },
+    });
+    expect(projectIndex(byId.project).annotations.get('C')!.values?.pick).toEqual({
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O2',
+    });
+    // index 1 is the second TOP-LEVEL row (`V2`), which the `option` tag does not accept; index 2 does not exist
+    const top = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'C',
+        values: { pick: { annotation: 'P', key: 'variations', row: 1 } },
+      }),
+    );
+    expect(top.code).toBe('ref-not-accepted');
+    const beyond = thrown(() =>
+      updateBatchAnnotation(resolver(), nestedWorld(), {
+        annotation: 'C',
+        values: { pick: { annotation: 'P', key: 'variations', row: 2 } },
+      }),
+    );
+    expect(beyond.code).toBe('not-found');
   });
 });

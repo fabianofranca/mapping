@@ -38,6 +38,7 @@ import {
 } from './specAccessibility';
 import { checkSignatureKeys } from './specSignature';
 import { checkMigrations as checkMigrationSteps } from './specMigrationChecks';
+import { TABLE_MAX_DEPTH } from './tableDepth';
 import { checkFileFormats, type SpecFileFormat } from './fileFormats';
 import {
   checkContainerClasses,
@@ -105,7 +106,7 @@ function onlyUpTo(version: number): SpecMsg {
 /** The first `formatVersion` where `sources` are plain data and `origins` is refused. */
 const PLAIN_SOURCES_VERSION = 22;
 
-// Specialization format (`formatVersion` 1 to 30), see docs/SPEC-FORMAT.md. Version 2 adds
+// Specialization format (`formatVersion` 1 to 34), see docs/SPEC-FORMAT.md. Version 2 adds
 // `platforms` and `code`; version 1 is 2 without platforms and without `code`; version 3 is 2 plus
 // `sources` (external origins on types and fields, including `table` columns); version 4 is 3
 // plus the library: the package (the specialization's folder) with `component`, `doc` and
@@ -182,7 +183,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // file of the package), kept as written and outside the version contract too (see `specPatterns.ts`);
 // version 33 is 32 plus `catalogPage` at the root (stage #4351: which sections the component page of the
 // Catalog shows, in what order, and which optional parts of its header), kept as written and outside the
-// version contract too (see `catalogPage.ts`).
+// version contract too (see `catalogPage.ts`);
+// version 34 is 33 plus the nested `table` column (stage #4119: a `table` column inside a `table`'s `columns`,
+// a list of row objects, up to `TABLE_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
+// the version contract (the comparison by path comes with the stage's migrations phase).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -195,11 +199,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 33;
+export const SPEC_FORMAT_VERSION = 34;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -492,12 +496,25 @@ export type SpecSimpleColumn =
  */
 export type SpecRefColumn = SpecFieldBase & { type: 'ref'; accepts: SpecRefAccepts };
 
-export type SpecColumn = SpecSimpleColumn | SpecRefColumn;
+/**
+ * `table` field, or a `table` column inside a `table` (`formatVersion` 34, up to `TABLE_MAX_DEPTH` levels): the
+ * cell holds a list of row objects. `rowLabel` (a `string` column of its own table) and `tags` make its rows
+ * `ref` targets.
+ */
+export type SpecTableColumn = SpecFieldBase & {
+  type: 'table';
+  columns: SpecColumn[];
+  rowLabel?: string;
+};
 
-export type SpecField =
-  | SpecSimpleColumn
-  | (SpecFieldBase & { type: 'table'; columns: SpecColumn[]; rowLabel?: string })
-  | SpecRefColumn;
+export type SpecColumn = SpecSimpleColumn | SpecRefColumn | SpecTableColumn;
+
+export type SpecField = SpecSimpleColumn | SpecTableColumn | SpecRefColumn;
+
+/** First `formatVersion` where a `table` column may sit inside a `table` (decision 10 of stage #4119). */
+export const NESTED_TABLES_VERSION = 34;
+
+export { TABLE_MAX_DEPTH };
 
 /**
  * `allowedChildren` clause (`formatVersion` 11 only): the types of layer `layer`; with `groups`,
@@ -991,7 +1008,10 @@ function checkSuggestions(
   }
 }
 
-/** Validates a field; `column` = inside `table` (simple types and `ref`, never `table`). */
+/**
+ * Validates a field; `column` = inside `table` (simple types, `ref` and, from `formatVersion` 34, `table`: the
+ * version and the depth are `checkNestedTables` and `checkColumns`).
+ */
 function checkField(
   field: RawField,
   ctx: z.RefinementCtx,
@@ -1005,7 +1025,7 @@ function checkField(
     addSpecIssue(ctx, [...path, ...sub], message);
 
   const { type } = field;
-  if (column && (type === 'table' || type === REMOVED_FIELD_TYPE)) {
+  if (column && type === REMOVED_FIELD_TYPE) {
     add('type', specMsg('spec.columnTypeNotAllowed', { type }));
     return;
   }
@@ -1138,59 +1158,93 @@ function checkFields(
     }
     seen.add(field.key);
     checkField(field, ctx, p, false, siblings);
+    if (field.type === 'table') checkColumns(field, ctx, p, 1);
+  });
+}
 
-    if (field.type !== 'table') return;
-    const cols = field.columns;
-    if (!cols || cols.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [...p, 'columns'],
-        message: 'required and not empty in a table',
-      });
+/**
+ * The columns of a `table` (field or column) at `depth` (the top-level table is 1): each one by `checkField`,
+ * the keys, `rowLabel` and `tags`, and the table columns recursively. A table column that would be level
+ * `TABLE_MAX_DEPTH + 1` is `spec.tableTooDeep` at its `type`, and its content is not read.
+ */
+function checkColumns(
+  table: RawField,
+  ctx: z.RefinementCtx,
+  p: (string | number)[],
+  depth: number,
+): void {
+  const cols = table.columns;
+  if (!cols || cols.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...p, 'columns'],
+      message: 'required and not empty in a table',
+    });
+    return;
+  }
+  const colSeen = new Set<string>();
+  const colTypes = new Map<string, string>();
+  const colSiblings = new Map<string, string>();
+  for (const raw of cols) {
+    if (isRecord(raw) && typeof raw.key === 'string' && typeof raw.type === 'string') {
+      colSiblings.set(raw.key, raw.type);
+    }
+  }
+  cols.forEach((raw, j) => {
+    const cp = [...p, 'columns', j];
+    const parsed = parseColumn(raw);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues)
+        forwardIssue(ctx, issue, cp, false, KNOWN_SPEC_MSGS);
       return;
     }
-    const colSeen = new Set<string>();
-    const colTypes = new Map<string, string>();
-    const colSiblings = new Map<string, string>();
-    for (const raw of cols) {
-      if (isRecord(raw) && typeof raw.key === 'string' && typeof raw.type === 'string') {
-        colSiblings.set(raw.key, raw.type);
-      }
+    const col = parsed.data;
+    if (colSeen.has(col.key)) {
+      addSpecIssue(ctx, [...cp, 'key'], specMsg('spec.keyRepeated', { key: col.key }));
     }
-    cols.forEach((raw, j) => {
-      const cp = [...p, 'columns', j];
-      const parsed = parseColumn(raw);
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues)
-          forwardIssue(ctx, issue, cp, false, KNOWN_SPEC_MSGS);
-        return;
-      }
-      const col = parsed.data;
-      if (colSeen.has(col.key)) {
-        addSpecIssue(ctx, [...cp, 'key'], specMsg('spec.keyRepeated', { key: col.key }));
-      }
-      colSeen.add(col.key);
-      colTypes.set(col.key, col.type);
-      checkField(col, ctx, cp, true, colSiblings);
-    });
-
-    if ((field.tags?.length ?? 0) > 0) {
-      if (field.rowLabel === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [...p, 'rowLabel'],
-          message: 'required in a table with tags',
-        });
-      }
-    }
-    if (field.rowLabel !== undefined && colTypes.get(field.rowLabel) !== 'string') {
-      addSpecIssue(
-        ctx,
-        [...p, 'rowLabel'],
-        specMsg('spec.rowLabelNotStringColumn', { key: field.rowLabel }),
-      );
-    }
+    colSeen.add(col.key);
+    colTypes.set(col.key, col.type);
+    checkField(col, ctx, cp, true, colSiblings);
+    if (col.type === 'table') checkNestedColumn(col, ctx, cp, depth + 1);
   });
+  checkRowLabel(table, colTypes, ctx, p);
+}
+
+/** A `table` column at `depth`: past `TABLE_MAX_DEPTH` it is `spec.tableTooDeep` (its content is not read). */
+function checkNestedColumn(
+  column: RawField,
+  ctx: z.RefinementCtx,
+  at: (string | number)[],
+  depth: number,
+): void {
+  if (depth > TABLE_MAX_DEPTH) {
+    addSpecIssue(ctx, [...at, 'type'], specMsg('spec.tableTooDeep', {}));
+    return;
+  }
+  checkColumns(column, ctx, at, depth);
+}
+
+/** `rowLabel` names a `string` column of its own table, and `tags` need a `rowLabel`. */
+function checkRowLabel(
+  table: RawField,
+  colTypes: ReadonlyMap<string, string>,
+  ctx: z.RefinementCtx,
+  p: (string | number)[],
+): void {
+  if ((table.tags?.length ?? 0) > 0 && table.rowLabel === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...p, 'rowLabel'],
+      message: 'required in a table with tags',
+    });
+  }
+  if (table.rowLabel !== undefined && colTypes.get(table.rowLabel) !== 'string') {
+    addSpecIssue(
+      ctx,
+      [...p, 'rowLabel'],
+      specMsg('spec.rowLabelNotStringColumn', { key: table.rowLabel }),
+    );
+  }
 }
 
 /**
@@ -1460,6 +1514,10 @@ function checkExampleRows(
         continue;
       } else if (column.type === 'ref') {
         report(cellPath, specMsg('spec.exampleRefCell'));
+      } else if (column.type === 'table') {
+        // A nested table (`formatVersion` 34): a list of rows, checked the same way, with the full path.
+        if (Array.isArray(cell)) checkExampleRows(column, cell, cellPath, report);
+        else report(cellPath, specMsg('spec.exampleTableNeedsRows'));
       } else {
         const problem = valueProblem(column.type, column.options, cell);
         if (problem !== undefined) report(cellPath, problem);
@@ -1933,6 +1991,35 @@ function checkNoV31Keys(
   });
 }
 
+/**
+ * Before v34, a `table` column inside a `table` is `only allowed with formatVersion 34` at the column's `type`,
+ * at any level (the depth cap is `checkColumns`). The `codeRef` column keeps `spec.columnTypeNotAllowed`.
+ */
+function checkNestedTables(
+  layers: readonly {
+    annotationTypes: readonly {
+      fields: readonly { columns?: readonly unknown[] | undefined }[];
+    }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const walk = (columns: readonly unknown[] | undefined, at: (string | number)[]) => {
+    (columns ?? []).forEach((column, ci) => {
+      if (!isRecord(column) || column.type !== 'table') return;
+      const here = [...at, 'columns', ci];
+      addSpecIssue(ctx, [...here, 'type'], onlyFormat(NESTED_TABLES_VERSION));
+      if (Array.isArray(column.columns)) walk(column.columns, here);
+    });
+  };
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        walk(field.columns, ['layers', li, 'annotationTypes', ti, 'fields', fi]);
+      });
+    });
+  });
+}
+
 /** Before v10, `notices` (on the type, field and column) is an error at the exact path. */
 function checkNoNotices(
   layers: readonly { annotationTypes: readonly RawNoticeHolder[] }[],
@@ -2392,20 +2479,26 @@ function checkSources(
       type.fields.forEach((field, fi) => {
         const fp = [...tp, 'fields', fi];
         checkFieldSources(field.sources, fp, version, executable, ctx);
-        (field.columns ?? []).forEach((raw, ci) => {
-          const column = parseColumn(raw);
-          if (column.success) {
-            checkFieldSources(
-              column.data.sources,
-              [...fp, 'columns', ci],
-              version,
-              executable,
-              ctx,
-            );
-          }
-        });
+        checkColumnSources(field.columns, fp, version, executable, ctx);
       });
     });
+  });
+}
+
+/** `checkFieldSources` over the columns of a table and, recursively, over those of its nested tables. */
+function checkColumnSources(
+  columns: readonly unknown[] | undefined,
+  at: (string | number)[],
+  version: number,
+  executable: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  (columns ?? []).forEach((raw, ci) => {
+    const column = parseColumn(raw);
+    if (!column.success) return;
+    const cp = [...at, 'columns', ci];
+    checkFieldSources(column.data.sources, cp, version, executable, ctx);
+    checkColumnSources(column.data.columns, cp, version, executable, ctx);
   });
 }
 
@@ -2837,14 +2930,25 @@ function eachAccepts(
     const fieldPath = [...typePath, 'fields', fi];
     const own = field.accepts?.annotations;
     if (own !== undefined) visit(own, [...fieldPath, 'accepts', 'annotations']);
-    (field.columns ?? []).forEach((column, ci) => {
-      const inner =
-        isRecord(column) && isRecord(column.accepts) ? column.accepts : undefined;
-      const items = inner?.annotations;
-      if (Array.isArray(items)) {
-        visit(items, [...fieldPath, 'columns', ci, 'accepts', 'annotations']);
-      }
-    });
+    eachColumnAccepts(field.columns, fieldPath, visit);
+  });
+}
+
+/** The `accepts` of the columns of a table, and of those of its nested tables (`formatVersion` 34). */
+function eachColumnAccepts(
+  columns: readonly unknown[] | undefined,
+  at: (string | number)[],
+  visit: (annotations: readonly unknown[], path: (string | number)[]) => void,
+): void {
+  (columns ?? []).forEach((column, ci) => {
+    const cp = [...at, 'columns', ci];
+    const inner =
+      isRecord(column) && isRecord(column.accepts) ? column.accepts : undefined;
+    const items = inner?.annotations;
+    if (Array.isArray(items)) visit(items, [...cp, 'accepts', 'annotations']);
+    if (isRecord(column) && Array.isArray(column.columns)) {
+      eachColumnAccepts(column.columns, cp, visit);
+    }
   });
 }
 
@@ -3274,6 +3378,7 @@ export const specSchema = z
     if (spec.formatVersion < 25) checkNoDecorative(spec.layers, ctx);
     // v31: the `color` and `icon` types and `appearance`. Before it, an error at the exact path.
     if (spec.formatVersion < STYLES_VERSION) checkNoV31Keys(spec.layers, ctx);
+    if (spec.formatVersion < NESTED_TABLES_VERSION) checkNestedTables(spec.layers, ctx);
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);
     // v6: `containers`. Before it, an error at the exact path.

@@ -181,7 +181,29 @@ function engineCases() {
     box,
     { measure: approximateMeasurer },
   );
-  return [...results, expanded, unstable, outside, mismatch];
+  // A `repeat` inside a `repeat` that draws past the total of 2000 instances (stage #4119, decision 22).
+  const nestedRepeat = {
+    children: [
+      {
+        type: 'repeat',
+        name: 'outer',
+        count: 100,
+        template: {
+          type: 'frame',
+          children: [
+            {
+              type: 'repeat',
+              name: 'inner',
+              count: 30,
+              template: { type: 'frame', children: [] },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const nestedLimited = expandRepeats(component(nestedRepeat, { formatVersion: 4 }), {});
+  return [...results, expanded, unstable, outside, mismatch, nestedLimited];
 }
 
 // --- layoutScreen -----------------------------------------------------------------------------
@@ -471,6 +493,7 @@ describe('drawing engine warnings: messages next to warnings', () => {
     ['text measured with width 0', 'engine.textZeroWidth'],
     ['invalid value', 'engine.invalidValue'],
     ['limited repeat', 'engine.repeatLimited'],
+    ['repeats limited in all', 'engine.repeatTotalLimited'],
     ['unstable $lines', 'engine.linesUnstable'],
     ['children outside maxLines', 'engine.childrenOutsideMaxLines'],
     ['inherited value outside the field', 'engine.inheritedMismatch'],

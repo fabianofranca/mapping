@@ -1044,6 +1044,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 28 adds completion on a string field or column: rules that pick the suggestion list from the text before the cursor, with a pattern (a safe subset of regular expressions) whose last capture group is the typed prefix, an items list or a map of lists, and an insert template (section "Text suggestions"). It never restricts the value. Versions 1 to 27 are still accepted unchanged; only a specialization that declares completion needs 28, and the key is outside the version contract.',
           'formatVersion 29 adds the design section at the root (the library’s design rules: spacing scale and screen margin, typography roles, primary actions and rules, own or changing a generic one with a reason) and topics on a library document (the design topics it covers), section "Library: the package". Both are kept as written and are outside the version contract. Versions 1 to 28 are still accepted unchanged; only a specialization that declares them needs 29, and an app or MCP from before 29 reads it as a newer version and does not apply it.',
           'formatVersion 30 adds usage on the annotation type: when to use it (when), when not (whenNot), the other names people ask for it by (aliases), its emphasis (emphasis) and the types it is confused with (related), section "What the type applies to". It is kept as written and is outside the version contract, and a type without it is never an error or a warning. Versions 1 to 29 are still accepted unchanged; only a specialization that declares it needs 30, and an app or MCP from before 30 reads it as a newer version and does not apply it.',
+          'formatVersion 34 adds nested tables: a column of a table field may itself be type "table" (a list of row objects, with its own non-empty columns, unique keys, and rowLabel and tags as on a top-level table), up to 4 levels (the top-level table is level 1). Versions 1 to 33 are still accepted unchanged; before 34 the error is only allowed with formatVersion 34, at the column type. A fifth level is the error a table nests at most 4 levels; the top-level table is level 1.',
           'formatVersion 33 adds catalogPage at the root: which sections the Catalog’s component page shows, in what order, and which optional parts of its header show (see Library: the package). Versions 1 to 32 are still accepted unchanged; only a specialization that declares catalogPage needs 33 (before it the error is only allowed with formatVersion 33, at catalogPage), and the key is outside the version contract. An app or MCP from before 33 reads the file as a newer version and does not apply it.',
           'formatVersion 32 adds patterns at the root: the screen patterns of a library, each one a pattern file of the package with a name, when it fits, when it does not, the other names people ask for it by and the container classes it is meant for, section "Library: the package". It is kept as written and is outside the version contract, and a library without it is never an error or a warning. Versions 1 to 31 are still accepted unchanged; only a specialization that declares it needs 32, and an app or MCP from before 32 reads it as a newer version and does not apply it.',
           'formatVersion 31 adds the color and icon field types (a #RRGGBB text and the name of an icon of the library’s set), appearance on a field (true: linked in a style, false: copied) and styles on the annotation type (named example looks of the type), sections "File format" and "What the type applies to". appearance and styles are kept as written and are outside the version contract; changing a field to or from color or icon is a type change, a break like any other. Versions 1 to 30 are still accepted unchanged; only a specialization that uses any of them needs 31, and an app or MCP from before 31 reads it as a newer version and does not apply it.',
@@ -1067,7 +1068,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 33), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 34), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), nested tables (from version 34), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -1166,7 +1167,7 @@ const enUS: readonly HelpSection[] = [
           { term: 'options', text: 'enum only: non-empty list of unique strings.' },
           {
             term: 'columns',
-            text: 'table only: simple fields (string, number, date or enum) and, from formatVersion 7 on, ref (with accepts, like a ref field; the cell is a reference and draws no arrow).',
+            text: 'table only: simple fields (string, number, date or enum) and, from formatVersion 7 on, ref (with accepts, like a ref field; the cell is a reference and draws no arrow). From formatVersion 34 a column may itself be a table, up to 4 levels.',
           },
           {
             term: 'tags',
@@ -2093,12 +2094,12 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 33), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 34), id, name and version required; version an integer ≥ 1;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
           'every type with requiresOwner: true appears in the allowedChildren of some type (in formatVersion 11, in the resolved set of children of some owner: by id, by whole layer or by group);',
           'default compatible with the type (and present in options for enum); ref without default;',
-          'columns with simple types only or, in formatVersion 7, ref (with accepts; a table inside a table does not exist); rowLabel required on a table with tags and pointing to a string column;',
+          'columns with simple types only or, in formatVersion 7, ref (with accepts; from formatVersion 34 a column may be a table, up to 4 levels); rowLabel required on a table with tags and pointing to a string column;',
           'labelField points to a string field of the type;',
           'accepts with at least one tag, free: true or annotations; tags in the [a-z0-9-]+ format;',
           'formatVersion 14, accepts.annotations: version 14 only (before it the error is only allowed with formatVersion 14, at the …accepts.annotations path of the field or column); a non-empty list of type ids or { layer, groups } clauses of the same specialization; the errors are those of allowedChildren: a layer, group or type that does not exist;',
@@ -2202,6 +2203,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 28 acrescenta completion em campo ou coluna string: regras que escolhem a lista de sugestões pelo texto antes do cursor, com um padrão (um subconjunto seguro de expressões regulares) cujo último grupo de captura é o prefixo digitado, uma lista items ou um mapa de listas e um modelo insert (seção "Sugestões de texto"). Ele nunca restringe o valor. As versões 1 a 27 continuam aceitas sem mudança; só a especialização que declara completion precisa da 28, e a chave fica fora do contrato de versões.',
           'A formatVersion 29 acrescenta a seção design na raiz (as regras de design da biblioteca: escala de espaçamento e margem da tela, papéis de tipografia, ações primárias e regras, próprias ou que mudam uma regra genérica com um motivo) e topics em um documento da biblioteca (os tópicos de design que ele cobre), seção "Biblioteca: o pacote". As duas ficam como escritas e fora do contrato de versões. As versões 1 a 28 continuam aceitas sem mudança; só a especialização que as declara precisa da 29, e um app ou MCP anterior à 29 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 30 acrescenta usage no tipo de anotação: quando usá-lo (when), quando não (whenNot), os outros nomes pelos quais as pessoas o pedem (aliases), o seu destaque (emphasis) e os tipos com que ele é confundido (related), seção "Onde o tipo se aplica". Fica como escrito e fora do contrato de versões, e um tipo sem ele nunca é erro nem aviso. As versões 1 a 29 continuam aceitas sem mudança; só a especialização que o declara precisa da 30, e um app ou MCP anterior à 30 a lê como uma versão mais nova e não a aplica.',
+          'A formatVersion 34 acrescenta tabelas aninhadas: uma coluna de um campo table pode ser ela mesma type "table" (uma lista de objetos de linha, com columns próprias não vazias, chaves únicas, e rowLabel e tags como numa tabela de primeiro nível), até 4 níveis (a tabela de primeiro nível é o nível 1). As versões 1 a 33 continuam aceitas sem mudança; antes da 34 o erro é só é permitido com formatVersion 34, no tipo da coluna. Um quinto nível é o erro a table nests at most 4 levels; the top-level table is level 1.',
           'A formatVersion 33 acrescenta catalogPage na raiz: quais seções a página do componente no Catálogo mostra, em que ordem, e quais partes opcionais do cabeçalho aparecem (veja Biblioteca: o pacote). As versões 1 a 32 continuam aceitas sem mudança; só uma especialização que declara catalogPage precisa da 33 (antes dela o erro é só é permitido com formatVersion 33, em catalogPage), e a chave fica fora do contrato de versões. Um app ou MCP anterior à 33 lê o arquivo como uma versão mais nova e não o aplica.',
           'A formatVersion 32 acrescenta patterns na raiz: os padrões de tela de uma biblioteca, cada um um arquivo de padrão do pacote com um nome, quando serve, quando não serve, os outros nomes pelos quais as pessoas o pedem e as classes de container para as quais ele serve, seção "Biblioteca: o pacote". Fica como escrito e fora do contrato de versões, e uma biblioteca sem ele nunca é erro nem aviso. As versões 1 a 31 continuam aceitas sem mudança; só a especialização que o declara precisa da 32, e um app ou MCP anterior à 32 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 31 acrescenta os tipos de campo color e icon (um texto #RRGGBB e o nome de um ícone do conjunto da biblioteca), appearance em um campo (true: ligado em um estilo, false: copiado) e styles no tipo de anotação (aparências de exemplo nomeadas do tipo), seções "Formato do arquivo" e "Onde o tipo se aplica". appearance e styles ficam como escritos e fora do contrato de versões; mudar um campo para ou de color ou icon é uma mudança de tipo, uma quebra como qualquer outra. As versões 1 a 30 continuam aceitas sem mudança; só a especialização que usa algum deles precisa da 31, e um app ou MCP anterior à 31 a lê como uma versão mais nova e não a aplica.',
@@ -2225,7 +2227,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 33), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 34), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), tabelas aninhadas (a partir da versão 34), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -2321,7 +2323,7 @@ const ptBR: readonly HelpSection[] = [
           { term: 'options', text: 'Só enum: lista não vazia de strings únicas.' },
           {
             term: 'columns',
-            text: 'Só table: campos simples (string, number, date ou enum) e, a partir da formatVersion 7, ref (com accepts, como um campo ref; a célula é uma referência e não desenha seta).',
+            text: 'Só table: campos simples (string, number, date ou enum) e, a partir da formatVersion 7, ref (com accepts, como um campo ref; a célula é uma referência e não desenha seta). A partir da formatVersion 34 uma coluna pode ser ela mesma uma table, até 4 níveis.',
           },
           {
             term: 'tags',
@@ -3248,12 +3250,12 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 33), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 34), id, name e version obrigatórios; version inteiro ≥ 1;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',
           'todo tipo com requiresOwner: true aparece no allowedChildren de algum tipo (na formatVersion 11, no conjunto resolvido dos filhos de algum dono: por id, por camada inteira ou por grupo);',
           'default compatível com o tipo (e presente em options no enum); ref sem default;',
-          'columns só com tipos simples ou, na formatVersion 7, ref (com accepts; table dentro de table não existe); rowLabel obrigatório em table com tags e apontando para uma coluna string;',
+          'columns só com tipos simples ou, na formatVersion 7, ref (com accepts; a partir da formatVersion 34 uma coluna pode ser table, até 4 níveis); rowLabel obrigatório em table com tags e apontando para uma coluna string;',
           'labelField aponta para um campo string do tipo;',
           'accepts com pelo menos uma etiqueta, free: true ou annotations; etiquetas no formato [a-z0-9-]+;',
           'formatVersion 14, accepts.annotations: só na versão 14 (antes dela o erro é só é permitido com formatVersion 14, no caminho …accepts.annotations do campo ou da coluna); lista não vazia de ids de tipo ou cláusulas { layer, groups } da mesma especialização; erros iguais aos de allowedChildren: camada, grupo ou tipo inexistente;',

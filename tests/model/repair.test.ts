@@ -837,6 +837,33 @@ describe('repairProject: type styles and icon packs', () => {
     ]);
   });
 
+  it('nested rows of a style get ids unique in the whole tree; a stray list of plain values is left alone', () => {
+    const rows: JsonValue = [
+      {
+        _id: 'r1',
+        tags: ['a', 'b'],
+        options: [{ _id: 'r1' }, { col: 'x', sub: [{ _id: 'r2' }] }, { _id: 'r2' }],
+      },
+    ];
+    const result = repair(styled([style('S1', 'A', { values: { rows } })]));
+    expect(result.unrepaired).toEqual([]);
+    const fixed = result.project.styles?.[0]?.values.rows as {
+      _id: string;
+      tags: string[];
+      options: { _id: string; sub?: { _id: string }[] }[];
+    }[];
+    expect(fixed[0]!._id).toBe('r1');
+    expect(fixed[0]!.tags).toEqual(['a', 'b']);
+    const ids = [
+      fixed[0]!._id,
+      ...fixed[0]!.options.flatMap((o) => [o._id, ...(o.sub ?? []).map((r) => r._id)]),
+    ];
+    expect(new Set(ids).size).toBe(ids.length);
+    // The first holder of an id (depth first) keeps it; the later repeat gets a new one.
+    expect(fixed[0]!.options[1]!.sub![0]!._id).toBe('r2');
+    expect(fixed[0]!.options[2]!._id).not.toBe('r2');
+  });
+
   it('a ref key is dropped from a style, the other values stay', () => {
     const p = styled([
       style('S1', 'A', { type: badge, values: { text: 'x', target: null } }),

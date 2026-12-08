@@ -644,7 +644,11 @@ export function repeatInnerFields(
   if (typeof node !== 'object' || node === null) return out;
   const record = node as Record<string, unknown>;
   if (isRowsNode(record, runsItem)) {
-    for (const key of rowScopeKeys(record)) referencedFields(record[key], out);
+    // A `repeat` inside the `template` has its own inner fields: they count too (the nesting depth).
+    for (const key of rowScopeKeys(record)) {
+      referencedFields(record[key], out);
+      repeatInnerFields(record[key], out);
+    }
     return out;
   }
   for (const [key, value] of Object.entries(record))

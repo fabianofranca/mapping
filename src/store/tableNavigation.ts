@@ -1,8 +1,15 @@
-import { fieldLabel, tableRows, type SpecField, type TableRow } from '../model';
+import {
+  fieldLabel,
+  findTableRow,
+  tableRows,
+  type JsonValue,
+  type SpecField,
+  type TableRow,
+} from '../model';
 
 // Navigation of the Table window over any depth of tables (decision 10 of #4118). Pure: no
-// signal, no DOM. Today's `table` fields have one level (no column carries `table`); #4119
-// fills `ColumnSchema.table` and the functions here already follow it.
+// signal, no DOM. A `table` column of a `table` field (`formatVersion` 34, #4119) fills
+// `ColumnSchema.table`, and the functions here follow it down to the depth cap.
 
 export interface ColumnSchema {
   readonly key: string;
@@ -46,14 +53,55 @@ export interface TableLevel {
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
-/** The schema of a `table` field: its columns, none of them with a sub-table. */
+/** The schema of a `table` field (or of a nested `table` column): its columns, a `table` one with its own schema. */
 export function schemaOfField(field: TableFieldDef): TableSchema {
   return {
     key: field.key,
     label: fieldLabel(field),
     ...(field.rowLabel !== undefined ? { rowLabel: field.rowLabel } : {}),
-    columns: field.columns.map((c) => ({ key: c.key, label: fieldLabel(c) })),
+    columns: field.columns.map((c) => ({
+      key: c.key,
+      label: fieldLabel(c),
+      ...(c.type === 'table' ? { table: schemaOfField(c) } : {}),
+    })),
   };
+}
+
+/**
+ * The spec table the location's level `depth` shows (0 is the field itself): the nested `table` column that
+ * the first `depth` steps reach. `null` when a step no longer names a `table` column.
+ */
+export function tableAtDepth(
+  field: TableFieldDef,
+  steps: readonly TableStep[],
+  depth: number,
+): TableFieldDef | null {
+  let current = field;
+  for (const step of steps.slice(0, depth)) {
+    const next = current.columns.find((c) => c.key === step.column);
+    if (next?.type !== 'table') return null;
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * The location of the row `rowId` of a field's tree, at any level: the rows above it as steps, the row itself
+ * selected. A row that is not in the tree gives the field's level 1 with the row selected (`clampLocation` cuts it).
+ */
+export function locationOfRow(
+  annotationId: string,
+  fieldKey: string,
+  field: TableFieldDef | null,
+  value: JsonValue | undefined,
+  rowId: string,
+): TableLocation {
+  const steps: TableStep[] = [];
+  for (let at = findTableRow(value, field, rowId); at?.parent; at = at.parent) {
+    if (at.column === null) break;
+    steps.unshift({ rowId: at.parent.row._id, column: at.column });
+  }
+  return { annotationId, fieldKey, steps, rowId };
 }
 
 /** The sub-table columns of a schema, in column order. */

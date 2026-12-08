@@ -19,6 +19,15 @@ describe('citedItemIds', () => {
     expect(citedItemIds(targets)).toEqual(['M1', 'I1', 'R1', 'A1', 'A2', 'A3', 'A4']);
   });
 
+  it('a nested row is the annotation that holds it, like any row', () => {
+    expect(
+      citedItemIds([
+        { kind: 'row', annotationId: 'P', key: 'variations', rowId: 'O1' },
+        { kind: 'row', annotationId: 'P', key: 'variations', rowId: 'X1' },
+      ]),
+    ).toEqual(['P']);
+  });
+
   it('layer, thread and proposal are not canvas items: they are left out', () => {
     expect(
       citedItemIds([

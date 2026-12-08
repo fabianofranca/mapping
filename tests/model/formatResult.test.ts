@@ -492,3 +492,57 @@ describe('checkFormatResult: review findings', () => {
     expect(check({ operations: [container] }).ok).toBe(true);
   });
 });
+
+describe('nested rows in a `parse` result (stage #4119, decision 17)', () => {
+  const nestedOps = (): unknown[] => [
+    {
+      op: 'create_annotation',
+      marking: m('m4'),
+      type: 'picker',
+      values: {
+        variations: [
+          {
+            section: 'Color:',
+            options: [
+              { value: 'Black', _as: '$black', extras: [{ note: 'n', _as: '$deep' }] },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      op: 'update_annotation',
+      annotation: a('a3'),
+      values: {
+        pick: { annotation: a('a3'), key: 'variations', row: '$black' },
+        picks: [
+          {
+            inner: [{ target: { annotation: a('a3'), key: 'variations', row: '$deep' } }],
+          },
+        ],
+      },
+    },
+  ];
+
+  it('defines the `_as` of a nested row at any level and lets a later operation cite it', () => {
+    expect(check({ operations: nestedOps() }).ok).toBe(true);
+  });
+
+  it('refuses a nested alias cited before its operation, and a repeated nested alias', () => {
+    const [create, update] = nestedOps();
+    expect(texts({ operations: [update, create] })[0]).toMatch(
+      /^operations\[0\]\.values\.pick\.row: /,
+    );
+    const twice = {
+      op: 'create_annotation',
+      marking: m('m4'),
+      type: 'picker',
+      values: {
+        variations: [{ _as: '$x', options: [{ _as: '$x' }] }],
+      },
+    };
+    expect(texts({ operations: [twice] })[0]).toMatch(
+      /^operations\[0\]\.values\.variations\[0\]\.options\[0\]\._as: /,
+    );
+  });
+});

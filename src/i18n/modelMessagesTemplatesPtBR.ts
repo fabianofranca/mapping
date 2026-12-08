@@ -257,6 +257,8 @@ export const templatePtBR: {
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
+  'model.spec.tableTooDeep':
+    'uma tabela aninha no máximo 4 níveis; a tabela do nível mais externo é o nível 1',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
@@ -519,10 +521,9 @@ export const templatePtBR: {
   'model.spec.migrationToGreater': 'deve ser maior que "from" ({from})',
   'model.spec.migrationToMax': 'não pode passar de "version" ({version})',
   'model.spec.migrationColumnNotEnum': '"{key}" deve ser uma coluna enum da tabela',
-  'model.spec.fieldRefManyDots':
-    '"{ref}" tem mais de um ponto; use "campo" ou "tabela.coluna"',
+  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabela',
   'model.spec.fieldRefEmptyPart':
-    '"{ref}" tem uma parte vazia; use "campo" ou "tabela.coluna"',
+    '"{ref}" tem uma parte vazia; use "campo" ou um caminho de tabela como "tabela.coluna"',
   'model.spec.roleNotOfType': '"{role}" não é um papel do tipo "{typeId}"',
   'model.spec.roleStillExists':
     'papel "{role}" ainda existe no tipo "{typeId}" nesta versão',
@@ -971,6 +972,8 @@ export const templatePtBR: {
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',
   'model.engine.repeatLimited': 'repeat limitado a {limit} linhas: {name}',
+  'model.engine.repeatTotalLimited':
+    'repeats limitados a {limit} linhas no total: {name}',
   'model.engine.typeNoComponent': '{path}: tipo sem componente: {typeId}',
   'model.engine.childrenIgnored': '{path}: filhos ignorados (componente sem slot)',
   'model.engine.fillInHugUsing': '{path}: fill dentro de hug: usando hug',

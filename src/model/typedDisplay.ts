@@ -121,6 +121,10 @@ function cellDisplay(
   value: JsonValue | undefined,
   texts: DisplayTexts,
 ): string {
+  // A nested table (`formatVersion` 34) is its row count; a cell with no list shows nothing.
+  if (column.type === 'table') {
+    return Array.isArray(value) ? texts.rows(tableRows(value).length) : '';
+  }
   if (column.type !== 'ref' || value === undefined || isEmptyValue(value)) {
     return cellText(value);
   }
@@ -134,7 +138,19 @@ function refCellAlert(p: Project, value: JsonValue): boolean {
   return !ref || !resolveRef(p, ref);
 }
 
-/** `true` if some row has an empty required column or an invalid value. */
+/** Alert of a cell of a nested `table` column: empty and required, not a list, or with a row that has an alert. */
+function nestedAlert(
+  p: Project,
+  column: Extract<SpecColumn, { type: 'table' }>,
+  cell: JsonValue | undefined,
+): boolean {
+  if (cell === undefined || cell === null || (Array.isArray(cell) && cell.length === 0)) {
+    return column.required === true;
+  }
+  return !Array.isArray(cell) || tableAlert(p, column.columns, cell);
+}
+
+/** `true` if some row, at any level of the tree, has an empty required column or an invalid value. */
 function tableAlert(
   p: Project,
   columns: readonly SpecColumn[],
@@ -145,6 +161,7 @@ function tableAlert(
   return tableRows(value).some((row) =>
     columns.some((c) => {
       const cell = row[c.key];
+      if (c.type === 'table') return nestedAlert(p, c, cell);
       if (cell === undefined || isEmptyValue(cell)) return c.required === true;
       return c.type === 'ref' ? refCellAlert(p, cell) : simpleAlert(c, cell);
     }),

@@ -50,7 +50,8 @@ import { describe, expect, it } from 'vitest';
 // SF4 of #4378 raised it by 1,000 (303,000 -> 304,000): the `data-shared-status` line of appendix A (358 characters, in the base every block reads) took block 2, the roomiest, from 302,984 to 303,342.
 // SF7 of #4378 raised it by 8,000 (304,000 -> 312,000): the new script R106 (18 steps, about 18.5 thousand characters) fits no block of 304,000; block 7, the roomiest (293,256), measures 311,762 with it.
 // SM of #4378 (merge of main into the epic of #4378, at the closing) kept the ceiling at 312,000: R102 (from main, 16 steps) and R106 (from the epic, 18 steps) together took block 7 to 325,534; R102 went to block 5 (310,009) and R106 stayed in block 7 (311,886).
-const MAX_BLOCK_GUIDE_CHARS = 312_000;
+// Closing of #4119 (merge of main into the epic of #4119) raised it by 14,000 (312,000 -> 326,000): R94 (17 steps, about 26,800 characters, from the epic) and R102 (16 steps) together took block 5 to 336,746; R94 went to block 4, the roomiest (298,227), which measures 324,964 with it, and block 5 went back to 310,009.
+const MAX_BLOCK_GUIDE_CHARS = 326_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -186,6 +187,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
   });
 

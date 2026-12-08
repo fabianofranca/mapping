@@ -15,7 +15,8 @@ import {
   type SubRef,
 } from './refGrammar';
 import { projectIndex } from './projectIndex';
-import { tableRows } from './refs';
+import { rowAddress, tableShapeOfField } from './rowAddress';
+import { walkTableTree } from './tableTree';
 import type { Thread, ThreadAnchor } from './thread';
 import { typeOfAnnotation } from './specLookup';
 import { annotationTitle } from './typedDisplay';
@@ -85,11 +86,13 @@ function subRefOf(p: Project, target: PartTarget): SubRef | null {
     );
     return entry === undefined ? null : { type: 'entry', annotation: code, entry };
   }
-  const rowIds = tableRows(annotation.values?.[target.key]).map((r) => r._id);
-  const row = siblingCode(rowIds, target.rowId);
-  return row === undefined
-    ? null
-    : { type: 'row', annotation: code, key: target.key, row };
+  return rowAddress(
+    annotation,
+    code,
+    target.key,
+    tableShapeOfField(p, annotation, target.key),
+    target.rowId,
+  );
 }
 
 function refOfTarget(
@@ -296,7 +299,11 @@ function fieldKeys(env: Env, a: Annotation): readonly string[] {
 function* typedParts(env: Env, a: Annotation): Iterable<CiteCandidate> {
   for (const key of fieldKeys(env, a)) {
     yield candidate(env, { kind: 'field', annotationId: a.id, key }, 'here');
-    for (const row of tableRows(a.values?.[key])) {
+    // Every row of the field's tree: a nested row is listed right after its own row.
+    for (const { row } of walkTableTree(
+      a.values?.[key],
+      tableShapeOfField(env.ctx.project, a, key),
+    )) {
       const target: CitationTarget = {
         kind: 'row',
         annotationId: a.id,

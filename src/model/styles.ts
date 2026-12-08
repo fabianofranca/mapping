@@ -3,7 +3,7 @@ import { fail } from './errors';
 import { fold } from './fold';
 import { annotationOf, projectIndex } from './projectIndex';
 import { isRecord } from './refs';
-import type { SpecAnnotationType, SpecField } from './spec';
+import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
 import { sameFieldValue } from './specStyles';
 import {
@@ -68,26 +68,39 @@ function checkedName(p: Project, type: AnnotationTypeRef, name: string, selfId?:
   return text;
 }
 
-type TableField = Extract<SpecField, { type: 'table' }>;
+/** A table of a style's value: the field, or a nested `table` column (`formatVersion` 34). */
+interface StyleTable {
+  readonly key: string;
+  readonly columns: readonly SpecColumn[];
+}
 
-/** The rows of a table value for a style: objects, each with a text `_id` (a new one when missing), cells valid. */
+/**
+ * The rows of a table value for a style: objects, each with a text `_id` (a new one when missing), cells valid; a
+ * nested table's rows are checked the same way, at every level. `path` is the dotted name used in the errors.
+ */
 function checkedRows(
-  field: TableField,
+  table: StyleTable,
   value: JsonValue,
   newId: () => string,
+  path: string = table.key,
 ): JsonValue {
-  if (!Array.isArray(value)) fail('invalid-value', field.key);
+  if (!Array.isArray(value)) fail('invalid-value', path);
   return value.map((row): JsonValue => {
-    if (!isRecord(row)) return fail('invalid-value', field.key);
+    if (!isRecord(row)) return fail('invalid-value', path);
     const cells: Record<string, JsonValue> = {
       _id: typeof row._id === 'string' && row._id !== '' ? row._id : newId(),
     };
-    for (const column of field.columns) {
+    for (const column of table.columns) {
       const cell = row[column.key];
       if (cell === undefined || isEmptyStored(cell)) continue;
-      if (column.type === 'ref') fail('style-ref-field', `${field.key}.${column.key}`);
+      const at = `${path}.${column.key}`;
+      if (column.type === 'ref') fail('style-ref-field', at);
+      if (column.type === 'table') {
+        cells[column.key] = checkedRows(column, cell, newId, at);
+        continue;
+      }
       const problem = checkSimpleValue(column, cell);
-      if (problem) fail(problem, `${field.key}.${column.key}`);
+      if (problem) fail(problem, at);
       cells[column.key] = cell;
     }
     return cells;

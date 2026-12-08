@@ -5,7 +5,9 @@ import {
   type ItemAnyRef,
   type ParsedAnyRef,
 } from './refGrammar';
-import type { SubRef } from './refGrammar';
+import type { RowAnyRef, SubRef } from './refGrammar';
+import { tableShapeOfField } from './rowAddress';
+import { findTableRow, nestedTablesOf, rowPathText } from './tableTree';
 import { parseMarkdown, inlinesToText } from './markdown';
 import type { MarkdownBlock, MarkdownInline } from './markdown';
 import { memoByProject, projectIndex } from './projectIndex';
@@ -14,7 +16,7 @@ import { fieldOf, typeOfAnnotation } from './specLookup';
 import { fieldLabel, typeName } from './typedDisplay';
 import type { Thread, ThreadMessage } from './thread';
 import { threadSubject } from './threadView';
-import type { Annotation, JsonValue, Project } from './types';
+import type { Annotation, Project } from './types';
 
 // Thread citations (Comments stage, decisions 28, 29 and 33). A citation is a plain markdown
 // link, `[<label>](mapping://<project>/<letter>/<code>…)`, with no new syntax. Here:
@@ -363,14 +365,35 @@ function resolveSubOf(p: Project, a: Annotation, ref: SubRef): CitationResolutio
     return foundOf({ kind: 'field', annotationId: a.id, key: ref.key });
   }
   if (!isTableField(p, a, ref.key)) return { found: false, reason: 'missing' };
-  const rows = tableRows(a.values?.[ref.key]);
-  const ids = buildMatcher(rows.map((r) => r._id))(ref.row);
-  return single(ids, (rowId) => ({
-    kind: 'row',
-    annotationId: a.id,
-    key: ref.key,
-    rowId,
-  }));
+  return resolveRowPath(p, a, ref);
+}
+
+/**
+ * A row address: the code of the first row among the field's rows, then, per level, the `table` column of the row
+ * found and the code among that column's rows (decision 15). Every code is read among the rows of its own table.
+ */
+function resolveRowPath(p: Project, a: Annotation, ref: RowAnyRef): CitationResolution {
+  let table = tableShapeOfField(p, a, ref.key);
+  let rows = tableRows(a.values?.[ref.key]);
+  let code = ref.row;
+  const path = ref.path ?? [];
+  for (let level = 0; ; level++) {
+    const ids = buildMatcher(rows.map((r) => r._id))(code);
+    if (ids.length !== 1) {
+      return { found: false, reason: ids.length > 1 ? 'ambiguous' : 'missing' };
+    }
+    const rowId = ids[0] as string;
+    const step = path[level];
+    if (step === undefined) {
+      return foundOf({ kind: 'row', annotationId: a.id, key: ref.key, rowId });
+    }
+    const row = rows.find((r) => r._id === rowId);
+    const below = row && nestedTablesOf(row, table).find((n) => n.column === step.column);
+    if (!below) return { found: false, reason: 'missing' };
+    table = below.table;
+    rows = tableRows(below.value);
+    code = step.row;
+  }
 }
 
 function resolveSub(ctx: CitationContext, ref: SubRef): CitationResolution {
@@ -435,24 +458,25 @@ const labelField: Labeler<TargetOf<'field'>> = (ctx, t) => {
   return field ? fieldLabel(field) : t.key;
 };
 
-/** Text of the `rowLabel` column; without it, the row's position (1, 2…), as in `refLabel`. */
-function rowText(value: JsonValue | undefined, index: number): string {
-  if (typeof value === 'string' && value !== '') return value;
-  if (typeof value === 'number') return String(value);
-  return `#${index + 1}`;
+/** "Outer row › row" of a table row at any level, by the row `_id`; `undefined` when the row is gone. */
+export function rowPathOf(
+  project: Project,
+  annotation: Annotation,
+  key: string,
+  rowId: string,
+): string | undefined {
+  if (!annotation.values) return undefined;
+  const found = findTableRow(
+    annotation.values[key],
+    tableShapeOfField(project, annotation, key),
+    rowId,
+  );
+  return found ? rowPathText(found) : undefined;
 }
 
 const labelRow: Labeler<TargetOf<'row'>> = (ctx, t) => {
   const a = annotationOf(ctx, t.annotationId);
-  if (!a?.values) return undefined;
-  const rows = tableRows(a.values[t.key]);
-  const index = rows.findIndex((r) => r._id === t.rowId);
-  const row = rows[index];
-  if (!row) return undefined;
-  const type = typeOfAnnotation(ctx.project, a)?.type;
-  const field = type ? fieldOf(type, t.key) : null;
-  const column = field?.type === 'table' ? field.rowLabel : undefined;
-  return rowText(column ? row[column] : undefined, index);
+  return a ? rowPathOf(ctx.project, a, t.key, t.rowId) : undefined;
 };
 
 const LABELERS: { readonly [K in CitationTargetKind]: Labeler<TargetOf<K>> } = {

@@ -51,6 +51,7 @@ import {
   linesCitations,
   linesNodeName,
   referencedFields,
+  repeatInnerFields,
   rowsOf,
   toNumber,
 } from './expressions';
@@ -60,6 +61,12 @@ export { columnsOf, rowsOf };
 
 /** Ceiling on the rows of a `repeat` by `count`. */
 export const REPEAT_COUNT_LIMIT = 1000;
+
+/**
+ * Ceiling on the template instances of a whole drawing: the rows of every `repeat` at every level, summed
+ * (decision 22 of #4119). The rows past it are not drawn and the drawing warns once.
+ */
+export const REPEAT_TOTAL_LIMIT = 2000;
 
 const INHERITED_KEYS = [
   'visible',
@@ -175,7 +182,7 @@ function scopedFieldEntry(
   const rename = (name: string): string =>
     columns.has(name) ? `${scope}:${name}` : name;
   if (
-    (key === '$field' || key === '$has' || key === '$switch') &&
+    (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
     typeof item === 'string'
   )
     return rename(item);
@@ -200,7 +207,12 @@ function scopedEntry(
   return scoped(item, columns, scope, lines);
 }
 
-/** Copies the JSON replacing the field keys that are columns with the row's extra field. */
+/**
+ * Copies the JSON replacing the field keys that are columns with the row's extra field. A nested `repeat`'s
+ * `field` is renamed too (a `table` column of this row is read from the row's extra field), but its `template` is
+ * left as it is: it is scoped when the inner `repeat` expands, innermost row first (decision 20 of #4119), so an
+ * inner column shadows an outer one of the same name.
+ */
 function scoped(
   value: unknown,
   columns: ReadonlySet<string>,
@@ -210,29 +222,28 @@ function scoped(
   if (Array.isArray(value))
     return value.map((item) => scoped(item, columns, scope, lines));
   if (typeof value !== 'object' || value === null) return value;
-  // In a nested `repeat` the `template`'s `$index` is the innermost one's: this scope does not touch it.
-  const record = value as { type?: unknown; name?: unknown };
+  const record = value as { type?: unknown; name?: unknown; field?: unknown };
   const isRepeat = record.type === 'repeat';
-  const inner = (): ReadonlySet<string> => {
-    const set = new Set(columns);
-    set.delete(INDEX_FIELD);
-    return set;
-  };
   const copy = Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      scopedEntry(
-        key,
-        item,
-        isRepeat && key === 'template' ? inner() : columns,
-        scope,
-        lines,
-      ),
+      isRepeat && key === 'template'
+        ? item
+        : isRepeat && key === 'field' && typeof item === 'string' && columns.has(item)
+          ? `${scope}:${item}`
+          : scopedEntry(key, item, columns, scope, lines),
     ]),
   );
   const cited =
     record.type === 'text' && typeof record.name === 'string' && lines.has(record.name);
   return cited ? { ...copy, linesScope: scope } : copy;
+}
+
+/** One row being expanded: its scope prefix (`$r0_1`), the columns it carries and the `$lines` names of its `template`. */
+interface RowScope {
+  readonly scope: string;
+  readonly columns: ReadonlySet<string>;
+  readonly lines: ReadonlySet<string>;
 }
 
 export interface ExpandedComponent {
@@ -260,6 +271,11 @@ export function expandRepeats(
   const extra: Record<string, FieldValue> = {};
   const messages: ModelMessage[] = [];
   let counter = 0;
+  /** The rows being expanded, outermost first: each one's scope, columns and `$lines` names (decision 20 of #4119). */
+  const chain: RowScope[] = [];
+  /** The template instances drawn so far, over every `repeat` at every level, and whether the cap already warned. */
+  let drawn = 0;
+  let totalWarned = false;
 
   /** The rows of a `repeat` by `count`: one per index, empty, up to the ceiling. */
   const countRows = (node: RepeatTemplate): FieldRow[] => {
@@ -282,21 +298,30 @@ export function expandRepeats(
     );
   };
 
-  /** The rows of a `table` field (a `repeat` or a runs table) and their columns. */
+  /**
+   * The rows of a `table` field (a `repeat` or a runs table) and their columns. The field is a type field or, in
+   * a nested `repeat`, the scoped name of a `table` column of an enclosing row (an extra field).
+   */
   const tableRows = (
     field: string,
     template: unknown,
   ): { rows: readonly FieldRow[]; columns: Set<string> } => {
-    if (!(field in values))
-      messages.push(templateMessage('engine.fieldMissing', { key: field }));
-    const rows = rowsOf(values[field]);
+    const known = field in extra || field in values;
+    if (!known) messages.push(templateMessage('engine.fieldMissing', { key: field }));
+    const rows = rowsOf(field in extra ? extra[field] : values[field]);
     // A column that the `template` cites, is not a field of the type and no row carries (a row
     // saved before the column existed) is also a column: it stays empty, instead of becoming
-    // "field not provided".
+    // "field not provided". A nested `repeat`'s own citations count for this row too.
     const columns = new Set(columnsOf(rows));
     if (rows.length > 0) {
-      for (const key of referencedFields(template))
-        if (!(key in values)) columns.add(key);
+      const cited = new Set([
+        ...referencedFields(template),
+        ...repeatInnerFields(template),
+      ]);
+      // A name an enclosing row carries is that row's, not an empty column of this one (innermost first).
+      for (const key of cited)
+        if (!(key in values) && !chain.some((outer) => outer.columns.has(key)))
+          columns.add(key);
     }
     return { rows, columns };
   };
@@ -348,22 +373,52 @@ export function expandRepeats(
     return { ...node, runs };
   };
 
+  /** The warning of the total cap, once: it names the first `repeat` that was cut. */
+  const warnTotalLimited = (node: RepeatTemplate): void => {
+    if (totalWarned) return;
+    totalWarned = true;
+    messages.push(
+      templateMessage('engine.repeatTotalLimited', {
+        limit: REPEAT_TOTAL_LIMIT,
+        name: node.name ?? 'repeat',
+      }),
+    );
+  };
+
+  /** A row's `template` in its scope: the row's own columns first, then each enclosing row's, innermost to outermost. */
+  const scopedRow = (template: unknown, own: RowScope): TemplateNode => {
+    let copy = scoped(template, own.columns, own.scope, own.lines);
+    for (const outer of [...chain].reverse())
+      copy = scoped(copy, outer.columns, outer.scope, outer.lines);
+    return copy as TemplateNode;
+  };
+
   const expandRepeat = (node: RepeatTemplate): FrameTemplate => {
     const n = counter++;
     const { rows, columns } = rowsFor(node);
     columns.add(INDEX_FIELD);
     const lines = linesNames(node.template);
     const kind = layoutKind(node);
-    const children = rows.map((row, i): FrameTemplate => {
-      const scope = `$r${n}_${i}`;
+    const children: FrameTemplate[] = [];
+    for (const [i, row] of rows.entries()) {
+      if (drawn >= REPEAT_TOTAL_LIMIT) {
+        warnTotalLimited(node);
+        break;
+      }
+      drawn += 1;
+      const own: RowScope = { scope: `$r${n}_${i}`, columns, lines };
       for (const name of columns)
-        extra[`${scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
-      // The `template` may carry a `repeat` (the engine accepts it, the validator does not): expand the copy.
-      const copy = expand(
-        scoped(node.template, columns, scope, lines) as TemplateNode,
-      ) as FrameTemplate;
-      return { ...copy, ...rowSize(copy, kind, node.distribute === 'fill') };
-    });
+        extra[`${own.scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
+      const copy = scopedRow(node.template, own);
+      // A nested `repeat` in the copy expands with this row on the chain: its rows come from this row's columns.
+      chain.push(own);
+      const expanded = expand(copy) as FrameTemplate;
+      chain.pop();
+      children.push({
+        ...expanded,
+        ...rowSize(expanded, kind, node.distribute === 'fill'),
+      });
+    }
     return {
       type: 'frame',
       name: node.name ?? 'repeat',

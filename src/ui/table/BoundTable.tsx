@@ -8,9 +8,11 @@ import {
   typeOfAnnotation,
   type Annotation,
   type Project,
+  type RowParent,
   type SpecField,
   type TableRow,
 } from '../../model';
+import type { TableWidthScope } from '../../store/tableColumns';
 import { useCiteMenuItems } from '../CiteMenuItems';
 import { useEditor } from '../EditorContext';
 import { BacklinkList, type FieldContext } from '../FieldEditors';
@@ -25,8 +27,23 @@ import type { SubTableCell, TableGridProps } from './TableGrid';
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
+/**
+ * A level below the first (decision 25 of #4119): the nested table the window shows, with the rows of that level,
+ * the row and column that hold it and the sub-table columns from the field down to it (the widths' key).
+ */
+export interface NestedLevel {
+  /** Key of the top-level `table` field whose tree holds the rows. */
+  readonly rootKey: string;
+  readonly parent: RowParent;
+  readonly rows: readonly TableRow[];
+  readonly path: readonly string[];
+}
+
 export interface BoundTableProps extends FieldContext {
+  /** The table shown: a `table` field, or, with `level`, the nested `table` column of that level. */
   readonly field: TableFieldDef;
+  /** Set for a level below the first; absent on the field's own table. */
+  readonly level?: NestedLevel;
   /** Cells that open a sub-table of the row (the Table window). */
   readonly subTables?: readonly SubTableCell[];
   /** `field` (default): the Details' head; `pane`: the Table window's slim toolbar. */
@@ -60,14 +77,80 @@ function rowTarget(annotation: Annotation, key: string, row: TableRow) {
 }
 
 type LinkedCell = NonNullable<TableGridProps['linkedCell']>;
+type Actions = ReturnType<typeof useEditor>['actions'];
+
+/** The top-level field's key and, below the first level, the row and column that hold the table (what the actions take). */
+function scopeOf(field: TableFieldDef, level: NestedLevel | undefined) {
+  return { rootKey: level?.rootKey ?? field.key, parent: level?.parent };
+}
+
+/** The props that tell the editor and the grid the table is nested (none on the field's own table). */
+function nestedProps(level: NestedLevel | undefined) {
+  return level ? { rootKey: level.rootKey, parent: level.parent } : {};
+}
+
+/** What the widths of the columns are saved under: the type and, below the first level, the sub-table path. */
+function widthKeyOf(
+  resolved: ReturnType<typeof typeOfAnnotation>,
+  level: NestedLevel | undefined,
+): TableWidthScope | undefined {
+  if (!resolved) return undefined;
+  const scope = { specId: resolved.spec.id, typeId: resolved.type.id };
+  return level ? { ...scope, path: level.path } : scope;
+}
 
 /**
- * A `table` field bound to an annotation of the project: connects `TableEditor` to the store
- * actions, the pending items, the received references and the cite menu. Shared by the Details
+ * `linkedRef` of a `string` column: its targets (computed once per column) and the joint write of the text and the
+ * linked `ref` cell, by the top-level key (the row is found in its tree).
+ */
+function linkedCellOf(
+  project: Project,
+  annotation: Annotation,
+  rootKey: string,
+  actions: Actions,
+): LinkedCell {
+  const targetsByColumn = new Map<string, LinkedTargets>();
+  return (row, column) => {
+    const linkedKey = column.type === 'string' ? column.linkedRef : undefined;
+    if (linkedKey === undefined) return undefined;
+    const found =
+      targetsByColumn.get(column.key) ??
+      linkedCellTargets(project, annotation, rootKey, linkedKey, row._id);
+    targetsByColumn.set(column.key, found);
+    return {
+      items: found.items,
+      onSetLinked: (text, itemId) => {
+        const ref = found.find(itemId);
+        return ref
+          ? actions.setTableCells(annotation.id, rootKey, row._id, {
+              [column.key]: text,
+              [linkedKey]: { ...ref },
+            })
+          : actions.setTableCell(annotation.id, rootKey, row._id, column.key, text);
+      },
+    };
+  };
+}
+
+/** The references the row receives, below it (the backlinks of the row, at any level of the field's tree). */
+function receivedBy(
+  backlinks: ReturnType<typeof getBacklinks>,
+  rootKey: string,
+  row: TableRow,
+) {
+  return backlinks.filter(
+    (b) => 'rowId' in b.ref && b.ref.key === rootKey && b.ref.rowId === row._id,
+  );
+}
+
+/**
+ * A `table` field (or a nested level of it, `level`) bound to an annotation of the project: connects `TableEditor` to
+ * the store actions, the pending items, the received references and the cite menu. Shared by the Details
  * (`TableField`) and the Table window.
  */
 export function BoundTable({
   field,
+  level,
   subTables,
   chrome = 'field',
   ...ctx
@@ -76,46 +159,27 @@ export function BoundTable({
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
   const iconSet = useIconSetOf(annotation.type?.specId);
-  const { rows, followsStyle } = styledTableRows(project, annotation, field);
+  // Every action and read goes by the top-level field's key: a row is found in its tree at any level.
+  const { rootKey, parent } = scopeOf(field, level);
+  const { rows, followsStyle } = level
+    ? { rows: level.rows, followsStyle: false }
+    : styledTableRows(project, annotation, field);
   const backlinks = getBacklinks(project, annotation.id);
   const issues = useIssuesOf(annotation.id).filter(
-    (i) => i.key === field.key && i.rowId !== undefined,
+    (i) => i.key === rootKey && i.rowId !== undefined,
   );
   const resolved = typeOfAnnotation(project, annotation);
-  // The targets of each column with `linkedRef`, computed once per render.
-  const targetsByColumn = new Map<string, LinkedTargets>();
-
-  const linkedCell: LinkedCell = (row, column) => {
-    const linkedKey = column.type === 'string' ? column.linkedRef : undefined;
-    if (linkedKey === undefined) return undefined;
-    let targets = targetsByColumn.get(column.key);
-    if (!targets) {
-      targets = linkedCellTargets(project, annotation, field.key, linkedKey);
-      targetsByColumn.set(column.key, targets);
-    }
-    const found = targets;
-    return {
-      items: found.items,
-      onSetLinked: (text, itemId) => {
-        const ref = found.find(itemId);
-        return ref
-          ? actions.setTableCells(annotation.id, field.key, row._id, {
-              [column.key]: text,
-              [linkedKey]: { ...ref },
-            })
-          : actions.setTableCell(annotation.id, field.key, row._id, column.key, text);
-      },
-    };
-  };
 
   return (
     <TableEditor
       field={field}
+      {...nestedProps(level)}
       rows={rows}
       readOnly={readOnly || followsStyle}
       chrome={chrome}
       styleNote={
-        resolved && (
+        resolved &&
+        !level && (
           <FieldStyleNote
             project={project}
             annotation={annotation}
@@ -127,29 +191,26 @@ export function BoundTable({
         )
       }
       {...(subTables ? { subTables } : {})}
-      widthKey={
-        resolved ? { specId: resolved.spec.id, typeId: resolved.type.id } : undefined
-      }
+      widthKey={widthKeyOf(resolved, level)}
       cellText={(row, column) =>
         column.type === 'ref' ? refCellText(project, row[column.key]) : undefined
       }
-      onAddRow={() => actions.addTableRow(annotation.id, field.key).ok}
+      onAddRow={() => actions.addTableRow(annotation.id, rootKey, parent).ok}
       onSetCell={(rowId, column, value) =>
-        actions.setTableCell(annotation.id, field.key, rowId, column, value)
+        actions.setTableCell(annotation.id, rootKey, rowId, column, value)
       }
-      onMoveRow={(rowId, to) => actions.moveTableRow(annotation.id, field.key, rowId, to)}
-      onRemoveRow={(rowId) => actions.removeTableRow(annotation.id, field.key, rowId)}
+      onMoveRow={(rowId, to) => actions.moveTableRow(annotation.id, rootKey, rowId, to)}
+      onRemoveRow={(rowId) => actions.removeTableRow(annotation.id, rootKey, rowId)}
       brokenByRemoving={(row) =>
-        refsBrokenBy(project, (p) => removeTableRow(p, annotation.id, field.key, row._id))
+        // The sub-rows go with the row: the count covers the references to them too.
+        refsBrokenBy(project, (p) => removeTableRow(p, annotation.id, rootKey, row._id))
       }
       cellIssue={(row, column) => {
         const issue = issues.find((i) => i.rowId === row._id && i.column === column);
         return issue ? issueMessage(project, annotation, issue) : undefined;
       }}
       rowNote={(row) => {
-        const received = backlinks.filter(
-          (b) => 'rowId' in b.ref && b.ref.key === field.key && b.ref.rowId === row._id,
-        );
+        const received = receivedBy(backlinks, rootKey, row);
         return (
           received.length > 0 && (
             <BacklinkList
@@ -164,15 +225,15 @@ export function BoundTable({
       iconSet={iconSet}
       iconPacks={project.iconPacks}
       rowMenuItems={(row) => {
-        const target = rowTarget(annotation, field.key, row);
+        const target = rowTarget(annotation, rootKey, row);
         return citeItems(target, target);
       }}
-      linkedCell={linkedCell}
+      linkedCell={linkedCellOf(project, annotation, rootKey, actions)}
       renderRefCell={({ row, column, label, invalid, title }) => (
         <RefCell
           project={project}
           annotation={annotation}
-          tableKey={field.key}
+          tableKey={rootKey}
           rowId={row._id}
           column={column}
           value={row[column.key]}
@@ -181,7 +242,7 @@ export function BoundTable({
           invalid={invalid}
           title={title}
           onSet={(next) =>
-            actions.setTableCell(annotation.id, field.key, row._id, column.key, next)
+            actions.setTableCell(annotation.id, rootKey, row._id, column.key, next)
           }
           onGoToAnnotation={ctx.onGoToAnnotation}
         />

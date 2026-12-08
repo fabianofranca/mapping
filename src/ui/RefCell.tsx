@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import {
   parseRefValue,
   projectIndex,
-  refLabel,
+  refPathLabel,
   resolveRef,
   type Annotation,
   type JsonValue,
@@ -56,7 +56,7 @@ export function refCellText(project: Project, value: JsonValue | undefined): str
   if (value == null || value === '') return t('ref.choosePlaceholder');
   const ref = parseRefValue(value);
   return ref && resolveRef(project, ref)
-    ? refLabel(project, ref, labelTexts())
+    ? refPathLabel(project, ref, labelTexts())
     : t('ref.broken');
 }
 
