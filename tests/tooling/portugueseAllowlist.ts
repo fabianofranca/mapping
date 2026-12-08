@@ -2655,6 +2655,12 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data (sampleProject) asserted by tests/model, tests/components',
   },
   {
+    path: 'tests/components/SharedFolderSettings.test.tsx',
+    annotated: true,
+    reason:
+      'locale test: the pt-BR labels of Settings › Shared folder (src/i18n/pt-BR.ts) are the text under test',
+  },
+  {
     path: 'tests/components/CitationEditor.test.tsx',
     annotated: true,
     reason: 'shared fixture data asserted by tests/model (sampleProject)',

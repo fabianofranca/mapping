@@ -46,7 +46,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #4147 (merge of main into the epic of #4147, at the closing) raised the ceiling by 4,000 (296,000 -> 300,000): R96 (from the epic, 18 steps) went to block 3, the roomiest after R87, R93 and R99 grew the others, and the block measures 299,994 with it; no other block of 296,000 holds it either.
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
 // SM2 of #4338 (merge of main into the epic of #4338) raised it by 3,000 (300,000 -> 303,000): R104 (from the epic, 14 steps) and R101 (from main) did not fit together in block 8, and no block of 300,000 holds R104; block 2, the roomiest, measures 302,493 with it.
-const MAX_BLOCK_GUIDE_CHARS = 303_000;
+// SF4 of #4378 raised it by 1,000 (303,000 -> 304,000): the `data-shared-status` line of appendix A (358 characters, in the base every block reads) took block 2, the roomiest, from 302,984 to 303,342.
+const MAX_BLOCK_GUIDE_CHARS = 304_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

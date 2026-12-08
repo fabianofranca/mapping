@@ -75,6 +75,20 @@ export interface SharedOpen {
   readonly located: LocateSharedFolderResult | null;
 }
 
+/** What `setUp` would do with a choice, for the person to read before confirming (decision 31). */
+export interface MovePreview {
+  /** The folder's own name. */
+  readonly folderName: string;
+  /** Own profiles that go to the shared folder as new ones. */
+  readonly copy: number;
+  /** Own profiles that update a team profile with the same email. */
+  readonly update: number;
+  /** Own profiles older than the team's, removed. */
+  readonly drop: number;
+  /** The path remembered for this folder on this computer, `null` for a folder it does not know. */
+  readonly path: string | null;
+}
+
 export const NO_SHARED_OPEN: SharedOpen = { link: null, errors: [], located: null };
 
 const fail = (error: SharedError): SharedOutcome => ({ ok: false, error });
@@ -175,6 +189,15 @@ export interface SharedFolder {
   readonly ownCount: ReadonlySignal<number>;
   /** Is the shared folder in use (a valid declaration, connected or not)? */
   using(): boolean;
+  /** `showDirectoryPicker` exists in this browser. */
+  supported(): boolean;
+  /**
+   * Opens the picker (from a click) and tells what the person chose, in relation to the project
+   * folder; keeps nothing. `cancelled` outside a folder project.
+   */
+  pick(): Promise<PickSharedFolderResult>;
+  /** What `setUp` would move for `choice`, without changing anything; `null` if it cannot be read. */
+  preview(choice: SetUpChoice): Promise<MovePreview | null>;
   setUp(choice: SetUpChoice, path: string): Promise<SharedOutcome>;
   /** Opens the picker (from a click) to connect the folder the declaration names. */
   connect(): Promise<SharedOutcome>;
@@ -485,6 +508,43 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     return { ok: true, moved: movedCount(plan) };
   };
 
+  const previewNow = async (choice: SetUpChoice): Promise<MovePreview | null> => {
+    let found: SharedFolderHandle;
+    let id: string | null = null;
+    if (choice.status === 'known') {
+      const located = await folders.locate(choice.id);
+      if (located.status !== 'ok') return null;
+      found = located.handle;
+      id = choice.id;
+    } else {
+      found = choice.handle;
+      id = choice.status === 'shared' ? choice.id : null;
+    }
+    const remembered =
+      id === null ? undefined : (await folders.known()).find((k) => k.id === id);
+    const team =
+      choice.status === 'empty'
+        ? []
+        : (
+            await loadPeople(
+              folders.peopleStorageOf(found),
+              remembered?.path ?? '',
+              false,
+            )
+          ).people.map((t) => t.person);
+    const plan = planPeopleMove(
+      (await readOwn()).map((o) => o.person),
+      team,
+    );
+    return {
+      folderName: found.name,
+      copy: plan.copy.length,
+      update: plan.update.length,
+      drop: plan.drop.length,
+      path: remembered?.path ?? null,
+    };
+  };
+
   const moveOwnNow = async (): Promise<SharedOutcome> => {
     const refusal = refused();
     if (refusal) return refusal;
@@ -596,6 +656,12 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     linkErrors,
     ownCount,
     using: () => link.peek() !== null,
+    supported: () => folders.supported(),
+    pick() {
+      const project = options.projectFolder();
+      return project ? folders.pick(project) : Promise.resolve({ status: 'cancelled' });
+    },
+    preview: (choice) => enqueue(() => previewNow(choice)),
     setUp: (choice, path) => enqueue(() => setUpNow(choice, path)),
     connect() {
       const current = link.peek();

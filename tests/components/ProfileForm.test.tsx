@@ -206,3 +206,21 @@ describe('ProfileForm', () => {
     await waitFor(() => expect(submit().disabled).toBe(false));
   });
 });
+
+describe('ProfileForm: a shared folder that is not connected (stage #4378, SF4)', () => {
+  it('not-connected tells the person to connect the shared folder, not a generic failure', async () => {
+    const user = userEvent.setup();
+    const { people, onSaved } = mount();
+    const create = vi
+      .spyOn(people, 'create')
+      .mockResolvedValue({ ok: false, error: 'not-connected' });
+    await user.type(name(), 'Marina');
+    await user.type(email(), 'm@example.com');
+    await user.click(submit());
+    await waitFor(() =>
+      expect(screen.getByText(t('profile.error.notConnected'))).toBeTruthy(),
+    );
+    expect(create).toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});

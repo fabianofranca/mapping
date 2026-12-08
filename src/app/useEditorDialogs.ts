@@ -32,7 +32,8 @@ export type EditorDialog =
   | { readonly kind: 'specConfig'; readonly specId: string; readonly typeId?: string }
   /** New container (Library stage, B3). */
   | { readonly kind: 'container' }
-  | { readonly kind: 'settings' }
+  /** `section`: where Settings opens (decision 32 of #4378: the Shared folder section). */
+  | { readonly kind: 'settings'; readonly section?: 'shared' }
   /** "Who are you?" (stage #4146): the project has people and nobody is signed, or someone asked to switch. */
   | { readonly kind: 'whoAreYou' }
   /** The People dialog (PE5, decision 16). */

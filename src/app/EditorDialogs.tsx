@@ -125,6 +125,11 @@ function renderDialog(
           onClose={close}
           project={project}
           readOnly={readOnly}
+          // The shared folder exists only for an open folder project that is not read-only.
+          {...(ctx.open.kind === 'folder' && !readOnly
+            ? { shared: ctx.session.shared, people: ctx.session.people }
+            : {})}
+          {...(dialog.section === undefined ? {} : { section: dialog.section })}
           onShowShortcuts={() => dialogs.show({ kind: 'help', section: HELP_SHORTCUTS })}
         />
       );

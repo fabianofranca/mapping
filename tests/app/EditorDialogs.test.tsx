@@ -256,3 +256,39 @@ describe('paste image dialog (#2721, CE3)', () => {
     expect(document.activeElement?.textContent).toBe(t('image.pasteReplace'));
   });
 });
+
+describe('Settings › Shared folder (stage #4378, SF4, decisions 31 and 32)', () => {
+  const sharedSection = () => document.querySelector('[data-shared-status]');
+
+  it('a folder project that is not read-only has the section', () => {
+    open(createHarness(sampleProject()), { kind: 'settings' });
+    expect(sharedSection()).not.toBeNull();
+    expect(sharedSection()?.getAttribute('data-shared-status')).toBe('none');
+  });
+
+  it('a read-only folder project has none', () => {
+    open(createHarness(sampleProject(), true), { kind: 'settings' });
+    expect(sharedSection()).toBeNull();
+  });
+
+  it('a local project has none', () => {
+    const harness = createHarness(sampleProject());
+    const local = {
+      ...harness,
+      context: { ...harness.context, open: { ...harness.context.open, kind: 'local' } },
+    } as unknown as Harness;
+    open(local, { kind: 'settings' });
+    expect(sharedSection()).toBeNull();
+  });
+
+  it('opened at section shared focuses the section heading', () => {
+    open(createHarness(sampleProject()), { kind: 'settings', section: 'shared' });
+    expect(document.activeElement).toBe(sharedSection()?.querySelector('h3'));
+    expect(document.activeElement?.textContent).toBe(t('shared.title'));
+  });
+
+  it('opened without a section does not move the focus to it', () => {
+    open(createHarness(sampleProject()), { kind: 'settings' });
+    expect(document.activeElement).not.toBe(sharedSection()?.querySelector('h3'));
+  });
+});
