@@ -298,11 +298,11 @@ The chip shows the target's **current** name, resolved through the reference (`l
 | Field                                 | The field's `label` (the `key`, if there is no type).                    |
 | Pair                                  | The pair's `key`.                                                        |
 | Row                                   | The value of the `rowLabel` column (the `#n` position if there is none). |
+| Layer                                 | The name.                                                                |
+| Conversation                          | The subject.                                                             |
+| Proposal                              | The title.                                                               |
 
 A nested row is a citation target too; its live label is `<outer row> › <row>`, each by the `rowLabel` of its own table (`<l1> › <l2> › <l3>` at level 3).
-| Layer | The name. |
-| Conversation | The subject. |
-| Proposal | The title. |
 
 - The label between the link's brackets is the **fallback**. With the target deleted (or the code not resolving), the chip is struck through with that label and the tooltip says the target no longer exists. The reason is `missing` (the code does not exist, or the field, pair or row does not exist in the annotation), `ambiguous` (the short code serves more than one target) or `invalid` (the link does not even satisfy the grammar).
 - A target that exists but has no name (a marking without a name, for example) comes back with `label: null`; the interface shows the translated text.

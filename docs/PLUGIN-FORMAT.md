@@ -108,6 +108,23 @@ What enters:
 - **References** are `mapping://<project>/<letter>/<code>`, as in the MCP (`m` marking or arrow, `i` container, `a` annotation; a row is `…/a/<code>/f/<field>/r/<code>`). `code` is the last segment. Everything that names another item is a reference: `container`, `parent`, `host`, `owner`, `from`, `to` and `anchor.to`.
 - `values` holds the fields that are not tables, by `key`. A `ref` field holds the target's **reference** (or `null` when empty). `rows` holds each `table` field as a list of `{ ref, values }`; a `ref` column holds a reference too. The `values` and `rows` are the **resolved** ones: a linked field that an annotation stores empty and that follows a type style carries the style's value (an override keeps its own). The values stored in `mapping.json` stay as they are.
 
+- **Nested tables.** A specialization of `formatVersion` 34 may declare a `table` column. Its cell, in a row's `values`, is a list of `{ ref, values }`: the shape of `rows` entries, to any depth, `[]` when empty. `ref` is the **nested** row's address, `…/f/<field>/r/<row>/f/<column>/r/<row>` (up to four row segments), and a `ref` cell that points at a nested row prints that same address. Rows that come from a type style have `ref: null` at every level. The `contract` stays 1. For example:
+
+  ```json
+  {
+    "ref": "mapping://shop/a/p/f/variations/r/v1",
+    "values": {
+      "section": "Color",
+      "options": [
+        {
+          "ref": "mapping://shop/a/p/f/variations/r/v1/f/options/r/o1",
+          "values": { "value": "Black" }
+        }
+      ]
+    }
+  }
+  ```
+
 - **Writing a reference back.** The projection hands a `ref` field as a reference text, but the operations take the MCP form of a `ref` value: an object. Wrap the reference: `{ "annotation": "mapping://shop/a/3f2a9c1e" }` for the whole annotation, `{ "annotation": …, "key": "attributes" }` for a field and `{ "annotation": …, "key": "attributes", "row": "<row code>" }` for a row (`/f/<field>` and `/r/<code>` of the text are the `key` and the `row`). `null` clears the value. A row created in the same operation is cited by its alias (`"row": "$row"`, the row has `_as`).
 - **What a plugin can cite.** The items of the input and the items the input mentions (the end of an arrow, an anchor target, an owner or a `ref` value may point at an item that holds nothing of the format, so it is not listed but is a valid reference). A container that holds nothing of the format is not in a scope `project` input: to write into an existing container, use scope `container` (the target is always there); otherwise `add_container` creates a new one.
 

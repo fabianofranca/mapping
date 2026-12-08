@@ -718,7 +718,7 @@ export function registerTools(
     'resolve',
     {
       description:
-        'Finds out what a reference designates (marking, container or annotation; the letter `i` of the reference is the container; also layer `…/l/…`, conversation `…/c/…` and, inside an annotation, field `…/a/<code>/f/<field>`, entry `…/a/<code>/e/<code>` and row `…/a/<code>/f/<field>/r/<code>`) and returns the reference (the URL only), the kind (`marking`, `arrow`, `container`, `annotation`, `layer`, `thread`, `field`, `entry` or `row`) and the identification fields (id, project, name, container or marking/layer, rect; for field, entry and row, `annotation`, `key` and `value`), without the readable path; for the readable path use get_marking, get_container or get_annotation. Use before get_* when you do not know the kind.',
+        'Finds out what a reference designates (marking, container or annotation; the letter `i` of the reference is the container; also layer `…/l/…`, conversation `…/c/…` and, inside an annotation, field `…/a/<code>/f/<field>`, entry `…/a/<code>/e/<code>` and row `…/a/<code>/f/<field>/r/<code>`, a nested row repeating `/f/<column>/r/<code>` per level, at most 4 rows) and returns the reference (the URL only), the kind (`marking`, `arrow`, `container`, `annotation`, `layer`, `thread`, `field`, `entry` or `row`) and the identification fields (id, project, name, container or marking/layer, rect; for field, entry and row, `annotation`, `key` and `value`), without the readable path; for the readable path use get_marking, get_container or get_annotation. Use before get_* when you do not know the kind.',
       inputSchema: { ref: refArg, project: optionalProjectArg },
       annotations: READ_ONLY,
     },
