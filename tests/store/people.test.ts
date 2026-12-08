@@ -687,3 +687,161 @@ describe('people store: collect', () => {
     expect((await store.collect()).size).toBe(0);
   });
 });
+
+describe('people store: switchTo, adopt and not-connected (stage #4378, decision 21)', () => {
+  const photoOf = (id: string) => `${id}.webp`;
+
+  it('switchTo reseeds the list, the problems and the photo URLs from another storage', async () => {
+    const urls: string[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      const url = `blob:test-${urls.length}`;
+      urls.push(url);
+      return url;
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const own = new MemoryDirectory('own');
+    put(own, person('A', 'a@example.com', photoOf('A')));
+    own.put(`people/${photoOf('A')}`, 'own photo');
+    const { store } = await machine(own);
+    expect(store.photoUrl('A')).not.toBeNull();
+
+    const team = new MemoryDirectory('team');
+    put(team, person('T'));
+    team.put('people/bad.json', '{ not json');
+    const teamStorage = createFolderStorage(team);
+    await store.switchTo(teamStorage, await loadPeople(teamStorage, '../../shared'));
+
+    expect(store.list.value.map((p) => p.id)).toEqual(['T']);
+    expect(store.problems.value.map((p) => p.id)).toEqual(['bad']);
+    expect(store.get('A')).toBeNull();
+    expect(store.photoUrl('A')).toBeNull();
+    expect(revoke).toHaveBeenCalledWith(urls[0]);
+    // The new storage is the one that is written.
+    expect((await store.create({ name: 'New', email: 'new@example.com' })).ok).toBe(true);
+    expect(await team.read(personFilePath('id-1'))).not.toBeNull();
+    expect(await own.read(personFilePath('id-1'))).toBeNull();
+  });
+
+  it('switchTo waits for a write in flight', async () => {
+    const own = new MemoryDirectory('own');
+    put(own, person('A'));
+    const { store } = await machine(own);
+    const team = new MemoryDirectory('team');
+    const teamStorage = createFolderStorage(team);
+    const write = store.update('A', { role: 'Dev' });
+    const switched = store.switchTo(teamStorage, await loadPeople(teamStorage));
+    expect((await write).ok).toBe(true);
+    await switched;
+    // The write landed on the old storage, whole, before the switch.
+    expect((await diskPerson(own, 'A'))?.role).toBe('Dev');
+    expect(store.list.value).toEqual([]);
+  });
+
+  it('reports a problem of the new storage under people.invalid with the declared path before the file', async () => {
+    const { store } = await setup();
+    const team = new MemoryDirectory('team');
+    team.put('people/bad.json', '{ not json');
+    const teamStorage = createFolderStorage(team);
+    await store.switchTo(teamStorage, await loadPeople(teamStorage, '../../shared'), {
+      prefix: '../../shared',
+    });
+    const messages = reportedErrors.value
+      .filter((e) => e.context === 'people.invalid')
+      .map((e) => e.message);
+    expect(messages.some((m) => m.startsWith('../../shared/people/bad.json:'))).toBe(
+      true,
+    );
+    // The next check does not repeat it, and a changed file carries the prefix too.
+    team.put('people/bad.json', '{ still not json');
+    await store.scan();
+    expect(
+      reportedErrors.value
+        .filter((e) => e.context === 'people.invalid')
+        .at(-1)
+        ?.message.startsWith('../../shared/people/bad.json:'),
+    ).toBe(true);
+  });
+
+  it('switchTo(null) is not connected: no people and every write answers not-connected', async () => {
+    const { store } = await setup([person('A')]);
+    await store.switchTo(null, { people: [], problems: [] });
+    expect(store.list.value).toEqual([]);
+    expect(await store.create({ name: 'Ana', email: 'ana@example.com' })).toEqual({
+      ok: false,
+      error: 'not-connected',
+    });
+    expect(await store.update('A', { role: 'x' })).toEqual({
+      ok: false,
+      error: 'not-connected',
+    });
+    expect(await store.remove('A')).toEqual({ ok: false, error: 'not-connected' });
+    expect(await store.adopt(person('B'), null)).toEqual({
+      ok: false,
+      error: 'not-connected',
+    });
+    expect(await store.scan()).toEqual({ added: [], changed: [], removed: [] });
+    expect(store.canScan()).toBe(false);
+  });
+
+  it('read-only still wins over not-connected', async () => {
+    const { store } = await setup([], { readOnly: () => true });
+    await store.switchTo(null, { people: [], problems: [] });
+    expect(await store.create({ name: 'Ana', email: 'ana@example.com' })).toEqual({
+      ok: false,
+      error: 'read-only',
+    });
+  });
+
+  it('adopt writes the person as it is (id, fields, revision) with the exact text and the photo', async () => {
+    const onChanged = vi.fn();
+    const { store, root } = await setup([], { onChanged });
+    const adopted = { ...person('A', 'a@example.com', photoOf('A')), revision: 7 };
+    const out = await store.adopt(adopted, photoBlob('photo bytes'));
+    expect(out).toEqual({ ok: true, person: adopted });
+    expect(await root.read(personFilePath('A'))).toBe(serializePerson(adopted));
+    expect(await (await root.dirs.get('people')?.files.get(photoOf('A')))?.text()).toBe(
+      'photo bytes',
+    );
+    expect(store.get('A')).toEqual(adopted);
+    expect(store.photoUrl('A')).not.toBeNull();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('adopt refuses an id that exists, on disk or in memory, and writes nothing', async () => {
+    const { store, root } = await setup([person('A')]);
+    const before = await root.read(personFilePath('A'));
+    expect(await store.adopt({ ...person('A'), name: 'Other' }, null)).toEqual({
+      ok: false,
+      error: 'exists',
+    });
+    expect(await root.read(personFilePath('A'))).toBe(before);
+    // On disk only (another machine added it after the last check).
+    put(root, person('Z'));
+    expect(await store.adopt(person('Z'), null)).toEqual({ ok: false, error: 'exists' });
+  });
+
+  it('adopt that fails writing the person file removes the photo it wrote', async () => {
+    const { store, root } = await setup([person('Z')]);
+    const people = root.dirs.get('people');
+    if (!people) throw new Error('no people dir');
+    const original = people.getFileHandle.bind(people);
+    vi.spyOn(people, 'getFileHandle').mockImplementation(async (name, options) => {
+      if (name === 'A.json' && options?.create) throw new Error('disk full');
+      return original(name, options);
+    });
+    const out = await store.adopt(
+      person('A', 'a@example.com', photoOf('A')),
+      photoBlob('x'),
+    );
+    expect(out).toEqual({ ok: false, error: 'write-failed' });
+    expect(people.files.has(photoOf('A'))).toBe(false);
+    expect(store.get('A')).toBeNull();
+  });
+
+  it('canScan follows the active storage', async () => {
+    const { store, storage } = await setup();
+    expect(store.canScan()).toBe(true);
+    delete storage.stampPeople;
+    expect(store.canScan()).toBe(false);
+  });
+});

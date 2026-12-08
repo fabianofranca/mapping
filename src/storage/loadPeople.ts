@@ -133,6 +133,8 @@ async function stampsOf(
 export async function loadPeople(
   storage: PeopleStorage,
   prefix = '',
+  /** `false` reads without recording the problems in Diagnostics (a reading that is not the open's). */
+  report = true,
 ): Promise<LoadedPeople> {
   const ids = await listIds(storage);
   if (ids.length === 0) return NO_PEOPLE;
@@ -152,7 +154,7 @@ export async function loadPeople(
     if (read.missing) return;
     const problem = { id, errors: read.errors };
     problems.push(problem);
-    reportPersonProblem(problem, prefix);
+    if (report) reportPersonProblem(problem, prefix);
     if (read.text !== null) problemTexts.set(personProblemPath(id), read.text);
   });
   return { people, problems, problemTexts };
