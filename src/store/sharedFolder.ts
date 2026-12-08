@@ -236,6 +236,20 @@ function photoExtension(name: string): CroppedPhoto['extension'] {
 
 const isConnectedStatus = (status: SharedStatus) => status === 'connected';
 
+/** The move plan; an own profile whose id is an unreadable shared file stays where it is. */
+function planMove(
+  own: readonly { readonly person: Person }[],
+  team: readonly Person[],
+  unreadable: readonly { readonly id: string }[],
+): PeopleMovePlan {
+  const blocked = new Set(unreadable.map((p) => p.id));
+  const plan = planPeopleMove(
+    own.map((o) => o.person),
+    team,
+  );
+  return { ...plan, copy: plan.copy.filter((p) => !blocked.has(p.id)) };
+}
+
 export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
   const { storage, people, folders } = options;
   const link = signal<SharedLink | null>(options.open.link);
@@ -479,11 +493,12 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
       path,
     };
     const shared = folders.peopleStorageOf(found);
-    const team = await loadPeople(shared, path);
-    const own = await readOwn();
-    const plan = planPeopleMove(
-      own.map((o) => o.person),
+    // Read for the plan only: `switchToShared` reads it again and records the problems.
+    const team = await loadPeople(shared, path, false);
+    const plan = planMove(
+      await readOwn(),
       team.people.map((t) => t.person),
+      team.problems,
     );
     // The copies go to the shared folder through a store of their own: `session.people` still shows
     // the project's people until the declaration is written.
@@ -524,17 +539,12 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
       id === null ? undefined : (await folders.known()).find((k) => k.id === id);
     const team =
       choice.status === 'empty'
-        ? []
-        : (
-            await loadPeople(
-              folders.peopleStorageOf(found),
-              remembered?.path ?? '',
-              false,
-            )
-          ).people.map((t) => t.person);
-    const plan = planPeopleMove(
-      (await readOwn()).map((o) => o.person),
-      team,
+        ? NO_PEOPLE
+        : await loadPeople(folders.peopleStorageOf(found), remembered?.path ?? '', false);
+    const plan = planMove(
+      await readOwn(),
+      team.people.map((t) => t.person),
+      team.problems,
     );
     return {
       folderName: found.name,
@@ -550,11 +560,7 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     if (refusal) return refusal;
     if (!isConnectedStatus(status.peek())) return fail('not-connected');
     await people.scan();
-    const own = await readOwn();
-    const plan = planPeopleMove(
-      own.map((o) => o.person),
-      people.list.value,
-    );
+    const plan = planMove(await readOwn(), people.list.value, people.problems.value);
     if (!(await sendToShared(people, plan))) {
       await countOwn();
       return fail('move-failed');
@@ -588,6 +594,8 @@ export function createSharedFolder(options: SharedFolderOptions): SharedFolder {
     const next: SharedLink = { ...current, path: normalizeSharedPath(rawPath) };
     if (!(await writeLink(next))) return fail('link-failed');
     link.value = next;
+    resolved = { link: next, errors: [] };
+    people.setPrefix(next.path);
     // Only a folder this session holds can be remembered with the new path.
     if (handle) await folders.remember(next.id, handle, next.path);
     return { ok: true };

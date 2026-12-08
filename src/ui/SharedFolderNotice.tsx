@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
 import { DEFAULT_SHARED_PATH } from '../model';
 import { sharedFolders, type KnownSharedFolder } from '../storage/sharedFolders';
@@ -12,6 +12,7 @@ import {
 } from '../store/sharedInvite';
 import { Banner } from './Banner';
 import { Button } from './controls';
+import { refused, useReconnect } from './useReconnect';
 
 // The not-connected notice and the invite to the team's shared folder (stage #4378, SF5,
 // decisions 33 and 34): one at a time, the not-connected one wins. It reads `session.shared` and
@@ -40,9 +41,6 @@ const NOTICE_KEYS: Record<NotConnected, TranslationKey> = {
 const isNotConnected = (status: SharedStatus): status is NotConnected =>
   status === 'no-folder' || status === 'permission' || status === 'wrong-folder';
 
-/** An outcome the person should hear about: not a success and not the picker being cancelled. */
-const refused = (outcome: SharedOutcome) => !outcome.ok && outcome.error !== 'cancelled';
-
 function NotConnectedNotice({
   shared,
   status,
@@ -51,18 +49,8 @@ function NotConnectedNotice({
   readonly status: NotConnected;
 }) {
   const [dismissed, setDismissed] = useState(false);
-  const [wrong, setWrong] = useState(false);
+  const { wrong, act } = useReconnect(shared, status === 'permission');
   if (dismissed) return null;
-  const act = async () => {
-    setWrong(false);
-    let outcome: SharedOutcome;
-    try {
-      outcome = await (status === 'permission' ? shared.allow() : shared.connect());
-    } catch {
-      return;
-    }
-    if (refused(outcome)) setWrong(true);
-  };
   const path = shared.link.value?.path ?? DEFAULT_SHARED_PATH;
   return (
     <Banner
@@ -146,6 +134,11 @@ export function SharedFolderNotice({
   const [known, setKnown] = useState<readonly KnownSharedFolder[]>([]);
   const [declined, setDeclined] = useState(false);
   const eligible = kind === 'folder' && !readOnly;
+  const link = shared.link.value;
+  // A folder the person stopped using in this session is not offered again (the known list is
+  // read again below, as the declaration changes).
+  const hadLink = useRef(false);
+  if (link !== null) hadLink.current = true;
   useEffect(() => {
     if (!eligible) return;
     let live = true;
@@ -156,17 +149,17 @@ export function SharedFolderNotice({
     return () => {
       live = false;
     };
-  }, [eligible, folders, shared]);
+  }, [eligible, folders, shared, link]);
   if (!eligible) return null;
   const status = shared.status.value;
   if (isNotConnected(status)) {
     return <NotConnectedNotice key={status} shared={shared} status={status} />;
   }
-  if (declined) return null;
+  if (declined || (hadLink.current && link === null)) return null;
   const folder = inviteFolder({
     kind,
     readOnly,
-    link: shared.link.value,
+    link,
     linkErrors: shared.linkErrors.value,
     projectId,
     known,

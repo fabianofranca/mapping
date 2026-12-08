@@ -248,6 +248,7 @@ describe('PeopleDialog and the shared folder', () => {
   it('says it is not connected, offers the connection and no Create profile…', async () => {
     const harness = createHarness(sampleProject());
     const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(true);
     const connect = vi.spyOn(shared, 'connect').mockResolvedValue({ ok: true });
     await harness.context.session.threads.create(carlosThread());
     mount(harness);
@@ -260,6 +261,26 @@ describe('PeopleDialog and the shared folder', () => {
     await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
     await openActions('Carlos Dias').catch(() => undefined);
     expect(screen.queryByRole('menuitem', { name: 'Create profile…' })).toBeNull();
+  });
+
+  it('says why a wrong folder was refused', async () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(true);
+    vi.spyOn(shared, 'connect').mockResolvedValue({ ok: false, error: 'wrong-folder' });
+    mount(harness);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect…' }));
+    expect(
+      await screen.findByText('This is not the shared folder this project uses.'),
+    ).toBeTruthy();
+  });
+
+  it('offers no Connect… where the browser cannot pick a folder', () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(false);
+    mount(harness);
+    expect(screen.queryByRole('button', { name: 'Connect…' })).toBeNull();
   });
 
   it('offers Allow access when only the permission is missing', async () => {

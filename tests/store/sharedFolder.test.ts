@@ -505,6 +505,36 @@ describe('setUp (decisions 22 and 23)', () => {
     });
   });
 
+  it('an own profile whose id is an unreadable shared file stays put and the move goes on', async () => {
+    const w = await world({
+      own: [person('A'), person('B')],
+      team: 'shared',
+      teamPeople: [],
+    });
+    w.team.put('people/A.json', '{ not json');
+    const choice = { status: 'shared', id: ID, handle: w.team } as const;
+    expect(await w.shared.preview(choice)).toMatchObject({ copy: 1 });
+    expect(await w.shared.setUp(choice, PATH)).toEqual({ ok: true, moved: 1 });
+    expect(await w.team.read('people/A.json')).toBe('{ not json');
+    expect(await diskPerson(w.team, 'B')).not.toBeNull();
+    // The own file is not deleted: it is still there to move once the shared one is fixed.
+    expect(filesOf(w.projectRoot)).toEqual(['A.json']);
+    expect(w.shared.ownCount.value).toBe(1);
+    expect(await w.shared.moveOwn()).toEqual({ ok: true, moved: 0 });
+    expect(filesOf(w.projectRoot)).toEqual(['A.json']);
+  });
+
+  it('an invalid shared profile is recorded once in the Diagnostics after a set-up', async () => {
+    const w = await world({ own: [person('A')], team: 'shared', teamPeople: [] });
+    w.team.put('people/bad.json', '{ nope');
+    await w.shared.setUp({ status: 'shared', id: ID, handle: w.team }, PATH);
+    const rows = reportedErrors.value.filter((e) => e.context === 'people.invalid');
+    // The same line twice in a row would be grouped into one with a counter.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.count).toBeUndefined();
+    expect(rows[0]?.message).toContain(`${PATH}/people/bad.json`);
+  });
+
   describe('a failure at each step leaves no profile lost', () => {
     it('(a) the marker cannot be written: nothing else happens, the project stays on its people', async () => {
       const w = await world({ own: [person('A')], team: 'empty' });
@@ -702,6 +732,28 @@ describe('setPath (decision 26)', () => {
     expect((await w.folders.known())[0]?.path).toBe('../other/shared');
     // The app never checks the path: still connected.
     expect(w.shared.status.value).toBe('connected');
+  });
+
+  it('does not re-resolve for a later touch of the same declaration, and new problems name the new path', async () => {
+    const w = await world({
+      team: 'shared',
+      declared: { id: ID, path: PATH },
+      known: true,
+    });
+    expect(await w.shared.setPath('../other/shared')).toEqual({ ok: true });
+    // An editor saves shared.json again, with the same content: nothing to re-resolve.
+    const text = (await w.projectRoot.read('shared.json')) ?? '';
+    w.projectRoot.put('shared.json', `${text}\n`);
+    const locate = vi.spyOn(w.folders, 'locate');
+    await w.shared.refresh();
+    expect(locate).not.toHaveBeenCalled();
+    // A profile that turns up broken is recorded with the path now declared.
+    w.team.put('people/bad.json', '{ nope');
+    await w.people.scan();
+    const rows = reportedErrors.value.filter((e) => e.context === 'people.invalid');
+    expect(rows.map((r) => r.message)).toEqual([
+      expect.stringContaining('../other/shared/people/bad.json'),
+    ]);
   });
 
   it('refuses an invalid path and writes nothing', async () => {

@@ -1775,7 +1775,7 @@ export const enUS = {
   'shared.becomesShared': "This folder becomes the team's shared folder.",
   'shared.path': 'Path from the project',
   'shared.pathInvalid': 'Use a relative path that leaves the project, like ../../shared.',
-  'shared.moveSummary': '{count} profiles move to the shared folder.',
+  'shared.moveSummary': '{count} profile(s) move to the shared folder.',
   'shared.moveUpdates': '{updated} update a team profile with the same email.',
   'shared.moveDrops': "{dropped} are older than the team's and are removed.",
   'shared.use': 'Use this folder',
@@ -1785,7 +1785,7 @@ export const enUS = {
     "This folder's mapping-shared.json cannot be read: {errors}",
   'shared.savePath': 'Save path',
   'shared.pathSaved': 'Path saved.',
-  'shared.connected': 'Connected: {folder} ({count} profiles)',
+  'shared.connected': 'Connected: {folder} ({count} profile(s))',
   'shared.noFolder': 'Not connected on this computer.',
   'shared.permission': 'This computer needs your permission to open the shared folder.',
   'shared.wrongFolder':
@@ -1801,7 +1801,7 @@ export const enUS = {
     "The shared folder connected on this computer is not this project's.",
   'shared.invite.text':
     "Use the team's shared folder “{folder}” for this project's people?",
-  'shared.invite.profiles': 'Its {count} profiles move there.',
+  'shared.invite.profiles': 'Its {count} profile(s) move there.',
   'shared.invite.use': 'Use the shared folder',
   'shared.invite.notNow': 'Not now',
   'people.shared.invite': 'Keep these people in a folder shared by several projects.',
@@ -1809,9 +1809,9 @@ export const enUS = {
   'people.shared.connected': 'Team people, from the shared folder {path}.',
   'people.shared.notConnected':
     "The team's people are in the shared folder {path}, which is not connected on this computer.",
-  'shared.leftover': "{count} profiles are still in this project's people folder.",
+  'shared.leftover': "{count} profile(s) still in this project's people folder.",
   'shared.moveOwn': 'Move to the shared folder',
-  'shared.moved': '{count} profiles moved to the shared folder.',
+  'shared.moved': '{count} profile(s) moved to the shared folder.',
   'shared.stop': 'Stop using the shared folder…',
   'shared.stopTitle': 'Stop using the shared folder?',
   'shared.stopBody':

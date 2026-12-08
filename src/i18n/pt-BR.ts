@@ -1776,7 +1776,7 @@ export const ptBR: Dictionary = {
   'shared.becomesShared': 'Esta pasta passa a ser a pasta compartilhada do time.',
   'shared.path': 'Caminho a partir do projeto',
   'shared.pathInvalid': 'Use um caminho relativo que saia do projeto, como ../../shared.',
-  'shared.moveSummary': '{count} perfis vão para a pasta compartilhada.',
+  'shared.moveSummary': '{count} perfil(is) vão para a pasta compartilhada.',
   'shared.moveUpdates': '{updated} atualizam um perfil do time com o mesmo e-mail.',
   'shared.moveDrops': '{dropped} são mais antigos que os do time e são removidos.',
   'shared.use': 'Usar esta pasta',
@@ -1786,7 +1786,7 @@ export const ptBR: Dictionary = {
     'O mapping-shared.json desta pasta não pode ser lido: {errors}',
   'shared.savePath': 'Salvar caminho',
   'shared.pathSaved': 'Caminho salvo.',
-  'shared.connected': 'Conectada: {folder} ({count} perfis)',
+  'shared.connected': 'Conectada: {folder} ({count} perfil(is))',
   'shared.noFolder': 'Não conectada neste computador.',
   'shared.permission':
     'Este computador precisa da sua permissão para abrir a pasta compartilhada.',
@@ -1803,7 +1803,7 @@ export const ptBR: Dictionary = {
     'A pasta compartilhada conectada neste computador não é a deste projeto.',
   'shared.invite.text':
     'Usar a pasta compartilhada da equipe “{folder}” para as pessoas deste projeto?',
-  'shared.invite.profiles': '{count} perfis deste projeto vão para lá.',
+  'shared.invite.profiles': '{count} perfil(is) deste projeto vão para lá.',
   'shared.invite.use': 'Usar a pasta compartilhada',
   'shared.invite.notNow': 'Agora não',
   'people.shared.invite':
@@ -1812,9 +1812,9 @@ export const ptBR: Dictionary = {
   'people.shared.connected': 'Pessoas da equipe, da pasta compartilhada {path}.',
   'people.shared.notConnected':
     'As pessoas da equipe estão na pasta compartilhada {path}, que não está conectada neste computador.',
-  'shared.leftover': '{count} perfis ainda estão na pasta de pessoas deste projeto.',
+  'shared.leftover': 'Ainda há {count} perfil(is) na pasta de pessoas deste projeto.',
   'shared.moveOwn': 'Mover para a pasta compartilhada',
-  'shared.moved': '{count} perfis movidos para a pasta compartilhada.',
+  'shared.moved': '{count} perfil(is) movido(s) para a pasta compartilhada.',
   'shared.stop': 'Parar de usar a pasta compartilhada…',
   'shared.stopTitle': 'Parar de usar a pasta compartilhada?',
   'shared.stopBody':

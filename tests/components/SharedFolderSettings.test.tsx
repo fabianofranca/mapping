@@ -203,7 +203,7 @@ describe('no declaration', () => {
     await choose(shared, SHARED, preview({ path: '../team/shared', update: 2, drop: 1 }));
     expect(within(root()).queryByText(t('shared.becomesShared'))).toBeNull();
     expect(pathField().value).toBe('../team/shared');
-    expect(within(root()).getByText(t('shared.moveSummary', { count: 6 }))).toBeTruthy();
+    expect(within(root()).getByText(t('shared.moveSummary', { count: 5 }))).toBeTruthy();
     expect(
       within(root()).getByText(t('shared.moveUpdates', { updated: 2 })),
     ).toBeTruthy();
@@ -212,7 +212,7 @@ describe('no declaration', () => {
 
   it('with no own profiles there is no summary line', async () => {
     await choose(fake(), SHARED, preview({ copy: 0 }));
-    expect(within(root()).queryByText(/profiles move/)).toBeNull();
+    expect(within(root()).queryByText(/profile\(s\) move/)).toBeNull();
     expect(button(t('shared.use'))).toBeTruthy();
   });
 

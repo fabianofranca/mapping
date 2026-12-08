@@ -58,6 +58,7 @@ function mount(
     readOnly?: boolean;
     known?: KnownSharedFolder[];
     profiles?: number;
+    folders?: { known: () => Promise<KnownSharedFolder[]> };
   } = {},
 ) {
   const people = { list: signal(Array.from({ length: over.profiles ?? 0 }, () => ({}))) };
@@ -68,7 +69,7 @@ function mount(
       kind={(over.kind ?? 'folder') as never}
       readOnly={over.readOnly ?? false}
       projectId="proj-a"
-      folders={{ known: async () => over.known ?? [] }}
+      folders={over.folders ?? { known: async () => over.known ?? [] }}
     />,
   );
 }
@@ -140,12 +141,12 @@ describe('the invite', () => {
         "Use the team's shared folder “team-shared” for this project's people?",
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/profiles move there/)).toBeNull();
+    expect(screen.queryByText(/profile\(s\) move there/)).toBeNull();
   });
 
   it('adds how many own profiles move there', async () => {
     mount(fake(), { known: KNOWN, profiles: 3 });
-    expect(await screen.findByText(/Its 3 profiles move there\./)).toBeTruthy();
+    expect(await screen.findByText(/Its 3 profile\(s\) move there\./)).toBeTruthy();
   });
 
   it('Use the shared folder calls setUp with the known folder and its remembered path', async () => {
@@ -188,6 +189,18 @@ describe('the invite', () => {
     const notNow = (await import('../../src/store/sharedInvite')).rememberNotNow;
     notNow('proj-a');
     mount(fake(), { known: KNOWN });
+    await Promise.resolve();
+    expect(screen.queryByRole('button', { name: 'Use the shared folder' })).toBeNull();
+  });
+
+  it('does not offer the folder the person just stopped using, and reads the known list again', async () => {
+    const shared = fake({ link: LINK, status: 'connected' });
+    const known = vi.fn(async () => KNOWN);
+    mount(shared, { folders: { known } });
+    await waitFor(() => expect(known).toHaveBeenCalledTimes(1));
+    shared.link.value = null;
+    shared.status.value = 'none';
+    await waitFor(() => expect(known).toHaveBeenCalledTimes(2));
     await Promise.resolve();
     expect(screen.queryByRole('button', { name: 'Use the shared folder' })).toBeNull();
   });

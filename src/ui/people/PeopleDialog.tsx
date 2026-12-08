@@ -14,6 +14,7 @@ import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
 import { useEditor } from '../EditorContext';
+import { useReconnect } from '../useReconnect';
 import { Avatar, PersonAvatar } from './Avatar';
 import { ProfileForm } from './ProfileForm';
 
@@ -277,12 +278,18 @@ function NotConnectedLine({
 }) {
   const { shared } = useEditor().session;
   const allow = status === 'permission';
+  const { wrong, act } = useReconnect(shared, allow);
   return (
     <div class="people-shared">
-      <p class="muted">{t('people.shared.notConnected', { path })}</p>
-      <Button onClick={() => void (allow ? shared.allow() : shared.connect())}>
-        {t(allow ? 'shared.allow' : 'shared.connect')}
-      </Button>
+      <p class="muted">
+        {t('people.shared.notConnected', { path })}
+        {wrong && <span>{` ${t('shared.wrongPick')}`}</span>}
+      </p>
+      {(allow || shared.supported()) && (
+        <Button onClick={() => void act()}>
+          {t(allow ? 'shared.allow' : 'shared.connect')}
+        </Button>
+      )}
     </div>
   );
 }

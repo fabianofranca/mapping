@@ -133,7 +133,8 @@ function PathField({
 }
 
 function MoveSummary({ preview }: { readonly preview: MovePreview }) {
-  const moved = preview.copy + preview.update + preview.drop;
+  // The dropped profiles are counted by their own line, as removed.
+  const moved = preview.copy + preview.update;
   return (
     <>
       {moved > 0 && <p>{t('shared.moveSummary', { count: moved })}</p>}

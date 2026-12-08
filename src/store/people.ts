@@ -135,6 +135,8 @@ export interface PeopleStore {
     loaded: LoadedPeople,
     options?: SwitchOptions,
   ): Promise<void>;
+  /** The shared path written before the file of a later problem (`SwitchOptions.prefix`). */
+  setPrefix(prefix: string): void;
   /** Can the active storage be checked by stamp (a folder, connected)? */
   canScan(): boolean;
   /** Checks `people/`: profiles added, changed and deleted from outside. Never writes. */
@@ -756,6 +758,9 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     adopt: (person, photo) => enqueue(() => adoptNow(person, photo)),
     switchTo: (next, loaded, switchOptions = {}) =>
       enqueue(() => switchNow(next, loaded, switchOptions)),
+    setPrefix(next) {
+      prefix = next;
+    },
     canScan: () => connected && storage.stampPeople !== undefined,
     scan: () => enqueue(scanNow),
     collect: () => enqueue(collectNow),
