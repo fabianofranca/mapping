@@ -46,8 +46,10 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #4147 (merge of main into the epic of #4147, at the closing) raised the ceiling by 4,000 (296,000 -> 300,000): R96 (from the epic, 18 steps) went to block 3, the roomiest after R87, R93 and R99 grew the others, and the block measures 299,994 with it; no other block of 296,000 holds it either.
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
 // SM2 of #4338 (merge of main into the epic of #4338) raised it by 3,000 (300,000 -> 303,000): R104 (from the epic, 14 steps) and R101 (from main) did not fit together in block 8, and no block of 300,000 holds R104; block 2, the roomiest, measures 302,493 with it.
+// CP5 of #4351 raised it by 4,000 (303,000 -> 307,000): the new script R102 (16 steps, about 13 thousand characters) went to block 7, the roomiest, which measures 306,138 with it; no other block of 303,000 holds it either.
 // SF4 of #4378 raised it by 1,000 (303,000 -> 304,000): the `data-shared-status` line of appendix A (358 characters, in the base every block reads) took block 2, the roomiest, from 302,984 to 303,342.
 // SF7 of #4378 raised it by 8,000 (304,000 -> 312,000): the new script R106 (18 steps, about 18.5 thousand characters) fits no block of 304,000; block 7, the roomiest (293,256), measures 311,762 with it.
+// SM of #4378 (merge of main into the epic of #4378, at the closing) kept the ceiling at 312,000: R102 (from main, 16 steps) and R106 (from the epic, 18 steps) together took block 7 to 325,534; R102 went to block 5 (310,009) and R106 stayed in block 7 (311,886).
 const MAX_BLOCK_GUIDE_CHARS = 312_000;
 
 /**
@@ -182,6 +184,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
+    expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
   });

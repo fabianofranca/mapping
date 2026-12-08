@@ -36,12 +36,16 @@
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
   width: var(--size-tw-right);
 }
 
 .catalog-list-scroll {
   flex: 1;
-  min-height: 0;
+  /* A floor, so a tall block above (warnings in a narrow window) never leaves the list a sliver. */
+  min-height: var(--size-catalog-list-min);
+  min-width: 0;
   position: relative;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -62,8 +66,13 @@
   list-style: none;
 }
 
+.catalog-entries > li {
+  min-width: 0;
+}
+
 .catalog-entry {
   display: flex;
+  box-sizing: border-box;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-0-5) var(--space-1);
@@ -95,6 +104,7 @@
 .catalog-entry-name {
   /* The name never breaks in the middle (CL1, 1.3): with no room beside it, the badge drops to the line below. */
   flex: 1 1 auto;
+  min-width: 0;
   overflow-wrap: break-word;
 }
 
@@ -136,6 +146,35 @@
   min-width: 0;
 }
 
+/* Maximized dialog: the "On this page" column beside the page; the dialog body stays the only scroller. */
+.catalog-page-indexed {
+  display: grid;
+  grid-template-columns: var(--size-catalog-index) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  row-gap: var(--space-4);
+}
+
+.catalog-page-indexed > :not(.catalog-page-index) {
+  grid-column: 2;
+}
+
+.catalog-page-index {
+  grid-column: 1;
+  position: sticky;
+  /* Below the sticky notice, when one is shown (`--catalog-notice-offset`, set by CatalogView). */
+  top: var(--catalog-notice-offset, 0);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.catalog-page-index .button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .catalog-page-header p {
   margin: var(--space-1) 0 0;
 }
@@ -166,6 +205,8 @@
 }
 
 .catalog-section h3 {
+  /* Below the sticky notice when one is shown, so "On this page" never leaves a heading under it. */
+  scroll-margin-top: var(--catalog-notice-offset, 0);
   margin: 0 0 var(--space-2);
   font: var(--t-text-heading);
 }

@@ -1,0 +1,71 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 33,
+  "id": "catalog-page",
+  "name": "Test catalog page",
+  "version": 1,
+  "platforms": [{ "id": "compose", "name": "Compose", "language": "kotlin" }],
+  "tokens": {
+    "axes": { "theme": ["light", "dark"] },
+    "values": {
+      "surface": { "$axis": "theme", "light": "#FFFFFF", "dark": "#1D1B20" },
+      "ink": { "$axis": "theme", "light": "#1D1B20", "dark": "#F2F2F2" }
+    }
+  },
+  "catalogPage": {
+    "sections": ["gallery", "doc", "props", "playground"],
+    "header": ["notices"]
+  },
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "card",
+          "name": "Card",
+          "description": "A card with a title.",
+          "component": "components/card.json",
+          "doc": "docs/card.md",
+          "notices": [{ "kind": "pending", "message": "The dark surface is not final." }],
+          "sources": [{ "system": "figma", "name": "Card" }],
+          "fields": [
+            { "key": "title", "label": "Title", "type": "string", "default": "Card" }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.material3.Card",
+              "path": "Card.kt",
+              "params": { "title": "title" }
+            }
+          },
+          "examples": [
+            { "name": "Default", "values": { "title": "Card" } },
+            { "name": "Long title", "values": { "title": "Longer title" } }
+          ]
+        },
+        {
+          "id": "chip",
+          "name": "Chip",
+          "description": "A small chip.",
+          "component": "components/chip.json",
+          "fields": [
+            { "key": "label", "label": "Label", "type": "string", "default": "Chip" }
+          ]
+        },
+        {
+          "id": "bare",
+          "name": "Bare",
+          "fields": []
+        },
+        {
+          "id": "text-block",
+          "name": "Text block",
+          "doc": "docs/text-block.md",
+          "fields": [{ "key": "text", "label": "Text", "type": "string" }]
+        }
+      ]
+    }
+  ]
+}

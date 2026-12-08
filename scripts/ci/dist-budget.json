@@ -95,6 +95,7 @@
     "Raised to 3,522,560 (3,440 KiB) by the budget rule (2026-12-06, epic `history-changes`): excess of 11083 bytes, growth of 18455 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,522,560 (3,440 KiB) by the budget rule (2026-12-06, epic `catalog-speed`): excess of 511 bytes, growth of 7883 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,538,944 (3,456 KiB) by the budget rule (2026-12-06, epic `history-changes`): excess of 2584 bytes, growth of 18457 bytes over `main`.",
+    "Raised to 3,555,328 (3,472 KiB) by the budget rule (2026-12-07, epic `catalog-page`): excess of 22 bytes, growth of 11296 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,555,328 (3,472 KiB) by the budget rule (2026-12-07, epic `shared-folder`): excess of 3557 bytes, growth of 2725 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,571,712 (3,488 KiB) by the budget rule (2026-12-08, epic `shared-folder`): excess of 4917 bytes, growth of 20469 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
