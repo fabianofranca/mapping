@@ -1,0 +1,2 @@
+# Nested tables: a `table` column inside a `table` field, and `repeat` inside `repeat` — [Não lançado] (épico `epic/nested-tables`, PR #0, MCP 0.110.0 (minor, provisional), schema unchanged)
+
