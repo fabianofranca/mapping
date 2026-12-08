@@ -23,7 +23,10 @@ function emailList(value: unknown): readonly string[] | undefined {
 }
 
 /** Why `value` is not a `person` value (a single email, or a list of emails when `multiple`); `null` when it fits. */
-export function personValueProblem(multiple: boolean, value: unknown): 'invalid-value' | null {
+export function personValueProblem(
+  multiple: boolean,
+  value: unknown,
+): 'invalid-value' | null {
   if (multiple) return emailList(value) === undefined ? 'invalid-value' : null;
   return typeof value === 'string' && isEmailAddress(value) ? null : 'invalid-value';
 }

@@ -87,10 +87,9 @@ describe('extractMessageMentions', () => {
     expect(extractMessageMentions('ask @[ana@example.com] please')).toEqual([
       'ana@example.com',
     ]);
-    expect(extractMessageMentions('**@[ana@example.com]** and *@[bruno@x.com]*')).toEqual([
-      'ana@example.com',
-      'bruno@x.com',
-    ]);
+    expect(extractMessageMentions('**@[ana@example.com]** and *@[bruno@x.com]*')).toEqual(
+      ['ana@example.com', 'bruno@x.com'],
+    );
   });
 
   it('finds a mention after a line break of the message', () => {
@@ -114,7 +113,10 @@ describe('extractMessageMentions', () => {
 
   it('finds mentions in lists, quotes and tables', () => {
     const text = '- @[ana@example.com]\n\n> @[bruno@example.com]';
-    expect(extractMessageMentions(text)).toEqual(['ana@example.com', 'bruno@example.com']);
+    expect(extractMessageMentions(text)).toEqual([
+      'ana@example.com',
+      'bruno@example.com',
+    ]);
   });
 });
 
@@ -163,7 +165,11 @@ describe('peopleLookupOf', () => {
         sampleThread({
           id: 't1',
           messages: [
-            message('m1', T0, { kind: 'human', name: 'Bruno', email: 'Bruno@example.com' }),
+            message('m1', T0, {
+              kind: 'human',
+              name: 'Bruno',
+              email: 'Bruno@example.com',
+            }),
           ],
         }),
       ],

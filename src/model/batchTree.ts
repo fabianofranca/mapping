@@ -11,7 +11,7 @@ import {
 import { projectIndex } from './projectIndex';
 import { fieldOf, findSpecType } from './specLookup';
 import { typeSlots } from './specSlots';
-import { checkSimpleValue, isEmptyFieldValue, isEmptyValue } from './typed';
+import { checkSimpleValue, isEmptyFieldValue } from './typed';
 import type { SpecAnnotationType } from './spec';
 import type { AnnotationTypeRef, JsonValue, Marking, Project } from './types';
 

@@ -57,29 +57,31 @@ function inlineMentions(inlines: readonly MarkdownInline[], out: string[]): void
   }
 }
 
+function listMentions(
+  items: Extract<MarkdownBlock, { type: 'list' }>['items'],
+  out: string[],
+): void {
+  for (const item of items) {
+    inlineMentions(item.inlines, out);
+    blockMentions(item.children, out);
+  }
+}
+
+function tableMentions(
+  block: Extract<MarkdownBlock, { type: 'table' }>,
+  out: string[],
+): void {
+  for (const cell of block.header) inlineMentions(cell, out);
+  for (const row of block.rows) for (const cell of row) inlineMentions(cell, out);
+}
+
 function blockMentions(blocks: readonly MarkdownBlock[], out: string[]): void {
   for (const block of blocks) {
-    switch (block.type) {
-      case 'heading':
-      case 'paragraph':
-        inlineMentions(block.inlines, out);
-        break;
-      case 'quote':
-        blockMentions(block.children, out);
-        break;
-      case 'list':
-        for (const item of block.items) {
-          inlineMentions(item.inlines, out);
-          blockMentions(item.children, out);
-        }
-        break;
-      case 'table':
-        for (const cell of block.header) inlineMentions(cell, out);
-        for (const row of block.rows) for (const cell of row) inlineMentions(cell, out);
-        break;
-      case 'code':
-        break;
-    }
+    if (block.type === 'heading' || block.type === 'paragraph') {
+      inlineMentions(block.inlines, out);
+    } else if (block.type === 'quote') blockMentions(block.children, out);
+    else if (block.type === 'list') listMentions(block.items, out);
+    else if (block.type === 'table') tableMentions(block, out);
   }
 }
 

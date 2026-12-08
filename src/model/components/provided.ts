@@ -90,15 +90,7 @@ export function colorOffers(
 /** What `fitInherited` needs of a field: its type and, for an `enum`, its options. */
 interface FieldShape {
   readonly type:
-    | 'string'
-    | 'number'
-    | 'date'
-    | 'enum'
-    | 'color'
-    | 'icon'
-    | 'person'
-    | 'table'
-    | 'ref';
+    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'person' | 'table' | 'ref';
   readonly options?: readonly string[];
 }
 

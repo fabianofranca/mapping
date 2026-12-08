@@ -1,6 +1,5 @@
 // The readers of a `person` value (stage #4149, MN1, decision 12): the panel text, the pairs of a free copy, the
 // code hints, the migrations and the batch read an email, or a list of emails on a `multiple` field, as it is stored.
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from 'vitest';
 import {
   ModelError,
@@ -173,7 +172,11 @@ describe('the batch', () => {
   const resolver: AnnotationResolver = {
     marking: (ref) => ref,
     annotation: (ref) => ref,
-    layer: (ref, p) => projectIndex(p).layers.get(ref)!,
+    layer: (ref, p) => {
+      const layer = projectIndex(p).layers.get(ref);
+      if (!layer) throw new Error(`layer not found: ${ref}`);
+      return layer;
+    },
     type: (ref) => {
       const [specId, typeId] = ref.split('/');
       return { specId: specId!, typeId: typeId! };
@@ -181,8 +184,9 @@ describe('the batch', () => {
     rowAlias: () => {
       throw new Error('no row alias');
     },
-    takenAliases: () => [],
-  } as unknown as AnnotationResolver;
+    aliasTaken: () => false,
+    markingLabel: (_p, id) => id,
+  };
 
   const base = () => project({});
   const codeOf = (fn: () => unknown): string | null => {

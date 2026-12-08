@@ -50,7 +50,9 @@ function spec(formatVersion: number, fields: Json[]): Json {
 
 const issuesOf = (value: Json) => {
   const result = parseSpec(value);
-  return result.ok ? [] : result.issues.map((i) => ({ path: i.path, message: i.message }));
+  return result.ok
+    ? []
+    : result.issues.map((i) => ({ path: i.path, message: i.message }));
 };
 
 function parsed(fields: Json[], version = MENTIONS_VERSION): Spec {
@@ -118,7 +120,11 @@ describe('the person field', () => {
     expect(
       issuesOf(
         spec(MENTIONS_VERSION, [
-          { key: 'rows', type: 'table', columns: [{ key: 'c', type: 'string', multiple: true }] },
+          {
+            key: 'rows',
+            type: 'table',
+            columns: [{ key: 'c', type: 'string', multiple: true }],
+          },
         ]),
       ),
     ).toContainEqual({
@@ -146,11 +152,17 @@ describe('the person field', () => {
     const at = (key: string) => issues.filter((i) => i.path === `${FIELDS}[1].${key}`);
     expect(at('default')).toHaveLength(1);
     expect(at('suggestions')).toEqual([
-      { path: `${FIELDS}[1].suggestions`, message: 'only allowed in a string field or column' },
+      {
+        path: `${FIELDS}[1].suggestions`,
+        message: 'only allowed in a string field or column',
+      },
     ]);
     expect(at('linkedRef')).toHaveLength(1);
     expect(at('mentions')).toEqual([
-      { path: `${FIELDS}[1].mentions`, message: 'only allowed in a string field or column' },
+      {
+        path: `${FIELDS}[1].mentions`,
+        message: 'only allowed in a string field or column',
+      },
     ]);
     expect(at('tags')).toHaveLength(1);
     expect(at('completion')).toEqual([
@@ -176,7 +188,12 @@ describe('the person field', () => {
     });
 
     const rows = spec(MENTIONS_VERSION, [
-      { key: 'rows', type: 'table', rowLabel: 'who', columns: [{ key: 'who', type: 'person' }] },
+      {
+        key: 'rows',
+        type: 'table',
+        rowLabel: 'who',
+        columns: [{ key: 'who', type: 'person' }],
+      },
     ]);
     expect(issuesOf(rows).map((i) => i.path)).toContain(`${FIELDS}[0].rowLabel`);
   });
@@ -222,7 +239,11 @@ describe('mentions on a string field', () => {
     expect(
       issuesOf(
         spec(MENTIONS_VERSION, [
-          { key: 'rows', type: 'table', columns: [{ key: 'c', type: 'string', mentions: true }] },
+          {
+            key: 'rows',
+            type: 'table',
+            columns: [{ key: 'c', type: 'string', mentions: true }],
+          },
         ]),
       ),
     ).toContainEqual({
@@ -231,7 +252,9 @@ describe('mentions on a string field', () => {
     });
     expect(
       issuesOf(
-        spec(MENTIONS_VERSION, [{ key: 'e', type: 'enum', options: ['a'], mentions: true }]),
+        spec(MENTIONS_VERSION, [
+          { key: 'e', type: 'enum', options: ['a'], mentions: true },
+        ]),
       ),
     ).toContainEqual({
       path: `${FIELDS}[0].mentions`,
@@ -258,7 +281,12 @@ describe('the mentions and completion warning', () => {
           key: 'text',
           type: 'string',
           mentions,
-          completion: { rules: [{ after: '<(\\w*)', items: ['<a>'] }, { after, items: ['x'] }] },
+          completion: {
+            rules: [
+              { after: '<(\\w*)', items: ['<a>'] },
+              { after, items: ['x'] },
+            ],
+          },
         },
       ]),
     ).filter((w) => w.code === 'mentions-completion');
@@ -364,9 +392,9 @@ describe('the person value in a project', () => {
 
   it('an empty required person is pending, and so is [] on a multiple one', () => {
     expect(codes(project())).toEqual([['required-empty', 'owner']]);
-    expect(codes(withValues(project(), { owner: 'ana@example.com', watchers: [] }))).toEqual(
-      [],
-    );
+    expect(
+      codes(withValues(project(), { owner: 'ana@example.com', watchers: [] })),
+    ).toEqual([]);
   });
 
   it('a stored value that is not an email is invalid-value', () => {
@@ -378,14 +406,16 @@ describe('the person value in a project', () => {
       ['invalid-value', 'owner'],
       ['invalid-value', 'watchers'],
     ]);
-    expect(codes(withValues(project(), { owner: 'a@x.com', watchers: 'b@x.com' }))).toEqual([
-      ['invalid-value', 'watchers'],
-    ]);
+    expect(
+      codes(withValues(project(), { owner: 'a@x.com', watchers: 'b@x.com' })),
+    ).toEqual([['invalid-value', 'watchers']]);
   });
 
   it('an email that is not among the people is valid (the tool never locks)', () => {
     expect(
-      codes(withValues(project(), { owner: 'stranger@elsewhere.org', watchers: ['x@y.z'] })),
+      codes(
+        withValues(project(), { owner: 'stranger@elsewhere.org', watchers: ['x@y.z'] }),
+      ),
     ).toEqual([]);
   });
 

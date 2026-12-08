@@ -209,13 +209,7 @@ export const SPEC_FORMAT_VERSIONS = [
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
-  | 'string'
-  | 'number'
-  | 'date'
-  | 'enum'
-  | 'color'
-  | 'icon'
-  | 'person';
+  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'person';
 export type FieldType = SimpleFieldType | 'table' | 'ref';
 
 /** Field type that left the format in stage 9: read and ignored (see the header). */
@@ -2076,7 +2070,8 @@ function checkNoV39Keys(
     layer.annotationTypes.forEach((type, ti) => {
       type.fields.forEach((field, fi) => {
         const at = ['layers', li, 'annotationTypes', ti, 'fields', fi];
-        if (field.type === 'person') addSpecIssue(ctx, [...at, 'type'], onlyFormat(MENTIONS_VERSION));
+        if (field.type === 'person')
+          addSpecIssue(ctx, [...at, 'type'], onlyFormat(MENTIONS_VERSION));
         for (const key of ['multiple', 'mentions'] as const) {
           if (field[key] !== undefined) {
             addSpecIssue(ctx, [...at, key], onlyFormat(MENTIONS_VERSION));
