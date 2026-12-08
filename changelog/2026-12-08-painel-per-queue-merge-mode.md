@@ -1,4 +1,4 @@
-# Per-queue mergeMode in painel.py — [Não lançado] (épico `epic/painel-per-queue-merge-mode`, PR #0, MCP unchanged, schema v30 unchanged)
+# Per-queue mergeMode in painel.py — 2026-12-08 (épico `epic/painel-per-queue-merge-mode`, PR #4610, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
