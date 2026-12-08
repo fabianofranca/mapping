@@ -1,0 +1,71 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "option-dots",
+  "name": "Option dots",
+  "description": "One dot per option, filled by its state: selected is solid, available is light and unavailable is gray.",
+  "size": {
+    "width": 64,
+    "height": 12
+  },
+  "sizing": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "preview": {
+    "options": [
+      {
+        "state": "selected"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "unavailable"
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "name": "option-dots",
+    "layout": {
+      "type": "row"
+    },
+    "width": "hug",
+    "height": "hug",
+    "children": [
+      {
+        "type": "repeat",
+        "name": "dots",
+        "field": "options",
+        "direction": "row",
+        "gap": 4,
+        "template": {
+          "type": "frame",
+          "name": "slot",
+          "layout": {
+            "type": "row"
+          },
+          "width": 12,
+          "height": 12,
+          "children": [
+            {
+              "type": "ellipse",
+              "name": "dot",
+              "width": 12,
+              "height": 12,
+              "fill": {
+                "$switch": "state",
+                "cases": {
+                  "selected": "#0F766E",
+                  "unavailable": "#D1D5DB"
+                },
+                "default": "#99F6E4"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -30,6 +30,7 @@ import {
   parseSpecText,
   type Spec,
   type SpecAnnotationType,
+  type SpecColumn,
   type SpecField,
   type SpecIssue,
   type SpecMigrationStep,
@@ -191,14 +192,18 @@ function eachType(
   });
 }
 
-/** The type's fields by key; `table` columns come in as `table.column`. */
+/** The type's fields by key; `table` columns come in as `table.column`, a nested table's as `table.sub.column`. */
 function fieldKeys(type: SpecAnnotationType): Map<string, SpecField> {
   const keys = new Map<string, SpecField>();
+  const addColumns = (prefix: string, columns: readonly SpecColumn[]): void => {
+    for (const column of columns) {
+      keys.set(`${prefix}.${column.key}`, column);
+      if (column.type === 'table') addColumns(`${prefix}.${column.key}`, column.columns);
+    }
+  };
   for (const field of type.fields) {
     keys.set(field.key, field);
-    if (field.type === 'table') {
-      for (const column of field.columns) keys.set(`${field.key}.${column.key}`, column);
-    }
+    if (field.type === 'table') addColumns(field.key, field.columns);
   }
   return keys;
 }

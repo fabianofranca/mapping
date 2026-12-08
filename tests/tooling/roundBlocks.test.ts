@@ -47,7 +47,8 @@ import { describe, expect, it } from 'vitest';
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
 // SM2 of #4338 (merge of main into the epic of #4338) raised it by 3,000 (300,000 -> 303,000): R104 (from the epic, 14 steps) and R101 (from main) did not fit together in block 8, and no block of 300,000 holds R104; block 2, the roomiest, measures 302,493 with it.
 // CP5 of #4351 raised it by 4,000 (303,000 -> 307,000): the new script R102 (16 steps, about 13 thousand characters) went to block 7, the roomiest, which measures 306,138 with it; no other block of 303,000 holds it either.
-const MAX_BLOCK_GUIDE_CHARS = 307_000;
+// NT8 of #4119 raised the ceiling by 16,000 (307,000 -> 323,000): the new script R94 (17 steps, about 26,800 characters) went to block 5, the roomiest (295,803 before), which measures 322,623 with it; no other block of 307,000 holds it either.
+const MAX_BLOCK_GUIDE_CHARS = 323_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -183,6 +184,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
   });
 
   it('every step from R0 to R104 is in exactly one block, and R0 in all of them', () => {
