@@ -5,6 +5,8 @@
 - Stage in progress (#4525): shared test helpers and the top manual test scripts turned into e2e and Vitest tests. The entries of each phase are added as the phases land.
 - CI: the `e2e` job runs in 2 parallel shards, `e2e-shard (1)` and `e2e-shard (2)` (`npm run test:e2e -- --shard=k/2`, report artifact per shard), behind an `e2e` aggregator that keeps the required check's name and fails unless both shards succeed (phase AT4, #4531). `scripts/ci/ciStatus.mjs` reads the two shards and `scripts/ci/ciRerun.mjs` reruns a run whose shard runner was abandoned; the `ci.yml` header comment records the times (it also settles #3259).
 
+- Test scripts R1 to R37 (stage #4525, AT2, #4529): 7 of the 144 steps the survey listed as covered (R2.7, R15.6, R20.16, R21.10, R21.11, R37.10 and R37.37) left the tester's round with the `**Automated:**` mark, after each cited test was read in its body; the other 137 stay, each with its reason in the PR table. The Steps column of blocks 1, 3, 5, 6 and 7 of the full round drops with them.
+
 ## Adicionado
 
 - The `**Automated:**` mark (stage #4525, AT1): a step row of `docs/TESTING.md` whose Expected cell starts with it is covered by a test. `round-guide.mjs` skips it in the round guide, `--grupos`, `--faixas` and `cloud.mjs passo`; `--include-automated` keeps every row; `tests/tooling/testingAutomatedMarks.test.ts` fails on a mark that cites a missing file, a file CI does not run or a title the file lacks.
