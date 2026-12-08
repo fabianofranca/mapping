@@ -18,6 +18,7 @@ import {
   validateProject,
   type JsonValue,
   type Project,
+  typedValuesToPairs,
 } from '../../src/model';
 import { isEmptyValue } from '../../src/model/fieldValues';
 import { findTableRow, walkTableTree } from '../../src/model/tableTree';
@@ -379,5 +380,40 @@ describe('a project with objects', () => {
     expect(again).toEqual(p);
     expect(serialize(again)).toBe(serialize(p));
     expect(validateProject(p)).toEqual([]);
+  });
+});
+
+describe('the free version of an object (pairs)', () => {
+  const pairs = (p: Project, id: string) =>
+    typedValuesToPairs(p, p.annotations.find((a) => a.id === id)!).map((x) => `${x.key}=${x.value}`);
+
+  it('flattens an object to pairs at dotted keys, a table inside to rows, leaving hidden subfields out', () => {
+    let p = setFieldValue(objectProject(), 'A', ['variant', 'label'], 'AB');
+    p = setFieldValue(p, 'A', ['variant', 'kind'], 'photo');
+    p = setFieldValue(p, 'A', ['variant', 'url'], 'x.png');
+    p = addTableRow(p, 'A', 'filters.chips', 'C1');
+    p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'Primary');
+    p = setFieldValue(p, 'A2', ['form', 'fieldName'], 'email');
+    p = setFieldValue(p, 'A', ['meta', 'owner'], { annotationId: 'A2', key: 'form.fieldName' });
+    const out = pairs(p, 'A');
+    expect(out).toContain('variant.kind=photo');
+    expect(out).toContain('variant.url=x.png');
+    expect(out).toContain('variant.size=12');
+    expect(out.some((x) => x.startsWith('variant.label'))).toBe(false);
+    expect(out).toContain('filters.mode=all');
+    expect(out).toContain('filters.chips[1].label=Primary');
+    expect(out.find((x) => x.startsWith('meta.owner='))).toMatch(/^meta\.owner=→ /);
+  });
+
+  it('flattens the object cell of a row', () => {
+    let p = addTableRow(objectProject(), 'L', 'items', 'R1');
+    p = setTableCell(p, 'L', 'items', 'R1', 'price.amount', 5);
+    p = addTableRow(p, 'L', 'items', 'T1', { rowId: 'R1', column: 'price.tiers' });
+    p = setTableCell(p, 'L', 'items', 'T1', 'from', 10);
+    expect(pairs(p, 'L')).toEqual([
+      'items[1].price.amount=5',
+      'items[1].price.currency=usd',
+      'items[1].price.tiers[1].from=10',
+    ]);
   });
 });

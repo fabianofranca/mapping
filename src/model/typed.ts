@@ -5,6 +5,7 @@ import { findById, moveItem, normalizeOptionalName, updateById } from './project
 import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import { sameFieldValue } from './specStyles';
+import { conditionHolds } from './specFieldDisplay';
 import {
   DEFAULT_LABEL_TEXTS,
   isRecord,
@@ -661,8 +662,8 @@ function tablePairs(
       table?.columns.map((c) => c.key) ?? Object.keys(row).filter((k) => k !== '_id');
     for (const col of keys) {
       const cell = row[col];
-      if (cell === undefined || isEmptyValue(cell)) continue;
       const column = table?.columns.find((c) => c.key === col);
+      if (cell === undefined || isEmptyValue(cell, column)) continue;
       pairs.push(
         ...cellPairs(
           p,
@@ -690,7 +691,34 @@ function cellPairs(
   if (Array.isArray(cell) && (column?.type === 'table' || unknown)) {
     return tablePairs(p, at, cell, column?.type === 'table' ? column : null, texts);
   }
+  if (column?.type === 'object' && isRecord(cell)) return objectPairs(p, at, cell, column, texts);
   return [{ key: at, value: cellText(p, cell, column?.type === 'ref', unknown, texts) }];
+}
+
+/**
+ * The pairs of an object value: one per filled subfield at its dotted key (`variant.label`), a table inside as its
+ * rows (`filters.chips[1].label`), a `ref` as `→ label`, a nested object by the same rule. The subfields come in the
+ * object's order, then the keys it does not declare; a subfield that does not show (its `visibleWhen`, or the
+ * object's, did not hold) is not part of what the annotation meant.
+ */
+function objectPairs(
+  p: Project,
+  at: string,
+  value: Readonly<Record<string, JsonValue>>,
+  object: { readonly fields: readonly SpecField[] },
+  texts: LabelTexts,
+): { key: string; value: string }[] {
+  const declared = new Map(object.fields.map((f) => [f.key, f]));
+  const keys = [...declared.keys(), ...Object.keys(value).filter((k) => !declared.has(k))];
+  const pairs: { key: string; value: string }[] = [];
+  for (const key of keys) {
+    const inner = value[key];
+    const field = declared.get(key);
+    if (inner === undefined || isEmptyValue(inner, field)) continue;
+    if (field && !conditionHolds(field.visibleWhen, value, object.fields)) continue;
+    pairs.push(...cellPairs(p, `${at}.${key}`, inner, field, field === undefined, texts));
+  }
+  return pairs;
 }
 
 /** Text of a simple or `ref` cell: `→ User.name` in a `ref` column (or, with no type, in the reference format), like the field. */
@@ -726,10 +754,12 @@ export function typedValuesToPairs(
   const pairs: { key: string; value: string }[] = [];
   for (const key of keys) {
     const value = values[key];
-    if (value === undefined || isEmptyValue(value)) continue;
     const field = fields.get(key);
+    if (value === undefined || isEmptyValue(value, field)) continue;
     const ref = field?.type === 'ref' || !field ? parseRefValue(value) : null;
-    if (ref || field?.type === 'ref') {
+    if (field?.type === 'object' && isRecord(value)) {
+      pairs.push(...objectPairs(p, key, value, field, texts));
+    } else if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
     } else if (Array.isArray(value)) {
       pairs.push(
