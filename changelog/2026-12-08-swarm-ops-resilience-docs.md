@@ -1,4 +1,4 @@
-# Swarm operational resilience rules in `docs/HARNESSES.md` — [Não lançado] (épico `epic/swarm-ops-resilience-docs`, PR #0, MCP unchanged, schema v30 unchanged)
+# Swarm operational resilience rules in `docs/HARNESSES.md` — 2026-12-08 (épico `epic/swarm-ops-resilience-docs`, PR #4618, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
