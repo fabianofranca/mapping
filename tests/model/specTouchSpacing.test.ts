@@ -70,8 +70,8 @@ const type = (s: Json): Json => s.layers[0].annotationTypes[0].accessibility.tou
 describe('formatVersion 27: touchTarget.spacing', () => {
   it('the key is read at 27, which is no longer the current version (34 is), and 26 is still accepted', () => {
     expect(ACCESSIBILITY_SPACING_VERSION).toBe(N);
-    expect(SPEC_FORMAT_VERSION).toBe(N + 7);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(N + 7);
+    expect(SPEC_FORMAT_VERSION).toBe(N + 9);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(N + 9);
     expect(SPEC_FORMAT_VERSIONS).toContain(N);
     expect(SPEC_FORMAT_VERSIONS).toContain(N - 1);
   });
