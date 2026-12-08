@@ -612,6 +612,79 @@ PHASE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 PHASE_STATES = ("todo", "open", "ok")
 PHASE_SM = re.compile(r"SM[0-9]+")  # a sync session of the stage: while it is open the row starts no new phase
 
+# The delivery unit (decisions 5 to 9 of #4639): a row whose ficha has `streams=<letter>:#<issue>,…` is one integrated delivery. Its phases are
+# `<letter><n>` (a workstream's chain) and the last one is `INT`; a ficha without `streams=` is an ordinary stage.
+STREAM_CODE = re.compile(r"([A-H])[0-9]+")
+STREAM_LETTERS = "ABCDEFGH"
+MAX_STREAMS = 6
+MAX_DELIVERY_PHASES = 16
+INTEGRATION_PHASE = "INT"
+
+
+def parse_streams_value(value):
+    """([(letter, "#n")], [problems]) of a `streams=` value (and of `phase-plan --streams`): items `<letter A-H>:#<issue>` separated by commas,
+    one letter and one issue each, at most MAX_STREAMS. The problems are the reasons (no `invalid: ` prefix); the pairs are the valid items."""
+    out, problems = [], []
+    items = [i.strip() for i in value.split(",")] if value.strip() else []
+    if not items:
+        problems.append("no workstream (expected <letter A-H>:#<issue>)")
+    for item in items:
+        letter, sep, issue = (x.strip() for x in item.partition(":"))
+        if not (sep and letter in STREAM_LETTERS and len(letter) == 1 and re.fullmatch(r"#\d+", issue)):
+            problems.append(f"malformed workstream '{item}' (expected <letter A-H>:#<issue>)")
+        elif any(letter == a for a, _ in out):
+            problems.append(f"workstream {letter} is repeated")
+        elif any(issue == b for _, b in out):
+            problems.append(f"issue {issue} is in two workstreams")
+        else:
+            out.append((letter, issue))
+    if len(items) > MAX_STREAMS:
+        problems.append(f"{len(items)} workstreams, at most {MAX_STREAMS}")
+    return out, problems
+
+
+def plan_streams(plan):
+    """The ficha's `streams=`: None when the field is absent (an ordinary stage); `[]` when it is malformed (see `parse_streams_value`);
+    otherwise [(letter, "#issue")] in the order written."""
+    raw = plan_field(plan or "", "streams")
+    if raw is None:
+        return None
+    pairs, problems = parse_streams_value(raw)
+    return [] if problems else pairs
+
+
+def stream_of(code, letters):
+    """The workstream letter of a phase code (`A1` -> `A`) when it is one of `letters`; None for `INT`, an undeclared letter or a malformed code."""
+    m = STREAM_CODE.fullmatch(code)
+    return m.group(1) if m and m.group(1) in letters else None
+
+
+def phase_ancestors(afters):
+    """{code: set of every phase it is after, directly or not} from `{code: [After codes]}` given in plan order (every After already visited)."""
+    ancestors = {}
+    for code, after in afters.items():
+        ancestors[code] = set(after).union(*(ancestors.get(a, set()) for a in after))
+    return ancestors
+
+
+def delivery_problems(letters, codes, ancestors):
+    """The reasons (no `invalid: ` prefix) a delivery plan breaks decisions 1 and 7 of #4639: every code but `INT` starts with a declared letter
+    followed by digits, `INT` is the last phase, at most MAX_DELIVERY_PHASES, and the phases of one workstream are a chain (`ancestors` empty
+    when the After graph is not valid: the chain is then not checked)."""
+    problems = [f"{c} does not start with a declared workstream letter followed by digits"
+                for c in codes if c != INTEGRATION_PHASE and stream_of(c, letters) is None]
+    if INTEGRATION_PHASE not in codes:
+        problems.append(f"the last phase is not {INTEGRATION_PHASE}")
+    elif codes[-1] != INTEGRATION_PHASE:
+        problems.append(f"{INTEGRATION_PHASE} is not the last phase")
+    if len(codes) > MAX_DELIVERY_PHASES:
+        problems.append(f"{len(codes)} phases, at most {MAX_DELIVERY_PHASES}")
+    for letter in letters:
+        mine = [c for c in codes if stream_of(c, letters) == letter]
+        problems += [f"{cur} is not after {prev}, the previous phase of workstream {letter}"
+                     for prev, cur in zip(mine, mine[1:]) if ancestors and prev not in ancestors[cur]]
+    return problems
+
 
 def validate_phases(value):
     """`phases=` is `<code>:<state>` items separated by `|` (empty clears it); anything else is an Erro (decision 4 of #1791)."""
@@ -5229,11 +5302,18 @@ def phase_graph_ok(plan):
     """Do the After codes of the ficha name only earlier codes of its `fases=` (decision 3 of #3536)? An unknown code, the phase itself,
     a later code or an empty part is not."""
     earlier = []
-    for code, after in plan_phase_after(plan).items():
+    afters = plan_phase_after(plan)
+    for code, after in afters.items():
         if any(c not in earlier for c in after):
             return False
         earlier.append(code)
-    return True
+    streams = plan_streams(plan)  # a delivery (decision 7 of #4639); a malformed `streams=` is reported by `incomplete_fields`
+    if not streams:
+        return True
+    ancestors = phase_ancestors(afters)
+    codes = list(afters)
+    return not delivery_problems([a for a, _ in streams], codes, ancestors) and all(
+        c in ancestors[codes[-1]] for c in codes[:-1])
 
 
 def parse_row_phases(phases_str):
@@ -8304,8 +8384,11 @@ def incomplete_fields(plan, exclusive=False):
         bad, _ = first_invalid(cites)
         if bad:
             out.append(f"toca: {bad}")
+    streams = plan_streams(plan)
+    if streams is not None and not streams:
+        out.append("streams")
     fases = plan_field(plan, "fases")
-    if fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan)):
+    if (fases is None and streams) or (fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan))):
         out.append("fases")
     return out
 
@@ -8576,10 +8659,24 @@ def takes_slot(r):
     return r.get("status") == "em andamento" or (r.get("status") == "esperando dono" and bool(row_open_phases(r)))
 
 
+def one_per_stream(todo, open_now, letters):
+    """The `todo` codes (plan order) of a delivery that start now: at most one per workstream, and none for one with a phase `open`. A code
+    outside the workstreams (`INT`) is its own group."""
+    taken = {stream_of(c, letters) or c for c in open_now}
+    ready = []
+    for c in todo:
+        group = stream_of(c, letters) or c
+        if group not in taken:
+            taken.add(group)
+            ready.append(c)
+    return ready
+
+
 def phases_to_start(q, meta):
     """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
     open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
-    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order. A delivery row (`streams=`) opens at most one
+    phase per workstream instead of the stage's slots (decision 9 of #4639), under the same queue cap."""
     if session_held(q, meta):
         return {}
     slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
@@ -8599,8 +8696,12 @@ def phases_to_start(q, meta):
             out[r["issue"]] = "all merged"
             continue
         after = plan_phase_after(r.get("plan") or "")
-        free = min(slots - len(open_now), overall)
-        ready = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))][:max(free, 0)]
+        todo = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))]
+        streams = plan_streams(r.get("plan") or "")
+        if streams:  # a delivery: one phase per workstream, under the queue cap (decision 9 of #4639)
+            ready = one_per_stream(todo, open_now, [a for a, _ in streams])[:max(overall, 0)]
+        else:
+            ready = todo[:max(min(slots - len(open_now), overall), 0)]
         if ready:
             out[r["issue"]] = ready
             overall -= len(ready)
@@ -9403,9 +9504,7 @@ def phase_graph_problems(rows):
                 problems.append(f"invalid: {code} is after {a}, a later phase")
     if problems:
         return problems, {}
-    ancestors = {}
-    for code in codes:  # plan order: every After code was already visited
-        ancestors[code] = set(afters[code]).union(*(ancestors[a] for a in afters[code]))
+    ancestors = phase_ancestors(afters)  # plan order: every After code was already visited
     last = codes[-1]
     problems = [f"invalid: {last} (last) is not after {c}" for c in codes[:-1] if c not in ancestors[last]]
     return problems, ancestors
@@ -9422,9 +9521,13 @@ def phase_toca_problems(code, toca):
     return bad, (None if bad else cites)
 
 
-def phase_plan_problems(rows):
-    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid."""
+def phase_plan_problems(rows, letters=None):
+    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid. With `letters` (the declared workstream
+    letters of `--streams`) the plan is a delivery (decision 7 of #4639): its extra rules come after the graph's, and two phases of different
+    workstreams with no After path may share a counted citation."""
     problems, ancestors = phase_graph_problems(rows)
+    if letters is not None:
+        problems += [f"invalid: {p}" for p in delivery_problems(letters, [r[0] for r in rows], ancestors)]
     cites = {}
     for code, v in rows:
         bad, found = phase_toca_problems(code, v["toca"])
@@ -9435,6 +9538,8 @@ def phase_plan_problems(rows):
         for b in codes[i + 1:]:
             if not ancestors or a in ancestors[b] or b in ancestors[a] or cites[a] is None or cites[b] is None:
                 continue
+            if letters is not None and stream_of(a, letters) != stream_of(b, letters):
+                continue  # merge-back inside the delivery (decision 8 of #4639)
             shared = first_conflict(cites[a], cites[b], between_phases=True)
             if shared:
                 problems.append(f"invalid: {a} and {b} share {shared}: put one in the other's After")
@@ -9452,9 +9557,14 @@ def phase_plan_fases(rows):
 
 
 def cmd_phase_plan(a):
-    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1)."""
+    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1).
+    `--streams` checks a delivery (decision 7 of #4639)."""
     rows = parse_phase_plan(batch_lines(a.file))  # a malformed line is an Erro before anything is printed
-    problems = phase_plan_problems(rows)
+    letters, streams_problems = None, []
+    if a.streams is not None:  # a delivery (decision 7 of #4639)
+        pairs, streams_problems = parse_streams_value(a.streams)
+        letters = [letter for letter, _ in pairs]
+    problems = [f"invalid: {p}" for p in streams_problems] + phase_plan_problems(rows, letters)
     if problems:
         print("\n".join(problems))
         return 1
@@ -9730,7 +9840,11 @@ def build_parser():
         description="One line per phase, in plan order: <code> | sub=#<n> | effort=<effort> | after=<codes, comma-separated, or none> | toca=<Toca em>",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Two phases with no After path may share these generated files (each is resolved by its generator):\n"
-               + "\n".join("  " + f for f in REGENERATED))
+               + "\n".join("  " + f for f in REGENERATED)
+               + f"\n\nA delivery (--streams A:#<issue>,B:#<issue>,…): the workstreams are the letters A-H (at most {MAX_STREAMS}), every code but "
+               f"{INTEGRATION_PHASE} is <letter><digits>, the phases of one workstream form a chain, {INTEGRATION_PHASE} is the last phase and the "
+               f"plan has at most {MAX_DELIVERY_PHASES} phases. Two phases of different workstreams with no After path may share a counted citation.")
+    sp.add_argument("--streams", metavar="A:#<issue>,…", help="checks the plan as an integrated delivery with these workstreams (letter A-H, one issue each)")
     sp.add_argument("file", metavar="file", help="file with the lines, or - for stdin")
     sp.set_defaults(fn=cmd_phase_plan)
     sp = sub.add_parser("conflito", help="checks a toca against the queue (read-only): livre (0), `conflito: … com #N (…)` (1) or `inválida: …` (2)")
