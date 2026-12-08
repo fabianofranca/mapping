@@ -4,7 +4,9 @@ import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 // `formatVersion` 26 (stage #2918, FG2): field groups and conditional display in Details. `fieldGroups` on
 // the type, `group` and `visibleWhen` on a top-level field. The shapes, the cross checks and the pure
 // resolver (`fieldDisplay`) live here; the keys change only what Details shows, so they are outside
-// the version contract and nothing else reads them (issues, MCP reads, code hints and the drawing).
+// the version contract. From `formatVersion` 35 an inner field of an `object` takes `visibleWhen` too (it reads
+// its siblings in the same object); the pending items read it through `shownAt` (the other readers of the
+// keys, such as the MCP reads, code hints and the drawing, still do not).
 // No browser APIs: reusable by the MCP server.
 
 /** First `formatVersion` of `fieldGroups`, `group` and `visibleWhen`. */
@@ -276,8 +278,9 @@ function checkTypeDisplay(type: CheckType, path: Path, ctx: z.RefinementCtx): vo
 /**
  * `fieldGroups`, `group` and `visibleWhen` (v26): before it, an error at the exact path of each key;
  * from it, the rules of decisions 3 to 5 (unknown and empty groups, what a condition may cite,
- * the value of each key, and `required` with a condition). The keys on a table column have their own
- * error (`spec.topLevelOnly`, in the field check).
+ * the value of each key, and `required` with a condition). These checks are for top-level fields and groups;
+ * an inner field of an object takes `visibleWhen` on its siblings (checked in `spec.ts`), a table column none
+ * (`spec.topLevelOnly`, in the field check).
  */
 export function checkFieldDisplay(
   spec: {
@@ -404,4 +407,56 @@ function firstById(groups: readonly SpecFieldGroup[]): Map<string, SpecFieldGrou
   const out = new Map<string, SpecFieldGroup>();
   for (const group of groups) if (!out.has(group.id)) out.set(group.id, group);
   return out;
+}
+
+// ---- Inside objects ----
+
+/** A field as `shownAt` reads it: the display keys and, for an `object`, its inner fields. */
+export interface ShownField extends DisplayFieldLike {
+  type: string;
+  fields?: readonly ShownField[] | undefined;
+}
+
+const asValues = (value: unknown): Readonly<Record<string, unknown>> =>
+  isRecord(value) ? value : {};
+
+/**
+ * Whether the field at `path` (the keys from the top-level field down through objects) is shown
+ * (decision 10 of #4557): the top-level field's `group` condition and own `visibleWhen`, the `visibleWhen`
+ * of every enclosing object and the field's own, each reading its siblings in the same object (the stored
+ * value, else the sibling's `default`; a list means any, several keys all). `false` for a path that names
+ * no field. Pure: no browser API.
+ */
+export function shownAt(
+  type: {
+    fields: readonly ShownField[];
+    fieldGroups?: readonly SpecFieldGroup[] | undefined;
+  },
+  path: readonly string[],
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  const [first, ...rest] = path;
+  const top = type.fields.find((f) => f.key === first);
+  if (top === undefined) return false;
+  if (!shownPredicate(type, values, new Set(), firstById(type.fieldGroups ?? []))(top)) {
+    return false;
+  }
+  return innerShown(top, rest, values[top.key]);
+}
+
+/** The inner part of `shownAt`: each level's condition reads the siblings of that level. */
+function innerShown(
+  owner: ShownField,
+  path: readonly string[],
+  stored: unknown,
+): boolean {
+  const [first, ...rest] = path;
+  if (first === undefined) return true;
+  if (owner.type !== 'object') return false;
+  const siblings = owner.fields ?? [];
+  const field = siblings.find((f) => f.key === first);
+  if (field === undefined) return false;
+  const values = asValues(stored);
+  if (!holds(field.visibleWhen, values, firstByKey(siblings))) return false;
+  return innerShown(field, rest, values[field.key]);
 }

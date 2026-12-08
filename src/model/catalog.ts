@@ -1,4 +1,4 @@
-import { hasSlotComponent } from './componentCatalog';
+import { hasSlotComponent, withoutObjects } from './componentCatalog';
 import { issueParts, modelMessage, type ModelMessage } from './modelMessage';
 import type {
   ComponentFile,
@@ -54,7 +54,7 @@ export interface CatalogField {
   readonly key: string;
   /** The field's `label` or, without it, the `key`. */
   readonly label: string;
-  readonly type: FieldType;
+  readonly type: FieldType | 'object';
   readonly required: boolean;
   /** The `enum`'s options. */
   readonly options?: readonly string[];
@@ -64,6 +64,8 @@ export interface CatalogField {
   readonly notices?: readonly SpecNotice[];
   /** Columns of a `table` field. */
   readonly columns?: readonly CatalogField[];
+  /** Inner fields of an `object` field or column (`formatVersion` 35), nested under it. */
+  readonly fields?: readonly CatalogField[];
   readonly rowLabel?: string;
   /** What a `ref` field accepts. */
   readonly accepts?: SpecRefAccepts;
@@ -250,6 +252,8 @@ function fieldOf(field: SpecField | SpecColumn): CatalogField {
         columns: field.columns.map(fieldOf),
         ...(field.rowLabel === undefined ? {} : { rowLabel: field.rowLabel }),
       };
+    case 'object':
+      return { ...base, fields: field.fields.map(fieldOf) };
     case 'ref':
       return { ...base, accepts: field.accepts };
     default:
@@ -539,7 +543,7 @@ function withResolvedComponents(layers: CatalogLayer[]): CatalogLayer[] {
     for (const entry of layer.entries) {
       if (entry.component === null) continue;
       components.set(entry.type.id, entry.component);
-      fields.set(entry.type.id, resolvedFields(entry.type.fields));
+      fields.set(entry.type.id, resolvedFields(withoutObjects(entry.type.fields)));
     }
   const attached = attachResolvedComponents(components, (id) => fields.get(id));
   return layers.map((layer) => ({

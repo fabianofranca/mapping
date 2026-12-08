@@ -164,7 +164,7 @@ function rectOf(raw: unknown, run: Run): Box | undefined {
 function fieldLike(field: SpecField): FieldLike {
   return {
     key: field.key,
-    type: field.type,
+    type: field.type === 'object' ? 'string' : field.type, // OB5: an object field is measured as plain text for now
     options: field.type === 'enum' ? field.options : undefined,
     default: 'default' in field ? field.default : undefined,
     sources: (field.sources ?? []) as readonly FieldSource[],

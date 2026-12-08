@@ -62,7 +62,7 @@ export { checkSimpleValue, isEmptyValue, type ValueProblem } from './fieldValues
 /** Initial value of the field: the `default`, `[]` for `table` and `null` for the rest. */
 export function defaultFieldValue(field: SpecField): JsonValue {
   if (field.type === 'table') return [];
-  if (field.type === 'ref') return null;
+  if (field.type === 'ref' || field.type === 'object') return null; // OB2: object defaults
   return field.default ?? null;
 }
 
@@ -74,6 +74,7 @@ export function defaultValues(type: SpecAnnotationType): TypedValues {
 /** Initial value of a cell: the column's `default`; `null` in a `ref` column and with no default. */
 export function defaultColumnValue(column: SpecColumn): JsonValue {
   if (column.type === 'table') return []; // a nested table (`formatVersion` 34) starts with no rows
+  if (column.type === 'object') return null; // OB2: object cell defaults
   return column.type === 'ref' ? null : (column.default ?? null);
 }
 
@@ -300,7 +301,7 @@ function fieldValueOf(
   value: JsonValue,
 ): JsonValue {
   const field = fieldOf(type, key) ?? fail('unknown-field', key);
-  if (field.type === 'table') fail('invalid-value', key);
+  if (field.type === 'table' || field.type === 'object') fail('invalid-value', key); // OB2: object edits
   return field.type === 'ref'
     ? checkedRef(p, annotationId, field.accepts, key, value)
     : checkedSimple(field, value);
@@ -436,7 +437,7 @@ export function setTableCells(
     for (const [column, value] of Object.entries(cells)) {
       const col =
         table.columns.find((c) => c.key === column) ?? fail('unknown-field', column);
-      if (col.type === 'table') fail('invalid-value', column);
+      if (col.type === 'table' || col.type === 'object') fail('invalid-value', column); // OB2: object cells
       checked[column] =
         col.type === 'ref'
           ? checkedRef(p, a.id, col.accepts, column, value)

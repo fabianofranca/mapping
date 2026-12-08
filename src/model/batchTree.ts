@@ -12,7 +12,7 @@ import { projectIndex } from './projectIndex';
 import { fieldOf, findSpecType } from './specLookup';
 import { typeSlots } from './specSlots';
 import { checkSimpleValue, isEmptyValue } from './typed';
-import type { SpecAnnotationType } from './spec';
+import type { SpecAnnotationType, SpecField } from './spec';
 import type { AnnotationTypeRef, JsonValue, Marking, Project } from './types';
 
 // The creation rule of an intent tree (`docs/TREE-FORMAT.md`). Two passes over the same tree: the first lists every
@@ -210,6 +210,13 @@ function resolveNode(
 }
 
 /** The problem of one value of `values`, or `null` (a `ref` is left to the creation, which resolves the alias). */
+/** A `ref` field (checked elsewhere) or an `object` field (OB3 teaches the batch to check it). */
+function isRefOrObject(
+  field: SpecField,
+): field is Extract<SpecField, { type: 'ref' | 'object' }> {
+  return field.type === 'ref' || field.type === 'object';
+}
+
 function valueProblem(
   type: SpecAnnotationType,
   node: string,
@@ -225,7 +232,7 @@ function valueProblem(
       { key },
     );
   }
-  if (field.type === 'ref') return null;
+  if (isRefOrObject(field)) return null; // OB3: batch checks of object values
   if (field.type === 'table') {
     return value === null || Array.isArray(value)
       ? null

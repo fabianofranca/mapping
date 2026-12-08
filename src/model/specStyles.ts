@@ -45,7 +45,8 @@ interface AppearanceField {
 /**
  * Whether the field's value is linked (follows the library's style) or copied (frozen into the project).
  * `appearance: true | false` decides; without it `enum`, `number`, `color` and `icon` are linked and
- * `string`, `date` and `table` are copied. A `ref` is never part of a style.
+ * `string`, `date`, `table` and `object` are copied (an `object` with `appearance: true` links whole, like a `table`,
+ * `formatVersion` 35). A `ref` is never part of a style.
  */
 export function isLinkedField(field: AppearanceField): boolean {
   if (field.type === 'ref') return false;

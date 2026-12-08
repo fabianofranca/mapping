@@ -5,6 +5,7 @@ import {
   SPEC_NOTICE_KINDS,
   type SpecAnnotationType,
   type SpecColumn,
+  type SpecField,
   type SpecNotice,
   type SpecNoticeKind,
 } from './spec';
@@ -57,9 +58,9 @@ export interface NoticeUsage {
   readonly layerId: string;
   readonly typeId: string;
   readonly scope: NoticeScope;
-  /** Key of the field (scope `field`) or of the table (scope `column`). */
+  /** Key of the field (scope `field`) or of the table (scope `column`); inside objects, the dotted path (`variant.form.name`). */
   readonly key?: string;
-  /** Key of the column (scope `column`); a column of a nested table is the dotted path (`options.value`). */
+  /** Key of the column (scope `column`); a column of a nested table or an object column is the dotted path (`options.value`, `price.amount`). */
   readonly column?: string;
   readonly notice: SpecNotice;
   /** Ids of the affected annotations, in project order; empty if none uses the notice. */
@@ -86,22 +87,24 @@ interface Meant {
 }
 
 function hasValue(a: Meant, key: string): boolean {
-  return !isEmptyValue(a.values[key]);
+  return hasPathValue(a.values, key.split('.'));
 }
 
-/** Whether some row of the table holds a non-empty value in the column; a nested column is a dotted path (`options.value`). */
+/**
+ * Whether the value holds something at the path: a list of rows (a table) is walked row by row, an object by
+ * key, so a path goes through tables and objects alike (`options.value`, `variant.form.name`, `price.amount`).
+ */
+function hasPathValue(value: unknown, path: readonly string[]): boolean {
+  const [first, ...rest] = path;
+  if (first === undefined) return !isEmptyValue(value as JsonValue | undefined);
+  if (Array.isArray(value)) return value.some((row) => hasPathValue(row, path));
+  if (typeof value !== 'object' || value === null) return false;
+  return hasPathValue((value as Readonly<Record<string, unknown>>)[first], rest);
+}
+
+/** Whether the annotation holds a non-empty value at `key` (a dotted path through objects) then `column`. */
 function hasColumnValue(a: Meant, key: string, column: string): boolean {
-  const walk = (
-    rows: readonly Readonly<Record<string, JsonValue>>[],
-    path: string[],
-  ): boolean => {
-    const [first, ...rest] = path;
-    if (first === undefined) return false;
-    return rows.some((row) =>
-      rest.length === 0 ? !isEmptyValue(row[first]) : walk(tableRows(row[first]), rest),
-    );
-  };
-  return walk(tableRows(a.values[key]), column.split('.'));
+  return hasPathValue(a.values, [...key.split('.'), ...column.split('.')]);
 }
 
 function ids(list: readonly Meant[], keep: (a: Meant) => boolean): string[] {
@@ -136,15 +139,32 @@ export function placedTypeNotices(type: SpecAnnotationType): PlacedNotice[] {
   }));
   const fields: PlacedNotice[] = [];
   const columns: PlacedNotice[] = [];
-  for (const field of type.fields) {
-    for (const notice of field.notices ?? [])
-      fields.push({ scope: 'field', key: field.key, notice });
-    if (field.type === 'table') placeColumnNotices(field.columns, field.key, '', columns);
-  }
+  for (const field of type.fields) placeFieldNotices(field, '', fields, columns);
   return [...own, ...fields, ...columns];
 }
 
-/** The notices of a table's columns and, depth first, of its nested tables' (`formatVersion` 34); `column` is the dotted path. */
+/**
+ * The notices of a top-level field and, depth first, of the inner fields of an object (`formatVersion` 35; scope
+ * `field`, `key` the dotted path) and of the columns of a table inside it (scope `column`).
+ */
+function placeFieldNotices(
+  field: SpecField,
+  prefix: string,
+  fields: PlacedNotice[],
+  columns: PlacedNotice[],
+): void {
+  const key = prefix === '' ? field.key : `${prefix}.${field.key}`;
+  for (const notice of field.notices ?? []) fields.push({ scope: 'field', key, notice });
+  if (field.type === 'table') placeColumnNotices(field.columns, key, '', columns);
+  if (field.type === 'object') {
+    for (const inner of field.fields) placeFieldNotices(inner, key, fields, columns);
+  }
+}
+
+/**
+ * The notices of a table's columns and, depth first, of its nested tables' (`formatVersion` 34) and object
+ * columns' inner fields (`formatVersion` 35); `column` is the dotted path.
+ */
 function placeColumnNotices(
   columns: readonly SpecColumn[],
   key: string,
@@ -156,6 +176,7 @@ function placeColumnNotices(
     for (const notice of column.notices ?? [])
       out.push({ scope: 'column', key, column: path, notice });
     if (column.type === 'table') placeColumnNotices(column.columns, key, path, out);
+    if (column.type === 'object') placeColumnNotices(column.fields, key, path, out);
   }
 }
 

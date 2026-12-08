@@ -94,7 +94,7 @@ function checkedRows(
       const cell = row[column.key];
       if (cell === undefined || isEmptyStored(cell)) continue;
       const at = `${path}.${column.key}`;
-      if (column.type === 'ref') fail('style-ref-field', at);
+      if (isUnstyled(column)) fail(UNSTYLED[column.type], at);
       if (column.type === 'table') {
         cells[column.key] = checkedRows(column, cell, newId, at);
         continue;
@@ -107,6 +107,15 @@ function checkedRows(
   });
 }
 
+/** The problem of a field a style cannot hold: a `ref`, or an `object` (OB2 teaches styles to hold one). */
+const UNSTYLED = { ref: 'style-ref-field', object: 'invalid-value' } as const;
+
+function isUnstyled(
+  field: SpecColumn,
+): field is Extract<SpecColumn, { type: keyof typeof UNSTYLED }> {
+  return field.type === 'ref' || field.type === 'object';
+}
+
 /** One value of a style, checked against its field. */
 function checkedValue(
   field: SpecField,
@@ -114,6 +123,7 @@ function checkedValue(
   newId: () => string,
 ): JsonValue {
   if (field.type === 'ref') return fail('style-ref-field', field.key);
+  if (field.type === 'object') return fail('invalid-value', field.key); // OB2: object values in styles
   if (field.type === 'table') return checkedRows(field, value, newId);
   const problem = checkSimpleValue(field, value);
   if (problem) fail(problem, field.key);

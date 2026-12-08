@@ -567,7 +567,13 @@ function simpleFieldIn(
   if (!type) return null;
   if (target.kind === 'field') {
     const field = type.fields.find((f) => f.key === target.key);
-    return field && field.type !== 'table' && field.type !== 'ref' ? field : null;
+    // OB4: an `object` field has no simple value; migrations on it come later.
+    return field &&
+      field.type !== 'table' &&
+      field.type !== 'ref' &&
+      field.type !== 'object'
+      ? field
+      : null;
   }
   const [top = '', ...nested] = target.tables;
   let table = type.fields.find((f) => f.key === top);
@@ -579,7 +585,12 @@ function simpleFieldIn(
   if (table?.type !== 'table') return null;
   const column = table.columns.find((c) => c.key === target.column);
   // A `table` or `ref` column holds no simple value: a step on it has no simple field to check.
-  return column && column.type !== 'ref' && column.type !== 'table' ? column : null;
+  return column &&
+    column.type !== 'ref' &&
+    column.type !== 'table' &&
+    column.type !== 'object'
+    ? column
+    : null;
 }
 
 function fillField(

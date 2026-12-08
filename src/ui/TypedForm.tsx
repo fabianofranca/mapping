@@ -131,7 +131,7 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
           <Icon name="search" />
           <span class="ref-control-text">{t('ref.choosePlaceholder')}</span>
         </button>
-      ) : (
+      ) : field.type === 'object' ? null /* OB6: object editing */ : (
         <SimpleEditor
           id={id}
           field={field}
