@@ -1,4 +1,4 @@
-# Nested tables: a `table` column inside a `table` field, and `repeat` inside `repeat` — [Não lançado] (épico `epic/nested-tables`, PR #4588, MCP 0.110.0 (minor, provisional), schema v30 unchanged)
+# Nested tables: a `table` column inside a `table` field, and `repeat` inside `repeat` — 2026-12-08 (épico `epic/nested-tables`, PR #4588, MCP 0.110.0 (minor, provisional), schema v30 unchanged)
 
 ## Adicionado
 
