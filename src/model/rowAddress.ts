@@ -43,6 +43,23 @@ function chainOf(row: TreeRow): TreeRow[] {
   return chain;
 }
 
+/** The code of each row of the chain, each among the rows of its own table; `null` when one is missing. */
+function chainCodes(
+  root: JsonValue | undefined,
+  chain: readonly TreeRow[],
+): string[] | null {
+  const codes: string[] = [];
+  let list = root;
+  for (const [i, step] of chain.entries()) {
+    const above = chain[i - 1];
+    if (above && step.column) list = above.row[step.column];
+    const code = rowCodesOf(list).get(step.row._id);
+    if (code === undefined) return null;
+    codes.push(code);
+  }
+  return codes;
+}
+
 /**
  * The address (`row` and, below level 1, `path`) of the row `rowId` in the table field `key` of `annotation`, with
  * the annotation's own code. `null` when the row is not in the field's tree. A row of the field's own table has no
@@ -55,30 +72,17 @@ export function rowAddress(
   table: TableShape | null,
   rowId: string,
 ): RowAnyRef | null {
-  const topCode = rowCodesOf(annotation.values?.[key]).get(rowId);
+  const root = annotation.values?.[key];
+  const base = { type: 'row', annotation: annotationCode, key } as const;
+  const topCode = rowCodesOf(root).get(rowId);
   // A row of the field's own table (the usual case) is a lookup, not a walk of the tree.
-  if (topCode !== undefined)
-    return { type: 'row', annotation: annotationCode, key, row: topCode };
-  const found = findTableRow(annotation.values?.[key], table, rowId);
-  if (!found) return null;
-  const codes: string[] = [];
-  let list: JsonValue | undefined = annotation.values?.[key];
-  const chain = chainOf(found);
-  for (const [i, step] of chain.entries()) {
-    const column = chain[i]?.column;
-    if (i > 0 && column) list = (chain[i - 1] as TreeRow).row[column];
-    const code = rowCodesOf(list).get(step.row._id);
-    if (code === undefined) return null;
-    codes.push(code);
-  }
+  if (topCode !== undefined) return { ...base, row: topCode };
+  const found = findTableRow(root, table, rowId);
+  const chain = found ? chainOf(found) : [];
+  const codes = chainCodes(root, chain);
+  if (codes === null || codes.length === 0) return null;
   const path: RowPathStep[] = chain
     .slice(1)
     .map((step, i) => ({ column: step.column as string, row: codes[i + 1] as string }));
-  const base = {
-    type: 'row',
-    annotation: annotationCode,
-    key,
-    row: codes[0] as string,
-  } as const;
-  return path.length === 0 ? base : { ...base, path };
+  return { ...base, row: codes[0] as string, path };
 }

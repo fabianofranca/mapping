@@ -1192,7 +1192,7 @@ A change in 0.47.1, patch: no new tool, operation or argument; schema and format
 ### Change in 0.30.0 — content edges outside the image
 
 - **`backlinks` grouped by source** (breaks the format): one entry per source annotation, `{ from, fromLabel, fromMarking, fields: [{ field, row, column, to }] }`, in the project's order; `field` and `to` left the entry's level.
-- **`refs` and `backlinks` with `row`/`column`:** `row` is the 0-based row index (as in `get_code_hints`) and `column` the column; `null` in both when the `ref` is a field. The `field` text is still 1-based. For a link made from a nested table cell, `field` is the whole path (`variations[1].options[0].value`), and `row` and `column` are the innermost row's index in its own table and its column; `broken reference: …` warnings use the same path.
+- **`refs` and `backlinks` with `row`/`column`:** `row` is the 0-based row index (as in `get_code_hints`) and `column` the column; `null` in both when the `ref` is a field. The `field` text is still 1-based. For a link made from a nested table cell, `field` is the whole path (`variations[1].options[1].value`), and `row` and `column` are the innermost row's index in its own table and its column; `broken reference: …` warnings use the same path.
 - **`add_container` with `beside`:** the new one is born to the right of the reference container, with the top aligned and the same `scale`; exclusive with `center`.
 
 ### Change in 0.28.0 — drawing image (CF9, Faithful components)
