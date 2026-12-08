@@ -145,7 +145,7 @@ function mentionsCompletionWarnings(spec: Spec): SpecWarning[] {
             warning(
               'mentions-completion',
               `layers[${li}].annotationTypes[${ti}].fields[${fi}].completion.rules[${ri}].after`,
-              'spec.mentionsCompletion',
+              'versions.mentionsCompletion',
               {},
             ),
           );
