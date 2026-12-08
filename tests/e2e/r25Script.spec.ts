@@ -3,9 +3,10 @@ import {
   decodePng,
   expectHex,
   frameSelection,
+  fuzzTolerance,
   hexAt,
   inkBox,
-  selectInTree,
+  parseHex,
   selectionBox,
   selectionShot,
   zoomSelectionTo,
@@ -32,6 +33,67 @@ import JSZip from 'jszip';
 
 test.use({ actionTimeout: 10_000, viewport: { width: 1280, height: 720 } });
 
+/** What the script's `tinta` takes: `FUZZ` (percent, default 6) and `AREA` (pixels, default 300). */
+interface InkOptions {
+  readonly fuzz?: number;
+  readonly area?: number;
+}
+
+/**
+ * The script's `tinta`: the box of the pixels within `fuzz`% of `hex`, ignoring the 8-connected
+ * components smaller than `area` pixels (the pins and the anti-aliasing specks); `null` when none.
+ */
+function tinta(img: DecodedImage, hex: string, options: InkOptions = {}): InkBox | null {
+  const tolerance = fuzzTolerance(options.fuzz ?? 6);
+  const area = options.area ?? 300;
+  const { width, height, data } = img;
+  const want = parseHex(hex);
+  const near = new Uint8Array(width * height);
+  for (let i = 0; i < near.length; i++)
+    near[i] = want.every((v, k) => Math.abs(data[i * 4 + k]! - v) <= tolerance) ? 1 : 0;
+  const seen = new Uint8Array(width * height);
+  let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  for (let start = 0; start < near.length; start++) {
+    if (!near[start] || seen[start]) continue;
+    const stack = [start];
+    seen[start] = 1;
+    const members: number[] = [];
+    while (stack.length > 0) {
+      const p = stack.pop()!;
+      members.push(p);
+      const px = p % width;
+      const py = (p - px) / width;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = px + dx;
+          const ny = py + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const q = ny * width + nx;
+          if (near[q] && !seen[q]) {
+            seen[q] = 1;
+            stack.push(q);
+          }
+        }
+    }
+    if (members.length < area) continue;
+    for (const p of members) {
+      const px = p % width;
+      const py = (p - px) / width;
+      box = box
+        ? {
+            x0: Math.min(box.x0, px),
+            y0: Math.min(box.y0, py),
+            x1: Math.max(box.x1, px),
+            y1: Math.max(box.y1, py),
+          }
+        : { x0: px, y0: py, x1: px, y1: py };
+    }
+  }
+  return box
+    ? { x: box.x0, y: box.y0, width: box.x1 - box.x0 + 1, height: box.y1 - box.y0 + 1 }
+    : null;
+}
+
 /** The origin and scale the script's `medir` finds in a crop. */
 interface Measure {
   readonly X0: number;
@@ -49,9 +111,9 @@ function medir(
   width: number,
   u: number,
   v: number,
-  tolerance?: number,
+  options?: InkOptions,
 ): Measure {
-  const ink = inkBox(img, hex, tolerance);
+  const ink = tinta(img, hex, options);
   if (!ink) throw new Error(`no ink ${hex} in the crop`);
   const s = ink.width / width;
   return { X0: ink.x - u * s, Y0: ink.y - v * s, s, ratio: ink.height / ink.width, ink };
@@ -92,15 +154,15 @@ function probe(
 }
 
 /** `unid`: the ink's width and height in units (with the `s` of the last `medir`). */
-function unid(img: DecodedImage, m: Measure, hex: string, tolerance?: number) {
-  const ink = inkBox(img, hex, tolerance);
+function unid(img: DecodedImage, m: Measure, hex: string, options?: InkOptions) {
+  const ink = tinta(img, hex, options);
   if (!ink) throw new Error(`no ink ${hex} in the crop`);
   return { W: ink.width / m.s, H: ink.height / m.s, ink };
 }
 
 /** `caixa`: the ink's box and its corner in units. */
-function caixa(img: DecodedImage, m: Measure, hex: string, tolerance?: number) {
-  const ink = inkBox(img, hex, tolerance);
+function caixa(img: DecodedImage, m: Measure, hex: string, options?: InkOptions) {
+  const ink = tinta(img, hex, options);
   if (!ink) throw new Error(`no ink ${hex} in the crop`);
   return {
     ink,
@@ -225,10 +287,12 @@ async function addFromPalette(
   type: string,
   x: number,
   y: number,
+  library?: string,
 ): Promise<void> {
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();
-  await page
+  // The built-in Notes library also has a `Text`: `library` picks the region of the one to use.
+  await (library ? page.getByRole('region', { name: library, exact: true }) : page)
     .getByRole('button', {
       name: new RegExp(`^Add to container ${container}: ${type}$`),
     })
@@ -236,11 +300,48 @@ async function addFromPalette(
   await setPosition(page, x, y);
 }
 
+/** Reads Details' read-only **Width** x **Height** (the component's size). */
+async function expectSize(page: Page, width: number, height: number): Promise<void> {
+  await openMarkingSection(page);
+  for (const [label, value] of [
+    ['Width', width],
+    ['Height', height],
+  ] as const) {
+    const field = page.getByRole('spinbutton', { name: label, exact: true });
+    await expect(field).toHaveValue(String(value));
+    await expect(field).toBeDisabled();
+  }
+}
+
+/** Selects through the Tree the row whose whole name is `name` (`Text` is not `Text field`). */
+async function selectRow(page: Page, name: string): Promise<void> {
+  const rows = page.locator('.tree-row');
+  if ((await rows.count()) === 0)
+    await page.getByRole('button', { name: 'Marking tree', exact: true }).click();
+  await rows
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .first()
+    .click();
+}
+
 /** Frames the marking through the Tree and zooms until its box is wider than `boxWidth` screen px. */
 async function frame(page: Page, name: string, boxWidth: number): Promise<void> {
-  await selectInTree(page, name);
+  await selectRow(page, name);
   await frameSelection(page);
   await zoomSelectionTo(page, boxWidth);
+}
+
+/**
+ * Zoom with `Ctrl+=` (x1.25 per press, the script's own) until the selection box is wider than
+ * `minWidth` screen px: finer than the wheel, for the pieces whose ring must stay in the canvas.
+ */
+async function zoomKeysTo(page: Page, minWidth: number): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    if ((await selectionBox(page)).w > minWidth) return;
+    await page.keyboard.press('Control+=');
+    await page.waitForTimeout(150);
+  }
+  throw new Error(`the zoom did not exceed ${minWidth} px`);
 }
 
 /** Asserts the ink `m.ink` lies whole inside the crop (the script asks for the piece whole in the canvas). */
@@ -259,6 +360,13 @@ async function closeWindows(page: Page, ids: readonly string[]): Promise<void> {
       await window.getByRole('button', { name: /^Close the .* window$/ }).click();
     await expect(window).toBeHidden();
   }
+}
+
+/** Opens the window `id` from the strip when it is closed. */
+async function openWindow(page: Page, id: string): Promise<void> {
+  if (!(await page.locator(`[data-window="${id}"]`).isVisible()))
+    await page.locator(`[data-strip-window="${id}"]`).click();
+  await expect(page.locator(`[data-window="${id}"]`)).toBeVisible();
 }
 
 /** Opens a context in a new page (a serial chain shares one project). */
@@ -289,6 +397,7 @@ test('canvasProbe — decodePng reads a solidPng back at a known pixel', async (
 // Chain A: the `fiel` project (R25.3 to R25.21).
 
 const FIEL = 'fiel';
+const M3 = 'Material 3 (Compose)';
 
 test.describe('fiel: faithful components', () => {
   test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -313,7 +422,7 @@ test.describe('fiel: faithful components', () => {
     await addFromPalette(page, 'Screens', 'Navigation bar', 300, 20);
     await addFromPalette(page, 'Screens', 'List item', 300, 220);
     await addFromPalette(page, 'Screens', 'Checkbox', 300, 350);
-    await selectInTree(page, 'Navigation bar');
+    await selectRow(page, 'Navigation bar');
     const table = page.locator('[data-window="table"]');
     if (!(await table.isVisible())) await page.locator('[data-strip-window="table"]').click();
     for (const letter of ['A', 'B', 'C']) {
@@ -393,7 +502,12 @@ test.describe('fiel: faithful components', () => {
   });
 
   test('R25.7 — the root outside ring in the PNG crop', async () => {
-    await frame(page, 'Card', 405);
+    await selectRow(page, 'Card');
+    await frameSelection(page);
+    // The fit zoom leaves the ring touching the canvas edge: one `Ctrl+-` (the script's limit) brings
+    // the -12 probe in, and the ring stays wider than 432 px.
+    await page.keyboard.press('Control+-');
+    await page.waitForTimeout(300);
     const img = await crop(page);
     const m = medir(img, '#1B5E20', 216, -8, -8);
     expect(m.ink.width, 'the green ring is more than 432 px wide').toBeGreaterThan(432);
@@ -450,13 +564,13 @@ test.describe('fiel: faithful components', () => {
   });
 
   test('R25.11 — maxWidth gives the slack back', async () => {
-    await selectInTree(page, 'Checkbox');
+    await selectRow(page, 'Checkbox');
     await closeWindows(page, ['tree', 'details']);
     await frameSelection(page);
     await zoomSelectionTo(page, 580);
     const img = await crop(page);
-    const purple = inkBox(img, '#8E24AA')!;
-    const orange = inkBox(img, '#FB8C00')!;
+    const purple = tinta(img, '#8E24AA')!;
+    const orange = tinta(img, '#FB8C00')!;
     expect(orange.width, 'the orange strip is more than 360 px wide').toBeGreaterThan(360);
     expect(orange.width / purple.width, 'width ratio 150/60').toBeGreaterThanOrEqual(2.4);
     expect(orange.width / purple.width).toBeLessThanOrEqual(2.6);
@@ -466,5 +580,115 @@ test.describe('fiel: faithful components', () => {
     expect(orange.height / orange.width).toBeLessThanOrEqual(0.29);
     expect(Math.abs(purple.height - orange.height)).toBeLessThanOrEqual(2);
     await expectDiskUnchanged('R25.11');
+  });
+
+  test('R25.13 — single line with ellipsis and two-line paragraph', async () => {
+    await openWindow(page, 'details');
+    await addFromPalette(page, 'Screens', 'Text', 175, 20, M3);
+    await expectSize(page, 110, 142);
+    await expect(page.locator('.canvas-host')).toHaveAttribute('data-components', '7');
+    await closeWindows(page, ['catalog']);
+    await frame(page, 'Text', 330);
+    const img = await crop(page);
+    const m = medir(img, '#E65100', 100, 5, 5);
+    expect(m.ink.width, 'the orange ruler is more than 300 px wide').toBeGreaterThan(300);
+    const line = unid(img, m, '#0D47A1', { area: 4 });
+    expect(line.W, 'the blue line ends at the box edge (W 85 to 100)').toBeGreaterThanOrEqual(85);
+    expect(line.W).toBeLessThanOrEqual(100);
+    expect(line.H, 'one line').toBeLessThanOrEqual(18);
+    const paragraph = unid(img, m, '#4A148C', { area: 4 });
+    expect(paragraph.H, 'two lines').toBeGreaterThanOrEqual(28);
+    expect(paragraph.H).toBeLessThanOrEqual(38);
+    const raw = await settled(page, FIEL);
+    const disk = parse(raw);
+    expect(disk.markings).toHaveLength(7);
+    expect(disk.annotations.filter((a) => a.type?.typeId === 'text')).toHaveLength(1);
+    previousDisk = raw;
+  });
+
+  /** The Text's annotation `values` on disk. */
+  const textValues = async (): Promise<Record<string, unknown>> => {
+    const disk = parse(await settled(page, FIEL));
+    return disk.annotations.find((a) => a.type?.typeId === 'text')!.values!;
+  };
+
+  /** Selects the Text, frames it as R25.13 did (ruler more than 300 px) and returns to a crop. */
+  async function textCrop(): Promise<{ img: DecodedImage; m: Measure }> {
+    const img = await crop(page);
+    return { img, m: medir(img, '#E65100', 100, 5, 5) };
+  }
+
+  test('R25.14 — maxLines through a field expression', async () => {
+    await frame(page, 'Text', 330);
+    const maxLines = page.getByLabel('Max lines', { exact: true });
+    await maxLines.fill('3');
+    await maxLines.press('Enter');
+    // A click on the window title takes the focus out of the field (the shortcuts ignore it there).
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    let shot = await textCrop();
+    const three = unid(shot.img, shot.m, '#4A148C', { area: 4 });
+    expect(three.H, 'three lines').toBeGreaterThanOrEqual(46);
+    expect(three.H).toBeLessThanOrEqual(54);
+    expect((await textValues())['maxLines']).toBe(3);
+    // Empty: the component's default (2 lines) comes back and the field is saved as null.
+    await frame(page, 'Text', 330);
+    await maxLines.fill('');
+    await maxLines.press('Enter');
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    shot = await textCrop();
+    const two = unid(shot.img, shot.m, '#4A148C', { area: 4 });
+    expect(two.H, 'two lines').toBeGreaterThanOrEqual(28);
+    expect(two.H).toBeLessThanOrEqual(38);
+    const values = await textValues();
+    expect('maxLines' in values && values['maxLines'] === null, 'maxLines is null').toBe(true);
+    previousDisk = await settled(page, FIEL);
+  });
+
+  test('R25.15 — content larger than the box in the pending items', async () => {
+    await selectRow(page, 'Navigation bar');
+    await page.getByRole('button', { name: 'Edit table' }).click();
+    const table = page.locator('[data-window="table"]');
+    await expect(table).toBeVisible();
+    for (const letter of ['D', 'E', 'F', 'G', 'H']) {
+      await table.getByRole('button', { name: '+ Row' }).click();
+      const cell = table.getByRole('textbox', { name: /^Label \(Row \d\)$/ }).last();
+      await cell.fill(letter);
+      await cell.press('Enter');
+    }
+    const eight = await settled(page, FIEL);
+    const navRect = (raw: string) => {
+      const disk = parse(raw);
+      const id = disk.annotations.find((a) => a.type?.typeId === 'navigation-bar')!.markingId;
+      return disk.markings.find((m) => m.id === id)!.rect;
+    };
+    const items = (raw: string) =>
+      (
+        parse(raw).annotations.find((a) => a.type?.typeId === 'navigation-bar')!.values![
+          'items'
+        ] as readonly { label: string }[]
+      ).map((r) => r.label);
+    expect(items(eight)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+    expect(navRect(eight)).toMatchObject({ width: 240, height: 180 });
+    await expectSize(page, 240, 180);
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    await page.keyboard.press('Control+Shift+5');
+    const incomplete = page.locator('[data-window="incomplete"]');
+    await expect(incomplete).toBeVisible();
+    await expect(incomplete.getByText('The component does not fit')).toBeVisible();
+    await expect(incomplete.getByText('Incomplete').first()).toBeVisible();
+    // Remove the five new rows (⋮ › Remove row).
+    await openWindow(page, 'table');
+    for (const row of [8, 7, 6, 5, 4]) {
+      await table.getByRole('button', { name: `Actions for row Row ${row}` }).click();
+      await page.getByRole('menuitem', { name: 'Remove row' }).click();
+    }
+    await expect(table.getByText('3 rows')).toBeVisible();
+    const three = await settled(page, FIEL);
+    expect(items(three)).toEqual(['A', 'B', 'C']);
+    expect(navRect(three)).toMatchObject({ width: 240, height: 180 });
+    await expect(incomplete.getByText('The component does not fit')).toBeHidden();
+    expect(three).not.toMatch(/content larger than the box/);
+    await closeWindows(page, ['table', 'incomplete']);
+    previousDisk = three;
   });
 });

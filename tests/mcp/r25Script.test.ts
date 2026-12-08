@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -26,7 +26,10 @@ interface ToolReply {
 let root: string;
 let client: Client;
 
-async function call(name: string, args: Record<string, unknown> = {}): Promise<ToolReply> {
+async function call(
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<ToolReply> {
   const result = await client.callTool({ name, arguments: args });
   const content = result.content as ToolReply['content'];
   const first = content[0]!;
@@ -39,7 +42,10 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<T
 
 /** The same tool call, shaped like the stdio `Connection` the proposal helpers take. */
 const connection = {
-  call: async (name: string, args: Record<string, unknown> = {}): Promise<Call<never>> => {
+  call: async (
+    name: string,
+    args: Record<string, unknown> = {},
+  ): Promise<Call<never>> => {
     const reply = await call(name, args);
     return { isError: reply.isError, data: reply.data } as unknown as Call<never>;
   },
@@ -100,7 +106,9 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(errors).toEqual([]);
     expect(data['warnings']).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 50, components: 50 });
-    const components = readdirSync(join(dir, 'components')).filter((f) => f.endsWith('.json'));
+    const components = readdirSync(join(dir, 'components')).filter((f) =>
+      f.endsWith('.json'),
+    );
     expect(components).toHaveLength(50);
     for (const file of components) {
       expect(readJson(join(dir, 'components', file))['formatVersion'], file).toBe(4);
@@ -114,7 +122,9 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     const { data, errors } = await validate('m3-fiel-v3');
     expect(data['valid']).toBe(false);
     expect(errors).toHaveLength(15);
-    expect(errors.every((e) => e.message === 'only allowed with formatVersion 4')).toBe(true);
+    expect(errors.every((e) => e.message === 'only allowed with formatVersion 4')).toBe(
+      true,
+    );
     expect(errors.map((e) => `${e.file} ${e.path}`).sort()).toEqual(
       [
         ['chip', 'template.children[1].runs'],
@@ -137,12 +147,13 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
         .sort(),
     );
     // card.json and list-item.json have no format 4 key.
-    expect(errors.some((e) => /card\.json|list-item\.json/.test(e.file ?? ''))).toBe(false);
+    expect(errors.some((e) => /card\.json|list-item\.json/.test(e.file ?? ''))).toBe(
+      false,
+    );
     expect(data['warnings']).toEqual([]);
     expect(snapshot(dir)).toEqual(before);
   });
 });
-
 
 describe('R25.22 to R25.23: tokens (CF5)', () => {
   it('R25.22 — the library with tokens builds and validates', async () => {
@@ -155,7 +166,10 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(26);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
-    expect(spec['tokens'].values.primary).toMatchObject({ light: '#6750A4', dark: '#D0BCFF' });
+    expect(spec['tokens'].values.primary).toMatchObject({
+      light: '#6750A4',
+      dark: '#D0BCFF',
+    });
     expect(spec['tokens'].values['radius-md']).toBe(12);
     const card = readJson(join(dir, 'components/card.json'));
     expect(card['formatVersion']).toBe(4);
@@ -183,7 +197,8 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     const old = await validate('m3-tokens-v14');
     expect(old.data['valid']).toBe(false);
     expect(old.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(true);
-    const by = (version: number) => count(old.errors, `only allowed with formatVersion ${version}`);
+    const by = (version: number) =>
+      count(old.errors, `only allowed with formatVersion ${version}`);
     expect(by(15)).toBe(2);
     expect(by(17)).toBe(6);
     expect(by(18)).toBe(28);
@@ -194,7 +209,6 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(old.errors).toHaveLength(100);
     expect(old.data['moreErrors']).toBe(261);
     const known = [15, 17, 18, 21, 23, 26].reduce((sum, v) => sum + by(v), 0);
-    expect(by(16) + (old.data['moreErrors'] as number)).toBe(276 + 261 - (100 - known - by(16)) - 0);
     expect(known + by(16)).toBe(100);
     expect(100 + (old.data['moreErrors'] as number) - known).toBe(276);
     expect(snapshot(dir)).toEqual(before);
@@ -216,7 +230,7 @@ describe('R25.37 to R25.39: icons (CF7)', () => {
   });
 
   it('R25.38 — validation refuses a literal icon name outside the set', async () => {
-    const dir = buildR25Library(root, 'icones-erro');
+    buildR25Library(root, 'icones-erro');
     const { data, errors } = await validate('icones-erro');
     expect(data['valid']).toBe(false);
     expect(errors).toEqual([
@@ -226,10 +240,14 @@ describe('R25.37 to R25.39: icons (CF7)', () => {
         message: 'the icon "nuvem" does not exist in the icon set (icons/set.json)',
       }),
     ]);
-    const messages = ((data['warnings'] ?? []) as Issue[]).map((w) => w.message).join('\n');
+    const messages = ((data['warnings'] ?? []) as Issue[])
+      .map((w) => w.message)
+      .join('\n');
     expect(messages).toContain('unknown icon: nuvem');
-    expect(readJson(join(buildR25Library(root, 'icones'), 'components/badge.json'))['template'].children[0].name).not.toBe('nuvem');
-    expect(existsSync(dir)).toBe(true);
+    expect(
+      readJson(join(buildR25Library(root, 'icones'), 'components/badge.json'))['template']
+        .children[0].name,
+    ).not.toBe('nuvem');
   });
 
   it('R25.39 — validation refuses a missing icons file and icons in an old version', async () => {
@@ -253,7 +271,9 @@ describe('R25.37 to R25.39: icons (CF7)', () => {
         message: 'only allowed with formatVersion 15',
       }),
     ]);
-    expect(existsSync(join(buildR25Library(root, 'icones'), 'icons/set.json'))).toBe(true);
+    expect(existsSync(join(buildR25Library(root, 'icones'), 'icons/set.json'))).toBe(
+      true,
+    );
   });
 });
 
@@ -269,7 +289,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(old.data['valid']).toBe(false);
     expect(old.errors).toHaveLength(46);
     expect(old.errors.every((e) => e.file === 'components/divider.json')).toBe(true);
-    expect(old.errors.every((e) => e.message === 'only allowed with formatVersion 4')).toBe(true);
+    expect(
+      old.errors.every((e) => e.message === 'only allowed with formatVersion 4'),
+    ).toBe(true);
     const paths = old.errors.map((e) => e.path);
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -283,7 +305,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       expect(paths).toContain(`template.children[0].children[${i}].width`);
       expect(paths).toContain(`template.children[0].children[${i}].height`);
     }
-    expect(paths.filter((p) => p.startsWith('template.children[0].children[1].fill.cases.'))).toHaveLength(36);
+    expect(
+      paths.filter((p) => p.startsWith('template.children[0].children[1].fill.cases.')),
+    ).toHaveLength(36);
   });
 
   it('R25.44 — the structural type in validation', async () => {
@@ -303,8 +327,11 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     const old = await validate('m3-tela-st9');
     expect(old.data['valid']).toBe(false);
     expect(old.errors.every((e) => e.file === 'material3-compose.spec.json')).toBe(true);
-    const by = (version: number) => count(old.errors, `only allowed with formatVersion ${version}`);
-    const at15 = old.errors.filter((e) => e.message === 'only allowed with formatVersion 15');
+    const by = (version: number) =>
+      count(old.errors, `only allowed with formatVersion ${version}`);
+    const at15 = old.errors.filter(
+      (e) => e.message === 'only allowed with formatVersion 15',
+    );
     expect(at15.map((e) => e.path).sort()).toEqual(
       ['icons', 'layers[2].annotationTypes[25].structural', 'tokens'].sort(),
     );
@@ -316,7 +343,7 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
     const known = [15, 17, 18, 21, 23, 26].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(old.errors.length);
-    expect(old.errors.length + (old.data['moreErrors'] as number) - known).toBeGreaterThan(276);
+    expect(old.errors.length + (old.data['moreErrors'] as number) - known).toBe(276);
     expect(snapshot(tela)).toEqual(beforeTela);
   });
 });
@@ -334,7 +361,9 @@ describe('R25.49: the button library (CF9)', () => {
     expect(card['template'].stroke).toMatchObject({ align: 'outside' });
     expect(card['template'].shadow).toBeDefined();
     const tokens = buildR25Library(root, 'm3-tokens');
-    for (const file of readdirSync(join(tokens, 'components')).filter((f) => f !== 'card.json')) {
+    for (const file of readdirSync(join(tokens, 'components')).filter(
+      (f) => f !== 'card.json',
+    )) {
       expect(readFileSync(join(dir, 'components', file), 'utf8'), file).toBe(
         readFileSync(join(tokens, 'components', file), 'utf8'),
       );
@@ -361,5 +390,446 @@ describe('R25.58: the measured library (CF11)', () => {
         }),
       ]),
     );
+  });
+});
+
+/** A summary without the short code the created marking's name carries (`Card 2609f934`). */
+const unCode = (summary: unknown): string[] =>
+  (summary as string[]).map((line) => line.replace(/ [0-9a-f]{8}\b/g, ' <code>'));
+
+const IGNORED_30x16 =
+  "the `rect` gave only the position: its width and height (30×16) were ignored, the size of a materialized marking is its materialization's (160×48); none of its axes is resizable";
+
+describe('R25.45: a rect is only a position (CF8)', () => {
+  it('R25.45 — a 3 px rect is only a position, through the MCP', async () => {
+    buildR25Library(root, 'm3-tela');
+    const created = await call('create_project', { path: 'fiel-min', name: 'fiel-min' });
+    expect(created.isError).toBe(false);
+    const before = snapshot(join(root, 'fiel-min'));
+    const marking = (x: number, width: number) => ({
+      op: 'create_marking',
+      container: 'Screens',
+      annotation: { type: 'material3-compose/divider' },
+      rect: { x, y: 10, width, height: 3 },
+    });
+    const reply = await call('plan_changes', {
+      project: 'fiel-min',
+      operations: [
+        { op: 'apply_specialization', file: 'm3-tela' },
+        {
+          op: 'add_container',
+          name: 'Screens',
+          width: 200,
+          height: 120,
+          background: '#DDEEFF',
+        },
+        marking(10, 3),
+        marking(30, 0),
+      ],
+    });
+    expect(reply.isError).toBe(false);
+    expect(reply.data['valid']).toBe(true);
+    expect(reply.data['errors'] ?? []).toEqual([]);
+    const summary = (reply.data['summary'] as string[]).join('\n');
+    expect(summary).toContain('x 10, y 10, 190×1');
+    expect(summary).toContain('x 30, y 10, 170×1');
+    const warnings = reply.data['warnings'] as {
+      code: string;
+      op: number;
+      message: string;
+    }[];
+    expect(warnings.filter((w) => w.code === 'ignored-argument')).toHaveLength(2);
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: 'ignored-argument',
+        op: 2,
+        message: expect.stringContaining('its width and height (3×3) were ignored'),
+      }),
+      expect.objectContaining({
+        code: 'ignored-argument',
+        op: 3,
+        message: expect.stringContaining('its width and height (0×3) were ignored'),
+      }),
+    ]);
+    expect(warnings[0]!.message).toContain(
+      "materialization's (190×1); none of its axes is resizable",
+    );
+    expect(warnings[1]!.message).toContain(
+      "materialization's (170×1); none of its axes is resizable",
+    );
+    expect(readJson(join(root, 'fiel-min/mapping.json'))['revision']).toBe(0);
+    expect(snapshot(join(root, 'fiel-min'))).toEqual(before);
+  });
+});
+
+// The `fiel-img` project of R25.50 (the app's step, built here through a proposal the way the app applies it).
+let imgRef = '';
+let screensRef = '';
+let imgDir = '';
+
+async function buildFielImg(): Promise<void> {
+  buildR25Library(root, 'm3-img');
+  expect(
+    (await call('create_project', { path: 'fiel-img', name: 'fiel-img' })).isError,
+  ).toBe(false);
+  imgDir = join(root, 'fiel-img');
+  const proposed = await propose(connection, 'fiel-img', [
+    { op: 'apply_specialization', file: 'm3-img' },
+    {
+      op: 'add_container',
+      name: 'Screens',
+      width: 400,
+      height: 240,
+      background: '#FFFFFF',
+    },
+    {
+      op: 'create_marking',
+      container: 'Screens',
+      rect: { x: 40, y: 40, width: 160, height: 48 },
+      annotation: { type: 'material3-compose/card' },
+    },
+  ]);
+  acceptAllAndApply(imgDir, proposed.proposal.id);
+  // The app writes the package into `specs/`; the proposal carries it.
+  cpSync(
+    join(imgDir, 'proposals', proposed.proposal.id, 'specs'),
+    join(imgDir, 'specs'),
+    {
+      recursive: true,
+      force: false,
+    },
+  );
+  const markings = await call('list_markings', { project: 'fiel-img' });
+  imgRef = markings.data['markings'][0].ref as string;
+  const project = await call('get_project', { project: 'fiel-img' });
+  screensRef = project.data['containers'][0].ref as string;
+}
+
+async function decodeReply(reply: ToolReply): Promise<Raster> {
+  const image = reply.content.find((c) => c.type === 'image');
+  expect(image).toBeDefined();
+  return (await decodeImage(Buffer.from(image!.data!, 'base64'))).raster;
+}
+
+/** `sonda`: the pixel at (offset + zoom * u, offset + zoom * v) as upper-case hex, plus the channels. */
+function probe(raster: Raster, offset: number, zoom: number, u: number, v: number) {
+  const x = Math.trunc(offset + zoom * u);
+  const y = Math.trunc(offset + zoom * v);
+  const i = (y * raster.width + x) * 4;
+  const [r, g, b, a] = [...raster.data.subarray(i, i + 4)] as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  const hex = [r, g, b]
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return { hex, r, g, b, a };
+}
+
+describe('R25.51 to R25.57: the fiel-img project through the MCP (CF9, CF10)', () => {
+  beforeAll(buildFielImg, 120_000);
+
+  const plan = async (operations: unknown[], extra: Record<string, unknown> = {}) =>
+    call('plan_changes', { project: 'fiel-img', operations, ...extra });
+  const createCard = (rect: Doc) => ({
+    op: 'create_marking',
+    container: screensRef,
+    rect,
+    annotation: { type: 'material3-compose/card' },
+  });
+  /** The codes of `issues.new`, whose entries are `{ annotation, issues: [{ code, key }] }`. */
+  const issueCodes = (reply: ToolReply): string[] =>
+    ((reply.data['issues']?.new ?? []) as { issues: { code: string }[] }[]).flatMap((n) =>
+      n.issues.map((i) => i.code),
+    );
+  /** `issues.new` without the annotation's reference (the one thing a repeated plan changes). */
+  const issueItems = (reply: ToolReply) =>
+    ((reply.data['issues']?.new ?? []) as Doc[]).map((item) => ({
+      ...item,
+      annotation: undefined,
+    }));
+  const proposalsOf = () => readdirSync(join(imgDir, 'proposals')).sort();
+  const revisionOf = () => readJson(join(imgDir, 'mapping.json'))['revision'] as number;
+
+  it('the fiel-img project built here matches what R25.50 leaves on disk', () => {
+    const project = readProject(imgDir);
+    expect(project.schemaVersion).toBe(30);
+    expect(project.markings).toHaveLength(1);
+    expect(project.markings[0]!.rect).toEqual({ x: 40, y: 40, width: 160, height: 48 });
+    expect(imgRef).toMatch(/^mapping:\/\/fiel-img\/m\//);
+    expect(screensRef).toMatch(/^mapping:\/\/fiel-img\/i\//);
+  });
+
+  it('R25.51 — render_marking draws the outside ring, the shadow and the real text', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const reply = await call('render_marking', {
+      project: 'fiel-img',
+      ref: imgRef,
+      padding: 8,
+      zoom: 1,
+    });
+    expect(reply.isError).toBe(false);
+    expect(reply.data).toMatchObject({
+      width: 176,
+      height: 64,
+      zoom: 1,
+      background: 'image',
+      drawings: 1,
+      format: 'png',
+    });
+    const png = await decodeReply(reply);
+    expect([png.width, png.height]).toEqual([176, 64]);
+    for (const [u, v] of [
+      [-4, 24],
+      [80, -2],
+      [80, 50],
+    ] as const) {
+      expect(probe(png, 8, 1, u, v).hex, `ring at ${u},${v}`).toBe('1B5E20');
+    }
+    expect(probe(png, 8, 1, 22, 24).hex).toBe('6750A4');
+    const shadow = probe(png, 8, 1, 80, 54);
+    expect(shadow.r).toBe(shadow.g);
+    expect(shadow.g).toBe(shadow.b);
+    expect(shadow.r).toBeGreaterThanOrEqual(0xb0);
+    expect(shadow.r).toBeLessThanOrEqual(0xf0);
+    // The label's white fraction in the 60 × 24 crop at (58, 20): letters, not bars (~0.38).
+    let white = 0;
+    for (let y = 20; y < 44; y++)
+      for (let x = 58; x < 118; x++) {
+        const i = (y * png.width + x) * 4;
+        const d = [0, 1, 2].map((k) => 255 - png.data[i + k]!);
+        if (Math.hypot(...d) <= 0.3 * 255) white++;
+      }
+    expect(white / (60 * 24)).toBeGreaterThanOrEqual(0.08);
+    expect(white / (60 * 24)).toBeLessThanOrEqual(0.25);
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+  });
+
+  it('R25.52 — drawingMode, zoom and background; a nonexistent mode', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const dark = await call('render_marking', {
+      project: 'fiel-img',
+      ref: imgRef,
+      padding: 8,
+      zoom: 2,
+      drawingMode: 'dark',
+    });
+    expect(dark.data).toMatchObject({ width: 352, height: 128 });
+    const r2 = await decodeReply(dark);
+    expect(probe(r2, 16, 2, 22, 24).hex).toBe('D0BCFF');
+    expect(probe(r2, 16, 2, -4, 24).hex).toBe('1B5E20');
+
+    const none = await call('render_container', {
+      project: 'fiel-img',
+      ref: screensRef,
+      zoom: 2,
+      background: 'none',
+    });
+    expect(none.data['background']).toBe('none');
+    const r3 = await decodeReply(none);
+    expect([r3.width, r3.height]).toEqual([800, 480]);
+    expect(probe(r3, 0, 2, 0, 0)).toMatchObject({ a: 0, r: 0, g: 0, b: 0 });
+    expect(probe(r3, 0, 2, 62, 64).hex).toBe('6750A4');
+
+    const image = await call('render_container', {
+      project: 'fiel-img',
+      ref: screensRef,
+      zoom: 1,
+    });
+    expect(image.data['background']).toBe('image');
+    const r4 = await decodeReply(image);
+    expect([r4.width, r4.height]).toEqual([400, 240]);
+    expect(probe(r4, 0, 1, 5, 5).hex).toBe('FFFFFF');
+
+    const sepia = await call('render_marking', {
+      project: 'fiel-img',
+      ref: imgRef,
+      padding: 8,
+      zoom: 1,
+      drawingMode: 'sepia',
+    });
+    expect(sepia.isError).toBe(true);
+    expect(sepia.data['error']).toMatchObject({
+      code: 'invalid-arguments',
+      message: expect.stringContaining('sepia'),
+      drawingAxes: { mode: ['light', 'dark'] },
+    });
+    expect(sepia.data['error']).not.toHaveProperty('details');
+    expect(sepia.content.some((c) => c.type === 'image')).toBe(false);
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+  });
+
+  it('R25.53 — get_marking_image of a container with no file equals render_container', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const crop = await call('get_marking_image', {
+      project: 'fiel-img',
+      ref: imgRef,
+      mode: 'crop',
+      padding: 0,
+    });
+    expect(crop.isError, JSON.stringify(crop.data)).toBe(false);
+    expect(crop.data['drawing']).toBe('rendered');
+    expect(String(crop.data['drawingNote'])).toMatch(/text/i);
+    const gm = await decodeReply(crop);
+    expect([gm.width, gm.height]).toEqual([160, 48]);
+    const container = await decodeReply(
+      await call('render_container', { project: 'fiel-img', ref: screensRef, zoom: 1 }),
+    );
+    let differing = 0;
+    for (let y = 0; y < 48; y++)
+      for (let x = 0; x < 160; x++) {
+        const a = (y * gm.width + x) * 4;
+        const b = ((y + 40) * container.width + x + 40) * 4;
+        for (let k = 0; k < 4; k++)
+          if (gm.data[a + k] !== container.data[b + k]) {
+            differing++;
+            break;
+          }
+      }
+    expect(differing).toBe(0);
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+  });
+
+  it('R25.54 — plan_changes and a rect that is not the size', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const revision = revisionOf();
+    const proposals = proposalsOf();
+    const cardRef = imgRef;
+    const issuesOf = issueCodes;
+    const warningsOf = (reply: ToolReply) =>
+      (reply.data['warnings'] ?? []) as { code: string; message: string }[];
+
+    const a = await plan([createCard({ x: 200, y: 150, width: 30, height: 16 })]);
+    expect(a.data['valid']).toBe(true);
+    expect(issuesOf(a)).not.toContain('component-overflow');
+    expect(issuesOf(a)).toContain('required-empty');
+    expect((a.data['summary'] as string[]).join('\n')).toContain('x 200, y 150, 160×48');
+    expect(warningsOf(a)).toEqual([
+      expect.objectContaining({ code: 'ignored-argument', message: IGNORED_30x16 }),
+    ]);
+
+    const b = await plan([createCard({ x: 200, y: 150, width: 160, height: 48 })]);
+    expect(b.data['valid']).toBe(true);
+    expect((b.data['summary'] as string[]).join('\n')).toContain('x 200, y 150, 160×48');
+    expect(warningsOf(b)).toEqual([]);
+    expect(issuesOf(b)).not.toContain('component-overflow');
+
+    const c = await plan([{ op: 'update_marking', marking: cardRef, name: 'Renamed' }]);
+    expect(c.data['valid']).toBe(true);
+    expect(issuesOf(c)).not.toContain('component-overflow');
+    expect(warningsOf(c)).toEqual([]);
+
+    const d = await plan([
+      {
+        op: 'update_marking',
+        marking: cardRef,
+        rect: { x: 40, y: 40, width: 30, height: 16 },
+      },
+    ]);
+    expect(d.data['valid']).toBe(true);
+    expect((d.data['summary'] as string[]).join('\n')).toContain('x 40, y 40, 160×48');
+    expect(warningsOf(d)).toEqual([
+      expect.objectContaining({ code: 'ignored-argument', message: IGNORED_30x16 }),
+    ]);
+    expect(issuesOf(d)).not.toContain('component-overflow');
+
+    const e = await plan([
+      {
+        op: 'update_marking',
+        marking: cardRef,
+        rect: { x: 60, y: 50, width: 160, height: 48 },
+      },
+    ]);
+    expect(e.data['valid']).toBe(true);
+    expect((e.data['summary'] as string[]).join('\n')).toContain('x 60, y 50, 160×48');
+    expect(warningsOf(e)).toEqual([]);
+
+    expect(revisionOf()).toBe(revision);
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+    expect(proposalsOf()).toEqual(proposals);
+  });
+
+  it('R25.55 — propose_changes returns the same items and writes the proposal', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const batch = [createCard({ x: 200, y: 150, width: 30, height: 16 })];
+    const planned = await plan(batch);
+    const reply = await call('propose_changes', {
+      project: 'fiel-img',
+      title: 'Prova',
+      operations: batch,
+    });
+    expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+    expect(reply.data['valid']).toBe(true);
+    const codes = issueCodes;
+    expect(issueItems(reply)).toEqual(issueItems(planned));
+    expect(codes(reply)).toContain('required-empty');
+    expect(codes(reply)).not.toContain('component-overflow');
+    expect(reply.data['warnings']).toEqual([
+      expect.objectContaining({ code: 'ignored-argument', message: IGNORED_30x16 }),
+    ]);
+    expect(reply.data['proposal'].ref).toMatch(/^mapping:\/\/fiel-img\/p\//);
+    expect(
+      existsSync(join(imgDir, 'proposals', reply.data['proposal'].id, 'proposal.json')),
+    ).toBe(true);
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+  });
+
+  it('R25.56 — operationsFile applies a batch saved in a file', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const batch = [createCard({ x: 200, y: 150, width: 30, height: 16 })];
+    writeFileSync(join(root, 'lote.json'), JSON.stringify(batch));
+    const inline = await plan(batch);
+    const relative = await plan([], {
+      operations: undefined,
+      operationsFile: 'lote.json',
+    });
+    const absolute = await plan([], {
+      operations: undefined,
+      operationsFile: join(root, 'lote.json'),
+    });
+    for (const reply of [relative, absolute]) {
+      expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+      expect(reply.data['valid']).toBe(true);
+      expect(unCode(reply.data['summary'])).toEqual(unCode(inline.data['summary']));
+      expect(reply.data['changes']).toEqual(inline.data['changes']);
+      expect(issueItems(reply)).toEqual(issueItems(inline));
+    }
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
+  });
+
+  it('R25.57 — the operationsFile refusals', async () => {
+    const hash = hashOf(join(imgDir, 'mapping.json'));
+    const batch = [createCard({ x: 200, y: 150, width: 30, height: 16 })];
+    writeFileSync(join(root, 'lote.json'), JSON.stringify(batch));
+    const outside = join(makeR25Root(), 'lote-fora.json');
+    writeFileSync(outside, JSON.stringify(batch));
+    writeFileSync(join(root, 'quebrado.json'), '[{"op":"add_container",,}]');
+    const run = (args: Record<string, unknown>) =>
+      call('plan_changes', { project: 'fiel-img', ...args });
+
+    const both = await run({ operations: batch, operationsFile: 'lote.json' });
+    expect(both.isError).toBe(true);
+    expect(both.data['error'].code).toBe('invalid-arguments');
+    expect(both.data['error'].message).toMatch(
+      /provide `operations` or `operationsFile`, not both/,
+    );
+
+    const out = await run({ operationsFile: outside });
+    expect(out.isError).toBe(true);
+    expect(out.data['error'].code).toBe('outside-roots');
+
+    const broken = await run({ operationsFile: 'quebrado.json' });
+    expect(broken.isError).toBe(true);
+    expect(broken.data['error'].code).toBe('invalid-arguments');
+    expect(broken.data['error'].message).toContain('quebrado.json');
+    expect(broken.data['error'].message).toMatch(/position|line \d+ column \d+/);
+
+    const neither = await run({});
+    expect(neither.isError).toBe(true);
+    expect(neither.data['error'].code).toBe('invalid-arguments');
+    expect(hashOf(join(imgDir, 'mapping.json'))).toBe(hash);
   });
 });
