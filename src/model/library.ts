@@ -1,12 +1,7 @@
 import type { ComponentFile } from './components/componentFormat';
-import { isRowsNode, isRunsKey, rowScopeKeys } from './components/componentFormat';
 import { componentSlots, slotKey } from './components/slots';
 import { resolvePath, type TextFile } from './components/library';
-import {
-  CONTAINER_PREFIX,
-  isContainerFieldShape,
-  isReservedFieldName,
-} from './components/expressions';
+import { CONTAINER_PREFIX, isContainerFieldShape } from './components/expressions';
 import { citedContainerNames } from './components/container';
 import {
   collectFieldKeys,
@@ -53,9 +48,15 @@ import {
 } from './libraryComponentNodes';
 import { libraryIssue } from './libraryIssue';
 import {
+  fieldReferences,
+  imageChecks,
+  previewRows,
+  repeatChecks,
+  rowsChecks,
+} from './libraryRows';
+import {
   MAX_IMAGES_TOTAL_BYTES,
   citedImages,
-  imageNodes,
   imageProblems,
   imageSize,
 } from './libraryImages';
@@ -203,48 +204,6 @@ function fieldKeys(type: SpecAnnotationType): Map<string, SpecField> {
 }
 
 /**
- * Where each field key is cited in the template's JSON (first place of each), with the path
- * inside the file. Mirrors `referencedFields` (`$field`, `$has`, `$switch` and the first item of
- * `$eq`), which only returns the keys.
- */
-function fieldReferences(
-  node: unknown,
-  path: string,
-  out: Map<string, string> = new Map(),
-  runsItem = false,
-): Map<string, string> {
-  if (Array.isArray(node)) {
-    node.forEach((item, i) => fieldReferences(item, `${path}[${i}]`, out, runsItem));
-    return out;
-  }
-  if (!isRecord(node)) return out;
-  const isRepeat = isRowsNode(node, runsItem);
-  const rowKeys = isRepeat ? rowScopeKeys(node) : [];
-  for (const [key, value] of Object.entries(node)) {
-    const at = `${path}.${key}`;
-    // `repeat` and `polyline`: the `template` (or the `x` and `y`) reads columns of the row (see `repeatChecks`), not fields of the type.
-    if (rowKeys.includes(key)) continue;
-    if (isRepeat && key === 'field' && typeof value === 'string') {
-      if (!out.has(value)) out.set(value, at);
-    } else if (
-      (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
-      typeof value === 'string'
-    ) {
-      // `$index` is the row index of a `repeat`, `$anchor.*` come from the anchor and `$container.*` from the
-      // container: they are not fields of the type.
-      if (!out.has(value) && (key === '$rows' || !isReservedFieldName(value)))
-        out.set(value, at);
-    } else if (key === '$eq' && Array.isArray(value) && typeof value[0] === 'string') {
-      if (!out.has(value[0]) && !isReservedFieldName(value[0]))
-        out.set(value[0], `${at}[0]`);
-    } else {
-      fieldReferences(value, at, out, isRunsKey(node, key));
-    }
-  }
-  return out;
-}
-
-/**
  * `$container.<name>` in the template and in the `sizing`: a name that is neither `width`, `height` nor a
  * set of the component's specialization (`containerClasses`) is `field does not exist` (stage #1901,
  * decision 4). The name is not a field of the type, so it never reaches `library.fieldUndeclared`.
@@ -266,74 +225,6 @@ function containerNameChecks(
       out.error(path, where, 'library.containerFieldUnknown', { name, typeId: type.id });
     }
   }
-}
-
-/** Where the template's JSON uses `$rows` (the field's key and its path). */
-function rowsReferences(
-  node: unknown,
-  path: string,
-  out: { key: string; path: string }[] = [],
-): { key: string; path: string }[] {
-  if (Array.isArray(node)) {
-    node.forEach((item, i) => rowsReferences(item, `${path}[${i}]`, out));
-    return out;
-  }
-  if (!isRecord(node)) return out;
-  for (const [key, value] of Object.entries(node)) {
-    if (key === '$rows' && typeof value === 'string')
-      out.push({ key: value, path: `${path}.${key}` });
-    else rowsReferences(value, `${path}.${key}`, out);
-  }
-  return out;
-}
-
-/** The `repeat` nodes (and the `runs` table items, `{ field, template }`) of the template's JSON, with each one's path (nested ones do not exist). */
-function repeatNodes(
-  node: unknown,
-  path: string,
-  out: { path: string; node: Record<string, unknown> }[] = [],
-  runsItem = false,
-): { path: string; node: Record<string, unknown> }[] {
-  if (Array.isArray(node)) {
-    node.forEach((item, i) => repeatNodes(item, `${path}[${i}]`, out, runsItem));
-    return out;
-  }
-  if (!isRecord(node)) return out;
-  if (isRowsNode(node, runsItem)) {
-    out.push({ path, node });
-    return out;
-  }
-  for (const [key, value] of Object.entries(node))
-    repeatNodes(value, `${path}.${key}`, out, isRunsKey(node, key));
-  return out;
-}
-
-/**
- * The `image` nodes with `src: { "$field": … }` of the template's JSON, with the `src` path and
- * the `repeat` that wraps them (`undefined` outside a `repeat`). A literal `src` of invalid shape
- * is a level 1 error (the parser).
- */
-function imageFieldNodes(
-  node: unknown,
-  path: string,
-  repeat: Record<string, unknown> | undefined,
-): { srcPath: string; key: string; repeat: Record<string, unknown> | undefined }[] {
-  const out: {
-    srcPath: string;
-    key: string;
-    repeat: Record<string, unknown> | undefined;
-  }[] = [];
-  for (const image of imageNodes(node, path, repeat)) {
-    const src = image.src;
-    if (isRecord(src) && typeof src.$field === 'string') {
-      out.push({
-        srcPath: `${image.path}.src.$field`,
-        key: src.$field,
-        repeat: image.repeat,
-      });
-    }
-  }
-  return out;
 }
 
 /** The code and parameters that a parser (warnings, version contract) already brings. */
@@ -1204,165 +1095,6 @@ function inheritChecks(
       out.error(path, `inherit.${key}`, 'library.inheritFieldKind', { key });
     else if (!offered.has(name))
       out.warning(path, `inherit.${key}`, 'library.inheritNotOffered', { name });
-  }
-}
-
-/** The `preview` of a `table` field is a list of rows, and the rows' columns exist. */
-function previewRows(
-  type: SpecAnnotationType,
-  field: Extract<SpecField, { type: 'table' }>,
-  key: string,
-  value: unknown,
-  path: string,
-  out: Collector,
-): void {
-  if (value === null) return;
-  if (!Array.isArray(value)) {
-    out.warning(path, `preview.${key}`, 'library.previewTableNotList', {
-      key,
-      typeId: type.id,
-    });
-    return;
-  }
-  const columns = new Set(field.columns.map((c) => c.key));
-  value.forEach((row: unknown, i) => {
-    if (!isRecord(row)) return;
-    for (const column of Object.keys(row)) {
-      if (column === '_id' || columns.has(column)) continue;
-      out.warning(
-        path,
-        `preview.${key}[${i}].${column}`,
-        'library.previewColumnUnknown',
-        {
-          column,
-          key,
-          typeId: type.id,
-        },
-      );
-    }
-  });
-}
-
-/** The error code of a rows node whose field is not a table: the `polyline`, a `$join` (its body is at `….$join`) or a `repeat`. */
-function notTableCode(
-  node: Record<string, unknown>,
-  at: string,
-): 'library.polylineNotTable' | 'library.joinNotTable' | 'library.repeatNotTable' {
-  if (node.type === 'polyline') return 'library.polylineNotTable';
-  return at.endsWith('.$join') ? 'library.joinNotTable' : 'library.repeatNotTable';
-}
-
-/**
- * The drawing's `repeat`s, `polyline`s and `$join`s: the cited field is a `table` of the type (error if it exists
- * and is not) and the row's expressions (the `template` of a `repeat` or a `$join`, the `x` and `y` of a `polyline`)
- * only read columns of that table or fields of the type (error on the others). Returns the type's
- * field keys (that are not columns) read in them, for the unused-field warning.
- */
-function repeatChecks(
-  type: SpecAnnotationType,
-  path: string,
-  rawTemplate: unknown,
-  out: Collector,
-): Set<string> {
-  const fields = new Map(type.fields.map((f) => [f.key, f]));
-  const innerUsed = new Set<string>();
-  for (const { path: at, node } of repeatNodes(rawTemplate, 'template')) {
-    const key = typeof node.field === 'string' ? node.field : undefined;
-    const table = key === undefined ? undefined : fields.get(key);
-    // A nonexistent field was already pointed out ("the drawing uses the field ..., which the type does not declare").
-    if (table !== undefined && table.type !== 'table') {
-      out.error(path, `${at}.field`, notTableCode(node, at), {
-        key: key ?? '',
-        fieldType: table.type,
-        typeId: type.id,
-      });
-    }
-    const columns = new Set(
-      table?.type === 'table' ? table.columns.map((c) => c.key) : [],
-    );
-    const inner = new Map<string, string>();
-    for (const rowKey of rowScopeKeys(node))
-      fieldReferences(node[rowKey], `${at}.${rowKey}`, inner);
-    for (const [name, where] of inner) {
-      if (columns.has(name)) continue;
-      const own = fields.get(name);
-      if (own === undefined) {
-        if (table?.type === 'table') {
-          out.error(path, where, 'library.repeatRowUnknownColumn', {
-            name,
-            key: key ?? '',
-            typeId: type.id,
-          });
-        } else {
-          out.error(path, where, 'library.repeatRowUnknown', { name, typeId: type.id });
-        }
-      } else {
-        innerUsed.add(name);
-      }
-    }
-  }
-  return innerUsed;
-}
-
-/** `$rows` counts the rows of a `table` of the type (a field of another kind is an error; a nonexistent one was already pointed out). */
-function rowsChecks(
-  type: SpecAnnotationType,
-  path: string,
-  rawTemplate: unknown,
-  out: Collector,
-): void {
-  const fields = new Map(type.fields.map((f) => [f.key, f]));
-  for (const { key, path: at } of rowsReferences(rawTemplate, 'template')) {
-    const field = fields.get(key);
-    if (field !== undefined && field.type !== 'table')
-      out.error(path, at, 'library.rowsNotTable', {
-        key,
-        fieldType: field.type,
-        typeId: type.id,
-      });
-  }
-}
-
-/**
- * The `src` of an `image` node bound to a field (`{ "$field": k }`) reads a text: outside a
- * `repeat`, `k` is a `string` field of the type; inside, it is a `string` column of the `repeat`'s
- * `table` (which shadows the type's field) or, if not a column, a `string` field of the type. A
- * nonexistent key is already pointed out by the other checks; no origin is declared.
- */
-function imageChecks(
-  type: SpecAnnotationType,
-  path: string,
-  rawTemplate: unknown,
-  out: Collector,
-): void {
-  const fields = new Map(type.fields.map((f) => [f.key, f]));
-  for (const { srcPath, key, repeat } of imageFieldNodes(
-    rawTemplate,
-    'template',
-    undefined,
-  )) {
-    const table = repeat === undefined ? undefined : fields.get(String(repeat.field));
-    const column =
-      table?.type === 'table' ? table.columns.find((c) => c.key === key) : undefined;
-    if (column !== undefined) {
-      if (column.type !== 'string') {
-        out.error(path, srcPath, 'library.imageColumnNotString', {
-          key,
-          table: table?.key ?? '',
-          typeId: type.id,
-          fieldType: column.type,
-        });
-      }
-      continue;
-    }
-    const own = fields.get(key);
-    if (own !== undefined && own.type !== 'string') {
-      out.error(path, srcPath, 'library.imageFieldNotString', {
-        key,
-        fieldType: own.type,
-        typeId: type.id,
-      });
-    }
   }
 }
 

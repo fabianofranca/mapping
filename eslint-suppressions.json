@@ -301,7 +301,7 @@
   },
   "src/model/library.ts": {
     "complexity": {
-      "count": 7
+      "count": 4
     }
   },
   "src/model/libraryDrawing.ts": {

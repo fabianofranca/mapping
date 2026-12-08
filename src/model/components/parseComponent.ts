@@ -3424,7 +3424,8 @@ function collectIssues(
     if (!isRecord(input.preview)) add(out, 'preview', 'expected an object');
     else
       for (const [key, v] of Object.entries(input.preview)) {
-        if (Array.isArray(v)) checkPreviewRows(v, join('preview', key), out);
+        if (Array.isArray(v))
+          checkPreviewRows(v, join('preview', key), out, previewDepth(version));
         else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
           add(
             out,
@@ -3624,13 +3625,24 @@ function slotBoxIssues(template: unknown, slots: readonly RawSlot[]): ComponentI
   return out;
 }
 
-/** Rows of a `table` field's `preview`: objects with text, number or null values. */
-function checkPreviewRows(rows: unknown[], path: string, out: Ctx): void {
+/** How many levels of nested rows a `preview` row may carry: none before formatVersion 4, `TABLE_MAX_DEPTH` from it. */
+function previewDepth(version: unknown): number {
+  const v4 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
+  return v4 ? TABLE_MAX_DEPTH : 1;
+}
+
+/**
+ * Rows of a `table` field's `preview`: objects with text, number or null values; from formatVersion 4 a cell may be
+ * the list of the rows of a nested table (`depth` is how many levels the rows may still go down, the rows themselves included).
+ */
+function checkPreviewRows(rows: unknown[], path: string, out: Ctx, depth: number): void {
   rows.forEach((row, i) => {
     const at = `${path}[${i}]`;
     if (!isRecord(row)) return add(out, at, 'expected an object (a row)');
     for (const [column, v] of Object.entries(row)) {
-      if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
+      if (Array.isArray(v) && depth > 1)
+        checkPreviewRows(v, join(at, column), out, depth - 1);
+      else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
         add(out, join(at, column), 'expected text, a number or null');
     }
   });
