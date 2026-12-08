@@ -1,0 +1,25 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "chip",
+  "name": "Chip",
+  "size": { "width": 96, "height": 32 },
+  "preview": { "label": "Chip" },
+  "template": {
+    "type": "frame",
+    "name": "chip",
+    "layout": { "type": "row", "align": "center", "padding": 8 },
+    "fill": { "$token": "surface" },
+    "cornerRadius": 16,
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": { "$field": "label", "default": "Chip" },
+        "font": { "size": 14 },
+        "color": { "$token": "ink" },
+        "width": "hug"
+      }
+    ]
+  }
+}

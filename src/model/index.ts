@@ -103,6 +103,7 @@ export {
 } from './libraryImages';
 export * from './bundledLibrary';
 export * from './catalog';
+export * from './catalogPage';
 export * from './catalogSheet';
 export * from './specVersions';
 export * from './libraryMigrations';

@@ -1,0 +1,25 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "card",
+  "name": "Card",
+  "size": { "width": 200, "height": 96 },
+  "preview": { "title": "Card" },
+  "template": {
+    "type": "frame",
+    "name": "card",
+    "layout": { "type": "row", "align": "center", "padding": 16 },
+    "fill": { "$token": "surface" },
+    "cornerRadius": 12,
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Card" },
+        "font": { "size": 16, "weight": 500 },
+        "color": { "$token": "ink" },
+        "width": "hug"
+      }
+    ]
+  }
+}

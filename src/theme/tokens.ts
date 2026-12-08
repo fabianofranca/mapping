@@ -355,6 +355,10 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-dialog-md': '560px',
   'size-dialog-lg': '820px',
   'size-dialog-lg-height': '640px',
+  /** Width of the "On this page" column of the maximized Catalog page. */
+  'size-catalog-index': '200px',
+  /** Floor of the Catalog window's component list: about four rows stay reachable; the area above scrolls instead. */
+  'size-catalog-list-min': '144px',
   'size-help-nav': '200px',
   'size-home-side': '240px',
   'size-home-main': '960px',

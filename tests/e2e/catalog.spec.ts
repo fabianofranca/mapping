@@ -62,15 +62,12 @@ test('Open library: list, Button page and playground that redraws', async ({ pag
   await list.locator('button[data-type-id="m3-button"]').click();
   const article = screen.getByRole('article', { name: 'Button' });
   await expect(article).toBeVisible();
-  for (const heading of [
-    'Document',
-    'Properties',
-    'Code',
-    'Sources',
-    'Gallery',
-    'Playground',
-  ]) {
-    await expect(article.getByRole('heading', { name: heading })).toBeVisible();
+  for (const heading of ['Document', 'Properties', 'Sources', 'Gallery', 'Playground']) {
+    await expect(article.getByRole('region', { name: heading })).toBeVisible();
+  }
+  // The fixture's Button declares no `code`: that section is not shown.
+  for (const heading of ['Code']) {
+    await expect(article.getByRole('region', { name: heading })).toHaveCount(0);
   }
 
   // Playground: changing the Label changes the drawn image.
