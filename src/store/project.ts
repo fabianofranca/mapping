@@ -1423,8 +1423,9 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       store.apply((p) => model.setFieldValue(p, annotationId, key, value)),
     setFieldValues: (annotationId: string, values: Readonly<Record<string, JsonValue>>) =>
       store.apply((p) => model.setFieldValues(p, annotationId, values)),
-    addTableRow: (annotationId: string, key: string) =>
-      create((rowId) => (p) => model.addTableRow(p, annotationId, key, rowId)),
+    /** Adds a row to the field's own table, or, with `parent`, to a nested table of the field's tree (one undo entry). */
+    addTableRow: (annotationId: string, key: string, parent?: model.RowParent) =>
+      create((rowId) => (p) => model.addTableRow(p, annotationId, key, rowId, parent)),
     setTableCell: (
       annotationId: string,
       key: string,

@@ -5,7 +5,7 @@ import {
   type Project,
 } from '../../model';
 import type { RevealTarget } from '../../store/reveal';
-import { fieldLocation, isTableField } from '../../store/tableWindow';
+import { isTableField, rowLocation } from '../../store/tableWindow';
 import { selectThread } from '../../store/threadUi';
 import { expandSections, goToAnnotation } from '../../store/ui';
 import type { EditorContextValue } from '../EditorContext';
@@ -43,7 +43,7 @@ function goToPart(
     openTableAt(
       editor,
       project,
-      { ...fieldLocation(annotation.id, target.key), rowId: target.rowId },
+      rowLocation(project, annotation.id, target.key, target.rowId),
       null,
     );
     return;

@@ -11,6 +11,7 @@ import {
 import { readSetting, writeSetting } from '../utils/safeStorage';
 import {
   clampLocation,
+  locationOfRow,
   schemaOfField,
   type TableLocation,
   type TableView,
@@ -142,6 +143,29 @@ export function clearTableFocus(): void {
 /** The location of a `table` field of an annotation, level 1 with no row. */
 export function fieldLocation(annotationId: string, fieldKey: string): TableLocation {
   return { annotationId, fieldKey, steps: [], rowId: null };
+}
+
+/**
+ * The location of a row of a `table` field's tree at any level (decision 25 of #4119): the rows above it are the
+ * steps, so pending-item links, citation chips and conversations land on a nested row. A row that is gone gives
+ * the field's level 1 with the row selected.
+ */
+export function rowLocation(
+  project: Project,
+  annotationId: string,
+  fieldKey: string,
+  rowId: string,
+): TableLocation {
+  const annotation = projectIndex(project).annotations.get(annotationId);
+  const type = annotation ? typeOfAnnotation(project, annotation)?.type : undefined;
+  const field = type ? fieldOf(type, fieldKey) : null;
+  return locationOfRow(
+    annotationId,
+    fieldKey,
+    field?.type === 'table' ? field : null,
+    annotation?.values?.[fieldKey],
+    rowId,
+  );
 }
 
 /**

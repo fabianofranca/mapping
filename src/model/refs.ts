@@ -14,6 +14,7 @@ import { fieldOf, getSpec, sharesTag, typeOfAnnotation } from './specLookup';
 import {
   findTableRow,
   parentSteps,
+  rowPathText,
   visitTableTree,
   type RowStep,
   type TableShape,
@@ -224,6 +225,27 @@ export function refLabel(
     case 'field':
       return `${owner}.${target.field?.label ?? target.key}`;
   }
+}
+
+/**
+ * `refLabel` for the screens: a nested row is named by the rows above it, `Owner.<outer row> › <row>` (decision 25 of
+ * #4119); every other target is `refLabel`'s. `refLabel` itself keeps the row's own text (the MCP and the displays read it).
+ */
+export function refPathLabel(
+  p: Project,
+  ref: RefValue,
+  texts: LabelTexts = DEFAULT_LABEL_TEXTS,
+): string {
+  const target = resolveRef(p, ref);
+  if (target?.kind !== 'row' || target.parents.length === 0)
+    return refLabel(p, ref, texts);
+  const found = findTableRow(
+    target.annotation.values?.[target.key],
+    target.field?.type === 'table' ? target.field : null,
+    target.row._id,
+  );
+  if (!found) return refLabel(p, ref, texts);
+  return `${annotationRefLabel(p, target.annotation, texts)}.${rowPathText(found)}`;
 }
 
 const SIMPLE_TYPES: ReadonlySet<string> = new Set([

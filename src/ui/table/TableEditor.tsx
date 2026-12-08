@@ -2,7 +2,13 @@ import type { ComponentChildren, RefObject } from 'preact';
 import { useRef } from 'preact/hooks';
 import { ariaKeys, SHORTCUT_LABELS } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import { fieldLabel, type JsonValue, type SpecField, type TableRow } from '../../model';
+import {
+  fieldLabel,
+  type JsonValue,
+  type RowParent,
+  type SpecField,
+  type TableRow,
+} from '../../model';
 import type { ActionResult } from '../../store/history';
 import type { TableWidthScope } from '../../store/tableColumns';
 import { Button, HelpTip } from '../controls';
@@ -17,7 +23,12 @@ import { TableGrid, type TableGridProps } from './TableGrid';
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
 export interface TableEditorProps {
+  /** The table shown: a `table` field, or a nested `table` column (a level below the first). */
   readonly field: TableFieldDef;
+  /** Key of the top-level `table` field whose tree holds the rows; `field.key` on the field's own table. */
+  readonly rootKey?: string;
+  /** The row and column that hold this table when it is nested. */
+  readonly parent?: RowParent;
   readonly rows: readonly TableRow[];
   readonly readOnly: boolean;
   /**
@@ -135,8 +146,9 @@ export function TableEditor({
   styleNote,
   ...grid
 }: TableEditorProps) {
-  const { field, rows, readOnly, annotationId } = grid;
-  const review = useReviewParts(field.key, annotationId);
+  const { field, rows, readOnly, annotationId, parent } = grid;
+  const rootKey = grid.rootKey ?? field.key;
+  const review = useReviewParts(rootKey, annotationId, parent);
   const gridRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const addRow = useAddRow(onAddRow, readOnly, gridRef);
@@ -144,8 +156,8 @@ export function TableEditor({
   return (
     <div
       class="props-wide table-field"
-      data-focus={field.key}
-      data-field={annotationId === undefined ? undefined : field.key}
+      data-focus={parent === undefined ? field.key : undefined}
+      data-field={annotationId === undefined ? undefined : rootKey}
       // In the Details the annotation card already carries `data-annotation`; the pane has no card.
       data-annotation={chrome === 'pane' ? annotationId : undefined}
       onKeyDown={(e) => {
@@ -172,16 +184,23 @@ export function TableEditor({
 }
 
 /** The review extension's parts (mark, area below the head, note); empty outside a review. */
-function useReviewParts(key: string, annotationId: string | undefined) {
+function useReviewParts(
+  key: string,
+  annotationId: string | undefined,
+  parent: RowParent | undefined,
+) {
   const inherited = useDetailsExtension();
   if (!inherited || annotationId === undefined) {
     return { mark: null, below: null, note: null };
   }
   const slot = `values.${key}`;
+  const note = inherited.tableRows(annotationId, key, parent)?.note ?? null;
+  // The field's change mark belongs to its own table; a sub-table only has its removed-rows note (decision 27 of #4119).
+  if (parent !== undefined) return { mark: null, below: null, note };
   return {
     mark: inherited.mark(annotationId, slot),
     below: inherited.below(annotationId, slot),
-    note: inherited.tableRows(annotationId, key)?.note ?? null,
+    note,
   };
 }
 

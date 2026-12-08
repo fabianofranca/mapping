@@ -4,13 +4,18 @@ import type { EditorPanelProps } from '../../app/EditorPanel';
 import { t } from '../../i18n';
 import {
   fieldOf,
-  tableRows,
   typeOfAnnotation,
   type Annotation,
   type Project,
   type SpecField,
+  type TableRow,
 } from '../../model';
-import { schemaOfField, subTableColumns } from '../../store/tableNavigation';
+import {
+  schemaOfField,
+  subTableColumns,
+  tableAtDepth,
+  type TableLocation,
+} from '../../store/tableNavigation';
 import {
   clampTableLocation,
   clearTableFocus,
@@ -28,14 +33,14 @@ import { annotationLabel, arrowText, markingLabel } from '../labels';
 import { OpenMarkContext } from '../review/ChangeMark';
 import { useReviewItemExtension, useShownReviewItem } from '../review/reviewItem';
 import { ToolWindow } from '../ToolWindow';
-import { BoundTable } from './BoundTable';
+import { BoundTable, styledTableRows, type NestedLevel } from './BoundTable';
 import { findTableCell } from './tableFocus';
 import { TableNavigator, type TableTable } from './TableNavigator';
 import { TableWindowActions } from './TableWindowActions';
 
 // The Table window (TW3, decisions 9, 10 and 18 of #4118): the table the location points to, kept
-// on the selection while it follows it. Level 1 is the shared `BoundTable`; deeper levels are
-// read-only until #4119.
+// on the selection while it follows it. Every level is the shared `BoundTable`: level 1 over the field,
+// the deeper ones over a nested `table` column, with the same actions (decision 25 of #4119).
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
@@ -50,6 +55,55 @@ function shownOf(project: Project, annotationId: string, fieldKey: string): Show
   if (!annotation || !type || fieldOf(type, fieldKey)?.type !== 'table') return null;
   const fields = type.fields.filter((f): f is TableFieldDef => f.type === 'table');
   return { annotation, fields };
+}
+
+/**
+ * What a level's `BoundTable` binds to: the spec table that level shows and, below the first, the row and column
+ * that hold it (the location's step above it) and the sub-table columns from the field down (the widths' key).
+ * `null` when the location no longer names a nested `table` column.
+ */
+function levelBinding(
+  fields: readonly TableFieldDef[],
+  location: TableLocation,
+  rows: readonly TableRow[],
+  index: number,
+): { readonly field: TableFieldDef; readonly level?: NestedLevel } | null {
+  const root = fields.find((f) => f.key === location.fieldKey);
+  const field = root ? tableAtDepth(root, location.steps, index) : null;
+  if (!root || !field) return null;
+  const step = location.steps[index - 1];
+  if (index === 0) return { field };
+  if (!step) return null;
+  return {
+    field,
+    level: {
+      rootKey: root.key,
+      parent: { rowId: step.rowId, column: step.column },
+      rows,
+      path: location.steps.slice(0, index).map((s) => s.column),
+    },
+  };
+}
+
+/**
+ * The tables of the shown annotation (a `table` field each, with the rows it shows, the style's while a linked table
+ * follows it) and whether the open one follows its style (read-only at every level below it too).
+ */
+function tablesOf(
+  project: Project,
+  shown: Shown | null,
+  location: TableLocation | null,
+): { readonly tables: TableTable[]; readonly followsStyle: boolean } {
+  if (!shown) return { tables: [], followsStyle: false };
+  const styled = (f: TableFieldDef) => styledTableRows(project, shown.annotation, f);
+  const open = shown.fields.find((f) => f.key === location?.fieldKey);
+  return {
+    tables: shown.fields.map((f) => ({
+      schema: schemaOfField(f),
+      rows: styled(f).rows,
+    })),
+    followsStyle: open ? styled(open).followsStyle : false,
+  };
 }
 
 function ownerName(project: Project, annotation: Annotation): string {
@@ -131,11 +185,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
   const shown = location
     ? shownOf(project, location.annotationId, location.fieldKey)
     : null;
-  const tables: TableTable[] =
-    shown?.fields.map((f) => ({
-      schema: schemaOfField(f),
-      rows: tableRows(shown.annotation.values?.[f.key]),
-    })) ?? [];
+  const { tables, followsStyle } = tablesOf(project, shown, location);
   const showView = tables.some((x) => subTableColumns(x.schema).length > 0);
   // Not in the header: beside the eight tabs it has room for the close button only at 900 px.
   const actions = <TableWindowActions showView={showView} />;
@@ -153,17 +203,17 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
                 view={tableView.value}
                 onLocation={setTableLocation}
                 actions={actions}
-                bindLevel={(_level, index) => {
-                  if (index !== 0) return null;
-                  const field = shown.fields.find((f) => f.key === location.fieldKey);
-                  if (!field) return null;
+                bindLevel={(level, index) => {
+                  const bound = levelBinding(shown.fields, location, level.rows, index);
+                  if (!bound) return null;
                   return {
                     render: (ctx) => (
                       <BoundTable
-                        field={field}
+                        field={bound.field}
+                        {...(bound.level ? { level: bound.level } : {})}
                         annotation={shown.annotation}
                         project={project}
-                        readOnly={readOnly}
+                        readOnly={readOnly || (index > 0 && followsStyle)}
                         onGoToAnnotation={panel.onGoToAnnotation}
                         subTables={ctx.subTables}
                         chrome="pane"

@@ -16,7 +16,7 @@ import {
   type SpecAnnotationType,
   type Style,
 } from '../model';
-import { fieldLocation, isTableField } from '../store/tableWindow';
+import { isTableField, rowLocation } from '../store/tableWindow';
 import {
   goToAnnotation,
   isSectionCollapsed,
@@ -642,7 +642,7 @@ function goToIssue(
     issue.key !== undefined &&
     isTableField(project, annotation.id, issue.key)
   ) {
-    const location = { ...fieldLocation(annotation.id, issue.key), rowId: issue.rowId };
+    const location = rowLocation(project, annotation.id, issue.key, issue.rowId);
     if (openTableAt(editor, project, location, issue.column ?? null)) return;
   }
   goToAnnotation(editor.ui, annotation, issueFocusKey(issue), project);

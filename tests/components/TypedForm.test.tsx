@@ -203,3 +203,70 @@ describe('TypedForm — field groups and conditional display (stage #2918, FG3)'
     expect(screen.getByLabelText('c')).toBeTruthy();
   });
 });
+
+describe('TypedForm with a nested table column (decision 26 of #4119)', () => {
+  const nested: SpecField[] = [
+    {
+      key: 'variations',
+      type: 'table',
+      rowLabel: 'section',
+      columns: [
+        { key: 'section', type: 'string' },
+        {
+          key: 'options',
+          type: 'table',
+          columns: [{ key: 'value', type: 'string' }],
+        },
+      ],
+    },
+  ];
+  const values = {
+    variations: [
+      {
+        _id: 'v1',
+        section: 'Color',
+        options: [
+          { _id: 'o1', value: 'Black' },
+          { _id: 'o2', value: 'White' },
+        ],
+      },
+    ],
+  };
+
+  it('a table column shows its row count, read-only, with no input of its own', () => {
+    render(<TypedForm fields={nested} values={values} onChange={vi.fn()} />);
+    const row = document.querySelector('[data-row-id="v1"]')!;
+    const cells = row.querySelectorAll('[data-cell-value]');
+    expect(cells).toHaveLength(2);
+    const cell = cells[1]!;
+    expect(cell.textContent).toContain('2');
+    expect(cell.querySelector('input, select, textarea, button')).toBeNull();
+    // No "N rows ›" cell: the form has no Table window to open.
+    expect(screen.queryByRole('button', { name: /2 rows/ })).toBeNull();
+  });
+
+  it('editing a sibling cell keeps the nested rows', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<TypedForm fields={nested} values={values} onChange={onChange} />);
+    const input = screen.getByRole('textbox', { name: /section/i });
+    await user.clear(input);
+    await user.type(input, 'Size{Enter}');
+    const [key, rows] = onChange.mock.calls.at(-1) as [
+      string,
+      { section: string; options: unknown[] }[],
+    ];
+    expect(key).toBe('variations');
+    expect(rows[0]?.section).toBe('Size');
+    expect(rows[0]?.options).toHaveLength(2);
+  });
+
+  it('a new row starts with an empty nested table', async () => {
+    const onChange = vi.fn();
+    render(<TypedForm fields={nested} values={{}} onChange={onChange} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: '+ Row' }));
+    const [, rows] = onChange.mock.calls.at(-1) as [string, { options: unknown }[]];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.options ?? []).toEqual([]);
+  });
+});

@@ -4,10 +4,11 @@ import {
   fieldLabel,
   findCellRefTargets,
   findRefTargets,
+  findTableRow,
   acceptedAnnotationTypes,
   parseRefValue,
   projectIndex,
-  tableRows,
+  refPathLabel,
   typeOfAnnotation,
   type Annotation,
   type Project,
@@ -215,13 +216,23 @@ export function RefPicker({
   const listId = useId();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
-  const targets = cell
-    ? findCellRefTargets(project, annotation.id, cell.tableKey, field.key, labelTexts())
+  const found = cell
+    ? findCellRefTargets(
+        project,
+        annotation.id,
+        cell.tableKey,
+        field.key,
+        labelTexts(),
+        cell.rowId,
+      )
     : findRefTargets(project, annotation.id, field.key, labelTexts());
+  // A nested row is listed by the rows above it: `<outer row> › <row>` (decision 25 of #4119).
+  const targets = found.map((target) => ({
+    ...target,
+    label: refPathLabel(project, target.ref, labelTexts()),
+  }));
   const currentValue = cell
-    ? tableRows(annotation.values?.[cell.tableKey]).find((r) => r._id === cell.rowId)?.[
-        field.key
-      ]
+    ? findTableRow(annotation.values?.[cell.tableKey], null, cell.rowId)?.row[field.key]
     : annotation.values?.[field.key];
   const current = parseRefValue(currentValue);
   const isCurrent = (target: RefTarget) =>

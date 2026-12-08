@@ -145,6 +145,23 @@ export function replaceSiblings(
   return null;
 }
 
+/** Text of the `rowLabel` column; without it, the row's position (1, 2…), as in `refLabel`. */
+function rowText(value: JsonValue | undefined, index: number): string {
+  if (typeof value === 'string' && value !== '') return value;
+  if (typeof value === 'number') return String(value);
+  return `#${index + 1}`;
+}
+
+/** A row's text with the rows above it: `<outer row> › <row>`, each by the `rowLabel` of its own table. */
+export function rowPathText(row: TreeRow): string {
+  const parts: string[] = [];
+  for (let at: TreeRow | null = row; at !== null; at = at.parent) {
+    const column = at.table?.rowLabel;
+    parts.unshift(rowText(column ? at.row[column] : undefined, at.index));
+  }
+  return parts.join(' › ');
+}
+
 /** A row above a nested row: its position in its own table and the column that holds the next table. */
 export interface RowStep {
   readonly rowIndex: number;
