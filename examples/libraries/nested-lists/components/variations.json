@@ -1,0 +1,110 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "variations",
+  "name": "Variations",
+  "description": "Product variations: one row per section, with its name, one chip per option (a `repeat` inside a `repeat`) and the Option dots component fed by that section's options.",
+  "size": { "width": 320, "height": 96 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "preview": {
+    "state": "enabled",
+    "variations": [
+      {
+        "section": "Color:",
+        "label": "Black",
+        "options": [
+          { "value": "Black", "state": "selected" },
+          { "value": "White", "state": "available" },
+          { "value": "Red", "state": "unavailable" }
+        ]
+      },
+      {
+        "section": "Size:",
+        "label": "M",
+        "options": [
+          { "value": "S", "state": "available" },
+          { "value": "M", "state": "selected" }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "name": "variations",
+    "layout": { "type": "column", "gap": 8, "padding": 12 },
+    "fill": "#FFFFFF",
+    "cornerRadius": 8,
+    "stroke": { "color": "#CBD5E1", "width": 1 },
+    "width": "hug",
+    "height": "hug",
+    "opacity": { "$switch": "state", "cases": { "disabled": 0.4 }, "default": 1 },
+    "children": [
+      {
+        "type": "repeat",
+        "name": "sections",
+        "field": "variations",
+        "direction": "column",
+        "gap": 8,
+        "template": {
+          "type": "frame",
+          "name": "section",
+          "layout": { "type": "row", "gap": 8, "align": "center" },
+          "width": "hug",
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "name": "section",
+              "text": { "$field": "section", "default": "" },
+              "font": { "size": 12, "weight": 700, "lineHeight": 16 },
+              "color": "#0F172A",
+              "width": "hug",
+              "height": "hug"
+            },
+            {
+              "type": "repeat",
+              "name": "options",
+              "field": "options",
+              "direction": "row",
+              "gap": 4,
+              "template": {
+                "type": "frame",
+                "name": "option",
+                "layout": { "type": "row", "padding": 6 },
+                "cornerRadius": 6,
+                "fill": {
+                  "$switch": "state",
+                  "cases": { "selected": "#0F766E", "unavailable": "#E5E7EB" },
+                  "default": "#F1F5F9"
+                },
+                "width": "hug",
+                "height": "hug",
+                "children": [
+                  {
+                    "type": "text",
+                    "name": "value",
+                    "text": { "$field": "value", "default": "" },
+                    "font": { "size": 12, "lineHeight": 16 },
+                    "color": {
+                      "$switch": "state",
+                      "cases": { "selected": "#FFFFFF", "unavailable": "#6B7280" },
+                      "default": "#0F172A"
+                    },
+                    "width": "hug",
+                    "height": "hug"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "component",
+              "id": "option-dots",
+              "name": "dots",
+              "values": { "options": { "$field": "options" } }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

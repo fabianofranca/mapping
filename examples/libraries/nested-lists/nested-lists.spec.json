@@ -1,0 +1,320 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 34,
+  "id": "nested-lists",
+  "name": "Nested lists",
+  "version": 1,
+  "description": "Tables inside tables, up to 4 levels. Variations (`variations`): a product section with its options, 2 levels, an `enum` `state` at both levels, drawn by a `repeat` inside a `repeat` and by a `component` node (Option dots, `option-dots`) fed by each section's options. Menu (`menu`): sections, items and sub-items, 3 levels, drawn by three nested `repeat`s; the sub-items have `tags` and a `rowLabel`, and the `highlight` field is a `ref` that accepts their tag.",
+  "layers": [
+    {
+      "id": "lists",
+      "name": "Lists",
+      "color": "#0F766E",
+      "annotationTypes": [
+        {
+          "id": "variations",
+          "name": "Variations",
+          "component": "components/variations.json",
+          "doc": "docs/variations.md",
+          "fields": [
+            {
+              "key": "state",
+              "label": "State",
+              "type": "enum",
+              "options": ["enabled", "disabled"],
+              "default": "enabled"
+            },
+            {
+              "key": "variations",
+              "label": "Variations",
+              "type": "table",
+              "rowLabel": "section",
+              "columns": [
+                {
+                  "key": "section",
+                  "label": "Section",
+                  "type": "string",
+                  "required": true
+                },
+                {
+                  "key": "label",
+                  "label": "Chosen",
+                  "type": "string"
+                },
+                {
+                  "key": "options",
+                  "label": "Options",
+                  "type": "table",
+                  "required": true,
+                  "rowLabel": "value",
+                  "columns": [
+                    {
+                      "key": "value",
+                      "label": "Value",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "key": "state",
+                      "label": "State",
+                      "type": "enum",
+                      "options": ["available", "selected", "unavailable"],
+                      "default": "available"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "code": {
+            "android": {
+              "symbol": "com.example.shop.Variations",
+              "path": "app/src/main/java/com/example/shop/Variations.kt",
+              "params": {
+                "state": "state",
+                "variations": "variations"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Color and size",
+              "values": {
+                "state": "enabled",
+                "variations": [
+                  {
+                    "section": "Color:",
+                    "label": "Black",
+                    "options": [
+                      {
+                        "value": "Black",
+                        "state": "selected"
+                      },
+                      {
+                        "value": "White",
+                        "state": "available"
+                      },
+                      {
+                        "value": "Red",
+                        "state": "unavailable"
+                      }
+                    ]
+                  },
+                  {
+                    "section": "Size:",
+                    "label": "M",
+                    "options": [
+                      {
+                        "value": "S",
+                        "state": "available"
+                      },
+                      {
+                        "value": "M",
+                        "state": "selected"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "option-dots",
+          "name": "Option dots",
+          "component": "components/option-dots.json",
+          "doc": "docs/option-dots.md",
+          "fields": [
+            {
+              "key": "options",
+              "label": "Options",
+              "type": "table",
+              "columns": [
+                {
+                  "key": "state",
+                  "label": "State",
+                  "type": "enum",
+                  "options": ["available", "selected", "unavailable"],
+                  "default": "available"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "android": {
+              "symbol": "com.example.shop.OptionDots",
+              "path": "app/src/main/java/com/example/shop/OptionDots.kt",
+              "params": {
+                "options": "options"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Three options",
+              "values": {
+                "options": [
+                  {
+                    "state": "selected"
+                  },
+                  {
+                    "state": "available"
+                  },
+                  {
+                    "state": "unavailable"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "menu",
+          "name": "Menu",
+          "component": "components/menu.json",
+          "doc": "docs/menu.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "default": "Menu"
+            },
+            {
+              "key": "highlight",
+              "label": "Highlight",
+              "type": "ref",
+              "accepts": {
+                "tags": ["menu-leaf"]
+              },
+              "codeOnly": true
+            },
+            {
+              "key": "sections",
+              "label": "Sections",
+              "type": "table",
+              "rowLabel": "name",
+              "columns": [
+                {
+                  "key": "name",
+                  "label": "Name",
+                  "type": "string",
+                  "required": true
+                },
+                {
+                  "key": "items",
+                  "label": "Items",
+                  "type": "table",
+                  "rowLabel": "label",
+                  "columns": [
+                    {
+                      "key": "label",
+                      "label": "Label",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "key": "subitems",
+                      "label": "Sub-items",
+                      "type": "table",
+                      "tags": ["menu-leaf"],
+                      "rowLabel": "label",
+                      "columns": [
+                        {
+                          "key": "label",
+                          "label": "Label",
+                          "type": "string",
+                          "required": true
+                        },
+                        {
+                          "key": "badge",
+                          "label": "Badge",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "code": {
+            "android": {
+              "symbol": "com.example.shop.Menu",
+              "path": "app/src/main/java/com/example/shop/Menu.kt",
+              "params": {
+                "title": "title",
+                "sections": "sections"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Account",
+              "values": {
+                "title": "Settings",
+                "sections": [
+                  {
+                    "name": "Account",
+                    "items": [
+                      {
+                        "label": "Profile",
+                        "subitems": [
+                          {
+                            "label": "Name",
+                            "badge": ""
+                          },
+                          {
+                            "label": "Photo",
+                            "badge": "new"
+                          }
+                        ]
+                      },
+                      {
+                        "label": "Security",
+                        "subitems": [
+                          {
+                            "label": "Password"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "App",
+                    "items": [
+                      {
+                        "label": "Notifications",
+                        "subitems": [
+                          {
+                            "label": "Email"
+                          },
+                          {
+                            "label": "Push",
+                            "badge": "2"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "platforms": [
+    {
+      "id": "android",
+      "name": "Android",
+      "language": "kotlin",
+      "repo": {
+        "url": "https://github.com/example/shop-android",
+        "urlTemplate": "https://github.com/example/shop-android/blob/main/{path}",
+        "ref": "main"
+      }
+    }
+  ]
+}

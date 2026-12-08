@@ -1,0 +1,142 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "menu",
+  "name": "Menu",
+  "description": "A settings menu: a title and, for each section, its name, its items and, under each item, its sub-items with an optional badge (three nested `repeat`s).",
+  "size": { "width": 260, "height": 300 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "preview": {
+    "title": "Settings",
+    "sections": [
+      {
+        "name": "Account",
+        "items": [
+          {
+            "label": "Profile",
+            "subitems": [
+              { "label": "Name", "badge": "" },
+              { "label": "Photo", "badge": "new" }
+            ]
+          },
+          { "label": "Security", "subitems": [{ "label": "Password" }] }
+        ]
+      },
+      {
+        "name": "App",
+        "items": [
+          {
+            "label": "Notifications",
+            "subitems": [{ "label": "Email" }, { "label": "Push", "badge": "2" }]
+          }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "name": "menu",
+    "layout": { "type": "column", "gap": 8, "padding": 12 },
+    "fill": "#FFFFFF",
+    "cornerRadius": 8,
+    "stroke": { "color": "#CBD5E1", "width": 1 },
+    "width": "hug",
+    "height": "hug",
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title" },
+        "font": { "size": 14, "weight": 700, "lineHeight": 20 },
+        "color": "#0F172A",
+        "width": "hug",
+        "height": "hug"
+      },
+      {
+        "type": "repeat",
+        "name": "sections",
+        "field": "sections",
+        "direction": "column",
+        "gap": 8,
+        "template": {
+          "type": "frame",
+          "name": "section",
+          "layout": { "type": "column", "gap": 4 },
+          "width": "hug",
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "name": "name",
+              "text": { "$field": "name", "default": "" },
+              "font": { "size": 11, "weight": 700, "lineHeight": 14 },
+              "color": "#0F766E",
+              "width": "hug",
+              "height": "hug"
+            },
+            {
+              "type": "repeat",
+              "name": "items",
+              "field": "items",
+              "direction": "column",
+              "gap": 4,
+              "template": {
+                "type": "frame",
+                "name": "item",
+                "layout": { "type": "column", "gap": 2 },
+                "width": "hug",
+                "height": "hug",
+                "children": [
+                  {
+                    "type": "text",
+                    "name": "label",
+                    "text": { "$field": "label", "default": "" },
+                    "font": { "size": 13, "lineHeight": 18 },
+                    "color": "#0F172A",
+                    "width": "hug",
+                    "height": "hug"
+                  },
+                  {
+                    "type": "repeat",
+                    "name": "subitems",
+                    "field": "subitems",
+                    "direction": "column",
+                    "gap": 2,
+                    "template": {
+                      "type": "frame",
+                      "name": "subitem",
+                      "layout": { "type": "row", "gap": 6, "padding": [0, 12] },
+                      "width": "hug",
+                      "height": "hug",
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "label",
+                          "text": { "$field": "label", "default": "" },
+                          "font": { "size": 12, "lineHeight": 16 },
+                          "color": "#475569",
+                          "width": "hug",
+                          "height": "hug"
+                        },
+                        {
+                          "type": "text",
+                          "name": "badge",
+                          "text": { "$field": "badge", "default": "" },
+                          "visible": { "$has": "badge" },
+                          "font": { "size": 10, "weight": 700, "lineHeight": 14 },
+                          "color": "#0F766E",
+                          "width": "hug",
+                          "height": "hug"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

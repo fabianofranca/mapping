@@ -72,9 +72,6 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
-  // The nested `table` column (formatVersion 34, stage #4119, NT1): NT8 of #4119 adds `examples/libraries/nested-lists/`,
-  // which covers it. Covered meanwhile by tests/model/specNestedTables.test.ts.
-  'spec:layers[].annotationTypes[].fields[].columns[].type=table',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',

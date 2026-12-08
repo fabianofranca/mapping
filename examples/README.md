@@ -198,6 +198,21 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **Scripts.** R54 in `docs/TESTING.md` ("Intended overflow and absolute children").
 
+### `examples/libraries/nested-lists/`
+
+**What it is.** The example of the **nested tables** stage (#4119): three types (a layer `lists`), specialization `formatVersion` 34 and components at `formatVersion` 4. **Variations** (`variations`, a product block): the `variations` table has `section`, `label` and a nested `options` table (2 levels), and an `enum` `state` at both levels (`enabled` or `disabled`, then `available`, `selected` or `unavailable`). **Option dots** (`option-dots`): one dot per option, the inner component that Variations feeds with `{ "$field": "options" }` from inside its `repeat`. **Menu** (`menu`): `sections` → `items` → `subitems` (3 levels), where the sub-items carry `tags` (`menu-leaf`) and a `rowLabel`, and the `highlight` field is a `ref` that accepts that tag. Each type has an example and a preview with rows at every level.
+
+**How to open.** **Specializations** › **Apply folder…** and pick the folder; mark a Variations or a Menu and open its table in the Table window. With the MCP server, apply the folder to a project and call `render_marking`, or read it with `list_reference_libraries` (`id` `nested-lists`) and `get_reference_file`.
+
+**What you can see.**
+
+- Variations draws a row per section with a chip per option (a `repeat` inside a `repeat`: `$field` reads the option first and then the section) and, at the end of the row, the dots of the same options drawn by the Option dots component. Menu draws three nested `repeat`s.
+- In the Table window, a section's **Options** opens the child pane; the path names the section, and adding, editing and dragging an option redraws the canvas.
+- A row of any level is cited with an address that gains a `/f/<column>/r/<row>` pair per level (`…/f/variations/r/<c>/f/options/r/<c>`). The `highlight` picker of the Menu lists the tagged sub-items as `<item> › <sub-item>`.
+- The package validates with no error and no warning (`highlight` is `codeOnly`: no drawing reads it), and each example draws with no `engine.*` warning (`tests/examples/nestedListsLibrary.test.ts`).
+
+**Scripts.** R94 in `docs/TESTING.md` ("Nested tables").
+
 ### `examples/libraries/type-styles/`
 
 **What it is.** The example of the **type styles** stage (#4147): one type, **Tag** (`tag`, a pill that hugs its content, 28 high), with the fields `label` (`string`), `variant` (`enum`, `solid` or `outline`), `color` (`color`), `icon` (`icon`), `notes` (`string`, `appearance: true`) and `legend` (a `table` with a `color` and an `icon` column). The icon set (`icons/icons.json`) has `dot`, `check` and `bell`. The type has two example `styles` (**Success** and **Warning**) and its document has a "Styles" section that explains them. The specialization is `formatVersion` 31.
