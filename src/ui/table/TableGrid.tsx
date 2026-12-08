@@ -178,6 +178,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
     props.rootKey ?? field.key,
     field.key,
     rows.length > 0,
+    props.subTables?.map((s) => s.key).join(','),
   ].join('|');
   // The fit runs only when `fitKey` changes: the rest it reads is the render's own.
   useLayoutEffect(() => {
