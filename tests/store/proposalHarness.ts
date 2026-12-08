@@ -13,6 +13,8 @@ import {
 } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
 import { loadPeople } from '../../src/storage/loadPeople';
+import type { SharedFolders } from '../../src/storage/sharedFolders';
+import { peopleSourceOf, readSharedOnOpen } from '../../src/store/sharedFolder';
 import { loadProject } from '../../src/storage/loadProject';
 import { loadProposals } from '../../src/storage/loadProposals';
 import { loadThreads } from '../../src/storage/loadThreads';
@@ -88,6 +90,8 @@ export interface HarnessOptions {
   readonly readOnly?: boolean;
   /** After each write of a proposal, a conversation or a profile (the "not exported" mark). */
   readonly onChanged?: () => void;
+  /** Reads the project's `shared.json` on open, as the controller does (stage #4378). */
+  readonly shared?: { readonly folders: SharedFolders; readonly fromClick?: boolean };
 }
 
 /** A folder with a project and proposals, the session open over it and the review state. */
@@ -103,6 +107,16 @@ export async function openHarness(options: HarnessOptions = {}) {
   const storage = createFolderStorage(root, copyId === null ? {} : { copyId });
   const loaded = await loadProject(storage);
   if (!loaded.ok) throw new Error(loaded.error);
+  const sharedOpen = options.shared
+    ? await readSharedOnOpen(storage, options.shared.folders, {
+        readOnly: options.readOnly === true,
+        fromClick: options.shared.fromClick === true,
+      })
+    : undefined;
+  const source =
+    sharedOpen && options.shared
+      ? peopleSourceOf(sharedOpen, storage, options.shared.folders)
+      : null;
   let n = 0;
   const session = openSession({
     storage,
@@ -110,7 +124,20 @@ export async function openHarness(options: HarnessOptions = {}) {
     loadedText: loaded.text,
     ...(options.skipProposals ? {} : { proposals: await loadProposals(storage) }),
     threads: await loadThreads(storage),
-    people: await loadPeople(storage),
+    people: source
+      ? source.storage
+        ? await loadPeople(source.storage, source.prefix)
+        : undefined
+      : await loadPeople(storage),
+    ...(sharedOpen && options.shared
+      ? {
+          sharedFolder: {
+            open: sharedOpen,
+            folders: options.shared.folders,
+            projectFolder: root,
+          },
+        }
+      : {}),
     ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }),
     ...(options.onChanged === undefined ? {} : { onChanged: options.onChanged }),
     prepareImage: () => Promise.reject(new Error('no images here')),

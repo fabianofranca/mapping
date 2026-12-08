@@ -188,3 +188,7 @@ export * from './componentSearch';
 export * from './roleTree';
 // Releases the recent-version rings when the app closes or opens a project.
 export * from './recentCaches';
+// The shared folder (stage #4378): the declaration `shared.json`, the marker and the path rule.
+export * from './sharedFolder';
+// The move of a project's own people into the shared folder.
+export * from './peopleMove';

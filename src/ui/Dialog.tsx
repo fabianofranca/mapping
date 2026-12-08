@@ -139,6 +139,9 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={alert ? bodyId : undefined}
       onCancel={(e) => {
+        // A nested control (the file picker's `<input>`) fires `cancel` and it bubbles here: only the
+        // `<dialog>`'s own `cancel` (Esc) is a request to close.
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onCancel?.('cancel');
       }}

@@ -86,3 +86,14 @@ describe('useEditorDialogs: requesting deletion', () => {
     expect(harness.project().containers).toHaveLength(revision);
   });
 });
+
+describe('useEditorDialogs: Settings at a section (stage #4378, decision 32)', () => {
+  it('keeps the section of the settings dialog', () => {
+    const { hook } = setup();
+    act(() => hook.result.current.show({ kind: 'settings', section: 'shared' }));
+    expect(hook.result.current.current).toEqual({ kind: 'settings', section: 'shared' });
+    act(() => hook.result.current.close());
+    act(() => hook.result.current.show({ kind: 'settings' }));
+    expect(hook.result.current.current).toEqual({ kind: 'settings' });
+  });
+});

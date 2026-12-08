@@ -22,9 +22,10 @@ const MEASURED_AFTER_MP6 = 502_826;
 const MEASURED_AFTER_STYLES = 561_418;
 /**
  * The whole `tools/list` response (`JSON.stringify({ tools }).length`, the `tools/list` row of
- * `npm run perf:mcp`): descriptions included, 590,084 after MP6 (776,432 on the phase's base) and 650,530 with the style operations of stage #4147 (ceiling 660,000).
+ * `npm run perf:mcp`): descriptions included, 590,084 after MP6 (776,432 on the phase's base) and 650,530 with the style operations of stage #4147 (ceiling 660,000);
+ * 661,958 with `list_people` and the authors' `role` of stage #4378 (SF6; ceiling 670,000).
  */
-const LIST_CEILING = 660_000;
+const LIST_CEILING = 670_000;
 /** No single tool's input schema goes past this. */
 const TOOL_CEILING = 80_000;
 
