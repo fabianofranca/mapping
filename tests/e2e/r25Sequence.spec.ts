@@ -1,4 +1,6 @@
 import { applyPackageZip, enterEdit, openMarkingSection } from './helpers';
+import { selectInTree, selectionBox, zoomSelectionTo } from './canvasProbe';
+import { readFolderText, stubFolderPicker } from './projectFolder';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,36 +37,9 @@ async function fielZip(): Promise<Buffer> {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-async function stubFolderPicker(page: Page): Promise<void> {
-  await page.addInitScript((name) => {
-    Reflect.set(window, 'showDirectoryPicker', async () => {
-      const root = await navigator.storage.getDirectory();
-      return root.getDirectoryHandle(name, { create: true });
-    });
-  }, FOLDER);
-}
-
-/** The raw text of the folder's mapping.json; retries if the app rewrites it at that moment. */
-async function readRaw(page: Page): Promise<string> {
-  return page.evaluate(async (folder) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle(folder);
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const file = await (await dir.getFileHandle('mapping.json')).getFile();
-        return await file.text();
-      } catch (error) {
-        if (
-          attempt >= 20 ||
-          !(error instanceof DOMException) ||
-          error.name !== 'NotReadableError'
-        )
-          throw error;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    }
-  }, FOLDER);
-}
+/** The raw text of the folder's mapping.json (the helper retries while the app rewrites it). */
+const readRaw = (page: Page): Promise<string> =>
+  readFolderText(page, FOLDER, 'mapping.json');
 
 interface DiskMapping {
   readonly revision: number;
@@ -142,42 +117,6 @@ function expectRects(raw: string, expected: Expected, step: string): DiskMapping
   return mapping;
 }
 
-/** Zoom with Ctrl+wheel over the center of the selection box, until the width exceeds `min`. */
-async function zoomSelectionTo(page: Page, minWidth: number): Promise<void> {
-  const host = page.locator('.canvas-host');
-  const box = async () => {
-    const text = await host.getAttribute('data-selection-box');
-    const hostBox = await host.boundingBox();
-    if (!text || !hostBox) throw new Error('no selection box');
-    const [x, y, w, h] = text.match(/-?\d+(\.\d+)?/g)!.map(Number) as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    return { x: hostBox.x + x, y: hostBox.y + y, w, h };
-  };
-  for (let i = 0; i < 40; i++) {
-    const b = await box();
-    if (b.w > minWidth) return;
-    await page.mouse.move(b.x + b.w / 2, b.y + b.h / 2);
-    await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -120);
-    await page.keyboard.up('Control');
-    await page.waitForTimeout(60);
-  }
-  throw new Error(`the zoom did not exceed ${minWidth} px`);
-}
-
-/** Selects through the Tree (without touching the canvas) the marking whose type/name shows in the row. */
-async function selectInTree(page: Page, name: string): Promise<void> {
-  const rows = page.locator('.tree-row');
-  // The Tree opens once (through the window strip button: the shortcut is ignored with focus in a field).
-  if ((await rows.count()) === 0)
-    await page.getByRole('button', { name: 'Marking tree', exact: true }).click();
-  await rows.filter({ hasText: name }).first().click();
-}
-
 async function setPosition(page: Page, x: number, y: number): Promise<void> {
   await openMarkingSection(page);
   for (const [label, value] of [
@@ -202,7 +141,7 @@ async function addFromPalette(page: Page, type: string, x: number, y: number) {
 
 /** R25.3: pasta `fiel`, biblioteca m3-fiel aplicada e o container Telas (560x540, #DDEEFF). */
 async function openTelas(page: Page): Promise<void> {
-  await stubFolderPicker(page);
+  await stubFolderPicker(page, FOLDER);
   await page.goto('/');
 
   // R25.3: open folder, apply m3-fiel, create the Screens container.
@@ -333,28 +272,6 @@ test('R25.3 to R25.12: no marking moves without a request', async ({ page }) => 
   expectRects(raw, RECTS, 'R25.12');
   expect(raw.match(/"(cap|join|sides|stroke|maxWidth|distribute)"/g)).toBeNull();
 });
-
-interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
-
-/** The selection box in page pixels (position and size), from `data-selection-box`. */
-async function selectionBox(page: Page): Promise<Box> {
-  const host = page.locator('.canvas-host');
-  const text = await host.getAttribute('data-selection-box');
-  const hostBox = await host.boundingBox();
-  if (!text || !hostBox) throw new Error('no selection box');
-  const [x, y, w, h] = text.match(/-?\d+(\.\d+)?/g)!.map(Number) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  return { x: hostBox.x + x, y: hostBox.y + y, w, h };
-}
 
 /** Isolated Card at (30,290) and a Text field outside it at (300,20). */
 async function cardAndField(page: Page): Promise<void> {
