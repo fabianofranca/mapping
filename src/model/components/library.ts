@@ -20,7 +20,7 @@ import {
   parsePath,
   parseTypeSources,
 } from './origin';
-import type { FileFormatScope } from '../fileFormats';
+import type { FileFormatScope } from '../fileFormatScope';
 import { parseIconsFile, type IconSet } from './icons';
 import { parseComponent } from './parseComponent';
 import {

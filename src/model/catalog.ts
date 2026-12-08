@@ -21,7 +21,7 @@ import {
   MODE_AXIS,
   type TokenSelection,
 } from './components/tokens';
-import type { FileFormatScope } from './fileFormats';
+import type { FileFormatScope } from './fileFormatScope';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {

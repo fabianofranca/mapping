@@ -1,3 +1,4 @@
+import type { FileFormatScope } from './fileFormatScope';
 import { FORMAT_PLUGIN_CONTRACT } from './formatPlugin';
 import { isRecord } from './isRecord';
 import { isValidCodePath } from './codeLocations';
@@ -18,7 +19,7 @@ export const FILE_FORMATS_VERSION = 20;
 export const MARKING_SCOPE_VERSION = 37;
 // The contract and the limits (`FORMAT_PLUGIN_CONTRACT`, `MAX_PLUGIN_BYTES`) live in `formatPlugin.ts`.
 
-export type FileFormatScope = 'project' | 'container' | 'marking';
+export type { FileFormatScope };
 
 /** An example of a format: a text in the format; `input` (a `.json` projection) feeds `generate`. */
 export interface SpecFileFormatExample {

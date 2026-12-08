@@ -1,4 +1,4 @@
-import type { FileFormatScope } from './fileFormats';
+import type { FileFormatScope } from './fileFormatScope';
 import type { Spec } from './spec';
 import type { AnchorAlign, AnchorSide, ExternalSource, JsonValue, Rect } from './types';
 

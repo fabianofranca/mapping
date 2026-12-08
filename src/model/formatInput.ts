@@ -1,6 +1,7 @@
 import { containerBackgroundColor } from './containerBackground';
 import { fail } from './errors';
-import type { FileFormatScope, SpecFileFormat } from './fileFormats';
+import type { SpecFileFormat } from './fileFormats';
+import type { FileFormatScope } from './fileFormatScope';
 import {
   FORMAT_PLUGIN_CONTRACT,
   type FormatInput,
