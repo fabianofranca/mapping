@@ -167,9 +167,9 @@ const values = shared(
     .record(z.string(), z.json())
     .describe(
       "Values of the typed annotation's fields, by `key` (see get_specialization). `null` clears. " +
-        '`table` field: the list of rows, which replaces the table (`{"_id": "…"}` keeps an existing row; `"_as": "$row"` gives the row an alias). A nested `table` column takes a list of rows too, at every level, with the same `_id` and `_as` (an `_id` is a row of that table and is unique in the field; a nested `_id` that does not exist is `invalid-value`). ' +
+        '`table` field: the list of rows, which replaces the table (`{"_id": "…"}` keeps an existing row; `"_as": "$row"` gives the row an alias). ' +
         '`ref` field: `{"annotation": <annotation>, "entry": <key or id of the pair>}` (pair of a free-form annotation), ' +
-        '`{"annotation": <annotation>, "key": <table field>, "row": <id, alias or index of the row>}` (a nested row by id or alias; an index addresses only the top level) or `{"annotation": <annotation>, "key": <field>}` or just `{"annotation": <annotation>}` (the whole annotation; the field needs `accepts.annotations`). ' +
+        '`{"annotation": <annotation>, "key": <table field>, "row": <id, alias or index of the row>}` or `{"annotation": <annotation>, "key": <field>}` or just `{"annotation": <annotation>}` (the whole annotation; the field needs `accepts.annotations`). ' +
         'A key that is not a field of the type fails with `unknown-field`.',
     ),
   'AnnotationValues',
