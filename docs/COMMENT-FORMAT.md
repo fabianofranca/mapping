@@ -258,20 +258,20 @@ mapping://<project>/a/<code>/f/<field>/r/<code>         table row
 mapping://<project>/a/<code>/f/<field>/r/<row>/f/<column>/r/<row>   nested table row
 ```
 
-| Form                                                    | Example                                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Marking or arrow (`m`; the ids of both share the space) | `mapping://meu-projeto/m/7c41b0e9`                                            |
-| Container (`i`)                                         | `mapping://meu-projeto/i/9b1c4d2e`                                            |
-| Annotation (`a`)                                        | `mapping://meu-projeto/a/3f2a9c1e`                                            |
-| Proposal (`p`)                                          | `mapping://meu-projeto/p/8c1f2d9e`                                            |
-| Layer (`l`)                                             | `mapping://meu-projeto/l/d41e7a05`                                            |
-| Conversation (`c`)                                      | `mapping://meu-projeto/c/5d0e8a41`                                            |
-| Typed field                                             | `mapping://meu-projeto/a/3f2a9c1e/f/variant`                                  |
-| Field whose key has special characters (encoded)        | `mapping://meu-projeto/a/3f2a9c1e/f/cor%20de%20fundo`                         |
-| Pair of the free annotation                             | `mapping://meu-projeto/a/3f2a9c1e/e/b07c15d3`                                 |
-| `table` row                                             | `mapping://meu-projeto/a/3f2a9c1e/f/passos/r/2e90a6f4`                        |
-| Nested `table` row                                      | `mapping://meu-projeto/a/3f2a9c1e/f/variacoes/r/2e90a6f4/f/opcoes/r/7b13c8d0` |
-| Short form (without the project)                        | `c/5d0e8a41`, `a/3f2a9c1e/f/variant`, `a/3f2a9c1e/f/passos/r/2e90a6f4`        |
+| Form                                                    | Example                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Marking or arrow (`m`; the ids of both share the space) | `mapping://meu-projeto/m/7c41b0e9`                                              |
+| Container (`i`)                                         | `mapping://meu-projeto/i/9b1c4d2e`                                              |
+| Annotation (`a`)                                        | `mapping://meu-projeto/a/3f2a9c1e`                                              |
+| Proposal (`p`)                                          | `mapping://meu-projeto/p/8c1f2d9e`                                              |
+| Layer (`l`)                                             | `mapping://meu-projeto/l/d41e7a05`                                              |
+| Conversation (`c`)                                      | `mapping://meu-projeto/c/5d0e8a41`                                              |
+| Typed field                                             | `mapping://meu-projeto/a/3f2a9c1e/f/variant`                                    |
+| Field whose key has special characters (encoded)        | `mapping://meu-projeto/a/3f2a9c1e/f/cor%20de%20fundo`                           |
+| Pair of the free annotation                             | `mapping://meu-projeto/a/3f2a9c1e/e/b07c15d3`                                   |
+| `table` row                                             | `mapping://meu-projeto/a/3f2a9c1e/f/passos/r/2e90a6f4`                          |
+| Nested `table` row                                      | `mapping://meu-projeto/a/3f2a9c1e/f/variations/r/2e90a6f4/f/options/r/7b13c8d0` |
+| Short form (without the project)                        | `c/5d0e8a41`, `a/3f2a9c1e/f/variant`, `a/3f2a9c1e/f/passos/r/2e90a6f4`          |
 
 - **Short codes.** The code is the start of the normalized id (without hyphens, lowercase): 8 characters, growing by 4 at a time if there is a collision. The `m` code is unique among markings and arrows; the `i` code, among containers; the `a` code, among annotations; the `l` code, among layers; the `p` code, among the project's proposals; the `c` code, among the project's conversations (open and resolved); the pair's code (`e`), among the annotation's pairs; the row's code (`r`), among the rows of its own table (a nested row repeats `/f/<column>/r/<row>` per level, up to 4 `r` segments; a column that is not a `table`, or a deeper path, gives `null`). On resolution, the id whose normalized form is exactly the code wins; otherwise the only id that starts with it counts (more than one is ambiguous).
 - **`<project>`** is the folder name, encoded with the _unreserved_ set of RFC 3986 (`A-Z a-z 0-9 - . _ ~`; the rest becomes `%XX` in UTF-8, and so do `( ) ! ' *`).
