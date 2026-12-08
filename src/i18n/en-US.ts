@@ -1793,6 +1793,22 @@ export const enUS = {
   'shared.connect': 'Connect…',
   'shared.allow': 'Allow access',
   'shared.wrongPick': 'This is not the shared folder this project uses.',
+  'shared.notice.noFolder':
+    "This project uses the team's shared folder ({path}). Connect it on this computer to see the team's people.",
+  'shared.notice.permission':
+    "Allow access to the team's shared folder to see its people.",
+  'shared.notice.wrongFolder':
+    "The shared folder connected on this computer is not this project's.",
+  'shared.invite.text':
+    "Use the team's shared folder “{folder}” for this project's people?",
+  'shared.invite.profiles': 'Its {count} profiles move there.',
+  'shared.invite.use': 'Use the shared folder',
+  'shared.invite.notNow': 'Not now',
+  'people.shared.invite': 'Keep these people in a folder shared by several projects.',
+  'people.shared.openSettings': 'Open Settings',
+  'people.shared.connected': 'Team people, from the shared folder {path}.',
+  'people.shared.notConnected':
+    "The team's people are in the shared folder {path}, which is not connected on this computer.",
   'shared.leftover': "{count} profiles are still in this project's people folder.",
   'shared.moveOwn': 'Move to the shared folder',
   'shared.moved': '{count} profiles moved to the shared folder.',

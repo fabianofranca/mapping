@@ -29,6 +29,7 @@ import { useComponentDrop } from './useComponentDrop';
 import { ImageInputs, useImageIntake } from './useImageIntake';
 import { useProjectCommands } from './useProjectCommands';
 import { useReviewSync } from './useReviewSync';
+import { useSharedSettingsRequest } from './useSharedSettingsRequest';
 import { ReviewBar } from '../ui/review/ReviewBar';
 import { QuickReviewBar } from '../ui/review/QuickReviewBar';
 import { CompareDialog, ReviewLegend } from '../ui/review/ReviewCanvasControls';
@@ -111,6 +112,7 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
   // With the editor hidden behind the notice, the keyboard does not act on what is not seen.
   useEditorShortcuts(dialogs, commands, shown.listening, notices.busy);
   useExternalChanges();
+  useSharedSettingsRequest(dialogs, !hidden && !editor.open.history);
   useReviewSync();
   const reviewing = review.proposalId.value !== null;
   const exitReview = useExitReview(dialogs);
