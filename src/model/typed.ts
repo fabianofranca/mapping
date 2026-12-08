@@ -431,7 +431,7 @@ function writtenInside(
   const field = fieldOf(type, head);
   const given = style && field ? styleLinkedValue(style, field) : undefined;
   if (field === null || given === undefined) return setIn(current[head], rest, checked);
-  const base = isEmptyStored(current[head]) ? given : current[head];
+  const base = isEmptyStored(current[head], field) ? given : current[head];
   const written = setIn(base, rest, checked);
   return sameFieldValue(field, given, written) ? null : written;
 }
