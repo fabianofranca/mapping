@@ -23,6 +23,8 @@ export interface MarkdownListItem {
   readonly inlines: readonly MarkdownInline[];
   /** Nested lists (by indentation) of this item. */
   readonly children: readonly MarkdownBlock[];
+  /** Task list state. Set only by `parseCatalogMarkdown`; `parseMarkdown` never sets it. */
+  readonly checked?: boolean;
 }
 
 export type MarkdownBlock =
