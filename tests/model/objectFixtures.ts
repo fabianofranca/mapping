@@ -44,9 +44,24 @@ export function objectSpec(edit: (raw: Raw) => void = () => undefined): Spec {
                     options: ['initial', 'photo', 'icon'],
                     default: 'initial',
                   },
-                  { key: 'category', type: 'enum', options: ['a', 'b'], visibleWhen: { kind: 'initial' } },
-                  { key: 'label', type: 'string', required: true, visibleWhen: { kind: 'initial' } },
-                  { key: 'url', type: 'string', required: true, visibleWhen: { kind: 'photo' } },
+                  {
+                    key: 'category',
+                    type: 'enum',
+                    options: ['a', 'b'],
+                    visibleWhen: { kind: 'initial' },
+                  },
+                  {
+                    key: 'label',
+                    type: 'string',
+                    required: true,
+                    visibleWhen: { kind: 'initial' },
+                  },
+                  {
+                    key: 'url',
+                    type: 'string',
+                    required: true,
+                    visibleWhen: { kind: 'photo' },
+                  },
                   { key: 'size', type: 'number', default: 12 },
                 ],
               },
@@ -109,7 +124,12 @@ export function objectSpec(edit: (raw: Raw) => void = () => undefined): Spec {
                     type: 'object',
                     fields: [
                       { key: 'amount', type: 'number', required: true },
-                      { key: 'currency', type: 'enum', options: ['usd', 'eur'], default: 'usd' },
+                      {
+                        key: 'currency',
+                        type: 'enum',
+                        options: ['usd', 'eur'],
+                        default: 'usd',
+                      },
                       { key: 'link', type: 'ref', accepts: { tags: ['form-field'] } },
                       {
                         key: 'tiers',

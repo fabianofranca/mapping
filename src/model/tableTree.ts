@@ -90,7 +90,8 @@ function shapelessTables(
   for (const [key, value] of Object.entries(holder)) {
     if (key === '_id') continue;
     const here = [...path, key];
-    if (Array.isArray(value)) found.push({ column: here.join('.'), path: here, table: null, value });
+    if (Array.isArray(value))
+      found.push({ column: here.join('.'), path: here, table: null, value });
     else if (isRecord(value)) shapelessTables(value, here, found);
   }
 }
@@ -105,7 +106,13 @@ export function nestedTablesOf(
 ): NestedTable[] {
   const found: NestedTable[] = [];
   if (shape === null) shapelessTables(holder, [], found);
-  else declaredTables(isObjectShape(shape) ? shape.fields : shape.columns, holder, [], found);
+  else
+    declaredTables(
+      isObjectShape(shape) ? shape.fields : shape.columns,
+      holder,
+      [],
+      found,
+    );
   return found;
 }
 

@@ -727,7 +727,10 @@ describe('an object argument (stage #4557, OB2, decision 21)', () => {
       raw.platforms = [{ id: 'android', name: 'Android' }];
       const [avatar, list] = raw.layers[0].annotationTypes;
       avatar.code = {
-        android: { symbol: 'com.app.Avatar', params: { variant: 'variant', filters: 'filters', meta: 'meta' } },
+        android: {
+          symbol: 'com.app.Avatar',
+          params: { variant: 'variant', filters: 'filters', meta: 'meta' },
+        },
       };
       list.code = { android: { symbol: 'com.app.List', params: { items: 'items' } } };
     });
@@ -739,7 +742,8 @@ describe('an object argument (stage #4557, OB2, decision 21)', () => {
     p = setFieldValue(p, 'A', ['variant', 'url'], 'x.png');
     p = addTableRow(p, 'A', 'filters.chips', 'C1');
     p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'Primary');
-    const annotation = nodeOf(codeBlueprint(p, 'M1', 'android').root, 'M1').annotations[0]!;
+    const annotation = nodeOf(codeBlueprint(p, 'M1', 'android').root, 'M1')
+      .annotations[0]!;
     // `label` and `category` belong to the initial variant: the photo does not carry them.
     expect(annotation.values.variant).toEqual({ kind: 'photo', url: 'x.png', size: 12 });
     expect(annotation.values.filters).toEqual({
@@ -757,7 +761,10 @@ describe('an object argument (stage #4557, OB2, decision 21)', () => {
   it('a nested object is a nested map, and an object with nothing in it is not an argument', () => {
     let p = setFieldValue(project(), 'A', ['meta', 'deep', 'note'], 'n');
     let annotation = nodeOf(codeBlueprint(p, 'M1', 'android').root, 'M1').annotations[0]!;
-    expect(annotation.values.meta).toEqual({ owner: null, deep: { note: 'n', count: null } });
+    expect(annotation.values.meta).toEqual({
+      owner: null,
+      deep: { note: 'n', count: null },
+    });
     p = project();
     annotation = nodeOf(codeBlueprint(p, 'M1', 'android').root, 'M1').annotations[0]!;
     expect(annotation.values).not.toHaveProperty('meta');
@@ -766,7 +773,8 @@ describe('an object argument (stage #4557, OB2, decision 21)', () => {
   it('an object cell of a row is a nested map in the row', () => {
     let p = addTableRow(project(), 'L', 'items', 'R1');
     p = setTableCell(p, 'L', 'items', 'R1', 'price.amount', 5);
-    const annotation = nodeOf(codeBlueprint(p, 'M3', 'android').root, 'M3').annotations[0]!;
+    const annotation = nodeOf(codeBlueprint(p, 'M3', 'android').root, 'M3')
+      .annotations[0]!;
     expect(annotation.values.items).toEqual([
       { name: null, price: { amount: 5, currency: 'usd', link: null, tiers: [] } },
     ]);
@@ -777,10 +785,15 @@ describe('an object argument (stage #4557, OB2, decision 21)', () => {
     const withRef = {
       ...p,
       annotations: p.annotations.map((a) =>
-        a.id === 'A' ? { ...a, values: { ...a.values!, meta: { owner: { annotationId: 'A2' } } } } : a,
+        a.id === 'A'
+          ? { ...a, values: { ...a.values!, meta: { owner: { annotationId: 'A2' } } } }
+          : a,
       ),
     };
-    const annotation = nodeOf(codeBlueprint(withRef, 'M1', 'android').root, 'M1').annotations[0]!;
-    expect(annotation.targets.map((t) => [t.field, t.row, t.column])).toEqual([['meta.owner', null, null]]);
+    const annotation = nodeOf(codeBlueprint(withRef, 'M1', 'android').root, 'M1')
+      .annotations[0]!;
+    expect(annotation.targets.map((t) => [t.field, t.row, t.column])).toEqual([
+      ['meta.owner', null, null],
+    ]);
   });
 });

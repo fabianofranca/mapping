@@ -17,13 +17,20 @@ export function isEmptyValue(
 ): boolean {
   if (value === undefined || value === null || value === '') return true;
   if (field?.type !== 'object' || !isRecord(value)) return false;
-  return (field.fields ?? []).every((inner) => isEmptyInner(inner, value[inner.key])) &&
-    Object.keys(value).every((key) => (field.fields ?? []).some((f) => f.key === key));
+  return (
+    (field.fields ?? []).every((inner) => isEmptyInner(inner, value[inner.key])) &&
+    Object.keys(value).every((key) => (field.fields ?? []).some((f) => f.key === key))
+  );
 }
 
 /** An inner value is empty as a field's is, and a table with no rows is empty too. */
 function isEmptyInner(field: SpecColumn, value: JsonValue | undefined): boolean {
-  if (field.type === 'table') return value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+  if (field.type === 'table')
+    return (
+      value === undefined ||
+      value === null ||
+      (Array.isArray(value) && value.length === 0)
+    );
   return isEmptyValue(value, field);
 }
 

@@ -364,7 +364,9 @@ describe('objects generated in a proposal (stage #4557, OB2, decision 29)', () =
     const a = propose(first.base, first.after);
     for (const second of [build('Z', 'Other'), build('Z', 'Primary', 'other')]) {
       const b = propose(second.base, second.after, { id: 'P2' });
-      expect(compareProposals(a, b).get(changeOf(a, 'annotation', 'XQ').id)).toBe('different');
+      expect(compareProposals(a, b).get(changeOf(a, 'annotation', 'XQ').id)).toBe(
+        'different',
+      );
     }
   });
 });

@@ -35,14 +35,20 @@ function world(): Project {
   p = setFieldValue(p, 'A2', ['form', 'fieldName'], 'email');
   p = addTableRow(p, 'A2', 'filters.chips', 'C1');
   p = setTableCell(p, 'A2', 'filters', 'C1', 'label', 'Primary');
-  p = setFieldValue(p, 'A', ['meta', 'owner'], { annotationId: 'A2', key: 'form.fieldName' });
+  p = setFieldValue(p, 'A', ['meta', 'owner'], {
+    annotationId: 'A2',
+    key: 'form.fieldName',
+  });
   p = setFieldValue(p, 'A', 'link', { annotationId: 'A2', key: 'filters', rowId: 'C1' });
   return p;
 }
 
 describe('a field target with a dotted key', () => {
   it('resolves to the inner field, with its tags', () => {
-    const target = resolveRef(world(), ref({ annotationId: 'A2', key: 'form.fieldName' }));
+    const target = resolveRef(
+      world(),
+      ref({ annotationId: 'A2', key: 'form.fieldName' }),
+    );
     expect(target?.kind).toBe('field');
     if (target?.kind !== 'field') return;
     expect(target.key).toBe('form.fieldName');
@@ -53,10 +59,16 @@ describe('a field target with a dotted key', () => {
   it('is accepted by the tags of the inner field only', () => {
     const p = world();
     const accepts = { tags: ['form-field'] };
-    expect(isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form.fieldName' }))).toBe(true);
-    expect(isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form.formId' }))).toBe(false);
+    expect(
+      isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form.fieldName' })),
+    ).toBe(true);
+    expect(
+      isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form.formId' })),
+    ).toBe(false);
     // An object is not a target as a whole.
-    expect(isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form' }))).toBe(false);
+    expect(isRefAccepted(p, 'A', accepts, ref({ annotationId: 'A2', key: 'form' }))).toBe(
+      false,
+    );
   });
 
   it('is broken when the path names no field, goes through a simple field, or the subfield is gone', () => {
@@ -93,7 +105,9 @@ describe('a field target with a dotted key', () => {
             },
       ),
     };
-    expect(resolveRef(renamed, ref({ annotationId: 'A2', key: 'form.fieldName' }))).toBeNull();
+    expect(
+      resolveRef(renamed, ref({ annotationId: 'A2', key: 'form.fieldName' })),
+    ).toBeNull();
   });
 
   it('is found by the path in the value when the annotation has no type', () => {
@@ -103,9 +117,9 @@ describe('a field target with a dotted key', () => {
         a.id === 'A2' ? { ...a, type: null, values: { form: { fieldName: 'x' } } } : a,
       ),
     };
-    expect(resolveRef(free, ref({ annotationId: 'A2', key: 'form.fieldName' }))?.kind).toBe(
-      'field',
-    );
+    expect(
+      resolveRef(free, ref({ annotationId: 'A2', key: 'form.fieldName' }))?.kind,
+    ).toBe('field');
     expect(resolveRef(free, ref({ annotationId: 'A2', key: 'form.other' }))).toBeNull();
   });
 });
@@ -113,10 +127,27 @@ describe('a field target with a dotted key', () => {
 describe('a row of a table inside an object', () => {
   it('resolves by the top-level key and is a target by the tags of its table', () => {
     const p = world();
-    const target = resolveRef(p, ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }));
+    const target = resolveRef(
+      p,
+      ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }),
+    );
     expect(target?.kind).toBe('row');
-    expect(isRefAccepted(p, 'A', { tags: ['chip'] }, ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }))).toBe(true);
-    expect(isRefAccepted(p, 'A', { tags: ['form-field'] }, ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }))).toBe(false);
+    expect(
+      isRefAccepted(
+        p,
+        'A',
+        { tags: ['chip'] },
+        ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }),
+      ),
+    ).toBe(true);
+    expect(
+      isRefAccepted(
+        p,
+        'A',
+        { tags: ['form-field'] },
+        ref({ annotationId: 'A2', key: 'filters', rowId: 'C1' }),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -125,10 +156,14 @@ describe('the targets a ref field offers', () => {
     const targets = findRefTargets(world(), 'A', 'link');
     const keys = targets.map((t) => JSON.stringify(t.ref));
     expect(keys).toContain(JSON.stringify({ annotationId: 'A2', key: 'form.fieldName' }));
-    expect(keys).toContain(JSON.stringify({ annotationId: 'A2', key: 'filters', rowId: 'C1' }));
+    expect(keys).toContain(
+      JSON.stringify({ annotationId: 'A2', key: 'filters', rowId: 'C1' }),
+    );
     // The annotation itself is never a target.
     expect(targets.some((t) => t.ref.annotationId === 'A')).toBe(false);
-    expect(targets.find((t) => 'key' in t.ref && t.ref.key === 'form.fieldName')?.tags).toEqual(['form-field']);
+    expect(
+      targets.find((t) => 'key' in t.ref && t.ref.key === 'form.fieldName')?.tags,
+    ).toEqual(['form-field']);
   });
 
   it('finds the `ref` field inside an object by its dotted key', () => {
@@ -144,15 +179,27 @@ describe('the targets a ref field offers', () => {
 
   it('finds a `ref` column inside an object cell by its dotted column', () => {
     let p = addTableRow(world(), 'L', 'items', 'R1');
-    expect(refColumnOf(p, 'L', 'items', 'price.link')?.accepts).toEqual({ tags: ['form-field'] });
+    expect(refColumnOf(p, 'L', 'items', 'price.link')?.accepts).toEqual({
+      tags: ['form-field'],
+    });
     expect(refColumnOf(p, 'L', 'items', 'price.amount')).toBeNull();
     expect(refColumnOf(p, 'L', 'items', 'price.zzz')).toBeNull();
-    expect(findCellRefTargets(p, 'L', 'items', 'price.link').map((t) => t.ref)).toContainEqual({
+    expect(
+      findCellRefTargets(p, 'L', 'items', 'price.link').map((t) => t.ref),
+    ).toContainEqual({
       annotationId: 'A2',
       key: 'form.fieldName',
     });
-    p = setTableCell(p, 'L', 'items', 'R1', 'price.link', { annotationId: 'A2', key: 'form.fieldName' });
-    expect(refsOf(p, p.annotations.find((a) => a.id === 'L')!)).toHaveLength(1);
+    p = setTableCell(p, 'L', 'items', 'R1', 'price.link', {
+      annotationId: 'A2',
+      key: 'form.fieldName',
+    });
+    expect(
+      refsOf(
+        p,
+        p.annotations.find((a) => a.id === 'L')!,
+      ),
+    ).toHaveLength(1);
   });
 });
 
@@ -173,9 +220,17 @@ describe('the references an annotation makes', () => {
       annotationId: 'A2',
       key: 'form.fieldName',
     });
-    const refs = refsOf(p, p.annotations.find((x) => x.id === 'L')!);
+    const refs = refsOf(
+      p,
+      p.annotations.find((x) => x.id === 'L')!,
+    );
     expect(refs).toHaveLength(1);
-    expect(refs[0]).toMatchObject({ key: 'items', rowId: 'R2', column: 'price.link', rowIndex: 1 });
+    expect(refs[0]).toMatchObject({
+      key: 'items',
+      rowId: 'R2',
+      column: 'price.link',
+      rowIndex: 1,
+    });
     expect(refPathText(refs[0]!)).toBe('items[2].price.link');
   });
 
@@ -183,7 +238,12 @@ describe('the references an annotation makes', () => {
     let p = world();
     p = addTableRow(p, 'L', 'items', 'R1');
     p = addTableRow(p, 'L', 'items', 'T1', { rowId: 'R1', column: 'price.tiers' });
-    expect(refsOf(p, p.annotations.find((x) => x.id === 'L')!)).toEqual([]);
+    expect(
+      refsOf(
+        p,
+        p.annotations.find((x) => x.id === 'L')!,
+      ),
+    ).toEqual([]);
     // Backlinks of the target see the references made inside objects.
     expect(getBacklinks(p, 'A2').map((b) => [b.source.id, refPathText(b)])).toEqual([
       ['A', 'meta.owner'],

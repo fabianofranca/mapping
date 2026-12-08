@@ -272,7 +272,9 @@ function tableValueIssues(
 }
 
 /** Where an issue inside an object lands, from the path of the field (the keys from the holder down). */
-type Where = (path: readonly string[]) => Pick<AnnotationIssue, 'key' | 'rowId' | 'column'>;
+type Where = (
+  path: readonly string[],
+) => Pick<AnnotationIssue, 'key' | 'rowId' | 'column'>;
 
 /** What the issues of an object value share. */
 interface ObjectScope {
@@ -313,7 +315,13 @@ function objectIssues(
   for (const inner of field.fields) {
     const innerShown = shown && conditionHolds(inner.visibleWhen, record, field.fields);
     issues.push(
-      ...subfieldIssues(scope, inner, record[inner.key], [...path, inner.key], innerShown),
+      ...subfieldIssues(
+        scope,
+        inner,
+        record[inner.key],
+        [...path, inner.key],
+        innerShown,
+      ),
     );
   }
   return issues;
@@ -336,7 +344,9 @@ function subfieldIssues(
     return inner.required && shown ? [{ code: 'required-empty', ...where(path) }] : [];
   }
   const problem =
-    inner.type === 'ref' ? refProblem(p, a, inner.accepts, value) : checkSimpleValue(inner, value);
+    inner.type === 'ref'
+      ? refProblem(p, a, inner.accepts, value)
+      : checkSimpleValue(inner, value);
   return problem ? [{ code: problem, ...where(path) }] : [];
 }
 
@@ -406,7 +416,9 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
   // The values the conditions of a top-level object read (what each field means), built on first use.
   let shownBase: Record<string, JsonValue | undefined> | undefined;
   const shownValues = () =>
-    (shownBase ??= Object.fromEntries(Object.entries(meanings).map(([k, m]) => [k, m.value])));
+    (shownBase ??= Object.fromEntries(
+      Object.entries(meanings).map(([k, m]) => [k, m.value]),
+    ));
   const where: Where = (path) => ({ key: path.join('.') });
 
   for (const field of type.fields) {

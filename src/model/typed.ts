@@ -17,7 +17,12 @@ import {
   type LabelTexts,
 } from './refs';
 import { columnAtPath, getIn, pathText, setIn, toPath } from './objectPath';
-import { findTableRow, replaceSiblings, visitTableTree, type TableShape } from './tableTree';
+import {
+  findTableRow,
+  replaceSiblings,
+  visitTableTree,
+  type TableShape,
+} from './tableTree';
 import {
   typeAppliesTo,
   type SpecAnnotationType,
@@ -311,7 +316,8 @@ function checkedRows(
     for (const [column, cell] of Object.entries(row)) {
       if (column === '_id') continue;
       const col =
-        table.columns.find((c) => c.key === column) ?? fail('unknown-field', `${at}.${column}`);
+        table.columns.find((c) => c.key === column) ??
+        fail('unknown-field', `${at}.${column}`);
       cells[column] =
         col.type === 'table'
           ? checkedRows(p, annotationId, col, `${at}.${column}`, cell)
@@ -337,7 +343,8 @@ function checkedObject(
   const written: Record<string, JsonValue> = {};
   for (const [key, inner] of Object.entries(value)) {
     const where = `${at}.${key}`;
-    const column = field.fields.find((f) => f.key === key) ?? fail('unknown-field', where);
+    const column =
+      field.fields.find((f) => f.key === key) ?? fail('unknown-field', where);
     written[key] =
       column.type === 'table'
         ? checkedRows(p, annotationId, column, where, inner)
@@ -475,7 +482,10 @@ export function setFieldValues(
 }
 
 /** The top-level field a row operation works in: a `table`, or an `object` that holds tables (the key's first step). */
-function rowRoot(type: SpecAnnotationType, key: string): SpecField & { type: 'table' | 'object' } {
+function rowRoot(
+  type: SpecAnnotationType,
+  key: string,
+): SpecField & { type: 'table' | 'object' } {
   const head = toPath(key)[0] ?? key;
   const field = fieldOf(type, head) ?? fail('unknown-field', head);
   if (field.type !== 'table' && field.type !== 'object') fail('invalid-value', head);
@@ -503,6 +513,45 @@ export interface RowParent {
   readonly column: string;
 }
 
+/** The value of a field after a row is added to the table at `path` (the field's own, or one inside objects). */
+function withTopRow(
+  stored: JsonValue | undefined,
+  root: Extract<SpecColumn, { type: 'table' | 'object' }>,
+  path: readonly string[],
+  key: string,
+  rowId: string,
+): JsonValue {
+  const table = columnAtPath([root], path) ?? fail('unknown-field', key);
+  if (table.type !== 'table') fail('invalid-value', key);
+  const inside = path.slice(1);
+  const row = newRow(table.columns, rowId);
+  return inside.length === 0 ? [...rawCell(stored), row] : withRowAt(stored, inside, row);
+}
+
+/** The value of a field after a row is added to the `table` column of one of its rows (at any level). */
+function withSubRow(
+  stored: JsonValue | undefined,
+  root: Extract<SpecColumn, { type: 'table' | 'object' }>,
+  parent: RowParent,
+  rowId: string,
+): JsonValue {
+  const holder =
+    findTableRow(stored, root, parent.rowId) ?? fail('not-found', parent.rowId);
+  const columnPath = toPath(parent.column);
+  const column =
+    columnAtPath(holder.table?.columns ?? [], columnPath) ??
+    fail('unknown-field', parent.column);
+  if (column.type !== 'table') fail('invalid-value', parent.column);
+  const grown = replaceSiblings(stored, root, parent.rowId, (siblings, at) =>
+    siblings.map((r, i) =>
+      i === at && isRecord(r)
+        ? withRowAt(r, columnPath, newRow(column.columns, rowId))
+        : r,
+    ),
+  );
+  return grown ?? fail('not-found', parent.rowId);
+}
+
 /**
  * Adds a row (with the columns' `default`s) at the end of the table: the field's own (`key`, or a dotted path to a
  * table inside objects, `filters.chips`), or, with a `parent`, the `table` column of that row, at any level
@@ -521,28 +570,11 @@ export function addTableRow(
     const root = rowRoot(type, head);
     const stored = values[head];
     if (findTableRow(stored, root, rowId)) fail('duplicate-id', rowId);
-    if (parent === undefined) {
-      const table = columnAtPath([root], path) ?? fail('unknown-field', key);
-      if (table.type !== 'table') fail('invalid-value', key);
-      const inside = path.slice(1);
-      const row = newRow(table.columns, rowId);
-      return {
-        ...values,
-        [head]: inside.length === 0 ? [...rawCell(stored), row] : withRowAt(stored, inside, row),
-      };
-    }
-    const holder = findTableRow(stored, root, parent.rowId) ?? fail('not-found', parent.rowId);
-    const columnPath = toPath(parent.column);
-    const column =
-      columnAtPath(holder.table?.columns ?? [], columnPath) ??
-      fail('unknown-field', parent.column);
-    if (column.type !== 'table') fail('invalid-value', parent.column);
-    const grown = replaceSiblings(stored, root, parent.rowId, (siblings, at) =>
-      siblings.map((r, i) =>
-        i === at && isRecord(r) ? withRowAt(r, columnPath, newRow(column.columns, rowId)) : r,
-      ),
-    );
-    return { ...values, [head]: grown ?? fail('not-found', parent.rowId) };
+    const grown =
+      parent === undefined
+        ? withTopRow(stored, root, path, key, rowId)
+        : withSubRow(stored, root, parent, rowId);
+    return { ...values, [head]: grown };
   });
 }
 
@@ -679,6 +711,11 @@ function tablePairs(
   return pairs;
 }
 
+/** The column as a table shape, `null` when it is not a `table` column. */
+function tableShapeOf(column: SpecColumn | undefined): TableShape | null {
+  return column?.type === 'table' ? column : null;
+}
+
 /** The pair of a filled cell (or the pairs of a nested table's rows); `unknown` when the type's columns are gone. */
 function cellPairs(
   p: Project,
@@ -689,9 +726,10 @@ function cellPairs(
   texts: LabelTexts,
 ): { key: string; value: string }[] {
   if (Array.isArray(cell) && (column?.type === 'table' || unknown)) {
-    return tablePairs(p, at, cell, column?.type === 'table' ? column : null, texts);
+    return tablePairs(p, at, cell, tableShapeOf(column), texts);
   }
-  if (column?.type === 'object' && isRecord(cell)) return objectPairs(p, at, cell, column, texts);
+  if (column?.type === 'object' && isRecord(cell))
+    return objectPairs(p, at, cell, column, texts);
   return [{ key: at, value: cellText(p, cell, column?.type === 'ref', unknown, texts) }];
 }
 
@@ -709,7 +747,10 @@ function objectPairs(
   texts: LabelTexts,
 ): { key: string; value: string }[] {
   const declared = new Map(object.fields.map((f) => [f.key, f]));
-  const keys = [...declared.keys(), ...Object.keys(value).filter((k) => !declared.has(k))];
+  const keys = [
+    ...declared.keys(),
+    ...Object.keys(value).filter((k) => !declared.has(k)),
+  ];
   const pairs: { key: string; value: string }[] = [];
   for (const key of keys) {
     const inner = value[key];

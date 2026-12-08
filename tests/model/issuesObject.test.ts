@@ -14,8 +14,10 @@ import {
 } from '../../src/model';
 import { objectProject } from './objectFixtures';
 
-const issuesOf = (p: Project, id: string): AnnotationIssue[] => getAnnotationIssues(p, id);
-const codes = (p: Project, id: string) => issuesOf(p, id).map((i) => `${i.code}:${i.key}`);
+const issuesOf = (p: Project, id: string): AnnotationIssue[] =>
+  getAnnotationIssues(p, id);
+const codes = (p: Project, id: string) =>
+  issuesOf(p, id).map((i) => `${i.code}:${i.key}`);
 
 /** Writes raw values (even ones the operations refuse) straight into an annotation. */
 function raw(p: Project, id: string, values: Record<string, JsonValue>): Project {
@@ -51,7 +53,9 @@ describe('pending items per subfield', () => {
   it('keeps a hidden value and never reports a hidden required subfield', () => {
     let p = setFieldValue(objectProject(), 'A', ['variant', 'label'], 'AB');
     p = setFieldValue(p, 'A', ['variant', 'kind'], 'icon');
-    expect(p.annotations.find((a) => a.id === 'A')!.values!.variant).toMatchObject({ label: 'AB' });
+    expect(p.annotations.find((a) => a.id === 'A')!.values!.variant).toMatchObject({
+      label: 'AB',
+    });
     expect(codes(p, 'A')).toEqual(['required-empty:meta.deep.note']);
   });
 
@@ -103,12 +107,18 @@ describe('references inside objects', () => {
     const p = raw(objectProject(), 'A', {
       meta: { owner: { annotationId: 'A2', key: 'form.formId' } },
     });
-    expect(issuesOf(p, 'A')).toContainEqual({ code: 'ref-not-accepted', key: 'meta.owner' });
+    expect(issuesOf(p, 'A')).toContainEqual({
+      code: 'ref-not-accepted',
+      key: 'meta.owner',
+    });
   });
 
   it('an accepted target is fine', () => {
     let p = setFieldValue(objectProject(), 'A2', ['form', 'fieldName'], 'email');
-    p = setFieldValue(p, 'A', ['meta', 'owner'], { annotationId: 'A2', key: 'form.fieldName' });
+    p = setFieldValue(p, 'A', ['meta', 'owner'], {
+      annotationId: 'A2',
+      key: 'form.fieldName',
+    });
     expect(codes(p, 'A')).not.toContain('broken-ref:meta.owner');
     expect(codes(p, 'A')).not.toContain('ref-not-accepted:meta.owner');
   });
@@ -129,7 +139,10 @@ describe('a table inside an object', () => {
 
   it('a stored value that is not a list is invalid at the dotted table path', () => {
     const p = raw(objectProject(), 'A', { filters: { mode: 'all', chips: 'x' } });
-    expect(issuesOf(p, 'A')).toContainEqual({ code: 'invalid-value', key: 'filters.chips' });
+    expect(issuesOf(p, 'A')).toContainEqual({
+      code: 'invalid-value',
+      key: 'filters.chips',
+    });
   });
 });
 
@@ -149,7 +162,9 @@ describe('objects in a row', () => {
 
   it('a filled subfield stops being pending', () => {
     const p = setTableCell(withRow(), 'L', 'items', 'R1', 'price.amount', 5);
-    expect(issuesOf(p, 'L')).not.toContainEqual(expect.objectContaining({ column: 'price.amount' }));
+    expect(issuesOf(p, 'L')).not.toContainEqual(
+      expect.objectContaining({ column: 'price.amount' }),
+    );
   });
 
   it('a row of the table inside the object cell reports at its own row', () => {

@@ -981,7 +981,11 @@ describe('duplicate-row-id through objects (stage #4557, OB2)', () => {
     validateProject(p)
       .filter((i) => i.code === 'duplicate-row-id')
       .map((i) => `${i.id}:${i.otherId}`);
-  const writing = (p: Project, id: string, values: Record<string, JsonValue>): Project => ({
+  const writing = (
+    p: Project,
+    id: string,
+    values: Record<string, JsonValue>,
+  ): Project => ({
     ...p,
     annotations: p.annotations.map((a) =>
       a.id === id ? { ...a, values: { ...a.values, ...values } } : a,
@@ -990,19 +994,31 @@ describe('duplicate-row-id through objects (stage #4557, OB2)', () => {
 
   it('is valid when the rows inside an object all differ', () => {
     const p = writing(objectProject(), 'A', {
-      filters: { mode: 'all', chips: [{ _id: 'C1', label: 'a' }, { _id: 'C2', label: 'b' }] },
+      filters: {
+        mode: 'all',
+        chips: [
+          { _id: 'C1', label: 'a' },
+          { _id: 'C2', label: 'b' },
+        ],
+      },
     });
     expect(duplicates(p)).toEqual([]);
   });
 
   it("reports a repeated _id in an object's table", () => {
     const p = writing(objectProject(), 'A', {
-      filters: { mode: 'all', chips: [{ _id: 'C1', label: 'a' }, { _id: 'C1', label: 'b' }] },
+      filters: {
+        mode: 'all',
+        chips: [
+          { _id: 'C1', label: 'a' },
+          { _id: 'C1', label: 'b' },
+        ],
+      },
     });
     expect(duplicates(p)).toEqual(['A:C1']);
   });
 
-  it("reports a repeat across a row and the table inside its object cell", () => {
+  it('reports a repeat across a row and the table inside its object cell', () => {
     const p = writing(objectProject(), 'L', {
       items: [{ _id: 'R1', price: { amount: 1, tiers: [{ _id: 'R1', from: 1 }] } }],
     });

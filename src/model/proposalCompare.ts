@@ -166,7 +166,8 @@ class Created {
    */
   private collectRows(path: string, rows: JsonValue | undefined): void {
     if (isRecord(rows)) {
-      for (const [key, inner] of Object.entries(rows)) this.collectRows(`${path}.${key}`, inner);
+      for (const [key, inner] of Object.entries(rows))
+        this.collectRows(`${path}.${key}`, inner);
       return;
     }
     if (!Array.isArray(rows)) return;

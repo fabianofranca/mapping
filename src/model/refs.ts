@@ -11,7 +11,7 @@ import type {
   SpecRefColumn,
 } from './spec';
 import { meaningValues } from './annotationValues';
-import { columnAtPath, getIn, toPath } from './objectPath';
+import { columnAtPath, toPath } from './objectPath';
 import { resolveTypeItems } from './specChildren';
 import { fieldOf, getSpec, sharesTag, typeOfAnnotation } from './specLookup';
 import {
@@ -416,12 +416,21 @@ export function refColumnOf(
 ): SpecRefColumn | null {
   const source =
     projectIndex(p).annotations.get(annotationId) ?? fail('not-found', annotationId);
-  const type = typeOfAnnotation(p, source)?.type;
-  const field = type ? fieldOf(type, toPath(tableKey)[0] ?? tableKey) : null;
-  if (field?.type !== 'table' && field?.type !== 'object') return null;
-  const table = tableOfRow(source, tableKey, field, rowId);
+  const root = rowRootOf(p, source, tableKey);
+  const table = root && tableOfRow(source, tableKey, root, rowId);
   const col = table && columnAtPath(table.columns, toPath(column));
   return col?.type === 'ref' ? col : null;
+}
+
+/** The top-level `table` or `object` field that `tableKey` (a key or a dotted path) starts from; `null` if none. */
+function rowRootOf(
+  p: Project,
+  source: Annotation,
+  tableKey: string,
+): Extract<SpecColumn, { type: 'table' | 'object' }> | null {
+  const type = typeOfAnnotation(p, source)?.type;
+  const field = type ? fieldOf(type, toPath(tableKey)[0] ?? tableKey) : null;
+  return field?.type === 'table' || field?.type === 'object' ? field : null;
 }
 
 export interface RefTarget {
@@ -445,7 +454,11 @@ function acceptedTags(
   return (tags ?? []).filter((tag) => accepts.tags?.includes(tag));
 }
 
-type PushTarget = (ref: RefValue, annotation: Annotation, tags?: readonly string[]) => void;
+type PushTarget = (
+  ref: RefValue,
+  annotation: Annotation,
+  tags?: readonly string[],
+) => void;
 
 /** The rows of the tree of a top-level field as targets, each by the tags of its own table. */
 function rowTargets(
@@ -478,7 +491,11 @@ function subfieldTargets(
     const here = [...path, inner.key];
     if (inner.type === 'object') subfieldTargets(a, inner, here, accepts, push);
     else if (SIMPLE_TYPES.has(inner.type) && sharesTag(inner.tags, accepts.tags)) {
-      push({ annotationId: a.id, key: here.join('.') }, a, acceptedTags(inner.tags, accepts));
+      push(
+        { annotationId: a.id, key: here.join('.') },
+        a,
+        acceptedTags(inner.tags, accepts),
+      );
     }
   }
 }
@@ -605,7 +622,8 @@ function shapeRefCells(
 ): void {
   if (parseRefValue(cell)) found.push({ column: path.join('.'), cell });
   else if (isRecord(cell)) {
-    for (const [key, inner] of Object.entries(cell)) shapeRefCells(inner, [...path, key], found);
+    for (const [key, inner] of Object.entries(cell))
+      shapeRefCells(inner, [...path, key], found);
   }
 }
 
@@ -652,7 +670,8 @@ function objectRefs(
   const result: AnnotationRef[] = [];
   for (const inner of object.fields) {
     const here = [...path, inner.key];
-    if (inner.type === 'object') result.push(...objectRefs(inner, here, record[inner.key]));
+    if (inner.type === 'object')
+      result.push(...objectRefs(inner, here, record[inner.key]));
     else if (inner.type === 'ref') {
       const ref = parseRefValue(record[inner.key]);
       if (ref) result.push({ key: here.join('.'), ref });
@@ -688,7 +707,10 @@ export function refsOf(p: Project, a: Annotation): AnnotationRef[] {
         ...cellRefsOf(key, values[key], field?.type === 'table' ? field : null),
       );
     } else if (field?.type === 'object') {
-      result.push(...objectRefs(field, [key], values[key]), ...cellRefsOf(key, values[key], field));
+      result.push(
+        ...objectRefs(field, [key], values[key]),
+        ...cellRefsOf(key, values[key], field),
+      );
     } else if (!field) {
       result.push(...shapeRefs(key, values[key]));
     } else if (field.type === 'ref') {

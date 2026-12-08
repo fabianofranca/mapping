@@ -204,7 +204,11 @@ function tablePart(
   shown: boolean,
 ): SummaryPart {
   const rows = tableRows(value);
-  if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+  if (
+    value === undefined ||
+    value === null ||
+    (Array.isArray(value) && value.length === 0)
+  ) {
     return inner.required && shown
       ? { text: labelled(inner, texts.empty), alert: true }
       : { text: null, alert: false };
@@ -224,7 +228,10 @@ function summaryPart(
 ): SummaryPart {
   if (inner.type === 'object') {
     const sub = objectSummary(p, inner, value, texts, shown);
-    return { text: sub.text === '' ? null : labelled(inner, `(${sub.text})`), alert: sub.alert };
+    return {
+      text: sub.text === '' ? null : labelled(inner, `(${sub.text})`),
+      alert: sub.alert,
+    };
   }
   if (inner.type === 'table') return tablePart(p, inner, value, texts, shown);
   if (value === undefined || isEmptyValue(value)) {
@@ -232,13 +239,21 @@ function summaryPart(
       ? { text: labelled(inner, texts.empty), alert: true }
       : { text: null, alert: false };
   }
-  if (inner.type === 'ref') {
-    const ref = parseRefValue(value);
-    const target = ref ? resolveRef(p, ref) : null;
-    const text = `→ ${ref && target ? refLabel(p, ref, texts) : texts.broken}`;
-    return { text: labelled(inner, text), alert: !target };
-  }
+  if (inner.type === 'ref') return refPart(p, inner, value, texts);
   return { text: labelled(inner, cellText(value)), alert: simpleAlert(inner, value) };
+}
+
+/** The part of a filled `ref` subfield: `→ label`, or `→ (broken reference)` in the alert color. */
+function refPart(
+  p: Project,
+  inner: SpecField,
+  value: JsonValue,
+  texts: DisplayTexts,
+): SummaryPart {
+  const ref = parseRefValue(value);
+  const target = ref ? resolveRef(p, ref) : null;
+  const text = `→ ${ref && target ? refLabel(p, ref, texts) : texts.broken}`;
+  return { text: labelled(inner, text), alert: !target };
 }
 
 /**
@@ -321,7 +336,13 @@ export function typedDisplayLines(
     if (field.type === 'object') {
       const summary = objectSummary(p, field, value, texts, shownAt(type, [key], values));
       if (summary.text !== '' || summary.alert) {
-        lines.push({ kind: 'value', key, label, text: summary.text, alert: summary.alert });
+        lines.push({
+          kind: 'value',
+          key,
+          label,
+          text: summary.text,
+          alert: summary.alert,
+        });
       }
       continue;
     }

@@ -60,9 +60,7 @@ function validObject(
   if (!isRecord(value)) return false;
   return Object.entries(value).every(([key, inner]) => {
     const field = object.fields.find((f) => f.key === key);
-    return (
-      field !== undefined && (emptyCell(field, inner) || validCell(field, inner))
-    );
+    return field !== undefined && (emptyCell(field, inner) || validCell(field, inner));
   });
 }
 

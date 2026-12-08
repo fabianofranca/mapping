@@ -68,7 +68,10 @@ describe('the defaults of an object', () => {
   it('are in every new annotation, in the type order', () => {
     const type = objectSpec().layers[0]!.annotationTypes[0]!;
     expect(Object.keys(defaultValues(type))).toEqual(type.fields.map((f) => f.key));
-    expect(valuesOf(objectProject(), 'A').form).toEqual({ formId: null, fieldName: null });
+    expect(valuesOf(objectProject(), 'A').form).toEqual({
+      formId: null,
+      fieldName: null,
+    });
   });
 
   it('give an object column the inner defaults in a new row, with its nested table empty', () => {
@@ -129,7 +132,9 @@ describe('a write at a path', () => {
     expect(code(() => setFieldValue(objectProject(), 'A', 'nope', 'x'))).toBe(
       'unknown-field',
     );
-    expect(code(() => setFieldValue(objectProject(), 'A', 'title', 3))).toBe('invalid-value');
+    expect(code(() => setFieldValue(objectProject(), 'A', 'title', 3))).toBe(
+      'invalid-value',
+    );
   });
 
   it('validates the leaf against its inner field', () => {
@@ -140,7 +145,9 @@ describe('a write at a path', () => {
     expect(code(() => setFieldValue(p, 'A', ['variant', 'size'], 'big'))).toBe(
       'invalid-value',
     );
-    expect(code(() => setFieldValue(p, 'A', ['variant', 'zzz'], 'x'))).toBe('unknown-field');
+    expect(code(() => setFieldValue(p, 'A', ['variant', 'zzz'], 'x'))).toBe(
+      'unknown-field',
+    );
     expect(code(() => setFieldValue(p, 'A', ['variant', 'kind', 'deeper'], 'x'))).toBe(
       'invalid-value',
     );
@@ -155,10 +162,17 @@ describe('a write at a path', () => {
   });
 
   it('sets a whole object, checking each inner value and refusing an unknown key', () => {
-    const p = setFieldValue(objectProject(), 'A', 'form', { formId: 'F', fieldName: 'f' });
+    const p = setFieldValue(objectProject(), 'A', 'form', {
+      formId: 'F',
+      fieldName: 'f',
+    });
     expect(valuesOf(p, 'A').form).toEqual({ formId: 'F', fieldName: 'f' });
-    expect(code(() => setFieldValue(p, 'A', 'form', { formId: 3 }))).toBe('invalid-value');
-    expect(code(() => setFieldValue(p, 'A', 'form', { nope: 'x' }))).toBe('unknown-field');
+    expect(code(() => setFieldValue(p, 'A', 'form', { formId: 3 }))).toBe(
+      'invalid-value',
+    );
+    expect(code(() => setFieldValue(p, 'A', 'form', { nope: 'x' }))).toBe(
+      'unknown-field',
+    );
     expect(code(() => setFieldValue(p, 'A', 'form', 'text'))).toBe('invalid-value');
     expect(code(() => setFieldValue(p, 'A', 'form', ['x']))).toBe('invalid-value');
   });
@@ -241,9 +255,9 @@ describe('a table inside an object', () => {
     ]);
     p = removeTableRow(p, 'A', 'filters', 'C1');
     expect(
-      ((valuesOf(p, 'A').filters as Record<string, JsonValue>).chips as { _id: string }[]).map(
-        (r) => r._id,
-      ),
+      (
+        (valuesOf(p, 'A').filters as Record<string, JsonValue>).chips as { _id: string }[]
+      ).map((r) => r._id),
     ).toEqual(['C2']);
   });
 
@@ -282,8 +296,12 @@ describe('an object inside a row', () => {
     return p;
   }
   const priceOf = (p: Project, row: number) =>
-    ((valuesOf(p, 'L').items as Record<string, JsonValue>[])[row] as Record<string, JsonValue>)
-      .price as Record<string, JsonValue>;
+    (
+      (valuesOf(p, 'L').items as Record<string, JsonValue>[])[row] as Record<
+        string,
+        JsonValue
+      >
+    ).price as Record<string, JsonValue>;
 
   it('writes a subfield of the cell with a dotted column, keeping the siblings', () => {
     const p = setTableCell(priced(), 'L', 'items', 'R2', 'price.amount', 5);
@@ -297,9 +315,9 @@ describe('an object inside a row', () => {
       currency: 'eur',
     });
     expect(priceOf(p, 0)).toEqual({ amount: 3, currency: 'eur' });
-    expect(code(() => setTableCell(priced(), 'L', 'items', 'R1', 'price', { amount: 'x' }))).toBe(
-      'invalid-value',
-    );
+    expect(
+      code(() => setTableCell(priced(), 'L', 'items', 'R1', 'price', { amount: 'x' })),
+    ).toBe('invalid-value');
     expect(
       code(() => setTableCell(priced(), 'L', 'items', 'R1', 'price.currency', 'gbp')),
     ).toBe('unknown-option');
@@ -309,7 +327,10 @@ describe('an object inside a row', () => {
   });
 
   it('adds a row to a table inside the object, at a dotted column of its row', () => {
-    let p = addTableRow(priced(), 'L', 'items', 'T1', { rowId: 'R2', column: 'price.tiers' });
+    let p = addTableRow(priced(), 'L', 'items', 'T1', {
+      rowId: 'R2',
+      column: 'price.tiers',
+    });
     p = addTableRow(p, 'L', 'items', 'T2', { rowId: 'R2', column: 'price.tiers' });
     expect(priceOf(p, 1).tiers).toEqual([
       { _id: 'T1', name: null, from: null },
@@ -324,18 +345,27 @@ describe('an object inside a row', () => {
   it('refuses a duplicate `_id` across the row tree and a column that is not a table', () => {
     const p = priced();
     expect(
-      code(() => addTableRow(p, 'L', 'items', 'R1', { rowId: 'R2', column: 'price.tiers' })),
+      code(() =>
+        addTableRow(p, 'L', 'items', 'R1', { rowId: 'R2', column: 'price.tiers' }),
+      ),
     ).toBe('duplicate-id');
     expect(
-      code(() => addTableRow(p, 'L', 'items', 'T1', { rowId: 'R2', column: 'price.amount' })),
+      code(() =>
+        addTableRow(p, 'L', 'items', 'T1', { rowId: 'R2', column: 'price.amount' }),
+      ),
     ).toBe('invalid-value');
     expect(
-      code(() => addTableRow(p, 'L', 'items', 'T1', { rowId: 'R2', column: 'price.zzz' })),
+      code(() =>
+        addTableRow(p, 'L', 'items', 'T1', { rowId: 'R2', column: 'price.zzz' }),
+      ),
     ).toBe('unknown-field');
   });
 
   it('walks the rows of the tree, the table inside the object included', () => {
-    let p = addTableRow(priced(), 'L', 'items', 'T1', { rowId: 'R2', column: 'price.tiers' });
+    let p = addTableRow(priced(), 'L', 'items', 'T1', {
+      rowId: 'R2',
+      column: 'price.tiers',
+    });
     p = addTableRow(p, 'L', 'items', 'T2', { rowId: 'R1', column: 'price.tiers' });
     const field = tableOf('list', 0);
     const rows = walkTableTree(valuesOf(p, 'L').items, field);
@@ -385,7 +415,10 @@ describe('a project with objects', () => {
 
 describe('the free version of an object (pairs)', () => {
   const pairs = (p: Project, id: string) =>
-    typedValuesToPairs(p, p.annotations.find((a) => a.id === id)!).map((x) => `${x.key}=${x.value}`);
+    typedValuesToPairs(
+      p,
+      p.annotations.find((a) => a.id === id)!,
+    ).map((x) => `${x.key}=${x.value}`);
 
   it('flattens an object to pairs at dotted keys, a table inside to rows, leaving hidden subfields out', () => {
     let p = setFieldValue(objectProject(), 'A', ['variant', 'label'], 'AB');
@@ -394,7 +427,10 @@ describe('the free version of an object (pairs)', () => {
     p = addTableRow(p, 'A', 'filters.chips', 'C1');
     p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'Primary');
     p = setFieldValue(p, 'A2', ['form', 'fieldName'], 'email');
-    p = setFieldValue(p, 'A', ['meta', 'owner'], { annotationId: 'A2', key: 'form.fieldName' });
+    p = setFieldValue(p, 'A', ['meta', 'owner'], {
+      annotationId: 'A2',
+      key: 'form.fieldName',
+    });
     const out = pairs(p, 'A');
     expect(out).toContain('variant.kind=photo');
     expect(out).toContain('variant.url=x.png');

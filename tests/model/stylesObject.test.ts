@@ -31,7 +31,11 @@ const code = (fn: () => unknown): string => {
   return 'ok';
 };
 const make = (p: Project, values: Record<string, JsonValue>) =>
-  createStyle(p, { id: 'S1', type: TYPE, name: 'Primary', values }, { newId: counter('N') });
+  createStyle(
+    p,
+    { id: 'S1', type: TYPE, name: 'Primary', values },
+    { newId: counter('N') },
+  );
 
 /** The avatar project with `variant` linked whole (`appearance: true`). */
 const linked = () =>
@@ -65,11 +69,17 @@ describe('createStyle with an object', () => {
   it('refuses a value that is not an object, an unknown key, an invalid inner value and a ref inside', () => {
     const base = objectProject();
     expect(code(() => make(base, { variant: 'x' }))).toContain('invalid-value: variant');
-    expect(code(() => make(base, { variant: { nope: 1 } }))).toContain('unknown-field: variant.nope');
-    expect(code(() => make(base, { variant: { kind: 'zzz' } }))).toContain('unknown-option: variant.kind');
-    expect(code(() => make(base, { meta: { owner: { annotationId: 'A2', key: 'form.fieldName' } } }))).toContain(
-      'style-ref-field: meta.owner',
+    expect(code(() => make(base, { variant: { nope: 1 } }))).toContain(
+      'unknown-field: variant.nope',
     );
+    expect(code(() => make(base, { variant: { kind: 'zzz' } }))).toContain(
+      'unknown-option: variant.kind',
+    );
+    expect(
+      code(() =>
+        make(base, { meta: { owner: { annotationId: 'A2', key: 'form.fieldName' } } }),
+      ),
+    ).toContain('style-ref-field: meta.owner');
     expect(code(() => make(base, { filters: { chips: [{ label: 5 }] } }))).toContain(
       'invalid-value: filters.chips.label',
     );
@@ -85,7 +95,7 @@ describe('styleState and isEmptyStored with an object', () => {
     };
     expect(styleState(bent, bent.styles![0]!).invalidValues).toEqual(['variant']);
     expect(styleState(p, p.styles![0]!).invalidValues).toEqual([]);
-    const variant = (typeOfAnnotation(p, p.annotations[0]!)!.type.fields[1])!;
+    const variant = typeOfAnnotation(p, p.annotations[0]!)!.type.fields[1]!;
     expect(isEmptyStored({ label: '', url: null }, variant)).toBe(true);
     expect(isEmptyStored({ label: 'x' }, variant)).toBe(false);
   });
