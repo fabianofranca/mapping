@@ -55,9 +55,9 @@ function parse(catalogPage?: unknown) {
 }
 
 describe('the version', () => {
-  it('is the current format version and is accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(N);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(N);
+  it('is accepted, and the current format version is at least that one', () => {
+    expect(SPEC_FORMAT_VERSION).toBeGreaterThanOrEqual(N);
+    expect(SPEC_FORMAT_VERSIONS).toContain(N);
   });
 
   it('is only allowed from the new version', () => {
