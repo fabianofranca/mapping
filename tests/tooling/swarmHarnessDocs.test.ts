@@ -299,6 +299,7 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
       ciWaitLine!,
       [
         '`queue-coord-<n>`',
+        'never park on board wait',
         'zero active helpers',
         'scripts/ci/ciStatus.mjs',
         '`[done]`',
@@ -317,7 +318,7 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
       [
         '`post_message`',
         '`waiting`',
-        'plain text only',
+        'never ending with plain text only',
         '`status`',
         '`kill`',
         'new roster name',
@@ -338,6 +339,7 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
         'worktrees',
         'open PRs',
         'queue-coord-<n+1>',
+        'painel.py lock',
         '--previous',
         'remaining steps',
       ],
