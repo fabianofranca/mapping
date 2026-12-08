@@ -249,14 +249,20 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
   });
 
   it('includes `docs/HARNESSES.md` in the fast-track eligible files list (#4613)', () => {
-    const whatFits = section(SKILL, '## What fits');
-    expect(whatFits).toContain('`docs/HARNESSES.md`');
+    const whatFitsLine = section(SKILL, '## What fits')
+      .split('\n')
+      .find((l) => l.startsWith('- only files in '));
+    expect(whatFitsLine).toBeDefined();
+    expect(whatFitsLine).toContain('`docs/HARNESSES.md`');
     const frontmatter = SKILL.match(
       /^---\nname: via-rapida\ndescription: (.+)\n[\s\S]*?---\n/,
     );
     expect(frontmatter).not.toBeNull();
     expect(frontmatter![1]).toContain('docs/HARNESSES.md');
-    const flow = section(FLOW, '## For the owner, in the three chats');
-    expect(flow).toContain('`docs/HARNESSES.md`');
+    const flowLine = section(FLOW, '## For the owner, in the three chats')
+      .split('\n')
+      .find((l) => l.startsWith('For a small process tweak ('));
+    expect(flowLine).toBeDefined();
+    expect(flowLine).toContain('`docs/HARNESSES.md`');
   });
 });
