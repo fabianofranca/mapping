@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { approximateMeasurer, formatCheckIssues, type Spec } from '../../src/model';
+import {
+  MARKING_SCOPE_VERSION,
+  approximateMeasurer,
+  formatCheckIssues,
+  parseSpecText,
+  type Spec,
+} from '../../src/model';
+import { quickJsRunner } from '../../mcp/pluginRunner';
 import {
   FORMAT_LIB_SPEC_FILE,
   NOTES,
@@ -170,5 +178,99 @@ describe('formatCheckIssues', () => {
     expect(issues[0]!.message).toMatch(/plugin-failed/);
     expect(issues[0]!.message).toMatch(/Error: boom/);
     expect(issues[0]!.message).toContain(`${PLUGIN}:1:100`);
+  });
+});
+
+// The round trip of a `marking` format (stage #4555, MX1, decision 6): `parse` runs on the empty
+// project with no target, then `generate` gets the first root marking that holds an annotation of the
+// format's specialization, with `target.marking`.
+describe('formatCheckIssues: a marking format', () => {
+  const ONE = 'Alpha\n  color=red\n';
+  const markingSpecOf = () =>
+    specOf((s) => {
+      s['formatVersion'] = MARKING_SCOPE_VERSION;
+      const format = (s['fileFormats'] as Record<string, unknown>[])[0]!;
+      format['scope'] = 'marking';
+      format['examples'] = [{ name: 'one', file: 'examples/one.txt' }];
+    });
+  const files = { ...FILES, 'examples/one.txt': ONE };
+
+  it('round-trips on the first root marking', async () => {
+    const seen: unknown[] = [];
+    const behavior: Behavior = (fn, args) => {
+      if (fn === 'generate') seen.push((args[0] as { target: unknown }).target);
+      return NOTES(fn, args);
+    };
+    expect(await issuesOf({ spec: markingSpecOf(), files, behavior })).toEqual([]);
+    const targets = seen.filter((t) => t !== null);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toMatchObject({
+      marking: expect.stringMatching(/^mapping:\/\/.*\/m\//),
+    });
+  });
+
+  it('gives the example back as the text of that marking only', async () => {
+    // The example holds two items: the second root marking is not part of the first one's subtree.
+    const two = { ...FILES, 'examples/one.txt': NOTES_EXAMPLE };
+    const issues = await issuesOf({ spec: markingSpecOf(), files: two });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.message).toMatch(/^example "one": it does not round-trip: line 4/);
+  });
+
+  it('a parse that creates no root marking cannot be generated from', async () => {
+    const noMarking: Behavior = (fn, args) =>
+      fn === 'generate'
+        ? NOTES(fn, args)
+        : ok({
+            operations: [
+              {
+                op: 'add_container',
+                name: 'Empty',
+                width: 100,
+                height: 100,
+                background: '#FFFFFF',
+              },
+            ],
+          });
+    const issues = await issuesOf({
+      spec: markingSpecOf(),
+      files,
+      behavior: noMarking,
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ path: 'fileFormats[0].examples[0]' });
+    expect(issues[0]!.message).toContain(
+      'plugin-output-invalid: parse created no marking to generate from',
+    );
+  });
+});
+
+// The fixture of decision 8: two formats over one plugin (`tree-screen` and `tree-node`), run by the
+// real plugin runner; `tree-node` is generate-only, with an `input` that carries `target.marking`.
+describe('formatCheckIssues: the marking-export fixture', () => {
+  const DIR = 'tests/fixtures/marking-export';
+  const read = (path: string): Promise<string | null> => {
+    try {
+      return Promise.resolve(readFileSync(`${DIR}/${path}`, 'utf8'));
+    } catch {
+      return Promise.resolve(null);
+    }
+  };
+
+  it('its tree-node example passes at level 3 with the real plugin', async () => {
+    const parsed = parseSpecText(readFileSync(`${DIR}/marking-export.spec.json`, 'utf8'));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const { spec } = parsed;
+    expect(spec.fileFormats?.map((f) => [f.id, f.scope])).toEqual([
+      ['tree-screen', 'container'],
+      ['tree-node', 'marking'],
+    ]);
+    const issues = await formatCheckIssues(
+      { spec, specPath: 'marking-export.spec.json' },
+      read,
+      3,
+      { run: quickJsRunner, measure: approximateMeasurer },
+    );
+    expect(issues).toEqual([]);
   });
 });

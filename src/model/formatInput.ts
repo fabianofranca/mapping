@@ -1,6 +1,6 @@
 import { containerBackgroundColor } from './containerBackground';
 import { fail } from './errors';
-import type { SpecFileFormat } from './fileFormats';
+import type { FileFormatScope, SpecFileFormat } from './fileFormats';
 import {
   FORMAT_PLUGIN_CONTRACT,
   type FormatInput,
@@ -11,6 +11,7 @@ import {
   type FormatInputMarking,
   type FormatInputRow,
   type FormatInputSlot,
+  type FormatInputTarget,
 } from './formatPlugin';
 import {
   formatRef,
@@ -58,11 +59,17 @@ export type FormatSlotDrawings = ReadonlyMap<
 export interface FormatInputOptions {
   /** Name of the project's folder: the project segment of every reference. */
   readonly projectName: string;
-  /** Scope `container`: id of the container the call is about. Scope `project` ignores it. */
+  /** Scope `container`: id of the container the call is about. Scopes `project` and `marking` ignore it. */
   readonly target?: string;
   /**
-   * Scope `container` without a `target`: the projection is the whole project's, with `target` null
-   * (a `parse` that creates the container it reads, as the SDUI screen does). `generate` never asks.
+   * Scope `marking` (`formatVersion` 37): id of the marking the call is about; the projection is that marking and
+   * its descendants. Scopes `project` and `container` ignore it.
+   */
+  readonly marking?: string;
+  /**
+   * Scope `container` without a `target`, or scope `marking` without a `marking`: the projection is the whole
+   * project's, with `target` null (a `parse` that creates what it reads, as the SDUI screen does). `generate`
+   * never asks.
    */
   readonly targetOptional?: boolean;
   readonly drawings?: FormatSlotDrawings;
@@ -92,6 +99,114 @@ function requireTarget(project: Project, target: string | undefined): string {
   return projectIndex(project).containers.has(target)
     ? target
     : fail('not-found', `container ${target}`);
+}
+
+/** The marking of the scope `marking` call: required and existing (an arrow is not one). */
+function requireMarking(project: Project, marking: string | undefined): Marking {
+  if (marking === undefined) {
+    return fail('invalid-value', 'the format has scope marking: it needs a marking');
+  }
+  return (
+    projectIndex(project).markings.get(marking) ?? fail('not-found', `marking ${marking}`)
+  );
+}
+
+/** The marking and all its descendants (ids), walked iteratively and bounded by the number of markings. */
+function subtreeOf(project: Project, root: string): ReadonlySet<string> {
+  const { children, markings } = projectIndex(project);
+  const found = new Set<string>([root]);
+  const queue = [root];
+  for (let at = 0; at < queue.length && found.size <= markings.size; at++) {
+    for (const child of children.get(queue[at]!) ?? []) {
+      if (found.has(child.id)) continue;
+      found.add(child.id);
+      queue.push(child.id);
+    }
+  }
+  return found;
+}
+
+/** Does the host (a marking, or an arrow that lives where it starts) belong to the subtree? */
+function hostInSubtree(
+  project: Project,
+  subtree: ReadonlySet<string>,
+  host: string,
+): boolean {
+  if (subtree.has(host)) return true;
+  const arrow = projectIndex(project).arrows.get(host);
+  return arrow !== undefined && subtree.has(arrow.from);
+}
+
+/** What a call sees: its annotations, the containers it lists (`null`: those of its markings) and its target. */
+interface Selection {
+  readonly annotations: readonly Annotation[];
+  readonly containers: ReadonlySet<string | null> | null;
+  readonly target:
+    | { readonly container: string; readonly marking?: undefined }
+    | { readonly container: string | null; readonly marking: string }
+    | null;
+}
+
+function containerSelection(
+  project: Project,
+  specId: string,
+  options: FormatInputOptions,
+): Selection {
+  const needsTarget = options.target !== undefined || options.targetOptional !== true;
+  const container = needsTarget ? requireTarget(project, options.target) : null;
+  return {
+    annotations: includedAnnotations(project, specId, container),
+    containers: container === null ? null : new Set([container]),
+    target: container === null ? null : { container },
+  };
+}
+
+function markingSelection(
+  project: Project,
+  specId: string,
+  options: FormatInputOptions,
+): Selection {
+  const optional = options.marking === undefined && options.targetOptional === true;
+  if (optional)
+    return {
+      annotations: includedAnnotations(project, specId, null),
+      containers: null,
+      target: null,
+    };
+  const root = requireMarking(project, options.marking);
+  const subtree = subtreeOf(project, root.id);
+  return {
+    annotations: project.annotations.filter(
+      (a) => a.type?.specId === specId && hostInSubtree(project, subtree, a.markingId),
+    ),
+    containers: new Set([root.containerId]),
+    target: { container: root.containerId, marking: root.id },
+  };
+}
+
+/** The annotations, containers and target of the call, by the format's scope. */
+function selectionOf(
+  project: Project,
+  specId: string,
+  scope: FileFormatScope,
+  options: FormatInputOptions,
+): Selection {
+  if (scope === 'container') return containerSelection(project, specId, options);
+  if (scope === 'marking') return markingSelection(project, specId, options);
+  return {
+    annotations: includedAnnotations(project, specId, null),
+    containers: null,
+    target: null,
+  };
+}
+
+/** The `target` of the projection, with the references of the ids a call was made on. */
+function targetOf(ctx: Context, target: Selection['target']): FormatInputTarget | null {
+  if (target === null) return null;
+  const container = target.container === null ? null : refOf(ctx, 'i', target.container);
+  return target.marking === undefined
+    ? { container: container! }
+    : { container, marking: refOf(ctx, 'm', target.marking) };
 }
 
 /** The context of one projection: the project, how it names itself and the ids that enter. */
@@ -403,8 +518,10 @@ function containerOf(ctx: Context, container: ProjectContainer): FormatInputCont
  * The projection of `project` for the format `formatCite` (`<specId>/<formatId>`): the typed
  * annotations of the format's own specialization (the others and the free layers are left out), the
  * markings and arrows that hold them and the containers of those markings. With scope `container`
- * only the target container and what it holds. Fails with `not-found` for a format or a container
- * the project does not have and with `invalid-value` for scope `container` without a target (unless `targetOptional`).
+ * only the target container and what it holds; with scope `marking` only the target marking, its descendants and the
+ * arrows that start in them. Fails with `not-found` for a format, a container or a marking the project does not
+ * have and with `invalid-value` for scope `container` without a target or scope `marking` without a marking
+ * (unless `targetOptional`).
  */
 export function buildFormatInput(
   project: Project,
@@ -413,11 +530,8 @@ export function buildFormatInput(
 ): FormatInput {
   const { spec, format } = findFileFormat(project, formatCite);
   const scope = format.scope ?? 'project';
-  const needsTarget =
-    scope === 'container' &&
-    (options.target !== undefined || options.targetOptional !== true);
-  const target = needsTarget ? requireTarget(project, options.target) : null;
-  const annotations = includedAnnotations(project, spec.id, target);
+  const selection = selectionOf(project, spec.id, scope, options);
+  const { annotations } = selection;
   const hosts = new Set(annotations.map((a) => a.markingId));
   const ctx: Context = {
     project,
@@ -426,9 +540,8 @@ export function buildFormatInput(
     hosts,
   };
   const markings = project.markings.filter((m) => hosts.has(m.id));
-  const containerIds = new Set(
-    target === null ? markings.map((m) => m.containerId) : [target],
-  );
+  const containerIds =
+    selection.containers ?? new Set<string | null>(markings.map((m) => m.containerId));
   return {
     contract: FORMAT_PLUGIN_CONTRACT,
     format: {
@@ -441,7 +554,7 @@ export function buildFormatInput(
     },
     specialization: spec,
     project: { name: options.projectName },
-    target: target === null ? null : { container: refOf(ctx, 'i', target) },
+    target: targetOf(ctx, selection.target),
     containers: project.containers
       .filter((c) => containerIds.has(c.id))
       .map((c) => containerOf(ctx, c)),
@@ -449,4 +562,21 @@ export function buildFormatInput(
     annotations: annotations.map((a) => annotationOf(ctx, a)),
     arrows: project.arrows.filter((r) => hosts.has(r.id)).map((r) => arrowOf(ctx, r)),
   };
+}
+
+/**
+ * The name of the file a `marking` export writes (without the extension): the first that exists of the marking's
+ * trimmed `name`, the `name` of its first typed annotation (in project order), that annotation's type `name` and the
+ * marking's short code. The MCP and the app sanitize it before adding the extension.
+ */
+export function markingExportName(project: Project, markingId: string): string {
+  const own = projectIndex(project).markings.get(markingId)?.name?.trim();
+  if (own) return own;
+  const typed = project.annotations.find((a) => a.markingId === markingId && a.type);
+  const named = typed?.name?.trim();
+  if (named) return named;
+  const typeName = typed?.type
+    ? findSpecType(project, typed.type)?.type.name?.trim()
+    : undefined;
+  return typeName || shortCode(project, 'm', markingId);
 }

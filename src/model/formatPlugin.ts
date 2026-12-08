@@ -1,3 +1,4 @@
+import type { FileFormatScope } from './fileFormats';
 import type { Spec } from './spec';
 import type { AnchorAlign, AnchorSide, ExternalSource, JsonValue, Rect } from './types';
 
@@ -119,7 +120,7 @@ export interface FormatInputFormat {
   readonly specId: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
 }
 
 export interface FormatInputContainer {
@@ -199,6 +200,11 @@ export interface FormatInputArrow {
   readonly name: string | null;
 }
 
+/** What a call is about: a container (scope `container`) or a marking and its container (scope `marking`). */
+export type FormatInputTarget =
+  | { readonly container: string }
+  | { readonly container: string | null; readonly marking: string };
+
 /** The projection `generate(input)` and `parse(text, input)` receive (contract 1). */
 export interface FormatInput {
   readonly contract: typeof FORMAT_PLUGIN_CONTRACT;
@@ -206,8 +212,11 @@ export interface FormatInput {
   /** The format's specialization, as the project's copy stores it. */
   readonly specialization: Spec;
   readonly project: { readonly name: string };
-  /** Scope `container`: the container the call is about; `null` with scope `project`. */
-  readonly target: { readonly container: string } | null;
+  /**
+   * Scope `container`: the container the call is about. Scope `marking` (`formatVersion` 37): the marking the
+   * call is about and its container (`null` for a marking of the canvas). `null` with scope `project`.
+   */
+  readonly target: FormatInputTarget | null;
   readonly containers: readonly FormatInputContainer[];
   readonly markings: readonly FormatInputMarking[];
   readonly annotations: readonly FormatInputAnnotation[];

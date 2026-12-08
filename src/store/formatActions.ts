@@ -6,6 +6,7 @@ import {
   projectIndex,
   type AppliedItem,
   type ComponentCatalog,
+  type FileFormatScope,
   type FormatApplyError,
   type FormatFailure,
   type FormatInput,
@@ -38,7 +39,7 @@ export interface FormatChoice {
   readonly formatId: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
   /** The plugin's text, as the package holds it. */
   readonly plugin: string;
 }

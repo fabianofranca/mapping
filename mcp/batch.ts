@@ -151,6 +151,7 @@ import {
   wrapItems,
   type ItemRef,
 } from '../src/model';
+import type { FileFormatScope } from '../src/model';
 import type { LibraryIssue } from '../src/model/library';
 import { checkpoint, isCancelled } from './cancel';
 import { applyClassChoices } from './containerClassOps';
@@ -2677,7 +2678,7 @@ class Batch {
   /** The target container of a format with scope `container` (optional: without it `parse` creates one); a `container` given to scope `project` is ignored with a note. */
   private formatTarget(
     op: Extract<Operation, { op: 'import_format' }>,
-    scope: 'project' | 'container',
+    scope: FileFormatScope,
     notes: string[],
   ): string | undefined {
     if (scope === 'container') {
