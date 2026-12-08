@@ -4,6 +4,7 @@
 
 - Stage in progress (#4525): shared test helpers and the top manual test scripts turned into e2e and Vitest tests. The entries of each phase are added as the phases land.
 - CI: the `e2e` job runs in 2 parallel shards, `e2e-shard (1)` and `e2e-shard (2)` (`npm run test:e2e -- --shard=k/2`, report artifact per shard), behind an `e2e` aggregator that keeps the required check's name and fails unless both shards succeed (phase AT4, #4531). `scripts/ci/ciStatus.mjs` reads the two shards and `scripts/ci/ciRerun.mjs` reruns a run whose shard runner was abandoned; the `ci.yml` header comment records the times (it also settles #3259).
+- Test scripts R38 to R95 (phase AT3, #4530): 13 of the 180 steps the survey called covered now carry the `**Automated:**` mark and left the tester's round (R39.15, R40.4, R44.15, R63.6, R64.6, R65.17, R67.11, R69.4, R69.5, R74.1, R78.2, R80.2 and R92.3); the other 167 stay, each with its reason in the PR. The round of these scripts went from 583 to 570 steps.
 
 ## Adicionado
 
