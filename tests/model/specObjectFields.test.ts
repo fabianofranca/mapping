@@ -557,6 +557,30 @@ describe('formatVersion 35: the object field', () => {
     });
   });
 
+  describe('linkedRef inside an object', () => {
+    const withLinked = (siblingType: string): Json[] => [
+      {
+        key: 'form',
+        type: 'object',
+        fields: [
+          { key: 'label', type: 'string', linkedRef: 'target' },
+          { key: 'target', type: siblingType },
+        ],
+      },
+    ];
+
+    it('a linkedRef that names a sibling that is not a ref says "ref field", not "ref column"', () => {
+      const issues = issuesOf(specOf(V, withLinked('string')));
+      const messages = issues.map((i) => i.message);
+      expect(messages).toContain(
+        specMessages['spec.linkedRefNotRefField'].replace('{key}', 'target'),
+      );
+      expect(messages).not.toContain(
+        specMessages['spec.linkedRefNotRefColumn'].replace('{key}', 'target'),
+      );
+    });
+  });
+
   describe('the rules of the inner field types', () => {
     it('an inner enum needs options, an inner ref needs accepts, a default must fit', () => {
       const field = {

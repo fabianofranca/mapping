@@ -209,7 +209,6 @@ function resolveNode(
   };
 }
 
-/** The problem of one value of `values`, or `null` (a `ref` is left to the creation, which resolves the alias). */
 /** A `ref` field (checked elsewhere) or an `object` field (OB3 teaches the batch to check it). */
 function isRefOrObject(
   field: SpecField,
@@ -217,6 +216,7 @@ function isRefOrObject(
   return field.type === 'ref' || field.type === 'object';
 }
 
+/** The problem of one value of `values`, or `null` (a `ref` is left to the creation, which resolves the alias). */
 function valueProblem(
   type: SpecAnnotationType,
   node: string,

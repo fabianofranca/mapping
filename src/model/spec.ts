@@ -1112,9 +1112,14 @@ function checkField(
       } else if (target !== 'ref') {
         add(
           'linkedRef',
-          specMsg(column ? 'spec.linkedRefNotRefColumn' : 'spec.linkedRefNotRefField', {
-            key,
-          }),
+          specMsg(
+            scope.parent === 'table'
+              ? 'spec.linkedRefNotRefColumn'
+              : 'spec.linkedRefNotRefField',
+            {
+              key,
+            },
+          ),
         );
       }
     }
