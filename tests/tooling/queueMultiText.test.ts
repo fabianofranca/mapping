@@ -91,10 +91,11 @@ beforeAll(() => {
     git(dir, 'push', 'origin', 'main');
   };
 
-  // queues: the registry lines, the login filter and the holder filter
+  // queues: the registry lines, the login filter, the holder filter and the key filter
   terms.queues = marker(out(undefined, 'queues', cloneA, '--login', 'maria'), 'folder:');
   terms.noQueue =
     /^no queue/.exec(out(undefined, 'queues', cloneA, '--holder', 'nobody'))?.[0] ?? '';
+  expect(out(undefined, 'queues', cloneA, '--key', 'nonexistent')).toContain('no queue');
 
   // lock: acquire, refuse, wrong login, release
   const lock = (session: string, ...more: string[]): string =>
@@ -121,26 +122,54 @@ beforeAll(() => {
   terms.release = marker(lock('s3', '--release'), 'lock released:');
 
   // take and renew: two rows, one of them lost to the other queue after its reservation expired
+  const NO = 'n\u00e3o';
+  const planShared = `dep=nenhuma | nivel=impact: medium | mcp=${NO} | schema=${NO} | formato=${NO} | toca=src/model/shared.ts | fases=F1:#101:medium`;
   terms.reserved = marker(
     out(undefined, 'take', stateA, '#3', '#4', '--session', 's3'),
     'reserved:',
   );
-  out(undefined, 'row', stateA, '#3', 'title=Three', 'kind=etapa');
-  out(undefined, 'row', stateA, '#4', 'title=Four', 'kind=etapa');
+  out(undefined, 'row', stateA, '#3', 'title=Three', 'kind=etapa', `plan=${planShared}`);
+  out(undefined, 'row', stateA, '#4', 'title=Four', 'kind=etapa', `plan=${planShared}`);
   push(cloneA, 'rows 3 and 4');
   now = '2026-12-07T10:30:00Z';
   terms.renewed = marker(out(undefined, 'renew', stateA), 'renewed:');
   git(cloneB, 'pull', '--rebase', 'origin', 'main');
   now = '2026-12-07T12:00:00Z';
   out(undefined, 'take', stateB, '#3', '--session', 'm1');
+  // Start #3 in guest queue B on the same file so queue A sees a real cross-queue slot conflict and `other queues:`
+  out(
+    undefined,
+    'row',
+    stateB,
+    '#3',
+    'title=Three',
+    'kind=etapa',
+    'status=em andamento',
+    'started=now',
+    `plan=${planShared}`,
+  );
+  // Guest-queue guards: exclusive=sim and pin are refused in guest queue B
+  const exclRefused = out(undefined, 'row', stateB, '#3', 'exclusive=sim');
+  terms.exclusiveRefused = /(exclusive: [^\n]+)/.exec(exclRefused)?.[1]?.trim() ?? '';
+  const pinRefused = spawnSync(
+    'python3',
+    [path.resolve(SCRIPT), '--now', now, 'pin', stateB, '#3', 'codex'],
+    { encoding: 'utf8', timeout: TIMEOUT },
+  );
+  expect(pinRefused.status).toBe(2);
+  push(cloneB, 'start #3 in guest queue');
+  // Started-stage drop is refused
+  const dropStarted = out(undefined, 'drop', stateB, '#3');
+  expect(dropStarted).toContain('started');
   git(cloneA, 'pull', '--rebase', 'origin', 'main');
   terms.taken = marker(out(undefined, 'take', stateA, '#3', '--session', 's3'), 'taken:');
   now = '2026-12-07T12:30:00Z';
   terms.lost = marker(out(undefined, 'renew', stateA), 'lost:');
 
-  // `drop` of a stage that has no row, and a row written before the rule, with no reservation
+  // `drop` of a not-started stage, and a row written before the rule, with no reservation
   out(undefined, 'take', stateA, '#5', '--session', 's3');
   terms.dropped = marker(out(undefined, 'drop', stateA, '#5'), 'dropped:');
+  out(undefined, 'start', stateA, '--paralelo', '2');
   const queueFile = path.join(stateA, 'queue.json');
   const rows = JSON.parse(readFileSync(queueFile, 'utf8')) as Record<string, unknown>[];
   rows.push({ ...rows[0], issue: '#6', title: 'Six', order: rows.length + 1 });
@@ -152,6 +181,9 @@ beforeAll(() => {
   terms.otherQueues = marker(shown, 'other queues:');
   terms.reservationsLine = marker(shown, 'reservations:');
   terms.without = marker(shown, 'without reservation:');
+  expect(shown).toContain('other queues: maria 1 started (#3)');
+  const vagasLine = lineStarting(shown, 'vagas:');
+  terms.queueSuffix = /( \(queue )maria\)/.exec(vagasLine)?.[1] ?? '';
 }, TIMEOUT * 4);
 
 afterAll(() => {
@@ -160,27 +192,31 @@ afterAll(() => {
 
 describe('the terms of a real `painel.py` run are the ones the skill uses', () => {
   it('every marker the commands print is written in the skill, in backticks', () => {
-    for (const term of [
-      terms['queue-add'],
-      terms.lock,
-      terms.locked,
-      terms.notYours,
-      terms.release,
-      terms.reserved,
-      terms.taken,
-      terms.renewed,
-      terms.lost,
-      terms.dropped,
-      terms.showQueue,
-      terms.otherQueues,
-      terms.without,
-    ]) {
-      expect(term, 'a term of the run is missing').toBeTruthy();
-      expect(SKILL, term).toContain(`\`${term}`);
+    for (const [name, term] of [
+      ['queue-add', terms['queue-add']],
+      ['queues', terms.queues],
+      ['lock', terms.lock],
+      ['showLock', terms.showLock],
+      ['locked', terms.locked],
+      ['notYours', terms.notYours],
+      ['release', terms.release],
+      ['reserved', terms.reserved],
+      ['taken', terms.taken],
+      ['renewed', terms.renewed],
+      ['lost', terms.lost],
+      ['dropped', terms.dropped],
+      ['showQueue', terms.showQueue],
+      ['otherQueues', terms.otherQueues],
+      ['reservationsLine', terms.reservationsLine],
+      ['without', terms.without],
+      ['exclusiveRefused', terms.exclusiveRefused],
+      ['queueSuffix', terms.queueSuffix],
+    ] as const) {
+      expect(term, `a term of the run is missing: ${name}`).toBeTruthy();
+      expect(SKILL, `${name}: ${term}`).toContain(`\`${term}`);
     }
     expect(terms.noQueue).toBe('no queue');
-    expect(terms.queues).toBe('folder:');
-    expect(terms.reservationsLine).toBe('reservations:');
+    expect(SKILL).toContain(`\`${terms.noQueue} for <login>\``);
   });
 });
 
@@ -329,10 +365,12 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(parallel).toMatch(/only the reservation is atomic/);
   });
 
-  it('"Panel": the folder of a guest queue, the command lines and the push paths', () => {
+  it('"Panel": the folder of a guest queue, the command lines, README trigger and show markers', () => {
     const panel = section(SKILL, 'Panel');
     expect(panel).toContain('`queues/<key>/state`');
     expect(panel).toContain('`queues` and `reservations`');
+    expect(panel).toContain('state` or `queues`');
+    expect(panel).toContain('mutate `<folder>`');
     for (const command of [
       'queue-add',
       'queues',
@@ -344,26 +382,75 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     ]) {
       expect(panel, command).toContain(`painel.py ${command} `);
     }
+    const mqLine = lineStarting(panel, 'painel.py queue-add ');
+    expect(mqLine).toContain('writes locally');
+    expect(mqLine).toContain('(--login <login> [--previous <anterior>] | --release)');
+    expect(mqLine).toMatch(/`lock`\/`take`\/`renew`\/`drop`[^#]*push themselves/);
+    const showLine = lineStarting(panel, 'painel.py show <folder> ');
+    for (const m of [
+      terms.showQueue,
+      terms.showLock,
+      terms.otherQueues,
+      terms.reservationsLine,
+      terms.without,
+    ]) {
+      expect(showLine, m).toContain(`\`${m}\``);
+    }
   });
 
-  it('"Session switch": `fila=` is not copied, the successor finds its queue by `queues --holder` and locks with `--previous`, and the spawner whitelist is unchanged', () => {
+  it('"Session switch": `fila=` is not copied (including Lineage limit), guest-queue successor uses `<folder>`, finds its queue by `queues --holder` and locks with `--previous`', () => {
     const sw = section(SKILL, 'Session switch');
     const message = lineStarting(sw, '   - message: **only**');
     expect(message).toMatch(/`fila=`[^.]*never copied|never copied[^.]*`fila=`/);
+    const lineage = lineStarting(sw, '**Lineage limit.**');
+    expect(lineage).toContain('`fila=`');
+    expect(sw).toContain('`painel.py show <folder>`');
+    expect(sw).toContain('`painel.py upgrade <folder>`');
+    expect(sw).not.toContain('`painel.py show <store>/state`');
+    expect(sw).not.toContain('`painel.py upgrade <store>/state`');
     expect(sw).toContain('`queues <store> --holder <id>`');
     expect(sw).toContain('`--previous <id>`');
     expect(sw).toMatch(/spawner's whitelist[^.]*(unchanged|does not change)/);
   });
 
-  it('"Drain" and "End" release the lock', () => {
+  it('"Drain" and "End" push before releasing the lock, and "Resume" / "Late answers" re-acquire the lock', () => {
     const release = '`lock <store> --queue <key> --session <id> --release`';
-    const drain = lineStarting(
-      section(SKILL, 'Queue changes during the run'),
-      '- **Drain**',
-    );
+    const changes = section(SKILL, 'Queue changes during the run');
+    const drain = lineStarting(changes, '- **Drain**');
+    expect(drain).toContain('`painel.py push <store>`');
     expect(drain).toContain(release);
+    expect(drain.indexOf('`painel.py push <store>`')).toBeLessThan(
+      drain.indexOf(release),
+    );
     const end = lineStarting(section(SKILL, 'End'), '2. Run `painel.py end <folder>`');
+    expect(end).toContain('`painel.py push <store>`');
     expect(end).toContain(release);
+    expect(end.indexOf('`painel.py push <store>`')).toBeLessThan(end.indexOf(release));
+    const pauseResume = lineStarting(changes, '- **Pause**');
+    expect(pauseResume).toContain(
+      '`painel.py lock <store> --queue <key> --session <id> --login <login>`',
+    );
+    expect(pauseResume).toContain(`\`${terms.locked}\``);
+    const late = lineStarting(section(SKILL, 'End'), '**Late answers, after the End:**');
+    expect(late).toContain(
+      '`painel.py lock <store> --queue <key> --session <id> --login <login>`',
+    );
+    expect(late).toContain(`\`${terms.locked}\``);
+  });
+
+  it('eligibility comes before `take`, and leftover auto-entry wording is removed', () => {
+    const queue = section(SKILL, '2. Queue');
+    const step1 = lineStarting(queue, '1. ');
+    expect(step1).not.toContain('A named issue that is not open `ready` is left out');
+    expect(step1).toMatch(/before `painel\.py take`|eligible[^.]*`painel\.py take`/);
+    const changes = section(SKILL, 'Queue changes during the run');
+    const newReady = lineStarting(changes, '- **New `ready`.**');
+    expect(newReady).toContain('only of the reserved ones not yet in the panel');
+    const stopped = lineStarting(changes, '- **An issue that stopped being `ready`**');
+    expect(stopped).toContain("`painel.py drop <folder> '#n'`");
+    expect(stopped).toContain("only after the owner's `take`");
+    const start5 = lineStarting(section(SKILL, '1. Start'), '5. ');
+    expect(start5).toContain("only through the owner's `take`");
   });
 
   it('the skill does not grow in lines (decision 30)', () => {
