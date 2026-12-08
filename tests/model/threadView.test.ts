@@ -339,13 +339,13 @@ describe('resolveAnchor: a row of a nested table', () => {
 
   it('finds a row at any level of the field tree, on the marking that holds the annotation', () => {
     for (const rowId of ['V1', 'O1', 'X1']) {
-      expect(isOrphan(resolveAnchor(project, row(rowId)))).toBe(false);
+      expect(resolveAnchor(project, row(rowId)).orphan).toBe(false);
     }
   });
 
   it('a row that is not in the tree is an orphan row', () => {
     const resolved = resolveAnchor(project, row('GONE'));
-    expect(isOrphan(resolved)).toBe(true);
+    expect(resolved.orphan).toBe(true);
     expect(resolved).toMatchObject({ missing: 'row' });
   });
 });
