@@ -71,7 +71,15 @@ describe('deploy.yml runs the same as ci.yml before publishing', () => {
     ]) {
       expect(ci).toContain(step);
     }
-    for (const name of ['static', 'test', 'coverage', 'build', 'check', 'e2e']) {
+    for (const name of [
+      'static',
+      'test',
+      'coverage',
+      'build',
+      'check',
+      'e2e-shard',
+      'e2e',
+    ]) {
       expect(ci).toMatch(new RegExp(`^ {2}${name}:`, 'm'));
     }
   });
@@ -363,7 +371,7 @@ describe('one validation per commit', () => {
       expect(on).not.toContain('edited,');
     });
 
-    it.each(['epic', 'static', 'test', 'coverage', 'build', 'e2e', 'check'])(
+    it.each(['epic', 'static', 'test', 'coverage', 'build', 'e2e-shard', 'e2e', 'check'])(
       'the %s job does not look at github.event.action or changes.base',
       (name) => {
         const text = job(ci, name);
@@ -495,7 +503,7 @@ describe('parallel check job and caches', () => {
   });
 
   it('every new job keeps the ref and Node 22 without .nvmrc; artifacts carry shard and label', () => {
-    for (const name of ['static', 'test', 'coverage', 'build', 'e2e']) {
+    for (const name of ['static', 'test', 'coverage', 'build', 'e2e-shard']) {
       const job = block(name);
       expect(job, name).toContain('ref: ${{ inputs.ref }}');
     }
@@ -520,14 +528,14 @@ describe('parallel check job and caches', () => {
   });
 
   it('caches: node_modules (npm ci only without a hit), lint and the Playwright browser', () => {
-    for (const name of ['static', 'test', 'coverage', 'build', 'e2e']) {
+    for (const name of ['static', 'test', 'coverage', 'build', 'e2e-shard']) {
       expect(block(name), name).toContain('uses: ./.github/actions/setup-deps');
     }
     expect(setupAction).toContain('path: node_modules');
     expect(setupAction).toContain("if: steps.modules.outputs.cache-hit != 'true'");
     expect(block('static')).toContain('path: .cache');
-    expect(block('e2e')).toContain('path: ~/.cache/ms-playwright');
-    expect(block('e2e')).toContain('playwright install-deps chromium');
+    expect(block('e2e-shard')).toContain('path: ~/.cache/ms-playwright');
+    expect(block('e2e-shard')).toContain('playwright install-deps chromium');
     expect(read('.gitignore')).toMatch(/^\.cache$/m);
   });
 
@@ -535,7 +543,7 @@ describe('parallel check job and caches', () => {
     expect(read('playwright.config.ts')).toContain(
       'workers: process.env.CI ? 3 : undefined',
     );
-    const e2e = block('e2e');
+    const e2e = block('e2e-shard');
     expect(e2e).toContain('id: chromium');
     expect(e2e).toMatch(/--headless/);
     expect(e2e).toMatch(/ldd/);
@@ -554,7 +562,7 @@ describe('parallel check job and caches', () => {
 
 // Stage #971, phase 4 (item 73): the Node and dependencies setup block is a composite action.
 describe('setup-deps composite action', () => {
-  const jobs = ['static', 'test', 'coverage', 'build', 'e2e'];
+  const jobs = ['static', 'test', 'coverage', 'build', 'e2e-shard'];
 
   it('the five jobs use it after the checkout, and none repeats setup-node or npm ci', () => {
     for (const name of jobs) {
@@ -841,7 +849,8 @@ describe('timeout-minutes on every ci.yml job', () => {
     coverage: 3,
     build: 20,
     check: 2,
-    e2e: 10,
+    'e2e-shard': 10,
+    e2e: 2,
   };
   it.each(Object.entries(table))('%s: %i min', (name, minutes) => {
     expect(jobOf(ci, name)).toMatch(new RegExp(`^ {4}timeout-minutes: ${minutes}$`, 'm'));
@@ -856,6 +865,62 @@ describe('timeout-minutes on every ci.yml job', () => {
   it('the comment records the measurement and the date', () => {
     expect(ci).toMatch(/`timeout-minutes` on every job[\s\S]*2026-11-09/);
     expect(ci).toContain('double the longest time measured');
+  });
+});
+
+// Stage #4525, phase AT4 (decision 17): the e2e runs in 2 shards (`e2e-shard`) behind an `e2e` aggregator
+// that keeps the name the ruleset and the Deploy require.
+describe('e2e in shards behind an e2e aggregator (stage #4525)', () => {
+  const shard = jobOf(ci, 'e2e-shard');
+  const aggregator = jobOf(ci, 'e2e');
+
+  it('e2e-shard is a simple list matrix of 2 shards, without fail-fast', () => {
+    expect(shard).toMatch(
+      /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}shard: \[1, 2\]\n/m,
+    );
+  });
+
+  it('e2e-shard keeps the steps of the old e2e job and runs its half of the specs', () => {
+    expect(shard).toContain('uses: ./.github/actions/setup-deps');
+    expect(shard).toContain('ref: ${{ inputs.ref }}');
+    expect(shard).toContain('path: ~/.cache/ms-playwright');
+    expect(shard).toContain('id: chromium');
+    expect(shard).toMatch(/^ {6}- run: npm run build$/m);
+    expect(shard).toMatch(
+      /^ {6}- run: npm run test:e2e -- --shard=\$\{\{ matrix\.shard \}\}\/2$/m,
+    );
+    expect(shard).not.toMatch(/npm run test:e2e$/m);
+  });
+
+  it('the report artifact is named per shard (and per label)', () => {
+    expect(shard).toMatch(
+      /name: playwright-report\$\{\{ inputs\.label && format\('-\{0\}', inputs\.label\) \|\| '' \}\}-\$\{\{ matrix\.shard \}\}/,
+    );
+    expect(shard).toContain('if: failure()');
+  });
+
+  it('the e2e aggregator needs the shards, always runs and fails unless every shard succeeded', () => {
+    expect(aggregator).toMatch(/^ {4}needs: \[e2e-shard\]$/m);
+    expect(aggregator).toContain('if: ${{ always() }}');
+    expect(aggregator).toContain('join(needs.*.result');
+    expect(aggregator).toContain('!= "success"');
+    expect(aggregator).toContain('exit 1');
+    expect(aggregator).not.toContain('npm run');
+    expect(aggregator).not.toContain('actions/checkout');
+  });
+
+  it('check does not wait for the e2e (they stay parallel; the Deploy requires both)', () => {
+    expect(jobOf(ci, 'check')).toMatch(/needs: \[static, test, coverage, build\]/);
+  });
+
+  it('the header comment records the shards, the measured times and #3259', () => {
+    const header = ci.slice(0, ci.indexOf('\njobs:\n'));
+    expect(header).toContain('e2e-shard');
+    expect(header).toMatch(/e2e-shard[\s\S]*measured/);
+    expect(header).not.toMatch(/PLACEHOLDER/);
+    expect(header).toMatch(/shard 1 and [\d.]+ min in shard 2/);
+    expect(header).toContain('#3259');
+    expect(header).toContain('stage #3160');
   });
 });
 
