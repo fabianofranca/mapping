@@ -1,4 +1,4 @@
-# Allow `docs/HARNESSES.md` in `/via-rapida` — [Não lançado] (épico `epic/fast-track-allow-harnesses-doc`, PR #0, MCP unchanged, schema v30 unchanged)
+# Allow `docs/HARNESSES.md` in `/via-rapida` — 2026-12-08 (épico `epic/fast-track-allow-harnesses-doc`, PR #4615, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
