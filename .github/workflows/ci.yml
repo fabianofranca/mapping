@@ -47,8 +47,9 @@ concurrency:
 # time": it was 7 min, raised to 10 min in stage #3160 after two cancellations at 7 min (#3259), and
 # on 2026-12-07 `npm run test:e2e` alone took 7.4 to 8.9 min of it. Since stage #4525 it runs in two
 # parallel shards, `e2e-shard (1)` and `e2e-shard (2)` (10 min each), behind the `e2e` aggregator
-# (2 min; the required check keeps its name). Times measured on the PR of phase AT4 (stage #4525):
-# MEASURED-PLACEHOLDER. A shard above 7 min of `npm run test:e2e` goes to 3 shards. A job that runs over
+# (2 min; the required check keeps its name). Times measured on the PR of phase AT4 (stage #4525,
+# 2026-12-08, with the browser cache): `npm run test:e2e` took 5.0 min in shard 1 and 3.8 min in shard 2
+# (jobs of 5.4 and 4.2 min), the aggregator 2 s. A shard above 7 min of `npm run test:e2e` goes to 3 shards. A job that runs over
 # stops with the maximum-time-exceeded annotation and the `check` (or the
 # `e2e`) turns red: the required check finishes instead of staying pending. A timeout is not
 # rerun (`ci-rerun.yml`): it is a real defect. The mechanism: the job that overruns ends

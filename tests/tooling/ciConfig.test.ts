@@ -917,6 +917,8 @@ describe('e2e in shards behind an e2e aggregator (stage #4525)', () => {
     const header = ci.slice(0, ci.indexOf('\njobs:\n'));
     expect(header).toContain('e2e-shard');
     expect(header).toMatch(/e2e-shard[\s\S]*measured/);
+    expect(header).not.toMatch(/PLACEHOLDER/);
+    expect(header).toMatch(/shard 1 and [\d.]+ min in shard 2/);
     expect(header).toContain('#3259');
     expect(header).toContain('stage #3160');
   });
