@@ -12,4 +12,4 @@
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3555328 para 3571712, pela regra do orçamento; acima dos limites, `bug` para o dono revisar
+- The `dist/index.html` ceiling rose 16 KiB, from 3555328 to 3571712, by the budget rule; above the limits, `bug` #4616 for the owner to review
