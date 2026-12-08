@@ -54,7 +54,9 @@ concurrency:
 # rerun (`ci-rerun.yml`): it is a real defect. The mechanism: the job that overruns ends
 # `cancelled`, the CI run ends `cancelled` (not `failure`) and `ci-rerun.yml` is skipped
 # by its `if:` (demonstrated in stage #1532, run 42962097957; record in
-# https://github.com/fabianofranca/mapping/issues/1532#issuecomment-6787509092). Review these
+# https://github.com/fabianofranca/mapping/issues/1532#issuecomment-6787509092). A shard that overruns
+# follows the same path as the other jobs behind an aggregator; if the run ended `failure` instead,
+# `ciRerun.mjs` still counts the cancelled shard as a legitimate failure and does not rerun. Review these
 # values with new measurements.
 jobs:
   # `main` only receives a PR from an `epic/*` branch (docs/PROCESS.md, "Workflow"): the "main protegida"
