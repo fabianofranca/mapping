@@ -21,8 +21,16 @@ import {
   type ResolvedType,
 } from './specLookup';
 import { resolvedValues } from './styleResolve';
+import { isRecord } from './isRecord';
+import { conditionHolds, shownAt } from './specFieldDisplay';
 import { checkSimpleValue, isEmptyValue } from './typed';
-import { typeAppliesTo, type SpecColumn, type SpecRefAccepts } from './spec';
+import {
+  typeAppliesTo,
+  type SpecColumn,
+  type SpecField,
+  type SpecObjectField,
+  type SpecRefAccepts,
+} from './spec';
 import type { TableShape } from './tableTree';
 import type { Annotation, JsonValue, Project, TableRow } from './types';
 
@@ -205,7 +213,7 @@ function cellIssue(
   a: Annotation,
   key: string,
   row: TableRow,
-  col: Exclude<SpecColumn, { type: 'table' }>,
+  col: Exclude<SpecColumn, { type: 'table' | 'object' }>,
 ): AnnotationIssue[] {
   const cell = row[col.key];
   if (cell === undefined || isEmptyValue(cell)) {
@@ -213,7 +221,6 @@ function cellIssue(
       ? [{ code: 'required-empty', key, rowId: row._id, column: col.key }]
       : [];
   }
-  if (col.type === 'object') return []; // OB2: issues of object cells
   const problem =
     col.type === 'ref'
       ? refProblem(p, a, col.accepts, cell)
@@ -234,14 +241,103 @@ function nestedCellIssues(
   col: Extract<SpecColumn, { type: 'table' }>,
   fromStyle: boolean,
 ): AnnotationIssue[] {
-  const cell = row[col.key];
   const at = { key, rowId: row._id, column: col.key };
-  if (emptyNested(cell)) return col.required ? [{ code: 'required-empty', ...at }] : [];
+  return tableValueIssues(p, a, key, col, row[col.key], at, fromStyle, true);
+}
+
+/**
+ * Issues of one table value (a nested cell, or a table inside an object) at the place `at`: an empty required one is
+ * `required-empty` (only while `shown`), a value that is not a list, or a list with an item that is not a row, is
+ * `invalid-value`, and the rows are then checked like the field's own. A hidden table keeps its rows without being
+ * asked to be complete: its rows report no `required-empty`.
+ */
+function tableValueIssues(
+  p: Project,
+  a: Annotation,
+  key: string,
+  col: Extract<SpecColumn, { type: 'table' }>,
+  cell: JsonValue | undefined,
+  at: Pick<AnnotationIssue, 'key' | 'rowId' | 'column'>,
+  fromStyle: boolean,
+  shown: boolean,
+): AnnotationIssue[] {
+  if (emptyNested(cell))
+    return col.required && shown ? [{ code: 'required-empty', ...at }] : [];
   if (!Array.isArray(cell)) return [{ code: 'invalid-value', ...at }];
-  const rows = tableRowIssues(p, a, key, col, cell, fromStyle);
+  const all = tableRowIssues(p, a, key, col, cell, fromStyle);
+  const rows = shown ? all : all.filter((i) => i.code !== 'required-empty');
   return tableRows(cell).length === cell.length
     ? rows
     : [{ code: 'invalid-value', ...at }, ...rows];
+}
+
+/** Where an issue inside an object lands, from the path of the field (the keys from the holder down). */
+type Where = (path: readonly string[]) => Pick<AnnotationIssue, 'key' | 'rowId' | 'column'>;
+
+/** What the issues of an object value share. */
+interface ObjectScope {
+  readonly p: Project;
+  readonly a: Annotation;
+  /** The top-level field's key: the one a row's issue names. */
+  readonly key: string;
+  readonly fromStyle: boolean;
+  readonly where: Where;
+}
+
+/**
+ * Issues of an object value (decisions 10 and 13 of #4557): absent or `null` reads as `{}` (its required subfields
+ * are pending); a value that is not an object is `invalid-value` at the path; a key the object does not declare is
+ * `unknown-field` at its path (not on a value that comes from the style); each subfield is then checked by its type.
+ * A required subfield is pending only while `shown` (its own `visibleWhen` and every enclosing one hold); an invalid
+ * value is reported even while hidden.
+ */
+function objectIssues(
+  scope: ObjectScope,
+  field: SpecObjectField,
+  value: JsonValue | undefined,
+  path: readonly string[],
+  shown: boolean,
+): AnnotationIssue[] {
+  if (value !== undefined && value !== null && !isRecord(value)) {
+    return [{ code: 'invalid-value', ...scope.where(path) }];
+  }
+  const record = isRecord(value) ? value : {};
+  const issues: AnnotationIssue[] = [];
+  if (!scope.fromStyle) {
+    for (const k of Object.keys(record)) {
+      if (!field.fields.some((f) => f.key === k)) {
+        issues.push({ code: 'unknown-field', ...scope.where([...path, k]) });
+      }
+    }
+  }
+  for (const inner of field.fields) {
+    const innerShown = shown && conditionHolds(inner.visibleWhen, record, field.fields);
+    issues.push(
+      ...subfieldIssues(scope, inner, record[inner.key], [...path, inner.key], innerShown),
+    );
+  }
+  return issues;
+}
+
+/** Issues of one subfield of an object, by its type. */
+function subfieldIssues(
+  scope: ObjectScope,
+  inner: SpecField,
+  value: JsonValue | undefined,
+  path: readonly string[],
+  shown: boolean,
+): AnnotationIssue[] {
+  const { p, a, key, fromStyle, where } = scope;
+  if (inner.type === 'object') return objectIssues(scope, inner, value, path, shown);
+  if (inner.type === 'table') {
+    return tableValueIssues(p, a, key, inner, value, where(path), fromStyle, shown);
+  }
+  if (value === undefined || isEmptyValue(value)) {
+    return inner.required && shown ? [{ code: 'required-empty', ...where(path) }] : [];
+  }
+  const problem =
+    inner.type === 'ref' ? refProblem(p, a, inner.accepts, value) : checkSimpleValue(inner, value);
+  return problem ? [{ code: problem, ...where(path) }] : [];
 }
 
 /**
@@ -261,11 +357,15 @@ function tableRowIssues(
   for (const row of tableRows(value)) {
     if (!fromStyle) issues.push(...unknownColumns(key, table, row, row._id));
     for (const col of table.columns) {
-      issues.push(
-        ...(col.type === 'table'
-          ? nestedCellIssues(p, a, key, row, col, fromStyle)
-          : cellIssue(p, a, key, row, col)),
-      );
+      if (col.type === 'table') {
+        issues.push(...nestedCellIssues(p, a, key, row, col, fromStyle));
+      } else if (col.type === 'object') {
+        const where: Where = (path) => ({ key, rowId: row._id, column: path.join('.') });
+        const scope = { p, a, key, fromStyle, where };
+        issues.push(...objectIssues(scope, col, row[col.key], [col.key], true));
+      } else {
+        issues.push(...cellIssue(p, a, key, row, col));
+      }
     }
   }
   return issues;
@@ -303,6 +403,12 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
     if (!fieldOf(type, key)) issues.push({ code: 'unknown-field', key });
   }
 
+  // The values the conditions of a top-level object read (what each field means), built on first use.
+  let shownBase: Record<string, JsonValue | undefined> | undefined;
+  const shownValues = () =>
+    (shownBase ??= Object.fromEntries(Object.entries(meanings).map(([k, m]) => [k, m.value])));
+  const where: Where = (path) => ({ key: path.join('.') });
+
   for (const field of type.fields) {
     const { key } = field;
     const value: JsonValue | undefined = meanings[key]?.value;
@@ -321,6 +427,12 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       );
       continue;
     }
+    if (field.type === 'object') {
+      const shown = shownAt(type, [key], shownValues());
+      const scope = { p, a, key, fromStyle: meanings[key]?.from === 'style', where };
+      issues.push(...objectIssues(scope, field, value, [key], shown));
+      continue;
+    }
     if (value === undefined || isEmptyValue(value)) {
       if (field.required) issues.push({ code: 'required-empty', key });
       continue;
@@ -330,7 +442,6 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       if (problem) issues.push({ code: problem, key });
       continue;
     }
-    if (field.type === 'object') continue; // OB2: issues of object values
     const problem = checkSimpleValue(field, value);
     if (problem) issues.push({ code: problem, key });
   }

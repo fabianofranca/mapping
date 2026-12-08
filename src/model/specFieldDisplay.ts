@@ -339,6 +339,18 @@ function holds(
   });
 }
 
+/**
+ * Whether a `visibleWhen` holds over the values of one object (or of the top level), each cited sibling falling back
+ * to its `default`. The pending items read it for the subfields of an object (decision 10 of #4557).
+ */
+export function conditionHolds(
+  when: SpecVisibleWhen | undefined,
+  values: Readonly<Record<string, unknown>>,
+  siblings: readonly DisplayFieldLike[],
+): boolean {
+  return holds(when, values, firstByKey(siblings));
+}
+
 /** Index of the first field of each key. */
 function firstByKey<T extends { key: string }>(fields: readonly T[]): Map<string, T> {
   const out = new Map<string, T>();
