@@ -25,7 +25,8 @@ import { projectWithLayer } from '../support/projectWithLayer';
 // Stage #4119, NT6 (decision 22): the issue's `variations` payload (sections, each with its options) draws through
 // `render_container`, `render_marking`, `get_marking_image` and `plan_changes`: the stored marking is drawn by the
 // nested `repeat`, a batch over it draws the same engine, and the options change the pixels. The nested rows enter
-// the project through the model's row operations: the MCP batch's own nested `values` are NT4's (#4139).
+// the project through the model's row operations; the MCP batch's own nested `values` (NT4, #4139) are checked at
+// the end: a batch over the marking, and `measure_component`, take them.
 
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 const PHOTO = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -328,5 +329,65 @@ describe('the nested repeat through the MCP tools', () => {
       ),
     );
     expect(inkPixels(withRows)).toBeGreaterThan(inkPixels(without));
+  });
+
+  const NESTED_VALUES = {
+    variations: [
+      {
+        section: 'Color:',
+        label: 'Black',
+        options: [
+          { value: 'Black', state: 'selected' },
+          { value: 'White', state: 'available' },
+        ],
+      },
+    ],
+  };
+
+  it('a batch with nested `values` redraws the marking with those rows (nothing is written)', async () => {
+    const draw = async (project: string, ref: string, values: unknown) =>
+      raster(
+        ok(
+          await call('render_marking', {
+            project,
+            ref,
+            operations: [
+              {
+                op: 'update_annotation',
+                annotation: ref.replace('/m/aaaaaaaa', '/a/eeeeeeee'),
+                values,
+              },
+            ],
+          }),
+        ),
+      );
+    const bareRef = 'mapping://bare/m/aaaaaaaa';
+    const withOptions = await draw('bare', bareRef, NESTED_VALUES);
+    const bare = await raster(
+      ok(await call('render_marking', { project: 'bare', ref: bareRef })),
+    );
+    expect(inkPixels(withOptions)).toBeGreaterThan(inkPixels(bare));
+  });
+
+  it('measure_component takes nested rows in `values`: the options widen the box and more sections make it taller', async () => {
+    const measure = async (values: unknown) =>
+      ok(
+        await call('measure_component', {
+          project: 'stored',
+          specId: 'lib',
+          type: 'variations',
+          values,
+        }),
+      ).json.units as { width: number; height: number };
+    const none = await measure({ variations: [{ section: 'Color:', options: [] }] });
+    const some = await measure(NESTED_VALUES);
+    const more = await measure({
+      variations: [
+        ...NESTED_VALUES.variations,
+        { section: 'Size:', options: [{ value: 'S' }, { value: 'M' }, { value: 'L' }] },
+      ],
+    });
+    expect(some.width).toBeGreaterThan(none.width);
+    expect(more.height).toBeGreaterThan(some.height);
   });
 });
