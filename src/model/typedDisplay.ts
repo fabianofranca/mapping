@@ -13,7 +13,7 @@ import {
 import type { SpecAnnotationType, SpecColumn, SpecField, SpecSimpleColumn } from './spec';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
 import { resolvedPlain } from './styleResolve';
-import { checkSimpleValue, isEmptyValue, valueText } from './typed';
+import { checkSimpleValue, isEmptyFieldValue, isEmptyValue, valueText } from './typed';
 import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
 
 // How a typed annotation appears in the panel, in the list and in the semantic zoom
@@ -217,7 +217,7 @@ export function typedDisplayLines(
       });
       continue;
     }
-    if (value === undefined || isEmptyValue(value)) {
+    if (value === undefined || isEmptyFieldValue(field, value)) {
       if (field.required) {
         lines.push({ kind: 'value', key, label, text: texts.empty, alert: true });
       }
