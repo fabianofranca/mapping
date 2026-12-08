@@ -185,7 +185,7 @@ describe('the terms of a real `painel.py` run are the ones the skill uses', () =
 });
 
 describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
-  it('\"Arguments\": `fila=<key>` and `MAPPING_QUEUE` pick the queue, `#n ...` is the explicit entry (a `take` of each), and without it the queue starts empty', () => {
+  it('"Arguments": `fila=<key>` and `MAPPING_QUEUE` pick the queue, `#n ...` is the explicit entry (a `take` of each), and without it the queue starts empty', () => {
     const args = section(SKILL, 'Arguments');
     expect(lineStarting(args, '`/implementar-fila')).toContain('[fila=<key>]');
     const entry = lineStarting(args, '- `#n ...`:');
@@ -201,7 +201,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(args).not.toContain('Without the list, all the `ready` ones');
   });
 
-  it('\"1. Start\": the queue resolution, then the lock replaces the session list, with the `free` line shown once', () => {
+  it('"1. Start": the queue resolution, then the lock replaces the session list, with the `free` line shown once', () => {
     const start = section(SKILL, '1. Start');
     const step = lineStarting(start, '2. ');
     for (const term of [
@@ -227,7 +227,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(start).not.toContain('Another coordinator running?');
   });
 
-  it('\"2. Queue\": rows enter only through `take`, the listing is information only, and `without reservation:` rows are taken once', () => {
+  it('"2. Queue": rows enter only through `take`, the listing is information only, and `without reservation:` rows are taken once', () => {
     const queue = section(SKILL, '2. Queue');
     const step = lineStarting(queue, '1. ');
     for (const term of [
@@ -244,7 +244,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(step).toMatch(/ficha[^.]*after `reserved:`|after `reserved:`[^.]*ficha/);
   });
 
-  it('\"3. Per stage\": the dependent fix `bug` is reserved by the queue itself, and the check runs `lock`, `renew` and reports each `lost:`', () => {
+  it('"3. Per stage": the dependent fix `bug` is reserved by the queue itself, and the check runs `lock`, `renew` and reports each `lost:`', () => {
     const per = section(SKILL, '3. Per stage');
     const bug =
       per.split('\n').find((l) => l.includes('- panel: the `bug` enters as a row')) ?? '';
@@ -276,7 +276,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(between).toContain('information only');
   });
 
-  it('\"Queue changes during the run\": the owner\'s own `take`, `drop` and `free`, a started stage is never dropped, and the exclusive and `pin` limits', () => {
+  it('"Queue changes during the run": the owner\'s own `take`, `drop` and `free`, a started stage is never dropped, and the exclusive and `pin` limits', () => {
     const changes = section(SKILL, 'Queue changes during the run');
     const commands = lineStarting(changes, "- **Entry by the owner's command**");
     for (const term of [
@@ -303,20 +303,20 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(changes).toContain('information only');
   });
 
-  it('\"Supervisor requests\": only the default queue receives `SUP-<n>`', () => {
+  it('"Supervisor requests": only the default queue receives `SUP-<n>`', () => {
     const sup = section(SKILL, 'Supervisor requests');
     expect(sup).toMatch(
       /only the default queue[^\n]*`SUP-<n>`|`SUP-<n>`[^\n]*only to the default queue/,
     );
   });
 
-  it('\"Merge\": the queue owner approves, and `mesclar=auto` is per queue', () => {
+  it('"Merge": the queue owner approves, and `mesclar=auto` is per queue', () => {
     const merge = section(SKILL, 'Merge');
     expect(merge).toMatch(/queue owner[^\n]*approv/);
     expect(merge).toMatch(/`mesclar=auto`[^\n]*per queue|per queue[^\n]*`mesclar=auto`/);
   });
 
-  it('\"Parallel\": other queues\' started stages hold candidates but take no slot, with the accepted race and the `other queues:` line', () => {
+  it('"Parallel": other queues\' started stages hold candidates but take no slot, with the accepted race and the `other queues:` line', () => {
     const parallel = section(SKILL, 'Parallel');
     for (const term of [
       '` (queue <label>)`',
@@ -329,7 +329,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(parallel).toMatch(/only the reservation is atomic/);
   });
 
-  it('\"Panel\": the folder of a guest queue, the command lines and the push paths', () => {
+  it('"Panel": the folder of a guest queue, the command lines and the push paths', () => {
     const panel = section(SKILL, 'Panel');
     expect(panel).toContain('`queues/<key>/state`');
     expect(panel).toContain('`queues` and `reservations`');
@@ -346,7 +346,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     }
   });
 
-  it('\"Session switch\": `fila=` is not copied, the successor finds its queue by `queues --holder` and locks with `--previous`, and the spawner whitelist is unchanged', () => {
+  it('"Session switch": `fila=` is not copied, the successor finds its queue by `queues --holder` and locks with `--previous`, and the spawner whitelist is unchanged', () => {
     const sw = section(SKILL, 'Session switch');
     const message = lineStarting(sw, '   - message: **only**');
     expect(message).toMatch(/`fila=`[^.]*never copied|never copied[^.]*`fila=`/);
@@ -355,7 +355,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(sw).toMatch(/spawner's whitelist[^.]*(unchanged|does not change)/);
   });
 
-  it('\"Drain\" and \"End\" release the lock', () => {
+  it('"Drain" and "End" release the lock', () => {
     const release = '`lock <store> --queue <key> --session <id> --release`';
     const drain = lineStarting(
       section(SKILL, 'Queue changes during the run'),
