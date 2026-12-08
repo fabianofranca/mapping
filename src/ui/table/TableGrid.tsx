@@ -514,7 +514,12 @@ function ValueCell({
         {fieldLabel(column)}
         {column.required ? t('typed.requiredMark') : ''}
       </span>
-      {column.type === 'ref' ? (
+      {column.type === 'table' ? (
+        // A nested table column (`formatVersion` 34): the row count, read-only, until NT7 of #4119 edits its levels.
+        <span>
+          {Array.isArray(row[column.key]) ? (row[column.key] as unknown[]).length : 0}
+        </span>
+      ) : column.type === 'ref' ? (
         <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
       ) : (
         <SimpleEditor

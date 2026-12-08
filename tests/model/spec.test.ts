@@ -764,7 +764,7 @@ describe('zod × JSON Schema consistency (formatVersion 2)', () => {
     const schema = jsonSchema as Json;
     expect(schema.properties.formatVersion.enum).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-      24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+      24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
     ]);
     expect(Object.keys(schema.$defs.annotationType.properties)).toContain('sources');
     expect(Object.keys(schema.$defs.tableField.properties)).toContain('sources');

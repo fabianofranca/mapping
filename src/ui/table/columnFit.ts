@@ -70,7 +70,7 @@ export function columnTexts(
   return rows.map(
     (row) =>
       cellText?.(row, column) ??
-      (column.type === 'ref' ? '' : defaultCellText(row, column)),
+      (column.type === 'ref' || column.type === 'table' ? '' : defaultCellText(row, column)),
   );
 }
 

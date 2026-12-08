@@ -44,7 +44,12 @@ function validRows(
     return field.columns.every((column) => {
       const cell = row[column.key];
       if (cell === undefined || isEmptyValue(cell)) return true;
-      return column.type !== 'ref' && checkSimpleValue(column, cell) === null;
+      // A nested `table` column (`formatVersion` 34) is not valid in a style yet: NT2 of #4119.
+      return (
+        column.type !== 'ref' &&
+        column.type !== 'table' &&
+        checkSimpleValue(column, cell) === null
+      );
     });
   });
 }

@@ -146,6 +146,8 @@ function tableAlert(
     columns.some((c) => {
       const cell = row[c.key];
       if (cell === undefined || isEmptyValue(cell)) return c.required === true;
+      // A nested `table` cell (`formatVersion` 34) shows no alert yet: NT2 of #4119 reads its rows.
+      if (c.type === 'table') return false;
       return c.type === 'ref' ? refCellAlert(p, cell) : simpleAlert(c, cell);
     }),
   );

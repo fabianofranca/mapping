@@ -295,7 +295,8 @@ function checkFieldAndColumns(field: Owner, path: Path, env: TokenEnv): void {
   checkOwner(field, path, env);
   if (!Array.isArray(field.columns)) return;
   field.columns.forEach((column: unknown, ci) => {
-    if (isObject(column)) checkOwner(column, [...path, 'columns', ci], env);
+    // A nested table (`formatVersion` 34) is a field-like owner with its own columns, at every level.
+    if (isObject(column)) checkFieldAndColumns(column, [...path, 'columns', ci], env);
   });
 }
 

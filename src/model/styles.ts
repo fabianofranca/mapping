@@ -86,6 +86,8 @@ function checkedRows(
       const cell = row[column.key];
       if (cell === undefined || isEmptyStored(cell)) continue;
       if (column.type === 'ref') fail('style-ref-field', `${field.key}.${column.key}`);
+      // A nested `table` column (`formatVersion` 34) is not valid in a style yet: NT2 of #4119.
+      if (column.type === 'table') fail('invalid-value', `${field.key}.${column.key}`);
       const problem = checkSimpleValue(column, cell);
       if (problem) fail(problem, `${field.key}.${column.key}`);
       cells[column.key] = cell;

@@ -113,6 +113,58 @@ describe('highestNotice', () => {
   });
 });
 
+describe('notices on nested table columns (formatVersion 34)', () => {
+  it('placedTypeNotices reaches every level, depth first, with the dotted column path', () => {
+    const type: SpecAnnotationType = {
+      ...fieldType(),
+      fields: [
+        {
+          key: 'variations',
+          type: 'table',
+          columns: [
+            { key: 'section', type: 'string', notices: [n('pending', 'section')] },
+            {
+              key: 'options',
+              type: 'table',
+              notices: [n('deprecated', 'options')],
+              columns: [
+                { key: 'value', type: 'string', notices: [n('removed', 'value')] },
+                {
+                  key: 'parts',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', type: 'string', notices: [n('diverges', 'name')] },
+                  ],
+                },
+              ],
+            },
+            { key: 'last', type: 'string', notices: [n('pending', 'last')] },
+          ],
+        },
+      ],
+    };
+    expect(
+      placedTypeNotices(type).map(({ scope, key, column, notice }) => ({
+        scope,
+        key,
+        column,
+        message: notice.message,
+      })),
+    ).toEqual([
+      { scope: 'column', key: 'variations', column: 'section', message: 'section' },
+      { scope: 'column', key: 'variations', column: 'options', message: 'options' },
+      { scope: 'column', key: 'variations', column: 'options.value', message: 'value' },
+      {
+        scope: 'column',
+        key: 'variations',
+        column: 'options.parts.name',
+        message: 'name',
+      },
+      { scope: 'column', key: 'variations', column: 'last', message: 'last' },
+    ]);
+  });
+});
+
 function specOf(): Spec {
   const result = parseSpec({
     format: 'mapping-spec',
