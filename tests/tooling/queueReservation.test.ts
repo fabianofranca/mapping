@@ -1175,5 +1175,242 @@ describe(
       expect(existsSync(resPath)).toBe(true);
       expect(readFileSync(resPath, 'utf8')).toBe(before);
     });
+
+    it('renew reports lost reservations that never became a row, ignores explicitly dropped ones, and does not repeat on subsequent runs', () => {
+      const { cloneA, cloneB, keys } = createBareAndClones({
+        guestQueues: [{ owner: 'maria', label: 'maria' }],
+        stageReservationTtlHours: 6,
+      });
+      const mariaKey = mustKey(keys, 0);
+      const defaultStateA = queueStateDir(cloneA, 'default');
+      const mariaStateB = queueStateDir(cloneB, mariaKey);
+
+      // Default takes #910 and #911 at 10:00Z (expires 16:00Z) and creates NO rows
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'take',
+          defaultStateA,
+          '#910',
+          '#911',
+          '--session',
+          'sess-d1',
+        ).status,
+      ).toBe(0);
+
+      // Default explicitly drops #911 at 11:00Z
+      expect(
+        runPainelWithNow('2026-12-07T11:00:00Z', 'drop', defaultStateA, '#911').status,
+      ).toBe(0);
+
+      // Maria takes #911 at 12:00Z (after explicit drop) and #910 at 17:00Z (after expiry)
+      expect(
+        runPainelWithNow(
+          '2026-12-07T12:00:00Z',
+          'take',
+          mariaStateB,
+          '#911',
+          '--session',
+          'sess-m1',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T17:00:00Z',
+          'take',
+          mariaStateB,
+          '#910',
+          '--session',
+          'sess-m1',
+        ).status,
+      ).toBe(0);
+
+      // Default runs renew at 18:00Z: must report lost #910 (never had a row), must NOT report #911
+      const firstRenew = runPainelWithNow('2026-12-07T18:00:00Z', 'renew', defaultStateA);
+      expect(firstRenew.status, firstRenew.stderr).toBe(0);
+      expect(firstRenew.stdout).toContain('lost: #910 (expired 16:00Z, now queue maria)');
+      expect(firstRenew.stdout).not.toContain('#911');
+
+      const defaultLog = readJson<{ at: string; text: string }[]>(
+        path.join(defaultStateA, 'log.json'),
+      );
+      expect(
+        defaultLog.some((e) => e.text === 'lost: #910 (expired 16:00Z, now queue maria)'),
+      ).toBe(true);
+
+      // Subsequent renew at 19:00Z must NOT repeat lost: #910
+      const secondRenew = runPainelWithNow(
+        '2026-12-07T19:00:00Z',
+        'renew',
+        defaultStateA,
+      );
+      expect(secondRenew.status, secondRenew.stderr).toBe(0);
+      expect(secondRenew.stdout.trim()).toBe('renewed: none');
+    });
+
+    it('drop, drop --force, and renew with lost rows refresh affected meta.json and store README.md in the same pushed commit', () => {
+      const { cloneA, cloneB, keys } = createBareAndClones({
+        guestQueues: [{ owner: 'maria', label: 'maria' }],
+        stageReservationTtlHours: 6,
+      });
+      const mariaKey = mustKey(keys, 0);
+      const defaultStateA = queueStateDir(cloneA, 'default');
+      const mariaStateB = queueStateDir(cloneB, mariaKey);
+
+      // Default takes #920 (for own drop) and #921 (for renew lost), adds rows, and pushes
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'take',
+          defaultStateA,
+          '#920',
+          '#921',
+          '--session',
+          'sess-d1',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'row',
+          defaultStateA,
+          '#920',
+          'title=Own drop stage',
+          'kind=etapa',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'row',
+          defaultStateA,
+          '#921',
+          'title=Lost renew stage',
+          'kind=etapa',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T10:00:00Z',
+          'push',
+          cloneA,
+          '--message',
+          'publish default rows',
+        ).status,
+      ).toBe(0);
+
+      // Precondition: default meta.json and README.md cite #920 and #921
+      const metaBeforeDrop = readJson<JsonObj[]>(
+        path.join(defaultStateA, 'meta.json'),
+      )[0]!;
+      expect(String(metaBeforeDrop.vagas)).toContain('#920');
+      expect(JSON.stringify(metaBeforeDrop.grafoNos)).toContain('#920');
+      expect(readFileSync(path.join(cloneA, 'README.md'), 'utf8')).toContain('#920');
+
+      // 1. Own drop of #920 refreshes default meta.json and remote README.md in one commit
+      const headBeforeDrop = git(cloneA, 'rev-parse', 'HEAD');
+      const dropRes = runPainelWithNow(
+        '2026-12-07T11:00:00Z',
+        'drop',
+        defaultStateA,
+        '#920',
+      );
+      expect(dropRes.status, dropRes.stderr).toBe(0);
+      expect(Number(git(cloneA, 'rev-list', '--count', `${headBeforeDrop}..HEAD`))).toBe(
+        1,
+      );
+      const metaAfterDrop = readJson<JsonObj[]>(
+        path.join(defaultStateA, 'meta.json'),
+      )[0]!;
+      expect(String(metaAfterDrop.vagas)).not.toContain('#920');
+      expect(JSON.stringify(metaAfterDrop.grafoNos)).not.toContain('#920');
+      git(cloneB, 'pull', '--rebase', 'origin', 'main');
+      const readmeAfterDrop = readFileSync(path.join(cloneB, 'README.md'), 'utf8');
+      expect(readmeAfterDrop).not.toContain('[#920]');
+      expect(readmeAfterDrop).not.toContain('Own drop stage');
+      expect(readmeAfterDrop.split('## Reservations')[1] ?? '').not.toContain('#920');
+      expect(readmeAfterDrop).toContain('dropped #920');
+
+      // 2. Maria takes #922, adds a row, pushes; default force-drops #922
+      expect(
+        runPainelWithNow(
+          '2026-12-07T11:30:00Z',
+          'take',
+          mariaStateB,
+          '#922',
+          '--session',
+          'sess-m1',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T11:30:00Z',
+          'row',
+          mariaStateB,
+          '#922',
+          'title=Maria force drop stage',
+          'kind=etapa',
+        ).status,
+      ).toBe(0);
+      expect(
+        runPainelWithNow(
+          '2026-12-07T11:30:00Z',
+          'push',
+          cloneB,
+          '--message',
+          'publish maria row',
+        ).status,
+      ).toBe(0);
+
+      const mariaMetaBefore = readJson<JsonObj[]>(
+        path.join(mariaStateB, 'meta.json'),
+      )[0]!;
+      expect(String(mariaMetaBefore.vagas)).toContain('#922');
+      expect(JSON.stringify(mariaMetaBefore.grafoNos)).toContain('#922');
+      expect(readFileSync(path.join(cloneB, 'README.md'), 'utf8')).toContain('[#922]');
+
+      const forceRes = runPainelWithNow(
+        '2026-12-07T12:00:00Z',
+        'drop',
+        defaultStateA,
+        '#922',
+        '--force',
+      );
+      expect(forceRes.status, forceRes.stderr).toBe(0);
+      git(cloneB, 'pull', '--rebase', 'origin', 'main');
+      const mariaMetaAfter = readJson<JsonObj[]>(path.join(mariaStateB, 'meta.json'))[0]!;
+      expect(String(mariaMetaAfter.vagas)).not.toContain('#922');
+      expect(JSON.stringify(mariaMetaAfter.grafoNos)).not.toContain('#922');
+      const readmeAfterForce = readFileSync(path.join(cloneB, 'README.md'), 'utf8');
+      expect(readmeAfterForce).not.toContain('[#922]');
+      expect(readmeAfterForce).not.toContain('Maria force drop stage');
+      expect(readmeAfterForce.split('## Reservations')[1] ?? '').not.toContain('#922');
+      expect(readmeAfterForce).toContain('dropped #922 (force by queue default)');
+
+      // 3. After TTL expires, maria takes #921; default runs renew -> refreshes default meta.json and README.md
+      expect(
+        runPainelWithNow(
+          '2026-12-07T17:00:00Z',
+          'take',
+          mariaStateB,
+          '#921',
+          '--session',
+          'sess-m1',
+        ).status,
+      ).toBe(0);
+      const renewRes = runPainelWithNow('2026-12-07T18:00:00Z', 'renew', defaultStateA);
+      expect(renewRes.status, renewRes.stderr).toBe(0);
+      expect(renewRes.stdout).toContain('lost: #921 (expired 16:00Z, now queue maria)');
+      const metaAfterRenew = readJson<JsonObj[]>(
+        path.join(defaultStateA, 'meta.json'),
+      )[0]!;
+      expect(String(metaAfterRenew.vagas)).not.toContain('#921');
+      expect(JSON.stringify(metaAfterRenew.grafoNos)).not.toContain('#921');
+      git(cloneB, 'pull', '--rebase', 'origin', 'main');
+      const readmeAfterRenew = readFileSync(path.join(cloneB, 'README.md'), 'utf8');
+      expect(readmeAfterRenew).not.toContain('[#921]');
+      expect(readmeAfterRenew).not.toContain('Lost renew stage');
+      expect(readmeAfterRenew).toContain('lost: #921 (expired 16:00Z, now queue maria)');
+    });
   },
 );

@@ -453,6 +453,16 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(start5).toContain("only through the owner's `take`");
   });
 
+  it('"Panel" documents the `drop --force` exception to writing only its own folder', () => {
+    const panel = section(SKILL, 'Panel');
+    const primary = lineStarting(panel, '**Primary store');
+    expect(primary).toContain('writes only its own folder');
+    expect(primary).toContain('`drop --force`');
+    expect(primary).toContain('meta.json');
+    expect(primary).toContain('README.md');
+    expect(primary).toContain('`without reservation`');
+  });
+
   it('the skill does not grow in lines (decision 30)', () => {
     expect(SKILL.split('\n').length).toBeLessThanOrEqual(620);
   });
