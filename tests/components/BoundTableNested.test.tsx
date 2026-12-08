@@ -124,9 +124,7 @@ describe('a nested level of the Table window', () => {
     const dialog = await within(document.body).findByRole('alertdialog');
     expect(within(dialog).getByText(t('ref.deleteTitle'))).toBeTruthy();
     expect(has(harness, 'O1')).toBe(true);
-    await user.click(
-      within(dialog).getByRole('button', { name: t('common.delete') }),
-    );
+    await user.click(within(dialog).getByRole('button', { name: t('common.delete') }));
     await waitFor(() => expect(has(harness, 'O1')).toBe(false));
     expect(has(harness, 'X1')).toBe(false);
     expect(harness.store.undo()).toBe(true);
