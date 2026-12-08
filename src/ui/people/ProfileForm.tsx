@@ -56,7 +56,9 @@ export function validateProfile(v: Values): FieldErrors {
 
 /** The message of a store error that is not tied to a field. */
 function generalError(error: PeopleStoreError): TranslationKey {
-  return error === 'read-only' ? 'profile.error.readOnly' : 'profile.error.saveFailed';
+  if (error === 'read-only') return 'profile.error.readOnly';
+  if (error === 'not-connected') return 'profile.error.notConnected';
+  return 'profile.error.saveFailed';
 }
 
 /** Only the fields that changed (never the email when it is the same). */

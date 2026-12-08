@@ -8,6 +8,7 @@ import {
   gitignoreWithBackups,
   proposalDir,
   RESOLVED_DIR,
+  SHARED_LINK_FILE,
   personFilePath,
   proposalFilePath,
   threadFilePath,
@@ -695,6 +696,10 @@ export function createFolderStorage(
       );
       return sortedStamps(pairs);
     },
+    readSharedLink: () => readText(SHARED_LINK_FILE),
+    writeSharedLink: (text) => write(SHARED_LINK_FILE, text),
+    removeSharedLink: () => removeFile(cache, SHARED_LINK_FILE),
+    stampSharedLink: () => stamp(SHARED_LINK_FILE),
     writeBackup: (name, text) => write(`${BACKUPS_DIR}/${name}`, text),
   };
 }

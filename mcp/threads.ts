@@ -19,6 +19,7 @@ import {
   normalizeId,
   openThread,
   parseAnyRef,
+  personFor,
   projectIndex,
   resolveAnchor,
   resolveCitation,
@@ -31,6 +32,7 @@ import {
   type CitationContext,
   type CitationTarget,
   type RowAnyRef,
+  type PeopleDirectory,
   type Project,
   type Thread,
   type ThreadAnchor,
@@ -39,6 +41,7 @@ import {
 } from '../src/model';
 import { rowAddress, tableShapeOfField } from '../src/model/rowAddress';
 import { ToolError } from './errors';
+import { loadProjectPeople } from './people';
 import { findPage, pageOfItemView, pageView } from './pages';
 import { INVALID_REF_HINT, Refs, candidateLocations, type ResolvedItem } from './items';
 import type { Roots } from './paths';
@@ -137,6 +140,8 @@ interface Env {
   readonly proposals: StoredProposals;
   readonly proposalRefs: ProposalRefs;
   readonly ctx: CitationContext;
+  /** The project's people (own or shared), to show each author's current name and role (decision 38). */
+  readonly people: PeopleDirectory;
 }
 
 async function buildEnv(
@@ -145,11 +150,12 @@ async function buildEnv(
   knownIds?: readonly string[],
 ): Promise<Env> {
   const ids = knownIds ?? (await listThreadIds(location));
-  const [loaded, stored, proposals] = await Promise.all([
+  const [loaded, stored, proposals, people] = await Promise.all([
     // No thread tool draws: no fonts and no drawing key (decision 16).
     loadProject(roots, location, undefined, { fonts: false }),
     listStoredThreads(roots, location, ids),
     listStored(roots, location),
+    loadProjectPeople(roots, location),
   ]);
   const threads = stored.threads.map((s) => s.thread);
   return {
@@ -170,6 +176,7 @@ async function buildEnv(
       })),
       subjectOf: (thread) => threadSubject(thread),
     },
+    people: people.directory,
   };
 }
 
@@ -429,14 +436,37 @@ function citesOf(env: Env, text: string): Json[] {
   });
 }
 
-function authorView(author: ThreadAuthor): Json {
-  return { kind: author.kind, name: author.name, email: author.email };
+/**
+ * An author as the agent sees it. A person whose email has a profile shows the profile's CURRENT name
+ * and `role`; without a profile the stored name and `role: null`; the agent is always `role: null`.
+ * Read only: nothing is written (stage #4378, decision 38).
+ */
+function authorView(directory: PeopleDirectory, author: ThreadAuthor): Json {
+  return viewOf(directory, author.kind, author.name, author.email);
+}
+
+/** `resolved.by` is always a person (the app resolves; there is no tool for it). */
+function resolverView(
+  directory: PeopleDirectory,
+  by: { readonly name: string; readonly email: string },
+): Json {
+  return viewOf(directory, 'human', by.name, by.email);
+}
+
+function viewOf(
+  directory: PeopleDirectory,
+  kind: ThreadAuthor['kind'],
+  name: string,
+  email: string | null,
+): Json {
+  const profile = kind === 'human' ? personFor(directory, email) : null;
+  return { kind, name: profile?.name ?? name, email, role: profile?.role ?? null };
 }
 
 function messageView(env: Env, message: ThreadMessage): Json {
   return {
     id: message.id,
-    author: authorView(message.author),
+    author: authorView(env.people, message.author),
     at: message.at,
     text: message.text,
     proposal: message.proposal === null ? null : env.proposalRefs.ref(message.proposal),
@@ -460,7 +490,7 @@ function summaryRow(env: Env, thread: Thread): Json {
     subject: threadSubject(thread),
     last: {
       id: last.id,
-      author: authorView(last.author),
+      author: authorView(env.people, last.author),
       at: last.at,
       text: last.text,
       cites: citesOf(env, last.text),
@@ -885,7 +915,7 @@ export class Threads {
         thread.resolved === null
           ? null
           : {
-              by: { name: thread.resolved.by.name, email: thread.resolved.by.email },
+              by: resolverView(env.people, thread.resolved.by),
               at: thread.resolved.at,
             },
       createdAt: thread.createdAt,
@@ -957,10 +987,11 @@ export class Threads {
     const text = checkMessageText(args.text);
     const { location, id } = await findThread(this.roots, args.ref, args.project);
     const author = this.author(args.author);
+    const { directory } = await loadProjectPeople(this.roots, location);
     let posted: ThreadMessage | null = null;
     const next = await updateStoredThread(this.roots, location, id, (thread) => {
       if (thread.resolved !== null) throw resolvedError(args.ref);
-      guardAfter(thread, args.after);
+      guardAfter(thread, args.after, directory);
       posted = newMessage(thread, author, text, this.now());
       return translate(() => appendMessage(thread, posted as ThreadMessage));
     });
@@ -1113,7 +1144,7 @@ function resolvedError(refText: string): ToolError {
 }
 
 /** The `after` guard: only writes if the last message read is still the last of the conversation. */
-function guardAfter(thread: Thread, after: string): void {
+function guardAfter(thread: Thread, after: string, directory: PeopleDirectory): void {
   const messages = thread.messages;
   const last = messages[messages.length - 1] as ThreadMessage;
   if (last.id === after) return;
@@ -1128,7 +1159,7 @@ function guardAfter(thread: Thread, after: string): void {
       last: last.id,
       newMessages: newer.map((m) => ({
         id: m.id,
-        author: authorView(m.author),
+        author: authorView(directory, m.author),
         at: m.at,
         text: m.text,
       })),

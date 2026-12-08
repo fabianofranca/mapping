@@ -39,6 +39,7 @@ import {
 } from './renderPreview';
 import { treeResponse } from './treeViews';
 import { Proposals } from './proposals';
+import { loadProjectPeople } from './people';
 import { Threads, resolveExtended } from './threads';
 import { registerCatalogSheetTool } from './catalogSheet';
 import { registerComponentSearchTools } from './componentSearch';
@@ -299,6 +300,34 @@ export function registerTools(
           scratch: roots.scratch,
           missingScratch: roots.scratch.filter((_, i) => realScratch[i] === null),
           projects,
+        };
+      }),
+  );
+
+  server.registerTool(
+    'list_people',
+    {
+      description:
+        "The team of a project: the people the app uses there, with `name`, `email`, `role` and `color` (never the photo), sorted by name, read only. `source` is `project` (the project's own `people/`, when it has no `shared.json`) or `shared` (the shared folder the project declares: `shared` says the declared `path`, `status` `found` or `not-found`, `folder` (where it was found, relative to the working directory) and `fallback` (found by the search for a `shared/` with the same id above the project, not at the path); when `not-found`, `reason` is `missing`, `other-id` or `outside-working-directory` (a folder outside the folder the agent works in is never read) with a `hint`, and `people` is empty). `invalid` counts the person files that could not be read; an unreadable `shared.json` adds the `shared-link-invalid` warning and the project's own people are listed. Use it to know who the authors of the conversations are (`get_thread`, `list_threads` and `wait_for_comment` already show each author's current `name` and `role`). It never writes people.",
+      inputSchema: { project: projectArg },
+      annotations: READ_ONLY,
+    },
+    ({ project }) =>
+      respond(async () => {
+        const location = await findProject(roots, project);
+        const loaded = await loadProjectPeople(roots, location);
+        return {
+          project: { name: location.name, path: location.path },
+          source: loaded.source,
+          shared: loaded.shared,
+          people: loaded.people.map((p) => ({
+            name: p.name,
+            email: p.email,
+            role: p.role,
+            color: p.color,
+          })),
+          invalid: loaded.invalid,
+          ...(loaded.warnings.length > 0 ? { warnings: loaded.warnings } : {}),
         };
       }),
   );

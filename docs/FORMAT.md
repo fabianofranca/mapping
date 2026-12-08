@@ -23,6 +23,7 @@ my-project/
 │       └── images/   # new or replaced images, until they are accepted
 ├── comments/         # anchored conversations, one per file; the resolved ones in comments/resolved/ (see COMMENT-FORMAT.md)
 ├── people/           # project people, one file per person (and an optional photo), see PEOPLE-FORMAT.md
+├── shared.json       # optional: the shared folder this project uses for its people (outside mapping.json), see SHARED-FORMAT.md
 └── backups/          # folder mode only: originals saved before migrating the schema
     └── mapping.v1.20260930-143015.json
 ```

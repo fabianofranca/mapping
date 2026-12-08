@@ -1,3 +1,4 @@
+import type { Signal } from '@preact/signals';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleProject } from '../model/fixtures';
@@ -45,10 +46,10 @@ const carlosThread = () =>
     ],
   });
 
-function mount(harness: Harness, onClose = vi.fn()) {
+function mount(harness: Harness, onClose = vi.fn(), onOpenSettings = vi.fn()) {
   render(
     <EditorContext.Provider value={harness.context}>
-      <PeopleDialog onClose={onClose} />
+      <PeopleDialog onClose={onClose} onOpenSettings={onOpenSettings} />
     </EditorContext.Provider>,
   );
   return onClose;
@@ -199,5 +200,95 @@ describe('ProfileDialog (the person menu)', () => {
     expect(screen.queryByRole('button', { name: 'Create profile' })).toBeNull();
     expect(session.people.list.value).toEqual([]);
     expect(rememberedEmail(harness.project().project.id)).toBeNull();
+  });
+});
+
+// The shared folder lines of the dialog (stage #4378, SF5, decision 35).
+describe('PeopleDialog and the shared folder', () => {
+  const LINK = {
+    format: 'mapping-shared-link' as const,
+    formatVersion: 1 as const,
+    id: 'team',
+    path: '../../shared',
+  };
+  function declare(harness: Harness, status: string, link: typeof LINK | null = LINK) {
+    const shared = harness.context.session.shared;
+    (shared.link as unknown as Signal<unknown>).value = link;
+    (shared.status as unknown as Signal<string>).value = status;
+    return shared;
+  }
+
+  it('points a folder project without a declaration to Settings', () => {
+    const harness = createHarness(sampleProject());
+    const onOpenSettings = vi.fn();
+    mount(harness, vi.fn(), onOpenSettings);
+    expect(
+      screen.getByText('Keep these people in a folder shared by several projects.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no line for a read-only project', () => {
+    mount(createHarness(sampleProject(), true));
+    expect(screen.queryByText(/folder shared by several projects/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+  });
+
+  it('says where the people come from while connected', () => {
+    const harness = createHarness(sampleProject());
+    declare(harness, 'connected');
+    mount(harness);
+    expect(
+      screen.getByText('Team people, from the shared folder ../../shared.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+  });
+
+  it('says it is not connected, offers the connection and no Create profile…', async () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(true);
+    const connect = vi.spyOn(shared, 'connect').mockResolvedValue({ ok: true });
+    await harness.context.session.threads.create(carlosThread());
+    mount(harness);
+    expect(
+      screen.getByText(
+        "The team's people are in the shared folder ../../shared, which is not connected on this computer.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect…' }));
+    await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
+    await openActions('Carlos Dias').catch(() => undefined);
+    expect(screen.queryByRole('menuitem', { name: 'Create profile…' })).toBeNull();
+  });
+
+  it('says why a wrong folder was refused', async () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(true);
+    vi.spyOn(shared, 'connect').mockResolvedValue({ ok: false, error: 'wrong-folder' });
+    mount(harness);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect…' }));
+    expect(
+      await screen.findByText('This is not the shared folder this project uses.'),
+    ).toBeTruthy();
+  });
+
+  it('offers no Connect… where the browser cannot pick a folder', () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'no-folder');
+    vi.spyOn(shared, 'supported').mockReturnValue(false);
+    mount(harness);
+    expect(screen.queryByRole('button', { name: 'Connect…' })).toBeNull();
+  });
+
+  it('offers Allow access when only the permission is missing', async () => {
+    const harness = createHarness(sampleProject());
+    const shared = declare(harness, 'permission');
+    const allow = vi.spyOn(shared, 'allow').mockResolvedValue({ ok: true });
+    mount(harness);
+    fireEvent.click(screen.getByRole('button', { name: 'Allow access' }));
+    await waitFor(() => expect(allow).toHaveBeenCalledTimes(1));
   });
 });

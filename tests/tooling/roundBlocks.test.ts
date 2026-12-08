@@ -47,8 +47,11 @@ import { describe, expect, it } from 'vitest';
 // SM3 of #4118 (second merge of main into the epic of #4118, at the closing, after epic/design-audit) raised it by 1,000 (287,000 -> 288,000): the epic's growth of R64 (TW6 and CL1) and R80 (from main) both sit in block 8, which measures 287,354.
 // SM2 of #4338 (merge of main into the epic of #4338) raised it by 3,000 (300,000 -> 303,000): R104 (from the epic, 14 steps) and R101 (from main) did not fit together in block 8, and no block of 300,000 holds R104; block 2, the roomiest, measures 302,493 with it.
 // CP5 of #4351 raised it by 4,000 (303,000 -> 307,000): the new script R102 (16 steps, about 13 thousand characters) went to block 7, the roomiest, which measures 306,138 with it; no other block of 303,000 holds it either.
-// NT8 of #4119 raised the ceiling by 16,000 (307,000 -> 323,000): the new script R94 (17 steps, about 26,800 characters) went to block 5, the roomiest (295,803 before), which measures 322,623 with it; no other block of 307,000 holds it either.
-const MAX_BLOCK_GUIDE_CHARS = 323_000;
+// SF4 of #4378 raised it by 1,000 (303,000 -> 304,000): the `data-shared-status` line of appendix A (358 characters, in the base every block reads) took block 2, the roomiest, from 302,984 to 303,342.
+// SF7 of #4378 raised it by 8,000 (304,000 -> 312,000): the new script R106 (18 steps, about 18.5 thousand characters) fits no block of 304,000; block 7, the roomiest (293,256), measures 311,762 with it.
+// SM of #4378 (merge of main into the epic of #4378, at the closing) kept the ceiling at 312,000: R102 (from main, 16 steps) and R106 (from the epic, 18 steps) together took block 7 to 325,534; R102 went to block 5 (310,009) and R106 stayed in block 7 (311,886).
+// Closing of #4119 (merge of main into the epic of #4119) raised it by 14,000 (312,000 -> 326,000): R94 (17 steps, about 26,800 characters, from the epic) and R102 (16 steps) together took block 5 to 336,746; R94 went to block 4, the roomiest (298,227), which measures 324,964 with it, and block 5 went back to 310,009.
+const MAX_BLOCK_GUIDE_CHARS = 326_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -67,7 +70,7 @@ const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
 
 const STEP_RE = /^\|\s*(?:\*\*)?(R\d+\.\d+[a-z]?)(?:\*\*)?[^|]*\|/;
 
-/** The steps of the main test scripts (R0 to R104), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R106), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -159,7 +162,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R104 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R106 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -185,9 +188,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
+    expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
   });
 
-  it('every step from R0 to R104 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R106 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
