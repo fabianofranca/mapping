@@ -289,6 +289,62 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
     );
   });
 
+  it('documents silent worker stalls, mid-swarm restarts, and the coordinator CI wait rule (#4617)', () => {
+    const portableInSwarm = section(harnesses, '### Portable actions in a swarm');
+    const ciWaitLine = portableInSwarm
+      .split('\n')
+      .find((line) => line.startsWith('**Waiting for external GitHub Actions CI'));
+    expect(ciWaitLine, 'missing CI wait rule paragraph').toBeDefined();
+    assertAllPresent(
+      ciWaitLine!,
+      [
+        '`queue-coord-<n>`',
+        'zero active helpers',
+        'scripts/ci/ciStatus.mjs',
+        '`[done]`',
+        'before parking',
+      ],
+      'coordinator CI wait rule',
+    );
+
+    const handoff = section(harnesses, '### Coordinator handoff and context hygiene');
+    const stallLine = handoff
+      .split('\n')
+      .find((line) => line.startsWith('- **Silent worker stall'));
+    expect(stallLine, 'missing silent worker stall bullet').toBeDefined();
+    assertAllPresent(
+      stallLine!,
+      [
+        '`post_message`',
+        '`waiting`',
+        'plain text only',
+        '`status`',
+        '`kill`',
+        'new roster name',
+        'worktree',
+      ],
+      'silent worker stall rule',
+    );
+
+    const restartLine = handoff
+      .split('\n')
+      .find((line) => line.startsWith('- **Environment restart mid-swarm'));
+    expect(restartLine, 'missing environment restart bullet').toBeDefined();
+    assertAllPresent(
+      restartLine!,
+      [
+        '`killed`',
+        'not reusable',
+        'worktrees',
+        'open PRs',
+        'queue-coord-<n+1>',
+        '--previous',
+        'remaining steps',
+      ],
+      'environment restart mid-swarm rule',
+    );
+  });
+
   it('dynamically verifies every painel.py subcommand and flag cited in ## Shared-board swarm harnesses', () => {
     const swarm = section(harnesses, '## Shared-board swarm harnesses');
     const cited = extractPainelCitations(swarm);
