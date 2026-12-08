@@ -21,10 +21,12 @@ import {
 } from './itemRef';
 import { projectIndex } from './projectIndex';
 import { formatAnyRef } from './refGrammar';
+import { rowAddress, rowCodesOf, tableShapeOfField } from './rowAddress';
 import { parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
 import { resolvedPlain, resolvedValues } from './styleResolve';
 import type { Spec, SpecColumn, SpecField } from './spec';
+import type { TableShape } from './tableTree';
 import type {
   Annotation,
   Arrow,
@@ -34,6 +36,7 @@ import type {
   Project,
   ProjectContainer,
   RefValue,
+  TableRow,
 } from './types';
 
 // The projection a format plugin receives (stage #1923, decision 13): a stable, versioned view of
@@ -99,23 +102,6 @@ interface Context {
   readonly drawings: FormatSlotDrawings | undefined;
   /** Ids of the markings and arrows that hold an included annotation. */
   readonly hosts: ReadonlySet<string>;
-  /** Row codes of each table (`<annotation id>\0<key>`), computed once: a `ref` cell may cite any row. */
-  readonly rowCodes: Map<string, ReadonlyMap<string, string>>;
-}
-
-/** The code of each row of the annotation's table `key`, among that table's rows. */
-function rowCodesOf(
-  ctx: Context,
-  annotation: Annotation,
-  key: string,
-): ReadonlyMap<string, string> {
-  const cacheKey = `${annotation.id}\0${key}`;
-  let codes = ctx.rowCodes.get(cacheKey);
-  if (codes === undefined) {
-    codes = shortCodesFor(tableRows(resolvedOf(ctx, annotation)[key]).map((r) => r._id));
-    ctx.rowCodes.set(cacheKey, codes);
-  }
-  return codes;
 }
 
 /** The meaning of the annotation's fields (a linked field that follows a style carries the style's value). */
@@ -162,12 +148,15 @@ function includedAnnotations(
 
 // ----------------------------------------------------------------------- references in values
 
-/** A row of `owner`'s table `key`, by the code it has among the table's rows. */
+/** A row of `owner`'s table `key` (at any level), by the address its codes give. */
 function rowRefText(ctx: Context, ref: Extract<RefValue, { rowId: string }>): string {
   const owner = projectIndex(ctx.project).annotations.get(ref.annotationId)!;
-  const codes = rowCodesOf(ctx, owner, ref.key);
-  const row = codes.get(ref.rowId) ?? normalizeId(ref.rowId).slice(0, 8);
   const annotation = shortCode(ctx.project, 'a', owner.id);
+  const table = tableShapeOfField(ctx.project, owner, ref.key);
+  const address = rowAddress(owner, annotation, ref.key, table, ref.rowId);
+  if (address) return formatAnyRef(ctx.name, address);
+  const codes = rowCodesOf(resolvedOf(ctx, owner)[ref.key]);
+  const row = codes.get(ref.rowId) ?? normalizeId(ref.rowId).slice(0, 8);
   return formatAnyRef(ctx.name, { type: 'row', annotation, key: ref.key, row });
 }
 
@@ -202,6 +191,41 @@ function cellValue(
   return column.type === 'ref' ? refValueText(ctx, value) : (value ?? null);
 }
 
+/** Where a table's rows sit: the annotation, its field and the table's shape; `fromStyle` rows have no address. */
+interface TableSite {
+  readonly annotation: Annotation;
+  readonly code: string;
+  readonly key: string;
+  readonly root: TableShape;
+  readonly fromStyle: boolean;
+}
+
+/** One row of a table at any level: its address and its values, a nested `table` cell as a list of such rows. */
+function rowOf(
+  ctx: Context,
+  site: TableSite,
+  columns: readonly SpecColumn[],
+  row: TableRow,
+): FormatInputRow {
+  const address = site.fromStyle
+    ? null
+    : rowAddress(site.annotation, site.code, site.key, site.root, row._id);
+  return {
+    ref: address === null ? null : formatAnyRef(ctx.name, address),
+    values: Object.fromEntries(
+      columns.map((c) => [
+        c.key,
+        c.type === 'table'
+          ? // FormatInputRow is plain JSON: the interface just has no index signature.
+            (tableRows(row[c.key]).map((r) =>
+              rowOf(ctx, site, c.columns, r),
+            ) as unknown as JsonValue)
+          : cellValue(ctx, c, row[c.key]),
+      ]),
+    ),
+  };
+}
+
 /** Whether the table's rows come from the annotation's style: they are not stored in the annotation. */
 function rowsFromStyle(ctx: Context, annotation: Annotation, key: string): boolean {
   const type = annotation.type
@@ -218,24 +242,30 @@ function rowsOf(
   annotation: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
-  const rows = tableRows(resolvedOf(ctx, annotation)[field.key]);
-  const codes = rowCodesOf(ctx, annotation, field.key);
-  const code = shortCode(ctx.project, 'a', annotation.id);
-  // A row of the style is the style's, shared by every annotation that follows it: no reference can find it.
-  const fromStyle = rowsFromStyle(ctx, annotation, field.key);
-  return rows.map((row) => ({
-    ref: fromStyle
-      ? null
-      : formatAnyRef(ctx.name, {
-          type: 'row',
-          annotation: code,
-          key: field.key,
-          row: codes.get(row._id) ?? normalizeId(row._id).slice(0, 8),
-        }),
-    values: Object.fromEntries(
-      field.columns.map((c) => [c.key, cellValue(ctx, c, row[c.key])]),
-    ),
-  }));
+  const site: TableSite = {
+    annotation,
+    code: shortCode(ctx.project, 'a', annotation.id),
+    key: field.key,
+    root: field,
+    // A row of the style is the style's, shared by every annotation that follows it: no reference can find it.
+    fromStyle: rowsFromStyle(ctx, annotation, field.key),
+  };
+  const codes = rowCodesOf(resolvedOf(ctx, annotation)[field.key]);
+  return tableRows(resolvedOf(ctx, annotation)[field.key]).map((row) => {
+    const out = rowOf(ctx, site, field.columns, row);
+    if (out.ref !== null || site.fromStyle) return out;
+    // A row the stored values do not hold (should not happen): the code among the resolved rows.
+    const code = codes.get(row._id) ?? normalizeId(row._id).slice(0, 8);
+    return {
+      ...out,
+      ref: formatAnyRef(ctx.name, {
+        type: 'row',
+        annotation: site.code,
+        key: field.key,
+        row: code,
+      }),
+    };
+  });
 }
 
 // ----------------------------------------------------------------------------- the items
@@ -370,7 +400,6 @@ export function buildFormatInput(
     name: options.projectName,
     drawings: options.drawings,
     hosts,
-    rowCodes: new Map(),
   };
   const markings = project.markings.filter((m) => hosts.has(m.id));
   const containerIds = new Set(

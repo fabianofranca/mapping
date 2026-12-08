@@ -16,6 +16,7 @@ import {
   type Project,
 } from '../../src/model';
 import { FORMAT_SPEC_ID, formatProject, formatSpec } from './formatFixtures';
+import { nestedSpec, nestedWorld } from './nestedFixtures';
 import { layerOf } from './specFixtures';
 
 const NAME = 'shop';
@@ -387,5 +388,66 @@ describe('buildFormatInput: type styles', () => {
     // A row the annotation stores itself keeps its reference.
     const a3 = build(p).annotations.find((x) => x.ref === a('a3'))!;
     expect(a3.rows.attributes![0]!.ref).toBe(`${a('a3')}/f/attributes/r/r1`);
+  });
+});
+
+describe('buildFormatInput: nested tables', () => {
+  const nested = (): Project => {
+    const p = nestedWorld();
+    const spec = nestedSpec((raw) => {
+      raw.fileFormats = [
+        {
+          id: 'dump',
+          name: 'Dump',
+          extension: 'txt',
+          plugin: 'plugins/dump.js',
+          contract: 1,
+        },
+      ];
+    });
+    return { ...p, specializations: p.specializations.map((s) => ({ ...s, spec })) };
+  };
+  const input = (p: Project = nested()) => build(p, 'nested/dump');
+  type Cell = { ref: string | null; values: Record<string, unknown> }[];
+
+  it('keeps a level-1 row as before and turns a nested column into a list of rows', () => {
+    const rows = input().annotations[0]!.rows.variations!;
+    expect(rows.map((r) => r.values.section)).toEqual(['Color', 'Size']);
+    const options = rows[0]!.values.options as Cell;
+    expect(options.map((r) => r.values.value)).toEqual(['Black', 'White']);
+    expect(Object.keys(options[0]!)).toEqual(['ref', 'values']);
+  });
+
+  it('gives each nested row its nested address', () => {
+    const rows = input().annotations[0]!.rows.variations!;
+    const v1 = rows[0]!.ref!;
+    const options = rows[0]!.values.options as Cell;
+    expect(v1).toMatch(/\/a\/[^/]+\/f\/variations\/r\/[^/]+$/);
+    expect(options[0]!.ref).toMatch(
+      /\/a\/[^/]+\/f\/variations\/r\/[^/]+\/f\/options\/r\/[^/]+$/,
+    );
+    expect(options[0]!.ref!.startsWith(v1 + '/f/options/r/')).toBe(true);
+  });
+
+  it('reaches level 3 and leaves a childless table as an empty list', () => {
+    const rows = input().annotations[0]!.rows.variations!;
+    const options = rows[0]!.values.options as Cell;
+    const extras = options[0]!.values.extras as Cell;
+    expect(extras).toHaveLength(1);
+    expect(extras[0]!.ref!.startsWith(options[0]!.ref! + '/f/extras/r/')).toBe(true);
+    expect(options[1]!.values.extras).toEqual([]);
+  });
+
+  it('prints the nested address in a ref cell that points at a nested row', () => {
+    let p = nested();
+    p = setFieldValue(p, 'C', 'pick', {
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O1',
+    });
+    const optionRef = (
+      input(p).annotations[0]!.rows.variations![0]!.values.options as Cell
+    )[0]!.ref;
+    expect(input(p).annotations[1]!.values.pick).toBe(optionRef);
   });
 });

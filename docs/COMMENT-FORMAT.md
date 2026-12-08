@@ -115,7 +115,7 @@ The anchor is **by id**: it follows the item that moves or changes parent. There
 | `layer`      | `id`                              | A layer.                                                                                                                          | None (a layer has no pin).         |
 | `field`      | `annotationId`, `key`             | A typed field of the annotation (the field's `key`).                                                                              | The owner of the annotation.       |
 | `entry`      | `annotationId`, `entryId`         | A pair of the free annotation.                                                                                                    | The owner of the annotation.       |
-| `row`        | `annotationId`, `key`, `rowId`    | A row of a `table` (the row's `_id`) in the `key` field.                                                                          | The owner of the annotation.       |
+| `row`        | `annotationId`, `key`, `rowId`    | A row of a `table` (the row's `_id`) in the `key` field; `rowId` may be a row of a nested table (unique in the field's tree).     | The owner of the annotation.       |
 | `point`      | `containerId`, `x`, `y`, `pageId` | A loose point. `containerId` not null: container pixels, and the point moves with it; `null`: canvas units, on the page `pageId`. | The point itself.                  |
 
 - A point's container is decided **once**, when the conversation is created: the topmost container under the cursor, or the canvas. The point is not a marking and does not go through `settleHierarchy`. `x` and `y` are any numbers (they may be negative and fractional, on the canvas).
@@ -255,23 +255,25 @@ mapping://<project>/<m|i|a|p|l|c>/<code>                item, proposal, layer (l
 mapping://<project>/a/<code>/f/<field>                  typed field (the key, encoded)
 mapping://<project>/a/<code>/e/<code>                   pair of the free annotation
 mapping://<project>/a/<code>/f/<field>/r/<code>         table row
+mapping://<project>/a/<code>/f/<field>/r/<row>/f/<column>/r/<row>   nested table row
 ```
 
-| Form                                                    | Example                                                                |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Marking or arrow (`m`; the ids of both share the space) | `mapping://meu-projeto/m/7c41b0e9`                                     |
-| Container (`i`)                                         | `mapping://meu-projeto/i/9b1c4d2e`                                     |
-| Annotation (`a`)                                        | `mapping://meu-projeto/a/3f2a9c1e`                                     |
-| Proposal (`p`)                                          | `mapping://meu-projeto/p/8c1f2d9e`                                     |
-| Layer (`l`)                                             | `mapping://meu-projeto/l/d41e7a05`                                     |
-| Conversation (`c`)                                      | `mapping://meu-projeto/c/5d0e8a41`                                     |
-| Typed field                                             | `mapping://meu-projeto/a/3f2a9c1e/f/variant`                           |
-| Field whose key has special characters (encoded)        | `mapping://meu-projeto/a/3f2a9c1e/f/cor%20de%20fundo`                  |
-| Pair of the free annotation                             | `mapping://meu-projeto/a/3f2a9c1e/e/b07c15d3`                          |
-| `table` row                                             | `mapping://meu-projeto/a/3f2a9c1e/f/passos/r/2e90a6f4`                 |
-| Short form (without the project)                        | `c/5d0e8a41`, `a/3f2a9c1e/f/variant`, `a/3f2a9c1e/f/passos/r/2e90a6f4` |
+| Form                                                    | Example                                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Marking or arrow (`m`; the ids of both share the space) | `mapping://meu-projeto/m/7c41b0e9`                                            |
+| Container (`i`)                                         | `mapping://meu-projeto/i/9b1c4d2e`                                            |
+| Annotation (`a`)                                        | `mapping://meu-projeto/a/3f2a9c1e`                                            |
+| Proposal (`p`)                                          | `mapping://meu-projeto/p/8c1f2d9e`                                            |
+| Layer (`l`)                                             | `mapping://meu-projeto/l/d41e7a05`                                            |
+| Conversation (`c`)                                      | `mapping://meu-projeto/c/5d0e8a41`                                            |
+| Typed field                                             | `mapping://meu-projeto/a/3f2a9c1e/f/variant`                                  |
+| Field whose key has special characters (encoded)        | `mapping://meu-projeto/a/3f2a9c1e/f/cor%20de%20fundo`                         |
+| Pair of the free annotation                             | `mapping://meu-projeto/a/3f2a9c1e/e/b07c15d3`                                 |
+| `table` row                                             | `mapping://meu-projeto/a/3f2a9c1e/f/passos/r/2e90a6f4`                        |
+| Nested `table` row                                      | `mapping://meu-projeto/a/3f2a9c1e/f/variacoes/r/2e90a6f4/f/opcoes/r/7b13c8d0` |
+| Short form (without the project)                        | `c/5d0e8a41`, `a/3f2a9c1e/f/variant`, `a/3f2a9c1e/f/passos/r/2e90a6f4`        |
 
-- **Short codes.** The code is the start of the normalized id (without hyphens, lowercase): 8 characters, growing by 4 at a time if there is a collision. The `m` code is unique among markings and arrows; the `i` code, among containers; the `a` code, among annotations; the `l` code, among layers; the `p` code, among the project's proposals; the `c` code, among the project's conversations (open and resolved); the pair's code (`e`), among the annotation's pairs; the row's code (`r`), among the table's rows. On resolution, the id whose normalized form is exactly the code wins; otherwise the only id that starts with it counts (more than one is ambiguous).
+- **Short codes.** The code is the start of the normalized id (without hyphens, lowercase): 8 characters, growing by 4 at a time if there is a collision. The `m` code is unique among markings and arrows; the `i` code, among containers; the `a` code, among annotations; the `l` code, among layers; the `p` code, among the project's proposals; the `c` code, among the project's conversations (open and resolved); the pair's code (`e`), among the annotation's pairs; the row's code (`r`), among the rows of its own table (a nested row repeats `/f/<column>/r/<row>` per level, up to 4 `r` segments; a column that is not a `table`, or a deeper path, gives `null`). On resolution, the id whose normalized form is exactly the code wins; otherwise the only id that starts with it counts (more than one is ambiguous).
 - **`<project>`** is the folder name, encoded with the _unreserved_ set of RFC 3986 (`A-Z a-z 0-9 - . _ ~`; the rest becomes `%XX` in UTF-8, and so do `( ) ! ' *`).
 - **`<field>`** is the field's `key`, encoded the same way (reading decodes it; an invalid `%` gives `null`).
 - **Strict reading** (`parseAnyRef`): anything after the code, `?`, `#`, a space in the middle, an empty segment, an unknown letter or `e`/`f`/`r` in the wrong place give `null` (MCP calls it `invalid-ref`). Only the full URL is accepted, or the short one starting with the letter (`c/…`, `a/…`); the bare code belongs to the old `parseRef` (`m`, `i`, `a`).
@@ -296,9 +298,11 @@ The chip shows the target's **current** name, resolved through the reference (`l
 | Field                                 | The field's `label` (the `key`, if there is no type).                    |
 | Pair                                  | The pair's `key`.                                                        |
 | Row                                   | The value of the `rowLabel` column (the `#n` position if there is none). |
-| Layer                                 | The name.                                                                |
-| Conversation                          | The subject.                                                             |
-| Proposal                              | The title.                                                               |
+
+A nested row is a citation target too; its live label is `<outer row> › <row>`, each by the `rowLabel` of its own table (`<l1> › <l2> › <l3>` at level 3).
+| Layer | The name. |
+| Conversation | The subject. |
+| Proposal | The title. |
 
 - The label between the link's brackets is the **fallback**. With the target deleted (or the code not resolving), the chip is struck through with that label and the tooltip says the target no longer exists. The reason is `missing` (the code does not exist, or the field, pair or row does not exist in the annotation), `ambiguous` (the short code serves more than one target) or `invalid` (the link does not even satisfy the grammar).
 - A target that exists but has no name (a marking without a name, for example) comes back with `label: null`; the interface shows the translated text.
