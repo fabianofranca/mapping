@@ -1,4 +1,4 @@
-import { applyPackageZip, enterEdit, openMarkingSection } from './helpers';
+import { applyPackageZip, enterEdit, openMarkingSection, reviewPackageZip } from './helpers';
 import {
   decodePng,
   expectHex,
@@ -21,7 +21,7 @@ import {
   makeR25Root,
   removeR25Root,
 } from '../support/r25Libraries';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 
 // The E2E part (app + disk + canvas pixels) of manual script R25 (docs/TESTING.md, R25.1 to
@@ -239,6 +239,8 @@ async function openProject(
   folder: string,
   library: { readonly name: string; readonly zip: Buffer },
   container: ContainerSpec,
+  /** Looks at the package window's count line before **Apply** (the script's "no error and no warning"). */
+  onReview?: (line: Locator) => Promise<void>,
 ): Promise<void> {
   await stubFolderPicker(page, folder);
   await page.goto('/');
@@ -251,7 +253,15 @@ async function openProject(
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })
     .click();
-  await applyPackageZip(page, library.name, library.zip);
+  if (onReview) {
+    await onReview(await reviewPackageZip(page, library.name, library.zip));
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Close', exact: true })
+      .click();
+  } else await applyPackageZip(page, library.name, library.zip);
   await newContainer(page, container);
 }
 
@@ -360,6 +370,29 @@ async function closeWindows(page: Page, ids: readonly string[]): Promise<void> {
       await window.getByRole('button', { name: /^Close the .* window$/ }).click();
     await expect(window).toBeHidden();
   }
+}
+
+/** Closes the project and opens the same folder again (an OPFS folder does not enter "Recent projects"). */
+async function closeAndReopen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /project actions/ }).click();
+  await page.getByRole('menuitem', { name: 'Close project' }).click();
+  await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
+  await page.getByRole('button', { name: /Open folder/ }).click();
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
+}
+
+/** How many lines of `raw` match `pattern` (the script's `grep -c`). */
+function grepCount(raw: string, pattern: RegExp): number {
+  return raw.split('\n').filter((line) => pattern.test(line)).length;
+}
+
+/** Opens Settings and returns its dialog. */
+async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** Opens the window `id` from the strip when it is closed. */
@@ -690,5 +723,408 @@ test.describe('fiel: faithful components', () => {
     expect(three).not.toMatch(/content larger than the box/);
     await closeWindows(page, ['table', 'incomplete']);
     previousDisk = three;
+  });
+
+  test('R25.16 — the Chip', async () => {
+    await openWindow(page, 'details');
+    await addFromPalette(page, 'Screens', 'Chip', 20, 420, M3);
+    await expectSize(page, 260, 116);
+    await expect(page.getByRole('textbox', { name: 'Label', exact: true })).toHaveValue('novo');
+    const raw = await settled(page, FIEL);
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    await page.keyboard.press('Control+Shift+6');
+    const diagnostics = page.locator('[data-window="diagnostics"]');
+    await expect(diagnostics).toBeVisible();
+    // Nothing for the Chip: no error or warning of its own in Diagnostics.
+    await expect(diagnostics).not.toContainText(/\bChip\b/);
+    await page.keyboard.press('Control+Shift+5');
+    const incomplete = page.locator('[data-window="incomplete"]');
+    await expect(incomplete).toBeVisible();
+    // The Label is filled in, so the Chip is not among the pending items.
+    await expect(incomplete).not.toContainText(/\bChip\b/);
+    const disk = parse(raw);
+    expect(disk.markings).toHaveLength(8);
+    const chip = disk.annotations.filter((a) => a.type?.typeId === 'chip');
+    expect(chip).toHaveLength(1);
+    expect(chip[0]!.values).toMatchObject({ label: 'novo' });
+    await expect(page.locator('.canvas-host')).toHaveAttribute('data-components', '8');
+    previousDisk = raw;
+  });
+
+  // The R25.17 crop and what R25.18 to R25.20 read from it (the script keeps `i.png` and its `medir`).
+  let chipShot: { img: DecodedImage; m: Measure };
+  let topChipWidth = 0;
+  let bottomChip = { W: 0, H: 0 };
+
+  /** Crop of the Chip framed as R25.17 (the Tree closed), with its `medir`. */
+  async function chipCrop(): Promise<{ img: DecodedImage; m: Measure }> {
+    const img = await crop(page);
+    const m = medir(img, '#827717', 240, 10, 10);
+    return { img, m };
+  }
+
+  /** The chip boxes of a crop: the top one (`#00ACC1`, `novo`) and the bottom one (`#C0CA33`). */
+  const chips = (shot: { img: DecodedImage; m: Measure }) => ({
+    top: caixa(shot.img, shot.m, '#00ACC1'),
+    bottom: caixa(shot.img, shot.m, '#C0CA33'),
+  });
+
+  test('R25.17 — bold in the middle of the line', async () => {
+    await closeWindows(page, ['incomplete', 'diagnostics']);
+    await selectRow(page, 'Chip');
+    await closeWindows(page, ['tree']);
+    await frameSelection(page);
+    await zoomKeysTo(page, 625);
+    chipShot = await chipCrop();
+    const { img, m } = chipShot;
+    expect(m.ink.width, 'the olive ruler is more than 576 px wide').toBeGreaterThan(576);
+    expectInside(img, m.ink);
+    expect(m.ratio, 'H/W of the ruler').toBeGreaterThanOrEqual(0.013);
+    expect(m.ratio).toBeLessThanOrEqual(0.021);
+    const normal = unid(img, m, '#455A64', { area: 4 });
+    const bold = unid(img, m, '#2E7D32', { area: 4 });
+    expect(normal.W, 'normal word W').toBeGreaterThanOrEqual(38);
+    expect(normal.W).toBeLessThanOrEqual(58);
+    expect(normal.H).toBeGreaterThanOrEqual(8);
+    expect(normal.H).toBeLessThanOrEqual(12);
+    expect(Math.abs(bold.H - normal.H), 'same height').toBeLessThanOrEqual(1.5);
+    expect(bold.W / normal.W, 'the bold word is as wide or wider').toBeGreaterThanOrEqual(1);
+    expect(bold.W / normal.W).toBeLessThanOrEqual(1.3);
+    await expectDiskUnchanged('R25.17');
+  });
+
+  test('R25.18 — the chip in the line', async () => {
+    const { img, m } = chipShot;
+    const { top } = chips(chipShot);
+    const W = top.ink.width / m.s;
+    const H = top.ink.height / m.s;
+    topChipWidth = W;
+    expect(W, 'chip W').toBeGreaterThanOrEqual(38);
+    expect(W).toBeLessThanOrEqual(56);
+    expect(H, 'chip H = 26').toBeGreaterThanOrEqual(24.5);
+    expect(H).toBeLessThanOrEqual(27.5);
+    expect(top.v, 'the line starts after the ruler').toBeGreaterThanOrEqual(20.5);
+    expect(top.v).toBeLessThanOrEqual(23.5);
+    // To the right of the two words, with a gap of 1 to 12 units.
+    const bold = unid(img, m, '#2E7D32', { area: 4 });
+    const boldRight = (bold.ink.x + bold.ink.width - m.X0) / m.s;
+    expect(top.u - boldRight, 'gap after the bold word').toBeGreaterThanOrEqual(1);
+    expect(top.u - boldRight).toBeLessThanOrEqual(12);
+    // Centered on the line with the bold word.
+    const boldCenter = (bold.ink.y + bold.ink.height / 2 - m.Y0) / m.s;
+    expect(Math.abs(top.v + H / 2 - boldCenter)).toBeLessThanOrEqual(3);
+    const probeFrom = (u: number, v: number, hex: string) => {
+      const [x, y] = top.corner(u, v);
+      expectHex(img, x, y, hex);
+    };
+    probeFrom(3, 13, '#00ACC1');
+    probeFrom(W - 3, 13, '#00ACC1');
+    probeFrom(W / 2, 1.5, '#00ACC1');
+    probeFrom(3, 3, '#00ACC1');
+    probeFrom(1, 1, '#FFFFFF');
+    await expectDiskUnchanged('R25.18');
+  });
+
+  test('R25.19 — the chip that does not fit goes whole to the line below, keeping its space', async () => {
+    const { img, m } = chipShot;
+    const word = unid(img, m, '#880E4F', { area: 4 });
+    expect(word.W, 'WWWWWW W').toBeGreaterThanOrEqual(60);
+    expect(word.W).toBeLessThanOrEqual(90);
+    const { bottom } = chips(chipShot);
+    const W = bottom.ink.width / m.s;
+    const H = bottom.ink.height / m.s;
+    bottomChip = { W, H };
+    expect(bottom.u, 'left edge of the box').toBeGreaterThanOrEqual(8.5);
+    expect(bottom.u).toBeLessThanOrEqual(11.5);
+    expect(bottom.v, 'the line below').toBeGreaterThanOrEqual(74.5);
+    expect(bottom.v).toBeLessThanOrEqual(77.5);
+    expect(H).toBeGreaterThanOrEqual(24.5);
+    expect(H).toBeLessThanOrEqual(27.5);
+    expect(W).toBeGreaterThanOrEqual(42);
+    expect(W).toBeLessThanOrEqual(62);
+    expect(W - topChipWidth, 'the leading space stays inside the chip').toBeGreaterThanOrEqual(2);
+    expect(W - topChipWidth).toBeLessThanOrEqual(7);
+    for (const [u, v, hex] of [
+      [3, 13, '#C0CA33'],
+      [8, 13, '#C0CA33'],
+      [W - 3, 13, '#C0CA33'],
+      [1, 1, '#FFFFFF'],
+    ] as const) {
+      const [x, y] = bottom.corner(u, v);
+      expectHex(img, x, y, hex);
+    }
+    await expectDiskUnchanged('R25.19');
+  });
+
+  test('R25.20 — a run text comes from a field', async () => {
+    // Select the Chip on the canvas (the Tree is closed, as in the crop of R25.17).
+    const box = (await page.locator('.canvas-host').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const label = page.getByRole('textbox', { name: 'Label', exact: true });
+    await expect(label).toHaveValue('novo');
+    await label.fill('novidade');
+    await label.press('Enter');
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    const shot = await chipCrop();
+    const { top, bottom } = chips(shot);
+    const W = top.ink.width / shot.m.s;
+    expect(W / topChipWidth, 'wider with novidade').toBeGreaterThanOrEqual(1.4);
+    expect(W / topChipWidth).toBeLessThanOrEqual(2);
+    expect(top.ink.height / shot.m.s).toBeGreaterThanOrEqual(24.5);
+    expect(top.ink.height / shot.m.s).toBeLessThanOrEqual(27.5);
+    expect(top.v, 'still on the same line').toBeGreaterThanOrEqual(20.5);
+    expect(top.v).toBeLessThanOrEqual(23.5);
+    expect(Math.abs(bottom.ink.width / shot.m.s - bottomChip.W), 'bottom chip W').toBeLessThanOrEqual(1.5);
+    expect(Math.abs(bottom.ink.height / shot.m.s - bottomChip.H), 'bottom chip H').toBeLessThanOrEqual(1.5);
+    expect(
+      parse(await settled(page, FIEL)).annotations.find((a) => a.type?.typeId === 'chip')!.values,
+    ).toMatchObject({ label: 'novidade' });
+    // Back to `novo`.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(label).toHaveValue('novidade');
+    await label.fill('novo');
+    await label.press('Enter');
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    const raw = await settled(page, FIEL);
+    expect(parse(raw).annotations.find((a) => a.type?.typeId === 'chip')!.values).toMatchObject({
+      label: 'novo',
+    });
+    previousDisk = raw;
+  });
+
+  test('R25.21 — nothing of the rich text on disk', async () => {
+    const raw = await settled(page, FIEL);
+    await expect(page.locator('.canvas-host')).toHaveAttribute('data-components', '8');
+    const lines = raw
+      .split('\n')
+      .filter((l) => /"runs"|00ACC1|C0CA33|827717|880E4F|455A64|2E7D32/.test(l));
+    expect(lines, 'grep -c prints 0').toHaveLength(0);
+    const disk = parse(raw);
+    expect(disk.markings).toHaveLength(8);
+    expect(disk.schemaVersion).toBe(30);
+    const img = await crop(page);
+    expect(tinta(img, '#827717'), 'the Chip is still drawn').not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Chain B: the `fiel-tk` project, tokens and the Drawing mode (R25.24 to R25.34).
+
+const TK = 'fiel-tk';
+
+test.describe('fiel-tk: tokens and drawing mode', () => {
+  test.describe.configure({ mode: 'serial', timeout: 90_000 });
+  let page: Page;
+  let root: string;
+  let previousDisk = '';
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    root = makeR25Root();
+    page = await newPage(browser, baseURL);
+  });
+
+  test.afterAll(async () => {
+    await page.context().close();
+    removeR25Root(root);
+  });
+
+  test('R25.24 — project, library with tokens and the Card in the app', async () => {
+    test.setTimeout(120_000);
+    const zip = await zipOf(buildR25Library(root, 'm3-tokens'));
+    await openProject(
+      page,
+      TK,
+      { name: 'm3-tokens.zip', zip },
+      { name: 'Screens', width: 300, height: 240, background: '#DDEEFF' },
+      async (line) => {
+        await expect(line).toHaveText(/0 error\(s\) and 0 warning\(s\)/);
+        const pkg = page.getByRole('dialog', { name: /^Package/ });
+        await expect(pkg).toContainText(/50 type\(s\)/);
+      },
+    );
+    await addFromPalette(page, 'Screens', 'Card', 30, 30, M3);
+    await expectSize(page, 240, 176);
+    const raw = await settled(page, TK);
+    await page.locator('[data-window="details"] .tool-window-title').click();
+    await page.keyboard.press('Control+Shift+6');
+    const diagnostics = page.locator('[data-window="diagnostics"]');
+    await expect(diagnostics).toBeVisible();
+    await expect(diagnostics).not.toContainText(/\bCard\b/);
+    await closeWindows(page, ['diagnostics']);
+    // The library lists the Modes and the tokens.
+    await page
+      .locator('.main-bar')
+      .getByRole('button', { name: 'Specializations', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(/light, dark/);
+    await expect(dialog).toContainText('radius-md');
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    const disk = parse(raw);
+    expect(disk.schemaVersion).toBe(30);
+    expect(disk.markings).toHaveLength(1);
+    const spec = JSON.parse(
+      await readFolderText(page, TK, 'specs/material3-compose/material3-compose.spec.json'),
+    ) as { formatVersion: number; tokens: unknown };
+    expect(spec.formatVersion).toBe(26);
+    expect(spec.tokens).toBeTruthy();
+    const card = await readFolderText(page, TK, 'specs/material3-compose/components/card.json');
+    expect(card).toContain('$token');
+    expect(disk.annotations.filter((a) => a.type?.typeId === 'card')).toHaveLength(1);
+    previousDisk = raw;
+  });
+
+  /** Frames the Card (Tree closed, `Shift+2`, zoom until the yellow ruler is more than 300 px) and crops it. */
+  async function cardCrop(): Promise<{ img: DecodedImage; m: Measure }> {
+    let t0 = Date.now();
+    const lap = (what: string) => { console.log('LAP', what, Date.now() - t0); t0 = Date.now(); };
+    await selectRow(page, 'Card');
+    lap('select');
+    await closeWindows(page, ['tree']);
+    lap('close');
+    await frameSelection(page);
+    lap('frame');
+    await zoomKeysTo(page, 725);
+    lap('zoom');
+    const img = await crop(page);
+    lap('crop');
+    const m = medir(img, '#FFEB3B', 100, 16, 16);
+    expect(m.ink.width, 'the yellow ruler is more than 300 px wide').toBeGreaterThan(300);
+    expectInside(img, m.ink);
+    expect(m.ratio, 'H/W of the ruler').toBeGreaterThanOrEqual(0.03);
+    expect(m.ratio).toBeLessThanOrEqual(0.05);
+    return { img, m };
+  }
+
+  /** The Card's probes of the `light` mode (R25.25) or the `dark` one (R25.28). */
+  function expectCardMode(
+    shot: { img: DecodedImage; m: Measure },
+    mode: 'light' | 'dark',
+  ): void {
+    const { img, m } = shot;
+    const primary = mode === 'light' ? '#6750A4' : '#D0BCFF';
+    probe(img, m, 200, 100, primary);
+    probe(img, m, 14, 14, primary);
+    probe(img, m, 17, 18, '#FFEB3B');
+    probe(img, m, 26, 150, mode === 'light' ? '#FFFFFF' : '#381E72');
+  }
+
+  test('R25.25 — the color, radius and spacing token in the PNG crop', async () => {
+    const shot = await cardCrop();
+    expectCardMode(shot, 'light');
+    const { img, m } = shot;
+    probe(img, m, 239, 1, '#DDEEFF');
+    probe(img, m, 15, 18, '#6750A4');
+    probe(img, m, 50, 15, '#6750A4');
+    probe(img, m, 50, 18, '#FFEB3B');
+    // No probe gives the dark mode's colors.
+    expect(tinta(img, '#D0BCFF'), 'no D0BCFF').toBeNull();
+    expect(tinta(img, '#381E72'), 'no 381E72').toBeNull();
+    const raw = await settled(page, TK);
+    expect(raw, 'mapping.json does not change').toBe(previousDisk);
+  });
+
+  test('R25.26 — the default font is the font-sans and font-mono is monospaced', async () => {
+    const { img, m } = await cardCrop();
+    const W = unid(img, m, '#76FF03', { fuzz: 8, area: 4 }).W;
+    const i = unid(img, m, '#00E5FF', { fuzz: 8, area: 20 }).W;
+    const monoI = unid(img, m, '#FF4081', { fuzz: 8, area: 20 }).W;
+    const monoW = unid(img, m, '#FFAB40', { fuzz: 8, area: 100 }).W;
+    const measure = (stack: string) =>
+      page.evaluate(async (family) => {
+        await document.fonts.load(`14px ${family}`);
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.font = `14px ${family}`;
+        return context.measureText('WWWWWWWWWW').width;
+      }, stack);
+    const sans = await measure('Roboto, sans-serif');
+    const mono = await measure('"Mapping Mono", monospace');
+    expect(Math.abs(W - sans), `W without family ~${sans} (not the built-in ~132.1)`).toBeLessThanOrEqual(3);
+    expect(i, 'proportional font').toBeLessThan(W / 2);
+    expect(Math.abs(monoW - mono), `W in font-mono ~${mono}`).toBeLessThanOrEqual(3);
+    expect(monoI / monoW, 'monospaced').toBeGreaterThanOrEqual(0.85);
+    expect(monoI / monoW).toBeLessThanOrEqual(1.05);
+    expect(await settled(page, TK)).toBe(previousDisk);
+  });
+
+  test('R25.27 — nothing of the tokens in mapping.json', async () => {
+    await closeAndReopen(page);
+    await expect(page.locator('.canvas-host')).toHaveAttribute('data-components', '1');
+    const shot = await cardCrop();
+    probe(shot.img, shot.m, 200, 100, '#6750A4');
+    expect(shot.m.ratio).toBeGreaterThanOrEqual(0.03);
+    const raw = await settled(page, TK);
+    expect(grepCount(raw, /"tokens"|\$token|D0BCFF|381E72|FFEB3B|00E5FF/), 'grep -c prints 0').toBe(0);
+    const disk = parse(raw);
+    expect(disk.markings).toHaveLength(1);
+    expect(disk.schemaVersion).toBe(30);
+    previousDisk = raw;
+  });
+
+  /** Picks `label` in the select named `Drawing mode` inside `scope`. */
+  async function chooseMode(scope: Locator, label: string): Promise<void> {
+    await scope.getByRole('combobox', { name: 'Drawing mode', exact: true }).selectOption({ label });
+  }
+
+  test('R25.28 — change the project drawing mode', async () => {
+    const settings = await openSettings(page);
+    const select = settings.getByRole('combobox', { name: 'Drawing mode', exact: true });
+    await expect(select.locator('option')).toHaveText(['Light', 'Dark']);
+    await expect(select).toHaveValue('light');
+    await chooseMode(settings, 'Dark');
+    await settings.getByRole('button', { name: 'Close', exact: true }).first().click();
+    await expect(settings).toBeHidden();
+    const raw = await settled(page, TK);
+    const shot = await cardCrop();
+    expectCardMode(shot, 'dark');
+    expect(tinta(shot.img, '#6750A4'), 'no 6750A4 (the light mode)').toBeNull();
+    expect(grepCount(raw, /"mode": "dark"/)).toBe(1);
+    expect(parse(raw).schemaVersion).toBe(30);
+    previousDisk = raw;
+  });
+
+  /** Waits for "Saved" after an undo or redo and returns the disk text. */
+  async function afterHistory(keys: string): Promise<string> {
+    await page.locator('main[data-canvas-area]').focus();
+    await page.keyboard.press(keys);
+    return settled(page, TK);
+  }
+
+  test('R25.29 — undo and redo the change', async () => {
+    let raw = await afterHistory('Control+z');
+    expect(grepCount(raw, /drawingMode/), 'the key leaves the file').toBe(0);
+    const undone = await cardCrop();
+    probe(undone.img, undone.m, 200, 100, '#6750A4');
+    raw = await afterHistory('Control+Shift+z');
+    expect(grepCount(raw, /drawingMode/)).toBe(1);
+    const shot = await cardCrop();
+    probe(shot.img, shot.m, 200, 100, '#D0BCFF');
+    previousDisk = raw;
+  });
+
+  test('R25.30 — the container pins the mode and the project follows', async () => {
+    await selectRow(page, 'Screens');
+    const field = page.locator('[data-window="details"]').getByRole('combobox', { name: 'Drawing mode', exact: true });
+    await expect(field.locator('option')).toHaveText(['Follow the project', 'Light', 'Dark']);
+    await expect(field).toHaveValue('');
+    await chooseMode(page.locator('[data-window="details"]'), 'Light');
+    const raw = await settled(page, TK);
+    const shot = await cardCrop();
+    probe(shot.img, shot.m, 200, 100, '#6750A4');
+    const settings = await openSettings(page);
+    await expect(settings.getByRole('combobox', { name: 'Drawing mode', exact: true })).toHaveValue('dark');
+    await settings.getByRole('button', { name: 'Close', exact: true }).first().click();
+    expect(grepCount(raw, /"mode": "dark"|"mode": "light"/), 'the dark project and the light container').toBe(2);
+    previousDisk = raw;
+  });
+
+  test('R25.31 — go back to following the project', async () => {
+    await selectRow(page, 'Screens');
+    await chooseMode(page.locator('[data-window="details"]'), 'Follow the project');
+    const raw = await settled(page, TK);
+    const shot = await cardCrop();
+    probe(shot.img, shot.m, 200, 100, '#D0BCFF');
+    expect(grepCount(raw, /drawingMode/), 'only the project stores the key').toBe(1);
+    previousDisk = raw;
   });
 });
