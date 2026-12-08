@@ -9,6 +9,7 @@ import {
   exprCandidates,
   findComponentCycles,
   resolvedFields,
+  tableChain,
 } from './components/nesting';
 import { tokenAxes } from './components/tokens';
 import { componentSlots } from './components/slots';
@@ -81,7 +82,7 @@ export function componentNodeIssues(
     const { ids, open } = componentNodeIds(node, fields, tables);
     if (open)
       out.push(libraryIssue('error', file, `${path}.id`, 'library.componentNodeIdOpen'));
-    out.push(...candidateIssues(env, type, file, path, node, ids));
+    out.push(...candidateIssues(env, type, file, path, node, ids, tables));
     out.push(...drawingModeIssues(env, fields, file, path, node, tables));
   }
   out.push(...cycleIssues(env, file, type.id, fields, nodes));
@@ -99,6 +100,7 @@ function candidateIssues(
   path: string,
   node: ComponentNodeTemplate,
   ids: readonly string[],
+  tables: readonly string[],
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   const drawable: SpecAnnotationType[] = [];
@@ -122,7 +124,7 @@ function candidateIssues(
   }
   const known = ids.flatMap((id) => env.types.get(id) ?? []);
   const scope = { file, path, several: ids.length > 1, unknown };
-  out.push(...valuesIssues(type, known, drawable, node, scope));
+  out.push(...valuesIssues(tableFeeds(type, tables), known, drawable, node, scope));
   return out;
 }
 
@@ -197,7 +199,7 @@ interface ValuesScope {
  * in document order that has it.
  */
 function valuesIssues(
-  outer: SpecAnnotationType,
+  feeds: TableFeeds,
   known: readonly SpecAnnotationType[],
   drawable: readonly SpecAnnotationType[],
   node: ComponentNodeTemplate,
@@ -213,7 +215,7 @@ function valuesIssues(
         out.push(noFieldIssue(known, key, scope.file, at));
       continue;
     }
-    const problem = firstValueIssue(outer, drawable, owners, key, value, scope.file, at);
+    const problem = firstValueIssue(feeds, drawable, owners, key, value, scope.file, at);
     if (problem !== undefined) out.push(problem);
   }
   for (const inner of drawable) out.push(...requiredIssues(inner, values, scope));
@@ -238,7 +240,7 @@ function noFieldIssue(
 
 /** The first problem of `value` for the key among the drawable candidates that have it. */
 function firstValueIssue(
-  outer: SpecAnnotationType,
+  feeds: TableFeeds,
   drawable: readonly SpecAnnotationType[],
   owners: readonly SpecAnnotationType[],
   key: string,
@@ -249,7 +251,7 @@ function firstValueIssue(
   for (const inner of owners) {
     if (!drawable.includes(inner)) continue;
     const field = inner.fields.find((f) => f.key === key) as SpecField;
-    const problem = valueIssue(outer, field, value, file, at);
+    const problem = valueIssue(feeds, field, value, file, at);
     if (problem !== undefined) return problem;
   }
   return undefined;
@@ -294,7 +296,7 @@ function requiredIssues(
 
 /** The problem of one value for its field, if any. */
 function valueIssue(
-  outer: SpecAnnotationType,
+  feeds: TableFeeds,
   field: SpecField,
   value: unknown,
   file: string,
@@ -305,7 +307,7 @@ function valueIssue(
       key: field.key,
     });
   if (field.type === 'table')
-    return tableValueOk(outer, value)
+    return tableValueOk(feeds, value)
       ? undefined
       : libraryIssue('error', file, at, 'library.componentNodeTable', { key: field.key });
   if (field.type === 'enum' && isLiteral(value) && !field.options.includes(String(value)))
@@ -322,13 +324,30 @@ function isLiteral(value: unknown): value is string | number | boolean {
   );
 }
 
-/** A `table` field takes exactly `{ "$field": "<table field of the outer type>" }`. */
-function tableValueOk(outer: SpecAnnotationType, value: unknown): boolean {
+/** Does the name give the rows of a table: a `table` column of a row around the node or a `table` field of the outer type? */
+type TableFeeds = (name: string) => boolean;
+
+/**
+ * What a `table` field of the inner component can be fed from (decision 21 of #4119): a `table` field of the outer
+ * type or, inside a `repeat`, a `table` column of the nearest enclosing row that has a column of that name.
+ */
+function tableFeeds(outer: SpecAnnotationType, tables: readonly string[]): TableFeeds {
+  const chain = tableChain(resolvedFields(outer.fields), tables);
+  return (name) => {
+    for (const columns of [...chain].reverse()) {
+      const column = columns.find((candidate) => candidate.key === name);
+      if (column !== undefined) return column.columns !== undefined;
+    }
+    return outer.fields.some((field) => field.key === name && field.type === 'table');
+  };
+}
+
+/** A `table` field takes exactly `{ "$field": "<a table column of an enclosing row or a table field of the outer type>" }`. */
+function tableValueOk(feeds: TableFeeds, value: unknown): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const keys = Object.keys(value);
   const ref = (value as Record<string, unknown>).$field;
-  if (keys.length !== 1 || typeof ref !== 'string') return false;
-  return outer.fields.some((field) => field.key === ref && field.type === 'table');
+  return keys.length === 1 && typeof ref === 'string' && feeds(ref);
 }
 
 /** The cycles that start at this type, each once, at the node that draws the cycle's next type. */

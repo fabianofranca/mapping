@@ -16,6 +16,7 @@ export const engineMessages = {
   'engine.overflowIntended': 'overflow intended: {name}',
   'engine.textTooBig': 'text larger than the box: {name}',
   'engine.repeatLimited': 'repeat limited to {limit} rows: {name}',
+  'engine.repeatTotalLimited': 'repeats limited to {limit} rows in all: {name}',
   'engine.typeNoComponent': '{path}: type without a component: {typeId}',
   'engine.childrenIgnored': '{path}: children ignored (component without a slot)',
   'engine.fillInHugUsing': '{path}: fill inside hug: using hug',

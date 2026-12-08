@@ -972,6 +972,8 @@ export const templatePtBR: {
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',
   'model.engine.repeatLimited': 'repeat limitado a {limit} linhas: {name}',
+  'model.engine.repeatTotalLimited':
+    'repeats limitados a {limit} linhas no total: {name}',
   'model.engine.typeNoComponent': '{path}: tipo sem componente: {typeId}',
   'model.engine.childrenIgnored': '{path}: filhos ignorados (componente sem slot)',
   'model.engine.fillInHugUsing': '{path}: fill dentro de hug: usando hug',

@@ -2,6 +2,7 @@ import type {
   ComponentFile,
   ComponentNodeTemplate,
   ResolvedComponent,
+  ResolvedComponentColumn,
   ResolvedComponentField,
   TemplateNode,
 } from './componentFormat';
@@ -100,14 +101,36 @@ function enumOptionsOf(
   fields: readonly ResolvedComponentField[],
   tables: readonly string[],
 ): readonly string[] | undefined {
-  for (const table of [...tables].reverse()) {
-    const column = fields
-      .find((field) => field.key === table && field.type === 'table')
-      ?.columns?.find((candidate) => candidate.key === key);
+  for (const columns of [...tableChain(fields, tables)].reverse()) {
+    const column = columns.find((candidate) => candidate.key === key);
     if (column !== undefined) return column.options;
   }
   const field = fields.find((candidate) => candidate.key === key);
   return field?.type === 'enum' ? field.options : undefined;
+}
+
+/**
+ * The columns of each `repeat` around a node, outermost first. A `repeat`'s `field` is a `table` column of
+ * the nearest enclosing row that has it (innermost first), else a top-level `table` field (decision 20 of #4119);
+ * one that is neither has no columns.
+ */
+export function tableChain(
+  fields: readonly ResolvedComponentField[],
+  tables: readonly string[],
+): readonly (readonly ResolvedComponentColumn[])[] {
+  const chain: (readonly ResolvedComponentColumn[])[] = [];
+  for (const name of tables) {
+    let columns: readonly ResolvedComponentColumn[] | undefined;
+    for (const outer of [...chain].reverse()) {
+      columns = outer.find((candidate) => candidate.key === name)?.columns;
+      if (columns !== undefined) break;
+    }
+    columns ??= fields.find(
+      (field) => field.key === name && field.type === 'table',
+    )?.columns;
+    chain.push(columns ?? []);
+  }
+  return chain;
 }
 
 /** What an `id` expression is resolved against: the outer fields and the tables around the node. */
@@ -388,6 +411,27 @@ export function attachResolvedComponents(
   return resolved;
 }
 
+/** A column as the spec or the library declares it (a `table` column carries its own `columns`). */
+interface DeclaredColumn {
+  readonly key: string;
+  readonly type: string;
+  readonly options?: readonly string[];
+  readonly columns?: readonly DeclaredColumn[];
+}
+
+/** The columns of a `table` as a `component` node needs them: the `enum` options and, for a `table` column, its own columns. */
+function resolvedColumns(columns: readonly DeclaredColumn[]): ResolvedComponentColumn[] {
+  return columns.map((column) => ({
+    key: column.key,
+    ...(column.type === 'enum' && column.options !== undefined
+      ? { options: column.options }
+      : {}),
+    ...(column.type === 'table' && column.columns !== undefined
+      ? { columns: resolvedColumns(column.columns) }
+      : {}),
+  }));
+}
+
 /** The fields of an annotation type as a `component` node needs them (`SpecField` and the library's `FieldDef` both fit). */
 export function resolvedFields(
   fields: readonly {
@@ -396,11 +440,7 @@ export function resolvedFields(
     readonly required?: boolean;
     readonly default?: unknown;
     readonly options?: readonly string[];
-    readonly columns?: readonly {
-      readonly key: string;
-      readonly type: string;
-      readonly options?: readonly string[];
-    }[];
+    readonly columns?: readonly DeclaredColumn[];
   }[],
 ): ResolvedComponentField[] {
   return fields.map((field) => ({
@@ -414,14 +454,7 @@ export function resolvedFields(
       ? { options: field.options }
       : {}),
     ...(field.type === 'table' && field.columns !== undefined
-      ? {
-          columns: field.columns.map((column) => ({
-            key: column.key,
-            ...(column.type === 'enum' && column.options !== undefined
-              ? { options: column.options }
-              : {}),
-          })),
-        }
+      ? { columns: resolvedColumns(field.columns) }
       : {}),
   }));
 }
