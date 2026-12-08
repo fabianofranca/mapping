@@ -202,9 +202,14 @@ const treeItem = (name: string) => treeList().getByRole('button', { name, exact:
 async function revealRow(name: string) {
   const item = treeItem(name);
   await treeList().hover();
-  for (let tries = 0; tries < 40 && (await item.count()) === 0; tries++) {
-    await page.mouse.wheel(0, tries < 20 ? 300 : -300);
-    await page.waitForTimeout(30);
+  if ((await item.count()) === 0) {
+    // Sweep from the top down in small steps, so no row is skipped between two readings.
+    await page.mouse.wheel(0, -10_000);
+    await page.waitForTimeout(100);
+    for (let step = 0; step < 40 && (await item.count()) === 0; step++) {
+      await page.mouse.wheel(0, 200);
+      await page.waitForTimeout(60);
+    }
   }
   await expect(item).toBeVisible();
   return item;
