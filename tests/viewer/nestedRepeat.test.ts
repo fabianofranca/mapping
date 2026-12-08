@@ -4,6 +4,7 @@
 import Konva from 'konva';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../canvas/harness';
+import type { FieldValues } from '../../src/model/components/componentFormat';
 import { approximateMeasurer } from '../../src/model/components/instantiate';
 import { layoutScreen } from '../../src/model/components/layout';
 import { loadLibrary } from '../../src/model/components/library';
@@ -128,7 +129,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function drawn(values: object): { texts: string[]; tops: number[] } {
+function drawn(values: FieldValues): { texts: string[]; tops: number[] } {
   const { screen } = layoutScreen(
     {
       id: 's',
@@ -162,7 +163,7 @@ describe('createViewer: repeat inside repeat', () => {
 
   it('a section with no options draws only its own text', () => {
     const { texts } = drawn({
-      variations: [{ _id: 'v1', section: 'Color:', options: [] }, VALUES.variations[1]],
+      variations: [{ _id: 'v1', section: 'Color:', options: [] }, VALUES.variations[1]!],
     });
     expect(texts).toEqual(['Color:', 'Size:', 'S', 'M']);
   });

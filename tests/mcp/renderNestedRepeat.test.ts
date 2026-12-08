@@ -16,7 +16,6 @@ import {
   setTableCell,
   type Project,
 } from '../../src/model';
-import { Roots } from '../../mcp/paths';
 import { createServer } from '../../mcp/server';
 import { decodeImage, encodeImage } from '../../mcp/image/codecs';
 import { createRaster, type Raster } from '../../mcp/image/raster';
