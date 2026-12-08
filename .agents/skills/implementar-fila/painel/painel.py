@@ -6888,7 +6888,7 @@ def previous_expiry_for_queue(store_root, issue, queue_key, fallback_iso):
 def remove_rows_with_logs(state_dir, removals, current_now):
     """Removes `(issue, log_text)` entries via `Sessao` (refreshing `meta.json`) and appends `log.json`."""
     remove_set = {issue for issue, _ in removals} - {None}
-    s = Sessao(state_dir)
+    s = open_session(state_dir)
     if remove_set:
         s.data["queue"] = [r for r in s.get("queue") if r["issue"] not in remove_set]
         s.touch("queue")
