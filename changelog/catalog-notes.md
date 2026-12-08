@@ -1,4 +1,4 @@
-# Catalog free section — `notes` on a type with an optional title, visual blocks in every Catalog document, and `validate_library` warnings (MCP minor) — [Não lançado] (épico `epic/catalog-notes`, PR #0, MCP 0.114.0, schema unchanged)
+# Catalog free section — `notes` on a type with an optional title, visual blocks in every Catalog document, and `validate_library` warnings (MCP minor) — [Não lançado] (épico `epic/catalog-notes`, PR #4643, MCP 0.114.0, schema unchanged)
 
 ## Alterado
 
