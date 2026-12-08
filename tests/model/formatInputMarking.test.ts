@@ -131,7 +131,7 @@ describe('buildFormatInput: scope marking', () => {
     p = createMarking(p, {
       id: 'MC',
       containerId: null,
-      rect: { x: 0, y: 0, width: 50, height: 50 },
+      rect: { x: 9000, y: 9000, width: 50, height: 50 },
     });
     p = addTypedAnnotation(p, {
       id: 'AC',

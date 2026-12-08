@@ -109,7 +109,10 @@ describe('the `marking` scope of a file format', () => {
 
   it('an invalid value is told as invalid, whatever the version', () => {
     const issues = issuesOf(
-      markingSpec((s) => (s.fileFormats[0].scope = 'page'), MARKING_SCOPE_VERSION - 1),
+      markingSpec((s) => {
+        s.fileFormats[0].scope = 'page';
+        s.fileFormats[1].scope = 'container';
+      }, MARKING_SCOPE_VERSION - 1),
     );
     expect(issues).toEqual([
       {

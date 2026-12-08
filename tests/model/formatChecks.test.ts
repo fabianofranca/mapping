@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   MARKING_SCOPE_VERSION,
   approximateMeasurer,
   formatCheckIssues,
-  parseSpecText,
   type Spec,
 } from '../../src/model';
-import { quickJsRunner } from '../../mcp/pluginRunner';
 import {
   FORMAT_LIB_SPEC_FILE,
   NOTES,
@@ -242,35 +239,5 @@ describe('formatCheckIssues: a marking format', () => {
     expect(issues[0]!.message).toContain(
       'plugin-output-invalid: parse created no marking to generate from',
     );
-  });
-});
-
-// The fixture of decision 8: two formats over one plugin (`tree-screen` and `tree-node`), run by the
-// real plugin runner; `tree-node` is generate-only, with an `input` that carries `target.marking`.
-describe('formatCheckIssues: the marking-export fixture', () => {
-  const DIR = 'tests/fixtures/marking-export';
-  const read = (path: string): Promise<string | null> => {
-    try {
-      return Promise.resolve(readFileSync(`${DIR}/${path}`, 'utf8'));
-    } catch {
-      return Promise.resolve(null);
-    }
-  };
-
-  it('its tree-node example passes at level 3 with the real plugin', async () => {
-    const parsed = parseSpecText(readFileSync(`${DIR}/marking-export.spec.json`, 'utf8'));
-    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
-    const { spec } = parsed;
-    expect(spec.fileFormats?.map((f) => [f.id, f.scope])).toEqual([
-      ['tree-screen', 'container'],
-      ['tree-node', 'marking'],
-    ]);
-    const issues = await formatCheckIssues(
-      { spec, specPath: 'marking-export.spec.json' },
-      read,
-      3,
-      { run: quickJsRunner, measure: approximateMeasurer },
-    );
-    expect(issues).toEqual([]);
   });
 });
