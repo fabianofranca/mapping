@@ -570,13 +570,15 @@ export function buildFormatInput(
  * marking's short code. The MCP and the app sanitize it before adding the extension.
  */
 export function markingExportName(project: Project, markingId: string): string {
-  const own = projectIndex(project).markings.get(markingId)?.name?.trim();
-  if (own) return own;
   const typed = project.annotations.find((a) => a.markingId === markingId && a.type);
-  const named = typed?.name?.trim();
-  if (named) return named;
-  const typeName = typed?.type
-    ? findSpecType(project, typed.type)?.type.name?.trim()
-    : undefined;
-  return typeName || shortCode(project, 'm', markingId);
+  const candidates = [
+    projectIndex(project).markings.get(markingId)?.name,
+    typed?.name,
+    typed?.type ? findSpecType(project, typed.type)?.type.name : undefined,
+  ];
+  for (const candidate of candidates) {
+    const text = candidate?.trim();
+    if (text) return text;
+  }
+  return shortCode(project, 'm', markingId);
 }
