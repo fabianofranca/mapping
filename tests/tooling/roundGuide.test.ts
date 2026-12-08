@@ -336,7 +336,11 @@ interface GroupPlan {
   groups: { n: number; tokens: string[]; steps: number }[];
 }
 interface GroupsModule {
-  planGroups: (md: string, scripts: string[], o?: { limit?: number }) => GroupPlan;
+  planGroups: (
+    md: string,
+    scripts: string[],
+    o?: { limit?: number; includeAutomated?: boolean },
+  ) => GroupPlan;
   formatGroupPlan: (plan: GroupPlan) => string;
   CHAINS: { name: string; items: string[] }[];
 }
@@ -956,7 +960,11 @@ interface Batch {
 }
 interface FaixasModule {
   FAIXA_LIMIT: number;
-  planFaixas: (md: string, scripts: string[], o?: { limit?: number }) => Batch[];
+  planFaixas: (
+    md: string,
+    scripts: string[],
+    o?: { limit?: number; includeAutomated?: boolean },
+  ) => Batch[];
   formatFaixas: (batches: Batch[]) => string;
   guidePreparo: (guide: string, itens: string[], fallback?: string) => string;
   buildRoundGuide: (md: string, r: string[], o?: { commit?: string }) => string;
@@ -979,12 +987,14 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
   it('acceptance: R25 in 7 batches, R12 in 5, R9 in 3, R3 in 2, R17 in 3, R13 whole; the sum is the number of steps of the guide', async () => {
     const { planFaixas } = await loadFaixas();
     const scripts = ['R25', 'R12', 'R3', 'R13', 'R17', 'R9'];
-    const batches = planFaixas(GUIDE, scripts);
+    const batches = planFaixas(GUIDE, scripts, { includeAutomated: true });
     const by = perScript(batches);
     const g =
       (await import('../../scripts/testing/round-guide.mjs')) as unknown as GroupsModule;
     const stepCounts = Object.fromEntries(
-      g.planGroups(GUIDE, scripts).items.map((i) => [i.token, i.steps]),
+      g
+        .planGroups(GUIDE, scripts, { includeAutomated: true })
+        .items.map((i) => [i.token, i.steps]),
     );
     const expected = { R25: 7, R12: 5, R17: 3, R9: 3, R3: 2, R13: 1 } as const;
     for (const [id, n] of Object.entries(expected)) {
@@ -1004,7 +1014,7 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
 
   it('a test script of up to 20 steps is one batch with the token of the test script; above that, ranges R<n>.<a>-R<n>.<b>', async () => {
     const { planFaixas } = await loadFaixas();
-    const batches = planFaixas(GUIDE, ['R13', 'R25']);
+    const batches = planFaixas(GUIDE, ['R13', 'R25'], { includeAutomated: true });
     expect(batches[0]?.token).toBe('R13');
     expect(batches[0]?.steps).toBeLessThanOrEqual(20);
     expect(batches[1]?.token).toBe('R25.1-R25.20');
@@ -1092,9 +1102,14 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
 
   it('requested ranges that overlap do not repeat steps', async () => {
     const { planFaixas } = await loadFaixas();
-    const batches = planFaixas(GUIDE, ['R25.1-R25.20', 'R25.5-R25.30']);
+    const batches = planFaixas(GUIDE, ['R25.1-R25.20', 'R25.5-R25.30'], {
+      includeAutomated: true,
+    });
     expect(batches.reduce((n, l) => n + l.steps, 0)).toBe(
-      planFaixas(GUIDE, ['R25.1-R25.30']).reduce((n, l) => n + l.steps, 0),
+      planFaixas(GUIDE, ['R25.1-R25.30'], { includeAutomated: true }).reduce(
+        (n, l) => n + l.steps,
+        0,
+      ),
     );
     expect(batches[0]?.token).toBe('R25.1-R25.20');
   });
@@ -1107,7 +1122,7 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
   it('the CLI prints one line per batch, in the order of the guide; without an item it exits with 2', () => {
     const r = spawnSync(
       'node',
-      [SCRIPT, '--faixas', 'R25', 'R12', 'R3', 'R13', 'R17', 'R9'],
+      [SCRIPT, '--faixas', 'R25', 'R12', 'R3', 'R13', 'R17', 'R9', '--include-automated'],
       {
         encoding: 'utf8',
       },
@@ -1357,12 +1372,12 @@ describe('round-guide.mjs: the `**Automated:**` mark (AT1, decisions 4 and 5)', 
   });
 
   it('the CLI accepts --include-automated with --grupos, --faixas and --out', () => {
-    const base = spawnSync('node', [SCRIPT, '--grupos', 'R1', 'R25'], {
+    const base = spawnSync('node', [SCRIPT, '--grupos', 'R1', 'R10'], {
       encoding: 'utf8',
     });
     const flag = spawnSync(
       'node',
-      [SCRIPT, '--grupos', 'R1', 'R25', '--include-automated'],
+      [SCRIPT, '--grupos', 'R1', 'R10', '--include-automated'],
       { encoding: 'utf8' },
     );
     expect(flag.status).toBe(0);
