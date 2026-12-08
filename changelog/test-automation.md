@@ -1,4 +1,4 @@
-# Test automation: shared helpers and top manual scripts as e2e and Vitest tests — [Não lançado] (épico `epic/test-automation`, PR #0, MCP unchanged, schema v30 unchanged)
+# Test automation: shared helpers and top manual scripts as e2e and Vitest tests — [Não lançado] (épico `epic/test-automation`, PR #4622, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
