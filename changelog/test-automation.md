@@ -10,6 +10,7 @@
 ## Adicionado
 
 - The `**Automated:**` mark (stage #4525, AT1): a step row of `docs/TESTING.md` whose Expected cell starts with it is covered by a test. `round-guide.mjs` skips it in the round guide, `--grupos`, `--faixas` and `cloud.mjs passo`; `--include-automated` keeps every row; `tests/tooling/testingAutomatedMarks.test.ts` fails on a mark that cites a missing file, a file CI does not run or a title the file lacks.
+- The Playwright project-folder helper `tests/e2e/projectFolder.ts` (stage #4525, AT5, #4532): `folder.spec.ts`, `detailsFolderIdentity.spec.ts` and `people.spec.ts` use it in place of private picker stubs, and scripts R89, R91 and R93 run as e2e specs (`r89Script.spec.ts`, `r91Script.spec.ts`, `r93Script.spec.ts`, one `test` per step); the steps they assert whole carry the `**Automated:**` mark.
 
 ## Corrigido
 
