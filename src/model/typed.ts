@@ -12,8 +12,10 @@ import {
   parseRefValue,
   refLabel,
   instanceLabel,
+  tableRows,
   type LabelTexts,
 } from './refs';
+import { findTableRow, replaceSiblings, type TableShape } from './tableTree';
 import {
   typeAppliesTo,
   type SpecAnnotationType,
@@ -352,25 +354,53 @@ function rawRows(values: TypedValues, key: string): readonly JsonValue[] {
   return Array.isArray(value) ? value : [];
 }
 
-function rowIndex(rows: readonly JsonValue[], rowId: string): number {
-  const index = rows.findIndex((r) => isRecord(r) && r._id === rowId);
-  if (index < 0) fail('not-found', rowId);
-  return index;
+/** The sub-table a new row goes to: the row `rowId` of the field's tree and its `table` column `column`. */
+export interface RowParent {
+  readonly rowId: string;
+  readonly column: string;
 }
 
-/** Adds a row (with the columns' `default`s) at the end of the table. */
+/**
+ * Adds a row (with the columns' `default`s) at the end of the table: the field's own, or, with a `parent`, the
+ * `table` column of that row, at any level (`formatVersion` 34). The `_id` is unique in the whole tree of the field.
+ */
 export function addTableRow(
   p: Project,
   annotationId: string,
   key: string,
   rowId: string,
+  parent?: RowParent,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
     const field = tableField(type, key);
     const rows = rawRows(values, key);
-    if (rows.some((r) => isRecord(r) && r._id === rowId)) fail('duplicate-id', rowId);
-    return { ...values, [key]: [...rows, newRow(field.columns, rowId)] };
+    if (findTableRow(rows, field, rowId)) fail('duplicate-id', rowId);
+    if (parent === undefined) {
+      return { ...values, [key]: [...rows, newRow(field.columns, rowId)] };
+    }
+    const holder =
+      findTableRow(rows, field, parent.rowId) ?? fail('not-found', parent.rowId);
+    const column =
+      holder.table?.columns.find((c) => c.key === parent.column) ??
+      fail('unknown-field', parent.column);
+    if (column.type !== 'table') fail('invalid-value', parent.column);
+    const grown = replaceSiblings(rows, field, parent.rowId, (siblings, at) =>
+      siblings.map((r, i) =>
+        i === at && isRecord(r)
+          ? {
+              ...r,
+              [column.key]: [...rawCell(r[column.key]), newRow(column.columns, rowId)],
+            }
+          : r,
+      ),
+    );
+    return { ...values, [key]: grown ?? fail('not-found', parent.rowId) };
   });
+}
+
+/** Items of a nested table's cell (an absent or invalid cell has none). */
+function rawCell(value: JsonValue | undefined): readonly JsonValue[] {
+  return Array.isArray(value) ? value : [];
 }
 
 /** Sets a cell of the row `rowId` (`null` clears). */
@@ -386,8 +416,9 @@ export function setTableCell(
 }
 
 /**
- * Sets several cells of the row `rowId` at once (a single project update), with the same rules as
- * `setTableCell` for each value. If any fails, nothing is written.
+ * Sets several cells of the row `rowId`, at any level of the field's tree, at once (a single project update), with the
+ * same rules as `setTableCell` for each value, checked against the columns of the row's own table. If any fails,
+ * nothing is written. A nested `table` cell is not set here: its rows go through the row operations.
  */
 export function setTableCells(
   p: Project,
@@ -398,26 +429,27 @@ export function setTableCells(
 ): Project {
   return updateValues(p, annotationId, (values, type, a) => {
     const field = tableField(type, key);
+    const rows = rawRows(values, key);
+    const table: TableShape =
+      findTableRow(rows, field, rowId)?.table ?? fail('not-found', rowId);
     const checked: Record<string, JsonValue> = {};
     for (const [column, value] of Object.entries(cells)) {
       const col =
-        field.columns.find((c) => c.key === column) ?? fail('unknown-field', column);
-      // A nested `table` cell (`formatVersion` 34) is not set here yet: NT2 of #4119 brings the nested rows.
+        table.columns.find((c) => c.key === column) ?? fail('unknown-field', column);
       if (col.type === 'table') fail('invalid-value', column);
       checked[column] =
         col.type === 'ref'
           ? checkedRef(p, a.id, col.accepts, column, value)
           : checkedSimple(col, value);
     }
-    const rows = rawRows(values, key);
-    const index = rowIndex(rows, rowId);
-    const next = rows.map((r, i) =>
-      i === index && isRecord(r) ? { ...r, ...checked } : r,
+    const next = replaceSiblings(rows, field, rowId, (siblings, at) =>
+      siblings.map((r, i) => (i === at && isRecord(r) ? { ...r, ...checked } : r)),
     );
-    return { ...values, [key]: next };
+    return { ...values, [key]: next ?? fail('not-found', rowId) };
   });
 }
 
+/** Removes the row `rowId`, at any level of the field's tree, with its sub-rows. */
 export function removeTableRow(
   p: Project,
   annotationId: string,
@@ -425,14 +457,15 @@ export function removeTableRow(
   rowId: string,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
-    tableField(type, key);
-    const rows = rawRows(values, key);
-    const index = rowIndex(rows, rowId);
-    return { ...values, [key]: rows.filter((_, i) => i !== index) };
+    const field = tableField(type, key);
+    const next = replaceSiblings(rawRows(values, key), field, rowId, (siblings, at) =>
+      siblings.filter((_, i) => i !== at),
+    );
+    return { ...values, [key]: next ?? fail('not-found', rowId) };
   });
 }
 
-/** Reorders the row `rowId` to the position `toIndex`. */
+/** Reorders the row `rowId` to the position `toIndex` of its own table (a row never changes table). */
 export function moveTableRow(
   p: Project,
   annotationId: string,
@@ -441,9 +474,11 @@ export function moveTableRow(
   toIndex: number,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
-    tableField(type, key);
-    const rows = rawRows(values, key);
-    return { ...values, [key]: moveItem(rows, rowIndex(rows, rowId), toIndex) };
+    const field = tableField(type, key);
+    const next = replaceSiblings(rawRows(values, key), field, rowId, (siblings, at) =>
+      moveItem(siblings, at, toIndex),
+    );
+    return { ...values, [key]: next ?? fail('not-found', rowId) };
   });
 }
 
@@ -459,6 +494,68 @@ export function valueText(value: JsonValue): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value);
+}
+
+/**
+ * The pairs of a table's rows: `prefix[1].column` per filled cell, a nested table's rows under their own row
+ * (`variations[1].options[2].value`). `table` is `null` when the type is unknown: the cells are then read as they come.
+ */
+function tablePairs(
+  p: Project,
+  prefix: string,
+  value: JsonValue,
+  table: TableShape | null,
+  texts: LabelTexts,
+): { key: string; value: string }[] {
+  const pairs: { key: string; value: string }[] = [];
+  tableRows(value).forEach((row, i) => {
+    const keys =
+      table?.columns.map((c) => c.key) ?? Object.keys(row).filter((k) => k !== '_id');
+    for (const col of keys) {
+      const cell = row[col];
+      if (cell === undefined || isEmptyValue(cell)) continue;
+      const column = table?.columns.find((c) => c.key === col);
+      pairs.push(
+        ...cellPairs(
+          p,
+          `${prefix}[${i + 1}].${col}`,
+          cell,
+          column,
+          table === null,
+          texts,
+        ),
+      );
+    }
+  });
+  return pairs;
+}
+
+/** The pair of a filled cell (or the pairs of a nested table's rows); `unknown` when the type's columns are gone. */
+function cellPairs(
+  p: Project,
+  at: string,
+  cell: JsonValue,
+  column: SpecColumn | undefined,
+  unknown: boolean,
+  texts: LabelTexts,
+): { key: string; value: string }[] {
+  if (Array.isArray(cell) && (column?.type === 'table' || unknown)) {
+    return tablePairs(p, at, cell, column?.type === 'table' ? column : null, texts);
+  }
+  return [{ key: at, value: cellText(p, cell, column?.type === 'ref', unknown, texts) }];
+}
+
+/** Text of a simple or `ref` cell: `→ User.name` in a `ref` column (or, with no type, in the reference format), like the field. */
+function cellText(
+  p: Project,
+  cell: JsonValue,
+  isRef: boolean,
+  unknown: boolean,
+  texts: LabelTexts,
+): string {
+  const ref = isRef || unknown ? parseRefValue(cell) : null;
+  if (ref) return `→ ${refLabel(p, ref, texts)}`;
+  return isRef ? `→ ${texts.broken}` : valueText(cell);
 }
 
 /**
@@ -487,29 +584,9 @@ export function typedValuesToPairs(
     if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
     } else if (Array.isArray(value)) {
-      const columns = field?.type === 'table' ? field.columns.map((c) => c.key) : null;
-      const refColumns = new Set(
-        field?.type === 'table'
-          ? field.columns.filter((c) => c.type === 'ref').map((c) => c.key)
-          : [],
+      pairs.push(
+        ...tablePairs(p, key, value, field?.type === 'table' ? field : null, texts),
       );
-      value.forEach((row, i) => {
-        if (!isRecord(row)) return;
-        const cols = columns ?? Object.keys(row).filter((k) => k !== '_id');
-        for (const col of cols) {
-          const cell = row[col];
-          if (cell === undefined || isEmptyValue(cell)) continue;
-          // `ref` cell (or, with no type, in the reference format): `→ User.name`, like the field.
-          const cellRef =
-            refColumns.has(col) || columns === null ? parseRefValue(cell) : null;
-          const text = cellRef
-            ? `→ ${refLabel(p, cellRef, texts)}`
-            : refColumns.has(col)
-              ? `→ ${texts.broken}`
-              : valueText(cell);
-          pairs.push({ key: `${key}[${i + 1}].${col}`, value: text });
-        }
-      });
     } else {
       pairs.push({ key, value: valueText(value) });
     }

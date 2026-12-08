@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
+  addTableRow,
   addTypedAnnotation,
   compareProposals,
   createMarking,
   setFieldValue,
   setMarkingSource,
+  setTableCell,
   type JsonValue,
   type Project,
   type Proposal,
 } from '../../src/model';
 import { changeOf, propose } from './proposalFixtures';
 import { cadastroProject, layerOf } from './specFixtures';
+import { nestedProject } from './nestedFixtures';
 
 // Comparison between proposals (finding 15 of the 2026-10-11 report): creations without `source`
 // (annotations and markings without a source) recreated in the new proposal with other ids. The MCP generates
@@ -279,5 +282,52 @@ describe('the same source in several changes (#3396)', () => {
     const result = compareProposals(previous, next);
     expect(result.get(changeOf(previous, 'marking', 'X1').id)).toBe('different');
     expect(result.get(changeOf(previous, 'marking', 'Z1').id)).toBe('different');
+  });
+});
+
+describe('nested rows generated in a proposal (stage #4119, NT2, decision 27)', () => {
+  // A picker created in the proposal, with a variation, its options and an option's extra: every `_id` is generated.
+  const build = (prefix: string, option: string) => {
+    const base = nestedProject();
+    let p = addTypedAnnotation(base, {
+      id: `${prefix}Q`,
+      markingId: 'M1',
+      layerId: layerOf(base, 'nested', 'ui'),
+      type: { specId: 'nested', typeId: 'picker' },
+      name: 'Variations',
+    });
+    p = addTableRow(p, `${prefix}Q`, 'variations', `${prefix}V`);
+    p = addTableRow(p, `${prefix}Q`, 'variations', `${prefix}O1`, {
+      rowId: `${prefix}V`,
+      column: 'options',
+    });
+    p = addTableRow(p, `${prefix}Q`, 'variations', `${prefix}O2`, {
+      rowId: `${prefix}V`,
+      column: 'options',
+    });
+    p = setTableCell(p, `${prefix}Q`, 'variations', `${prefix}O2`, 'value', option);
+    p = addTableRow(p, `${prefix}Q`, 'variations', `${prefix}X`, {
+      rowId: `${prefix}O2`,
+      column: 'extras',
+    });
+    return { base, after: p };
+  };
+
+  it('the same nested rows under other generated ids are the same change', () => {
+    const first = build('X', 'White');
+    const second = build('Z', 'White');
+    const a = propose(first.base, first.after);
+    const b = propose(second.base, second.after, { id: 'P2' });
+    expect([...compareProposals(a, b).values()]).toEqual(['same']);
+  });
+
+  it('another value in a nested row is a different change', () => {
+    const first = build('X', 'White');
+    const second = build('Z', 'Ivory');
+    const a = propose(first.base, first.after);
+    const b = propose(second.base, second.after, { id: 'P2' });
+    expect(compareProposals(a, b).get(changeOf(a, 'annotation', 'XQ').id)).toBe(
+      'different',
+    );
   });
 });

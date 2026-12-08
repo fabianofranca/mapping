@@ -114,7 +114,7 @@ interface Copies {
   readonly extra: readonly Marking[];
 }
 
-/** The table rows of typed values get new ids (references to the originals stay as they are). */
+/** The table rows of typed values, nested rows included, get new ids (references to the originals stay as they are). */
 function withNewRowIds(values: TypedValues | null, ids: CopyIds): TypedValues | null {
   if (values === null) return null;
   const fresh = (v: JsonValue): JsonValue => {
@@ -124,10 +124,13 @@ function withNewRowIds(values: TypedValues | null, ids: CopyIds): TypedValues | 
     ) {
       return v;
     }
-    return v.map((row) => ({
-      ...(row as { readonly [k: string]: JsonValue }),
-      _id: ids.newId(),
-    }));
+    return v.map((row) => {
+      const cells = Object.entries(row as { readonly [k: string]: JsonValue }).map(
+        ([column, cell]) =>
+          [column, column === '_id' ? ids.newId() : fresh(cell)] as const,
+      );
+      return Object.fromEntries(cells);
+    });
   };
   return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fresh(v)]));
 }
