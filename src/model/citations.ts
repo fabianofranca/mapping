@@ -5,7 +5,9 @@ import {
   type ItemAnyRef,
   type ParsedAnyRef,
 } from './refGrammar';
-import type { SubRef } from './refGrammar';
+import type { RowAnyRef, SubRef } from './refGrammar';
+import { tableShapeOfField } from './rowAddress';
+import { findTableRow, nestedTablesOf, type TreeRow } from './tableTree';
 import { parseMarkdown, inlinesToText } from './markdown';
 import type { MarkdownBlock, MarkdownInline } from './markdown';
 import { memoByProject, projectIndex } from './projectIndex';
@@ -363,14 +365,35 @@ function resolveSubOf(p: Project, a: Annotation, ref: SubRef): CitationResolutio
     return foundOf({ kind: 'field', annotationId: a.id, key: ref.key });
   }
   if (!isTableField(p, a, ref.key)) return { found: false, reason: 'missing' };
-  const rows = tableRows(a.values?.[ref.key]);
-  const ids = buildMatcher(rows.map((r) => r._id))(ref.row);
-  return single(ids, (rowId) => ({
-    kind: 'row',
-    annotationId: a.id,
-    key: ref.key,
-    rowId,
-  }));
+  return resolveRowPath(p, a, ref);
+}
+
+/**
+ * A row address: the code of the first row among the field's rows, then, per level, the `table` column of the row
+ * found and the code among that column's rows (decision 15). Every code is read among the rows of its own table.
+ */
+function resolveRowPath(p: Project, a: Annotation, ref: RowAnyRef): CitationResolution {
+  let table = tableShapeOfField(p, a, ref.key);
+  let rows = tableRows(a.values?.[ref.key]);
+  let code = ref.row;
+  const path = ref.path ?? [];
+  for (let level = 0; ; level++) {
+    const ids = buildMatcher(rows.map((r) => r._id))(code);
+    if (ids.length !== 1) {
+      return { found: false, reason: ids.length > 1 ? 'ambiguous' : 'missing' };
+    }
+    const rowId = ids[0] as string;
+    const step = path[level];
+    if (step === undefined) {
+      return foundOf({ kind: 'row', annotationId: a.id, key: ref.key, rowId });
+    }
+    const row = rows.find((r) => r._id === rowId);
+    const below = row && nestedTablesOf(row, table).find((n) => n.column === step.column);
+    if (!below) return { found: false, reason: 'missing' };
+    table = below.table;
+    rows = tableRows(below.value);
+    code = step.row;
+  }
 }
 
 function resolveSub(ctx: CitationContext, ref: SubRef): CitationResolution {
@@ -442,17 +465,25 @@ function rowText(value: JsonValue | undefined, index: number): string {
   return `#${index + 1}`;
 }
 
+/** A row's text with the rows above it: `<outer row> › <row>`, each by the `rowLabel` of its own table. */
+function rowPathText(row: TreeRow): string {
+  const parts: string[] = [];
+  for (let at: TreeRow | null = row; at !== null; at = at.parent) {
+    const column = at.table?.rowLabel;
+    parts.unshift(rowText(column ? at.row[column] : undefined, at.index));
+  }
+  return parts.join(' › ');
+}
+
 const labelRow: Labeler<TargetOf<'row'>> = (ctx, t) => {
   const a = annotationOf(ctx, t.annotationId);
   if (!a?.values) return undefined;
-  const rows = tableRows(a.values[t.key]);
-  const index = rows.findIndex((r) => r._id === t.rowId);
-  const row = rows[index];
-  if (!row) return undefined;
-  const type = typeOfAnnotation(ctx.project, a)?.type;
-  const field = type ? fieldOf(type, t.key) : null;
-  const column = field?.type === 'table' ? field.rowLabel : undefined;
-  return rowText(column ? row[column] : undefined, index);
+  const found = findTableRow(
+    a.values[t.key],
+    tableShapeOfField(ctx.project, a, t.key),
+    t.rowId,
+  );
+  return found ? rowPathText(found) : undefined;
 };
 
 const LABELERS: { readonly [K in CitationTargetKind]: Labeler<TargetOf<K>> } = {
