@@ -14,7 +14,7 @@ GitHub operations use `gh api` REST (no GraphQL, no porcelain commands). Primary
 
 ### Harness mapping
 
-Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSES.md`](../../../docs/HARNESSES.md#portable-actions)):
+Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSES.md`](../../../docs/HARNESSES.md#portable-actions)): in a shared-board swarm harness, [`docs/HARNESSES.md#shared-board-swarm-harnesses`](../../../docs/HARNESSES.md#shared-board-swarm-harnesses) governs and takes precedence over Claude-only clauses in this skill.
 
 | Action               | Claude Code                                                                                                                                                                                                                                     | Fallback                                                                                                |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
