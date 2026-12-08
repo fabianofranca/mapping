@@ -11,7 +11,8 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 
 const TYPE = 'layers[0].annotationTypes[0]';
 const FIELD = `${TYPE}.fields[0]`;
-const TOO_DEEP = 'a table nests at most 4 levels; the top-level table is level 1';
+const TOO_DEEP =
+  'a field nests at most 4 levels of tables and objects; the top-level field is level 1';
 
 /**
  * The columns of a table that has `levels - 1` tables below it, one inside the other: `name` and `state`,

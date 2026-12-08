@@ -258,7 +258,7 @@ export const templatePtBR: {
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
   'model.spec.nestingTooDeep':
-    'uma tabela aninha no máximo 4 níveis; a tabela do nível mais externo é o nível 1',
+    'um campo aninha no máximo 4 níveis de tabelas e objetos; o campo do nível mais externo é o nível 1',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
@@ -278,6 +278,17 @@ export const templatePtBR: {
   'model.spec.columnNoTags': 'colunas não têm etiquetas; use "tags" na table',
   'model.spec.keyRepeated': 'chave "{key}" repetida',
   'model.spec.columnsRequired': 'obrigatório e não vazio em table',
+  'model.spec.objectFieldsRequired': 'obrigatório e não vazio em object',
+  'model.spec.objectKeyNotAllowed':
+    '"{key}" não é permitido em um objeto; declare-o nos campos internos',
+  'model.spec.onlyObject': 'só é permitido em object',
+  'model.spec.topLevelFieldOnly': 'só é válido em um campo do nível mais externo',
+  'model.spec.visibleWhenUnknownSibling':
+    'o campo "{key}" não é irmão no mesmo objeto',
+  'model.spec.innerNoTags':
+    'um campo dentro de uma tabela não tem tags; use "tags" na tabela',
+  'model.spec.innerTypeNotAllowed': '"{type}" não é permitido dentro de um objeto',
+  'model.spec.linkedRefNotInnerField': '"{key}" não é um campo do objeto',
   'model.spec.rowLabelRequired': 'obrigatório em table com tags',
   'model.spec.rowLabelNotStringColumn': '"{key}" deve ser uma coluna string da tabela',
   'model.spec.codePathInvalid':
@@ -288,7 +299,7 @@ export const templatePtBR: {
   'model.spec.variantsEmptyCase':
     'caso vazio: declare symbol, path, params, values ou notes',
   'model.spec.exampleValueShape':
-    'deve ser texto, número ou null (ou uma lista de linhas, num campo table)',
+    'deve ser texto, número ou null (ou uma lista de linhas num campo table, ou um objeto num campo object)',
   'model.spec.exampleNameRepeated': 'nome "{name}" repetido',
   'model.spec.exampleBothModes':
     'use "values" ou "system" com "file", não os dois modos juntos',
@@ -301,6 +312,9 @@ export const templatePtBR: {
   'model.spec.exampleRowNotObject': 'deve ser um objeto (coluna → valor)',
   'model.spec.exampleNotColumn': '"{key}" não é coluna de "{field}"',
   'model.spec.exampleRefCell': 'coluna "ref" não aceita valor em exemplo',
+  'model.spec.exampleObjectNeedsObject':
+    'um campo "object" aceita só um objeto (campo → valor)',
+  'model.spec.exampleNotInnerField': '"{key}" não é campo de "{field}"',
   'model.spec.appliesToEmpty': 'não pode ser vazio; use "marking", "arrow" ou os dois',
   'model.spec.repeatedValues': 'valores repetidos',
   'model.spec.arrowOnlyNoComponent': 'um tipo só de seta não pode ter component',
