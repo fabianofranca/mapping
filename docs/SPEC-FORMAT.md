@@ -101,7 +101,7 @@ Supporting files:
 }
 ```
 
-At the root: `format` (always `"mapping-spec"`), `formatVersion` (`1` to `33`), `id`, `name` and `version` (integer ≥ 1) are required; `description`, `platforms` (from version 2, with `repo` in 5), `containers` (from version 6), `docRepos` (from version 11) and, from version 4, `fonts`, `origins` (up to version 21) and `migrations` are optional, and so are `tokens` (from version 15), `fieldModels` (from version 16), `design` (from version 29, see "Design rules") and `patterns` (from version 32, see "Screen patterns"), `catalogPage` (from version 33, see "The component page in the Catalog"). Each layer has `id` (unique), `name`, `color` (`#RRGGBB`) and `annotationTypes`, and, from version 11, optional `groups` (see "Children by layer and group"). Import still accepts old files with `"mapeador-spec"`.
+At the root: `format` (always `"mapping-spec"`), `formatVersion` (`1` to `34`), `id`, `name` and `version` (integer ≥ 1) are required; `description`, `platforms` (from version 2, with `repo` in 5), `containers` (from version 6), `docRepos` (from version 11) and, from version 4, `fonts`, `origins` (up to version 21) and `migrations` are optional, and so are `tokens` (from version 15), `fieldModels` (from version 16), `design` (from version 29, see "Design rules") and `patterns` (from version 32, see "Screen patterns"), `catalogPage` (from version 33, see "The component page in the Catalog"). Each layer has `id` (unique), `name`, `color` (`#RRGGBB`) and `annotationTypes`, and, from version 11, optional `groups` (see "Children by layer and group"). Import still accepts old files with `"mapeador-spec"`.
 
 ### Annotation type
 
