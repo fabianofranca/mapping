@@ -394,16 +394,18 @@ describe('nested rows in a type style', () => {
       type: TYPE,
     });
     p = applyStyle(p, 'Q', 'ST');
-    // A table is copied into the annotation (not linked): its nested rows come along, with the style's ids.
+    // A table is copied into the annotation (not linked): its nested rows come along, with new ids at every level
+    // (docs/FORMAT.md: "copies the copied fields (new row ids)"), so two annotations never share a nested row id.
     const copied = p.annotations.find((a) => a.id === 'Q')!.values!.variations as Record<
       string,
       JsonValue
     >[];
     const options = copied[0]!.options as Record<string, JsonValue>[];
-    expect(options.map((o) => [o._id, o.value])).toEqual([
-      ['S2', 'Black'],
-      ['S3', 'White'],
-    ]);
+    expect(options.map((o) => o.value)).toEqual(['Black', 'White']);
+    const styleIds = ['S1', 'S2', 'S3'];
+    for (const row of [copied[0]!, ...options])
+      expect(styleIds).not.toContain(row._id as string);
+    expect(new Set([copied[0]!._id, ...options.map((o) => o._id)]).size).toBe(3);
     expect(
       getAnnotationIssues(p, 'Q').filter(
         (i) => i.key === 'variations' && i.code !== 'required-empty',

@@ -13,7 +13,7 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose 16 KiB, from 3555328 to 3571712, by the budget rule; above the limits, `bug` #4616 for the owner to review
+- The `dist/index.html` ceiling rose 16 KiB, from 3588096 to 3604480, by the budget rule; above the limits, `bug` #4630 for the owner to review (the epic's earlier raise, `bug` #4616, was absorbed by the ceiling of `main`)
 
 ## Corrigido
 
