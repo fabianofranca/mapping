@@ -303,6 +303,39 @@ print the line when it is not `none`. Guards (decision 8): with a ficha that car
 `until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
 usual, but does not count the expiry (`expiries` stays, no second-expiry escalation) and logs `<job>: lease expired during a quota pause (not counted)`; `claim` of the same runner on its stale
 lease keeps the attempt and its `emit` is `late`.
+Multi-queue registry (MQ1, decisions 6 to 9 and 11 to 14 of #4476): `config/queues.json` maps each queue `<key>` (`^[a-z0-9][a-z0-9-]{2,39}$`) to `{owner_login, label, folder, lock_ttl_minutes?}`,
+with one default entry (`default`, `folder: "state"`, matching `config/queue.json`'s `owner_login`) and guest entries in `queues/<key>/state` (unique labels matching `^[a-z0-9][a-z0-9 ._-]{0,29}$`,
+optional `lock_ttl_minutes >= 30`); validated by `validate_queues_config` in `config-check` and `load_store_configs`. `queue-add <store> --owner <login> --label <label>` creates a guest queue
+(`q-<8 hex>` via `secrets`), initializes its empty state and writes the registry (seeding `default` when absent). `queues <store> [--login <login> | --key <key>]` lists `<key> <label> @<login> <folder> lock <holder|free>`
+(printing `folder: <path>` when a filter matches one queue, and exiting 1 with `no queue <key>` on an unknown `--key`). `find_store_root` walks up from any state folder to `config/queue.json`
+for `load_render_config`, `max_sessions_ceiling` and `QUOTA_DIR` lookups. With >= 2 queues, `render-md` and `push` (when paths include `state` or `queues`) render `## Queue <label> (<key>, @<login>)`
+with demoted headings (byte-identical with <= 1 queue), and `show` prints `queue: <key> (<label>, @<login>)` first. `STORE_DEFAULT_PUSH_PATHS` includes `queues` and `reservations`; `init-store` creates `reservations/.gitkeep`;
+`pin` in a guest folder exits 2 with `pin: runner jobs run only from the default queue`.
+Coordinator lock (MQ2, decisions 8 and 10 of #4476): `lock <store> --queue <key> --session <id> --login <login> [--previous <id>]` (and `--release`)
+writes or deletes `queues/<key>/coordinator.json` (`{v, queue, session, owner_login, acquired_at, renewed_at, expires_at}`) with a clean, pushed checkout
+and optimistic Git push retry (first push wins; refused inside `apply`). Default TTL is 150 min (overridden by the entry's `lock_ttl_minutes`).
+`queues <store> --holder <id>` matches a queue whose live or expired lock is held by `<id>` (printing `folder: <path>`, or exiting 1 with `no queue held by <id>`),
+and the `queues` listing shows `lock <holder|free>` using live lock state. With >= 2 queues, `show` prints `lock: <holder> until <HH:MMZ>`, `lock: free`,
+or `lock: expired <HH:MMZ>` right after `queue:`.
+Stage reservations (MQ3, decisions 3 to 5 and 15 to 21 of #4476): `reservations/stage-<n>.json` (`{v, issue, queue, owner_login, session, reserved_at, renewed_at, expires_at}`)
+is written outside `leases/` (untouched by `reconcile`). `take <folder> '#n' ['#m' ...] --session <id>` atomically reserves stages via optimistic Git push
+(first push wins; refused dirty/unpushed and inside `apply`; default 24 h TTL via `stage_reservation_ttl_hours`; started rows including `falhou` never expire).
+`renew <folder>` refreshes this queue's reservations in one commit/push, re-takes unclaimed expired ones, removes lost not-started rows with a log entry
+(and reports lost reservations that never became a row), and deletes reservations of `concluída`/`recusada` rows. `drop <folder> '#n' [--force]` releases
+a not-started stage (`--force` only from the repository owner's queue on another queue's not-started reservation; by exception to decision 11, `--force` also
+removes the target queue's not-started row and refreshes its `meta.json` and the store `README.md` so decision 5 does not re-take it as `without reservation`).
+In store queue folders, creating a new row (`row`) or `reentra` without this queue's live reservation exits 2 with `no reservation: take #n first`.
+`reservations <store>` lists all reservations (`reserved|started|expired`); `show` prints `reservations:` and `without reservation:`;
+README adds a `## Reservations` section when any reservation exists.
+Multi-queue slot rules (MQ4, decisions 22 to 26 of #4476): `slots_plan`, `conflict_checks`, `freed_marks`, `holder_outcome`, `open_deps`, `pair`, and `conflito --pasta`
+read the started, unmerged rows (and `concluída`/`merged` outcomes) of every other registered queue in the same store, read-only. Other queues' started stages enter `taking`
+(files, `(append)`, `APPEND_ONLY`, `pair` verdicts, `formato=`, schema, and exclusive) with reason suffix ` (queue <label>)`, while `busy`, `paralelo`, phase slots, and
+usage quota (`quota hold until ...`) stay strictly per queue. An eligible holder in another queue opens `começa cedo`, and its `concluída`/`merged` state resolves
+`pode sincronizar:` and `dep=`. `row '#n' exclusive=sim` is allowed only in queues whose `owner_login` matches `config/queue.json`'s `owner_login` (else exit 2 with
+`exclusive: only the repository owner's queues`); an exclusive stage at the front drains every queue (`segurada para a exclusiva #N (queue <label>)`), starts only when
+no queue has a started, unmerged stage, and once started holds every queue. `pair '#E' '#N'` accepts an open `#N` of another queue (stored in the candidate's queue);
+`conflito --pasta` reports conflicts with other queues' started stages (`... (queue <label>)`); with >= 2 queues, `show` prints `other queues: <label> k started (#a, #b); ...`
+or `other queues: none`. Without a registry or with only the default queue, every existing output stays identical.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -316,6 +349,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shlex
 import shutil
 import statistics
@@ -503,16 +537,19 @@ class Sessao:
         filled = False
         for row in self.get("queue"):
             filled = fill_phases(row) or filled
-        filled = sync_delivery_steps(self.get("queue"), meta[0]) or filled
+        other_queues = load_other_queues(self.d)
+        filled = sync_delivery_steps(self.get("queue"), meta[0], other_queues=other_queues) or filled
         if filled:
             # The ficha completed phases: the change goes into the publication, even on a `context`, which alone is quiet.
             self.touch("queue")
             self.loud = True
-        prune_pairs(self.get("queue"), meta[0])
-        text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0])
+        prune_pairs(self.get("queue"), meta[0], other_queues=other_queues)
+        text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0], other_queues=other_queues)
         meta[0]["vagas"] = text
         meta[0]["vagasItens"] = items
-        meta[0]["grafoNos"], meta[0]["grafoSetas"] = queue_graph(self.get("queue"), meta[0], reasons)
+        meta[0]["grafoNos"], meta[0]["grafoSetas"] = queue_graph(
+            self.get("queue"), meta[0], reasons, other_queues=other_queues
+        )
         if update_canaries(self.get("queue"), meta[0], self.get("log")):
             self.touch("log")  # a canary reverted: the line goes into the publication
             self.loud = True
@@ -724,9 +761,10 @@ def stamp_early_start(s, pairs, row):
     if row is None or row["status"] != "aguardando" or row.get("started"):
         return
     q, meta = s.get("queue"), s.get("meta")[0]
-    _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY)
+    other_queues = load_other_queues(s.d)
+    _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY, other_queues=other_queues)
     if "freed" not in pairs and "plan" not in pairs:  # a ficha written in the same call has no verdicts yet (`drop_stale_pairs` runs after this)
-        marks = freed_marks(row, taking_of(q, starting, row), meta)
+        marks = freed_marks(row, taking_of(q, starting, row, other_queues=other_queues), meta)
         if marks:
             pairs["freed"] = " ".join(marks)
     if "cedo" in pairs:
@@ -797,6 +835,7 @@ def cmd_row(a):
     issue = norm_issue(a.issue)
     pairs = parse_pairs(a.pairs)
     validate_row_pairs(pairs, issue)
+    check_exclusive_owner_guard(a.dir, pairs)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
     check_phases_merged(pairs, row)
@@ -821,6 +860,7 @@ def cmd_row(a):
         if k in pairs:
             pairs[k] = to_int(k, pairs[k])
     if row is None:
+        check_row_reservation_guard(a.dir, issue)
         row = dict(QUEUE_EMPTY)
         row["issue"] = issue
         if "order" not in pairs:
@@ -862,6 +902,7 @@ def cmd_reentra(a):
         raise Erro(f"{issue} is not in the queue")
     if row["status"] != "recusada":
         raise Erro(f"{issue} is '{row['status']}': only a refused row re-enters")
+    check_row_reservation_guard(a.dir, issue)
     row.update({k: QUEUE_EMPTY[k] for k in REENTRA_CLEARED})  # `phases` comes back from the new ficha (`fill_phases`, all `todo`)
     row.update(status="aguardando", kind=pairs["kind"], plan=pairs["plan"], step="reentrou depois da recusa",
                phasesTotal=0, phasesDone=0)
@@ -2178,14 +2219,44 @@ def pair_cites(raw, field):
     return cites
 
 
-def pair_rows(q, issues):
-    """Both rows of a pair verdict must be in the queue and open (not `concluída` or `recusada`)."""
+def _find_other_row(issue, other_queues):
+    """Finds `issue` across `other_queues`, preferring a non-`recusada` row over a stale `recusada` one."""
+    fallback = None
+    for oq in other_queues or ():
+        other = find_row(oq["rows"], issue)
+        if other is None:
+            continue
+        if other["status"] != "recusada":
+            return other
+        fallback = fallback or other
+    return fallback
+
+
+def _find_row_across(q, issue, other_queues):
+    """Finds `issue` in `q` first, then in `other_queues`; returns `(row, in_local)` without letting a stale `recusada` shadow an open row."""
+    row = find_row(q, issue)
+    if row is not None and row["status"] != "recusada":
+        return row, True
+    other = _find_other_row(issue, other_queues)
+    if other is not None and other["status"] != "recusada":
+        return other, False
+    if row is not None:
+        return row, True
+    return (other, False) if other is not None else (None, False)
+
+
+def pair_rows(q, issues, other_queues=None):
+    """Both rows of a pair verdict must be open (not `concluída` or `recusada`); at least one must be in this queue."""
+    any_local = False
     for issue in issues:
-        row = find_row(q, issue)
+        row, in_local = _find_row_across(q, issue, other_queues)
         if row is None:
             raise Erro(f"{issue} is not in the queue")
         if row["status"] in ("concluída", "recusada"):
             raise Erro(f"{issue} is '{row['status']}': a pair verdict needs two open rows")
+        any_local = any_local or in_local
+    if not any_local:
+        raise Erro(f"{issues[0]} is not in the queue")
 
 
 def cmd_pair(a):
@@ -2201,7 +2272,7 @@ def cmd_pair(a):
     if len(verdicts) + (a.checking is not None) != 1:
         raise Erro("pair needs exactly one of free=<citations>, real=<citations> or --checking")
     s = open_session(a.dir)
-    pair_rows(s.get("queue"), (first, second))
+    pair_rows(s.get("queue"), (first, second), other_queues=load_other_queues(a.dir))
     cites = pair_cites(given[verdicts[0]], verdicts[0]) if verdicts else []
     entry = s.get("meta")[0].setdefault("conflictPairs", {}).setdefault(pair_key(first, second), {})
     entry.setdefault("free", [])
@@ -2245,14 +2316,25 @@ def drop_stale_pairs(s, issue, row, pairs):
     s.touch("log")
 
 
-def prune_pairs(q, meta):
+def _other_queues_live_issues(other_queues):
+    """Open, unmerged issue ids across `other_queues` (for preserving cross-queue pair verdicts)."""
+    live = set()
+    for oq in other_queues or ():
+        for r in oq["rows"]:
+            if r["status"] not in ("concluída", "recusada") and r["issue"] not in oq["merged"]:
+                live.add(r["issue"])
+    return live
+
+
+def prune_pairs(q, meta, other_queues=None):
     """Decision 8 of #4097, on every write: drops the pair entries with a row that is not open any more (`concluída`, `recusada`, in
     `meta.merged`, or gone from the queue)."""
     entries = meta.get("conflictPairs")
     if not entries:
         meta.pop("conflictPairs", None)
         return
-    live = {r["issue"] for r in q if r["status"] not in ("concluída", "recusada")} - set(meta.get("merged") or [])
+    live = ({r["issue"] for r in q if r["status"] not in ("concluída", "recusada")}
+            | _other_queues_live_issues(other_queues)) - set(meta.get("merged") or [])
     for k in [k for k in entries if any(i not in live for i in k.split())]:
         del entries[k]
     if not entries:
@@ -3157,9 +3239,9 @@ def cmd_published(a):
     print("alterados: meta.json")
 
 
-STORE_GITKEEP_DIRS = ("jobs", "leases", "events/inbox", "events/archive")
-STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "events/inbox", "events/archive", "handoffs", "dashboard")
-STORE_DEFAULT_PUSH_PATHS = "state,handoffs,README.md,dashboard,config"
+STORE_GITKEEP_DIRS = ("jobs", "leases", "reservations", "events/inbox", "events/archive")
+STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "reservations", "events/inbox", "events/archive", "handoffs", "dashboard")
+STORE_DEFAULT_PUSH_PATHS = "state,queues,reservations,handoffs,README.md,dashboard,config"
 
 STORE_DEFAULT_QUEUE_CONFIG = {
     "target_repo": "fabianofranca/mapping",
@@ -3606,8 +3688,18 @@ def cmd_pull(a):
     return 0
 
 
+def push_triggers_readme(norm_paths):
+    """True when the pushed paths include `state` or `queues` (or any file inside them)."""
+    return any(
+        p in ("state", "queues")
+        or p.startswith("state" + os.sep)
+        or p.startswith("queues" + os.sep)
+        for p in norm_paths
+    )
+
+
 def render_readme_for_push(repo_dir, raw_paths):
-    """Renders README.md from state (as `render-md --out` does) when the push carries `state`, listed or not; returns the paths to stage.
+    """Renders README.md from state (as `render-md --out` does) when the push carries `state` or `queues`; returns the paths to stage.
 
     A new list comes back when it rendered (with README.md added unless listed), the same list when it did not.
 
@@ -3615,14 +3707,14 @@ def render_readme_for_push(repo_dir, raw_paths):
     """
     norm = [os.path.normpath(p) for p in raw_paths]
     state_dir = os.path.join(repo_dir, "state")
-    if not os.path.isdir(state_dir) or not any(p == "state" or p.startswith("state" + os.sep) for p in norm):
+    if not os.path.isdir(state_dir) or not push_triggers_readme(norm):
         return raw_paths
-    q_rows, meta, log_entries = load_render_state(state_dir)
     cfg = load_render_config(state_dir, None)
     q_errors = validate_queue_config(cfg, partial=True) if cfg else []
     if q_errors:
         raise Erro("invalid config/queue.json: " + "; ".join(f"{key} — {reason}" for key, reason in q_errors))
-    write_render_output(os.path.join(repo_dir, "README.md"), "README.md", render_queue_markdown(q_rows, meta, log_entries, cfg, resolve_render_repo(None, cfg), tower=False))
+    readme_md = render_store_readme_markdown(state_dir, cfg, resolve_render_repo(None, cfg), tower=False)
+    write_render_output(os.path.join(repo_dir, "README.md"), "README.md", readme_md)
     return [*raw_paths] if "README.md" in norm else [*raw_paths, "README.md"]
 
 
@@ -3871,16 +3963,30 @@ def load_render_state(state_dir):
     return q_rows, meta_obj, log_entries
 
 
+def find_store_root(start_dir):
+    """Walks up from `start_dir` to the first folder containing `config/queue.json`, or returns None."""
+    if not start_dir:
+        return None
+    cur = os.path.abspath(start_dir)
+    while True:
+        if os.path.isfile(os.path.join(cur, "config", "queue.json")):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
 def load_render_config(state_dir, config_path):
     if config_path is not None:
         if not os.path.isfile(config_path):
             raise Erro(f"config file not found: {config_path}")
         target = config_path
     else:
-        candidate = os.path.normpath(os.path.join(state_dir, "..", "config", "queue.json"))
-        if not os.path.isfile(candidate):
+        store_root = find_store_root(state_dir)
+        if store_root is None:
             return {}
-        target = candidate
+        target = os.path.join(store_root, "config", "queue.json")
     try:
         with open(target, encoding="utf-8") as f:
             data = json.load(f)
@@ -4362,8 +4468,7 @@ def render_owner_commands_section(cfg):
     return lines
 
 
-def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
-    heading = "# Development Queue — Control Tower" if tower else "# Development Queue"
+def render_queue_body_lines(q_rows, meta, log_entries, cfg, repo):
     current_text = md_escape(meta.get("current")) or "—"
     slots_text = format_slots_md(q_rows, meta, cfg)
     raw_auto = cfg.get("auto_merge")
@@ -4373,8 +4478,6 @@ def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
     updated_text = format_updated_at_md(meta.get("updatedAt"))
 
     lines = [
-        heading,
-        "",
         f"- **Status:** {current_text}",
         f"- **Slots:** {slots_text}",
         f"- **Merge mode:** `{merge_mode}`",
@@ -4387,9 +4490,74 @@ def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
     lines.extend(render_completed_section(q_rows, meta, repo))
     lines.extend(render_rules_and_canaries_sections(meta))
     lines.extend(render_recent_log_section(log_entries))
+    return lines
+
+
+def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
+    heading = "# Development Queue — Control Tower" if tower else "# Development Queue"
+    lines = [heading, ""]
+    lines.extend(render_queue_body_lines(q_rows, meta, log_entries, cfg, repo))
     if tower:
         lines.extend(render_owner_commands_section(cfg))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def demote_markdown_headings(lines):
+    """Shifts markdown headings (`## ` .. `##### `) one level down for per-queue README sections."""
+    return [f"#{line}" if re.match(r"^#{2,5} ", line) else line for line in lines]
+
+
+def render_multi_queue_markdown(store_root, queues, cfg, repo):
+    """Renders `# Development Queue` with one `## Queue <label> (<key>, @<login>)` section per queue."""
+    lines = ["# Development Queue", ""]
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        q_state_dir = os.path.join(store_root, entry["folder"])
+        q_rows, meta, log_entries = load_render_state(q_state_dir)
+        lines.append(f"## Queue {entry['label']} ({key}, @{entry['owner_login']})")
+        lines.append("")
+        lines.extend(demote_markdown_headings(render_queue_body_lines(q_rows, meta, log_entries, cfg, repo)))
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_reservations_section(store_root, queues, current_now):
+    """Renders the README `## Reservations` section, or returns [] when no reservation exists (decision 21)."""
+    items = list_reservations(store_root)
+    if not items:
+        return []
+    lines = [
+        "## Reservations",
+        "",
+        "| Stage | Queue | Owner | Status | Until |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for res in items:
+        q_key = res["queue"]
+        q_entry = queues.get(q_key)
+        label = md_escape(queue_label_for(queues, q_key))
+        login = md_escape(res.get("owner_login") or (q_entry or {}).get("owner_login", ""))
+        state = reservation_status(res, find_queue_row(store_root, q_entry, res["issue"]), current_now)
+        until = format_hhmm(res["expires_at"])
+        lines.append(f"| {res['issue']} | {label} | @{login} | {state} | `{until}Z` |")
+    lines.append("")
+    return lines
+
+
+def render_store_readme_markdown(state_dir, cfg, repo, tower=False):
+    """Renders README (multi-queue when the store registry has >= 2 queues, byte-identical otherwise) or Control Tower."""
+    if not tower:
+        store_root = find_store_root(state_dir)
+        if store_root is not None:
+            queues, has_registry = load_store_queues(store_root, cfg)
+            if has_registry and len(queues) >= 2:
+                base = render_multi_queue_markdown(store_root, queues, cfg, repo)
+            else:
+                q_rows, meta, log_entries = load_render_state(state_dir)
+                base = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False)
+            res_lines = render_reservations_section(store_root, queues, now())
+            return (base + "\n" + "\n".join(res_lines).rstrip() + "\n") if res_lines else base
+    q_rows, meta, log_entries = load_render_state(state_dir)
+    return render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=tower)
 
 
 def write_render_output(dest, flag_name, content):
@@ -4402,7 +4570,6 @@ def write_render_output(dest, flag_name, content):
 
 
 def cmd_render_md(a):
-    q_rows, meta, log_entries = load_render_state(a.dir)
     cfg = load_render_config(a.dir, a.config)
     if cfg:
         q_errors = validate_queue_config(cfg, partial=True)
@@ -4412,16 +4579,16 @@ def cmd_render_md(a):
             return 1
     repo = resolve_render_repo(a.repo, cfg)
     if a.out is None and a.tower is None:
-        sys.stdout.write(render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False))
+        sys.stdout.write(render_store_readme_markdown(a.dir, cfg, repo, tower=False))
         return 0
     if a.out is not None and a.tower is not None:
         if os.path.abspath(a.out) == os.path.abspath(a.tower):
             raise Erro("--out and --tower cannot point to the same file")
     if a.out is not None:
-        readme_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False)
+        readme_md = render_store_readme_markdown(a.dir, cfg, repo, tower=False)
         write_render_output(a.out, "--out", readme_md)
     if a.tower is not None:
-        tower_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=True)
+        tower_md = render_store_readme_markdown(a.dir, cfg, repo, tower=True)
         write_render_output(a.tower, "--tower", tower_md)
     return 0
 
@@ -4472,30 +4639,25 @@ def is_plain_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def validate_queue_config(cfg, partial=False):
-    errors = []
-    if not isinstance(cfg, dict):
-        return [("root", "must be a JSON object")]
-    int_keys = ("paralelo", "default_lease_ttl_minutes", "tester_lease_ttl_minutes")
-    for key in int_keys:
-        if partial and key not in cfg:
+def validate_pos_int_keys(cfg, keys, optional, errors):
+    for key in keys:
+        if optional and key not in cfg:
             continue
         val = cfg.get(key)
         if not (is_plain_int(val) and val >= 1):
             errors.append((key, "must be an integer >= 1"))
-    if "max_attempts" in cfg:
-        val = cfg["max_attempts"]
-        if not (is_plain_int(val) and val >= 1):
-            errors.append(("max_attempts", "must be an integer >= 1"))
-    if "max_sessions" in cfg:
-        if not (is_plain_int(cfg["max_sessions"]) and cfg["max_sessions"] >= 1):
-            errors.append(("max_sessions", "must be an integer >= 1"))
-    if "job_board" in cfg:
-        if cfg["job_board"] not in ("on", "off"):
-            errors.append(("job_board", "must be 'on' or 'off'"))
-    if not partial or "escalate_tier_on_retry" in cfg:
-        if not isinstance(cfg.get("escalate_tier_on_retry"), bool):
-            errors.append(("escalate_tier_on_retry", "must be a boolean"))
+
+
+def validate_queue_config(cfg, partial=False):
+    errors = []
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    validate_pos_int_keys(cfg, ("paralelo", "default_lease_ttl_minutes", "tester_lease_ttl_minutes"), partial, errors)
+    validate_pos_int_keys(cfg, ("max_attempts", "max_sessions", "stage_reservation_ttl_hours"), True, errors)
+    if "job_board" in cfg and cfg["job_board"] not in ("on", "off"):
+        errors.append(("job_board", "must be 'on' or 'off'"))
+    if (not partial or "escalate_tier_on_retry" in cfg) and not isinstance(cfg.get("escalate_tier_on_retry"), bool):
+        errors.append(("escalate_tier_on_retry", "must be a boolean"))
     return errors
 
 
@@ -4647,8 +4809,300 @@ def validate_tools_config(cfg):
     return errors
 
 
+QUEUE_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,39}$")
+QUEUE_LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9 ._-]{0,29}$")
+DEFAULT_QUEUE_KEY = "default"
+DEFAULT_QUEUE_LABEL = "default"
+DEFAULT_QUEUE_FOLDER = "state"
+MIN_LOCK_TTL_MINUTES = 30
+DEFAULT_LOCK_TTL_MINUTES = 150
+
+
+def validate_queue_folder(prefix, key, entry, expected_owner):
+    """Validates `folder` (and default key/owner rules) for one `config/queues.json` entry."""
+    errors = []
+    if key == DEFAULT_QUEUE_KEY and expected_owner:
+        owner = entry.get("owner_login")
+        if non_empty_string(owner) and owner.strip() != expected_owner:
+            errors.append((f"{prefix}.owner_login", "must match config/queue.json owner_login"))
+    folder = entry.get("folder")
+    if folder == DEFAULT_QUEUE_FOLDER:
+        if key != DEFAULT_QUEUE_KEY:
+            errors.append((f"{prefix}.folder", "only the 'default' queue may use folder 'state'"))
+        return errors, True
+    if key == DEFAULT_QUEUE_KEY:
+        errors.append((f"{prefix}.folder", "default queue must use folder 'state'"))
+    elif folder != f"queues/{key}/state":
+        errors.append((f"{prefix}.folder", f"must be 'queues/{key}/state'"))
+    return errors, False
+
+
+def validate_queue_label(prefix, entry, seen_labels):
+    """Validates a queue entry's `label` format and uniqueness."""
+    label = entry.get("label")
+    if not (isinstance(label, str) and QUEUE_LABEL_RE.fullmatch(label)):
+        return [(f"{prefix}.label", "label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$")]
+    if label in seen_labels:
+        return [(f"{prefix}.label", f"duplicate label '{label}'")]
+    seen_labels.add(label)
+    return []
+
+
+def validate_lock_ttl(prefix, entry):
+    """Validates optional `lock_ttl_minutes` (>= 30) on a queue entry."""
+    if "lock_ttl_minutes" not in entry:
+        return []
+    ttl = entry["lock_ttl_minutes"]
+    if not (is_plain_int(ttl) and ttl >= MIN_LOCK_TTL_MINUTES):
+        return [(f"{prefix}.lock_ttl_minutes", "must be an integer >= 30")]
+    return []
+
+
+def validate_queue_entry(key, entry, expected_owner, seen_labels):
+    """Validates one `<key>: {...}` entry of `config/queues.json`; returns `(errors, is_state_folder)`."""
+    prefix = f"queues.{key}"
+    errors = []
+    if not (isinstance(key, str) and QUEUE_KEY_RE.fullmatch(key)):
+        errors.append((prefix, "key must match ^[a-z0-9][a-z0-9-]{2,39}$"))
+    if not isinstance(entry, dict):
+        errors.append((prefix, "must be a JSON object"))
+        return errors, False
+    if not non_empty_string(entry.get("owner_login")):
+        errors.append((f"{prefix}.owner_login", "must be a non-empty string"))
+    errors.extend(validate_queue_label(prefix, entry, seen_labels))
+    folder_errors, is_state = validate_queue_folder(prefix, key, entry, expected_owner)
+    errors.extend(folder_errors)
+    errors.extend(validate_lock_ttl(prefix, entry))
+    return errors, is_state
+
+
+def validate_queues_config(cfg, queue_cfg=None):
+    """Validates `config/queues.json` (decision 6 of #4476); returns list of `(key, reason)` pairs."""
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    queues = cfg.get("queues")
+    if not isinstance(queues, dict):
+        return [("queues", "must be a JSON object")]
+    expected_owner = (
+        queue_cfg["owner_login"].strip()
+        if isinstance(queue_cfg, dict) and non_empty_string(queue_cfg.get("owner_login"))
+        else ""
+    )
+    errors, seen_labels, state_count = [], set(), 0
+    for key, entry in queues.items():
+        entry_errors, is_state = validate_queue_entry(key, entry, expected_owner, seen_labels)
+        errors.extend(entry_errors)
+        if is_state:
+            state_count += 1
+    if state_count != 1:
+        msg = "must declare exactly one queue with folder 'state'" if state_count == 0 else "must declare only one queue with folder 'state'"
+        errors.append(("queues", msg))
+    return errors
+
+
+def load_optional_queues_errors(store_dir, queue_cfg):
+    """Validates `config/queues.json` when present in `store_dir`; returns formatted `invalid:` lines."""
+    queues_path = os.path.join(store_dir, "config", "queues.json")
+    if not os.path.exists(queues_path):
+        return []
+    try:
+        with open(queues_path, encoding="utf-8") as f:
+            queues_cfg = json.load(f)
+    except OSError as e:
+        return [f"invalid: config/queues.json: file — {e.strerror or e}"]
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        return [f"invalid: config/queues.json: json — {e}"]
+    return [f"invalid: config/queues.json: {k} — {r}" for k, r in validate_queues_config(queues_cfg, queue_cfg)]
+
+
+def default_queue_entry(queue_cfg):
+    """Returns the implicit default queue entry backed by `state/`."""
+    owner = (
+        queue_cfg["owner_login"].strip()
+        if isinstance(queue_cfg, dict) and non_empty_string(queue_cfg.get("owner_login"))
+        else DEFAULT_OWNER_LOGIN
+    )
+    return {"owner_login": owner, "label": DEFAULT_QUEUE_LABEL, "folder": DEFAULT_QUEUE_FOLDER}
+
+
+def ordered_queue_keys(queues):
+    """Returns queue keys in deterministic order: `default` first, then remaining keys sorted."""
+    rest = sorted(k for k in queues if k != DEFAULT_QUEUE_KEY)
+    return ([DEFAULT_QUEUE_KEY] + rest) if DEFAULT_QUEUE_KEY in queues else rest
+
+
+def load_store_queues(store_dir, queue_cfg=None):
+    """Loads `config/queues.json` if present (validating it), or returns the implicit default queue."""
+    if queue_cfg is None:
+        q_path = os.path.join(store_dir, "config", "queue.json")
+        if os.path.isfile(q_path):
+            queue_cfg = load_render_config(store_dir, q_path)
+        else:
+            queue_cfg = {}
+    queues_path = os.path.join(store_dir, "config", "queues.json")
+    if not os.path.isfile(queues_path):
+        return {DEFAULT_QUEUE_KEY: default_queue_entry(queue_cfg)}, False
+    try:
+        with open(queues_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise Erro(f"invalid config/queues.json: {e}")
+    q_errors = validate_queues_config(data, queue_cfg)
+    if q_errors:
+        raise Erro("invalid config/queues.json: " + "; ".join(f"{k} — {r}" for k, r in q_errors))
+    return data["queues"], True
+
+
+def queue_for_state_dir(state_dir):
+    """Returns `(key, entry, total_queues)` for `state_dir` inside a store, or None outside a store."""
+    store_root = find_store_root(state_dir)
+    if store_root is None:
+        return None
+    queues, _ = load_store_queues(store_root)
+    target = os.path.realpath(state_dir)
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        if os.path.realpath(os.path.join(store_root, entry["folder"])) == target:
+            return key, entry, len(queues)
+    return None
+
+
+def cmd_queue_add(a):
+    """Adds a guest queue (`queues/<key>/state`) and updates `config/queues.json` (decision 7 of #4476)."""
+    store_dir = a.dir
+    q_cfg_path = os.path.join(store_dir, "config", "queue.json")
+    if not os.path.isfile(q_cfg_path):
+        raise Erro(f"config/queue.json not found in {store_dir}")
+    queue_cfg = load_render_config(store_dir, q_cfg_path)
+    if not non_empty_string(a.owner):
+        raise Erro("--owner must be a non-empty string")
+    owner = a.owner.strip()
+    label = a.label or ""
+    if not QUEUE_LABEL_RE.fullmatch(label):
+        raise Erro("label must match ^[a-z0-9][a-z0-9 ._-]{0,29}$")
+    queues, _ = load_store_queues(store_dir, queue_cfg)
+    if any(entry.get("label") == label for entry in queues.values()):
+        raise Erro(f"label already in use: '{label}'")
+    key = f"q-{secrets.token_hex(4)}"
+    while key in queues:
+        key = f"q-{secrets.token_hex(4)}"
+    folder = f"queues/{key}/state"
+    init_empty_state(os.path.join(store_dir, "queues", key, "state"), force=False)
+    updated = dict(queues)
+    updated[key] = {"owner_login": owner, "label": label, "folder": folder}
+    write_json_atomic(os.path.join(store_dir, "config", "queues.json"), {"queues": updated}, indent=2)
+    print(f"queue added: {key} ({label}, @{owner}), folder {folder}")
+    return 0
+
+
+def coordinator_lock_rel(queue_key):
+    """Returns the relative path of a queue's coordinator lock file inside the store."""
+    return f"queues/{queue_key}/coordinator.json"
+
+
+def read_coordinator_lock(store_dir, queue_key):
+    """Reads and validates a queue's coordinator lock file, or returns None if absent/invalid."""
+    data = read_single_json(os.path.join(store_dir, coordinator_lock_rel(queue_key)))
+    if data is None or not non_empty_string(data.get("session")):
+        return None
+    exp_raw = data.get("expires_at")
+    if not isinstance(exp_raw, str):
+        return None
+    try:
+        check_iso(exp_raw)
+    except Erro:
+        return None
+    return data
+
+
+def lock_is_live(lock_data, current_now):
+    """Returns True when a coordinator lock dict has not expired against `current_now`."""
+    if not lock_data:
+        return False
+    try:
+        return check_iso(lock_data.get("expires_at", "")) >= current_now
+    except Erro:
+        return False
+
+
+def format_locked_line(queue_key, lock_data):
+    """Formats the contention line for a held coordinator lock."""
+    renewed = format_hhmm(lock_data.get("renewed_at", ""))
+    until = format_hhmm(lock_data.get("expires_at", ""))
+    return f"locked: {queue_key} by {lock_data.get('session', '')} (renewed {renewed}Z, until {until}Z)"
+
+
+def format_queue_lock_show(store_root, queue_key, current_now):
+    """Formats the `lock:` line printed by `show` right after `queue:`."""
+    lock_data = read_coordinator_lock(store_root, queue_key) if store_root else None
+    if lock_data is None:
+        return "lock: free"
+    until = format_hhmm(lock_data["expires_at"])
+    if lock_is_live(lock_data, current_now):
+        return f"lock: {lock_data['session']} until {until}Z"
+    return f"lock: expired {until}Z"
+
+
+def queue_lock_display(store_dir, queue_key, current_now):
+    """Returns `<holder>` when a queue's lock is live, else `free`."""
+    lock_data = read_coordinator_lock(store_dir, queue_key)
+    if lock_data is not None and lock_is_live(lock_data, current_now):
+        return lock_data["session"]
+    return "free"
+
+
+def filter_store_queues(queues, key_filter=None, login_filter=None, holder_filter=None, store_dir=None):
+    """Returns ordered `(key, entry)` pairs matching optional `--key`, `--login`, and `--holder` filters."""
+    matched = []
+    for key in ordered_queue_keys(queues):
+        entry = queues[key]
+        if key_filter is not None and key != key_filter:
+            continue
+        if login_filter is not None and entry["owner_login"] != login_filter:
+            continue
+        if holder_filter is not None:
+            lock_data = read_coordinator_lock(store_dir, key) if store_dir else None
+            if lock_data is None or lock_data.get("session") != holder_filter:
+                continue
+        matched.append((key, entry))
+    return matched
+
+
+def ensure_store_dir(store_dir):
+    """Verifies `store_dir` is an existing queue store (has `config/queue.json` or `state/`)."""
+    has_cfg = os.path.isfile(os.path.join(store_dir, "config", "queue.json"))
+    has_state = os.path.isdir(os.path.join(store_dir, DEFAULT_QUEUE_FOLDER))
+    if not (os.path.isdir(store_dir) and (has_cfg or has_state)):
+        raise Erro(f"not a queue store: {store_dir}")
+
+
+def cmd_queues(a):
+    """Lists registered queues in a store, optionally filtered by `--login`, `--holder`, or `--key` (decision 8 of #4476)."""
+    store_dir = a.dir
+    ensure_store_dir(store_dir)
+    queues, _ = load_store_queues(store_dir)
+    if a.key is not None and a.key not in queues:
+        print(f"no queue {a.key}")
+        return 1
+    holder_filter = getattr(a, "holder", None)
+    matched = filter_store_queues(
+        queues, key_filter=a.key, login_filter=a.login, holder_filter=holder_filter, store_dir=store_dir
+    )
+    if holder_filter is not None and not matched:
+        print(f"no queue held by {holder_filter}")
+        return 1
+    current_now = now()
+    for key, entry in matched:
+        lock_state = queue_lock_display(store_dir, key, current_now)
+        print(f"{key} {entry['label']} @{entry['owner_login']} {entry['folder']} lock {lock_state}")
+    has_filter = a.key is not None or a.login is not None or holder_filter is not None
+    if has_filter and len(matched) == 1:
+        print(f"folder: {os.path.normpath(os.path.join(store_dir, matched[0][1]['folder']))}")
+    return 0
+
+
 def load_store_configs(store_dir):
-    """Loads and validates config/queue.json and config/tools.json.
+    """Loads and validates config/queue.json, config/tools.json, and optional config/queues.json.
 
     Returns (queue_cfg, tools_cfg, error_lines). Missing job_board/max_attempts default to off/3.
     """
@@ -4683,6 +5137,8 @@ def load_store_configs(store_dir):
     else:
         for key, reason in validate_tools_config(tools_cfg):
             error_lines.append(f"invalid: config/tools.json: {key} — {reason}")
+
+    error_lines.extend(load_optional_queues_errors(store_dir, queue_cfg))
 
     return queue_cfg, tools_cfg, error_lines
 
@@ -4930,12 +5386,12 @@ def escalated_effort(base_effort, attempt, escalate):
     return EFFORTS[min(idx + (attempt - 1), len(EFFORTS) - 1)]
 
 
-def can_sync_row(r, q, merged):
+def can_sync_row(r, q, merged, other_queues=None):
     """True when an `esperando entrega` row has all holders resolved with at least one merged."""
     holders = (r.get("cedo") or "").split()
     if not holders:
         return False
-    outcomes = [holder_outcome(h, q, merged) for h in holders]
+    outcomes = [holder_outcome(h, q, merged, other_queues=other_queues) for h in holders]
     return all(outcomes) and "mesclada" in outcomes
 
 
@@ -5051,7 +5507,8 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
 
     closing_design, design_waiting = compute_design_waiting(q, live_leases, mapping_dir)
 
-    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
+    other_queues = load_other_queues(state_dir)
+    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting, other_queues=other_queues)
     agora_set = set(agora)
 
     jobs_out = []
@@ -5120,7 +5577,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
                 requires = ["code", "claude-design"] if req_ds else ["code"]
                 if unknown_ds:
                     unknown_design_ids.add(job_id_for(r["issue"], "closing"))
-        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
+        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged, other_queues=other_queues):
             kind = "sync_main"
             code = next_sync_code(row_phases)
         elif status == "concluída" and r.get("review") == "pending":
@@ -5524,6 +5981,11 @@ def cmd_brief(a):
 
 
 def cmd_pin(a):
+    store_root = find_store_root(a.dir)
+    if store_root is not None:
+        default_state = os.path.realpath(os.path.join(store_root, DEFAULT_QUEUE_FOLDER))
+        if os.path.realpath(a.dir) != default_state:
+            raise Erro("pin: runner jobs run only from the default queue")
     if a.clear and a.tool is not None:
         raise Erro("specify either <tool> or --clear, not both")
     if not a.clear and not a.tool:
@@ -5531,7 +5993,11 @@ def cmd_pin(a):
 
     tool = "" if a.clear else a.tool
     if tool:
-        tools_path = os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        tools_path = (
+            os.path.join(store_root, "config", "tools.json")
+            if store_root is not None
+            else os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        )
         if os.path.isfile(tools_path):
             try:
                 with open(tools_path, encoding="utf-8") as f:
@@ -5901,6 +6367,739 @@ def cmd_release(a):
         print(f"lease lost: {job_id}")
         return 1
     print(f"released: {job_id}")
+    return 0
+
+
+def read_remote_json(repo_dir, remote, branch, rel_path):
+    """Reads a JSON object from `<remote>/<branch>:<rel_path>`, or returns None."""
+    show = run_git(repo_dir, "show", f"{remote}/{branch}:{rel_path}")
+    if show.returncode != 0:
+        return None
+    try:
+        data = json.loads(show.stdout)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def can_acquire_lock(lock_data, session_id, previous_id, current_now):
+    """Returns True when `session_id` may acquire or renew a coordinator lock."""
+    if lock_data is None or not lock_is_live(lock_data, current_now):
+        return True
+    holder = lock_data.get("session")
+    return holder == session_id or (previous_id is not None and holder == previous_id)
+
+
+def build_lock_payload(queue_key, entry, session_id, existing, current_now):
+    """Builds the `queues/<key>/coordinator.json` payload (decision 10 of #4476)."""
+    raw_ttl = entry.get("lock_ttl_minutes")
+    ttl = raw_ttl if (is_plain_int(raw_ttl) and raw_ttl >= MIN_LOCK_TTL_MINUTES) else DEFAULT_LOCK_TTL_MINUTES
+    expires_at = iso_plus_minutes(current_now, ttl)
+    is_renewal = (
+        existing is not None
+        and existing.get("session") == session_id
+        and lock_is_live(existing, current_now)
+        and isinstance(existing.get("acquired_at"), str)
+    )
+    acquired_at = existing["acquired_at"] if is_renewal else current_now
+    return {
+        "v": 1,
+        "queue": queue_key,
+        "session": session_id,
+        "owner_login": entry["owner_login"],
+        "acquired_at": acquired_at,
+        "renewed_at": current_now,
+        "expires_at": expires_at,
+    }
+
+
+def validate_lock_target(repo_dir, queue_key, login):
+    """Validates that `queue_key` exists in the store and belongs to `login` (when given)."""
+    ensure_store_dir(repo_dir)
+    queues, _ = load_store_queues(repo_dir)
+    if queue_key not in queues:
+        return None, f"no queue {queue_key}"
+    entry = queues[queue_key]
+    if login is not None and login != entry["owner_login"]:
+        return None, f"not your queue: {queue_key} belongs to @{entry['owner_login']}"
+    return entry, None
+
+
+def commit_lock_file(repo_dir, remote, branch, lock_rel, lock_path, lock_data, message):
+    """Writes, stages, and commits the lock file; returns False when nothing changed."""
+    write_text_atomic(lock_path, json.dumps(lock_data, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    added = run_git(repo_dir, "add", "--", lock_rel)
+    if added.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    if run_git(repo_dir, "diff", "--cached", "--quiet", "--", lock_rel).returncode == 0:
+        return False
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", lock_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+    return True
+
+
+def report_lock_lost(repo_dir, queue_key, fallback):
+    """Prints the winning holder from the local checkout (after reset) or a fallback line."""
+    remote_lock = read_coordinator_lock(repo_dir, queue_key)
+    print(format_locked_line(queue_key, remote_lock) if remote_lock is not None else fallback)
+
+
+def recheck_lock_after_rebase(repo_dir, remote, branch, queue_key, login, session_id, previous_id, current_now):
+    """Re-checks remote lock and queue ownership after a clean rebase."""
+    remote_lock = read_remote_json(repo_dir, remote, branch, coordinator_lock_rel(queue_key))
+    if remote_lock is not None and not can_acquire_lock(remote_lock, session_id, previous_id, current_now):
+        reset_to_remote(repo_dir, remote, branch)
+        print(format_locked_line(queue_key, remote_lock))
+        return False
+    _, err_msg = validate_lock_target(repo_dir, queue_key, login)
+    if err_msg is not None:
+        reset_to_remote(repo_dir, remote, branch)
+        print(err_msg)
+        return False
+    return True
+
+
+def push_lock_acquire(repo_dir, remote, branch, retries, queue_key, login, session_id, previous_id, current_now):
+    """Pushes a committed lock with rebase+recheck retry; first push wins."""
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            return True
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            break
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            report_lock_lost(repo_dir, queue_key, f"locked: {queue_key} (conflict)")
+            return False
+        if not recheck_lock_after_rebase(repo_dir, remote, branch, queue_key, login, session_id, previous_id, current_now):
+            return False
+    reset_to_remote(repo_dir, remote, branch)
+    report_lock_lost(repo_dir, queue_key, f"locked: {queue_key} (push retries exhausted)")
+    return False
+
+
+def release_queue_lock(repo_dir, remote, branch, retries, queue_key, session_id):
+    """Deletes `queues/<key>/coordinator.json` and pushes only when `session_id` holds it."""
+    lock_rel = coordinator_lock_rel(queue_key)
+    lock_path = os.path.join(repo_dir, lock_rel)
+    existing = read_coordinator_lock(repo_dir, queue_key)
+    if existing is None or existing.get("session") != session_id:
+        if existing is not None and lock_is_live(existing, now()):
+            print(format_locked_line(queue_key, existing))
+        else:
+            print(f"lock not held by {session_id}: {queue_key}")
+        return 1
+    try:
+        os.unlink(lock_path)
+    except OSError as e:
+        raise Erro(f"cannot delete {lock_rel}: {e.strerror or e}")
+    staged = run_git(repo_dir, "add", "-A", "--", lock_rel)
+    if staged.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(staged)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"release lock {queue_key} ({session_id})", "--", lock_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        report_lock_lost(repo_dir, queue_key, f"lock not held by {session_id}: {queue_key}")
+        return 1
+    print(f"lock released: {queue_key}")
+    return 0
+
+
+def parse_lock_args(a):
+    """Validates and normalizes `lock` CLI arguments."""
+    queue_key = (a.queue or "").strip()
+    if not queue_key:
+        raise Erro("--queue must be a non-empty string")
+    if not non_empty_string(a.session):
+        raise Erro("--session must be a non-empty string")
+    session_id = a.session.strip()
+    login = a.login.strip() if non_empty_string(a.login) else None
+    if not a.release and login is None:
+        raise Erro("--login is required unless --release is set")
+    previous_id = a.previous.strip() if non_empty_string(a.previous) else None
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    if a.retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    return queue_key, session_id, login, previous_id, remote, branch, a.retries
+
+
+def cmd_lock(a):
+    """Acquires, renews, or releases a queue's coordinator lock via optimistic Git push (decision 10 of #4476)."""
+    repo_dir = a.dir
+    queue_key, session_id, login, previous_id, remote, branch, retries = parse_lock_args(a)
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+    entry, err_msg = validate_lock_target(repo_dir, queue_key, login)
+    if err_msg is not None:
+        print(err_msg)
+        return 1
+    if a.release:
+        return release_queue_lock(repo_dir, remote, branch, retries, queue_key, session_id)
+    current_now = now()
+    existing = read_coordinator_lock(repo_dir, queue_key)
+    if not can_acquire_lock(existing, session_id, previous_id, current_now):
+        print(format_locked_line(queue_key, existing))
+        return 1
+    lock_data = build_lock_payload(queue_key, entry, session_id, existing, current_now)
+    lock_rel = coordinator_lock_rel(queue_key)
+    committed = commit_lock_file(
+        repo_dir, remote, branch, lock_rel, os.path.join(repo_dir, lock_rel), lock_data, f"lock {queue_key} ({session_id})"
+    )
+    if committed and not push_lock_acquire(repo_dir, remote, branch, retries, queue_key, login, session_id, previous_id, current_now):
+        return 1
+    print(f"lock: {queue_key} held by {session_id} until {format_hhmm(lock_data['expires_at'])}Z")
+    return 0
+
+
+DEFAULT_STAGE_RESERVATION_TTL_HOURS = 24
+RESERVATION_FINAL_STATUS = ("concluída", "recusada")
+RESERVATION_FILE_RE = re.compile(r"^stage-(\d+)\.json$")
+
+
+def reservation_rel(issue):
+    """Returns the store-relative path `reservations/stage-<n>.json` for a normalized issue."""
+    return f"reservations/stage-{issue.lstrip('#')}.json"
+
+
+def iso_plus_hours(iso_str, hours):
+    return iso_plus_minutes(iso_str, hours * 60)
+
+
+def stage_reservation_ttl_hours(store_dir, queue_cfg=None):
+    """Returns `stage_reservation_ttl_hours` from `config/queue.json`, defaulting to 24 (decision 17)."""
+    if queue_cfg is None:
+        q_path = os.path.join(store_dir, "config", "queue.json")
+        queue_cfg = load_render_config(store_dir, q_path) if os.path.isfile(q_path) else {}
+    raw = (queue_cfg or {}).get("stage_reservation_ttl_hours")
+    return raw if (is_plain_int(raw) and raw >= 1) else DEFAULT_STAGE_RESERVATION_TTL_HOURS
+
+
+def valid_reservation_obj(data):
+    """Returns True when `data` has the required stage reservation fields and valid ISO timestamps."""
+    if not isinstance(data, dict):
+        return False
+    if not all(non_empty_string(data.get(k)) for k in ("issue", "queue", "owner_login", "expires_at")):
+        return False
+    try:
+        check_iso(data["expires_at"])
+    except Erro:
+        return False
+    return True
+
+
+def read_reservation(store_dir, issue):
+    """Reads `reservations/stage-<n>.json`, returning None when absent or malformed."""
+    data = read_single_json(os.path.join(store_dir, reservation_rel(issue)))
+    return data if valid_reservation_obj(data) else None
+
+
+def list_reservations(store_dir):
+    """Lists all valid stage reservations in `<store>/reservations/`, sorted by issue number."""
+    res_dir = os.path.join(store_dir, "reservations")
+    if not os.path.isdir(res_dir):
+        return []
+    items = []
+    for name in sorted(os.listdir(res_dir)):
+        m = RESERVATION_FILE_RE.fullmatch(name)
+        if not m:
+            continue
+        data = read_single_json(os.path.join(res_dir, name))
+        if valid_reservation_obj(data):
+            items.append((int(m.group(1)), data))
+    items.sort(key=lambda pair: pair[0])
+    return [data for _, data in items]
+
+
+def row_is_started_active(row):
+    """True when a row is started (active `STARTED_STATUS` or `aguardando` with `started` set)."""
+    return bool(row and is_started(row))
+
+
+def is_reservation_store(store_root):
+    """True when `store_root` is an actual queue store (not a bare `../config/queue.json` fixture)."""
+    if store_root is None:
+        return False
+    return any(
+        os.path.exists(os.path.join(store_root, rel))
+        for rel in (
+            "reservations",
+            os.path.join("config", "queues.json"),
+            os.path.join("config", "tools.json"),
+            ".git",
+        )
+    )
+
+
+def reservation_status(res, owner_row, current_now):
+    """Returns `'started'`, `'reserved'`, or `'expired'` for a reservation (decisions 17, 21)."""
+    if row_is_started_active(owner_row):
+        return "started"
+    return "reserved" if check_iso(res["expires_at"]) >= current_now else "expired"
+
+
+def queue_label_for(queues, queue_key):
+    entry = queues.get(queue_key)
+    return entry["label"] if entry else queue_key
+
+
+def find_queue_row(store_dir, queue_entry, issue):
+    """Reads `issue` from a queue entry's `queue.json`, or returns None if absent."""
+    if not queue_entry:
+        return None
+    q_dir = os.path.join(store_dir, queue_entry["folder"])
+    if not os.path.isfile(os.path.join(q_dir, "queue.json")):
+        return None
+    return find_row(load(q_dir, "queue"), issue)
+
+
+def resolve_queue_folder(state_dir):
+    """Resolves `(store_root, queue_key, queue_entry)` for a store queue folder, or raises Erro."""
+    store_root = find_store_root(state_dir)
+    q_info = queue_for_state_dir(state_dir) if store_root is not None else None
+    if store_root is None or q_info is None:
+        raise Erro(f"folder is not a registered queue state folder inside a store: {state_dir}")
+    return store_root, q_info[0], q_info[1]
+
+
+def check_row_reservation_guard(state_dir, issue):
+    """Decision 20: in a store queue folder, creating a new row or `reentra` requires this queue's live reservation."""
+    q_info = queue_for_state_dir(state_dir)
+    store_root = find_store_root(state_dir) if q_info is not None else None
+    if q_info is None or not is_reservation_store(store_root):
+        return
+    queue_key = q_info[0]
+    res = read_reservation(store_root, issue)
+    if res is None or res.get("queue") != queue_key or check_iso(res["expires_at"]) < now():
+        raise Erro(f"no reservation: take {issue} first")
+
+
+def unreserved_queue_issues(q, live_issues):
+    """Returns non-final row issues in `q` that do not have a live reservation."""
+    return [
+        r["issue"] for r in q
+        if r.get("status") not in RESERVATION_FINAL_STATUS and r["issue"] not in live_issues
+    ]
+
+
+def format_show_reservation_lines(state_dir, q, current_now):
+    """Formats `reservations:` and `without reservation:` lines for `show` inside a store (decisions 5, 21)."""
+    q_info = queue_for_state_dir(state_dir)
+    store_root = find_store_root(state_dir) if q_info is not None else None
+    if q_info is None or not is_reservation_store(store_root):
+        return []
+    queue_key = q_info[0]
+    parts = []
+    live_issues = set()
+    for res in list_reservations(store_root):
+        if res["queue"] != queue_key:
+            continue
+        st = reservation_status(res, find_row(q, res["issue"]), current_now)
+        parts.append(f"{res['issue']} {st} (until {format_hhmm(res['expires_at'])}Z)")
+        if st != "expired":
+            live_issues.add(res["issue"])
+    unreserved = unreserved_queue_issues(q, live_issues)
+    return [
+        "reservations: " + (", ".join(parts) or "none"),
+        "without reservation: " + (", ".join(unreserved) or "none"),
+    ]
+
+
+def stage_and_commit_paths(repo_dir, remote, branch, rel_paths, message):
+    """Stages `rel_paths` (including deletions) and commits when staged changes exist."""
+    unique_paths = list(dict.fromkeys(rel_paths))
+    if not unique_paths:
+        return False
+    added = run_git(repo_dir, "add", "-A", "--", *unique_paths)
+    if added.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    if run_git(repo_dir, "diff", "--cached", "--quiet", "--", *unique_paths).returncode == 0:
+        return False
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", *unique_paths)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+    return True
+
+
+def run_optimistic_store_op(store_root, remote, branch, retries, op_fn):
+    """Runs `op_fn()` -> `(result, committed)` with reset+retry on non-fast-forward push."""
+    result = None
+    for attempt in range(1, retries + 1):
+        result, committed = op_fn()
+        if not committed:
+            return result
+        pushed = run_git(store_root, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            return result
+        err_text = git_error_text(pushed)
+        reset_to_remote(store_root, remote, branch)
+        if not is_non_fast_forward(err_text):
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            raise Erro(f"git push failed after {retries} attempts ({remote}/{branch}): {err_text}")
+    return result
+
+
+def check_other_queue_rows_for_take(store_root, queues, queue_key, issue, existing):
+    """Returns a `taken:` message if another queue holds a blocking non-final row for `issue`."""
+    for okey in ordered_queue_keys(queues):
+        if okey == queue_key:
+            continue
+        oentry = queues[okey]
+        orow = find_queue_row(store_root, oentry, issue)
+        if orow is None or orow.get("status") in RESERVATION_FINAL_STATUS:
+            continue
+        if row_is_started_active(orow) or existing is None:
+            return f"taken: {issue} is a row of queue {oentry['label']}"
+    return None
+
+
+def check_take_conflict(store_root, queues, queue_key, issue, current_now):
+    """Returns a `taken:` refusal line if another queue blocks `take` on `issue`, else None."""
+    existing = read_reservation(store_root, issue)
+    if existing is not None and existing["queue"] != queue_key:
+        other_key = existing["queue"]
+        other_entry = queues.get(other_key)
+        other_row = find_queue_row(store_root, other_entry, issue)
+        if reservation_status(existing, other_row, current_now) != "expired":
+            label = queue_label_for(queues, other_key)
+            login = existing.get("owner_login") or (other_entry or {}).get("owner_login", "")
+            return f"taken: {issue} by queue {label} (@{login}) until {format_hhmm(existing['expires_at'])}Z"
+    return check_other_queue_rows_for_take(store_root, queues, queue_key, issue, existing)
+
+
+def build_reservation_payload(issue, queue_key, queue_entry, session_id, existing, own_row, current_now, ttl_hours):
+    """Builds `reservations/stage-<n>.json` payload (decisions 15, 16, 17)."""
+    is_own_live = (
+        existing is not None
+        and existing.get("queue") == queue_key
+        and reservation_status(existing, own_row, current_now) != "expired"
+        and isinstance(existing.get("reserved_at"), str)
+    )
+    reserved_at = existing["reserved_at"] if is_own_live else current_now
+    return {
+        "v": 1,
+        "issue": issue,
+        "queue": queue_key,
+        "owner_login": queue_entry["owner_login"],
+        "session": session_id,
+        "reserved_at": reserved_at,
+        "renewed_at": current_now,
+        "expires_at": iso_plus_hours(current_now, ttl_hours),
+    }
+
+
+def attempt_take_once(store_root, queue_key, issues, session_id, current_now, remote, branch):
+    """Evaluates, writes, and commits all eligible stage reservations for one push attempt."""
+    queues, _ = load_store_queues(store_root)
+    queue_entry = queues[queue_key]
+    ttl_hours = stage_reservation_ttl_hours(store_root)
+    outcomes = []
+    rel_paths = []
+    reserved_issues = []
+    for issue in issues:
+        conflict = check_take_conflict(store_root, queues, queue_key, issue, current_now)
+        if conflict is not None:
+            outcomes.append(("taken", conflict))
+            continue
+        existing = read_reservation(store_root, issue)
+        own_row = find_queue_row(store_root, queue_entry, issue)
+        payload = build_reservation_payload(
+            issue, queue_key, queue_entry, session_id, existing, own_row, current_now, ttl_hours
+        )
+        rel = reservation_rel(issue)
+        write_text_atomic(os.path.join(store_root, rel), json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        rel_paths.append(rel)
+        reserved_issues.append(issue)
+        outcomes.append(("reserved", f"reserved: {issue} until {payload['expires_at']}"))
+    msg = f"take {' '.join(reserved_issues)} ({queue_key})"
+    committed = stage_and_commit_paths(store_root, remote, branch, rel_paths, msg) if rel_paths else False
+    return outcomes, committed
+
+
+def parse_take_args(a):
+    """Validates and normalizes `take` CLI arguments."""
+    issues = list(dict.fromkeys(norm_issue(x) for x in a.issues))
+    if not issues:
+        raise Erro("at least one issue number is required")
+    if not non_empty_string(a.session):
+        raise Erro("--session must be a non-empty string")
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    if a.retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    return issues, a.session.strip(), remote, branch, a.retries
+
+
+def cmd_take(a):
+    """Atomically reserves one or more stages for this queue via optimistic Git push (decision 16)."""
+    store_root, queue_key, _ = resolve_queue_folder(a.dir)
+    issues, session_id, remote, branch, retries = parse_take_args(a)
+    ensure_clean_and_synced_checkout(store_root, remote, branch)
+    git_pull_clean(store_root, remote, branch)
+    current_now = now()
+    outcomes = run_optimistic_store_op(
+        store_root, remote, branch, retries,
+        lambda: attempt_take_once(store_root, queue_key, issues, session_id, current_now, remote, branch),
+    )
+    for _, line in outcomes:
+        print(line)
+    return 0 if all(kind == "reserved" for kind, _ in outcomes) else 1
+
+
+def previous_uninterrupted_expiry(store_root, issue, queue_key):
+    """Returns the last `expires_at` of `(issue, queue_key)` before any deletion in git history, or None."""
+    rel = reservation_rel(issue)
+    hist = run_git(store_root, "log", "-n", "200", "--format=%H", "--", rel)
+    if hist.returncode != 0:
+        return None
+    for sha in hist.stdout.splitlines():
+        show = run_git(store_root, "show", f"{sha}:{rel}")
+        if show.returncode != 0:
+            return None
+        try:
+            data = json.loads(show.stdout)
+        except json.JSONDecodeError:
+            continue
+        if valid_reservation_obj(data) and data["queue"] == queue_key:
+            return data["expires_at"]
+    return None
+
+
+def previous_expiry_for_queue(store_root, issue, queue_key, fallback_iso):
+    """Looks up the last `expires_at` recorded for `(issue, queue_key)` in git history."""
+    return previous_uninterrupted_expiry(store_root, issue, queue_key) or fallback_iso
+
+
+def remove_rows_with_logs(state_dir, removals, current_now):
+    """Removes `(issue, log_text)` entries via `Sessao` (refreshing `meta.json`) and appends `log.json`."""
+    remove_set = {issue for issue, _ in removals} - {None}
+    s = open_session(state_dir)
+    if remove_set:
+        s.data["queue"] = [r for r in s.get("queue") if r["issue"] not in remove_set]
+        s.touch("queue")
+    lg = s.get("log")
+    for _, text in removals:
+        lg.append({"at": current_now, "text": text})
+    s.touch("log")
+    with contextlib.redirect_stdout(io.StringIO()):
+        s.commit()
+    return list(s.dirty)
+
+
+def renew_own_reservations(store_root, queue_key, own_q, current_now, ttl_hours):
+    """Renews active/unclaimed-expired own reservations and deletes `concluída`/`recusada` ones."""
+    renewed = []
+    changed = []
+    for res in list_reservations(store_root):
+        if res["queue"] != queue_key:
+            continue
+        rel = reservation_rel(res["issue"])
+        fpath = os.path.join(store_root, rel)
+        row = find_row(own_q, res["issue"])
+        if row is not None and row.get("status") in RESERVATION_FINAL_STATUS:
+            os.unlink(fpath)
+            changed.append(rel)
+            continue
+        updated = dict(res)
+        updated["renewed_at"] = current_now
+        updated["expires_at"] = iso_plus_hours(current_now, ttl_hours)
+        write_text_atomic(fpath, json.dumps(updated, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        changed.append(rel)
+        renewed.append(res["issue"])
+    return renewed, changed
+
+
+def collect_lost_rows(store_root, queues, queue_key, own_q, current_now):
+    """Finds not-started rows whose reservation was taken by another queue after expiry."""
+    removals = []
+    for row in own_q:
+        if row_is_started_active(row) or row.get("status") in RESERVATION_FINAL_STATUS:
+            continue
+        res = read_reservation(store_root, row["issue"])
+        if res is None or res["queue"] == queue_key:
+            continue
+        other_label = queue_label_for(queues, res["queue"])
+        exp_iso = previous_expiry_for_queue(store_root, row["issue"], queue_key, res.get("reserved_at", current_now))
+        line = f"lost: {row['issue']} (expired {format_hhmm(exp_iso)}Z, now queue {other_label})"
+        removals.append((row["issue"], line))
+    return removals
+
+
+def already_logged_loss(own_log, issue, exp_iso):
+    """True when `own_log` already recorded a `lost: <issue>` entry at or after `exp_iso`."""
+    prefix = f"lost: {issue} "
+    return any(
+        entry.get("at", "") >= exp_iso and entry.get("text", "").startswith(prefix)
+        for entry in own_log
+    )
+
+
+def collect_lost_rowless(store_root, queues, queue_key, own_q, own_log):
+    """Finds reservations lost to another queue that never became a row in `own_q`."""
+    losses = []
+    for res in list_reservations(store_root):
+        if res["queue"] == queue_key or find_row(own_q, res["issue"]) is not None:
+            continue
+        exp_iso = previous_uninterrupted_expiry(store_root, res["issue"], queue_key)
+        if exp_iso is None or already_logged_loss(own_log, res["issue"], exp_iso):
+            continue
+        other_label = queue_label_for(queues, res["queue"])
+        losses.append((None, f"lost: {res['issue']} (expired {format_hhmm(exp_iso)}Z, now queue {other_label})"))
+    return losses
+
+
+def attempt_renew_once(store_root, queue_key, current_now, remote, branch):
+    """Performs one renew pass and commits all reservation/row updates in a single commit."""
+    queues, _ = load_store_queues(store_root)
+    queue_entry = queues[queue_key]
+    state_dir = os.path.join(store_root, queue_entry["folder"])
+    own_q = load(state_dir, "queue")
+    own_log = load(state_dir, "log")
+    ttl_hours = stage_reservation_ttl_hours(store_root)
+    renewed, changed = renew_own_reservations(store_root, queue_key, own_q, current_now, ttl_hours)
+    losses = collect_lost_rows(store_root, queues, queue_key, own_q, current_now)
+    losses.extend(collect_lost_rowless(store_root, queues, queue_key, own_q, own_log))
+    if losses:
+        written = remove_rows_with_logs(state_dir, losses, current_now)
+        changed.extend(f"{queue_entry['folder']}/{name}.json" for name in written)
+        changed = render_readme_for_push(store_root, changed)
+    committed = stage_and_commit_paths(store_root, remote, branch, changed, f"renew reservations ({queue_key})")
+    return (renewed, [line for _, line in losses]), committed
+
+
+def cmd_renew(a):
+    """Renews this queue's stage reservations in one commit and push (decision 18)."""
+    store_root, queue_key, _ = resolve_queue_folder(a.dir)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    if a.retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    ensure_clean_and_synced_checkout(store_root, remote, branch)
+    git_pull_clean(store_root, remote, branch)
+    current_now = now()
+    renewed, lost_lines = run_optimistic_store_op(
+        store_root, remote, branch, a.retries,
+        lambda: attempt_renew_once(store_root, queue_key, current_now, remote, branch),
+    )
+    print("renewed: " + (", ".join(renewed) or "none"))
+    for line in lost_lines:
+        print(line)
+    return 0
+
+
+def delete_reservation_and_row(store_root, target_entry, issue, log_text, current_now):
+    """Deletes `reservations/stage-<n>.json` and removes a non-final `issue` row from `target_entry`'s state."""
+    changed = []
+    rel = reservation_rel(issue)
+    fpath = os.path.join(store_root, rel)
+    if os.path.isfile(fpath):
+        os.unlink(fpath)
+        changed.append(rel)
+    if target_entry is not None:
+        target_dir = os.path.join(store_root, target_entry["folder"])
+        if os.path.isfile(os.path.join(target_dir, "queue.json")):
+            row = find_row(load(target_dir, "queue"), issue)
+            if row is not None and row.get("status") not in RESERVATION_FINAL_STATUS:
+                written = remove_rows_with_logs(target_dir, [(issue, log_text)], current_now)
+                changed.extend(f"{target_entry['folder']}/{name}.json" for name in written)
+                changed = render_readme_for_push(store_root, changed)
+    return changed
+
+
+def attempt_force_drop(store_root, queues, queue_cfg, queue_key, issue, current_now, remote, branch):
+    """Handles `drop --force`: repository owner only, on another queue's not-started reservation."""
+    repo_owner = default_queue_entry(queue_cfg)["owner_login"]
+    caller_entry = queues[queue_key]
+    if caller_entry["owner_login"] != repo_owner:
+        return (1, f"drop: --force requires the repository owner (@{repo_owner})"), False
+    res = read_reservation(store_root, issue)
+    if res is None:
+        return (1, f"drop: {issue} has no reservation"), False
+    target_key = res["queue"]
+    if target_key == queue_key:
+        return (1, "drop: --force is only for another queue's reservation"), False
+    target_entry = queues.get(target_key)
+    if row_is_started_active(find_queue_row(store_root, target_entry, issue)):
+        return (1, f"drop: {issue} started; a started stage stays with its queue"), False
+    log_text = f"dropped {issue} (force by queue {caller_entry['label']})"
+    changed = delete_reservation_and_row(store_root, target_entry, issue, log_text, current_now)
+    committed = stage_and_commit_paths(store_root, remote, branch, changed, f"force drop {issue} ({queue_key})")
+    return (0, f"dropped: {issue} (force, was queue {queue_label_for(queues, target_key)})"), committed
+
+
+def attempt_own_drop(store_root, queues, queue_key, issue, current_now, remote, branch):
+    """Handles `drop` (without `--force`) for a not-started stage of this queue."""
+    own_entry = queues[queue_key]
+    own_row = find_queue_row(store_root, own_entry, issue)
+    if row_is_started_active(own_row):
+        return (1, f"drop: {issue} started; a started stage stays with its queue"), False
+    res = read_reservation(store_root, issue)
+    if res is not None and res["queue"] != queue_key:
+        return (1, f"drop: {issue} belongs to queue {queue_label_for(queues, res['queue'])}"), False
+    has_droppable_row = own_row is not None and own_row.get("status") not in RESERVATION_FINAL_STATUS
+    if res is None and not has_droppable_row:
+        return (1, f"drop: {issue} is not reserved by this queue"), False
+    changed = delete_reservation_and_row(store_root, own_entry, issue, f"dropped {issue}", current_now)
+    committed = stage_and_commit_paths(store_root, remote, branch, changed, f"drop {issue} ({queue_key})")
+    return (0, f"dropped: {issue}"), committed
+
+
+def attempt_drop_once(store_root, queue_key, issue, force, current_now, remote, branch):
+    queues, _ = load_store_queues(store_root)
+    q_path = os.path.join(store_root, "config", "queue.json")
+    queue_cfg = load_render_config(store_root, q_path) if os.path.isfile(q_path) else {}
+    if force:
+        return attempt_force_drop(store_root, queues, queue_cfg, queue_key, issue, current_now, remote, branch)
+    return attempt_own_drop(store_root, queues, queue_key, issue, current_now, remote, branch)
+
+
+def cmd_drop(a):
+    """Releases a not-started stage reservation and removes its row with a log entry (decision 19)."""
+    store_root, queue_key, _ = resolve_queue_folder(a.dir)
+    issue = norm_issue(a.issue)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    if a.retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    ensure_clean_and_synced_checkout(store_root, remote, branch)
+    git_pull_clean(store_root, remote, branch)
+    current_now = now()
+    rc, msg = run_optimistic_store_op(
+        store_root, remote, branch, a.retries,
+        lambda: attempt_drop_once(store_root, queue_key, issue, a.force, current_now, remote, branch),
+    )
+    print(msg)
+    return rc
+
+
+def cmd_reservations(a):
+    """Lists all stage reservations in the store as `reserved`, `started`, or `expired` (decision 21)."""
+    store_dir = a.dir
+    ensure_store_dir(store_dir)
+    queues, _ = load_store_queues(store_dir)
+    current_now = now()
+    for res in list_reservations(store_dir):
+        q_key = res["queue"]
+        q_entry = queues.get(q_key)
+        label = queue_label_for(queues, q_key)
+        login = res.get("owner_login") or (q_entry or {}).get("owner_login", "")
+        state = reservation_status(res, find_queue_row(store_dir, q_entry, res["issue"]), current_now)
+        print(f"{res['issue']} queue {label} (@{login}) {state} until {format_hhmm(res['expires_at'])}Z")
     return 0
 
 
@@ -6528,9 +7727,8 @@ def cmd_reconcile(a):
                     pass
 
     # Step 7: render README.md and optional --tower
-    q_rows, meta_r, log_entries = load_render_state(state_dir)
     repo = resolve_render_repo(a.repo, queue_cfg)
-    readme_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=False)
+    readme_md = render_store_readme_markdown(state_dir, queue_cfg, repo, tower=False)
     readme_path = os.path.join(store_dir, "README.md")
     should_write_readme = True
     if os.path.exists(readme_path):
@@ -6543,7 +7741,7 @@ def cmd_reconcile(a):
     if should_write_readme:
         write_text_atomic(readme_path, readme_md)
     if a.tower is not None:
-        tower_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=True)
+        tower_md = render_store_readme_markdown(state_dir, queue_cfg, repo, tower=True)
         write_render_output(a.tower, "--tower", tower_md)
 
     total_events = processed_count + rejected_count + stale_count
@@ -6555,8 +7753,9 @@ def cmd_reconcile(a):
 
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "queue-add", "queues",
+                  "lock", "take", "renew", "drop", "reservations", "jobs", "next", "claim", "heartbeat", "release", "emit", "reconcile",
+                  "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -7148,6 +8347,129 @@ def families_excluded(a, b):
     return a is None or b is None or bool(a & b)
 
 
+def _read_queue_snapshot(store_root, key, entry, repo_owner, precedes_self=False):
+    """Read-only snapshot of one registered queue's rows and merged issues."""
+    q_dir = os.path.join(store_root, entry["folder"])
+    rows = load(q_dir, "queue") if os.path.isfile(os.path.join(q_dir, "queue.json")) else []
+    meta_list = load(q_dir, "meta") if os.path.isfile(os.path.join(q_dir, "meta.json")) else []
+    merged = set((meta_list[0] if meta_list else {}).get("merged") or [])
+    return {
+        "key": key,
+        "label": entry["label"],
+        "owner_login": entry["owner_login"],
+        "is_repo_owner": entry["owner_login"] == repo_owner,
+        "precedes_self": precedes_self,
+        "rows": rows,
+        "merged": merged,
+    }
+
+
+def load_other_queues(state_dir):
+    """Read-only snapshots of every other registered queue in the same store (MQ4, decision 22)."""
+    if not state_dir:
+        return []
+    store_root = find_store_root(state_dir)
+    q_info = queue_for_state_dir(state_dir) if store_root is not None else None
+    if store_root is None or q_info is None or q_info[2] < 2:
+        return []
+    self_key = q_info[0]
+    cfg_path = os.path.join(store_root, "config", "queue.json")
+    queue_cfg = load_render_config(store_root, cfg_path) if os.path.isfile(cfg_path) else {}
+    repo_owner = default_queue_entry(queue_cfg)["owner_login"]
+    queues, _ = load_store_queues(store_root, queue_cfg)
+    ordered = ordered_queue_keys(queues)
+    self_idx = ordered.index(self_key)
+    return [
+        _read_queue_snapshot(store_root, key, queues[key], repo_owner, precedes_self=idx < self_idx)
+        for idx, key in enumerate(ordered)
+        if key != self_key
+    ]
+
+
+def external_started_rows(other_queues):
+    """Started, unmerged rows of other queues, tagged with `_queue_label` for reason formatting."""
+    return [
+        {**r, "_queue_label": oq["label"]}
+        for oq in (other_queues or ())
+        for r in oq["rows"]
+        if is_started(r)
+    ]
+
+
+def queue_suffix(row):
+    """` (queue <label>)` for a row from another queue, or `""` for a local row."""
+    label = row.get("_queue_label")
+    return f" (queue {label})" if label else ""
+
+
+def other_queues_done_merged(other_queues):
+    """Returns `(done_issues, merged_issues)` across all other queues (decision 23)."""
+    done = set()
+    merged = set()
+    for oq in other_queues or ():
+        merged.update(oq["merged"])
+        for r in oq["rows"]:
+            if r["status"] == "concluída":
+                done.add(r["issue"])
+    return done, merged
+
+
+def _queue_front_exclusive(oq, all_done, all_merged):
+    """Returns `(issue, label)` if `oq`'s first eligible candidate is exclusive, else `("", "")`."""
+    cands = sorted(
+        (r for r in oq["rows"] if r["status"] == "aguardando" and not r.get("started")),
+        key=lambda r: r["order"],
+    )
+    refused = refused_issues(oq["rows"])
+    for r in cands:
+        if r.get("hold") or plan_block(r, all_merged, all_done, refused):
+            continue
+        if r.get("exclusive") == "sim":
+            return r["issue"], oq["label"]
+        return "", ""
+    return "", ""
+
+
+def other_queue_front_exclusive(other_queues, all_done, all_merged, self_has_front=False):
+    """Returns `(issue, label)` of the winning repository-owner queue draining for an exclusive stage (decision 24).
+
+    Breaks ties deterministically by `ordered_queue_keys` order (`precedes_self`) when two repository-owner queues
+    both have an eligible exclusive stage at their front.
+    """
+    for oq in other_queues or ():
+        if not oq["is_repo_owner"] or (self_has_front and not oq.get("precedes_self")):
+            continue
+        issue, label = _queue_front_exclusive(oq, all_done, all_merged)
+        if issue:
+            return issue, label
+    return "", ""
+
+
+def check_exclusive_owner_guard(state_dir, pairs):
+    """Decision 24: `exclusive=sim` is allowed only in queues owned by the repository owner."""
+    if pairs.get("exclusive") != "sim":
+        return
+    q_info = queue_for_state_dir(state_dir)
+    if q_info is None:
+        return
+    store_root = find_store_root(state_dir)
+    cfg_path = os.path.join(store_root, "config", "queue.json")
+    queue_cfg = load_render_config(store_root, cfg_path) if os.path.isfile(cfg_path) else {}
+    repo_owner = default_queue_entry(queue_cfg)["owner_login"]
+    if q_info[1]["owner_login"] != repo_owner:
+        raise Erro("exclusive: only the repository owner's queues")
+
+
+def format_other_queues_show(other_queues):
+    """Formats `other queues: <label> k started (#a, #b); ...` or `other queues: none` (decision 25)."""
+    parts = []
+    for oq in other_queues or ():
+        issues = [r["issue"] for r in oq["rows"] if is_started(r)]
+        if issues:
+            parts.append(f"{oq['label']} {len(issues)} started ({', '.join(issues)})")
+    return "other queues: " + ("; ".join(parts) if parts else "none")
+
+
 def eligible_holder(r):
     """Decision 1 of #2373: a started row that opens the early start: `em andamento` or `esperando dono` in a stage of EARLY_STAGES, not
     exclusive, not a fast track and with no `cedo` pending (so the second level of decision 9 comes from the empty `cedo`)."""
@@ -7155,20 +8477,48 @@ def eligible_holder(r):
             and r.get("exclusive") != "sim" and r.get("kind") != "via-rapida" and not r.get("cedo"))
 
 
-def holder_outcome(issue, q, merged):
-    """How the holder `issue` ended (decision 5 of #2373): `mesclada` (a `concluída` row or `meta.merged`), `falhou`, `recusada`,
-    `fora da fila` (no row) or None while it is still open (`em andamento`, `esperando dono`, `aguardando`, `esperando entrega`)."""
-    row = find_row(q, issue)
-    if issue in merged or (row and row["status"] == "concluída"):
+def _row_holder_outcome(row):
+    """Outcome of a single row: `mesclada`, `falhou`, `recusada`, or None while still open."""
+    st = row["status"]
+    if st == "concluída":
         return "mesclada"
-    if row is None:
-        return "fora da fila"
-    return row["status"] if row["status"] in ("falhou", "recusada") else None
+    return st if st in ("falhou", "recusada") else None
 
 
-def open_holders(r, q, merged):
+def _other_holder_outcome(issue, other_queues):
+    """Resolves `issue` across `other_queues`, returning `(found, outcome)` and preferring non-`recusada` rows."""
+    saw_refused = False
+    for oq in other_queues or ():
+        if issue in oq["merged"]:
+            return True, "mesclada"
+        row = find_row(oq["rows"], issue)
+        if row is None:
+            continue
+        outcome = _row_holder_outcome(row)
+        if outcome != "recusada":
+            return True, outcome
+        saw_refused = True
+    return (True, "recusada") if saw_refused else (False, None)
+
+
+def holder_outcome(issue, q, merged, other_queues=None):
+    """How the holder `issue` ended (decision 5 of #2373, decision 23 of #4476): `mesclada` (a `concluída` row or `meta.merged`),
+    `falhou`, `recusada`, `fora da fila` (no row) or None while it is still open."""
+    if issue in merged:
+        return "mesclada"
+    row = find_row(q, issue)
+    local = _row_holder_outcome(row) if row is not None else None
+    if row is not None and local != "recusada":
+        return local
+    found, outcome = _other_holder_outcome(issue, other_queues)
+    if found and outcome != "recusada":
+        return outcome
+    return "recusada" if (row is not None or found) else "fora da fila"
+
+
+def open_holders(r, q, merged, other_queues=None):
     """The holders of `r.cedo` that are still open."""
-    return [h for h in (r.get("cedo") or "").split() if holder_outcome(h, q, merged) is None]
+    return [h for h in (r.get("cedo") or "").split() if holder_outcome(h, q, merged, other_queues=other_queues) is None]
 
 
 def delivery_rows(q):
@@ -7176,19 +8526,19 @@ def delivery_rows(q):
     return [r for r in q if r["status"] == WAITS_DELIVERY]
 
 
-def delivery_step(r, q, merged):
+def delivery_step(r, q, merged, other_queues=None):
     """The step of an `esperando entrega` row, rewritten on every write: `espera merge de #S, #T para testar`, with the holders still open
     (the step stays as it is when none is left: the row is in `pode sincronizar:`)."""
-    holders = open_holders(r, q, merged)
+    holders = open_holders(r, q, merged, other_queues=other_queues)
     return "espera merge de " + ", ".join(holders) + " para testar" if holders else r.get("step", "")
 
 
-def sync_delivery_steps(q, meta):
+def sync_delivery_steps(q, meta, other_queues=None):
     """Rewrites the step of each `esperando entrega` row; True when one changed."""
     merged = set(meta.get("merged", []))
     changed = False
     for r in delivery_rows(q):
-        step = delivery_step(r, q, merged)
+        step = delivery_step(r, q, merged, other_queues=other_queues)
         if step != r.get("step"):
             r["step"], changed = step, True
     return changed
@@ -7202,7 +8552,7 @@ def starting_text(issue, reasons):
 
 def print_starting(s):
     """`começar agora:` after a write (#2480): the `slots_plan` calculation `show` uses, on the state just written; silent when `nenhuma`."""
-    _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0])
+    _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0], other_queues=load_other_queues(s.d))
     if agora:
         print("começar agora: " + " ".join(starting_text(i, reasons) for i in agora))
 
@@ -7263,14 +8613,14 @@ def print_phases_to_start(s):
         print("phases to start: " + text)
 
 
-def waiting_delivery_text(q, meta):
+def waiting_delivery_text(q, meta, other_queues=None):
     """`#E (espera #S, #T); …` of the `esperando entrega` rows with a holder still open, or `nenhuma`."""
     merged = set(meta.get("merged", []))
-    return "; ".join(f"{r['issue']} (espera {', '.join(open_holders(r, q, merged))})"
-                     for r in delivery_rows(q) if open_holders(r, q, merged)) or "nenhuma"
+    return "; ".join(f"{r['issue']} (espera {', '.join(open_holders(r, q, merged, other_queues=other_queues))})"
+                     for r in delivery_rows(q) if open_holders(r, q, merged, other_queues=other_queues)) or "nenhuma"
 
 
-def can_sync_text(q, meta):
+def can_sync_text(q, meta, other_queues=None):
     """`#E (#S mesclada; #T falhou); …` of the `esperando entrega` rows whose holders are all resolved, or `nenhuma`."""
     if session_held(q, meta):
         return "nenhuma"
@@ -7278,7 +8628,7 @@ def can_sync_text(q, meta):
     out = []
     for r in delivery_rows(q):
         holders = (r.get("cedo") or "").split()
-        outcomes = [holder_outcome(h, q, merged) for h in holders]
+        outcomes = [holder_outcome(h, q, merged, other_queues=other_queues) for h in holders]
         if holders and all(outcomes):
             out.append(f"{r['issue']} (" + "; ".join(f"{h} {o}" for h, o in zip(holders, outcomes)) + ")")
     return "; ".join(out) or "nenhuma"
@@ -7312,22 +8662,23 @@ def dep_reason(r, merged, done, refused=()):
     return "dep " + ", ".join(miss) if miss else ""
 
 
-def exclusive_block(r, taking, front=""):
+def exclusive_block(r, taking, front="", front_label=""):
     """Decision 12: the exclusive stage only starts with nothing started; with an exclusive one started, nothing starts.
 
     Decisions 2 and 3 of #1595: the exclusive stage holds the queue in any state, and the reason says the row's `status`
     (`falhou`, `esperando dono`, `aguardando` with `started`); `em andamento` and the one that starts in the same calculation give
     `em andamento`. Decisions 3 and 4 of #1813: with the exclusive stage at the front (`front`, the `#N`), the candidates after it
     give `segurada para a exclusiva #N`; itself, and the exclusive stage that is not at the front, give `exclusiva (espera a fila
-    esvaziar)`.
+    esvaziar)`. Decision 24 of #4476: reasons from another queue end in ` (queue <label>)`.
     """
     for o in taking:
         if o.get("exclusive") == "sim":
             # an `aguardando` without `started` is the one that starts in the same calculation (it just entered `taking`)
             state = "em andamento" if o["status"] == "aguardando" and not o.get("started") else o["status"]
-            return f"exclusiva {o['issue']} {state}"
+            return f"exclusiva {o['issue']} {state}{queue_suffix(o)}"
     if front:
-        return f"segurada para a exclusiva {front}"
+        suffix = f" (queue {front_label})" if front_label else ""
+        return f"segurada para a exclusiva {front}{suffix}"
     if r.get("exclusive") == "sim" and taking:
         return EXCLUSIVE_WAITS
     return ""
@@ -7361,7 +8712,7 @@ def file_block(r, conflicts):
         stuck = conflicts[:1]  # the first code path by kind in `slots_plan`: no tester step to wait before
     if stuck:
         o, c = stuck[0]
-        return f"arquivo {c} com {o['issue']}", o["issue"], []
+        return f"arquivo {c} com {o['issue']}{queue_suffix(o)}", o["issue"], []
     return "", "", [o["issue"] for o, _ in conflicts]
 
 
@@ -7369,7 +8720,7 @@ def format_block(plan, conflicts):
     """`(reason, holder)` of the same-format pair check of the early start (decision 8 of #2373); `("", "")` if none holds."""
     for o, c in conflicts:
         if format_pair_excluded(plan, o.get("plan", "")):
-            return f"arquivo {c} com {o['issue']}", o["issue"]
+            return f"arquivo {c} com {o['issue']}{queue_suffix(o)}", o["issue"]
     return "", ""
 
 
@@ -7377,11 +8728,11 @@ def schema_block(plan, taking):
     """`(reason, holder)` of the schema rule: it holds against every started stage, early or not (decision 10 of #2373)."""
     for o in taking:
         if changes_schema(plan) and changes_schema(o.get("plan", "")):
-            return f"schema com {o['issue']}", o["issue"]
+            return f"schema com {o['issue']}{queue_suffix(o)}", o["issue"]
     return "", ""
 
 
-def slots_plan(q, meta, exclude_busy=()):
+def slots_plan(q, meta, exclude_busy=(), other_queues=None):
     """(text of meta.vagas, [issues that start now], pieces of the text, reasons, exclusive stage at the front).
 
     Decisions 4 and 5 of #1440. The reasons (decision 4 of #1761) are `{issue: (reason text, #N that holds, early holders)}` per
@@ -7395,10 +8746,15 @@ def slots_plan(q, meta, exclude_busy=()):
     Decision 1 of #1813: the exclusive stage at the front is the first candidate, by `order`, without `hold`, with a complete ficha and
     merged dependencies, that does not start in this calculation, if it is exclusive and waits for the queue to empty ("" if the first
     is ordinary, or if there is none). Recalculated on every call, stateless.
+
+    Decisions 22 to 24 of #4476: started, unmerged rows of `other_queues` enter `taking` (never `busy`), their `concluída`/`merged`
+    rows satisfy `dep=`, and a repository-owner queue's front exclusive drains this queue too.
     """
     n = meta.get("paralelo") or DEFAULT_PARALELO
     merged = set(meta.get("merged", []))
-    done = {r["issue"] for r in q if r["status"] == "concluída"}
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    dep_merged = merged | other_merged
+    done = {r["issue"] for r in q if r["status"] == "concluída"} | other_done
     refused = refused_issues(q)
     excluded = set(exclude_busy)
     busy = sum(1 for r in q if takes_slot(r) and r["issue"] not in excluded)
@@ -7409,22 +8765,24 @@ def slots_plan(q, meta, exclude_busy=()):
     parts = [f"Vagas {busy}/{n}"]
     now_list = []
     reasons = {}
-    taking = list(started)
+    taking = list(started) + external_started_rows(other_queues)
     released = released_pairs(meta)
     hold_why = hold_reason(current_holds(q, meta))
-    front, decided = "", False
+    self_has_front = bool(_queue_front_exclusive({"rows": q, "label": ""}, done, dep_merged)[0])
+    front, front_label = other_queue_front_exclusive(other_queues, done, dep_merged, self_has_front=self_has_front)
+    decided = False
     for r in cands:
         plan = r.get("plan", "")
         holder, early = "", []
         why = r.get("hold") or ""
         counts = not why
         if not why:
-            why = plan_block(r, merged, done, refused)
+            why = plan_block(r, dep_merged, done, refused)
             counts = not why
         if not why:
-            why = exclusive_block(r, taking, front)
+            why = exclusive_block(r, taking, front, front_label)
             if why == EXCLUSIVE_WAITS and not decided:
-                front = r["issue"]
+                front, front_label = r["issue"], ""
         conflicts = file_conflicts(r, taking, released) if not why else []
         if conflicts:
             why, holder, early = file_block(r, conflicts)
@@ -7448,12 +8806,14 @@ def slots_plan(q, meta, exclude_busy=()):
         reasons[r["issue"]] = (why, holder, early)
     if free > 0:
         parts.append("nenhuma ready elegível")
-    return " · ".join(parts), now_list, parts, reasons, front
+    front_out = f"{front} (queue {front_label})" if front and front_label else front
+    return " · ".join(parts), now_list, parts, reasons, front_out
 
 
-def taking_of(q, starting, r):
-    """The stages candidate `r` is compared with, as `slots_plan` builds its `taking`: every started row, and the ones that start now ahead of it."""
-    return [o for o in q if is_started(o) or (o["issue"] in starting and o["order"] < r["order"])]
+def taking_of(q, starting, r, other_queues=None):
+    """The stages candidate `r` is compared with, as `slots_plan` builds its `taking`: every started row (local and other queues), and the ones that start now ahead of it."""
+    local = [o for o in q if is_started(o) or (o["issue"] in starting and o["order"] < r["order"])]
+    return local + external_started_rows(other_queues)
 
 
 def pair_settled(entry, shared):
@@ -7490,25 +8850,25 @@ def candidate_checks(r, taking, meta):
     return out
 
 
-def conflict_checks(q, meta):
+def conflict_checks(q, meta, other_queues=None):
     """`[(candidate, holder, [citations])]` of `check conflicts:` (decision 9 of #4097): the candidates whose `vagas:` reason is a file hold, in queue order."""
-    _, starting, _, reasons, _ = slots_plan(q, meta)
+    _, starting, _, reasons, _ = slots_plan(q, meta, other_queues=other_queues)
     out = []
     for r in sorted((r for r in q if r["issue"] in reasons), key=lambda x: x["order"]):
         if not reasons[r["issue"]][0].startswith("arquivo ") or r.get("exclusive") == "sim":
             continue
-        out += [(r["issue"], n, cites) for n, cites in candidate_checks(r, taking_of(q, starting, r), meta) or []]
+        out += [(r["issue"], n, cites) for n, cites in candidate_checks(r, taking_of(q, starting, r, other_queues=other_queues), meta) or []]
     return out
 
 
-def conflict_checks_text(q, meta):
+def conflict_checks_text(q, meta, other_queues=None):
     """`#E with #N: <c1>, <c2>; #F with #M: <c3>`, or `none`."""
-    return "; ".join(f"{e} with {n}: {', '.join(c)}" for e, n, c in conflict_checks(q, meta)) or "none"
+    return "; ".join(f"{e} with {n}: {', '.join(c)}" for e, n, c in conflict_checks(q, meta, other_queues=other_queues)) or "none"
 
 
 def print_check_conflicts(s):
     """`check conflicts:` after a write, as `começar agora:` (decision 9 of #4097): the pairs the coordinator's classifier must check in this cycle; silent when `none`."""
-    text = conflict_checks_text(s.get("queue"), s.get("meta")[0])
+    text = conflict_checks_text(s.get("queue"), s.get("meta")[0], other_queues=load_other_queues(s.d))
     if text != "none":
         print("check conflicts: " + text)
 
@@ -7699,9 +9059,14 @@ def blocker_graph(r, why, placed, wave, ctx, released):
     return ("; ".join(parts) if parts else why), holders
 
 
-def graph_blockers(nodes, state, wave, q, meta):
+def graph_blockers(nodes, state, wave, q, meta, other_queues=None):
     """`{issue: (motivo, holders)}` of every node of decision 4 of #2293: not started, outside wave 0, not `segurada` or `ficha`."""
-    ctx = (set(meta.get("merged", [])), {r["issue"] for r in q if r["status"] == "concluída"}, refused_issues(q))
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    ctx = (
+        set(meta.get("merged", [])) | other_merged,
+        {r["issue"] for r in q if r["status"] == "concluída"} | other_done,
+        refused_issues(q),
+    )
     placed = [(k, wave_key(nodes[k]), wave[k]) for k in sorted(nodes, key=lambda k: (wave[k], nodes[k]["order"]))]
     released = released_pairs(meta)
     return {k: blocker_graph(r, state[k][1], placed, wave, ctx, released) for k, r in nodes.items()
@@ -7713,7 +9078,7 @@ def open_phases_text(r):
     return ", ".join(row_open_phases(r))
 
 
-def queue_graph(q, meta, reasons):
+def queue_graph(q, meta, reasons, other_queues=None):
     """(grafoNos, grafoSetas) of the queue; decisions 3 to 8 of #1761. Reads what `slots_plan` already decided.
 
     Early start (decisions 7 and 11 of #2373): the node has `cedo` (the holders still open, `#S, #T`, or ""), a started `esperando entrega`
@@ -7721,8 +9086,9 @@ def queue_graph(q, meta, reasons):
     `(holder, row, "entrega")`. A `começa cedo` candidate is in wave 0 like a `começa` one (the reason is read by prefix)."""
     rows = sorted((r for r in q if r["status"] not in ("concluída", "recusada")), key=lambda r: r["order"])
     nodes = {r["issue"]: r for r in rows}
+    other_done, other_merged = other_queues_done_merged(other_queues)
     merged = set(meta.get("merged", []))
-    deps = {k: graph_deps(r, nodes, merged) for k, r in nodes.items()}
+    deps = {k: graph_deps(r, nodes, merged | other_merged | other_done) for k, r in nodes.items()}
     state = {}
     for r in rows:
         why = reasons.get(r["issue"], ("", ""))[0]
@@ -7730,7 +9096,7 @@ def queue_graph(q, meta, reasons):
     wave = {r["issue"]: 0 for r in rows
             if is_started(r) or reasons.get(r["issue"], ("", ""))[0].startswith(STARTS_NOW)}
     assign_waves(rows, wave, deps, released_pairs(meta))
-    blocked = graph_blockers(nodes, state, wave, q, meta)
+    blocked = graph_blockers(nodes, state, wave, q, meta, other_queues=other_queues)
     ranked = sorted((r for r in rows if not is_started(r) and state[r["issue"]][0] not in ("segurada", "ficha")),
                     key=lambda r: (wave[r["issue"]], r["order"]))
     rank = {r["issue"]: i for i, r in enumerate(ranked, 1)}
@@ -7743,13 +9109,13 @@ def queue_graph(q, meta, reasons):
         holders = blocked[k][1] if k in blocked else [reasons.get(k, ("", ""))[1]]
         edges += [(h, k, "arquivo") for h in holders if h and h in nodes]
         if is_started(nodes[k]):
-            edges += [(h, k, "entrega") for h in open_holders(nodes[k], q, merged) if h in nodes]
+            edges += [(h, k, "entrega") for h in open_holders(nodes[k], q, merged, other_queues=other_queues) if h in nodes]
     edges.sort(key=lambda e: (pos[e[1]], pos[e[0]]))
     graph_nodes = [{
         "issue": r["issue"], "titulo": r.get("title", ""), "onda": wave[r["issue"]],
         "rank": rank.get(r["issue"]), "estado": state[r["issue"]][0], "motivo": blocked.get(r["issue"], (None,))[0] or state[r["issue"]][1],
         "fase": open_phases_text(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
-        "cedo": ", ".join(open_holders(r, q, merged)),
+        "cedo": ", ".join(open_holders(r, q, merged, other_queues=other_queues)),
     } for r in listed]
     return graph_nodes, [{"de": d, "para": k, "tipo": t} for d, k, t in edges]
 
@@ -7890,11 +9256,12 @@ def print_questions(meta, issue=None):
         print(line)
 
 
-def refused_dependents(q, meta):
+def refused_dependents(q, meta, other_queues=None):
     """[(#M, [#N recusada that holds it])]: the `aguardando` rows not yet started whose open dependencies include a `recusada` row,
     in the order of the queue (decision 4 of #2204)."""
-    merged = set(meta.get("merged", []))
-    done = {r["issue"] for r in q if r["status"] == "concluída"}
+    other_done, other_merged = other_queues_done_merged(other_queues)
+    merged = set(meta.get("merged", [])) | other_merged
+    done = {r["issue"] for r in q if r["status"] == "concluída"} | other_done
     refused = refused_issues(q)
     out = []
     for r in sorted(q, key=lambda r: r["order"]):
@@ -7906,8 +9273,8 @@ def refused_dependents(q, meta):
     return out
 
 
-def refused_dependents_text(q, meta):
-    return "; ".join(f"{i} ({', '.join(held)})" for i, held in refused_dependents(q, meta)) or "nenhum"
+def refused_dependents_text(q, meta, other_queues=None):
+    return "; ".join(f"{i} ({', '.join(held)})" for i, held in refused_dependents(q, meta, other_queues=other_queues)) or "nenhum"
 
 
 def show_row(r):
@@ -8091,16 +9458,21 @@ def cmd_phase_plan(a):
 
 
 def conflict_others(d):
-    """[(#N, status, plan_side)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
-    (`is_started`) and the ones it makes start now. Read-only."""
+    """[(#N, status, plan_side, label)] of the folder (and other registered queues) that a new `toca` must respect, as `slots_plan`
+    reads them: the started ones (`is_started`) and the ones it makes start now in `d`. Read-only."""
     q, m = load(d, "queue"), load(d, "meta")
-    starting = slots_plan(q, m[0] if m else {})[1]
+    other_queues = load_other_queues(d)
+    starting = slots_plan(q, m[0] if m else {}, other_queues=other_queues)[1]
     out = []
     for r in q:
         if is_started(r):
-            out.append((r["issue"], r["status"], plan_side(r.get("plan", ""))))
+            out.append((r["issue"], r["status"], plan_side(r.get("plan", "")), ""))
         elif r["issue"] in starting:
-            out.append((r["issue"], "começa agora", plan_side(r.get("plan", ""))))
+            out.append((r["issue"], "começa agora", plan_side(r.get("plan", "")), ""))
+    for oq in other_queues:
+        for r in oq["rows"]:
+            if is_started(r):
+                out.append((r["issue"], r["status"], plan_side(r.get("plan", "")), oq["label"]))
     return out
 
 
@@ -8117,18 +9489,21 @@ def parse_com(items):
 
 
 def conflict_lines(mine, others):
-    """One `conflito: <citation> com #N (<status>)` line per stage of `others` that touches the same place (`side_conflict`); `mine` is a
-    `plan_side`."""
+    """One `conflito: <citation> com #N (<status>)` (plus ` (queue <label>)` for another queue) line per stage of `others` that touches
+    the same place (`side_conflict`); `mine` is a `plan_side`."""
     out = []
-    for n, status, side in others:
+    for item in others:
+        n, status, side = item[0], item[1], item[2]
+        label = item[3] if len(item) > 3 else ""
         cite = side_conflict(mine, side)
         if cite:
-            out.append(f"conflito: {cite} com {n} ({status})")
+            suffix = f" (queue {label})" if label else ""
+            out.append(f"conflito: {cite} com {n} ({status}){suffix}")
     return out
 
 
 def cmd_conflito(a):
-    """Checks a `toca` against the queue (decision 9 of #1864): `livre` (0), `conflito: …` (1) or `inválida: …` (2)."""
+    """Checks a `toca` against the queue (decision 9 of #1864, decision 25 of #4476): `livre` (0), `conflito: …` (1) or `inválida: …` (2)."""
     extra = parse_com(a.com)
     mine = norm_toca(a.toca)
     bad = [f"inválida: {a.toca} — {ONLY_IGNORED_REASON}"] if only_ignored(a.toca) else invalid_lines(mine)
@@ -8136,7 +9511,7 @@ def cmd_conflito(a):
         print("\n".join(bad))
         return 2
     others = conflict_others(a.pasta) if a.pasta else []
-    others += [(n, "fora do painel", side) for n, side in extra]
+    others += [(n, "fora do painel", side, "") for n, side in extra]
     found = conflict_lines((mine, append_cites(a.toca), set(), False), others)  # the checked toca raises no format family and no schema change (decision 5 of #4097)
     print("\n".join(found) if found else "livre")
     return 1 if found else 0
@@ -8152,19 +9527,28 @@ def cmd_show(a):
         print_pair_verdicts((m or [{}])[0], row["issue"])
         print_questions((m or [{}])[0], row["issue"])
         return
+    q_info = queue_for_state_dir(a.dir)
+    other_queues = load_other_queues(a.dir)
+    if q_info is not None and q_info[2] >= 2:
+        q_key, q_entry, _ = q_info
+        print(f"queue: {q_key} ({q_entry['label']}, @{q_entry['owner_login']})")
+        print(format_queue_lock_show(find_store_root(a.dir), q_key, now()))
+        print(format_other_queues_show(other_queues))
     print(f"fila: {len(q)} linhas")
     for st in STATUS:
         print(f"  {st}: {sum(1 for r in q if r['status'] == st)}")
     meta = m[0] if m else {}
     print(f"atual: {meta.get('current') or '—'}")
-    vagas, agora, _, reasons, drena = slots_plan(q, meta)
+    vagas, agora, _, reasons, drena = slots_plan(q, meta, other_queues=other_queues)
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
-    print("check conflicts: " + conflict_checks_text(q, meta))
+    print("check conflicts: " + conflict_checks_text(q, meta, other_queues=other_queues))
     print("phases to start: " + phases_to_start_text(q, meta))
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
+    for line in format_show_reservation_lines(a.dir, q, now()):
+        print(line)
     redo = redo_rows(q)
     print("fichas a refazer: " + (" ".join(r["issue"] for r in redo) or "nenhuma"))
     pend = meta.get("unpublished") or {}
@@ -8180,7 +9564,7 @@ def cmd_show(a):
     print(f"canários: {canary_text(meta)}")
     print(f"pedidos do supervisor: {requests_summary(meta)}")
     print_questions(meta)
-    print(f"dependem de recusada: {refused_dependents_text(q, meta)}")
+    print(f"dependem de recusada: {refused_dependents_text(q, meta, other_queues=other_queues)}")
     print_rules(meta)
     ctx = meta.get("contextTokens")
     if ctx is None:  # no record, or only the legacy percentage (before #3635): the next measure fills it in
@@ -8208,8 +9592,8 @@ def cmd_show(a):
     print("CI esperando o coordenador: " + ("; ".join(
         ci_wait_text(r) for r in ci_wait_rows(q)) or "nenhuma"))
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
-    print("esperando merge para testar: " + waiting_delivery_text(q, meta))
-    print("pode sincronizar: " + can_sync_text(q, meta))
+    print("esperando merge para testar: " + waiting_delivery_text(q, meta, other_queues=other_queues))
+    print("pode sincronizar: " + can_sync_text(q, meta, other_queues=other_queues))
     print("últimas do log:")
     for e in lg[-5:]:
         print(f"  {e['at']}  {e['text']}")
@@ -8396,9 +9780,56 @@ def build_parser():
     sp.add_argument("--config", help="path to config/queue.json (defaults to <state-dir>/../config/queue.json if present)")
     sp.add_argument("--repo", help="target GitHub repository slug owner/repo (defaults to config target_repo or fabianofranca/mapping)")
     sp.set_defaults(fn=cmd_render_md)
-    sp = sub.add_parser("config-check", help="validates config/queue.json and config/tools.json in a Git queue store")
+    sp = sub.add_parser("config-check", help="validates config/queue.json, config/tools.json, and optional config/queues.json in a Git queue store")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.set_defaults(fn=cmd_config_check)
+    sp = sub.add_parser("queue-add", help="registers a new guest queue in config/queues.json and initializes its state folder")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--owner", required=True, help="GitHub login of the queue owner")
+    sp.add_argument("--label", required=True, help="unique queue label (^[a-z0-9][a-z0-9 ._-]{0,29}$)")
+    sp.set_defaults(fn=cmd_queue_add)
+    sp = sub.add_parser("queues", help="lists registered queues in a Git queue store (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--login", default=None, help="filter by queue owner GitHub login")
+    sp.add_argument("--holder", default=None, help="filter by coordinator lock holder session id (live or expired)")
+    sp.add_argument("--key", default=None, help="filter by queue key (exits 1 if not found)")
+    sp.set_defaults(fn=cmd_queues)
+    sp = sub.add_parser("lock", help="acquires, renews, or releases a queue's coordinator lock via optimistic Git push")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--queue", required=True, help="queue key (e.g. default or q-3f9a2c1e)")
+    sp.add_argument("--session", required=True, help="coordinator session id")
+    sp.add_argument("--login", default=None, help="GitHub login of the queue owner (required unless --release)")
+    sp.add_argument("--previous", default=None, help="previous coordinator session id for session-switch takeover")
+    sp.add_argument("--release", action="store_true", help="release the lock if held by --session")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_lock)
+    sp = sub.add_parser("take", help="atomically reserves one or more stages for this queue via optimistic Git push")
+    sp.add_argument("dir", metavar="state-dir", help="queue state folder inside a Git queue store")
+    sp.add_argument("issues", nargs="+", metavar="issue", help="one or more stage issue numbers, e.g. '#101'")
+    sp.add_argument("--session", required=True, help="coordinator session id")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_take)
+    sp = sub.add_parser("renew", help="renews this queue's stage reservations in one commit and push")
+    sp.add_argument("dir", metavar="state-dir", help="queue state folder inside a Git queue store")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_renew)
+    sp = sub.add_parser("drop", help="releases a not-started stage reservation and removes its row with a log entry")
+    sp.add_argument("dir", metavar="state-dir", help="queue state folder inside a Git queue store")
+    sp.add_argument("issue", help="stage issue number, e.g. '#101'")
+    sp.add_argument("--force", action="store_true", help="repository owner only: release another queue's not-started reservation")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_drop)
+    sp = sub.add_parser("reservations", help="lists all stage reservations in a Git queue store (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.set_defaults(fn=cmd_reservations)
     sp = sub.add_parser("jobs", help="derives and lists queue jobs from the Git queue store")
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
