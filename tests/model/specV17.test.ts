@@ -97,7 +97,7 @@ const issuesOf = (raw: Json) => {
 
 describe('formatVersion 17: version and shape', () => {
   it('17 is accepted (and so is 16); the current version is 30', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(34);
+    expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(16);
     expect(SPEC_FORMAT_VERSIONS).toContain(17);
   });

@@ -1534,3 +1534,76 @@ describe('validateLibrary: fileFormats (formatVersion 20)', () => {
     ]);
   });
 });
+
+describe('validateLibrary: notes (formatVersion 38, stage #4355)', () => {
+  const NOTES = 'notes/card.md';
+  const SPEC38 = 'notes.spec.json';
+  const spec38 = (): unknown => ({
+    format: 'mapping-spec',
+    formatVersion: 38,
+    id: 'notes',
+    name: 'Notes',
+    version: 1,
+    catalogPage: { sections: ['notes', 'doc'], notesTitle: 'Usage guide' },
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#112233',
+        annotationTypes: [{ id: 'card', name: 'Card', fields: [], notes: NOTES }],
+      },
+    ],
+  });
+  const notesPackage = (text: string | null = '# Usage\n\nUse it once per screen.\n') => {
+    const files: LibraryFile[] = [{ path: SPEC38, text: json(spec38()) }];
+    return text === null ? files : [...files, { path: NOTES, text }];
+  };
+
+  it('a package whose notes file exists is valid, with no unreferenced warning', () => {
+    const report = validate(notesPackage(), { level: 1 });
+    expect(report.errors.map(brief)).toEqual([]);
+    expect(report.warnings.map(brief)).toEqual([]);
+  });
+
+  it('a notes file that is missing is a file not found at the type notes', () => {
+    const report = validate(notesPackage(null), { level: 1 });
+    expect(report.errors.map(brief)).toEqual([
+      ['error', SPEC38, 'layers[0].annotationTypes[0].notes', `file not found: ${NOTES}`],
+    ]);
+  });
+
+  it('an empty notes file is the empty document warning, not an error', () => {
+    const report = validate(notesPackage('  \n'), { level: 1 });
+    expect(report.ok).toBe(true);
+    expect(report.warnings.map(brief)).toEqual([
+      ['warning', NOTES, '', 'empty document'],
+    ]);
+  });
+
+  it('a notes file that no type cites is still an unreferenced file', () => {
+    const files = [
+      {
+        path: SPEC38,
+        text: json({
+          ...(spec38() as object),
+          catalogPage: undefined,
+          layers: [
+            {
+              id: 'ui',
+              name: 'UI',
+              color: '#112233',
+              annotationTypes: [{ id: 'card', name: 'Card', fields: [] }],
+            },
+          ],
+        }),
+      },
+      { path: NOTES, text: '# x' },
+    ];
+    expect(validate(files, { level: 1 }).warnings.map(brief)).toContainEqual([
+      'warning',
+      NOTES,
+      '',
+      'file not referenced by the specialization',
+    ]);
+  });
+});

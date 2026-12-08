@@ -530,6 +530,9 @@ export async function getComponent(
       ? await externalDocument(roots, source.spec, project, type.doc)
       : null;
   const doc = external ? external.text : packageDoc;
+  // `notes` (formatVersion 38): the free section's package `.md`; `null` text when the file is missing.
+  const notesPath = type.notes === undefined ? null : source.resolve(type.notes);
+  const notes = notesPath === null ? null : await source.read(notesPath);
   const hasExternalExample = (type.examples ?? []).some((e) => e.file !== undefined);
   const examples = await examplesView(source, type, include.has('examples'));
   const code =
@@ -551,7 +554,9 @@ export async function getComponent(
         ? `the component did not load: ${loaded.problem}; run validate_library on the package`
         : docPath !== null && doc === null
           ? "the type's document is missing from the package; run validate_library"
-          : undefined);
+          : notesPath !== null && notes === null
+            ? "the type's notes file is missing from the package; run validate_library"
+            : undefined);
   const omitted: { part: ComponentPart; bytes: number }[] = [];
   if (loaded?.json !== undefined && !include.has('component'))
     omitted.push({ part: 'component', bytes: jsonBytes(loaded.json) });
@@ -586,6 +591,7 @@ export async function getComponent(
     doc,
     ...(typeof type.doc === 'object' ? { docRef: { ...type.doc } } : {}),
     ...(external ? { docExternal: external.view } : {}),
+    ...(notesPath === null ? {} : { notesPath, notes }),
     ...fieldsView(type.fields),
     ...slotsField(source.spec, type, loaded?.component),
     ...accessibilityField(source.spec, type),

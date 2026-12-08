@@ -1422,7 +1422,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.designSeverity', rulesOf({ ...own, severity: 'never' })],
   ['spec.patternsShape', (s) => pz(s, 'x')],
   ['spec.catalogSectionsShape', (s) => cz(s, { sections: 'doc' })],
-  ['spec.catalogSectionInvalid', (s) => cz(s, { sections: ['notes'] })],
+  ['spec.catalogSectionInvalid', (s) => cz(s, { sections: ['wiki'] })],
   ['spec.catalogSectionRepeated', (s) => cz(s, { sections: ['doc', 'doc'] })],
   ['spec.catalogHeaderShape', (s) => cz(s, { header: 'id' })],
   ['spec.catalogHeaderPartInvalid', (s) => cz(s, { header: ['name'] })],

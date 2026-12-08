@@ -730,6 +730,8 @@ export function CatalogPage({
         {...(onLink === undefined ? {} : { onLink })}
       />
     ),
+    // FN4 renders the free section; until then it draws nothing, so the page typechecks.
+    notes: () => null,
     props: () => <PropertiesTable fields={entry.fields} />,
     code: () => <CodeSection entry={entry} specId={specId} project={project} />,
     sources: () => <SourcesSection entry={entry} />,
@@ -761,6 +763,7 @@ export function CatalogPage({
   };
   const titles: Record<CatalogSectionId, string> = {
     doc: t('catalog.page.document'),
+    notes: '',
     props: t('catalog.page.properties'),
     code: t('catalog.page.code'),
     sources: t('catalog.page.sources'),

@@ -88,8 +88,8 @@ const variations = (s: Json): Json => s.layers[0].annotationTypes[0].fields[0];
 const OPTIONS = `${FIELD}.columns[1]`;
 
 describe('formatVersion 34: the nested table column', () => {
-  it('34 is the current version and the cap is 4 levels', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(34);
+  it('38 is the current version and the cap is 4 levels', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(34);
     expect(TABLE_MAX_DEPTH).toBe(4);
   });
