@@ -1795,6 +1795,23 @@ export const ptBR: Dictionary = {
   'shared.connect': 'Conectar…',
   'shared.allow': 'Permitir acesso',
   'shared.wrongPick': 'Esta não é a pasta compartilhada que este projeto usa.',
+  'shared.notice.noFolder':
+    'Este projeto usa a pasta compartilhada da equipe ({path}). Conecte-a neste computador para ver as pessoas da equipe.',
+  'shared.notice.permission':
+    'Permita o acesso à pasta compartilhada da equipe para ver as pessoas dela.',
+  'shared.notice.wrongFolder':
+    'A pasta compartilhada conectada neste computador não é a deste projeto.',
+  'shared.invite.text':
+    'Usar a pasta compartilhada da equipe “{folder}” para as pessoas deste projeto?',
+  'shared.invite.profiles': '{count} perfis deste projeto vão para lá.',
+  'shared.invite.use': 'Usar a pasta compartilhada',
+  'shared.invite.notNow': 'Agora não',
+  'people.shared.invite':
+    'Guarde estas pessoas em uma pasta compartilhada por vários projetos.',
+  'people.shared.openSettings': 'Abrir Configurações',
+  'people.shared.connected': 'Pessoas da equipe, da pasta compartilhada {path}.',
+  'people.shared.notConnected':
+    'As pessoas da equipe estão na pasta compartilhada {path}, que não está conectada neste computador.',
   'shared.leftover': '{count} perfis ainda estão na pasta de pessoas deste projeto.',
   'shared.moveOwn': 'Mover para a pasta compartilhada',
   'shared.moved': '{count} perfis movidos para a pasta compartilhada.',

@@ -136,7 +136,12 @@ function renderDialog(
     case 'whoAreYou':
       return <WhoAreYouDialog onClose={close} />;
     case 'people':
-      return <PeopleDialog onClose={close} />;
+      return (
+        <PeopleDialog
+          onClose={close}
+          onOpenSettings={() => dialogs.show({ kind: 'settings', section: 'shared' })}
+        />
+      );
     case 'profile':
       return <ProfileDialog personId={dialog.personId} onClose={close} />;
     case 'help':

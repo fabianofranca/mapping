@@ -23,6 +23,8 @@ import { ProfileForm } from './ProfileForm';
 
 interface PeopleDialogProps {
   readonly onClose: () => void;
+  /** Opens Settings at the Shared folder section (stage #4378, decision 35). */
+  readonly onOpenSettings?: () => void;
 }
 
 type Mode =
@@ -262,7 +264,57 @@ function PeopleRows({
   );
 }
 
-export function PeopleDialog({ onClose }: PeopleDialogProps) {
+/** The shared-folder statuses in which the project's people cannot be reached. */
+const isNotConnected = (status: string): boolean =>
+  status === 'no-folder' || status === 'permission' || status === 'wrong-folder';
+
+function NotConnectedLine({
+  status,
+  path,
+}: {
+  readonly status: string;
+  readonly path: string;
+}) {
+  const { shared } = useEditor().session;
+  const allow = status === 'permission';
+  return (
+    <div class="people-shared">
+      <p class="muted">{t('people.shared.notConnected', { path })}</p>
+      <Button onClick={() => void (allow ? shared.allow() : shared.connect())}>
+        {t(allow ? 'shared.allow' : 'shared.connect')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Where the people come from (stage #4378, decision 35): a folder project without a declaration
+ * points to Settings; with the shared folder connected it says so; not connected it says that too
+ * and offers the same button as the notice.
+ */
+function SharedLine({
+  onOpenSettings,
+}: {
+  readonly onOpenSettings: (() => void) | undefined;
+}) {
+  const { session, open, store } = useEditor();
+  if (open.kind !== 'folder' || store.readOnly.value) return null;
+  const { shared } = session;
+  const status = shared.status.value;
+  const path = shared.link.value?.path ?? '';
+  if (status === 'connected')
+    return <p class="muted people-shared">{t('people.shared.connected', { path })}</p>;
+  if (isNotConnected(status)) return <NotConnectedLine status={status} path={path} />;
+  if (!onOpenSettings) return null;
+  return (
+    <div class="people-shared">
+      <p class="muted">{t('people.shared.invite')}</p>
+      <Button onClick={onOpenSettings}>{t('people.shared.openSettings')}</Button>
+    </div>
+  );
+}
+
+export function PeopleDialog({ onClose, onOpenSettings }: PeopleDialogProps) {
   const { session, store } = useEditor();
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const directory = peopleDirectory(
@@ -270,6 +322,9 @@ export function PeopleDialog({ onClose }: PeopleDialogProps) {
     session.threads.list.value,
   );
   const back = () => setMode({ kind: 'list' });
+  const sharedStatus = session.shared.status.value;
+  // Not connected, the project has no people to edit and no profile to create (decision 35).
+  const notConnected = isNotConnected(sharedStatus);
 
   if (mode.kind === 'edit' || mode.kind === 'create')
     return <ProfileStep mode={mode} onBack={back} />;
@@ -285,10 +340,11 @@ export function PeopleDialog({ onClose }: PeopleDialogProps) {
       actions={<Button onClick={onClose}>{t('common.close')}</Button>}
     >
       <p class="muted">{t('people.warning')}</p>
+      <SharedLine onOpenSettings={onOpenSettings} />
       {empty && <p>{t('people.empty')}</p>}
       <PeopleRows
         directory={directory}
-        editable={!store.readOnly.value}
+        editable={!store.readOnly.value && !notConnected}
         setMode={setMode}
       />
     </Dialog>
