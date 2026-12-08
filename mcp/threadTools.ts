@@ -32,7 +32,7 @@ const threadRefArg = z
 const anchorArg = z
   .union([z.string(), z.record(z.string(), z.unknown())])
   .describe(
-    'Where the conversation sits: any reference in the project (marking or arrow `…/m/…`, container `…/i/…`, annotation `…/a/…`, layer `…/l/…`, field `…/a/<code>/f/<field>`, entry `…/a/<code>/e/<code>`, row `…/a/<code>/f/<field>/r/<code>`, a nested row repeating `/f/<column>/r/<code>` per level, at most 4 rows) or a loose point `{ point: { container, x, y, page } }` (`container` is the reference of a container, with x and y in its pixels, or null for the canvas; on the canvas `page` (id or name) says the page and is required when the project has several; a point inside a container has no `page`).',
+    'Where the conversation sits: any reference in the project (marking or arrow `…/m/…`, container `…/i/…`, annotation `…/a/…`, layer `…/l/…`, field `…/a/<code>/f/<field>`, entry `…/a/<code>/e/<code>`, row `…/a/<code>/f/<field>/r/<code>`) or a loose point `{ point: { container, x, y, page } }` (`container` is the reference of a container, with x and y in its pixels, or null for the canvas; on the canvas `page` (id or name) says the page and is required when the project has several; a point inside a container has no `page`).',
   );
 
 const authorArg = z
