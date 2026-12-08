@@ -182,6 +182,11 @@ describe('a component node fed by a sub-table', () => {
     expect(outerErrors(report)).toEqual([]);
     const nested = 'template.children[0].template.children[0].template.children[0]';
     const open = build(inOptions({ ...swap(), id: { $field: 'value' } }));
-    expect(outerErrors(open)).toEqual([[`${nested}.id`, expect.stringContaining('')]]);
+    expect(outerErrors(open)).toEqual([
+      [
+        `${nested}.id`,
+        'the id of a component node must resolve to a known list of types: a literal, $field of an enum field, or $switch/$if with literal results',
+      ],
+    ]);
   });
 });
