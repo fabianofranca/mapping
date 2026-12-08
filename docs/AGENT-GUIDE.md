@@ -538,6 +538,32 @@ To change a screen that exists, read it back with `get_tree`: it returns each tr
 **Typed values** (`values`): by the field's `key` (see `get_specialization`); `null` clears.
 
 - `table` field: the list of rows, which **replaces** the table. `{"_id": "…"}` keeps an existing row (with the given cells changed); `"_as": "$row"` gives the row an alias, for a reference in the same batch. The cell of a `ref` column takes the same value as a `ref` field (see below), with the batch's aliases; the stored format (`{"annotationId": "…", "key": "…"}`) is also accepted.
+  - **Nested rows** (`formatVersion` 34): a `table` column's cell is a list of rows too, written with the same rules at every level (up to 4): `_id` keeps an existing row of that table (with the given cells changed; the rows left out are removed with their sub-rows), `_as` gives a row at any level an alias, and every row without `_id` gets a fresh one. An `_id` that is not a row of that table in the field's tree, or that repeats, fails with `invalid-value` at the cell's path (`field variations[0].options[1]: row … does not exist`). A `ref` to a row takes `"row"` by id or alias at any level, and by index only at the top level. Example, a product variations section:
+
+    ```json
+    {
+      "op": "create_annotation",
+      "marking": "$m",
+      "type": "picker",
+      "values": {
+        "variations": [
+          {
+            "section": "Color:",
+            "label": "Black",
+            "options": [
+              { "value": "Black", "state": "selected", "_as": "$black" },
+              { "value": "White", "state": "available" }
+            ]
+          },
+          {
+            "section": "Size:",
+            "label": "M",
+            "options": [{ "value": "S" }, { "value": "M" }]
+          }
+        ]
+      }
+    }
+    ```
 - A key that is not a field of the type: fails with `unknown-field` (see the fields in `get_specialization`).
 - `ref` field: `{"annotation": "$user", "entry": "name"}` (a free-form annotation pair, by key or id), `{"annotation": "$contact", "key": "attributes", "row": "$row"}` (a table row, by id, alias or index) or `{"annotation": "…", "key": "id"}` (a field) or **only** `{"annotation": "$p1"}` (the **whole annotation**, 0.27.0; the field needs `accepts.annotations`, and the target, a type covered by it: `ref-not-accepted` otherwise). In a `ref` column of a `table` the same value applies, cell by cell, and the target can be born in the same batch. Example (the type `modelo` has the table `campos`; the type `lista` has the table `alvos` with the `ref` column `alvo`; the row `$cpf` is created in one step and pointed to in the next):
 
