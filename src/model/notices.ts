@@ -1,6 +1,5 @@
 import { meaningValues } from './annotationValues';
 import { memoByProject, projectIndex, typeKey } from './projectIndex';
-import { tableRows } from './refs';
 import {
   SPEC_NOTICE_KINDS,
   type SpecAnnotationType,
