@@ -43,13 +43,21 @@ concurrency:
 # On 2026-12-04 (bug #4007) slow runners cancelled it at 12 min, in the `build:viewer` step after
 # about 10 min in the scale and performance tests (PRs #3947, #3986 and #4006; the run that passed
 # took 11.9 min), so it is 20 min now, by the owner's decision. If the build time keeps growing,
-# `test:perf` and `test:scale` move to their own jobs. A job that runs over stops with the
-# maximum-time-exceeded annotation and the `check` (or the
+# `test:perf` and `test:scale` move to their own jobs. The e2e is the exception to "double the measured
+# time": it was 7 min, raised to 10 min in stage #3160 after two cancellations at 7 min (#3259), and
+# on 2026-12-07 `npm run test:e2e` alone took 7.4 to 8.9 min of it. Since stage #4525 it runs in two
+# parallel shards, `e2e-shard (1)` and `e2e-shard (2)` (10 min each), behind the `e2e` aggregator
+# (2 min; the required check keeps its name). Times measured on the PR of phase AT4 (stage #4525,
+# 2026-12-08, with the browser cache): `npm run test:e2e` took 5.0 min in shard 1 and 3.8 min in shard 2
+# (jobs of 5.4 and 4.2 min), the aggregator 2 s. A shard above 7 min of `npm run test:e2e` goes to 3 shards. A job that runs over
+# stops with the maximum-time-exceeded annotation and the `check` (or the
 # `e2e`) turns red: the required check finishes instead of staying pending. A timeout is not
 # rerun (`ci-rerun.yml`): it is a real defect. The mechanism: the job that overruns ends
 # `cancelled`, the CI run ends `cancelled` (not `failure`) and `ci-rerun.yml` is skipped
 # by its `if:` (demonstrated in stage #1532, run 42962097957; record in
-# https://github.com/fabianofranca/mapping/issues/1532#issuecomment-6787509092). Review these
+# https://github.com/fabianofranca/mapping/issues/1532#issuecomment-6787509092). A shard that overruns
+# follows the same path as the other jobs behind an aggregator; if the run ended `failure` instead,
+# `ciRerun.mjs` still counts the cancelled shard as a legitimate failure and does not rerun. Review these
 # values with new measurements.
 jobs:
   # `main` only receives a PR from an `epic/*` branch (docs/PROCESS.md, "Workflow"): the "main protegida"
@@ -311,9 +319,16 @@ jobs:
 
   # End to end on the final `dist/index.html`, on desktop (the app is desktop-only since phase 5.8).
   # It only runs here: the development environment may not be able to download the browser.
-  e2e:
+  # Two parallel shards (Playwright `--shard`, stage #4525, decision 17) behind the `e2e` aggregator
+  # below: one job took 7.4 to 8.9 min of `npm run test:e2e` of its 10 min on 2026-12-07, with no room
+  # for the new specs.
+  e2e-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -346,12 +361,33 @@ jobs:
       - if: steps.chromium.outputs.ok != 'true'
         run: npx playwright install-deps chromium
       - run: npm run build
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report${{ inputs.label && format('-{0}', inputs.label) || '' }}
+          name: playwright-report${{ inputs.label && format('-{0}', inputs.label) || '' }}-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           if-no-files-found: ignore
+
+  # Aggregator: the required check `e2e` (the ruleset's, the Deploy's and `preview-on-pr.yml`'s) keeps its
+  # name and fails unless every `e2e-shard` ended in success. It runs in parallel with `check`, which does
+  # not wait for it.
+  e2e:
+    needs: [e2e-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: All shards succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::An e2e shard did not end in success: $RESULTS"
+              exit 1
+            fi
+          done

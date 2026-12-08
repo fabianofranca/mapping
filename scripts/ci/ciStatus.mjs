@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const USAGE = 'Usage: node scripts/ci/ciStatus.mjs --checks <file> [--epico]';
 
-/** The jobs of `.github/workflows/ci.yml`, the `test` matrix expanded (a test checks the match). */
+/** The jobs of `.github/workflows/ci.yml`, the `test` and `e2e-shard` matrices expanded (a test checks the match). */
 export const CI_JOBS = [
   'epic',
   'static',
@@ -22,6 +22,8 @@ export const CI_JOBS = [
   'coverage',
   'build',
   'check',
+  'e2e-shard (1)',
+  'e2e-shard (2)',
   'e2e',
 ];
 const RED = new Set(['failure', 'cancelled', 'timed_out']);
