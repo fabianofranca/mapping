@@ -15,17 +15,6 @@ const root = makeR25Root();
 afterAll(() => removeR25Root(root));
 
 const NEW_IDS: R25Library[] = R25_LIBRARY_IDS.slice(R25_LIBRARY_IDS.indexOf('m3-cap'));
-const CARD_ONLY = new Set<R25Library>([
-  'm3-cap',
-  'm3-fx',
-  'm3-rot',
-  'm3-sombras',
-  'm3-herdada',
-  'm3-just',
-  'm3-let',
-  'm3-hug',
-  'm3-hug2',
-]);
 
 describe('R25 libraries R25.61 to R25.135', () => {
   it.each(NEW_IDS)('builds %s', (id) => {
@@ -36,7 +25,8 @@ describe('R25 libraries R25.61 to R25.135', () => {
       expect(existsSync(join(dir, 'components/spacer.json'))).toBe(true);
     if (id.startsWith('m3-grade'))
       expect(existsSync(join(dir, 'components/navigation-bar.json'))).toBe(true);
-    if (CARD_ONLY.has(id))
+    if (id.startsWith('m3-hug'))
       expect(existsSync(join(dir, 'components/chip.json'))).toBe(true);
+    expect(existsSync(join(dir, 'components/chip.json'))).toBe(true);
   });
 });
