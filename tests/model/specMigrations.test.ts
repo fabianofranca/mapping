@@ -478,7 +478,7 @@ const S0 = `${M0}.steps[0]`;
 
 /** Malformed keys: each with its own message, in any step that accepts it. */
 const MALFORMED: [string, string][] = [
-  ['a.b.c', '"a.b.c" has more than one dot; use "field" or "table.column"'],
+  ['a.b.c.d.e.f', '"a.b.c.d.e.f" is deeper than 4 table levels'],
   ['.col', '".col" has an empty part; use "field" or "table.column"'],
   ['rows.', '"rows." has an empty part; use "field" or "table.column"'],
 ];
@@ -697,5 +697,229 @@ describe('migrations: format version', () => {
     const spec = withSteps({ op: 'remove-type', type: 'old', mode: 'delete' });
     expect(parseSpec(spec).ok).toBe(true);
     expect(jsonValidator.safeParse(spec).success).toBe(true);
+  });
+});
+
+// ─── Nested columns (stage #4119, NT5; decision 19) ──────────────────────────
+
+/** A formatVersion 34 `picker` type: `variations` → `options` → `extras`, with a `status` that replaces `state`. */
+function nestedBase(
+  steps: Json[],
+  edit: (options: Json) => void = () => undefined,
+): Json {
+  const options: Json = {
+    key: 'options',
+    type: 'table',
+    columns: [
+      { key: 'value', type: 'string' },
+      { key: 'status', type: 'enum', options: ['available', 'selected'] },
+      { key: 'extras', type: 'table', columns: [{ key: 'note', type: 'string' }] },
+    ],
+  };
+  edit(options);
+  return {
+    format: 'mapping-spec',
+    formatVersion: 34,
+    id: 'nested',
+    name: 'Nested',
+    version: 2,
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#6750A4',
+        annotationTypes: [
+          {
+            id: 'picker',
+            name: 'Picker',
+            fields: [
+              {
+                key: 'variations',
+                type: 'table',
+                columns: [{ key: 'section', type: 'string' }, options],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    migrations: [{ from: 1, to: 2, steps }],
+  };
+}
+
+describe('migrations: a nested column path (decision 19)', () => {
+  const rename = (from: string, to: string): Json =>
+    nestedBase([{ op: 'rename-field', type: 'picker', from, to }]);
+
+  it('accepts rename-field, remove-field, add-field and map-values at the level-2 and level-3 columns', () => {
+    expect(
+      parseSpec(rename('variations.options.state', 'variations.options.status')).ok,
+    ).toBe(true);
+    expect(
+      parseSpec(rename('variations.options.extras.old', 'variations.options.extras.note'))
+        .ok,
+    ).toBe(true);
+    expect(
+      parseSpec(
+        nestedBase([
+          { op: 'remove-field', type: 'picker', field: 'variations.options.old' },
+        ]),
+      ).ok,
+    ).toBe(true);
+    expect(
+      parseSpec(
+        nestedBase([
+          { op: 'add-field', type: 'picker', field: 'variations.options.status' },
+        ]),
+      ).ok,
+    ).toBe(true);
+    expect(
+      parseSpec(
+        nestedBase([
+          {
+            op: 'map-values',
+            type: 'picker',
+            field: 'variations.options.status',
+            values: { old: 'available' },
+          },
+        ]),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('to: the nested column must exist in its table', () => {
+    expectIssue(
+      rename('variations.options.state', 'variations.options.nope'),
+      `${M0}.steps[0].to`,
+      '"variations.options.nope" is not a column of the table "variations.options" of the type "picker"',
+    );
+  });
+
+  it('a part that is not a table column is an error at its path', () => {
+    expectIssue(
+      rename('variations.options.state', 'variations.section.status'),
+      `${M0}.steps[0].to`,
+      '"variations.section" is not a table of the type "picker"',
+    );
+    expectIssue(
+      rename('variations.options.state', 'variations.ghost.status'),
+      `${M0}.steps[0].to`,
+      '"variations.ghost" is not a column of the table "variations" of the type "picker"',
+    );
+  });
+
+  it('from: a nested column that still exists is an error', () => {
+    expectIssue(
+      rename('variations.options.status', 'variations.options.value'),
+      `${M0}.steps[0].from`,
+      'column "status" still exists in the table "variations.options" of the type "picker" in this version',
+    );
+  });
+
+  it('a path deeper than the cap is its own error', () => {
+    expectIssue(
+      rename('a.b.c.d.e.f', 'variations.options.status'),
+      `${M0}.steps[0].from`,
+      '"a.b.c.d.e.f" is deeper than 4 table levels',
+    );
+  });
+
+  it('copy-field only between columns of the same table', () => {
+    const copy = (from: string, to: string): Json =>
+      nestedBase([{ op: 'copy-field', type: 'picker', from, to }]);
+    expect(
+      parseSpec(copy('variations.options.value', 'variations.options.status')).ok,
+    ).toBe(true);
+    expectIssue(
+      copy('variations.section', 'variations.options.value'),
+      `${M0}.steps[0].to`,
+      '"from" and "to" must both be fields, or both columns of the same table',
+    );
+  });
+});
+
+describe('migrations: nested columns rebuilt in earlier versions', () => {
+  it('a rename then a rename of the same nested column checks each step at its own version', () => {
+    const spec = nestedBase([]);
+    spec.version = 3;
+    spec.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [
+          {
+            op: 'rename-field',
+            type: 'picker',
+            from: 'variations.options.old',
+            to: 'variations.options.state',
+          },
+        ],
+      },
+      {
+        from: 2,
+        to: 3,
+        steps: [
+          {
+            op: 'rename-field',
+            type: 'picker',
+            from: 'variations.options.state',
+            to: 'variations.options.status',
+          },
+        ],
+      },
+    ];
+    const result = parseSpec(spec);
+    expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+
+  it('a nested column removed in a later migration is a placeholder in the earlier one', () => {
+    const spec = nestedBase([]);
+    spec.version = 3;
+    spec.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [
+          {
+            op: 'map-values',
+            type: 'picker',
+            field: 'variations.options.gone',
+            values: { a: 'b' },
+          },
+          {
+            op: 'rename-field',
+            type: 'picker',
+            from: 'variations.options.before',
+            to: 'variations.options.gone',
+          },
+        ],
+      },
+      {
+        from: 2,
+        to: 3,
+        steps: [{ op: 'remove-field', type: 'picker', field: 'variations.options.gone' }],
+      },
+    ];
+    const result = parseSpec(spec);
+    expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+
+  it('a nested table removed in a later migration takes its columns with it', () => {
+    const spec = nestedBase([]);
+    spec.version = 3;
+    spec.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [{ op: 'remove-field', type: 'picker', field: 'variations.legacy.col' }],
+      },
+      {
+        from: 2,
+        to: 3,
+        steps: [{ op: 'remove-field', type: 'picker', field: 'variations.legacy' }],
+      },
+    ];
+    const result = parseSpec(spec);
+    expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
   });
 });

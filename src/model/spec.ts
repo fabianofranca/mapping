@@ -38,6 +38,7 @@ import {
 } from './specAccessibility';
 import { checkSignatureKeys } from './specSignature';
 import { checkMigrations as checkMigrationSteps } from './specMigrationChecks';
+import { TABLE_MAX_DEPTH } from './tableDepth';
 import { checkFileFormats, type SpecFileFormat } from './fileFormats';
 import {
   checkContainerClasses,
@@ -513,8 +514,7 @@ export type SpecField = SpecSimpleColumn | SpecTableColumn | SpecRefColumn;
 /** First `formatVersion` where a `table` column may sit inside a `table` (decision 10 of stage #4119). */
 export const NESTED_TABLES_VERSION = 34;
 
-/** How many levels a table nests: the top-level `table` field is level 1 (decision 11 of stage #4119). */
-export const TABLE_MAX_DEPTH = 4;
+export { TABLE_MAX_DEPTH };
 
 /**
  * `allowedChildren` clause (`formatVersion` 11 only): the types of layer `layer`; with `groups`,

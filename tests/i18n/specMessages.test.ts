@@ -986,7 +986,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       steps({ op: 'map-values', type: 't', field: 'tb.c', values: { a: 'b' } })(s)
     ),
   ],
-  ['spec.fieldRefManyDots', steps({ op: 'remove-field', type: 't', field: 'a.b.c' })],
+  [
+    'spec.fieldRefTooDeep',
+    steps({ op: 'remove-field', type: 't', field: 'a.b.c.d.e.f' }),
+  ],
   ['spec.fieldRefEmptyPart', steps({ op: 'remove-field', type: 't', field: 'tb.' })],
   [
     'spec.roleNotOfType',
