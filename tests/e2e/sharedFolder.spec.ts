@@ -136,7 +136,7 @@ test('a project sets up the shared folder, another accepts the invite, and the n
   await justRead(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(
-    settings(page).getByText(/Connected: sf-shared \(1 profiles\)/),
+    settings(page).getByText(/Connected: sf-shared \(1 profile\(s\)\)/),
   ).toBeVisible();
   await settings(page).getByRole('button', { name: 'Close' }).first().click();
 
