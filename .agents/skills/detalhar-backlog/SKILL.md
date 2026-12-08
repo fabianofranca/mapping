@@ -27,6 +27,8 @@ Vocabulary and full contracts live in [`docs/HARNESSES.md`](../../../docs/HARNES
 | `cancel-wakeup`    | `delete_trigger`                                                                                                                                 | None (no-op).                                                                                                                                                                 |
 | `archive-session`  | `archive_session` (only when a remote session id was returned; a background `Agent` subagent has nothing to archive)                             | None (no-op).                                                                                                                                                                 |
 
+In a shared-board swarm harness, see [`docs/HARNESSES.md`](../../../docs/HARNESSES.md#shared-board-swarm-harnesses) for running the grouping and detailing units as tier-pinned swarm workers while the main chat coordinates questions and validation.
+
 ## Arguments
 
 `/detalhar-backlog [#n ...] [paralelo=N] [sem-agrupar] [alto=#a,#b|nenhum]`
