@@ -280,7 +280,8 @@ export const specMessages = {
   'spec.migrationToMax': 'cannot exceed "version" ({version})',
   'spec.migrationColumnNotEnum': '"{key}" must be an enum column of the table',
   'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} table levels',
-  'spec.fieldRefEmptyPart': '"{ref}" has an empty part; use "field" or "table.column"',
+  'spec.fieldRefEmptyPart':
+    '"{ref}" has an empty part; use "field" or a dotted table path such as "table.column"',
   'spec.roleNotOfType': '"{role}" is not a role of the type "{typeId}"',
   'spec.roleStillExists':
     'role "{role}" still exists in the type "{typeId}" in this version',

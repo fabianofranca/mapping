@@ -533,7 +533,16 @@ function columnGone(
   for (const name of nested) {
     if (table === undefined) return;
     if (table.type !== 'table') break;
-    table = env.h.columnOf(table, name);
+    const inner = env.h.columnOf(table, name);
+    if (!inner) {
+      // Not a column of the table now, and not a table that went away: a mistyped path.
+      env.add(
+        where,
+        specMsg('spec.notColumnOfTable', { key: `${path}.${name}`, table: path, typeId }),
+      );
+      return;
+    }
+    table = inner;
     path = `${path}.${name}`;
   }
   if (!table) return;
@@ -722,18 +731,42 @@ function checkCopyWhen(step: CopyFieldStep, state: TypeState, env: StepEnv): voi
   }
 }
 
+/** The `type` of the column a path names in this version, read quietly (undefined when it is not there). */
+function columnTypeOf(
+  state: TypeState,
+  ref: { tables: readonly string[]; column: string },
+  env: StepEnv,
+): string | undefined {
+  const [top = '', ...nested] = ref.tables;
+  const field = state.fields.get(top);
+  const table = field?.type === 'table' ? tableAt(field, nested) : undefined;
+  return table ? env.h.columnOf(table, ref.column)?.type : undefined;
+}
+
+/** `from` of a `copy-field` names a `table`: a top-level field or a nested column. */
+function fromIsTable(
+  step: CopyFieldStep,
+  from: ReturnType<typeof parseFieldRef>,
+  state: TypeState,
+  env: StepEnv,
+): boolean {
+  if (from.kind === 'field') return state.fields.get(step.from)?.type === 'table';
+  return from.kind === 'column' && columnTypeOf(state, from, env) === 'table';
+}
+
 /** The shape of `from` and `to` (decision 10 of #2164); `toField` is the field that `to` names. */
 function copyShapeProblem(
   step: CopyFieldStep,
   state: TypeState,
   toField: RawField,
+  env: StepEnv,
 ): { key: 'from' | 'to'; message: SpecMsg } | undefined {
   const from = parseFieldRef(step.from);
   const to = parseFieldRef(step.to);
   if (step.from === step.to) {
     return { key: 'to', message: specMsg('spec.copyFieldSame') };
   }
-  if (from.kind === 'field' && state.fields.get(step.from)?.type === 'table') {
+  if (fromIsTable(step, from, state, env)) {
     return { key: 'from', message: specMsg('spec.copyFieldTable') };
   }
   if (toField.type === 'table') {
@@ -763,7 +796,7 @@ function checkCopyFieldStep(step: CopyFieldStep, env: StepEnv): void {
   const from = parseFieldRef(step.from);
   if (from.kind === 'invalid') env.add('from', from.message);
   if (!toField || from.kind === 'invalid') return;
-  const problem = copyShapeProblem(step, state, toField);
+  const problem = copyShapeProblem(step, state, toField, env);
   if (problem) env.add(problem.key, problem.message);
 }
 

@@ -479,8 +479,14 @@ const S0 = `${M0}.steps[0]`;
 /** Malformed keys: each with its own message, in any step that accepts it. */
 const MALFORMED: [string, string][] = [
   ['a.b.c.d.e.f', '"a.b.c.d.e.f" is deeper than 4 table levels'],
-  ['.col', '".col" has an empty part; use "field" or "table.column"'],
-  ['rows.', '"rows." has an empty part; use "field" or "table.column"'],
+  [
+    '.col',
+    '".col" has an empty part; use "field" or a dotted table path such as "table.column"',
+  ],
+  [
+    'rows.',
+    '"rows." has an empty part; use "field" or a dotted table path such as "table.column"',
+  ],
 ];
 
 describe('migrations: table.column in rename-field', () => {
@@ -834,6 +840,31 @@ describe('migrations: a nested column path (decision 19)', () => {
       copy('variations.section', 'variations.options.value'),
       `${M0}.steps[0].to`,
       '"from" and "to" must both be fields, or both columns of the same table',
+    );
+  });
+
+  it('copy-field never takes a nested table column as from', () => {
+    expectIssue(
+      nestedBase([
+        {
+          op: 'copy-field',
+          type: 'picker',
+          from: 'variations.options',
+          to: 'variations.section',
+        },
+      ]),
+      `${M0}.steps[0].from`,
+      'a "table" field cannot be copied; use a column ("table.column")',
+    );
+  });
+
+  it('from: a mistyped nested table on the old side is an error', () => {
+    expectIssue(
+      nestedBase([
+        { op: 'remove-field', type: 'picker', field: 'variations.typo.state' },
+      ]),
+      `${M0}.steps[0].field`,
+      '"variations.typo" is not a column of the table "variations" of the type "picker"',
     );
   });
 });
