@@ -30,7 +30,9 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-0-5);
   padding: var(--space-1) var(--space-2);

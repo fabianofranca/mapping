@@ -5,6 +5,7 @@ import {
   fieldOf,
   projectIndex,
   resolveAnchor,
+  rowPathOf,
   typeOfAnnotation,
   type Annotation,
   type Project,
@@ -44,18 +45,23 @@ function fieldText(project: Project, annotation: Annotation, key: string): strin
   return field ? fieldLabel(field) : key;
 }
 
-/** "Annotation › field" (field and row) or "Annotation › pair key". */
+/** "Annotation › field" (field), "Annotation › field › row path" (row) or "Annotation › pair key". */
 function partLabel(
   project: Project,
   anchor: Extract<ThreadAnchor, { annotationId: string }>,
 ): string {
   const annotation = projectIndex(project).annotations.get(anchor.annotationId);
   if (!annotation) return '';
-  const part =
+  const parts =
     anchor.kind === 'entry'
-      ? entryKey(project, annotation, anchor.entryId)
-      : fieldText(project, annotation, anchor.key);
-  return [annotationText(project, annotation), part].join(t('marking.pathSeparator'));
+      ? [entryKey(project, annotation, anchor.entryId)]
+      : anchor.kind === 'row'
+        ? [
+            fieldText(project, annotation, anchor.key),
+            rowPathOf(project, annotation, anchor.key, anchor.rowId) ?? '',
+          ]
+        : [fieldText(project, annotation, anchor.key)];
+  return [annotationText(project, annotation), ...parts].join(t('marking.pathSeparator'));
 }
 
 function itemLabel(project: Project, anchor: ItemAnchor): string {
