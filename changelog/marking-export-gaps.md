@@ -1,5 +1,9 @@
 # Stage: export one marking and migrate across versions without entries — `scope: "marking"` on file formats with `marking` in `export_format` and the app, and a `migrations` chain that skips versions without entries (MCP minor) — [Não lançado] (épico `epic/marking-export-gaps`, PR #4642, MCP 0.113.0, schema unchanged)
 
+## Adicionado
+
+- `plan_library_update` reports `skippedVersions` (`[{ from, to }]`, `[]` without a gap), the update dialog shows the skipped versions, and the `spec-missing-migrations` error carries them (stage #4555, MG1).
+
 ## Alterado
 
-- Stage in progress (#4555): export of one marking (`scope: "marking"`) in file formats, in `export_format` and in the app, and a `migrations` chain that skips versions without entries. The entries of each phase are added as the phases land.
+- A library update across versions without `migrations` entries is accepted when the entries declared after them cover every break between the applied copy and the new version, and the steps after the gap now run; a break they leave uncovered is still refused (stage #4555, MG1; no new `formatVersion`).

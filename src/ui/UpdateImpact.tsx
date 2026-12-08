@@ -238,6 +238,13 @@ export function UpdateImpact({
       {!additive &&
         impact.addedLayers.length === 0 &&
         impact.freedLayers.length === 0 && <p>{t('spec.updateNoLayerChange')}</p>}
+      {impact.skipped.length > 0 && (
+        <p class="muted">
+          {t('spec.impact.skipped', {
+            ranges: impact.skipped.map((r) => `${r.from} → ${r.to}`).join(', '),
+          })}
+        </p>
+      )}
       {impact.refused && (
         <div class="notice notice-error" role="alert">
           <p>{t('spec.impact.refused')}</p>

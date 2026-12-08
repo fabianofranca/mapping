@@ -16,8 +16,9 @@ import { getSpecialization } from './specLookup';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import {
   diffSpecs,
-  migrationChain,
+  migrationRoute,
   missingMigrations,
+  type SkippedVersions,
   type SpecChange,
 } from './specVersions';
 import { withStyles } from './styles';
@@ -362,8 +363,14 @@ export interface SpecUpdateImpact {
   readonly breaking: readonly SpecChange[];
   /** Breaks without a declared migration: the v4 update is refused (`refused`). */
   readonly missingMigrations: readonly SpecChange[];
-  /** The steps of the declared chain, in order (the flattened list of `steps[].step`). */
+  /** The steps of the route, in order (the flattened list of `steps[].step`). */
   readonly migrations: readonly SpecMigrationStep[];
+  /**
+   * The runs of versions with no `migrations` entry that the route skipped, from the applied
+   * version (`[]` without a gap or without the applied copy). Their breaks are checked against the
+   * applied copy (`missingMigrations`).
+   */
+  readonly skipped: readonly SkippedVersions[];
   /** `false` when the applied copy is not available (`spec: null`): it cannot be compared. */
   readonly comparable: boolean;
   /**
@@ -452,6 +459,18 @@ const isAdditive = (
   freed: readonly Layer[],
 ): boolean => comparable && breaking.length === 0 && freed.length === 0;
 
+/** The steps of the route from the applied copy and the versions it skips (empty without the copy). */
+function routeOf(
+  applied: Spec | null,
+  spec: Spec,
+): Pick<SpecUpdateImpact, 'migrations' | 'skipped'> {
+  const route = applied ? migrationRoute(spec, applied.version) : undefined;
+  return {
+    migrations: (route?.chain ?? []).flatMap((m) => m.steps),
+    skipped: route?.skipped ?? [],
+  };
+}
+
 /**
  * Effect of updating to `spec` (which must have a higher `version`). It does not throw because
  * of the contract: when the update would be refused, `refused` is `true` and the rest describes
@@ -482,9 +501,7 @@ export function specializationUpdateImpact(
     changes,
     breaking,
     missingMigrations: missing,
-    migrations: applied
-      ? (migrationChain(spec, applied.version) ?? []).flatMap((m) => m.steps)
-      : [],
+    ...routeOf(applied, spec),
     comparable: applied !== null,
     additive: isAdditive(applied !== null, breaking, freedLayers),
     refused: applied !== null && spec.formatVersion >= 4 && missing.length > 0,

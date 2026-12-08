@@ -1833,4 +1833,6 @@ export const ptBR: Dictionary = {
   'crop.frame': 'Moldura da foto',
   'crop.hint':
     'Arraste a moldura, ou use as setas para movê-la (Shift para passos maiores) e + e - para o zoom.',
+  'spec.impact.skipped':
+    'Sem migrações entre as versões {ranges}: essas versões são conferidas contra a cópia aplicada.',
 };
