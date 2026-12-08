@@ -458,15 +458,25 @@ const labelField: Labeler<TargetOf<'field'>> = (ctx, t) => {
   return field ? fieldLabel(field) : t.key;
 };
 
-const labelRow: Labeler<TargetOf<'row'>> = (ctx, t) => {
-  const a = annotationOf(ctx, t.annotationId);
-  if (!a?.values) return undefined;
+/** "Outer row › row" of a table row at any level, by the row `_id`; `undefined` when the row is gone. */
+export function rowPathOf(
+  project: Project,
+  annotation: Annotation,
+  key: string,
+  rowId: string,
+): string | undefined {
+  if (!annotation.values) return undefined;
   const found = findTableRow(
-    a.values[t.key],
-    tableShapeOfField(ctx.project, a, t.key),
-    t.rowId,
+    annotation.values[key],
+    tableShapeOfField(project, annotation, key),
+    rowId,
   );
   return found ? rowPathText(found) : undefined;
+}
+
+const labelRow: Labeler<TargetOf<'row'>> = (ctx, t) => {
+  const a = annotationOf(ctx, t.annotationId);
+  return a ? rowPathOf(ctx.project, a, t.key, t.rowId) : undefined;
 };
 
 const LABELERS: { readonly [K in CitationTargetKind]: Labeler<TargetOf<K>> } = {

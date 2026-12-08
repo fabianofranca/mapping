@@ -114,3 +114,28 @@ test('the row menu of a nested row offers Cite and Comment', async ({ page }) =>
   await expect(page.getByRole('menuitem', { name: 'Comment' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Remove row' })).toBeEnabled();
 });
+
+test.describe('at the minimum window', () => {
+  test.use({ viewport: { width: 900, height: 720 } });
+
+  test('the path stays on one line and scrolls in its own box', async ({ page }) => {
+    await openProject(page);
+    const win = await openOptions(page);
+    const path = win.getByRole('navigation', { name: 'Path' });
+    await expect(path).toContainText('Color');
+    // Make the path longer than the window: a long crumb must scroll, never wrap.
+    await path.evaluate((el) => {
+      const last = el.querySelector('.table-crumb-current');
+      if (last) last.textContent = 'Row with a very long name '.repeat(8);
+    });
+    const box = await path.boundingBox();
+    expect(box?.height ?? Infinity).toBeLessThanOrEqual(32);
+    expect(await path.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  });
+});
