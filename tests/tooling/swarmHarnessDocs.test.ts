@@ -80,16 +80,32 @@ function extractTableActions(markdown: string): string[] {
 
 function extractPainelCitations(markdown: string): Map<string, Set<string>> {
   const cited = new Map<string, Set<string>>();
-  for (const match of markdown.matchAll(/`painel\.py\s+([a-z][a-z0-9-]*)([^`]*)`/g)) {
+  for (const match of markdown.matchAll(
+    /`(?:[^`]*?[\s/])?painel\.py\s+([^\s`]+)([^`]*)`/g,
+  )) {
     const subcommand = match[1]!;
     const rest = match[2] ?? '';
     const flags = cited.get(subcommand) ?? new Set<string>();
-    for (const flagMatch of rest.matchAll(/(--[a-z][a-z0-9-]*)/g)) {
+    for (const flagMatch of rest.matchAll(/(--[^\s=`]+)/g)) {
       flags.add(flagMatch[1]!);
     }
     cited.set(subcommand, flags);
   }
   return cited;
+}
+
+function extractLongOptions(helpText: string): Set<string> {
+  const options = new Set<string>();
+  for (const match of helpText.matchAll(
+    /^\s+(?:-[a-zA-Z],\s+)?(--[a-z][a-z0-9-]*)(?=$|[\s,=])/gm,
+  )) {
+    options.add(match[1]!);
+  }
+  return options;
+}
+
+function hasHelpFlag(helpText: string, flag: string): boolean {
+  return extractLongOptions(helpText).has(flag);
 }
 
 function assertAllPresent(
@@ -191,6 +207,8 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
         'never recalculating',
         'git fetch',
         'without opening a PR',
+        '## Sincronização',
+        'Sem impacto',
         '## Ficou sem gravar',
         'Motivo:',
         'Origem: etapa #<n>',
@@ -285,12 +303,50 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
       });
       for (const flag of flags) {
         expect(
-          help,
+          hasHelpFlag(help, flag),
           `painel.py ${subcommand} --help missing cited flag ${flag}`,
-        ).toContain(flag);
+        ).toBe(true);
       }
     }
   }, 30_000);
+
+  it('rejects truncated prefix flags and captures underscore typos and path-prefixed painel.py citations', () => {
+    const sampleHelp = [
+      'options:',
+      '  -h, --help           show this help message and exit',
+      '  --session SESSION    coordinator session id',
+      '  --login LOGIN        GitHub login',
+      '  --previous PREVIOUS  previous coordinator session id',
+      '  --force              release another reservation',
+    ].join('\n');
+
+    for (const exact of ['--help', '--session', '--login', '--previous', '--force']) {
+      expect(hasHelpFlag(sampleHelp, exact), `expected exact flag ${exact}`).toBe(true);
+    }
+    for (const prefixTypo of ['--log', '--prev', '--for', '--sess']) {
+      expect(
+        hasHelpFlag(sampleHelp, prefixTypo),
+        `prefix typo ${prefixTypo} must not match`,
+      ).toBe(false);
+    }
+
+    const cited = extractPainelCitations(
+      [
+        'Use `painel.py lock_ttl <store> --session_id foo --queue=default`.',
+        'Or `python3 .agents/skills/implementar-fila/painel/painel.py bad_sub --bad_flag=1`.',
+      ].join('\n'),
+    );
+
+    expect(cited.has('lock_ttl')).toBe(true);
+    expect(cited.has('lock')).toBe(false);
+    expect([...(cited.get('lock_ttl') ?? [])].sort()).toEqual([
+      '--queue',
+      '--session_id',
+    ]);
+
+    expect(cited.has('bad_sub')).toBe(true);
+    expect([...(cited.get('bad_sub') ?? [])]).toEqual(['--bad_flag']);
+  });
 
   it('links docs/FLOW.md and the three workflow skills to HARNESSES.md#shared-board-swarm-harnesses', () => {
     const flowIntro = between(
