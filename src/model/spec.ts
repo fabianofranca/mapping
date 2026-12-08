@@ -38,7 +38,7 @@ import {
 } from './specAccessibility';
 import { checkSignatureKeys } from './specSignature';
 import { checkMigrations as checkMigrationSteps } from './specMigrationChecks';
-import { TABLE_MAX_DEPTH } from './tableDepth';
+import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { checkFileFormats, type SpecFileFormat } from './fileFormats';
 import {
   checkContainerClasses,
@@ -185,7 +185,7 @@ const PLAIN_SOURCES_VERSION = 22;
 // Catalog shows, in what order, and which optional parts of its header), kept as written and outside the
 // version contract too (see `catalogPage.ts`);
 // version 34 is 33 plus the nested `table` column (stage #4119: a `table` column inside a `table`'s `columns`,
-// a list of row objects, up to `TABLE_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
+// a list of row objects, up to `NESTING_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
 // the version contract (the comparison by path comes with the stage's migrations phase).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
@@ -199,11 +199,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 34;
+export const SPEC_FORMAT_VERSION = 35;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -497,7 +497,7 @@ export type SpecSimpleColumn =
 export type SpecRefColumn = SpecFieldBase & { type: 'ref'; accepts: SpecRefAccepts };
 
 /**
- * `table` field, or a `table` column inside a `table` (`formatVersion` 34, up to `TABLE_MAX_DEPTH` levels): the
+ * `table` field, or a `table` column inside a `table` (`formatVersion` 34, up to `NESTING_MAX_DEPTH` levels): the
  * cell holds a list of row objects. `rowLabel` (a `string` column of its own table) and `tags` make its rows
  * `ref` targets.
  */
@@ -514,7 +514,7 @@ export type SpecField = SpecSimpleColumn | SpecTableColumn | SpecRefColumn;
 /** First `formatVersion` where a `table` column may sit inside a `table` (decision 10 of stage #4119). */
 export const NESTED_TABLES_VERSION = 34;
 
-export { TABLE_MAX_DEPTH };
+export { NESTING_MAX_DEPTH };
 
 /**
  * `allowedChildren` clause (`formatVersion` 11 only): the types of layer `layer`; with `groups`,
@@ -1165,7 +1165,7 @@ function checkFields(
 /**
  * The columns of a `table` (field or column) at `depth` (the top-level table is 1): each one by `checkField`,
  * the keys, `rowLabel` and `tags`, and the table columns recursively. A table column that would be level
- * `TABLE_MAX_DEPTH + 1` is `spec.tableTooDeep` at its `type`, and its content is not read.
+ * `NESTING_MAX_DEPTH + 1` is `spec.nestingTooDeep` at its `type`, and its content is not read.
  */
 function checkColumns(
   table: RawField,
@@ -1210,15 +1210,15 @@ function checkColumns(
   checkRowLabel(table, colTypes, ctx, p);
 }
 
-/** A `table` column at `depth`: past `TABLE_MAX_DEPTH` it is `spec.tableTooDeep` (its content is not read). */
+/** A `table` column at `depth`: past `NESTING_MAX_DEPTH` it is `spec.nestingTooDeep` (its content is not read). */
 function checkNestedColumn(
   column: RawField,
   ctx: z.RefinementCtx,
   at: (string | number)[],
   depth: number,
 ): void {
-  if (depth > TABLE_MAX_DEPTH) {
-    addSpecIssue(ctx, [...at, 'type'], specMsg('spec.tableTooDeep', {}));
+  if (depth > NESTING_MAX_DEPTH) {
+    addSpecIssue(ctx, [...at, 'type'], specMsg('spec.nestingTooDeep', {}));
     return;
   }
   checkColumns(column, ctx, at, depth);

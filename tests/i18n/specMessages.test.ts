@@ -397,7 +397,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       ]),
   ],
   [
-    'spec.tableTooDeep',
+    'spec.nestingTooDeep',
     (s) => {
       s.formatVersion = 34;
       type(s).fields = [

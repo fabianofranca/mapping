@@ -59,7 +59,7 @@ import {
   type WholeObject,
 } from './tokens';
 import { isRecord } from '../isRecord';
-import { TABLE_MAX_DEPTH } from '../tableDepth';
+import { NESTING_MAX_DEPTH } from '../nestingDepth';
 import { expandVariables, variableSyntaxPaths } from './variables';
 import type { ModelMessageTemplateCode } from '../messages';
 import { componentCodeForText } from '../messages/textLookup';
@@ -2316,7 +2316,7 @@ function forbiddenInRepeat(
 }
 
 /**
- * A `repeat` inside a `repeat`'s `template`: valid from formatVersion 4, up to `TABLE_MAX_DEPTH` levels (the
+ * A `repeat` inside a `repeat`'s `template`: valid from formatVersion 4, up to `NESTING_MAX_DEPTH` levels (the
  * outermost `repeat` is level 1). Before 4 it keeps the original refusal; the fifth level is
  * `repeat nests at most 4 levels` at that `repeat`'s path (its content is reported by the `repeat`'s own check).
  */
@@ -2328,8 +2328,8 @@ function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue
     const level = node.type === 'repeat' ? depth + 1 : depth;
     if (node.type === 'repeat' && depth > 0) {
       if (!v4) addIssue(out, join(at, 'type'), 'repeat is not allowed inside a repeat');
-      else if (level === TABLE_MAX_DEPTH + 1)
-        addIssue(out, at, `repeat nests at most ${TABLE_MAX_DEPTH} levels`);
+      else if (level === NESTING_MAX_DEPTH + 1)
+        addIssue(out, at, `repeat nests at most ${NESTING_MAX_DEPTH} levels`);
     }
     if (Array.isArray(node.children))
       node.children.forEach((c: unknown, i) =>
@@ -3625,10 +3625,10 @@ function slotBoxIssues(template: unknown, slots: readonly RawSlot[]): ComponentI
   return out;
 }
 
-/** How many levels of nested rows a `preview` row may carry: none before formatVersion 4, `TABLE_MAX_DEPTH` from it. */
+/** How many levels of nested rows a `preview` row may carry: none before formatVersion 4, `NESTING_MAX_DEPTH` from it. */
 function previewDepth(version: unknown): number {
   const v4 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
-  return v4 ? TABLE_MAX_DEPTH : 1;
+  return v4 ? NESTING_MAX_DEPTH : 1;
 }
 
 /**

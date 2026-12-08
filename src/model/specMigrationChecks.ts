@@ -1,12 +1,12 @@
 import type { z } from 'zod';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 import type { RawField, SpecMigrationStep } from './spec';
-import { TABLE_MAX_DEPTH } from './tableDepth';
+import { NESTING_MAX_DEPTH } from './nestingDepth';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
 // the new side exists and the old side no longer exists. A step's field key is `key` (top-level
 // field) or a dotted path `table.column` (column of a `table` field, which also holds data), down to
-// `table.column.subcolumn…` for a nested `table` column (decision 19 of #4119, up to `TABLE_MAX_DEPTH` tables). Whether the old
+// `table.column.subcolumn…` for a nested `table` column (decision 19 of #4119, up to `NESTING_MAX_DEPTH` tables). Whether the old
 // side existed in the previous version is a matter for `diffSpecs`, which compares two versions.
 //
 // Each step is checked against the types **at its own `to`** (stage #2829, decision 9): the types
@@ -117,11 +117,11 @@ const tablesPath = (tables: readonly string[]): string => tables.join('.');
 function parseFieldRef(ref: string): FieldRef {
   const parts = ref.split('.');
   if (parts.length === 1) return { kind: 'field' };
-  // The column's table is at most level `TABLE_MAX_DEPTH`, so a path has at most one part more.
-  if (parts.length > TABLE_MAX_DEPTH + 1) {
+  // The column's table is at most level `NESTING_MAX_DEPTH`, so a path has at most one part more.
+  if (parts.length > NESTING_MAX_DEPTH + 1) {
     return {
       kind: 'invalid',
-      message: specMsg('spec.fieldRefTooDeep', { ref, max: TABLE_MAX_DEPTH }),
+      message: specMsg('spec.fieldRefTooDeep', { ref, max: NESTING_MAX_DEPTH }),
     };
   }
   if (parts.some((part) => part === '')) {

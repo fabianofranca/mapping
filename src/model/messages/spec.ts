@@ -78,8 +78,8 @@ export const specMessages = {
   // Fields and columns
   'spec.columnTypeNotAllowed':
     '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
-  // A table that would be level 5 (`TABLE_MAX_DEPTH` is 4; the top-level table is level 1), `formatVersion` 34
-  'spec.tableTooDeep': 'a table nests at most 4 levels; the top-level table is level 1',
+  // A table that would be level 5 (`NESTING_MAX_DEPTH` is 4; the top-level table is level 1), `formatVersion` 34
+  'spec.nestingTooDeep': 'a table nests at most 4 levels; the top-level table is level 1',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',

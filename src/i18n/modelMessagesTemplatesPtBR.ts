@@ -257,7 +257,7 @@ export const templatePtBR: {
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
-  'model.spec.tableTooDeep':
+  'model.spec.nestingTooDeep':
     'uma tabela aninha no máximo 4 níveis; a tabela do nível mais externo é o nível 1',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
