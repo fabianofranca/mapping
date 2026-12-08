@@ -1,4 +1,4 @@
-# Shared folder: one folder outside the projects for the team's people — [Não lançado] (épico `epic/shared-folder`, PR #4552, MCP 0.109.0 (minor), schema v30 unchanged)
+# Shared folder: one folder outside the projects for the team's people — 2026-12-08 (épico `epic/shared-folder`, PR #4552, MCP 0.109.0 (minor), schema v30 unchanged)
 
 ## Adicionado
 
@@ -12,7 +12,8 @@
 ## Alterado
 
 - The `dist/index.html` ceiling went up 16 KiB, from 3,538,944 to 3,555,328 bytes, by the budget rule (phase SF3); above the limits, `bug` #4586 for the owner to review.
-- The `dist/index.html` ceiling went up 16 KiB, from 3,555,328 to 3,571,712 bytes, by the budget rule (phase SF5); above the limits, `bug` for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 3,555,328 to 3,571,712 bytes, by the budget rule (phase SF5); above the limits, `bug` #4591 for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 3,571,712 to 3,588,096 bytes, by the budget rule (closing, after bringing `main` into the epic); above the limits, `bug` #4601 for the owner to review.
 
 ## Corrigido
 
