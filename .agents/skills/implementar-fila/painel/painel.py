@@ -697,6 +697,8 @@ def cmd_start(a):
         if a.phase_slots < 1:
             raise Erro("--phase-slots must be an integer from 1")
         m["phaseSlots"] = a.phase_slots
+    if a.merge_mode is not None:
+        m["mergeMode"] = a.merge_mode
     s.touch("meta")
     s.commit()
 
@@ -4471,9 +4473,13 @@ def render_owner_commands_section(cfg):
 def render_queue_body_lines(q_rows, meta, log_entries, cfg, repo):
     current_text = md_escape(meta.get("current")) or "—"
     slots_text = format_slots_md(q_rows, meta, cfg)
-    raw_auto = cfg.get("auto_merge")
-    is_auto = raw_auto is True or str(raw_auto or "").strip().lower() == "auto"
-    merge_mode = "auto" if is_auto else "manual"
+    raw_meta_mode = str(meta.get("mergeMode") or "").strip().lower()
+    if raw_meta_mode in ("auto", "manual"):
+        merge_mode = raw_meta_mode
+    else:
+        raw_auto = cfg.get("auto_merge")
+        is_auto = raw_auto is True or str(raw_auto or "").strip().lower() == "auto"
+        merge_mode = "auto" if is_auto else "manual"
     cost_text = format_total_cost_md(meta)
     updated_text = format_updated_at_md(meta.get("updatedAt"))
 
@@ -9624,6 +9630,7 @@ def build_parser():
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
     sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
+    sp.add_argument("--merge-mode", choices=["auto", "manual"], help="merge mode for this queue (auto or manual)")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")

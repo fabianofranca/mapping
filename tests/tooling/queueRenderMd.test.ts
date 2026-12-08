@@ -770,4 +770,41 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(res.stderr).toContain('`render-md`');
     expect(res.stderr).toContain('não entra no lote');
   });
+
+  it('persists start --merge-mode in meta.json and resolves per-queue mergeMode in multi-queue render-md', () => {
+    const storeDir = path.join(root, 'multi-store');
+    const defaultDir = path.join(storeDir, 'state');
+    const secondaryDir = path.join(storeDir, 'queues', 'q-11111111', 'state');
+    writeJson(path.join(storeDir, 'config', 'queue.json'), {
+      target_repo: 'fabianofranca/mapping',
+      owner_login: 'fabianofranca',
+      auto_merge: true,
+    });
+    writeJson(path.join(storeDir, 'config', 'queues.json'), {
+      queues: {
+        default: { owner_login: 'fabianofranca', label: 'default', folder: 'state' },
+        'q-11111111': {
+          owner_login: 'fabianofranca',
+          label: 'secondary',
+          folder: 'queues/q-11111111/state',
+        },
+      },
+    });
+    expect(runPainel('init', defaultDir).status).toBe(0);
+    expect(runPainel('init', secondaryDir).status).toBe(0);
+    expect(runPainel('start', defaultDir).status).toBe(0);
+
+    const startRes = runPainel('start', secondaryDir, '--merge-mode', 'manual');
+    expect(startRes.status).toBe(0);
+    const secondaryMeta = JSON.parse(readFileSync(path.join(secondaryDir, 'meta.json'), 'utf8')) as [
+      Record<string, unknown>,
+    ];
+    expect(secondaryMeta[0].mergeMode).toBe('manual');
+
+    const mdRes = runPainel('render-md', defaultDir);
+    expect(mdRes.status).toBe(0);
+    const [defaultSection, secondarySection] = mdRes.stdout.split('## Queue secondary');
+    expect(defaultSection).toContain('- **Merge mode:** `auto`');
+    expect(secondarySection).toContain('- **Merge mode:** `manual`');
+  });
 });
