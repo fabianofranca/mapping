@@ -480,6 +480,7 @@ const RUN_KEYS = [
   'padding',
   'icon',
   'baselineShift',
+  'markdown',
 ] as const;
 const ENUM_VALUES = {
   'layout.type': ['none', 'row', 'column'],

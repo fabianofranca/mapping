@@ -22,7 +22,9 @@ import {
   isRunsKey,
   rowScopeKeys,
   isBranchingTemplate,
+  isMarkdownItem,
   isRunsTable,
+  MARKDOWN_STYLE_KEYS,
   runItemRuns,
   type ComponentFile,
 } from './componentFormat';
@@ -1552,9 +1554,14 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object (run)');
   if ('icon' in value) return checkIconRun(value, path, out);
   checkKeys(value, RUN_KEYS, path, out);
-  if (!('text' in value)) add(out, join(path, 'text'), 'required field');
+  if ('text' in value) checkExpr(value.text, join(path, 'text'), checkTextOrNumber, out);
+  else add(out, join(path, 'text'), 'required field');
+  checkRunStyleValues(value, path, out);
+}
+
+/** The style keys of a run (or of a `markdown` style object), each a literal or an expression. */
+function checkRunStyleValues(value: Rec, path: string, out: Ctx): void {
   const specs: Record<string, Check> = {
-    text: checkTextOrNumber,
     weight: checkWeight,
     color: checkColor,
     decoration: oneOf(['none', 'underline', 'line-through']),
@@ -1569,6 +1576,24 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   for (const [key, check] of Object.entries(specs))
     if (key in value) checkExpr(value[key], join(path, key), check, out);
   if ('italic' in value) checkBoolExpr(value.italic, join(path, 'italic'), out);
+}
+
+/** The keys of a style object of a `markdown` item: every text-run key but `text`. */
+const MARKDOWN_STYLE_OBJECT_KEYS = RUN_KEYS.filter((key) => key !== 'text');
+
+/** A style object of a `markdown` item (`strong`, `em`, `code`, `link`): text-run keys only, each a literal or an expression. */
+function checkMarkdownStyle(value: unknown, path: string, out: Ctx): void {
+  if (!isRecord(value)) return add(out, path, 'expected an object');
+  checkKeys(value, MARKDOWN_STYLE_OBJECT_KEYS, path, out);
+  checkRunStyleValues(value, path, out);
+}
+
+/** A `markdown` run item (v4): `markdown` (a text expression, required) and the four optional style objects. */
+function checkMarkdownItem(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['markdown', ...MARKDOWN_STYLE_KEYS], path, out);
+  checkExpr(value.markdown, join(path, 'markdown'), checkTextOrNumber, out);
+  for (const key of MARKDOWN_STYLE_KEYS)
+    if (key in value) checkMarkdownStyle(value[key], join(path, key), out);
 }
 
 /** A result of a branching runs table `template`: a run; a nested `$switch` or `$if` is not one. */
@@ -1619,11 +1644,12 @@ function checkRunsTable(value: Rec, path: string, out: Ctx): void {
 function checkRuns(value: unknown, path: string, out: Ctx): void {
   if (!Array.isArray(value) || value.length === 0)
     return add(out, path, 'expected a non-empty list of runs');
-  value.forEach((item: unknown, i) =>
-    isRunsTable(item)
-      ? checkRunsTable(item as unknown as Rec, `${path}[${i}]`, out)
-      : checkRun(item, `${path}[${i}]`, out),
-  );
+  value.forEach((item: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (isMarkdownItem(item)) checkMarkdownItem(item as unknown as Rec, at, out);
+    else if (isRunsTable(item)) checkRunsTable(item as unknown as Rec, at, out);
+    else checkRun(item, at, out);
+  });
 }
 
 /** `text` node: `text` or `runs` (one of the two), plus `font` and `color`. */
