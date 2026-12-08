@@ -42,7 +42,7 @@ function line(code: string, after: string, toca: string, effort = 'high', sub = 
 
 function ficha(fases: string, streams: string | null = 'A:#1,B:#2'): string {
   return (
-    'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=não | ' +
+    'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=n\u00e3o | ' +
     (streams === null ? '' : `streams=${streams} | `) +
     `fases=${fases} | testador=nenhum`
   );
