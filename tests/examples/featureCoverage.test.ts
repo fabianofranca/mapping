@@ -72,6 +72,12 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // The `object` field type and column (formatVersion 35, stage #4557, OB1): OB8 of #4557 adds
+  // `examples/libraries/composite-props/`, which removes these entries. Covered by tests/model/specObjectFields.test.ts.
+  'spec:layers[].annotationTypes[].fields[].type=object',
+  'spec:layers[].annotationTypes[].fields[].columns[].type=object',
+  'spec:layers[].annotationTypes[].fields[].fields',
+  'spec:layers[].annotationTypes[].fields[].columns[].fields',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',
