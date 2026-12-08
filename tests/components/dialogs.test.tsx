@@ -87,6 +87,22 @@ describe('Dialog', () => {
     expect(onCancel.mock.calls).toEqual([['cancel'], ['backdrop'], ['close-button']]);
   });
 
+  // Finding R95.16 (#4595): the native photo picker fires `cancel` on its `<input type="file">`,
+  // and that event bubbles to the `<dialog>`; it must not close the dialog.
+  it('a cancel bubbling from a nested input (file picker) does not close the dialog', () => {
+    const onCancel = vi.fn();
+    render(
+      <Dialog title="Title" onCancel={onCancel} actions={<button>Action</button>}>
+        <input type="file" data-testid="picker" />
+      </Dialog>,
+    );
+    const picker = within(dialogEl()).getByTestId('picker');
+    picker.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(onCancel).not.toHaveBeenCalled();
+    dialogEl().dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(onCancel.mock.calls).toEqual([['cancel']]);
+  });
+
   // #957: only a whole click on the backdrop closes; a drag that starts on the content does not.
   it('backdrop: pointerdown on the content + click on the <dialog> does not close; pointerdown and click on the <dialog> close', () => {
     const onCancel = vi.fn();
