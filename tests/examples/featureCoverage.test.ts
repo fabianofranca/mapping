@@ -290,6 +290,9 @@ const MISSING_TODAY: string[] = [
   'component:font.fitSizes',
   'component:run.icon',
   'component:run.baselineShift',
+  // The rich note (stage #4150, RN1): the `markdown` run item. The notes library adopts it in RN5; until then it is covered
+  // by tests/model/components/markdownRuns.test.ts, tests/mcp/markdownRunsRender.test.ts and the schema test.
+  'component:run.markdown',
   // Tokens (formatVersion 15, stage #747, CF5): the `tokens` root already has an example in the Material 3 library
   // (stage #833, M1); `$token` in the components of the other libraries does not yet. Covered by
   // tests/model/specTokens.test.ts, tests/model/components/tokens.test.ts, libraryTokens.test.ts and

@@ -1,0 +1,185 @@
+/**
+ * The `markdown` run item (`formatVersion` 4): restricted markdown turned into the runs a library
+ * would write by hand. `expandRepeats` calls it where it expands the runs tables, so the engine, the
+ * canvas, the MCP image, the viewer and the measurement only ever see literal runs.
+ *
+ * It reads the text with `parseMarkdown(text, { lineBreaks: true })` and writes:
+ * - paragraphs (and every other block) separated by one empty line (`\n\n`), a single line break kept;
+ * - a list item as one line prefixed `• ` (unordered) or `<n>. ` (ordered), two non-breaking spaces of indent
+ *   per nested level and no hanging indent;
+ * - headings, quotes and tables as plain lines of their inline text (a table row is one line, its cells
+ *   joined with ` | `), a fenced code block as one `code` run per line;
+ * - a link as its label with the `link` style (not clickable), raw HTML as text.
+ *
+ * Bold, italic, code and a link label take the style of `strong`, `em`, `code` and `link`; nested
+ * marks merge, the inner one over the outer one. Pure: no DOM and no new dependency.
+ */
+import {
+  parseMarkdown,
+  type MarkdownBlock,
+  type MarkdownInline,
+  type MarkdownListItem,
+} from '../markdown';
+import type { MarkdownRunTemplate, TextRunText } from './componentFormat';
+
+/** The style objects of a `markdown` item: any text-run key but `text`, each literal or an expression. */
+export type MarkdownRunStyles = Pick<
+  MarkdownRunTemplate,
+  'strong' | 'em' | 'code' | 'link'
+>;
+
+type Style = Readonly<Record<string, unknown>>;
+
+/** The four styles with the defaults of the format under what the item declares. */
+interface ResolvedStyles {
+  readonly strong: Style;
+  readonly em: Style;
+  readonly code: Style;
+  readonly link: Style;
+}
+
+function resolveStyles(
+  given: MarkdownRunStyles,
+  codeFamily: TextRunText['family'],
+): ResolvedStyles {
+  return {
+    strong: { weight: 700, ...given.strong },
+    em: { italic: true, ...given.em },
+    code: { family: codeFamily, ...given.code },
+    link: { decoration: 'underline', ...given.link },
+  };
+}
+
+/** Collects the runs, joining neighbors that have the same style (the engine lays them out as one text). */
+/**
+ * One level of list indent: two NO-BREAK spaces. The layout drops the ordinary spaces at the start
+ * of a line (as CSS does), so an indent made of them would never show; a no-break space is a letter
+ * to the breaker and keeps its width.
+ */
+const INDENT = '\u00a0\u00a0';
+
+/** A code line's leading spaces (a tab is four) as no-break spaces, for the same reason. */
+const keepIndent = (line: string): string =>
+  line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, '    ').replace(/ /g, '\u00a0'));
+
+class RunWriter {
+  readonly runs: TextRunText[] = [];
+  private lastStyle = '';
+
+  push(text: string, style: Style): void {
+    if (text === '') return;
+    const key = JSON.stringify(style);
+    const last = this.runs[this.runs.length - 1];
+    if (last !== undefined && key === this.lastStyle && typeof last.text === 'string') {
+      this.runs[this.runs.length - 1] = { ...last, text: last.text + text };
+      return;
+    }
+    // `text` goes last: a style can never replace the words.
+    this.runs.push({ ...style, text } as unknown as TextRunText);
+    this.lastStyle = key;
+  }
+}
+
+const NONE: Style = {};
+
+class MarkdownWriter {
+  constructor(
+    private readonly out: RunWriter,
+    private readonly styles: ResolvedStyles,
+  ) {}
+
+  inlines(nodes: readonly MarkdownInline[], style: Style): void {
+    for (const node of nodes) this.inline(node, style);
+  }
+
+  private inline(node: MarkdownInline, style: Style): void {
+    switch (node.type) {
+      case 'text':
+        return this.out.push(node.text, style);
+      case 'code':
+        return this.out.push(node.text, { ...style, ...this.styles.code });
+      case 'break':
+        return this.out.push('\n', NONE);
+      case 'strong':
+        return this.inlines(node.children, { ...style, ...this.styles.strong });
+      case 'em':
+        return this.inlines(node.children, { ...style, ...this.styles.em });
+      case 'link':
+        return this.inlines(node.children, { ...style, ...this.styles.link });
+    }
+  }
+
+  /** The blocks of a document or of a quote: one empty line between them. */
+  blocks(blocks: readonly MarkdownBlock[], depth: number): void {
+    blocks.forEach((block, i) => {
+      if (i > 0) this.out.push('\n\n', NONE);
+      this.block(block, depth);
+    });
+  }
+
+  private block(block: MarkdownBlock, depth: number): void {
+    switch (block.type) {
+      case 'paragraph':
+      case 'heading':
+        return this.inlines(block.inlines, NONE);
+      case 'quote':
+        return this.blocks(block.children, depth);
+      case 'list':
+        return this.list(block, depth);
+      case 'code':
+        return this.codeBlock(block.text);
+      case 'table':
+        return this.table(block);
+    }
+  }
+
+  private list(list: Extract<MarkdownBlock, { type: 'list' }>, depth: number): void {
+    list.items.forEach((item, i) => {
+      if (i > 0) this.out.push('\n', NONE);
+      this.item(item, list.ordered ? `${i + 1}. ` : '• ', depth);
+    });
+  }
+
+  private item(item: MarkdownListItem, marker: string, depth: number): void {
+    this.out.push(`${INDENT.repeat(depth)}${marker}`, NONE);
+    this.inlines(item.inlines, NONE);
+    for (const child of item.children) {
+      this.out.push('\n', NONE);
+      this.block(child, child.type === 'list' ? depth + 1 : depth);
+    }
+  }
+
+  private codeBlock(text: string): void {
+    text.split('\n').forEach((line, i) => {
+      if (i > 0) this.out.push('\n', NONE);
+      this.out.push(keepIndent(line), this.styles.code);
+    });
+  }
+
+  private table(table: Extract<MarkdownBlock, { type: 'table' }>): void {
+    [table.header, ...table.rows].forEach((row, r) => {
+      if (r > 0) this.out.push('\n', NONE);
+      row.forEach((cell, c) => {
+        if (c > 0) this.out.push(' | ', NONE);
+        this.inlines(cell, NONE);
+      });
+    });
+  }
+}
+
+/**
+ * The runs of a markdown text. `styles` are the item's `strong`, `em`, `code` and `link` objects and
+ * `codeFamily` the family of the `code` default (the `font-mono` token). An empty text gives no run.
+ */
+export function markdownRuns(
+  text: string,
+  styles: MarkdownRunStyles,
+  codeFamily: TextRunText['family'],
+): TextRunText[] {
+  const out = new RunWriter();
+  new MarkdownWriter(out, resolveStyles(styles, codeFamily)).blocks(
+    parseMarkdown(text, { lineBreaks: true }),
+    0,
+  );
+  return out.runs;
+}

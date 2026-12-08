@@ -744,6 +744,31 @@ export interface IconRunTemplate {
 /** A run of rich text: a text run or an icon run. */
 export type TextRunTemplate = TextRunText | IconRunTemplate;
 
+/** The style keys of a text run: every key but `text` (the style objects of a `markdown` item). */
+export type TextRunStyle = Omit<TextRunText, 'text' | 'icon'>;
+
+/**
+ * A `runs` item that holds restricted markdown (v4, the `markdown` run item): `{ "markdown": <text
+ * expression> }` gives the runs of the text, parsed by `parseMarkdown` with the line breaks kept. Bold,
+ * italic, code and a link label take the style of `strong`, `em`, `code` and `link`: the defaults are
+ * `weight` 700, `italic` true, `family` `font-mono` and `decoration` `underline`, and what a style object
+ * says (any text-run key but `text`, each literal or an expression) goes over them. A list item is a line
+ * prefixed `• ` or `<n>. ` with two spaces of indent per level; headings, quotes and tables are plain lines
+ * and a fenced code block is one `code` run per line; a link is its label (not clickable) and raw HTML is
+ * text. The expansion (`expandRepeats`) replaces the item with the runs before the engine, which only sees
+ * literal runs, so it mixes with fixed runs and with a runs table, and inside a `repeat` it reads the row.
+ */
+export interface MarkdownRunTemplate {
+  readonly markdown: Expr<string | number>;
+  readonly strong?: TextRunStyle;
+  readonly em?: TextRunStyle;
+  readonly code?: TextRunStyle;
+  readonly link?: TextRunStyle;
+}
+
+/** The style objects of a `markdown` item, in the order the parser and the schema list them. */
+export const MARKDOWN_STYLE_KEYS = ['strong', 'em', 'code', 'link'] as const;
+
 /**
  * A `runs` item that comes from a `table` field of the type (v4): `{ "field", "template" }` gives
  * one run per row, between the fixed runs, with the words of the `repeat` node. The `template` is
@@ -797,6 +822,12 @@ export function runsTableBranches(template: unknown): RunsTableBranch[] {
  * table, every run of its `template` (`at.template`, `at.template.cases.<k>`, …).
  */
 export function runItemRuns(item: unknown, at: string): { run: unknown; at: string }[] {
+  // A `markdown` item carries its runs' styles: each style object is checked like a run's keys.
+  if (isMarkdownItem(item))
+    return MARKDOWN_STYLE_KEYS.filter((key) => key in item).map((key) => ({
+      run: item[key],
+      at: `${at}.${key}`,
+    }));
   if (!isRunsTable(item)) return [{ run: item, at }];
   return runsTableBranches(item.template).map((branch) => ({
     run: branch.run,
@@ -832,8 +863,8 @@ function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
   return [...fromCases, ...named];
 }
 
-/** An item of `runs`: a run or a runs table (`field` + `template`). */
-export type TextRunItem = TextRunTemplate | RunsTableTemplate;
+/** An item of `runs`: a run, a runs table (`field` + `template`) or a `markdown` item. */
+export type TextRunItem = TextRunTemplate | RunsTableTemplate | MarkdownRunTemplate;
 
 /**
  * Does the value under this key hold rows items: the list of a text node's `runs` (where the runs tables live) or
@@ -856,6 +887,16 @@ export function isRowsNode(node: Record<string, unknown>, runsItem: boolean): bo
 /** The keys of a rows node whose expressions are evaluated per row: the `template` (`repeat`, runs table) or the `x` and `y` of a `polyline`. */
 export function rowScopeKeys(node: Record<string, unknown>): readonly string[] {
   return node.type === 'polyline' ? ['x', 'y'] : ['template'];
+}
+
+/** Is the `runs` item a `markdown` item (`{ markdown, strong?, em?, code?, link? }`)? */
+export function isMarkdownItem(item: unknown): item is MarkdownRunTemplate {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    !Array.isArray(item) &&
+    'markdown' in item
+  );
 }
 
 /** Is the `runs` item a runs table (`{ field, template }`) and not a run? */
