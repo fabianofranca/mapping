@@ -796,9 +796,9 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
 
     const startRes = runPainel('start', secondaryDir, '--merge-mode', 'manual');
     expect(startRes.status).toBe(0);
-    const secondaryMeta = JSON.parse(readFileSync(path.join(secondaryDir, 'meta.json'), 'utf8')) as [
-      Record<string, unknown>,
-    ];
+    const secondaryMeta = JSON.parse(
+      readFileSync(path.join(secondaryDir, 'meta.json'), 'utf8'),
+    ) as [Record<string, unknown>];
     expect(secondaryMeta[0].mergeMode).toBe('manual');
 
     const mdRes = runPainel('render-md', defaultDir);
@@ -806,5 +806,18 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     const [defaultSection, secondarySection] = mdRes.stdout.split('## Queue secondary');
     expect(defaultSection).toContain('- **Merge mode:** `auto`');
     expect(secondarySection).toContain('- **Merge mode:** `manual`');
+
+    writeJson(path.join(storeDir, 'config', 'queue.json'), {
+      target_repo: 'fabianofranca/mapping',
+      owner_login: 'fabianofranca',
+      auto_merge: false,
+    });
+    expect(runPainel('start', secondaryDir, '--merge-mode', 'auto').status).toBe(0);
+    writeJson(path.join(defaultDir, 'meta.json'), [{ mergeMode: 'invalid' }]);
+    const mdRes2 = runPainel('render-md', defaultDir);
+    expect(mdRes2.status).toBe(0);
+    const [defaultSec2, secondarySec2] = mdRes2.stdout.split('## Queue secondary');
+    expect(defaultSec2).toContain('- **Merge mode:** `manual`');
+    expect(secondarySec2).toContain('- **Merge mode:** `auto`');
   });
 });
