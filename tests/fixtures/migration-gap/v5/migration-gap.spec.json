@@ -1,0 +1,42 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 4,
+  "id": "migration-gap",
+  "name": "Migration gap",
+  "version": 5,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#1E88E5",
+      "annotationTypes": [
+        {
+          "id": "card",
+          "name": "Card",
+          "fields": [
+            { "key": "title", "type": "string" },
+            { "key": "subtitle", "type": "string" },
+            { "key": "note", "type": "string" }
+          ]
+        },
+        {
+          "id": "chip",
+          "name": "Chip",
+          "fields": [{ "key": "label", "type": "string" }]
+        }
+      ]
+    }
+  ],
+  "migrations": [
+    {
+      "from": 3,
+      "to": 4,
+      "steps": [{ "op": "rename-field", "type": "card", "from": "legacy", "to": "note" }]
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "steps": [{ "op": "remove-type", "type": "badge", "mode": "convert" }]
+    }
+  ]
+}

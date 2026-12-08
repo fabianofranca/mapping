@@ -1829,6 +1829,8 @@ export const enUS = {
   'crop.frame': 'Photo frame',
   'crop.hint':
     'Drag the frame, or use the arrow keys to move it (Shift for larger steps) and + and - to zoom.',
+  'spec.impact.skipped':
+    'No migrations between versions {ranges}: those versions are checked against the applied copy.',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */
