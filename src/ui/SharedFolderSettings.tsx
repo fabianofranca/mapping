@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
-import { DEFAULT_SHARED_PATH, isValidSharedPath } from '../model';
+import { DEFAULT_SHARED_PATH, isValidSharedPath, normalizeSharedPath } from '../model';
 import type { PickSharedFolderResult } from '../storage/sharedFolders';
 import type { PeopleStore } from '../store/people';
 import type {
@@ -60,6 +60,18 @@ const ERROR_KEYS: Partial<Record<SharedError, TranslationKey>> = {
   permission: 'shared.error.permission',
   'invalid-path': 'shared.pathInvalid',
   'wrong-folder': 'shared.wrongPick',
+};
+
+// An error with no text of its own: the section says the generic "Could not complete this".
+const FAILED: SharedOutcome = { ok: false, error: 'read-only' };
+
+/** An action that never rejects: a thrown error becomes a failed outcome the section reports. */
+const safely = async (action: () => Promise<SharedOutcome>): Promise<SharedOutcome> => {
+  try {
+    return await action();
+  } catch {
+    return FAILED;
+  }
 };
 
 /** The note of an outcome: `null` when it succeeded or the person cancelled the picker. */
@@ -181,27 +193,35 @@ function SetUp({
 }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
 
   // The picker opens in the click itself (user activation), before anything is awaited.
   const choose = async () => {
     setNote(null);
-    const result = await shared.pick();
-    const refusal = refusalOf(result);
-    if (refusal) return setNote(refusal);
-    if (result.status !== 'shared' && result.status !== 'empty') return;
-    const preview = await shared.preview(result);
-    if (!preview) return setNote(problem('shared.error.failed'));
-    setPicked({ choice: result, preview });
+    setChoosing(true);
+    try {
+      const result = await shared.pick();
+      const refusal = refusalOf(result);
+      if (refusal) return setNote(refusal);
+      if (result.status !== 'shared' && result.status !== 'empty') return;
+      const preview = await shared.preview(result);
+      if (!preview) return setNote(problem('shared.error.failed'));
+      setPicked({ choice: result, preview });
+    } catch {
+      setNote(problem('shared.error.failed'));
+    } finally {
+      setChoosing(false);
+    }
   };
 
   const use = async (choice: SetUpChoice, path: string) => {
     setBusy(true);
-    const outcome = await shared.setUp(choice, path);
+    const outcome = await safely(() => shared.setUp(choice, path));
     setBusy(false);
-    if (outcome.ok) {
-      setPicked(null);
-      setNote(info('shared.moved', { count: outcome.moved ?? 0 }));
-    } else setNote(outcomeNote(outcome));
+    if (!outcome.ok) return setNote(outcomeNote(outcome));
+    setPicked(null);
+    // Nothing to move (an empty project): the section just switches to its in-use form.
+    setNote(outcome.moved ? info('shared.moved', { count: outcome.moved }) : null);
   };
 
   return (
@@ -222,7 +242,9 @@ function SetUp({
         />
       ) : shared.supported() ? (
         <p>
-          <Button onClick={() => void choose()}>{t('shared.choose')}</Button>
+          <Button disabled={choosing} onClick={() => void choose()}>
+            {t('shared.choose')}
+          </Button>
         </p>
       ) : (
         <p class="muted">{t('shared.unsupported')}</p>
@@ -249,7 +271,7 @@ function StatusLine({
 }) {
   const status = shared.status.value;
   const act = async (action: () => Promise<SharedOutcome>) =>
-    onResult(outcomeNote(await action()));
+    onResult(outcomeNote(await safely(action)));
   if (status === 'connected') {
     return (
       <p>
@@ -265,18 +287,22 @@ function StatusLine({
   return (
     <>
       <p>{t(STATUS_TEXT[status])}</p>
-      <p>
-        {status === 'permission' ? (
-          // The permission request starts in the click, as `allow()` needs.
+      {status === 'permission' ? (
+        <p>
+          {/* The permission request starts in the click, as `allow()` needs. */}
           <Button onClick={() => void act(() => shared.allow())}>
             {t('shared.allow')}
           </Button>
-        ) : (
+        </p>
+      ) : shared.supported() ? (
+        <p>
           <Button onClick={() => void act(() => shared.connect())}>
             {t('shared.connect')}
           </Button>
-        )}
-      </p>
+        </p>
+      ) : (
+        <p class="muted">{t('shared.unsupported')}</p>
+      )}
     </>
   );
 }
@@ -292,7 +318,7 @@ function PathEditor({
   const saved = shared.link.value?.path ?? '';
   const [path, setPath] = useState(saved);
   const save = async () => {
-    const outcome = await shared.setPath(path);
+    const outcome = await safely(() => shared.setPath(path));
     onResult(outcome.ok ? info('shared.pathSaved') : outcomeNote(outcome));
   };
   return (
@@ -300,7 +326,8 @@ function PathEditor({
       <PathField value={path} onInput={setPath} />
       <p>
         <Button
-          disabled={!isValidSharedPath(path) || path === saved}
+          // `setPath` normalizes (drops a trailing slash): a change it would undo is no change.
+          disabled={!isValidSharedPath(path) || normalizeSharedPath(path) === saved}
           onClick={() => void save()}
         >
           {t('shared.savePath')}
@@ -350,16 +377,13 @@ function InUse({
   const leftover = shared.status.value === 'connected' ? shared.ownCount.value : 0;
 
   const moveOwn = async () => {
-    const outcome = await shared.moveOwn();
-    setNote(
-      outcome.ok
-        ? info('shared.moved', { count: outcome.moved ?? 0 })
-        : outcomeNote(outcome),
-    );
+    const outcome = await safely(() => shared.moveOwn());
+    if (!outcome.ok) return setNote(outcomeNote(outcome));
+    setNote(outcome.moved ? info('shared.moved', { count: outcome.moved }) : null);
   };
   const stop = async () => {
     setStopping(false);
-    setNote(outcomeNote(await shared.stopUsing()));
+    setNote(outcomeNote(await safely(() => shared.stopUsing())));
   };
 
   return (

@@ -267,6 +267,69 @@ describe('no declaration', () => {
   });
 });
 
+describe('review fixes', () => {
+  it('a picker or preview that rejects shows the failure note instead of an unhandled rejection', async () => {
+    const shared = fake();
+    shared.pick.mockRejectedValueOnce(new Error('boom'));
+    mount(shared);
+    await userEvent.setup().click(button(t('shared.choose')));
+    await waitFor(() =>
+      expect(within(root()).getByText(t('shared.error.failed'))).toBeTruthy(),
+    );
+    expect((button(t('shared.choose')) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a setUp that rejects frees Use this folder again', async () => {
+    const shared = fake();
+    shared.setUp.mockRejectedValueOnce(new Error('boom'));
+    const user = await choose(shared, EMPTY);
+    await user.click(button(t('shared.use')));
+    await waitFor(() =>
+      expect(within(root()).getByText(t('shared.error.failed'))).toBeTruthy(),
+    );
+    expect((button(t('shared.use')) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('Choose shared folder… is disabled while the picker is open', async () => {
+    const shared = fake();
+    let release: (r: PickSharedFolderResult) => void = () => undefined;
+    shared.pick.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+    mount(shared);
+    await userEvent.setup().click(button(t('shared.choose')));
+    expect((button(t('shared.choose')) as HTMLButtonElement).disabled).toBe(true);
+    release({ status: 'cancelled' });
+    await waitFor(() =>
+      expect((button(t('shared.choose')) as HTMLButtonElement).disabled).toBe(false),
+    );
+  });
+
+  it('a move of nothing shows no "0 profiles moved" note', async () => {
+    const shared = fake();
+    shared.setUp.mockResolvedValueOnce({ ok: true, moved: 0 });
+    const user = await choose(shared, EMPTY, preview({ copy: 0 }));
+    await user.click(button(t('shared.use')));
+    await waitFor(() => expect(shared.setUp).toHaveBeenCalled());
+    expect(within(root()).queryByText(/0 profiles/)).toBeNull();
+  });
+
+  it('Save path ignores a change the normalization would undo (a trailing slash)', async () => {
+    mount(fake({ status: 'connected' }));
+    const user = userEvent.setup();
+    await user.type(pathField(), '/');
+    expect((button(t('shared.savePath')) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('without showDirectoryPicker Connect… is replaced by the unsupported line', () => {
+    const shared = fake({ status: 'no-folder' });
+    shared.supported.mockReturnValue(false);
+    mount(shared);
+    expect(
+      within(root()).queryByRole('button', { name: t('shared.connect') }),
+    ).toBeNull();
+    expect(within(root()).getByText(t('shared.unsupported'))).toBeTruthy();
+  });
+});
+
 describe('with a declaration', () => {
   it('connected: the folder, the number of profiles, the path and the status', () => {
     mount(fake({ status: 'connected' }), { teamPeople: 4 });
