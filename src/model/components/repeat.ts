@@ -24,7 +24,8 @@
  *
  * A `text` node's `runs` item `{ "field", "template" }` (`formatVersion` 4) is expanded the same
  * way: one scoped copy of its `template` (a run) per row, in place of the item, with the same
- * `$r<n>_<i>:` scope, so that the engine only sees literal runs.
+ * `$r<n>_<i>:` scope, so that the engine only sees literal runs. A `markdown` item
+ * (`{ "markdown": <text> }`) is expanded in the same place, into the runs of its text.
  */
 import type {
   ComponentFile,
@@ -35,12 +36,15 @@ import type {
   FrameTemplate,
   LayoutSpec,
   RepeatTemplate,
+  MarkdownRunTemplate,
   RunsTableTemplate,
   TemplateNode,
   TextRunItem,
   TextRunTemplate,
 } from './componentFormat';
-import { isBranchingTemplate, isRunsTable } from './componentFormat';
+import { isBranchingTemplate, isMarkdownItem, isRunsTable } from './componentFormat';
+import { markdownRuns } from './markdownRuns';
+import { defaultMonoFamily, type ResolvedTokens } from './tokens';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
 import type { ModelMessage } from '../modelMessage';
@@ -48,6 +52,7 @@ import {
   INDEX_FIELD,
   columnsOf,
   evaluate,
+  evaluateText,
   linesCitations,
   linesNodeName,
   referencedFields,
@@ -145,10 +150,15 @@ function rowSize(
   return column ? { height: copy.height ?? fallback } : { width: copy.width ?? fallback };
 }
 
+/** A `runs` item that `expandRepeats` replaces with runs: a runs table or a `markdown` item. */
+function isExpandedRunsItem(item: unknown): boolean {
+  return isRunsTable(item) || isMarkdownItem(item);
+}
+
 /** Does the template have any `repeat` node? */
 export function hasRepeat(node: TemplateNode): boolean {
   if (node.type === 'repeat') return true;
-  if (node.type === 'text') return (node.runs ?? []).some(isRunsTable);
+  if (node.type === 'text') return (node.runs ?? []).some(isExpandedRunsItem);
   return node.type === 'frame' && (node.children ?? []).some(hasRepeat);
 }
 
@@ -264,6 +274,7 @@ export interface ExpandedComponent {
 export function expandRepeats(
   component: ComponentFile,
   values: FieldValues,
+  tokens?: ResolvedTokens,
 ): ExpandedComponent {
   if (!hasRepeat(component.template))
     return { component, values, warnings: [], messages: [] };
@@ -365,10 +376,25 @@ export function expandRepeats(
     });
   };
 
+  /**
+   * A `markdown` item: the runs of its text, read in the scope of the row it sits in (a `repeat`'s
+   * columns are already the scoped extra fields). Its style objects are copied into the runs as they
+   * are, so an expression in one is evaluated by the engine like in any run.
+   */
+  const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] =>
+    markdownRuns(
+      evaluateText(item.markdown, { ...values, ...extra }, ''),
+      item,
+      defaultMonoFamily(tokens),
+    );
+
   const expandRuns = (node: TemplateNode): TemplateNode => {
-    if (node.type !== 'text' || !(node.runs ?? []).some(isRunsTable)) return node;
-    const runs = (node.runs ?? []).flatMap((item: TextRunItem): readonly TextRunItem[] =>
-      isRunsTable(item) ? expandRunsTable(item) : [item],
+    if (node.type !== 'text' || !(node.runs ?? []).some(isExpandedRunsItem)) return node;
+    const runs = (node.runs ?? []).flatMap(
+      (item: TextRunItem): readonly TextRunItem[] => {
+        if (isMarkdownItem(item)) return expandMarkdown(item);
+        return isRunsTable(item) ? expandRunsTable(item) : [item];
+      },
     );
     return { ...node, runs };
   };

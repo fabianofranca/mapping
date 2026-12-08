@@ -97,7 +97,13 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import { BLEND_MODES, IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
+import {
+  BLEND_MODES,
+  IMAGE_FITS_V4,
+  STROKE_SIDES,
+  isMarkdownItem,
+  isRunsTable,
+} from './componentFormat';
 import { clipBoxOf } from './clipBox';
 import { arcPath } from './arc';
 import { clampGrayscale, grayscaleNode } from './grayscale';
@@ -872,16 +878,20 @@ function createEngine(
     component: expanded,
     values: expandedValues,
     messages: expansionMessages,
-  } = expandRepeats(source, {
-    ...sourceValues,
-    [DIRECTION_FIELD]: rootDirection,
-    ...anchorFieldValues(options.anchor),
-    ...containerFieldValues(options.container),
-    ...styleFieldValues(options.style),
-    ...providedFields(options.provided),
-    [sizeKey('width')]: instanceSize.width,
-    [sizeKey('height')]: instanceSize.height,
-  });
+  } = expandRepeats(
+    source,
+    {
+      ...sourceValues,
+      [DIRECTION_FIELD]: rootDirection,
+      ...anchorFieldValues(options.anchor),
+      ...containerFieldValues(options.container),
+      ...styleFieldValues(options.style),
+      ...providedFields(options.provided),
+      [sizeKey('width')]: instanceSize.width,
+      [sizeKey('height')]: instanceSize.height,
+    },
+    tokens,
+  );
   // Each node's effective direction goes into the template (and the `$direction` condition becomes a literal).
   const directed = resolveDirections(expanded.template, rootDirection);
   const component =
@@ -1313,7 +1323,8 @@ function createEngine(
   ): { scene: SceneTextRun[]; runs: RichRun[] } => {
     // `expandRepeats` already replaced every runs table with the rows' runs: it never gets here.
     const resolved = (node.runs ?? []).map((run, i) => {
-      if (isRunsTable(run)) throw new Error('runs table not expanded');
+      if (isRunsTable(run) || isMarkdownItem(run))
+        throw new Error('runs item not expanded');
       return resolveRun(run, node, font, i, ownerId);
     });
     const scene = resolved.map((r) => r.scene);
