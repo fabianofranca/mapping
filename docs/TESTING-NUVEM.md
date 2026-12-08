@@ -123,6 +123,8 @@ In the three cases, **do not ask for confirmation**: build the list and put it a
 
 **Visual pass detail** (default list, focus, Perspectives, Content outside the image): `node scripts/testing/cloud.mjs secao consulta.passada`.
 
+**Steps marked `**Automated:**`** (covered by a test; `docs/TESTING.md`, section 8) do not enter the round guide, the groups or the batches, and `cloud.mjs passo` prints them as one line: do not run them.
+
 ## Full round in blocks
 
 The full round (R0 to R106) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.

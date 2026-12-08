@@ -14,6 +14,10 @@
 // table rows in that range (plus the header and the setup text). Two ranges of the same script are
 // added together; the whole script (`R6`) wins over the range.
 //
+// The `**Automated:**` mark (stage #4525, AT1): a step whose Expected cell starts with the mark is covered by a
+// test; the guide, `--grupos`, `--faixas` and `cloud.mjs passo` skip it. `--include-automated` (with `--out`,
+// `--grupos` and `--faixas`) keeps every row.
+//
 // Marked passages (stage #841, RB1): in docs/TESTING.md, a passage that only some scripts use sits
 // between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->` (each marker on its own line, not
 // nested). The passage only enters the guide if one of those scripts is requested; a passage without
@@ -78,6 +82,70 @@ const MARK_CLOSE = '<!-- /roteiros -->';
 const STEP_ROW = /^\|\s*(?:\*\*)?(R\d+\.\d+[a-z]?)(?:\*\*)?[^|]*\|/;
 const STEP_ITEM = /^(R\d+)\.(\d+[a-z]?)$/i;
 const RANGE = /^(R\d+)\.(\d+[a-z]?)-(R\d+)\.(\d+[a-z]?)$/i;
+
+// --- The `**Automated:**` mark (stage #4525, AT1, decisions 4 and 5) ---
+
+const MARK_REF = '`[^`]+` › "[^"]+"';
+const MARK_TEXT = new RegExp(
+  `^\\*\\*Automated:\\*\\* (${MARK_REF}(?:; ${MARK_REF})*)\\.`,
+);
+
+/**
+ * The tests a step row says cover it, `[{ file, title }]`, or `null` when the row has no mark. The mark is the
+ * start of the Expected cell (the last one) of a step row: `**Automated:** `<file>` › "<title>".`, several
+ * tests separated by `; `. A mark anywhere else in the row is not a mark. The one reader every consumer uses.
+ */
+export function automatedMark(line) {
+  if (!STEP_ROW.test(line)) return null;
+  const cells = line.split(/(?<!\\)\|/);
+  const text = cells.length >= 3 ? MARK_TEXT.exec(cells[cells.length - 2].trim()) : null;
+  if (!text) return null;
+  return [...text[1].matchAll(/`([^`]+)` › "([^"]+)"/g)].map((m) => ({
+    file: m[1],
+    title: m[2],
+  }));
+}
+
+/** The line `cloud.mjs passo` prints in place of a marked step. */
+function automatedLine(code, refs) {
+  const tests = refs.map((r) => `\`${r.file}\` › "${r.title}"`).join('; ');
+  return `${code} — automated by ${tests}; not part of the round.`;
+}
+
+/** Per script, the step codes (outside code blocks) in the guide's order and the set of marked ones. */
+function stepMarks(markdown) {
+  const map = new Map();
+  for (const section of splitSections(markdown)) {
+    const id = section.level === 3 ? SCRIPT_ID.exec(section.title)?.[1] : undefined;
+    if (!id) continue;
+    const rows = stepRows(section.lines);
+    map.set(id, {
+      codes: rows.map((r) => r.code),
+      marked: new Set(
+        rows.filter((r) => automatedMark(section.lines[r.i])).map((r) => r.code),
+      ),
+    });
+  }
+  return map;
+}
+
+/** The lines without the marked step rows (outside code blocks). */
+function dropMarkedRows(lines) {
+  let fence = false;
+  return lines.filter((line) => {
+    if (/^\s*(`{3,}|~{3,})/.test(line)) fence = !fence;
+    return fence || !automatedMark(line);
+  });
+}
+
+/** The scripts whose every step is marked: the guide, the groups and the batches leave them out. */
+function fullyAutomated(markdown) {
+  const ids = new Set();
+  for (const [id, { codes, marked }] of stepMarks(markdown)) {
+    if (codes.length > 0 && marked.size === codes.length) ids.add(id);
+  }
+  return ids;
+}
 
 /** Strips the passage markers: the passage stays if one of the scripts it cites is requested. */
 function applyMarks(text, wanted, existing) {
@@ -346,11 +414,12 @@ function onDemandPointer(section, entry) {
 export function buildRoundGuide(
   markdown,
   scripts,
-  { commit = 'unknown', mandatoryOnly = false } = {},
+  { commit = 'unknown', mandatoryOnly = false, includeAutomated = false } = {},
 ) {
   const existing = listRoteiros(markdown);
   const { whole, ranges } = parseRequest(scripts, existing);
   const wanted = new Set([...whole, ...ranges.keys()]);
+  if (!includeAutomated) for (const id of fullyAutomated(markdown)) wanted.delete(id);
   let dropParent = false;
   let pointedLevel2 = false;
   const kept = [];
@@ -378,11 +447,10 @@ export function buildRoundGuide(
     }
     if (pointedLevel2 && section.level === 3) continue;
     const cut = script && !whole.has(script) && ranges.has(script);
-    kept.push(
-      (cut ? cutRanges(section.lines, ranges.get(script), script) : section.lines).join(
-        '\n',
-      ),
-    );
+    const lines = cut
+      ? cutRanges(section.lines, ranges.get(script), script)
+      : section.lines;
+    kept.push((script && !includeAutomated ? dropMarkedRows(lines) : lines).join('\n'));
   }
   const ids = existing
     .filter((id) => wanted.has(id))
@@ -423,10 +491,14 @@ function stepRows(lines) {
 export function buildGuideBase(
   markdown,
   scripts,
-  { commit = 'unknown', name = 'guia' } = {},
+  { commit = 'unknown', name = 'guia', includeAutomated = false } = {},
 ) {
   const out = [];
-  const guide = buildRoundGuide(markdown, scripts, { commit, mandatoryOnly: true });
+  const guide = buildRoundGuide(markdown, scripts, {
+    commit,
+    mandatoryOnly: true,
+    includeAutomated,
+  });
   for (const section of splitSections(guide)) {
     const id = section.level === 3 ? SCRIPT_ID.exec(section.title)?.[1] : undefined;
     if (id) {
@@ -560,7 +632,7 @@ function labeledBlocks(lines) {
 }
 
 /** The lines from the first to the last requested step, with the table header of the first. */
-function stepRange(section, rows, item, guideId) {
+function stepRange(section, rows, item, guideId, skipped = []) {
   const codes = rows.map((r) => r.code);
   const absent = (code) => {
     const span = codes.length
@@ -586,7 +658,11 @@ function stepRange(section, rows, item, guideId) {
   }
   const first = rows[a].i;
   const entries = [];
-  for (let h = first - 1; h >= 0; h -= 1) {
+  const marks = new Map(
+    rows.slice(a, b + 1).map((r) => [r.i, automatedMark(section.lines[r.i])]),
+  );
+  const onlyMarked = [...marks.values()].every(Boolean);
+  for (let h = first - 1; h >= 0 && !onlyMarked; h -= 1) {
     if (STEP_HEADER.test(section.lines[h])) {
       entries.push({ text: section.lines[h] }, { text: section.lines[h + 1] });
       break;
@@ -594,8 +670,11 @@ function stepRange(section, rows, item, guideId) {
   }
   const stepAt = new Map(rows.map((r) => [r.i, r.code]));
   for (let i = first; i <= rows[b].i; i += 1) {
-    entries.push({ text: section.lines[i], code: stepAt.get(i) });
+    const refs = marks.get(i);
+    const code = stepAt.get(i);
+    entries.push({ text: refs ? automatedLine(code, refs) : section.lines[i], code });
   }
+  if (onlyMarked) skipped.push(...rows.slice(a, b + 1).map((r) => r.code));
   const blocks = labeledBlocks(section.lines);
   for (let n = a; n <= b; n += 1) {
     const block = blocks.get(codes[n]);
@@ -634,6 +713,23 @@ function cutExcerpt(entries, items) {
   const tail = later.length ? `; then, the items ${later.join(' ')}` : '';
   const message = `… cut at 25,000 characters: continue with cloud.mjs passo ${target}${tail}`;
   return [...entries.slice(0, end).map((e) => e.text), message].join('\n');
+}
+
+/**
+ * The section `passo` reads a range from: the guide's, unless the full text (`docs/TESTING.md`) has marked
+ * steps inside the range that the generated guide left out; then the full section, so they print as their line.
+ */
+function withAutomated(found, full, item) {
+  if (!full) return found;
+  const codes = full.rows.map((r) => r.code);
+  const a = codes.indexOf(item.from);
+  const b = codes.indexOf(item.to);
+  if (a < 0 || b < a) return found;
+  const have = new Set(found.rows.map((r) => r.code));
+  const missing = full.rows
+    .slice(a, b + 1)
+    .some((r) => !have.has(r.code) && automatedMark(full.section.lines[r.i]));
+  return missing ? full : found;
 }
 
 /** The scripts (`R<n>`) of a guide text, with the section and step rows of each. */
@@ -702,7 +798,12 @@ export function guidePreparo(guideText, requested, fallbackText) {
  * `R<n>.<m>` or `R<n>.<a>-R<n>.<b>` (the step rows, with the table header). The items come out in
  * the requested order, separated by `---`; an item error throws `Error` without printing a section.
  */
-export function guideExcerpt(guideText, requested, fallbackText) {
+export function guideExcerpt(
+  guideText,
+  requested,
+  fallbackText,
+  { warn = (message) => process.stderr.write(`${message}\n`) } = {},
+) {
   const sections = scriptSections(guideText);
   // Item the round guide does not have: read from docs/TESTING.md (`fallbackText`), with the mark (TE3).
   const fallback = fallbackText === undefined ? undefined : scriptSections(fallbackText);
@@ -717,9 +818,13 @@ export function guideExcerpt(guideText, requested, fallbackText) {
         `${item.from ?? item.id} is not in the round guide; the guide has ${[...sections.keys()].join(', ')}. For another script, generate the guide again with round-guide.mjs or look for the section with Grep in docs/TESTING.md.`,
       );
     }
+    if (item.from && !external)
+      found = withAutomated(found, fallback?.get(item.id), item);
+    const skipped = [];
     const part = item.from
-      ? stepRange(found.section, found.rows, item, item.id)
+      ? stepRange(found.section, found.rows, item, item.id, skipped)
       : wholeScript(found.section, found.rows);
+    if (skipped.length) warn(`skipped (automated): ${skipped.join(', ')}`);
     if (n > 0) entries.push({ text: '---', item: n });
     if (external) entries.push({ text: FORA_DO_GUIA, item: n });
     for (const entry of part) entries.push({ ...entry, item: n });
@@ -867,10 +972,11 @@ function stepsByScript(markdown) {
   return map;
 }
 
-/** The codes of an item (`R12` or `R6.3-R6.7`). */
-function itemCodes(token, byScript) {
+/** The codes of an item (`R12` or `R6.3-R6.7`), resolved over every code; `skip` drops the marked ones. */
+function itemCodes(token, byScript, skip = new Set()) {
   const range = RANGE.exec(token);
-  if (!range) return byScript.get(token.toUpperCase()) ?? [];
+  if (!range)
+    return (byScript.get(token.toUpperCase()) ?? []).filter((c) => !skip.has(c));
   const id = range[1].toUpperCase();
   const codes = byScript.get(id) ?? [];
   const a = codes.indexOf(`${id}.${range[2]}`);
@@ -878,16 +984,31 @@ function itemCodes(token, byScript) {
   if (a < 0 || b < 0 || b < a) {
     throw new Error(`Invalid range: ${token}. Steps: ${codes.join(', ')}.`);
   }
-  return codes.slice(a, b + 1);
+  return codes.slice(a, b + 1).filter((c) => !skip.has(c));
+}
+
+/** The marked step codes of every script (none with `includeAutomated`). */
+function skippedCodes(markdown, includeAutomated) {
+  const skip = new Set();
+  if (includeAutomated) return skip;
+  for (const { marked } of stepMarks(markdown).values()) {
+    for (const code of marked) skip.add(code);
+  }
+  return skip;
 }
 
 /**
  * Splits the requested scripts into groups of up to `limit` steps (without R0), at most 5, without
  * splitting a chain or a script. Returns the steps of each item, the total and the proposed groups.
  */
-export function planGroups(markdown, scripts, { limit = GROUP_LIMIT } = {}) {
+export function planGroups(
+  markdown,
+  scripts,
+  { limit = GROUP_LIMIT, includeAutomated = false } = {},
+) {
   const existing = listRoteiros(markdown);
   const byScript = stepsByScript(markdown);
+  const skip = skippedCodes(markdown, includeAutomated);
   const { whole, ranges } = parseRequest(scripts, existing);
   const order = (code) => existing.indexOf(code.split('.')[0]);
   // One token per whole script or requested range; the whole script wins over the range; R0 stays out.
@@ -901,10 +1022,14 @@ export function planGroups(markdown, scripts, { limit = GROUP_LIMIT } = {}) {
   const chainOf = new Map();
   for (const chain of CHAINS) {
     for (const item of chain.items) {
+      if (!byScript.has(item.split('.')[0])) continue;
       for (const code of itemCodes(item, byScript)) chainOf.set(code, chain.name);
     }
   }
-  const items = tokens.map((token) => ({ token, codes: itemCodes(token, byScript) }));
+  // An item whose every step is marked is left out (one with no steps at all stays, as before).
+  const items = tokens
+    .map((token) => ({ token, codes: itemCodes(token, byScript, skip) }))
+    .filter((i) => i.codes.length > 0 || itemCodes(i.token, byScript).length === 0);
   // Union of the keys (chain, or the script itself) that a single item touches.
   const parent = new Map();
   const find = (k) => {
@@ -1031,14 +1156,22 @@ function chunkCodes(codes, limit) {
  * (`R25.1-R25.20`); a requested range is respected and only split above the limit. Each batch is
  * `{ token, steps }`.
  */
-export function planFaixas(markdown, scripts, { limit = FAIXA_LIMIT } = {}) {
+export function planFaixas(
+  markdown,
+  scripts,
+  { limit = FAIXA_LIMIT, includeAutomated = false } = {},
+) {
   const existing = listRoteiros(markdown);
   const byScript = stepsByScript(markdown);
+  const skip = skippedCodes(markdown, includeAutomated);
   const { whole, ranges } = parseRequest(scripts, existing);
   const batches = [];
   // A single batch carries the requested token (`R13`, `R6.3-R6.7`); when split, that of each code range.
-  const add = (token, codes) => {
-    const chunks = chunkCodes(codes, limit);
+  const add = (token, all) => {
+    const chunks = chunkCodes(
+      all.filter((c) => !skip.has(c)),
+      limit,
+    );
     for (const chunk of chunks) {
       batches.push({
         token: chunks.length === 1 ? token : `${chunk[0]}-${chunk[chunk.length - 1]}`,
@@ -1090,14 +1223,16 @@ export function formatFaixas(batches) {
     .join('\n');
 }
 
-function runFaixasCli(scripts) {
+function runFaixasCli(scripts, includeAutomated) {
   if (scripts.length === 0) {
     console.error('Usage: node scripts/testing/round-guide.mjs --faixas <script|range…>');
     process.exitCode = 2;
     return;
   }
   try {
-    const batches = planFaixas(fs.readFileSync(GUIDE_FILE, 'utf8'), scripts);
+    const batches = planFaixas(fs.readFileSync(GUIDE_FILE, 'utf8'), scripts, {
+      includeAutomated,
+    });
     process.stdout.write(`${formatFaixas(batches)}\n`);
   } catch (error) {
     console.error(error.message);
@@ -1116,14 +1251,16 @@ function currentCommit() {
   }
 }
 
-function runGroupsCli(scripts) {
+function runGroupsCli(scripts, includeAutomated) {
   if (scripts.length === 0) {
     console.error('Usage: node scripts/testing/round-guide.mjs --grupos <script|range…>');
     process.exitCode = 2;
     return;
   }
   try {
-    const plan = planGroups(fs.readFileSync(GUIDE_FILE, 'utf8'), scripts);
+    const plan = planGroups(fs.readFileSync(GUIDE_FILE, 'utf8'), scripts, {
+      includeAutomated,
+    });
     process.stdout.write(`${formatGroupPlan(plan)}\n`);
   } catch (error) {
     console.error(error.message);
@@ -1131,13 +1268,21 @@ function runGroupsCli(scripts) {
   }
 }
 
-function runCli(argv) {
+function runCli(rawArgv) {
+  const includeAutomated = rawArgv.includes('--include-automated');
+  const argv = rawArgv.filter((a) => a !== '--include-automated');
   if (argv.includes('--faixas')) {
-    runFaixasCli(argv.filter((a) => a !== '--faixas'));
+    runFaixasCli(
+      argv.filter((a) => a !== '--faixas'),
+      includeAutomated,
+    );
     return;
   }
   if (argv.includes('--grupos')) {
-    runGroupsCli(argv.filter((a) => a !== '--grupos'));
+    runGroupsCli(
+      argv.filter((a) => a !== '--grupos'),
+      includeAutomated,
+    );
     return;
   }
   const scripts = [];
@@ -1151,7 +1296,7 @@ function runCli(argv) {
   }
   if (scripts.length === 0 || (argv.includes('--out') && !out)) {
     console.error(
-      'Usage: node scripts/testing/round-guide.mjs <script|range…|all> [--out <file>]',
+      'Usage: node scripts/testing/round-guide.mjs <script|range…|all> [--out <file>] [--include-automated]',
     );
     process.exitCode = 2;
     return;
@@ -1160,7 +1305,7 @@ function runCli(argv) {
   const commit = currentCommit();
   let guide;
   try {
-    guide = buildRoundGuide(markdown, scripts, { commit });
+    guide = buildRoundGuide(markdown, scripts, { commit, includeAutomated });
   } catch (error) {
     console.error(error.message);
     process.exitCode = 2;
@@ -1172,7 +1317,11 @@ function runCli(argv) {
       [out, guide],
       [
         `${stem}-base.md`,
-        buildGuideBase(markdown, scripts, { commit, name: path.basename(stem) }),
+        buildGuideBase(markdown, scripts, {
+          commit,
+          name: path.basename(stem),
+          includeAutomated,
+        }),
       ],
       [`${stem}-indice.tsv`, buildGuideIndex(guide)],
     ];

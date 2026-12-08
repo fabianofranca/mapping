@@ -1184,3 +1184,193 @@ describe('TESTING-NUVEM-CONSULTA.md: group and batch numbers (#2450, TC1)', () =
     );
   });
 });
+
+// Stage #4525 (AT1, decisions 4 and 5): a step row whose Expected cell starts with `**Automated:**` is
+// covered by a test; the round guide, the groups, the batches and `passo` skip it.
+const MARKED = [
+  '## Start here',
+  '',
+  '## 8. Test scripts',
+  '',
+  '### R0 — Smoke',
+  '',
+  '| Step | Action | Expected |',
+  '| --- | --- | --- |',
+  '| R0.1 | a | b |',
+  '',
+  '### R1 — One',
+  '',
+  'R1 setup.',
+  '',
+  '| Step | Action | Expected |',
+  '| --- | --- | --- |',
+  '| R1.1 | a1 | e1 |',
+  '| R1.2 | a2 | **Automated:** `tests/x.test.ts` › "does x". e2 |',
+  '| R1.3 | a3 | e3 |',
+  '| R1.4 | a4 | **Automated:** `tests/x.test.ts` › "does y"; `tests/e2e/y.spec.ts` › "does z". e4 |',
+  '| R1.5 | **Automated:** `tests/x.test.ts` › "in the action cell" | e5 |',
+  '| R1.6 | a6 | e6 **Automated:** `tests/x.test.ts` › "not at the start". |',
+  '',
+  '### R2 — Two (all automated)',
+  '',
+  '| Step | Action | Expected |',
+  '| --- | --- | --- |',
+  '| R2.1 | a | **Automated:** `tests/x.test.ts` › "r2 one". b |',
+  '| R2.2 | c | **Automated:** `tests/x.test.ts` › "r2 two". d |',
+  '',
+].join('\n');
+
+interface AutoModule {
+  buildRoundGuide: (
+    md: string,
+    scripts: string[],
+    o?: { commit?: string; includeAutomated?: boolean },
+  ) => string;
+  planGroups: (
+    md: string,
+    scripts: string[],
+    o?: { limit?: number; includeAutomated?: boolean },
+  ) => GroupPlan;
+  formatGroupPlan: (plan: GroupPlan) => string;
+  planFaixas: (
+    md: string,
+    scripts: string[],
+    o?: { limit?: number; includeAutomated?: boolean },
+  ) => { token: string; steps: number }[];
+  guideExcerpt: (
+    text: string,
+    items: string[],
+    fallback?: string,
+    o?: { warn?: (message: string) => void },
+  ) => string;
+  automatedMark: (line: string) => { file: string; title: string }[] | null;
+}
+const loadAuto = (): Promise<AutoModule> =>
+  import('../../scripts/testing/round-guide.mjs') as unknown as Promise<AutoModule>;
+
+const rowsOf = (text: string): string[] =>
+  [...text.matchAll(/^\| (R\d+\.\d+[a-z]?) \|/gm)].map((m) => m[1] as string);
+
+describe('round-guide.mjs: the `**Automated:**` mark (AT1, decisions 4 and 5)', () => {
+  it('automatedMark reads only the start of the Expected cell', async () => {
+    const { automatedMark } = await loadAuto();
+    const rows = MARKED.split('\n');
+    const row = (code: string) => rows.find((l) => l.startsWith(`| ${code} |`)) as string;
+    expect(automatedMark(row('R1.1'))).toBeNull();
+    expect(automatedMark(row('R1.2'))).toEqual([
+      { file: 'tests/x.test.ts', title: 'does x' },
+    ]);
+    expect(automatedMark(row('R1.4'))).toEqual([
+      { file: 'tests/x.test.ts', title: 'does y' },
+      { file: 'tests/e2e/y.spec.ts', title: 'does z' },
+    ]);
+    expect(automatedMark(row('R1.5'))).toBeNull();
+    expect(automatedMark(row('R1.6'))).toBeNull();
+  });
+
+  it('buildRoundGuide leaves the marked rows out of a whole script and keeps unmarked ones', async () => {
+    const { buildRoundGuide } = await loadAuto();
+    const out = buildRoundGuide(MARKED, ['R1'], { commit: 'abc' });
+    expect(rowsOf(out)).toEqual(['R1.1', 'R1.3', 'R1.5', 'R1.6']);
+  });
+
+  it('a range resolves over every code, then drops the marked rows (an endpoint may be marked)', async () => {
+    const { buildRoundGuide } = await loadAuto();
+    expect(rowsOf(buildRoundGuide(MARKED, ['R1.1-R1.3']))).toEqual(['R1.1', 'R1.3']);
+    expect(rowsOf(buildRoundGuide(MARKED, ['R1.2-R1.4']))).toEqual(['R1.3']);
+  });
+
+  it('a script with every step marked is left out of the guide', async () => {
+    const { buildRoundGuide } = await loadAuto();
+    const out = buildRoundGuide(MARKED, ['R1', 'R2']);
+    expect(out).toMatch(/^### R1 /m);
+    expect(out).not.toMatch(/^### R2 /m);
+    expect(buildRoundGuide(MARKED, ['all'])).not.toMatch(/^### R2 /m);
+  });
+
+  it('includeAutomated keeps every row', async () => {
+    const { buildRoundGuide } = await loadAuto();
+    const out = buildRoundGuide(MARKED, ['R1', 'R2'], { includeAutomated: true });
+    expect(rowsOf(out)).toEqual([
+      'R1.1',
+      'R1.2',
+      'R1.3',
+      'R1.4',
+      'R1.5',
+      'R1.6',
+      'R2.1',
+      'R2.2',
+    ]);
+  });
+
+  it('planGroups counts only the unmarked steps; a fully marked script is not an item', async () => {
+    const { planGroups, formatGroupPlan } = await loadAuto();
+    const plan = planGroups(MARKED, ['R1', 'R2']);
+    expect(plan.items).toEqual([{ token: 'R1', steps: 4 }]);
+    expect(plan.total).toBe(4);
+    expect(formatGroupPlan(plan)).toContain('Total: 4');
+    expect(formatGroupPlan(plan)).not.toContain('R2');
+    const all = planGroups(MARKED, ['R1', 'R2'], { includeAutomated: true });
+    expect(all.total).toBe(8);
+  });
+
+  it('planFaixas batches only the unmarked steps', async () => {
+    const { planFaixas } = await loadAuto();
+    expect(planFaixas(MARKED, ['R1', 'R2'])).toEqual([{ token: 'R1', steps: 4 }]);
+    expect(planFaixas(MARKED, ['R1.2-R1.4'])).toEqual([{ token: 'R1.2-R1.4', steps: 1 }]);
+    expect(planFaixas(MARKED, ['R1', 'R2'], { includeAutomated: true })).toEqual([
+      { token: 'R1', steps: 6 },
+      { token: 'R2', steps: 2 },
+    ]);
+  });
+
+  it('guideExcerpt prints a marked step as one line and warns on stderr when only marked steps are asked', async () => {
+    const { guideExcerpt } = await loadAuto();
+    const warn: string[] = [];
+    const out = guideExcerpt(MARKED, ['R1.2'], undefined, { warn: (m) => warn.push(m) });
+    expect(out).toContain(
+      'R1.2 — automated by `tests/x.test.ts` › "does x"; not part of the round.',
+    );
+    expect(out).not.toContain('a2');
+    expect(warn).toEqual(['skipped (automated): R1.2']);
+    const mixed: string[] = [];
+    const range = guideExcerpt(MARKED, ['R1.1-R1.3'], undefined, {
+      warn: (m) => mixed.push(m),
+    });
+    expect(range).toContain('| R1.1 |');
+    expect(range).toContain('R1.2 — automated by');
+    expect(range).toContain('| R1.3 |');
+    expect(mixed).toEqual([]);
+  });
+
+  it('guideExcerpt finds a marked step the generated guide left out, through the fallback text', async () => {
+    const { buildRoundGuide, guideExcerpt } = await loadAuto();
+    const guide = buildRoundGuide(MARKED, ['R1']);
+    const warn: string[] = [];
+    const out = guideExcerpt(guide, ['R1.2'], MARKED, { warn: (m) => warn.push(m) });
+    expect(out).toContain('R1.2 — automated by `tests/x.test.ts` › "does x"');
+    expect(warn).toEqual(['skipped (automated): R1.2']);
+    const span = guideExcerpt(guide, ['R1.2-R1.4'], MARKED, { warn: () => undefined });
+    expect(span).toContain('R1.2 — automated by');
+    expect(span).toContain('| R1.3 |');
+    expect(span).toContain('R1.4 — automated by');
+  });
+
+  it('the CLI accepts --include-automated with --grupos, --faixas and --out', () => {
+    const base = spawnSync('node', [SCRIPT, '--grupos', 'R1', 'R25'], {
+      encoding: 'utf8',
+    });
+    const flag = spawnSync(
+      'node',
+      [SCRIPT, '--grupos', 'R1', 'R25', '--include-automated'],
+      { encoding: 'utf8' },
+    );
+    expect(flag.status).toBe(0);
+    expect(flag.stdout).toBe(base.stdout);
+    const faixas = spawnSync('node', [SCRIPT, '--faixas', 'R1', '--include-automated'], {
+      encoding: 'utf8',
+    });
+    expect(faixas.status).toBe(0);
+    expect(faixas.stdout).toMatch(/^batch 1 of \d+: R1/);
+  });
+});

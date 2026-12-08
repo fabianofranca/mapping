@@ -7,13 +7,13 @@ export function listRoteiros(markdown: string): string[];
 export function buildRoundGuide(
   markdown: string,
   roteiros: string[],
-  options?: { commit?: string; mandatoryOnly?: boolean },
+  options?: { commit?: string; mandatoryOnly?: boolean; includeAutomated?: boolean },
 ): string;
 /** The base of the guide: only the mandatory part, without the `### R<n>` sections (a `cloud.mjs passo` line) or the on-demand ones (a `secao` line). */
 export function buildGuideBase(
   markdown: string,
   roteiros: string[],
-  options?: { commit?: string; name?: string },
+  options?: { commit?: string; name?: string; includeAutomated?: boolean },
 ): string;
 /** The TSV index (`tipo`, `chave`, `ini`, `fim`, `título`) with 1-based lines of the round guide. */
 export function buildGuideIndex(guideText: string): string;
@@ -23,7 +23,10 @@ export function guideExcerpt(
   guideText: string,
   itens: string[],
   fallbackText?: string,
+  options?: { warn?: (message: string) => void },
 ): string;
+/** The tests a step row's `**Automated:**` mark cites (the start of its Expected cell), or `null` without a mark. */
+export function automatedMark(line: string): { file: string; title: string }[] | null;
 export const EXCERPT_LIMIT: number;
 
 export const GROUP_LIMIT: number;
@@ -39,7 +42,7 @@ export interface GroupPlan {
 export function planGroups(
   markdown: string,
   roteiros: string[],
-  options?: { limit?: number },
+  options?: { limit?: number; includeAutomated?: boolean },
 ): GroupPlan;
 export function formatGroupPlan(plan: GroupPlan, options?: { limit?: number }): string;
 
@@ -52,7 +55,7 @@ export interface Faixa {
 export function planFaixas(
   markdown: string,
   roteiros: string[],
-  options?: { limit?: number },
+  options?: { limit?: number; includeAutomated?: boolean },
 ): Faixa[];
 /** The text of `--faixas`: one line `batch k of n: <token> (<m> steps)` per batch. */
 export function formatFaixas(lotes: Faixa[]): string;
