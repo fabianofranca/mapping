@@ -114,7 +114,7 @@ function enumOptionsOf(
  * the nearest enclosing row that has it (innermost first), else a top-level `table` field (decision 20 of #4119);
  * one that is neither has no columns.
  */
-function tableChain(
+export function tableChain(
   fields: readonly ResolvedComponentField[],
   tables: readonly string[],
 ): readonly (readonly ResolvedComponentColumn[])[] {
