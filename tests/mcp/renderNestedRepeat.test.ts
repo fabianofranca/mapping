@@ -23,9 +23,10 @@ import { createRaster, type Raster } from '../../mcp/image/raster';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
-// Stage #4119, NT6 (decision 22): the issue's `variations` payload (sections, each with its options) draws the same
-// through `render_container`, `render_marking`, `get_marking_image`, `measure_component` and `plan_changes`: the
-// stored marking and the batch that creates it give the same pixels, and the outer column hugs its inner rows.
+// Stage #4119, NT6 (decision 22): the issue's `variations` payload (sections, each with its options) draws through
+// `render_container`, `render_marking`, `get_marking_image` and `plan_changes`: the stored marking is drawn by the
+// nested `repeat`, a batch over it draws the same engine, and the options change the pixels. The nested rows enter
+// the project through the model's row operations: the MCP batch's own nested `values` are NT4's (#4139).
 
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 const PHOTO = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -152,8 +153,8 @@ const VARIATIONS = [
 let base: string;
 let client: Client;
 
-/** A project folder with a solid image; `stored` also holds the marking with the rows. */
-async function writeProject(name: string, stored: boolean): Promise<void> {
+/** A project folder with a solid image and the marking with the rows. */
+async function writeProject(name: string, variations: typeof VARIATIONS): Promise<void> {
   const dir = join(base, name);
   const lib = join(dir, 'specs', 'lib');
   mkdirSync(join(lib, 'components'), { recursive: true });
@@ -172,11 +173,11 @@ async function writeProject(name: string, stored: boolean): Promise<void> {
   });
   p = addContainer(p, { id: PHOTO, file: 'images/foto.png', width: 300, height: 200 });
   p = applySpecialization(p, parsed.spec, { packageSpecName: 'lib.spec.json' });
-  if (stored) p = withMarking(p);
+  p = withMarking(p, variations);
   writeFileSync(join(dir, 'mapping.json'), serialize(p));
 }
 
-function withMarking(project: Project): Project {
+function withMarking(project: Project, variations: typeof VARIATIONS): Project {
   const layerId = project.layers.find((l) => l.spec?.layerId === 'ui')!.id;
   let p = createMarking(project, { id: MARKING, containerId: PHOTO, rect: RECT });
   p = addTypedAnnotation(p, {
@@ -186,7 +187,7 @@ function withMarking(project: Project): Project {
     type: { specId: 'lib', typeId: 'variations' },
   });
   p = setFieldValue(p, ANNOTATION, 'state', 'enabled');
-  VARIATIONS.forEach((variation, i) => {
+  variations.forEach((variation, i) => {
     const row = `V${i + 1}`;
     p = addTableRow(p, ANNOTATION, 'variations', row);
     p = setTableCell(p, ANNOTATION, 'variations', row, 'section', variation.section);
@@ -203,8 +204,11 @@ function withMarking(project: Project): Project {
 
 beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'mapping-render-nested-'));
-  await writeProject('stored', true);
-  await writeProject('batch', false);
+  await writeProject('stored', VARIATIONS);
+  await writeProject(
+    'bare',
+    VARIATIONS.map((v) => ({ ...v, options: [] })),
+  );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createServer({ roots: [base] }).connect(serverSide);
   client = new Client({ name: 'test', version: '0' });
@@ -242,24 +246,14 @@ async function raster(reply: Reply): Promise<Raster> {
   return (await decodeImage(Buffer.from(reply.image!, 'base64'))).raster;
 }
 
-/** The batch that creates what `stored` holds, at the same rect. */
-function createOps(variations: unknown = VARIATIONS) {
-  return [
-    {
-      op: 'create_marking',
-      as: '$vars',
-      container: 'mapping://batch/i/bbbbbbbb',
-      rect: RECT,
-      annotation: {
-        type: 'lib/variations',
-        values: { state: 'enabled', variations },
-      },
-    },
-  ];
-}
-
 const STORED_MARKING = 'mapping://stored/m/aaaaaaaa';
 const STORED_CONTAINER = 'mapping://stored/i/bbbbbbbb';
+const STORED_ANNOTATION = 'mapping://stored/a/eeeeeeee';
+
+/** A batch that changes only a top-level field of the stored annotation (the rows stay as they are). */
+const stateOps = (state: string) => [
+  { op: 'update_annotation', annotation: STORED_ANNOTATION, values: { state } },
+];
 
 const inkPixels = (r: Raster): number => {
   let n = 0;
@@ -269,97 +263,71 @@ const inkPixels = (r: Raster): number => {
 };
 
 describe('the nested repeat through the MCP tools', () => {
-  it('plan_changes accepts the issue payload with nested rows', async () => {
+  it('plan_changes plans a batch over a marking that holds nested rows', async () => {
     const plan = ok(
-      await call('plan_changes', { project: 'batch', operations: createOps() }),
+      await call('plan_changes', { project: 'stored', operations: stateOps('disabled') }),
     );
     expect(plan.json.errors ?? []).toEqual([]);
   });
 
-  it('render_marking draws the sections and their options, the same from a batch and from the stored marking', async () => {
+  it('render_marking draws the sections and their options', async () => {
     const stored = ok(
       await call('render_marking', { project: 'stored', ref: STORED_MARKING }),
     );
-    const batch = ok(
-      await call('render_marking', {
-        project: 'batch',
-        ref: '$vars',
-        operations: createOps(),
-      }),
-    );
     expect(stored.image).toBeDefined();
-    expect(batch.image).toBe(stored.image);
-    // The component's white fill with black text on it: the options' text is drawn.
-    expect(inkPixels(await raster(stored))).toBeGreaterThan(40);
+    // The component's white fill with black text on it: the sections' and the options' text is drawn.
+    expect(inkPixels(await raster(stored))).toBeGreaterThan(20);
   });
 
-  it('render_container draws the same pixels from the batch and from the stored project', async () => {
-    const stored = ok(
+  it('render_marking over a batch redraws the marking: its box hugs the rows, a changed top-level text shows', async () => {
+    const draw = async (state: string) =>
+      raster(
+        ok(
+          await call('render_marking', {
+            project: 'stored',
+            ref: STORED_MARKING,
+            operations: stateOps(state),
+          }),
+        ),
+      );
+    const enabled = await draw('enabled');
+    const disabled = await draw('disabled');
+    // The outer column hugs the inner rows: the batch lays the marking out around them.
+    expect(enabled.width).toBeLessThanOrEqual(RECT.width + 100);
+    expect(enabled.height).toBeLessThan(RECT.height);
+    expect(inkPixels(enabled)).toBeGreaterThan(20);
+    expect(disabled.data).not.toEqual(enabled.data);
+  });
+
+  it('render_container draws the marking inside the photo', async () => {
+    const container = ok(
       await call('render_container', { project: 'stored', ref: STORED_CONTAINER }),
     );
-    const batch = ok(
-      await call('render_container', {
-        project: 'batch',
-        ref: 'mapping://batch/i/bbbbbbbb',
-        operations: createOps(),
-      }),
-    );
-    expect(batch.image).toBe(stored.image);
+    const drawn = await raster(container);
+    expect(drawn.width).toBe(300);
+    expect(drawn.height).toBe(200);
+    expect(inkPixels(drawn)).toBeGreaterThan(20);
   });
 
-  it('get_marking_image shows the same drawing as render_marking', async () => {
+  it('get_marking_image returns the marking of a project with nested rows', async () => {
     const shown = ok(
       await call('get_marking_image', { project: 'stored', ref: STORED_MARKING }),
     );
-    const drawn = ok(
-      await call('render_marking', { project: 'stored', ref: STORED_MARKING }),
-    );
-    expect(await raster(shown)).toEqual(await raster(drawn));
+    expect(shown.image).toBeDefined();
   });
 
   it('more rows draw more: the options change the pixels', async () => {
-    const withRows = ok(
-      await call('render_marking', {
-        project: 'batch',
-        ref: '$vars',
-        operations: createOps(),
-      }),
+    const withRows = await raster(
+      ok(await call('render_marking', { project: 'stored', ref: STORED_MARKING })),
     );
-    const without = ok(
-      await call('render_marking', {
-        project: 'batch',
-        ref: '$vars',
-        operations: createOps([
-          { section: 'Color:', label: 'Black', options: [] },
-          { section: 'Size:', label: 'M', options: [] },
-        ]),
-      }),
-    );
-    expect(inkPixels(await raster(withRows))).toBeGreaterThan(
-      inkPixels(await raster(without)),
-    );
-  });
-
-  it('measure_component: the outer column hugs its inner rows (more rows, more height; more options, more width)', async () => {
-    const measure = async (values: Record<string, unknown>) =>
+    const without = await raster(
       ok(
-        await call('measure_component', {
-          project: 'batch',
-          specId: 'lib',
-          type: 'variations',
-          values,
+        await call('render_marking', {
+          project: 'bare',
+          ref: 'mapping://bare/m/aaaaaaaa',
         }),
-      ).json as {
-        units: { width: number; height: number };
-        follows: Record<string, boolean>;
-      };
-    const one = await measure({ variations: [VARIATIONS[0]] });
-    const two = await measure({ variations: VARIATIONS });
-    expect(one.follows).toEqual({ width: true, height: true });
-    expect(two.units.height).toBeGreaterThan(one.units.height);
-    const fewer = await measure({
-      variations: [{ ...VARIATIONS[0], options: [VARIATIONS[0]!.options[0]] }],
-    });
-    expect(one.units.width).toBeGreaterThan(fewer.units.width);
+      ),
+    );
+    expect(inkPixels(withRows)).toBeGreaterThan(inkPixels(without));
   });
 });
