@@ -9,6 +9,11 @@ import {
 import { isAudited } from './accessibility';
 import { designRule } from './design/rules';
 import { designChangeEntries, ruleHasParam } from './specDesign';
+import {
+  isCompletionPatternError,
+  matchAtEnd,
+  parseCompletionPattern,
+} from './completionPattern';
 import { templateMessage, type ModelMessageTemplateCode } from './messages';
 
 // Warnings of a valid specialization (stage 4): things that do not prevent the import, but
@@ -41,7 +46,9 @@ export type SpecWarningCode =
   /** `design.rules[].overrides` names a rule the design guide does not have (a newer catalog). */
   | 'design-unknown-rule'
   /** `design.rules[].params` names a parameter the rule does not have (a newer catalog). */
-  | 'design-unknown-param';
+  | 'design-unknown-param'
+  /** A `completion` rule of a `mentions` field whose `after` matches `@`: the people list takes the `@` (v39). */
+  | 'mentions-completion';
 
 export interface SpecWarning {
   readonly code: SpecWarningCode;
@@ -101,6 +108,49 @@ function manyChildIdsWarnings(spec: Spec): SpecWarning[] {
           { count: ids.length },
         ),
       );
+    });
+  });
+  return warnings;
+}
+
+/** The texts a `mentions` trigger (`@` at the start or after a space) opens the people list on. */
+const MENTION_PROBES: readonly { text: string; reach: number }[] = [
+  { text: '@a', reach: 0 },
+  { text: ' @a', reach: 1 },
+];
+
+/** Whether the completion pattern `after` matches a text that has the `@` of a mention in the match. */
+function afterMatchesMention(after: string): boolean {
+  const pattern = parseCompletionPattern(after);
+  if (isCompletionPatternError(pattern)) return false;
+  return MENTION_PROBES.some(({ text, reach }) => {
+    const found = matchAtEnd(pattern, text, { atStart: true });
+    return found !== undefined && found.start <= reach;
+  });
+}
+
+/**
+ * `mentions-completion` (v39): a `mentions` field with a `completion` rule whose `after` matches the `@` of a
+ * mention. While the mention trigger matches, the people list is the only list, so that rule is never offered.
+ */
+function mentionsCompletionWarnings(spec: Spec): SpecWarning[] {
+  const warnings: SpecWarning[] = [];
+  spec.layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        if (field.type !== 'string' || field.mentions !== true) return;
+        (field.completion?.rules ?? []).forEach((rule, ri) => {
+          if (!afterMatchesMention(rule.after)) return;
+          warnings.push(
+            warning(
+              'mentions-completion',
+              `layers[${li}].annotationTypes[${ti}].fields[${fi}].completion.rules[${ri}].after`,
+              'spec.mentionsCompletion',
+              {},
+            ),
+          );
+        });
+      });
     });
   });
   return warnings;
@@ -310,6 +360,7 @@ export function specWarnings(
     ...unusedDocRepoWarnings(spec),
     ...designWarnings(spec),
     ...labelWithoutRoleWarnings(spec),
+    ...mentionsCompletionWarnings(spec),
   );
   return warnings;
 }

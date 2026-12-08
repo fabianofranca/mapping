@@ -21,7 +21,7 @@ import {
   type ResolvedType,
 } from './specLookup';
 import { resolvedValues } from './styleResolve';
-import { checkSimpleValue, isEmptyValue } from './typed';
+import { checkSimpleValue, isEmptyFieldValue, isEmptyValue } from './typed';
 import { typeAppliesTo, type SpecColumn, type SpecRefAccepts } from './spec';
 import type { TableShape } from './tableTree';
 import type { Annotation, JsonValue, Project, TableRow } from './types';
@@ -320,7 +320,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       );
       continue;
     }
-    if (value === undefined || isEmptyValue(value)) {
+    if (value === undefined || isEmptyFieldValue(field, value)) {
       if (field.required) issues.push({ code: 'required-empty', key });
       continue;
     }

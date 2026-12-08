@@ -49,7 +49,7 @@ import type {
 // links with `allowedChildren`/`requiresOwner` and conversion to a free annotation. See
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
-import { checkSimpleValue, isEmptyValue } from './fieldValues';
+import { checkSimpleValue, isEmptyFieldValue, isEmptyValue } from './fieldValues';
 import {
   resolvedPlain,
   styleLinkedValue,
@@ -57,7 +57,12 @@ import {
   valuesWithStyle,
 } from './styleResolve';
 
-export { checkSimpleValue, isEmptyValue, type ValueProblem } from './fieldValues';
+export {
+  checkSimpleValue,
+  isEmptyFieldValue,
+  isEmptyValue,
+  type ValueProblem,
+} from './fieldValues';
 
 /** Initial value of the field: the `default`, `[]` for `table` and `null` for the rest. */
 export function defaultFieldValue(field: SpecField): JsonValue {
@@ -253,7 +258,7 @@ function updateValues(
 
 /** Normalizes (empty text → `null`) and validates the value of a simple field. */
 function checkedSimple(field: SpecSimpleColumn, value: JsonValue): JsonValue {
-  if (isEmptyValue(value)) return null;
+  if (isEmptyFieldValue(field, value)) return null;
   const problem = checkSimpleValue(field, value);
   if (problem) fail(problem, field.key);
   return value;

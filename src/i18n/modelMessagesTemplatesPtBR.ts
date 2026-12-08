@@ -264,6 +264,9 @@ export const templatePtBR: {
   'model.spec.optionsRepeated': 'opções repetidas',
   'model.spec.optionsOnlyEnum': 'só é permitido em enum',
   'model.spec.onlyStringField': 'só é permitido em campo ou coluna string',
+  'model.spec.onlyPersonField': 'só é permitido em campo person',
+  'model.spec.mentionsCompletion':
+    'o @ deste campo abre a lista de pessoas; a regra de completion que casa com @ não é oferecida',
   'model.spec.notTypeField': '"{key}" não é um campo do tipo',
   'model.spec.linkedRefNotColumn': '"{key}" não é uma coluna da tabela',
   'model.spec.linkedRefNotRefField': '"{key}" deve ser um campo ref',
