@@ -13,6 +13,7 @@ import {
 } from '../../src/model';
 import { SPEC_ID, componentProject, testSpec } from './componentFixtures';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
+import { nestedSpec, nestedWorld } from './nestedFixtures';
 
 const CHIP_TYPE = chipSpec().layers[0]!.annotationTypes.find((t) => t.id === 'chip')!;
 const TEXT = (testSpec().layers[0]?.annotationTypes ?? []).find((t) => t.id === 'text')!;
@@ -233,5 +234,68 @@ describe('drawingValues follows a style (TS4, #4147)', () => {
     });
     const plain = addChip(chipProject(), 'A1');
     expect(read(plain)).toMatchObject({ tint: '#112233', size: null });
+  });
+});
+
+describe('drawingValues with nested rows (NT6, decision 24)', () => {
+  const type = (id: string) =>
+    nestedSpec().layers[0]!.annotationTypes.find((t) => t.id === id)!;
+
+  it('a table column is its own list of rows at every depth; each row has every column; an empty sub-table is []', () => {
+    const p = nestedWorld();
+    const { values, warnings } = drawingValues(p, annotation(p, 'P'), type('picker'));
+    expect(warnings).toEqual([]);
+    expect(values.variations).toEqual([
+      {
+        section: 'Color',
+        options: [
+          { value: 'Black', state: null, extras: [{ note: null }] },
+          { value: 'White', state: null, extras: [] },
+        ],
+      },
+      { section: 'Size', options: [{ value: null, state: null, extras: [] }] },
+    ]);
+    expect(values.groups).toEqual([]);
+  });
+
+  it('a ref cell is resolved one level at every depth; a broken one warns with the 1-based nested path', () => {
+    let p = nestedWorld();
+    p = addTableRow(p, 'C', 'picks', 'K1');
+    p = addTableRow(p, 'C', 'picks', 'K2', { rowId: 'K1', column: 'inner' });
+    p = addTableRow(p, 'C', 'picks', 'K3', { rowId: 'K1', column: 'inner' });
+    p = setTableCell(p, 'C', 'picks', 'K1', 'choice', {
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O2',
+    });
+    p = setTableCell(p, 'C', 'picks', 'K2', 'target', {
+      annotationId: 'P',
+      key: 'variations',
+      rowId: 'O1',
+    });
+    p = withValues(p, 'C', {
+      picks: (annotation(p, 'C').values?.picks as JsonValue[]).map((row) =>
+        (row as Record<string, JsonValue>)._id === 'K1'
+          ? {
+              ...(row as Record<string, JsonValue>),
+              inner: [
+                ...((row as Record<string, JsonValue>).inner as JsonValue[]).slice(0, 1),
+                { _id: 'K3', target: { annotationId: 'ZZ', key: 'variations' } },
+              ],
+            }
+          : row,
+      ),
+    });
+    const { values, warnings } = drawingValues(p, annotation(p, 'C'), type('chooser'));
+    expect(values.picks).toEqual([
+      { choice: 'White', inner: [{ target: 'Black' }, { target: null }] },
+    ]);
+    expect(warnings).toEqual([
+      modelMessage(
+        'value.refBroken',
+        { key: 'picks[1].inner[2].target' },
+        'broken reference: picks[1].inner[2].target',
+      ),
+    ]);
   });
 });

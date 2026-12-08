@@ -58,7 +58,8 @@ function simpleValue(
 
 /** Text of a table row: the filled `rowLabel` column, otherwise the position (`#2`). */
 function rowText(target: Extract<ResolvedRef, { kind: 'row' }>): string {
-  const rowLabel = target.field?.type === 'table' ? target.field.rowLabel : undefined;
+  // The row's own table: a nested row is labeled by its table's `rowLabel`, not by the top-level field's.
+  const rowLabel = target.table?.rowLabel;
   const value = rowLabel ? target.row[rowLabel] : null;
   return typeof value === 'string' && value !== '' ? value : `#${target.index + 1}`;
 }
@@ -122,37 +123,38 @@ function refValue(
 }
 
 /**
- * The rows of a `table` field in the engine's form (`repeat`): one row per row of the annotation,
- * with the value of each column (text, number or `null`). The cell of a `ref` column is the
- * target's text, resolved one level like the `ref` field (the table row by `rowLabel`, the free
- * tuple by `value`, the simple field by its value; warning `broken reference: table[2].column`
- * and the others). The `_id` is not included.
+ * The rows of a `table` field (or of a nested `table` column) in the engine's form (`repeat`): one row per
+ * row of the annotation, with the value of each column (text, number or `null`; a `table` column is its own
+ * list of rows, `[]` when empty). The cell of a `ref` column is the target's text, resolved one level like the
+ * `ref` field (the table row by `rowLabel`, the free tuple by `value`, the simple field by its value; warning
+ * `broken reference: table[2].column` and the others), at every depth (`variations[1].options[2].link`; every index is 1-based, like the backlinks path in `refs.ts`). The
+ * `_id` is not included.
  */
 function tableValue(
   p: Project,
   annotation: Annotation,
-  field: Extract<SpecField, { type: 'table' }>,
+  table: { readonly columns: readonly SpecColumn[] },
+  path: string,
   value: JsonValue | undefined,
   warnings: ModelMessage[],
   texts: LabelTexts,
 ): readonly FieldRow[] {
   return tableRows(value).map((row, index) => {
-    const out: Record<string, string | number | null> = {};
-    for (const column of field.columns) {
+    const out: Record<string, string | number | null | readonly FieldRow[]> = {};
+    for (const column of table.columns) {
       const cell = row[column.key];
-      out[column.key] =
-        column.type === 'ref'
-          ? cell === undefined || isEmptyValue(cell)
+      const at = `${path}[${index + 1}].${column.key}`;
+      if (column.type === 'table') {
+        out[column.key] = tableValue(p, annotation, column, at, cell, warnings, texts);
+      } else if (column.type === 'ref') {
+        out[column.key] =
+          cell === undefined || isEmptyValue(cell)
             ? null
-            : (refValue(
-                p,
-                annotation,
-                `${field.key}[${index + 1}].${column.key}`,
-                cell,
-                warnings,
-                texts,
-              ) as string | number | null)
-          : (simpleValue(column, cell) as string | number | null);
+            : (refValue(p, annotation, at, cell, warnings, texts) as
+                string | number | null);
+      } else {
+        out[column.key] = simpleValue(column, cell) as string | number | null;
+      }
     }
     return out;
   });
@@ -186,7 +188,15 @@ export function drawingValues(
   for (const field of type.fields) {
     const value = raw[field.key];
     if (field.type === 'table') {
-      values[field.key] = tableValue(p, annotation, field, value, warnings, texts);
+      values[field.key] = tableValue(
+        p,
+        annotation,
+        field,
+        field.key,
+        value,
+        warnings,
+        texts,
+      );
     } else if (field.type === 'ref') {
       values[field.key] =
         value === undefined || isEmptyValue(value)
