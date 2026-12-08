@@ -5,9 +5,14 @@ import {
   createProject,
   drawMarking,
   selectedRect,
-  type MappingJson,
   type Rect,
 } from './helpers';
+import {
+  openFolderProject as openFolder,
+  readFolderMapping,
+  stubFolderPicker,
+  writeFolderFile,
+} from './projectFolder';
 
 // Stage 3a.2, in a real Chromium: folder project (an OPFS folder stands in for the one
 // chosen in `showDirectoryPicker`, with the same file API), external changes to
@@ -16,56 +21,12 @@ import {
 const FOLDER = 'mapping-e2e';
 const MIME = 'application/x-mapping-item+json';
 
-/** Replaces the folder picker with an OPFS folder (the file API is the same). */
-async function stubFolderPicker(page: Page): Promise<void> {
-  await page.addInitScript((name) => {
-    Reflect.set(window, 'showDirectoryPicker', async () => {
-      const root = await navigator.storage.getDirectory();
-      return root.getDirectoryHandle(name, { create: true });
-    });
-  }, FOLDER);
-}
-
 /** Opens the app, picks the "folder" and creates the project in it. */
 async function openFolderProject(page: Page, name = 'Folder'): Promise<void> {
-  await stubFolderPicker(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: /Open folder/ }).click();
-  await page.getByRole('textbox').fill(name);
-  await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await openFolder(page, { folder: FOLDER, create: name });
 }
 
-type FolderMapping = Omit<MappingJson, 'markings'> & {
-  readonly revision: number;
-  readonly project: { readonly name: string };
-  readonly markings: readonly (MappingJson['markings'][number] & {
-    readonly name: string | null;
-  })[];
-};
-
-async function readMapping(page: Page): Promise<FolderMapping> {
-  return page.evaluate(async (folder) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle(folder);
-    // The app may be rewriting the file at this instant: Chrome refuses the read
-    // (NotReadableError) if the file changes between getFile() and text(). Try again.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const file = await (await dir.getFileHandle('mapping.json')).getFile();
-        return JSON.parse(await file.text());
-      } catch (error) {
-        if (
-          attempt >= 20 ||
-          !(error instanceof DOMException) ||
-          error.name !== 'NotReadableError'
-        )
-          throw error;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    }
-  }, FOLDER);
-}
+const readMapping = (page: Page) => readFolderMapping(page, FOLDER);
 
 /**
  * Another program (the MCP, a text editor) rewrites the folder's mapping.json: bumps the
@@ -75,21 +36,20 @@ async function externalEdit(
   page: Page,
   change: { readonly projectName?: string; readonly markingName?: string },
 ): Promise<void> {
-  await page.evaluate(
-    async ([folder, projectName, markingName]) => {
-      const root = await navigator.storage.getDirectory();
-      const dir = await root.getDirectoryHandle(folder);
-      const handle = await dir.getFileHandle('mapping.json');
-      const mapping = JSON.parse(await (await handle.getFile()).text());
-      mapping.revision += 1;
-      if (projectName) mapping.project.name = projectName;
-      if (markingName) mapping.markings[0].name = markingName;
-      const writable = await handle.createWritable();
-      await writable.write(JSON.stringify(mapping, null, 2));
-      await writable.close();
-    },
-    [FOLDER, change.projectName ?? '', change.markingName ?? ''] as const,
-  );
+  const mapping = await readMapping(page);
+  const edited = {
+    ...mapping,
+    revision: mapping.revision + 1,
+    project: change.projectName
+      ? { ...mapping.project, name: change.projectName }
+      : mapping.project,
+    markings: change.markingName
+      ? mapping.markings.map((m, i) =>
+          i === 0 ? { ...m, name: change.markingName! } : m,
+        )
+      : mapping.markings,
+  };
+  await writeFolderFile(page, FOLDER, 'mapping.json', JSON.stringify(edited, null, 2));
 }
 
 async function allowClipboard(context: BrowserContext): Promise<void> {
@@ -283,7 +243,7 @@ test('closing the page right after editing does not lose the marking (R6.2)', as
 
   // Another tab of the same context (same OPFS and same recents) reopens the folder.
   const reopened = await context.newPage();
-  await stubFolderPicker(reopened);
+  await stubFolderPicker(reopened, FOLDER);
   await reopened.goto('/');
   await reopened.getByRole('button', { name: /Open folder/ }).click();
   await expect(reopened.getByRole('main', { name: 'Project canvas' })).toBeVisible();
@@ -526,7 +486,7 @@ test.describe('folder recents', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 720 });
-    await stubFolderPicker(page);
+    await stubFolderPicker(page, FOLDER);
     await createProject(page, 'Local');
     await closeProject(page);
     await seedRecentFolder(page, 'Stored', 'stored-folder');
@@ -567,7 +527,7 @@ test.describe('folder recents', () => {
   test('the list brings the stored folder; without access, the notice has Locate folder… and Remove from list', async ({
     page,
   }) => {
-    await stubFolderPicker(page);
+    await stubFolderPicker(page, FOLDER);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await seedRecentFolder(page, 'Stored', 'stored-folder');
