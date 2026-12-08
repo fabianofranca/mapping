@@ -168,6 +168,8 @@ export { annotationField, imageField, markingField } from './proposalValues';
 export * from './specWarnings';
 // Markdown subset of the library documents (Catalog).
 export * from './markdown';
+// The reader of the Catalog documents: front matter, callouts, facts, checklist and link cards.
+export * from './catalogMarkdown';
 // Type choice: group by group and filter by the search.
 export * from './typeChoice';
 // The marking rules of the MCP batch (`add_container` with a background, `create_marking`, `update_marking`).
