@@ -38,6 +38,8 @@ function sources(dir: string, root = dir): Map<string, string> {
  * Incomplete, minimap, selection shortcuts, cursor) reads `shownProject`.
  */
 const ALLOWLIST = [
+  // The notice of the shared folder (stage #4378, SF5) keys "Not now" by the real project's id, which no review or perspective changes.
+  'src/app/App.tsx',
   // The editor exists if there is an open project, not "shown".
   'src/app/Editor.tsx',
   // Edit dialogs (delete, rename) act on the real project; refused in the review.
