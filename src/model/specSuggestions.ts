@@ -161,20 +161,32 @@ interface FieldLike {
   readonly type: string;
   readonly suggestions?: readonly unknown[];
   readonly columns?: readonly unknown[];
+  readonly fields?: readonly unknown[];
 }
 
-function checkColumns(columns: readonly unknown[], path: Path, env: TokenEnv): void {
-  columns.forEach((column, ci) => {
-    if (!isObject(column)) return;
-    // A nested table (`formatVersion` 34): its columns are read the same way, at every level.
-    if (column.type === 'table' && Array.isArray(column.columns)) {
-      checkColumns(column.columns, [...path, 'columns', ci], env);
-      return;
-    }
-    if (column.type !== 'string') return;
-    if (Array.isArray(column.suggestions)) {
-      checkTokenList(column.suggestions, [...path, 'columns', ci, 'suggestions'], env);
-    }
+/** The members of a `table` (`columns`) or an `object` (`fields`, `formatVersion` 35), with the key of their list. */
+function membersOf(
+  owner: FieldLike,
+): { key: 'columns' | 'fields'; list: readonly unknown[] } | undefined {
+  if (owner.type === 'table' && owner.columns !== undefined) {
+    return { key: 'columns', list: owner.columns };
+  }
+  if (owner.type === 'object' && owner.fields !== undefined) {
+    return { key: 'fields', list: owner.fields };
+  }
+  return undefined;
+}
+
+/**
+ * A string field or column's `suggestions`, then the members of a table or object, at every level: a
+ * nested table (`formatVersion` 34) and an object (`formatVersion` 35) are read the same way.
+ */
+function checkMembers(owner: FieldLike, path: Path, env: TokenEnv): void {
+  const members = membersOf(owner);
+  if (members === undefined) return;
+  members.list.forEach((member, i) => {
+    if (isObject(member))
+      checkField(member as unknown as FieldLike, [...path, members.key, i], env);
   });
 }
 
@@ -182,9 +194,7 @@ function checkField(field: FieldLike, path: Path, env: TokenEnv): void {
   if (field.type === 'string' && field.suggestions !== undefined) {
     checkTokenList(field.suggestions, [...path, 'suggestions'], env);
   }
-  if (field.type === 'table' && field.columns !== undefined) {
-    checkColumns(field.columns, path, env);
-  }
+  checkMembers(field, path, env);
 }
 
 interface Layered {
@@ -195,7 +205,7 @@ interface Layered {
   }[];
 }
 
-/** The `$tokens` items of every string field and column: version, group, texts and the 200 limit. */
+/** The `$tokens` items of every string field, column and inner field of an object: version, group, texts and the 200 limit. */
 export function checkTokenSuggestions(spec: Layered, ctx: z.RefinementCtx): void {
   const env: TokenEnv = { formatVersion: spec.formatVersion, tokens: spec.tokens, ctx };
   spec.layers.forEach((layer, li) => {
@@ -233,11 +243,12 @@ function expandField(field: unknown, tokens: unknown): unknown {
       suggestionsSource: field.suggestions,
     };
   }
-  const before: unknown = field.columns;
-  if (Array.isArray(before)) {
-    const columns = before.map((column: unknown) => expandField(column, tokens));
-    if (columns.some((column, i) => column !== before[i])) {
-      out = { ...out, columns };
+  for (const key of ['columns', 'fields'] as const) {
+    const before: unknown = field[key];
+    if (!Array.isArray(before)) continue;
+    const members = before.map((member: unknown) => expandField(member, tokens));
+    if (members.some((member, i) => member !== before[i])) {
+      out = { ...out, [key]: members };
     }
   }
   return out;

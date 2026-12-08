@@ -129,7 +129,7 @@ export function TypedField({
     >
       {field.type === 'ref' ? (
         <RefField id={id} field={field} invalid={issue !== undefined} {...ctx} />
-      ) : (
+      ) : field.type === 'object' ? null /* OB6: object editing */ : (
         <Editor
           id={id}
           field={field}

@@ -397,7 +397,7 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       ]),
   ],
   [
-    'spec.tableTooDeep',
+    'spec.nestingTooDeep',
     (s) => {
       s.formatVersion = 34;
       type(s).fields = [
@@ -656,6 +656,121 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
         },
       ]),
       (type(s).examples = [{ name: 'x', values: { tb: [{ c: 'a' }] } }])
+    ),
+  ],
+  // The `object` field (`formatVersion` 35)
+  [
+    'spec.objectFieldsRequired',
+    (s) => ((s.formatVersion = 35), (type(s).fields = [{ key: 'o', type: 'object' }])),
+  ],
+  [
+    'spec.objectKeyNotAllowed',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          required: true,
+          fields: [{ key: 'a', type: 'string' }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.onlyObject',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        { key: 's', type: 'string', fields: [{ key: 'a', type: 'string' }] },
+      ])
+    ),
+  ],
+  [
+    'spec.topLevelFieldOnly',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          fields: [{ key: 'a', type: 'string', codeOnly: true }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.visibleWhenUnknownSibling',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          fields: [{ key: 'a', type: 'string', visibleWhen: { zz: 'x' } }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.innerNoTags',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        {
+          key: 'tb',
+          type: 'table',
+          columns: [
+            {
+              key: 'o',
+              type: 'object',
+              fields: [{ key: 'a', type: 'string', tags: ['t'] }],
+            },
+          ],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.innerTypeNotAllowed',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        { key: 'o', type: 'object', fields: [{ key: 'a', type: 'codeRef' }] },
+      ])
+    ),
+  ],
+  [
+    'spec.linkedRefNotInnerField',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          fields: [{ key: 'a', type: 'string', linkedRef: 'zz' }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.exampleObjectNeedsObject',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        { key: 'o', type: 'object', fields: [{ key: 'a', type: 'string' }] },
+      ]),
+      (type(s).examples = [{ name: 'x', values: { o: 'a' } }])
+    ),
+  ],
+  [
+    'spec.exampleNotInnerField',
+    (s) => (
+      (s.formatVersion = 35),
+      (type(s).fields = [
+        { key: 'o', type: 'object', fields: [{ key: 'a', type: 'string' }] },
+      ]),
+      (type(s).examples = [{ name: 'x', values: { o: { zz: 'a' } } }])
     ),
   ],
   ['spec.appliesToEmpty', (s) => (type(s).appliesTo = [])],

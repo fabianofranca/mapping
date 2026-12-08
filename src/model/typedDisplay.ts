@@ -162,6 +162,7 @@ function tableAlert(
     columns.some((c) => {
       const cell = row[c.key];
       if (c.type === 'table') return nestedAlert(p, c, cell);
+      if (c.type === 'object') return false; // OB2: object cell alerts
       if (cell === undefined || isEmptyValue(cell)) return c.required === true;
       return c.type === 'ref' ? refCellAlert(p, cell) : simpleAlert(c, cell);
     }),
@@ -235,6 +236,7 @@ export function typedDisplayLines(
       });
       continue;
     }
+    if (field.type === 'object') continue; // OB2: object displays
     lines.push({
       kind: 'value',
       key,

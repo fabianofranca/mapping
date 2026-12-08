@@ -52,7 +52,7 @@ export function nestingEnv(
   for (const [id, type] of types) {
     const component = componentOf(id);
     if (component === undefined) continue;
-    const fields = resolvedFields(type.fields);
+    const fields = resolvedFields(componentFields(type.fields));
     graph.set(
       id,
       componentNodes(component.template).flatMap(
@@ -68,6 +68,15 @@ export function nestingEnv(
   };
 }
 
+/** OB5: the fields a `component` node can be fed from; an `object` field is left out until the engine supports it. */
+export function componentFields(
+  fields: readonly SpecField[],
+): Exclude<SpecField, { type: 'object' }>[] {
+  return fields.filter(
+    (field): field is Exclude<SpecField, { type: 'object' }> => field.type !== 'object',
+  );
+}
+
 /** The level 2 problems of every `component` node of `component` (the component of the type `type`, in `file`). */
 export function componentNodeIssues(
   env: NestingEnv,
@@ -77,7 +86,7 @@ export function componentNodeIssues(
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   const nodes = componentNodes(component.template);
-  const fields = resolvedFields(type.fields);
+  const fields = resolvedFields(componentFields(type.fields));
   for (const { path, node, tables } of nodes) {
     const { ids, open } = componentNodeIds(node, fields, tables);
     if (open)
@@ -332,7 +341,7 @@ type TableFeeds = (name: string) => boolean;
  * type or, inside a `repeat`, a `table` column of the nearest enclosing row that has a column of that name.
  */
 function tableFeeds(outer: SpecAnnotationType, tables: readonly string[]): TableFeeds {
-  const chain = tableChain(resolvedFields(outer.fields), tables);
+  const chain = tableChain(resolvedFields(componentFields(outer.fields)), tables);
   return (name) => {
     for (const columns of [...chain].reverse()) {
       const column = columns.find((candidate) => candidate.key === name);

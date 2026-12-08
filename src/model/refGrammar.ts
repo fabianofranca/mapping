@@ -1,7 +1,7 @@
 import { REF_SCHEME, encodeRefSegment, normalizeId, shortCodesFor } from './itemRef';
 import type { ItemKind } from './itemRef';
 import { fail } from './errors';
-import { TABLE_MAX_DEPTH } from './spec';
+import { NESTING_MAX_DEPTH } from './spec';
 import type { Project } from './types';
 
 // Full grammar of the `mapping://` reference (comments stage, decision 27):
@@ -12,7 +12,7 @@ import type { Project } from './types';
 //   mapping://<project>/a/<code>/f/<field>/r/<code>       table row
 //   mapping://<project>/a/<code>/f/<field>/r/<code>/f/<column>/r/<code>
 //                                                         row of a nested table (the `/f/<column>/r/<code>` pair
-//                                                         once per level, up to `TABLE_MAX_DEPTH` rows in all)
+//                                                         once per level, up to `NESTING_MAX_DEPTH` rows in all)
 //
 // The letters and segments come after the code, never as a suffix. Reading is strict:
 // any extra suffix, `?`, `#`, inner space, empty segment or unknown letter gives
@@ -66,7 +66,7 @@ export interface RowAnyRef {
   /** Code of the row among the field's own table's rows (level 1; as received). */
   readonly row: string;
   /**
-   * The levels below that row (a nested table, `formatVersion` 34), outermost first, at most `TABLE_MAX_DEPTH - 1`.
+   * The levels below that row (a nested table, `formatVersion` 34), outermost first, at most `NESTING_MAX_DEPTH - 1`.
    * Absent (never an empty list) for a row of the field's own table: its address is the same as it always was.
    */
   readonly path?: readonly RowPathStep[];
@@ -184,7 +184,7 @@ function parseTail(segs: readonly string[]): AnyRef | null {
   const levels = (segs.length - 6) / 4;
   if (
     segs.length === 4 ||
-    (Number.isInteger(levels) && levels >= 0 && levels < TABLE_MAX_DEPTH)
+    (Number.isInteger(levels) && levels >= 0 && levels < NESTING_MAX_DEPTH)
   ) {
     return subRef(segs);
   }

@@ -541,7 +541,7 @@ function ValueCell({
         </span>
       ) : column.type === 'ref' ? (
         <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
-      ) : (
+      ) : column.type === 'object' ? null /* OB7: object cells in the table window */ : (
         <SimpleEditor
           field={column}
           value={row[column.key]}

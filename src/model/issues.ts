@@ -213,6 +213,7 @@ function cellIssue(
       ? [{ code: 'required-empty', key, rowId: row._id, column: col.key }]
       : [];
   }
+  if (col.type === 'object') return []; // OB2: issues of object cells
   const problem =
     col.type === 'ref'
       ? refProblem(p, a, col.accepts, cell)
@@ -329,6 +330,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       if (problem) issues.push({ code: problem, key });
       continue;
     }
+    if (field.type === 'object') continue; // OB2: issues of object values
     const problem = checkSimpleValue(field, value);
     if (problem) issues.push({ code: problem, key });
   }

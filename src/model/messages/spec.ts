@@ -78,8 +78,9 @@ export const specMessages = {
   // Fields and columns
   'spec.columnTypeNotAllowed':
     '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
-  // A table that would be level 5 (`TABLE_MAX_DEPTH` is 4; the top-level table is level 1), `formatVersion` 34
-  'spec.tableTooDeep': 'a table nests at most 4 levels; the top-level table is level 1',
+  // A table or object that would be level 5 (`NESTING_MAX_DEPTH` is 4; the top-level field is level 1)
+  'spec.nestingTooDeep':
+    'a field nests at most 4 levels of tables and objects; the top-level field is level 1',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
@@ -99,6 +100,17 @@ export const specMessages = {
   'spec.columnNoTags': 'columns have no tags; use "tags" on the table',
   'spec.keyRepeated': 'key "{key}" repeated',
   'spec.columnsRequired': 'required and not empty in a table',
+  // The `object` field (`formatVersion` 35)
+  'spec.objectFieldsRequired': 'required and not empty in an object',
+  'spec.objectKeyNotAllowed':
+    '"{key}" is not allowed in an object; declare it on its inner fields',
+  'spec.onlyObject': 'only allowed in an object',
+  'spec.topLevelFieldOnly': 'only valid on a top-level field',
+  'spec.visibleWhenUnknownSibling':
+    'the field "{key}" is not a sibling in the same object',
+  'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
+  'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
+  'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
   'spec.rowLabelRequired': 'required in a table with tags',
   'spec.rowLabelNotStringColumn': '"{key}" must be a string column of the table',
   // Instantiation code (`code`)
@@ -110,7 +122,7 @@ export const specMessages = {
   'spec.variantsEmptyCase': 'empty case: declare symbol, path, params, values or notes',
   // Examples
   'spec.exampleValueShape':
-    'must be text, a number or null (or a list of rows, in a table field)',
+    'must be text, a number or null (or a list of rows in a table field, or an object in an object field)',
   'spec.exampleNameRepeated': 'name "{name}" repeated',
   'spec.exampleBothModes':
     'use "values" or "system" with "file", not both modes together',
@@ -123,6 +135,9 @@ export const specMessages = {
   'spec.exampleRowNotObject': 'must be an object (column → value)',
   'spec.exampleNotColumn': '"{key}" is not a column of "{field}"',
   'spec.exampleRefCell': 'a "ref" column takes no value in an example',
+  'spec.exampleObjectNeedsObject':
+    'an "object" field takes only an object (field → value)',
+  'spec.exampleNotInnerField': '"{key}" is not a field of "{field}"',
   // Where it applies
   'spec.appliesToEmpty': 'cannot be empty; use "marking", "arrow" or both',
   'spec.repeatedValues': 'repeated values',

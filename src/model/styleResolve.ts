@@ -36,6 +36,7 @@ export function emptyOf(field: SpecField): JsonValue {
 /** A cell of a style's row that its column accepts (a `ref` cell never; a nested table's rows, at every level). */
 function validCell(column: SpecColumn, cell: JsonValue): boolean {
   if (column.type === 'ref') return false;
+  if (column.type === 'object') return false; // OB2: object cells in styles
   if (column.type === 'table') return validRows(column, cell);
   return checkSimpleValue(column, cell) === null;
 }
@@ -66,6 +67,7 @@ function validRows(
  */
 export function styleValueValid(field: SpecField, value: JsonValue): boolean {
   if (field.type === 'ref') return false;
+  if (field.type === 'object') return false; // OB2: object values in styles
   if (field.type === 'table') return validRows(field, value);
   return checkSimpleValue(field, value) === null;
 }

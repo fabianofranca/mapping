@@ -5,6 +5,7 @@ import type {
   ResolvedComponentField,
 } from './components/componentFormat';
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
+import { componentFields } from './libraryComponentNodes';
 import { type Box, approximateMeasurer, instantiate } from './components/instantiate';
 import { isDirectionSensitive } from './components/direction';
 import { containerReads, type InstanceContainer } from './components/container';
@@ -105,7 +106,9 @@ export function defaultValues(
   const values: Record<string, string | number | null> = {};
   for (const field of type.fields) {
     values[field.key] =
-      field.type === 'table' || field.type === 'ref' ? null : (field.default ?? null);
+      field.type === 'table' || field.type === 'ref' || field.type === 'object' // OB5: object defaults
+        ? null
+        : (field.default ?? null);
   }
   return values;
 }
@@ -527,7 +530,7 @@ function nestedComponents(ctx: DrawingContext): ReadonlyMap<string, ComponentFil
       if (component === undefined) continue;
       byType.set(type.id, component);
       paths.set(type.id, path);
-      fields.set(type.id, resolvedFields(type.fields));
+      fields.set(type.id, resolvedFields(componentFields(type.fields)));
     }
   const attached = attachResolvedComponents(byType, (id) => fields.get(id));
   const out = new Map(ctx.components);
