@@ -20,13 +20,12 @@ import {
   type ItemKind,
 } from './itemRef';
 import { projectIndex } from './projectIndex';
-import { formatAnyRef } from './refGrammar';
+import { formatAnyRef, type RowPathStep } from './refGrammar';
 import { rowAddress, rowCodesOf, tableShapeOfField } from './rowAddress';
 import { parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
 import { resolvedPlain, resolvedValues } from './styleResolve';
 import type { Spec, SpecColumn, SpecField } from './spec';
-import type { TableShape } from './tableTree';
 import type {
   Annotation,
   Arrow,
@@ -191,35 +190,72 @@ function cellValue(
   return column.type === 'ref' ? refValueText(ctx, value) : (value ?? null);
 }
 
-/** Where a table's rows sit: the annotation, its field and the table's shape; `fromStyle` rows have no address. */
+/** What a table's rows share: the annotation's code, the field's key and whether the rows come from a style. */
 interface TableSite {
-  readonly annotation: Annotation;
   readonly code: string;
   readonly key: string;
-  readonly root: TableShape;
   readonly fromStyle: boolean;
 }
 
+/** The address of a row, read top-down: its code among the field's rows and the levels below it. */
+interface RowWhere {
+  readonly row: string;
+  readonly path: readonly RowPathStep[];
+}
+
+/**
+ * The rows of one table (the field's own, or a nested `table` cell), each with its address and its values. The address
+ * is built top-down from the codes among each table's rows, so a row costs the size of its own table, not the field's.
+ */
+function tableRowsAt(
+  ctx: Context,
+  site: TableSite,
+  columns: readonly SpecColumn[],
+  list: JsonValue | undefined,
+  parent: { readonly at: RowWhere; readonly column: string } | null,
+): FormatInputRow[] {
+  const codes = rowCodesOf(list);
+  return tableRows(list).map((row) => {
+    const code = codes.get(row._id) ?? normalizeId(row._id).slice(0, 8);
+    const at: RowWhere =
+      parent === null
+        ? { row: code, path: [] }
+        : {
+            row: parent.at.row,
+            path: [...parent.at.path, { column: parent.column, row: code }],
+          };
+    return rowAt(ctx, site, columns, row, at);
+  });
+}
+
 /** One row of a table at any level: its address and its values, a nested `table` cell as a list of such rows. */
-function rowOf(
+function rowAt(
   ctx: Context,
   site: TableSite,
   columns: readonly SpecColumn[],
   row: TableRow,
+  at: RowWhere,
 ): FormatInputRow {
-  const address = site.fromStyle
-    ? null
-    : rowAddress(site.annotation, site.code, site.key, site.root, row._id);
   return {
-    ref: address === null ? null : formatAnyRef(ctx.name, address),
+    // A row of a style is the style's, shared by every annotation that follows it: no reference can find it.
+    ref: site.fromStyle
+      ? null
+      : formatAnyRef(ctx.name, {
+          type: 'row',
+          annotation: site.code,
+          key: site.key,
+          row: at.row,
+          ...(at.path.length > 0 ? { path: at.path } : {}),
+        }),
     values: Object.fromEntries(
       columns.map((c) => [
         c.key,
         c.type === 'table'
           ? // FormatInputRow is plain JSON: the interface just has no index signature.
-            (tableRows(row[c.key]).map((r) =>
-              rowOf(ctx, site, c.columns, r),
-            ) as unknown as JsonValue)
+            (tableRowsAt(ctx, site, c.columns, row[c.key], {
+              at,
+              column: c.key,
+            }) as unknown as JsonValue)
           : cellValue(ctx, c, row[c.key]),
       ]),
     ),
@@ -243,29 +279,17 @@ function rowsOf(
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
   const site: TableSite = {
-    annotation,
     code: shortCode(ctx.project, 'a', annotation.id),
     key: field.key,
-    root: field,
-    // A row of the style is the style's, shared by every annotation that follows it: no reference can find it.
     fromStyle: rowsFromStyle(ctx, annotation, field.key),
   };
-  const codes = rowCodesOf(resolvedOf(ctx, annotation)[field.key]);
-  return tableRows(resolvedOf(ctx, annotation)[field.key]).map((row) => {
-    const out = rowOf(ctx, site, field.columns, row);
-    if (out.ref !== null || site.fromStyle) return out;
-    // A row the stored values do not hold (should not happen): the code among the resolved rows.
-    const code = codes.get(row._id) ?? normalizeId(row._id).slice(0, 8);
-    return {
-      ...out,
-      ref: formatAnyRef(ctx.name, {
-        type: 'row',
-        annotation: site.code,
-        key: field.key,
-        row: code,
-      }),
-    };
-  });
+  return tableRowsAt(
+    ctx,
+    site,
+    field.columns,
+    resolvedOf(ctx, annotation)[field.key],
+    null,
+  );
 }
 
 // ----------------------------------------------------------------------------- the items

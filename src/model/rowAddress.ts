@@ -55,6 +55,10 @@ export function rowAddress(
   table: TableShape | null,
   rowId: string,
 ): RowAnyRef | null {
+  const topCode = rowCodesOf(annotation.values?.[key]).get(rowId);
+  // A row of the field's own table (the usual case) is a lookup, not a walk of the tree.
+  if (topCode !== undefined)
+    return { type: 'row', annotation: annotationCode, key, row: topCode };
   const found = findTableRow(annotation.values?.[key], table, rowId);
   if (!found) return null;
   const codes: string[] = [];
