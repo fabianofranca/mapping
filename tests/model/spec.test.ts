@@ -713,7 +713,7 @@ describe('formatVersion 2 validation (platforms and code)', () => {
 
 /** Structural v2 errors that the JSON Schema must reject too. */
 const structuralV2: [string, (s: Json) => void][] = [
-  ['formatVersion 35', (s) => (s.formatVersion = 39)],
+  ['formatVersion 39', (s) => (s.formatVersion = 39)],
   ['platforms[].id outside the format', (s) => (s.platforms[0].id = 'Android')],
   ['platforms[].name missing', (s) => delete s.platforms[0].name],
   ['platforms[] with an unknown property', (s) => (s.platforms[0].extra = 1)],
