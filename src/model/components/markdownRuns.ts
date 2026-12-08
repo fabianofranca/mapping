@@ -5,8 +5,8 @@
  *
  * It reads the text with `parseMarkdown(text, { lineBreaks: true })` and writes:
  * - paragraphs (and every other block) separated by one empty line (`\n\n`), a single line break kept;
- * - a list item as one line prefixed `• ` (unordered) or `<n>. ` (ordered), two spaces of indent per
- *   nested level and no hanging indent;
+ * - a list item as one line prefixed `• ` (unordered) or `<n>. ` (ordered), two non-breaking spaces of indent
+ *   per nested level and no hanging indent;
  * - headings, quotes and tables as plain lines of their inline text (a table row is one line, its cells
  *   joined with ` | `), a fenced code block as one `code` run per line;
  * - a link as its label with the `link` style (not clickable), raw HTML as text.
@@ -51,6 +51,17 @@ function resolveStyles(
 }
 
 /** Collects the runs, joining neighbors that have the same style (the engine lays them out as one text). */
+/**
+ * One level of list indent: two NO-BREAK spaces. The layout drops the ordinary spaces at the start
+ * of a line (as CSS does), so an indent made of them would never show; a no-break space is a letter
+ * to the breaker and keeps its width.
+ */
+const INDENT = '\u00a0\u00a0';
+
+/** A code line's leading spaces (a tab is four) as no-break spaces, for the same reason. */
+const keepIndent = (line: string): string =>
+  line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, '    ').replace(/ /g, '\u00a0'));
+
 class RunWriter {
   readonly runs: TextRunText[] = [];
   private lastStyle = '';
@@ -130,7 +141,7 @@ class MarkdownWriter {
   }
 
   private item(item: MarkdownListItem, marker: string, depth: number): void {
-    this.out.push(`${'  '.repeat(depth)}${marker}`, NONE);
+    this.out.push(`${INDENT.repeat(depth)}${marker}`, NONE);
     this.inlines(item.inlines, NONE);
     for (const child of item.children) {
       this.out.push('\n', NONE);
@@ -141,7 +152,7 @@ class MarkdownWriter {
   private codeBlock(text: string): void {
     text.split('\n').forEach((line, i) => {
       if (i > 0) this.out.push('\n', NONE);
-      this.out.push(line, this.styles.code);
+      this.out.push(keepIndent(line), this.styles.code);
     });
   }
 

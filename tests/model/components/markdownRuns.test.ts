@@ -18,6 +18,7 @@ import {
   validateComponent,
 } from '../../../src/model/components/parseComponent';
 import { expandRepeats, hasRepeat } from '../../../src/model/components/repeat';
+import { layoutRuns } from '../../../src/model/components/richText';
 import { walk, type TextNode } from '../../../src/model/components/scene';
 
 const MONO = '"Test Mono", monospace';
@@ -129,12 +130,16 @@ describe('markdownRuns: blocks', () => {
     expect(flat('1. a\n2. b\n3. c')).toBe('1. a\n2. b\n3. c');
   });
 
-  it('a list nests with two spaces of indent per level, no hanging indent', () => {
-    expect(flat('- a\n  - b\n    - c\n- d')).toBe('• a\n  • b\n    • c\n• d');
+  it('a list nests with two no-break spaces of indent per level, no hanging indent', () => {
+    expect(flat('- a\n  - b\n    - c\n- d')).toBe(
+      '• a\n\u00a0\u00a0• b\n\u00a0\u00a0\u00a0\u00a0• c\n• d',
+    );
   });
 
   it('an ordered list inside an unordered one keeps its own numbers', () => {
-    expect(flat('- a\n  1. x\n  2. y\n- b')).toBe('• a\n  1. x\n  2. y\n• b');
+    expect(flat('- a\n  1. x\n  2. y\n- b')).toBe(
+      '• a\n\u00a0\u00a01. x\n\u00a0\u00a02. y\n• b',
+    );
   });
 
   it('a list item keeps its inline styles', () => {
@@ -167,6 +172,37 @@ describe('markdownRuns: blocks', () => {
       ['\n', {}],
       ['y = 2', { family: MONO }],
     ]);
+  });
+
+  it('a code line keeps its leading spaces as no-break spaces', () => {
+    expect(flat('```\n  x = 1\n```')).toBe('\u00a0\u00a0x = 1');
+  });
+
+  it('the indent survives the line breaker: nested items start further right', () => {
+    const runs = markdownRuns('- a\n  - b\n    - c', {}, MONO).map((run) => ({
+      text: run.text as string,
+      font: {
+        family: 'Inter',
+        size: 14,
+        weight: 400,
+        italic: false,
+        lineHeight: 16.8,
+        letterSpacing: 0,
+      },
+    }));
+    const layout = layoutRuns(
+      runs,
+      { size: 14, lineHeight: 16.8 },
+      approximateMeasurer,
+      200,
+    );
+    const lines = layout.lines.map((line) =>
+      line.pieces.map((piece) => piece.text).join(''),
+    );
+    expect(lines).toEqual(['• a', '\u00a0\u00a0• b', '\u00a0\u00a0\u00a0\u00a0• c']);
+    const widths = layout.lines.map((line) => line.width);
+    expect(widths[1]).toBeGreaterThan(widths[0] ?? 0);
+    expect(widths[2]).toBeGreaterThan(widths[1] ?? 0);
   });
 
   it('a table becomes plain lines, one per row', () => {

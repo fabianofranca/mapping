@@ -3690,7 +3690,7 @@
           "$ref": "#/$defs/expr_textOrNumber"
         },
         "runs": {
-          "description": "formatVersion 4. Non-empty list of stretches with their own style, icon runs ({ \"icon\": … }) runs tables ({ \"field\", \"template\" }, one run per row of a table field) or markdown items ({ \"markdown\": … }, restricted markdown), in place of text.",
+          "description": "formatVersion 4. Non-empty list of stretches with their own style, icon runs ({ \"icon\": … }), runs tables ({ \"field\", \"template\" }, one run per row of a table field) or markdown items ({ \"markdown\": … }, restricted markdown), in place of text.",
           "type": "array",
           "minItems": 1,
           "items": {

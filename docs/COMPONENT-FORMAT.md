@@ -2336,7 +2336,7 @@ With the rows `[{ "kind": "text", "text": "Paid " }, { "kind": "icon", "name": "
 The defaults are `strong` = `weight` 700, `em` = `italic` true, `code` = `family` `{ "$token": "font-mono" }` and `link` = `decoration` `underline`. Marks that nest merge (`**a *b***` is bold, and the `b` is bold italic).
 
 - **Paragraphs** are separated by one empty line (`\n\n`) and a single line break in the text is kept.
-- **Lists.** A list item is one line prefixed `• ` (unordered) or `<n>. ` (ordered), with two spaces of indent per nested level and no hanging indent. Its text keeps the marks.
+- **Lists.** A list item is one line prefixed `• ` (unordered) or `<n>. ` (ordered), with two no-break spaces of indent per nested level and no hanging indent. Its text keeps the marks.
 - **Plain lines.** Headings, quotes and tables become plain lines of their inline text (a table row is one line, its cells joined with `|`); they have no size, weight or bar of their own. A fenced code block is one `code` run per line.
 - **Links.** A link is its **label** with the `link` style: the address is dropped and the label is not clickable in this item.
 - **Raw HTML** stays text, and a hostile text never fails: what the reader cannot take is drawn as text.
