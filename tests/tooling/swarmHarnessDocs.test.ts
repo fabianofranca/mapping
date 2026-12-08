@@ -80,9 +80,9 @@ function extractTableActions(markdown: string): string[] {
 
 function extractPainelCitations(markdown: string): Map<string, Set<string>> {
   const cited = new Map<string, Set<string>>();
-  for (const match of markdown.matchAll(
-    /`(?:[^`]*?[\s/])?painel\.py\s+([^\s`]+)([^`]*)`/g,
-  )) {
+  for (const span of markdown.matchAll(/`([^`]+)`/g)) {
+    const match = span[1]!.match(/(?:^|[\s/])painel\.py\s+([^\s]+)(.*)/);
+    if (!match) continue;
     const subcommand = match[1]!;
     const rest = match[2] ?? '';
     const flags = cited.get(subcommand) ?? new Set<string>();
@@ -346,6 +346,13 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
 
     expect(cited.has('bad_sub')).toBe(true);
     expect([...(cited.get('bad_sub') ?? [])]).toEqual(['--bad_flag']);
+
+    const crossSpan = extractPainelCitations(
+      'See `foo`, where painel.py lock runs, and `painel.py bogus --bad`.',
+    );
+    expect(crossSpan.has('lock')).toBe(false);
+    expect(crossSpan.has('bogus')).toBe(true);
+    expect([...(crossSpan.get('bogus') ?? [])]).toEqual(['--bad']);
   });
 
   it('links docs/FLOW.md and the three workflow skills to HARNESSES.md#shared-board-swarm-harnesses', () => {
