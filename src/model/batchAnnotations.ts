@@ -13,9 +13,11 @@ import { projectIndex, typeKey } from './projectIndex';
 import { tableRows } from './refs';
 import { fieldOf, projectLayerFor, roleNameOf, typeOfAnnotation } from './specLookup';
 import type { SpecField } from './spec';
+import { findTableRow, type TableShape } from './tableTree';
 import {
   addTableRow,
   addTypedAnnotation,
+  type RowParent,
   moveTableRow,
   removeTableRow,
   setFieldValue,
@@ -29,6 +31,7 @@ import type {
   Layer,
   Project,
   RefValue,
+  TableRow,
 } from './types';
 
 // The annotation and arrow rules of the MCP batch: `create_annotation`, `update_annotation` (values, `table`
@@ -219,14 +222,14 @@ export function setBatchValues(
   return next;
 }
 
-/** The rows of a table value, each an object (`invalid-value` otherwise). */
-function tableInput(key: string, value: JsonValue): Record<string, JsonValue>[] {
+/** The rows of a table value, each an object (`invalid-value` otherwise). `path` names the table in messages. */
+function tableInput(path: string, value: JsonValue): Record<string, JsonValue>[] {
   if (value !== null && !Array.isArray(value)) {
-    return refuse('invalid-value', `field ${key}: a table is a list of rows`);
+    return refuse('invalid-value', `field ${path}: a table is a list of rows`);
   }
   return (value ?? []).map((row, i) => {
     if (!isRecord(row)) {
-      return refuse('invalid-value', `field ${key}: row ${i} is not an object`);
+      return refuse('invalid-value', `field ${path}: row ${i} is not an object`);
     }
     return row as Record<string, JsonValue>;
   });
@@ -249,50 +252,134 @@ function defineRowAlias(
   rowAliases.push([alias, { kind: 'row', ...target }]);
 }
 
-/** The cells of a row (`_id` and `_as` are not cells); a `ref` cell takes the same value as a `ref` field. */
+/** What the rows of one `table` field share while a call writes them (any level, decision 18 of #4119). */
+interface TableCall {
+  readonly res: AnnotationResolver;
+  readonly annotationId: string;
+  /** The top-level `table` field: every nested row belongs to its tree, and its `_id`s are unique in it. */
+  readonly field: Extract<SpecField, { type: 'table' }>;
+  readonly rowAliases: RowAliases;
+  /** The `_id`s kept so far by this call (an `_id` repeated is refused). */
+  readonly kept: Set<string>;
+}
+
+/** Where a table sits: its columns, the row that holds it (none at level 1), and its path in messages. */
+interface TablePlace {
+  readonly shape: TableShape;
+  readonly parent: RowParent | undefined;
+  readonly path: string;
+}
+
+/** The rows now in the table at `place` (the field's own, or a cell of a row of its tree). */
+function currentRows(call: TableCall, p: Project, place: TablePlace): TableRow[] {
+  const root = projectIndex(p).annotations.get(call.annotationId)!.values?.[
+    call.field.key
+  ];
+  if (place.parent === undefined) return tableRows(root);
+  const holder = findTableRow(root, call.field, place.parent.rowId);
+  return tableRows(holder?.row[place.parent.column]);
+}
+
+/** The `_id` a row asks to keep (`undefined` for a new row), refusing one that is not a row of this table or repeats. */
+function givenRowId(
+  call: TableCall,
+  row: Record<string, JsonValue>,
+  existing: ReadonlySet<string>,
+  where: { readonly place: TablePlace; readonly position: number },
+): string | undefined {
+  const given = row._id;
+  if (given === undefined) return undefined;
+  const nested = where.place.parent !== undefined;
+  const at = nested ? `${where.place.path}[${where.position}]` : where.place.path;
+  if (typeof given !== 'string' || !existing.has(given)) {
+    // a row of another table of the tree is not a row of this one: a row never changes table
+    return refuse(
+      nested ? 'invalid-value' : 'not-found',
+      `field ${at}: row ${String(given)} does not exist`,
+    );
+  }
+  if (call.kept.has(given)) {
+    return refuse('invalid-value', `field ${at}: row ${given} is repeated`);
+  }
+  call.kept.add(given);
+  return given;
+}
+
+interface RowSpot {
+  readonly place: TablePlace;
+  readonly position: number;
+  readonly rowId: string;
+}
+
+/** The cells of a row (`_id` and `_as` are not cells): a `ref` cell takes the same value as a `ref` field. */
 function setRowCells(
-  res: AnnotationResolver,
+  call: TableCall,
   p: Project,
-  tableField: Extract<SpecField, { type: 'table' }>,
-  annotationId: string,
-  rowId: string,
+  spot: RowSpot,
   row: Record<string, JsonValue>,
 ): Project {
+  const { place, position, rowId } = spot;
+  const rowPath = `${place.path}[${position}]`;
   let next = p;
   for (const [column, cell] of Object.entries(row)) {
     if (column === '_id' || column === '_as') continue;
-    const isRef = tableField.columns.find((c) => c.key === column)?.type === 'ref';
+    const spec = place.shape.columns.find((c) => c.key === column);
+    if (spec?.type === 'table') {
+      // the rows of a sub-table: written after the row exists, with the same rules (`_id` keeps, `_as` aliases)
+      const sub = {
+        shape: spec,
+        parent: { rowId, column },
+        path: `${rowPath}.${column}`,
+      };
+      next = setTableLevel(call, next, sub, cell);
+      continue;
+    }
     // `ref` cell: the same value as the `ref` field (aliases included) or the stored format.
-    const cellValue = isRef ? batchRefValue(res, cell, column, next) : cell;
-    next = setTableCell(next, annotationId, tableField.key, rowId, column, cellValue);
+    const label = place.parent === undefined ? column : `${rowPath}.${column}`;
+    const value =
+      spec?.type === 'ref' ? batchRefValue(call.res, cell, label, next) : cell;
+    next = setTableCell(next, call.annotationId, call.field.key, rowId, column, value);
   }
   return next;
 }
 
-/** One row of the table: a new row or an existing one (`_id`), its cells in order, and its alias (`_as`). */
-function setTableRow(
-  res: AnnotationResolver,
+/** Replaces the rows of one table (any level): `_id` keeps an existing row, `_as` gives it an alias. */
+function setTableLevel(
+  call: TableCall,
   p: Project,
-  tableField: Extract<SpecField, { type: 'table' }>,
-  annotationId: string,
-  row: Record<string, JsonValue>,
-  position: number,
-  ctx: { readonly existing: ReadonlySet<string>; readonly rowAliases: RowAliases },
+  place: TablePlace,
+  value: JsonValue,
 ): Project {
-  const key = tableField.key;
-  const given = row._id;
-  if (given !== undefined && (typeof given !== 'string' || !ctx.existing.has(given))) {
-    refuse('not-found', `field ${key}: row ${String(given)} does not exist`);
+  const key = call.field.key;
+  const input = tableInput(place.path, value);
+  const current = currentRows(call, p, place);
+  const existing = new Set(current.map((row) => row._id));
+  // The `_id`s are checked before anything is removed or written (a wrong one fails the whole table).
+  const given = input.map((row, position) =>
+    givenRowId(call, row, existing, { place, position }),
+  );
+  const keep = new Set(given.filter((id): id is string => id !== undefined));
+  let next = p;
+  for (const row of current) {
+    if (!keep.has(row._id)) next = removeTableRow(next, call.annotationId, key, row._id);
   }
-  const rowId = (given as string | undefined) ?? crypto.randomUUID();
-  let next = given === undefined ? addTableRow(p, annotationId, key, rowId) : p;
-  next = setRowCells(res, next, tableField, annotationId, rowId, row);
-  next = moveTableRow(next, annotationId, key, rowId, position);
-  defineRowAlias(res, ctx.rowAliases, row._as, { annotationId, key, rowId });
+  input.forEach((row, position) => {
+    const rowId = given[position] ?? crypto.randomUUID();
+    if (given[position] === undefined) {
+      next = addTableRow(next, call.annotationId, key, rowId, place.parent);
+    }
+    next = setRowCells(call, next, { place, position, rowId }, row);
+    next = moveTableRow(next, call.annotationId, key, rowId, position);
+    defineRowAlias(call.res, call.rowAliases, row._as, {
+      annotationId: call.annotationId,
+      key,
+      rowId,
+    });
+  });
   return next;
 }
 
-/** Replaces the table's rows: `_id` keeps an existing row, `_as` gives it an alias. */
+/** Replaces the rows of a `table` field: `_id` keeps an existing row, `_as` gives it an alias, at every level. */
 function setBatchTable(
   res: AnnotationResolver,
   p: Project,
@@ -301,24 +388,19 @@ function setBatchTable(
   value: JsonValue,
   rowAliases: RowAliases,
 ): Project {
-  const key = tableField.key;
-  const input = tableInput(key, value);
-  const current = tableRows(projectIndex(p).annotations.get(annotationId)!.values?.[key]);
-  const kept = new Set(
-    input.map((row) => row._id).filter((id): id is string => typeof id === 'string'),
+  const call: TableCall = {
+    res,
+    annotationId,
+    field: tableField,
+    rowAliases,
+    kept: new Set(),
+  };
+  return setTableLevel(
+    call,
+    p,
+    { shape: tableField, parent: undefined, path: tableField.key },
+    value,
   );
-  let next = p;
-  for (const row of current) {
-    if (!kept.has(row._id)) next = removeTableRow(next, annotationId, key, row._id);
-  }
-  const existing = new Set(current.map((row) => row._id));
-  input.forEach((row, position) => {
-    next = setTableRow(res, next, tableField, annotationId, row, position, {
-      existing,
-      rowAliases,
-    });
-  });
-  return next;
 }
 
 /** New pairs with the same key as an existing one keep the id (and the references to it). */

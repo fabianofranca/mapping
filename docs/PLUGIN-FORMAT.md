@@ -108,7 +108,7 @@ What enters:
 - **References** are `mapping://<project>/<letter>/<code>`, as in the MCP (`m` marking or arrow, `i` container, `a` annotation; a row is `…/a/<code>/f/<field>/r/<code>`). `code` is the last segment. Everything that names another item is a reference: `container`, `parent`, `host`, `owner`, `from`, `to` and `anchor.to`.
 - `values` holds the fields that are not tables, by `key`. A `ref` field holds the target's **reference** (or `null` when empty). `rows` holds each `table` field as a list of `{ ref, values }`; a `ref` column holds a reference too. The `values` and `rows` are the **resolved** ones: a linked field that an annotation stores empty and that follows a type style carries the style's value (an override keeps its own). The values stored in `mapping.json` stay as they are.
 
-- **Nested tables.** A specialization of `formatVersion` 34 may declare a `table` column. Its cell, in a row's `values`, is a list of `{ ref, values }`: the shape of `rows` entries, to any depth, `[]` when empty. `ref` is the **nested** row's address, `…/f/<field>/r/<row>/f/<column>/r/<row>` (up to four row segments), and a `ref` cell that points at a nested row prints that same address. Rows that come from a type style have `ref: null` at every level. Nested rows are read-only for a `parse` result until the MCP batch takes them (a nested address cannot be written back as `{ annotation, key, row }` yet). The `contract` stays 1. For example:
+- **Nested tables.** A specialization of `formatVersion` 34 may declare a `table` column. Its cell, in a row's `values`, is a list of `{ ref, values }`: the shape of `rows` entries, to any depth, `[]` when empty. `ref` is the **nested** row's address, `…/f/<field>/r/<row>/f/<column>/r/<row>` (up to four row segments), and a `ref` cell that points at a nested row prints that same address. Rows that come from a type style have `ref: null` at every level. A `parse` result writes nested rows in `values` exactly as the MCP batch does (see [the result of `parse`](#the-result-of-parse)). The `contract` stays 1. For example:
 
   ```json
   {
@@ -153,10 +153,25 @@ Each operation has the keys of the MCP operation of the same name (their meaning
 
 There is **no** `delete_*`, no `add_image` and no layer or specialization operation: a plugin never deletes anything. Any of them is refused, with the path of the operation.
 
+**Nested rows in a result.** A nested `table` cell in `values` is a list of rows, as in the MCP batch: `_id` keeps an existing row of the same field tree, `_as` gives a row at any level an alias (a later operation cites it as `row: "$name"` in a `ref` value), and an `_id` that is not in the field's tree, or that repeats, is refused by the batch with `invalid-value` at the cell's path. `{ annotation, key, row }` takes `row` by id or alias at any level and by index only at the top level.
+
+```json
+{
+  "op": "create_annotation",
+  "marking": "m1",
+  "type": "picker",
+  "values": {
+    "variations": [
+      { "section": "Color:", "options": [{ "value": "Black", "_as": "$black" }] }
+    ]
+  }
+}
+```
+
 Rules the core checks (`checkFormatResult`):
 
 - **Shape:** the result is an object with `operations` (a list) and, optionally, `warnings` (a list of texts); another key is refused. A non-object, or a `Promise` (or any object with a `then`), is refused.
-- **Aliases** (`as`, `annotationAs` and the `_as` of a table row in `values`) start with `$`, have letters, numbers, `_` or `-`, and are **local** to the import. An operation may cite an alias only after the operation that creates it (and never its own).
+- **Aliases** (`as`, `annotationAs` and the `_as` of a table row in `values`, a nested row at any level included) start with `$`, have letters, numbers, `_` or `-`, and are **local** to the import. An operation may cite an alias only after the operation that creates it (and never its own).
 - **References:** an operation cites the input's references and codes (`mapping://<project>/m/<code>`, `m/<code>` or just the `code`) and the aliases created before it. A reference that is neither in the input nor mentioned by it is refused.
 - **A marking without `rect`** exists only for a type with a component (the MCP rule): for a type without one, the plugin computes the `rect`.
 - The checked operations then go through the usual batch: the settle of the hierarchy, slots, roles and the other rules of the model apply as in any proposal, and a refusal comes as the batch's usual error at `operations[i].result[j]`.

@@ -478,6 +478,67 @@ describe('a result the contract or the model refuses', () => {
     expect(planned.changes.containers!.created).toBe(1);
   });
 
+  describe('nested rows in a `parse` result (stage #4119, NT4)', () => {
+    /** The library with a nested `sub` column in `tags` (formatVersion 34) and a plugin that returns `rows`. */
+    const withNested = (name: string, rows: string) =>
+      makeProject(name, (lib) => {
+        editSpec(lib, (spec) => {
+          spec.formatVersion = 34;
+          const layers = spec.layers as { annotationTypes: { fields: unknown[] }[] }[];
+          const tags = layers[0]!.annotationTypes[0]!.fields[1] as { columns: unknown[] };
+          tags.columns.push({
+            key: 'sub',
+            type: 'table',
+            columns: [{ key: 'n', type: 'string' }],
+          });
+        });
+        writeIn(
+          lib,
+          'plugins/notes.js',
+          `function parse() {
+  return { operations: [
+    { op: 'add_container', as: '$c', name: 'X', width: 100, height: 100, background: '#FFFFFF' },
+    { op: 'create_marking', container: '$c', rect: { x: 0, y: 0, width: 10, height: 10 },
+      annotation: { type: 'format-lib/item', values: { title: 'A', tags: ${rows} } } },
+  ] };
+}`,
+        );
+      });
+
+    it('writes the nested rows of the result with the batch rules, `_as` at level 2 included', async () => {
+      await withNested(
+        'nested-ok',
+        "[{ key: 'k', sub: [{ n: 'one', _as: '$deep' }, { n: 'two' }] }]",
+      );
+      const planned = await plan('nested-ok', [importOp()]);
+      expect(planned.errors).toBeUndefined();
+      expect(planned.valid).toBe(true);
+      expect(kinds(planned, 'annotation')).toHaveLength(1);
+    });
+
+    it('a nested `_id` the field does not have is the batch error at the result path', async () => {
+      await withNested('nested-bad', "[{ key: 'k', sub: [{ _id: 'nope', n: 'one' }] }]");
+      const planned = await plan('nested-bad', [importOp()]);
+      expect(planned.valid).toBe(false);
+      expect(planned.errors![0]).toMatchObject({
+        index: 0,
+        op: 'import_format',
+        path: 'operations[0].result[1]',
+      });
+    });
+
+    it('a nested alias defined twice is refused by the contract, with the path of the second', async () => {
+      await withNested(
+        'nested-twice',
+        "[{ key: 'k', sub: [{ n: 'a', _as: '$x' }, { n: 'b', _as: '$x' }] }]",
+      );
+      const planned = await plan('nested-twice', [importOp()]);
+      expect(planned.valid).toBe(false);
+      expect(planned.errors![0]!.code).toBe('plugin-output-invalid');
+      expect(planned.errors![0]!.message).toContain('values.tags[0].sub[1]._as');
+    });
+  });
+
   it('a plugin that runs past the limits is the typed error, not a crash', async () => {
     await makeProject('refuses-loop', (lib) =>
       writeIn(

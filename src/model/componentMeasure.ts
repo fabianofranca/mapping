@@ -3,7 +3,14 @@ import type { ModelMessage } from './modelMessage';
 import { fail } from './errors';
 import { findById } from './project';
 import { findSpecType } from './specLookup';
-import { addTableRow, defaultValues, setFieldValues, setTableCells } from './typed';
+import {
+  addTableRow,
+  defaultValues,
+  setFieldValues,
+  setTableCells,
+  type RowParent,
+} from './typed';
+import type { SpecColumn } from './spec';
 import { fieldOf } from './specLookup';
 import { isRecord } from './isRecord';
 import { drawingValues } from './componentValues';
@@ -96,23 +103,60 @@ function applyValues(
     else simple[key] = value;
   }
   let next = setFieldValues(p, SCRATCH_ANNOTATION_ID, simple);
-  for (const [key, rows] of tables) next = withRows(next, key, rows);
+  for (const [key, rows] of tables) {
+    const field = fieldOf(type, key);
+    next = withRows(next, field?.type === 'table' ? field.columns : [], key, rows);
+  }
   return next;
 }
 
-/** The table `key` with exactly `rows` (the defaults of a column stay where a cell is absent). */
-function withRows(p: Parameters<typeof findSpecType>[0], key: string, rows: JsonValue) {
+/** A row's own cells and its nested `table` cells (`_id` and `_as` are not cells). */
+function splitCells(
+  columns: readonly SpecColumn[],
+  row: Readonly<Record<string, JsonValue>>,
+): {
+  cells: Record<string, JsonValue>;
+  nested: [string, readonly SpecColumn[], JsonValue][];
+} {
+  const cells: Record<string, JsonValue> = {};
+  const nested: [string, readonly SpecColumn[], JsonValue][] = [];
+  for (const [column, cell] of Object.entries(row)) {
+    if (column === '_id' || column === '_as') continue;
+    const spec = columns.find((c) => c.key === column);
+    if (spec?.type === 'table') nested.push([column, spec.columns, cell]);
+    else cells[column] = cell;
+  }
+  return { cells, nested };
+}
+
+interface RowsAt {
+  readonly parent?: RowParent;
+  readonly counter: { n: number };
+}
+
+/** The table `key` with exactly `rows`, nested `table` cells included (the defaults of a column stay where a cell is absent). */
+function withRows(
+  p: Parameters<typeof findSpecType>[0],
+  columns: readonly SpecColumn[],
+  key: string,
+  rows: JsonValue,
+  at: RowsAt = { counter: { n: 0 } },
+) {
   if (rows !== null && !Array.isArray(rows)) fail('invalid-value', key);
   let next = p;
-  (rows ?? []).forEach((row, i) => {
+  for (const [i, row] of (rows ?? []).entries()) {
     if (!isRecord(row)) fail('invalid-value', `${key}[${i}]`);
-    const rowId = `__row${i}__`;
-    const cells = Object.fromEntries(
-      Object.entries(row).filter(([column]) => column !== '_id' && column !== '_as'),
-    );
-    next = addTableRow(next, SCRATCH_ANNOTATION_ID, key, rowId);
+    const rowId = `__row${at.counter.n++}__`;
+    const { cells, nested } = splitCells(columns, row);
+    next = addTableRow(next, SCRATCH_ANNOTATION_ID, key, rowId, at.parent);
     next = setTableCells(next, SCRATCH_ANNOTATION_ID, key, rowId, cells);
-  });
+    for (const [column, sub, cell] of nested) {
+      next = withRows(next, sub, key, cell, {
+        parent: { rowId, column },
+        counter: at.counter,
+      });
+    }
+  }
   return next;
 }
 

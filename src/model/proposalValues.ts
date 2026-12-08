@@ -517,10 +517,17 @@ function valueRefs(values: JsonValue | undefined, out: ValueRef[]): void {
   for (const value of Object.values(values)) {
     refOfValue(value, out);
     // `ref` column of `table` (decision (e)): each cell of the row can be a reference.
-    if (Array.isArray(value)) {
-      for (const row of value as readonly JsonValue[]) {
-        if (isRecord(row)) for (const cell of Object.values(row)) refOfValue(cell, out);
-      }
+    if (Array.isArray(value)) tableRefs(value, out);
+  }
+}
+
+/** The `ref` cells of a table's rows, and of the rows of its nested `table` cells, at every level. */
+function tableRefs(rows: readonly JsonValue[], out: ValueRef[]): void {
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    for (const cell of Object.values(row)) {
+      if (Array.isArray(cell)) tableRefs(cell, out);
+      else refOfValue(cell, out);
     }
   }
 }
