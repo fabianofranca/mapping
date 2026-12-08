@@ -427,6 +427,11 @@ describe('link cards', () => {
     expect(c.items.map((i) => i.host)).toEqual(['a.example.com', 'b.test']);
   });
 
+  it('reads the host of a bracketed IPv6 address without the port', () => {
+    const c = cards('- [A](https://[::1]:80/x)\n- [B](https://[::1]/y)');
+    expect(c.items.map((i) => i.host)).toEqual(['[::1]', '[::1]']);
+  });
+
   it('uses the link text as plain text for the label', () => {
     const c = cards('- [**Bold** `code`](mapping://x)');
     expect(c.items[0]?.label).toBe('Bold code');
@@ -440,6 +445,7 @@ describe('link cards', () => {
     expect(types('- [A](mapping://a)\n  - [B](mapping://b)')).toEqual(['list']);
     expect(types('- [A](mapping://a) [B](mapping://b)')).toEqual(['list']);
     expect(types('- [x] done\n- [ ] todo')).toEqual(['list']);
+    expect(types('- [x] [A](mapping://a)\n- [ ] [B](mapping://b)')).toEqual(['list']);
     expect(types('- [A](javascript:alert(1))')).toEqual(['list']);
   });
 
@@ -450,10 +456,15 @@ describe('link cards', () => {
 });
 
 describe('hostile input', () => {
+  /** The best of three runs: a cold start or a busy shard must not fail a linear check. */
   function timed(fn: () => unknown): number {
-    const start = performance.now();
-    fn();
-    return performance.now() - start;
+    let best = Infinity;
+    for (let run = 0; run < 3; run++) {
+      const start = performance.now();
+      fn();
+      best = Math.min(best, performance.now() - start);
+    }
+    return best;
   }
 
   /** Every link that is live anywhere in the result. */

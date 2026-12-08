@@ -334,13 +334,16 @@ function readFacts(code: {
 function hostOf(href: string): string | undefined {
   const authority = /^https?:\/\/([^/?#]*)/.exec(href)?.[1] ?? '';
   const host = authority.slice(authority.lastIndexOf('@') + 1);
-  const bare = host.startsWith('[') ? host : host.replace(/:\d*$/, '');
+  const bare = host.replace(/^(\[[^\]]*\]|[^:]*):\d*$/, '$1');
   return bare === '' ? undefined : bare;
 }
 
-/** An item that is exactly one `mapping://` or `https://` link, with white space around. */
+/**
+ * An item that is exactly one `mapping://` or `https://` link, with white space around. A task
+ * item (`[x] [a](url)`) never matches: its marker text is still there when this runs.
+ */
 function readLinkCard(item: MarkdownListItem): CatalogLinkCard | null {
-  if (item.children.length > 0 || item.checked !== undefined) return null;
+  if (item.children.length > 0) return null;
   const parts = item.inlines.filter((n) => n.type !== 'text' || n.text.trim() !== '');
   const link = parts.length === 1 ? parts[0] : undefined;
   if (link?.type !== 'link' || link.kind === 'anchor') return null;
