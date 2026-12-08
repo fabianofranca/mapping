@@ -521,10 +521,9 @@ export const templatePtBR: {
   'model.spec.migrationToGreater': 'deve ser maior que "from" ({from})',
   'model.spec.migrationToMax': 'não pode passar de "version" ({version})',
   'model.spec.migrationColumnNotEnum': '"{key}" deve ser uma coluna enum da tabela',
-  'model.spec.fieldRefManyDots':
-    '"{ref}" tem mais de um ponto; use "campo" ou "tabela.coluna"',
+  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabela',
   'model.spec.fieldRefEmptyPart':
-    '"{ref}" tem uma parte vazia; use "campo" ou "tabela.coluna"',
+    '"{ref}" tem uma parte vazia; use "campo" ou um caminho de tabela como "tabela.coluna"',
   'model.spec.roleNotOfType': '"{role}" não é um papel do tipo "{typeId}"',
   'model.spec.roleStillExists':
     'papel "{role}" ainda existe no tipo "{typeId}" nesta versão',

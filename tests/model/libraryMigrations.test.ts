@@ -22,6 +22,7 @@ import {
   setRaw,
   valuesOf,
 } from './libraryMigrationFixtures';
+import { nestedProject, nestedSpec, type Raw } from './nestedFixtures';
 import { idGen } from './specFixtures';
 
 // Pure execution of the `migrations` (`runLibraryMigrations`): one test per step, the chaining of
@@ -1531,5 +1532,276 @@ describe('styles of the specialization', () => {
     });
     const out = updateSpecialization(p, next, { newId: idGen('N') });
     expect(stylesOf(out)).toEqual([style('S1', 'cta', { title: 'OK' })]);
+  });
+});
+
+// Nested `table` columns (stage #4119, NT5, decision 19): a step's key is the dotted path.
+describe('steps on nested columns', () => {
+  const optionsOf = (raw: Raw): Raw =>
+    raw.layers[0].annotationTypes[0].fields[0].columns[1];
+  /** The nested spec at version 2 with the steps and `edit` applied to the `options` column. */
+  const nestedNext = (
+    steps: SpecMigrationStep[],
+    edit: (options: Raw) => void = () => undefined,
+  ) =>
+    nestedSpec((raw) => {
+      raw.version = 2;
+      raw.migrations = [{ from: 1, to: 2, steps }];
+      edit(optionsOf(raw));
+    });
+  const dropState = (options: Raw): void => {
+    options.columns = options.columns.filter((c: Raw) => c.key !== 'state');
+  };
+  const renameState = (options: Raw): void => {
+    options.columns.find((c: Raw) => c.key === 'state').key = 'status';
+  };
+  const base = (): Project =>
+    setRaw(nestedProject(), 'P', {
+      variations: [
+        row('V1', {
+          section: 'Color',
+          options: [
+            row('O1', {
+              value: 'Black',
+              state: 'selected',
+              extras: [row('X1', { note: 'dark' })],
+            }),
+            row('O2', { value: 'White' }),
+          ],
+        }),
+        row('V2', {
+          section: 'Size',
+          options: [row('O3', { value: 'M', state: 'available' })],
+        }),
+      ],
+    });
+  const variationsOf = (p: Project) =>
+    valuesOf(p, 'P').variations as { options: Record<string, JsonValue>[] }[];
+
+  it('rename-field of a level-2 column moves every cell, keeps the _id and touches nothing else', () => {
+    const next = nestedNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'picker',
+          from: 'variations.options.state',
+          to: 'variations.options.status',
+        },
+      ],
+      renameState,
+    );
+    const out = run(base(), next);
+    const [v1, v2] = variationsOf(out.project);
+    expect(v1?.options).toEqual([
+      row('O1', {
+        value: 'Black',
+        status: 'selected',
+        extras: [row('X1', { note: 'dark' })],
+      }),
+      row('O2', { value: 'White' }),
+    ]);
+    expect(v2?.options).toEqual([row('O3', { value: 'M', status: 'available' })]);
+    expect(out.steps[0]).toMatchObject({ annotations: 1, values: 2, losses: [] });
+  });
+
+  it('rename-field onto a filled nested cell overwrites it with a loss at the path and rowId', () => {
+    const p = setRaw(base(), 'P', {
+      variations: [
+        row('V1', {
+          options: [
+            row('O1', { value: 'Black', state: 'selected', status: 'available' }),
+          ],
+        }),
+      ],
+    });
+    const next = nestedNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'picker',
+          from: 'variations.options.state',
+          to: 'variations.options.status',
+        },
+      ],
+      renameState,
+    );
+    const out = run(p, next);
+    expect(out.losses).toEqual([
+      expect.objectContaining({
+        reason: 'overwritten-value',
+        annotationId: 'P',
+        field: 'variations.options.status',
+        rowId: 'O1',
+        value: 'available',
+      }),
+    ]);
+  });
+
+  it('rename-field of a level-3 column', () => {
+    const next = nestedNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'picker',
+          from: 'variations.options.extras.note',
+          to: 'variations.options.extras.remark',
+        },
+      ],
+      (options) => {
+        options.columns.find((c: Raw) => c.key === 'extras').columns[0].key = 'remark';
+      },
+    );
+    const out = run(base(), next);
+    expect(variationsOf(out.project)[0]?.options[0]?.extras).toEqual([
+      row('X1', { remark: 'dark' }),
+    ]);
+    expect(out.steps[0]).toMatchObject({ values: 1 });
+  });
+
+  it('rename-field between different tables removes the old cells as losses', () => {
+    const next = nestedNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'picker',
+          from: 'variations.options.state',
+          to: 'variations.section',
+        },
+      ],
+      dropState,
+    );
+    const out = run(base(), next);
+    expect(out.losses.map((l) => [l.reason, l.field, l.rowId, l.value])).toEqual([
+      ['removed-field', 'variations.options.state', 'O1', 'selected'],
+      ['removed-field', 'variations.options.state', 'O3', 'available'],
+    ]);
+    expect(variationsOf(out.project)[0]?.options[0]).not.toHaveProperty('state');
+  });
+
+  it('remove-field of a nested column reports the non-empty cells by path and rowId', () => {
+    const p = setRaw(base(), 'P', {
+      variations: [
+        row('V1', {
+          options: [
+            row('O1', { value: 'Black', state: 'selected' }),
+            row('O2', { value: 'White', state: '' }),
+          ],
+        }),
+      ],
+    });
+    const next = nestedNext(
+      [{ op: 'remove-field', type: 'picker', field: 'variations.options.state' }],
+      dropState,
+    );
+    const out = run(p, next);
+    expect(out.losses).toEqual([
+      expect.objectContaining({
+        reason: 'removed-field',
+        field: 'variations.options.state',
+        rowId: 'O1',
+        value: 'selected',
+      }),
+    ]);
+    expect(valuesOf(out.project, 'P').variations).toEqual([
+      row('V1', {
+        options: [row('O1', { value: 'Black' }), row('O2', { value: 'White' })],
+      }),
+    ]);
+  });
+
+  it('copy-field between two columns of the same nested table fills only the empty ones', () => {
+    const next = nestedNext([
+      {
+        op: 'copy-field',
+        type: 'picker',
+        from: 'variations.options.value',
+        to: 'variations.options.state',
+      },
+    ]);
+    const out = run(base(), next);
+    const [v1] = variationsOf(out.project);
+    // O1 already had a state; O2 gets the value copied (not valid in the enum: a pending item, not a loss)
+    expect(v1?.options[0]).toMatchObject({ state: 'selected' });
+    expect(v1?.options[1]).toMatchObject({ state: 'White' });
+    expect(out.losses).toEqual([]);
+  });
+
+  it('map-values and fill-field reach the nested cells', () => {
+    const mapped = run(
+      base(),
+      nestedNext([
+        {
+          op: 'map-values',
+          type: 'picker',
+          field: 'variations.options.state',
+          values: { selected: 'available' },
+        },
+      ]),
+    );
+    expect(variationsOf(mapped.project)[0]?.options[0]).toMatchObject({
+      state: 'available',
+    });
+    const filled = run(
+      base(),
+      nestedNext([
+        {
+          op: 'fill-field',
+          type: 'picker',
+          field: 'variations.options.state',
+          default: 'available',
+        },
+      ]),
+    );
+    expect(variationsOf(filled.project)[0]?.options[1]).toMatchObject({
+      state: 'available',
+    });
+  });
+
+  it('the update impact and updateSpecialization list and apply the nested step', () => {
+    const next = nestedNext(
+      [{ op: 'remove-field', type: 'picker', field: 'variations.options.state' }],
+      dropState,
+    );
+    const impact = specializationUpdateImpact(base(), next);
+    expect(impact.losses.map((l) => [l.field, l.rowId, l.value])).toEqual([
+      ['variations.options.state', 'O1', 'selected'],
+      ['variations.options.state', 'O3', 'available'],
+    ]);
+    const updated = updateSpecialization(base(), next, { newId: idGen('U') });
+    expect(variationsOf(updated)[0]?.options[0]).not.toHaveProperty('state');
+  });
+
+  it('rename-field of a top-level table rewrites the refs inside nested cells', () => {
+    const picks = [
+      row('K1', {
+        choice: { annotationId: 'P', key: 'variations', rowId: 'V1' },
+        inner: [
+          row('K2', { target: { annotationId: 'P', key: 'variations', rowId: 'O1' } }),
+        ],
+      }),
+    ];
+    const p = setRaw(base(), 'C', { picks });
+    const next = nestedSpec((raw) => {
+      raw.version = 2;
+      raw.layers[0].annotationTypes[0].fields[0].key = 'versions';
+      raw.migrations = [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            { op: 'rename-field', type: 'picker', from: 'variations', to: 'versions' },
+          ],
+        },
+      ];
+    });
+    const out = run(p, next);
+    const [k1] = valuesOf(out.project, 'C').picks as Record<string, JsonValue>[];
+    expect(k1?.choice).toEqual({ annotationId: 'P', key: 'versions', rowId: 'V1' });
+    expect((k1?.inner as Record<string, JsonValue>[])[0]?.target).toEqual({
+      annotationId: 'P',
+      key: 'versions',
+      rowId: 'O1',
+    });
+    expect(out.steps[0]).toMatchObject({ refs: 2 });
   });
 });

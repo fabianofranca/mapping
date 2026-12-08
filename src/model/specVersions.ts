@@ -37,7 +37,7 @@ import { templateMessage, type ModelMessageTemplateCode } from './messages';
 // `table` columns count as fields of the type: a removed column, one with a changed `type`, one
 // that became required or a new one already required is a break, with the same code as fields. The
 // `path` points to the column (`layers[0].annotationTypes[1].fields[2].columns[0]`) and the
-// `fieldKey` has the format `table.column`; a migration step covers the column by citing the same
+// `fieldKey` has the format `table.column` (`table.column.subcolumn` for a nested column); a migration step covers the column by citing the same
 // `table.column` in `field`/`from`.
 //
 // Order of the `diffSpecs` list (fixed, the tests depend on it):
@@ -108,7 +108,7 @@ interface Where {
   readonly typeId: string;
   /** Path of the field list (`...annotationTypes[1].fields`) or of the columns (`...columns`). */
   readonly listPath: string;
-  /** Key of the `table` when the list is the columns one. */
+  /** Key of the `table` when the list is the columns one; the dotted path (`variations.options`) for a nested table. */
   readonly tableKey?: string;
 }
 
@@ -210,7 +210,7 @@ function forwardFields(
       forwardFields(
         old.columns,
         field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: field.key },
+        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: base.fieldKey },
         out,
       );
     }
@@ -264,7 +264,7 @@ function goneFields(
       goneFields(
         old.columns,
         field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: old.key },
+        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: fieldKey },
         out,
       );
     }
