@@ -13,3 +13,8 @@
 
 - The `dist/index.html` ceiling went up 16 KiB, from 3,538,944 to 3,555,328 bytes, by the budget rule (phase SF3); above the limits, `bug` #4586 for the owner to review.
 - The `dist/index.html` ceiling went up 16 KiB, from 3,555,328 to 3,571,712 bytes, by the budget rule (phase SF5); above the limits, `bug` for the owner to review.
+
+## Corrigido
+
+- Cancelling the native photo picker in the profile form no longer closes the whole dialog and loses what was typed: a `cancel` that bubbles from a nested control is ignored by `Dialog` (fix phase CL1, #4595).
+- The R106 test script now matches the app: `no-folder` status (R106.9), the fallback exercised with a declared path that does not lead to the folder (R106.13), and no **Open Settings** in the not-connected People dialog (R106.18).
