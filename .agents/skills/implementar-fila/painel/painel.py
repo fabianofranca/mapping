@@ -320,10 +320,12 @@ or `lock: expired <HH:MMZ>` right after `queue:`.
 Stage reservations (MQ3, decisions 3 to 5 and 15 to 21 of #4476): `reservations/stage-<n>.json` (`{v, issue, queue, owner_login, session, reserved_at, renewed_at, expires_at}`)
 is written outside `leases/` (untouched by `reconcile`). `take <folder> '#n' ['#m' ...] --session <id>` atomically reserves stages via optimistic Git push
 (first push wins; refused dirty/unpushed and inside `apply`; default 24 h TTL via `stage_reservation_ttl_hours`; started rows including `falhou` never expire).
-`renew <folder>` refreshes this queue's reservations in one commit/push, re-takes unclaimed expired ones, removes lost not-started rows with a log entry,
-and deletes reservations of `concluída`/`recusada` rows. `drop <folder> '#n' [--force]` releases a not-started stage (`--force` only from the repository owner's
-queue on another queue's not-started reservation). In store queue folders, creating a new row (`row`) or `reentra` without this queue's live reservation exits 2
-with `no reservation: take #n first`. `reservations <store>` lists all reservations (`reserved|started|expired`); `show` prints `reservations:` and `without reservation:`;
+`renew <folder>` refreshes this queue's reservations in one commit/push, re-takes unclaimed expired ones, removes lost not-started rows with a log entry
+(and reports lost reservations that never became a row), and deletes reservations of `concluída`/`recusada` rows. `drop <folder> '#n' [--force]` releases
+a not-started stage (`--force` only from the repository owner's queue on another queue's not-started reservation; by exception to decision 11, `--force` also
+removes the target queue's not-started row and refreshes its `meta.json` and the store `README.md` so decision 5 does not re-take it as `without reservation`).
+In store queue folders, creating a new row (`row`) or `reentra` without this queue's live reservation exits 2 with `no reservation: take #n first`.
+`reservations <store>` lists all reservations (`reserved|started|expired`); `show` prints `reservations:` and `without reservation:`;
 README adds a `## Reservations` section when any reservation exists.
 Multi-queue slot rules (MQ4, decisions 22 to 26 of #4476): `slots_plan`, `conflict_checks`, `freed_marks`, `holder_outcome`, `open_deps`, `pair`, and `conflito --pasta`
 read the started, unmerged rows (and `concluída`/`merged` outcomes) of every other registered queue in the same store, read-only. Other queues' started stages enter `taking`
@@ -6859,33 +6861,44 @@ def cmd_take(a):
     return 0 if all(kind == "reserved" for kind, _ in outcomes) else 1
 
 
-def previous_expiry_for_queue(store_root, issue, queue_key, fallback_iso):
-    """Looks up the last `expires_at` recorded for `(issue, queue_key)` in git history."""
+def previous_uninterrupted_expiry(store_root, issue, queue_key):
+    """Returns the last `expires_at` of `(issue, queue_key)` before any deletion in git history, or None."""
     rel = reservation_rel(issue)
     hist = run_git(store_root, "log", "-n", "200", "--format=%H", "--", rel)
-    if hist.returncode == 0:
-        for sha in hist.stdout.splitlines():
-            show = run_git(store_root, "show", f"{sha}:{rel}")
-            if show.returncode != 0:
-                continue
-            try:
-                data = json.loads(show.stdout)
-            except json.JSONDecodeError:
-                continue
-            if valid_reservation_obj(data) and data["queue"] == queue_key:
-                return data["expires_at"]
-    return fallback_iso
+    if hist.returncode != 0:
+        return None
+    for sha in hist.stdout.splitlines():
+        show = run_git(store_root, "show", f"{sha}:{rel}")
+        if show.returncode != 0:
+            return None
+        try:
+            data = json.loads(show.stdout)
+        except json.JSONDecodeError:
+            continue
+        if valid_reservation_obj(data) and data["queue"] == queue_key:
+            return data["expires_at"]
+    return None
+
+
+def previous_expiry_for_queue(store_root, issue, queue_key, fallback_iso):
+    """Looks up the last `expires_at` recorded for `(issue, queue_key)` in git history."""
+    return previous_uninterrupted_expiry(store_root, issue, queue_key) or fallback_iso
 
 
 def remove_rows_with_logs(state_dir, removals, current_now):
-    """Removes `(issue, log_text)` entries from `state_dir`'s `queue.json` and appends them to `log.json`."""
-    remove_set = {issue for issue, _ in removals}
-    q = [r for r in load(state_dir, "queue") if r["issue"] not in remove_set]
-    lg = load(state_dir, "log")
+    """Removes `(issue, log_text)` entries via `Sessao` (refreshing `meta.json`) and appends `log.json`."""
+    remove_set = {issue for issue, _ in removals} - {None}
+    s = Sessao(state_dir)
+    if remove_set:
+        s.data["queue"] = [r for r in s.get("queue") if r["issue"] not in remove_set]
+        s.touch("queue")
+    lg = s.get("log")
     for _, text in removals:
         lg.append({"at": current_now, "text": text})
-    save(state_dir, "queue", q)
-    save(state_dir, "log", lg)
+    s.touch("log")
+    with contextlib.redirect_stdout(io.StringIO()):
+        s.commit()
+    return list(s.dirty)
 
 
 def renew_own_reservations(store_root, queue_key, own_q, current_now, ttl_hours):
@@ -6927,20 +6940,46 @@ def collect_lost_rows(store_root, queues, queue_key, own_q, current_now):
     return removals
 
 
+def already_logged_loss(own_log, issue, exp_iso):
+    """True when `own_log` already recorded a `lost: <issue>` entry at or after `exp_iso`."""
+    prefix = f"lost: {issue} "
+    return any(
+        entry.get("at", "") >= exp_iso and entry.get("text", "").startswith(prefix)
+        for entry in own_log
+    )
+
+
+def collect_lost_rowless(store_root, queues, queue_key, own_q, own_log):
+    """Finds reservations lost to another queue that never became a row in `own_q`."""
+    losses = []
+    for res in list_reservations(store_root):
+        if res["queue"] == queue_key or find_row(own_q, res["issue"]) is not None:
+            continue
+        exp_iso = previous_uninterrupted_expiry(store_root, res["issue"], queue_key)
+        if exp_iso is None or already_logged_loss(own_log, res["issue"], exp_iso):
+            continue
+        other_label = queue_label_for(queues, res["queue"])
+        losses.append((None, f"lost: {res['issue']} (expired {format_hhmm(exp_iso)}Z, now queue {other_label})"))
+    return losses
+
+
 def attempt_renew_once(store_root, queue_key, current_now, remote, branch):
     """Performs one renew pass and commits all reservation/row updates in a single commit."""
     queues, _ = load_store_queues(store_root)
     queue_entry = queues[queue_key]
     state_dir = os.path.join(store_root, queue_entry["folder"])
     own_q = load(state_dir, "queue")
+    own_log = load(state_dir, "log")
     ttl_hours = stage_reservation_ttl_hours(store_root)
     renewed, changed = renew_own_reservations(store_root, queue_key, own_q, current_now, ttl_hours)
-    removals = collect_lost_rows(store_root, queues, queue_key, own_q, current_now)
-    if removals:
-        remove_rows_with_logs(state_dir, removals, current_now)
-        changed.extend([f"{queue_entry['folder']}/queue.json", f"{queue_entry['folder']}/log.json"])
+    losses = collect_lost_rows(store_root, queues, queue_key, own_q, current_now)
+    losses.extend(collect_lost_rowless(store_root, queues, queue_key, own_q, own_log))
+    if losses:
+        written = remove_rows_with_logs(state_dir, losses, current_now)
+        changed.extend(f"{queue_entry['folder']}/{name}.json" for name in written)
+        changed = render_readme_for_push(store_root, changed)
     committed = stage_and_commit_paths(store_root, remote, branch, changed, f"renew reservations ({queue_key})")
-    return (renewed, [line for _, line in removals]), committed
+    return (renewed, [line for _, line in losses]), committed
 
 
 def cmd_renew(a):
@@ -6976,8 +7015,9 @@ def delete_reservation_and_row(store_root, target_entry, issue, log_text, curren
         if os.path.isfile(os.path.join(target_dir, "queue.json")):
             row = find_row(load(target_dir, "queue"), issue)
             if row is not None and row.get("status") not in RESERVATION_FINAL_STATUS:
-                remove_rows_with_logs(target_dir, [(issue, log_text)], current_now)
-                changed.extend([f"{target_entry['folder']}/queue.json", f"{target_entry['folder']}/log.json"])
+                written = remove_rows_with_logs(target_dir, [(issue, log_text)], current_now)
+                changed.extend(f"{target_entry['folder']}/{name}.json" for name in written)
+                changed = render_readme_for_push(store_root, changed)
     return changed
 
 
