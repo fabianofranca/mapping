@@ -1,4 +1,4 @@
-# Stage: export one marking and migrate across versions without entries — `scope: "marking"` on file formats with `marking` in `export_format` and the app, and a `migrations` chain that skips versions without entries (MCP minor) — [Não lançado] (épico `epic/marking-export-gaps`, PR #4642, MCP 0.113.0, schema unchanged)
+# Stage: export one marking and migrate across versions without entries — `scope: "marking"` on file formats with `marking` in `export_format` and the app, and a `migrations` chain that skips versions without entries (MCP minor) — [Não lançado] (épico `epic/marking-export-gaps`, PR #4642, MCP 0.113.0, schema v30 unchanged)
 
 ## Alterado
 
