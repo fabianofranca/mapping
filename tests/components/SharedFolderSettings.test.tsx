@@ -528,6 +528,7 @@ describe('in each language', () => {
 
   it('pt-BR move and stop labels', () => {
     locale.value = 'pt-BR';
+    // pt-BR kept: locale test of the Shared folder section's pt-BR labels (src/i18n/pt-BR.ts)
     expect(t('shared.moveOwn')).toBe('Mover para a pasta compartilhada');
     expect(t('shared.stop')).toBe('Parar de usar a pasta compartilhada…');
   });
