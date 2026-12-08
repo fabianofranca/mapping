@@ -322,6 +322,33 @@ describe('validateLibrary with a repeat inside a repeat', () => {
     ]);
   });
 
+  it('an image value of a nested row that names a missing package image warns at the whole path', () => {
+    const comp = component(
+      {
+        template: row([{ type: 'image', src: { $field: 'icon' }, width: 8, height: 8 }]),
+      },
+      {
+        preview: {
+          title: 'T',
+          variations: [
+            { section: 'A', options: [{ value: 'x' }, { icon: 'images/none.png' }] },
+          ],
+        },
+      },
+    );
+    const report = validate(comp);
+    expect(
+      report.warnings
+        .filter((w) => w.code === 'library.imageValueMissing')
+        .map((w) => [w.path, w.message]),
+    ).toEqual([
+      [
+        'preview.variations[0].options[1].icon',
+        'package image not found: images/none.png',
+      ],
+    ]);
+  });
+
   it('the preview is checked at every level, with the whole path', () => {
     const report = validate(
       component(
