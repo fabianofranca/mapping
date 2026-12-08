@@ -18,3 +18,6 @@
 ## Corrigido
 
 - `validate_library` with a previous version no longer warns `the field "variations.options.state" … did not exist in version N` for a migration step that cites a nested column that did exist (the previous version's fields now include the nested columns by dotted path).
+- A type style's copied `table` value now gets new row `_id`s at every level (nested rows included), so two annotations created with the same style no longer share nested row ids.
+- A style's `[]` in a simple column of a table row is no longer read as an empty cell: it is reported as an invalid style value, as before nested tables.
+- `validate_library` checks `$rows` against the innermost enclosing row's column of that name, whatever its type, as the drawing engine reads it (a string column of that name is `$rows counts the rows of ..., not a table`).

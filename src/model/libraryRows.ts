@@ -293,8 +293,9 @@ function rowsOutsideRow(
 }
 
 /**
- * `$rows` counts the rows of a `table`: a `table` column of an enclosing row (innermost first) or a `table` field of
- * the type; a field of another kind is an error, a nonexistent one was already pointed out.
+ * `$rows` counts the rows of a `table`: the column of the innermost enclosing row that has that name (it shadows the
+ * type's field) or, with none, a `table` field of the type; one of another kind is an error, a nonexistent one was
+ * already pointed out.
  */
 export function rowsChecks(
   type: SpecAnnotationType,
@@ -304,18 +305,12 @@ export function rowsChecks(
 ): void {
   const fields = new Map(type.fields.map((f) => [f.key, f]));
   const check = (key: string, at: string, scopes: readonly RowScope[]): void => {
-    // A `table` column of a row is counted as it is; any other name reads the type's field.
-    const column = scopes
-      .map((s) => s.columns?.get(key))
-      .find((c) => c?.type === 'table');
-    if (column !== undefined) return;
-    const field = fields.get(key);
-    if (field !== undefined && field.type !== 'table')
-      out.error(path, at, 'library.rowsNotTable', {
-        key,
-        fieldType: field.type,
-        typeId: type.id,
-      });
+    // The innermost enclosing row that has a column of this name decides, whatever its type (as the engine reads it:
+    // the column shadows the type's field); with none, the name reads the type's field.
+    const column = scopes.map((s) => s.columns?.get(key)).find((c) => c !== undefined);
+    const fieldType = column !== undefined ? column.type : fields.get(key)?.type;
+    if (fieldType !== undefined && fieldType !== 'table')
+      out.error(path, at, 'library.rowsNotTable', { key, fieldType, typeId: type.id });
   };
   walk(rawTemplate, 'template', [], fields, (node, at, scopes, rows) => {
     if (rows) {

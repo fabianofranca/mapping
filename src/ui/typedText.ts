@@ -160,7 +160,9 @@ export function issueMessage(p: Project, a: Annotation, issue: AnnotationIssue):
     );
     const column = found?.table?.columns.find((c) => c.key === issue.column);
     where = t('issue.cell', {
-      field: found?.parent ? `${where} › ${rowPathText(found.parent)}` : where,
+      field: found?.parent
+        ? `${where}${t('marking.pathSeparator')}${rowPathText(found.parent)}`
+        : where,
       row: (found?.index ?? -1) + 1,
       column: column ? fieldLabel(column) : (issue.column ?? ''),
     });

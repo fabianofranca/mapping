@@ -40,6 +40,11 @@ function validCell(column: SpecColumn, cell: JsonValue): boolean {
   return checkSimpleValue(column, cell) === null;
 }
 
+/** An empty cell of a style's row: no value, or no rows in a `table` column (`[]` in a simple column is not empty). */
+function emptyCell(column: SpecColumn, cell: JsonValue | undefined): boolean {
+  return column.type === 'table' ? isEmptyStored(cell) : isEmptyValue(cell);
+}
+
 /** A `table` value whose every row is an object with a text `_id` and whose cells are valid (a `ref` cell stays empty). */
 function validRows(
   table: { readonly columns: readonly SpecColumn[] },
@@ -50,7 +55,7 @@ function validRows(
     if (!isRecord(row) || typeof row._id !== 'string') return false;
     return table.columns.every((column) => {
       const cell = row[column.key];
-      return cell === undefined || isEmptyStored(cell) || validCell(column, cell);
+      return cell === undefined || emptyCell(column, cell) || validCell(column, cell);
     });
   });
 }
@@ -182,10 +187,16 @@ export function styleState(p: Project, style: Style): StyleState {
   return { orphan: false, invalidValues: invalid };
 }
 
-/** A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s. */
+/** A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s, at every level. */
 export function cloneStyleValue(value: JsonValue, newId: () => string): JsonValue {
   if (!Array.isArray(value)) return value;
-  return value.map((row) => (isRecord(row) ? { ...row, _id: newId() } : row));
+  return value.map((row) => {
+    if (!isRecord(row)) return row;
+    const copy: Record<string, JsonValue> = { ...row, _id: newId() };
+    for (const [key, cell] of Object.entries(row))
+      if (key !== '_id') copy[key] = cloneStyleValue(cell, newId);
+    return copy;
+  });
 }
 
 /**
