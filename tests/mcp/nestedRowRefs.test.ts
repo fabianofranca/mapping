@@ -53,7 +53,7 @@ const rowAt = (...path: string[]): string => {
 async function call(name: string, args: Record<string, unknown>): Promise<Doc> {
   const result = await client.callTool({ name, arguments: args });
   const text = (result.content as { type: string; text: string }[])[0]!.text;
-  if (text.startsWith("MCP error")) throw new Error(text);
+  if (text.startsWith('MCP error')) throw new Error(text);
   const data = JSON.parse(text) as Doc;
   return result.isError === true ? { isError: true, ...data } : data;
 }
@@ -111,7 +111,9 @@ describe('resolve of a nested row', () => {
   });
 
   it('level 3 gives the innermost row', async () => {
-    const r = await call('resolve', { ref: rowAt('V1', 'options', 'O1', 'extras', 'X1') });
+    const r = await call('resolve', {
+      ref: rowAt('V1', 'options', 'O1', 'extras', 'X1'),
+    });
     expect(r).toMatchObject({
       kind: 'row',
       ref: rowAt('V1', 'options', 'O1', 'extras', 'X1'),
@@ -133,7 +135,11 @@ describe('resolve of a nested row', () => {
 
   it('a path deeper than four rows or with a bad segment is invalid-ref', async () => {
     const deep = `${rowAt('V1', 'options', 'O1', 'extras', 'X1')}/f/a/r/${codeOf(id('X1'))}/f/b/r/${codeOf(id('X1'))}`;
-    for (const bad of [deep, `${rowAt('V1')}/f/options`, `${rowAt('V1')}/x/options/r/abc`]) {
+    for (const bad of [
+      deep,
+      `${rowAt('V1')}/f/options`,
+      `${rowAt('V1')}/x/options/r/abc`,
+    ]) {
       expect(errorCode(await call('resolve', { ref: bad })), bad).toBe('invalid-ref');
     }
   });
@@ -155,9 +161,7 @@ describe('the annotation tools with nested tables', () => {
 
   it('refs and backlinks give the extended path of a nested cell, with row and column of the innermost row', async () => {
     const chooser = await call('get_annotation', { ref: annotationRef('C') });
-    expect(
-      chooser.refs.map((r: Doc) => [r.field, r.row, r.column]),
-    ).toEqual([
+    expect(chooser.refs.map((r: Doc) => [r.field, r.row, r.column])).toEqual([
       ['pick', null, null],
       ['picks[1].choice', 0, 'choice'],
       ['picks[1].inner[1].target', 0, 'target'],
@@ -189,7 +193,11 @@ describe('conversations on a nested row', () => {
 
   it('open_thread anchors at the stored row id and shows the nested address', async () => {
     const ref = rowAt('V1', 'options', 'O2');
-    const opened = await call('open_thread', { project: 'nested', anchor: ref, text: 'Is White right?' });
+    const opened = await call('open_thread', {
+      project: 'nested',
+      anchor: ref,
+      text: 'Is White right?',
+    });
     expect(opened.opened).toBe(true);
     expect(opened.anchor).toMatchObject({ kind: 'row', ref });
     threadId = opened.id as string;
@@ -201,11 +209,13 @@ describe('conversations on a nested row', () => {
     });
   });
 
-  it('list_threads, get_thread and post_message show the nested address', async () => {
+  it('list_threads and get_thread show the nested address, also after a reply', async () => {
     const ref = rowAt('V1', 'options', 'O2');
-    const listed = await call('list_threads', { project: 'nested' });
+    const listed = await call('list_threads', { project: 'nested', status: 'all' });
     expect(listed.threads[0].anchor).toBe(ref);
-    const got = await call('get_thread', { ref: `mapping://nested/c/${threadId.slice(0, 8)}` });
+    const got = await call('get_thread', {
+      ref: `mapping://nested/c/${threadId.slice(0, 8)}`,
+    });
     expect(got.anchor).toMatchObject({ ref });
     const last = got.messages[got.messages.length - 1].id as string;
     const posted = await call('post_message', {
@@ -213,7 +223,11 @@ describe('conversations on a nested row', () => {
       text: 'Yes',
       after: last,
     });
-    expect(posted.anchor).toMatchObject({ ref });
+    expect(posted.posted).toBe(true);
+    const again = await call('get_thread', {
+      ref: `mapping://nested/c/${threadId.slice(0, 8)}`,
+    });
+    expect(again.anchor).toMatchObject({ ref });
   });
 
   it('a nested row that does not exist is not an anchor', async () => {
