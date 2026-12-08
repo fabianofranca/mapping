@@ -836,6 +836,15 @@ describe('type styles and icon packs', () => {
     ).toEqual([]);
   });
 
+  it('style-row-id: a stray list of plain values in a cell is not a list of rows', () => {
+    const rows = (value: JsonValue) =>
+      withStyles([style('S1', 'A', { values: { rows: value } })]);
+    expect(issues(rows([{ _id: 'r1', tags: ['a', 'b'] }]))).toEqual([]);
+    expect(issues(rows([{ _id: 'r1', sub: [{ _id: 'r1' }] }]))).toEqual([
+      'style:style-row-id:S1',
+    ]);
+  });
+
   it('style-row-id: a row without a text _id or repeating one; the key is the otherId', () => {
     const rows = (value: JsonValue) =>
       withStyles([style('S1', 'A', { values: { rows: value } })]);

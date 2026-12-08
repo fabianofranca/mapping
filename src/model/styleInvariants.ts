@@ -28,12 +28,16 @@ function rowsBroken(value: JsonValue, ids: Set<string> = new Set()): boolean {
   return Array.isArray(value) && value.some((row) => rowBroken(row, ids));
 }
 
+/** A list with at least one record is a list of rows; a list of plain values (a stray cell) is not. */
+export const isRowList = (value: JsonValue | undefined): value is readonly JsonValue[] =>
+  Array.isArray(value) && value.some(isRecord);
+
 function rowBroken(row: JsonValue, ids: Set<string>): boolean {
   if (!isRecord(row) || typeof row._id !== 'string' || row._id === '') return true;
   if (ids.has(row._id)) return true;
   ids.add(row._id);
   return Object.entries(row).some(
-    ([column, cell]) => column !== '_id' && rowsBroken(cell, ids),
+    ([column, cell]) => column !== '_id' && isRowList(cell) && rowsBroken(cell, ids),
   );
 }
 

@@ -598,6 +598,41 @@ describe('pasteItems: what the copies keep', () => {
     expect((copy?.values as { note: string }).note).toBe('x');
   });
 
+  it('gives new ids to nested rows too, at every level', () => {
+    let p = withAnnotation(world());
+    p = {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'AN1'
+          ? {
+              ...a,
+              values: {
+                rows: [
+                  { _id: 'R1', sub: [{ _id: 'R2', deeper: [{ _id: 'R3', n: 3 }] }] },
+                ],
+              },
+            }
+          : a,
+      ),
+    };
+    const { project } = paste(p, [m('A')], {
+      kind: 'container',
+      containerId: 'I1',
+      point: null,
+    });
+    const copy = project.annotations.find(
+      (a) => a.markingId.startsWith('copy') && a.values !== null,
+    );
+    type Row = { _id: string; sub?: Row[]; deeper?: Row[]; n?: number };
+    const top = (copy?.values as { rows: Row[] }).rows;
+    const sub = top[0]!.sub!;
+    const deeper = sub[0]!.deeper!;
+    const ids = [top[0]!._id, sub[0]!._id, deeper[0]!._id];
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.some((id) => ['R1', 'R2', 'R3'].includes(id))).toBe(false);
+    expect(deeper[0]!.n).toBe(3);
+  });
+
   it('keeps an anchor inside the copy, remapped, and drops one that points outside', () => {
     let p = world();
     p = patchMarking(p, 'a1', { anchor: { to: 'A' } });

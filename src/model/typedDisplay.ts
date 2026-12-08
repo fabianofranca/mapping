@@ -147,7 +147,7 @@ function nestedAlert(
   if (cell === undefined || cell === null || (Array.isArray(cell) && cell.length === 0)) {
     return column.required === true;
   }
-  return tableAlert(p, column.columns, cell);
+  return !Array.isArray(cell) || tableAlert(p, column.columns, cell);
 }
 
 /** `true` if some row, at any level of the tree, has an empty required column or an invalid value. */

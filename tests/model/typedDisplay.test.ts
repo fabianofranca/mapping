@@ -12,6 +12,7 @@ import {
   setTableCell,
   typedDisplayLines,
   updateEntry,
+  type JsonValue,
   type Project,
 } from '../../src/model';
 import { cadastroProject, codeProject } from './specFixtures';
@@ -242,6 +243,24 @@ describe('typed display with nested rows (stage #4119, NT2)', () => {
     expect(groups().alert).toBe(true);
     p = addTableRow(p, 'P', 'groups', 'I1', { rowId: 'G1', column: 'items' });
     expect(groups().alert).toBe(false);
+  });
+
+  it('a nested cell that is not a list is an alert', () => {
+    const base = nested();
+    // A malformed `mapping.json`: the nested cell of the first row holds a string, not a list.
+    const p: Project = {
+      ...base,
+      annotations: base.annotations.map((a) => {
+        if (a.id !== 'P') return a;
+        const rows = (a.values?.variations ?? []) as Record<string, JsonValue>[];
+        const variations = rows.map((r, i) => (i === 0 ? { ...r, options: 'abc' } : r));
+        return { ...a, values: { ...a.values, variations } };
+      }),
+    };
+    const table = lines(p).find((l) => l.kind === 'table' && l.key === 'variations') as {
+      alert: boolean;
+    };
+    expect(table.alert).toBe(true);
   });
 
   it('the summary of the field counts the top-level rows only', () => {
