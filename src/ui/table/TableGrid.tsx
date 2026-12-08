@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import {
   fieldLabel,
   type JsonValue,
+  type RowParent,
   type SpecColumn,
   type SpecField,
   type SpecRefColumn,
@@ -67,7 +68,15 @@ export interface SubTableCell {
 }
 
 export interface TableGridProps {
+  /** The table the grid shows: a `table` field, or a nested `table` column (a level below the first). */
   readonly field: TableFieldDef;
+  /**
+   * Key of the top-level `table` field whose tree holds the rows: `field.key` unless the grid shows a nested table.
+   * The cells' focus keys, the review marks and the row references use it.
+   */
+  readonly rootKey?: string;
+  /** The row and column that hold this table when it is nested; absent on the field's own table. */
+  readonly parent?: RowParent;
   readonly rows: readonly TableRow[];
   readonly readOnly: boolean;
   /**
@@ -128,6 +137,16 @@ function rowNameOf(field: TableFieldDef, row: TableRow, index: number): string {
     : t('typed.row', { n: index + 1 });
 }
 
+/**
+ * The columns drawn as value cells. A sub-table column that has its "N rows ›" cell (`subTables`) is not one; with no
+ * such cell (the creation form, the Playground) it stays, as its row count, read-only (decision 26 of #4119).
+ */
+function valueColumnsOf({ field, subTables }: TableGridProps): readonly SpecColumn[] {
+  if (!subTables || subTables.length === 0) return field.columns;
+  const own = new Set(subTables.map((s) => s.key));
+  return field.columns.filter((c) => !own.has(c.key));
+}
+
 /** The columns' widths: a dragged one, the saved ones and, otherwise, the fitted ones. */
 function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement | null>) {
   const { field, rows, widthKey, measure, cellText } = props;
@@ -139,7 +158,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
   const keyOf = (column: string) =>
     widthKey === undefined
       ? null
-      : columnWidthKey({ ...widthKey, fieldKey: field.key, column });
+      : columnWidthKey({ ...widthKey, fieldKey: props.rootKey ?? field.key, column });
 
   const fitColumn = (column: SpecColumn, measureText: TextMeasure): number =>
     fitWidth(measureText, {
@@ -156,6 +175,7 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
     widthKey?.specId,
     widthKey?.typeId,
     widthKey?.path?.join('.'),
+    props.rootKey ?? field.key,
     field.key,
     rows.length > 0,
   ].join('|');
@@ -163,7 +183,9 @@ function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement |
   useLayoutEffect(() => {
     const measureText = measure ?? canvasMeasure(grid.current);
     setFitted(
-      Object.fromEntries(field.columns.map((c) => [c.key, fitColumn(c, measureText)])),
+      Object.fromEntries(
+        valueColumnsOf(props).map((c) => [c.key, fitColumn(c, measureText)]),
+      ),
     );
     setLocal({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -215,7 +237,7 @@ export function TableGrid(props: TableGridProps) {
   const grid = gridRef ?? ownRef;
   const extra =
     ext && props.annotationId !== undefined
-      ? ext.tableRows(props.annotationId, field.key)
+      ? ext.tableRows(props.annotationId, props.rootKey ?? field.key, props.parent)
       : null;
   // The rows of the last render and the actions buttons: the focus return of "References
   // will break" is read on close, already with the new table.
@@ -286,15 +308,12 @@ export function TableGrid(props: TableGridProps) {
 }
 
 /** The grid-template-columns: fixed handle, # and actions; the value columns in px. */
-function templateOf(
-  { field, subTables }: TableGridProps,
-  widthOf: (column: string) => number,
-): string {
+function templateOf(props: TableGridProps, widthOf: (column: string) => number): string {
   return [
     'var(--size-target-min)',
     'var(--size-target-min)',
-    ...field.columns.map((c) => `${widthOf(c.key)}px`),
-    ...(subTables ?? []).map(() => 'max-content'),
+    ...valueColumnsOf(props).map((c) => `${widthOf(c.key)}px`),
+    ...(props.subTables ?? []).map(() => 'max-content'),
     'var(--control-height)',
     // Room left over: the rows keep their hover and selection backgrounds to the grid's edge.
     'minmax(0, 1fr)',
@@ -314,14 +333,14 @@ function GridHead({
   readonly ctx: GridContext;
   readonly widths: ReturnType<typeof useColumnWidths>;
 }) {
-  const { field, subTables } = ctx.props;
+  const { subTables } = ctx.props;
   return (
     <div class="grid-row grid-head" role="row">
       <span role="columnheader" aria-hidden="true" />
       <span class="grid-cell grid-cell-num" role="columnheader">
         {t('typed.rowNumber')}
       </span>
-      {field.columns.map((c) => (
+      {valueColumnsOf(ctx.props).map((c) => (
         <span
           key={c.key}
           class="grid-cell grid-head-cell"
@@ -402,7 +421,7 @@ function GridRow({
         {!readOnly && <RowGrip ctx={ctx} index={index} name={name} />}
       </span>
       <RowNumber ctx={ctx} index={index} name={name} added={added} />
-      {field.columns.map((column) => (
+      {valueColumnsOf(ctx.props).map((column) => (
         <ValueCell key={column.key} ctx={ctx} row={row} column={column} name={name} />
       ))}
       {subTables?.map((s) => (
@@ -508,14 +527,14 @@ function ValueCell({
       class="grid-cell grid-cell-value"
       data-cell-value=""
       role="cell"
-      data-focus={`${field.key}:${row._id}:${column.key}`}
+      data-focus={`${ctx.props.rootKey ?? field.key}:${row._id}:${column.key}`}
     >
       <span class="grid-cell-label" aria-hidden="true">
         {fieldLabel(column)}
         {column.required ? t('typed.requiredMark') : ''}
       </span>
       {column.type === 'table' ? (
-        // A nested table column (`formatVersion` 34): the row count, read-only, until NT7 of #4119 edits its levels.
+        // A nested table column with no "N rows ›" cell (the creation form): its row count, read-only.
         <span>
           {Array.isArray(row[column.key]) ? (row[column.key] as unknown[]).length : 0}
         </span>

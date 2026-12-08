@@ -1,6 +1,6 @@
 import { batch } from '@preact/signals';
 import { hostOf, type Project, type Thread, type ThreadAnchor } from '../model';
-import { fieldLocation, isTableField, revealTableRow } from './tableWindow';
+import { isTableField, revealTableRow, rowLocation } from './tableWindow';
 import { showToolWindow } from './toolWindows';
 import { expandSections, type EditorUi, type Selection } from './ui';
 
@@ -63,7 +63,7 @@ export function selectThread(ui: EditorUi, project: Project, thread: Thread): vo
       revealTableRow(
         ui,
         project,
-        { ...fieldLocation(anchor.annotationId, anchor.key), rowId: anchor.rowId },
+        rowLocation(project, anchor.annotationId, anchor.key, anchor.rowId),
         { column: null },
       );
       showToolWindow('table');

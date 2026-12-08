@@ -53,15 +53,19 @@ export function linkedFieldTargets(
   );
 }
 
-/** Targets of the `ref` column `linkedRef` of the annotation's table `tableKey`. */
+/**
+ * Targets of the `ref` column `linkedRef` of the annotation's table `tableKey`; with `rowId`, of the table of that
+ * row at any level of the field's tree (a nested row's own columns).
+ */
 export function linkedCellTargets(
   project: Project,
   annotation: Annotation,
   tableKey: string,
   linkedRef: string,
+  rowId?: string,
 ): LinkedTargets {
   return toTargets(
     project,
-    findCellRefTargets(project, annotation.id, tableKey, linkedRef, labelTexts()),
+    findCellRefTargets(project, annotation.id, tableKey, linkedRef, labelTexts(), rowId),
   );
 }

@@ -1,7 +1,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Entry, Layer } from '../model';
+import type { Entry, Layer, RowParent } from '../model';
 import type { DetailsSection } from '../store/ui';
 
 // Details extension point (phase 9.5): the normal panels (`MarkingPanel`,
@@ -75,8 +75,16 @@ export interface DetailsExtension {
   readonly removedLayers: (markingId: string) => readonly Layer[];
   /** Pairs that left the free annotation, to draw struck through where they were. */
   readonly removedEntries: (annotationId: string) => readonly RemovedEntry[];
-  /** New rows and the note of those that went away from a table field, or `null`. */
-  readonly tableRows: (annotationId: string, key: string) => TableRowsExtra | null;
+  /**
+   * New rows and the note of those that went away from a table field, or `null`. With `parent` (a nested table, decision
+   * 27 of #4119): the sub-table of that row of the field's tree; the new rows are those of the whole tree, the note
+   * counts the rows that left that sub-table.
+   */
+  readonly tableRows: (
+    annotationId: string,
+    key: string,
+    parent?: RowParent,
+  ) => TableRowsExtra | null;
   /**
    * Large groups: how many annotations to show at first and how many the "show
    * more" button adds each time, with the button text. `null`: all.

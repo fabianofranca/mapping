@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../../src/model';
 import { addTypedAnnotation, createMarking } from '../../src/model';
 import { channelStorageKey } from '../../src/utils/channel';
+import { nestedWorld } from '../model/nestedFixtures';
 import { build, type Raw } from '../model/refColumnFixtures';
+import { signal } from '@preact/signals';
 
 // State of the Table window: the location, follow selection and the view.
 
@@ -194,5 +196,62 @@ describe('the view', () => {
     const m = await load();
     expect(() => m.setTableView('columns')).not.toThrow();
     expect(m.tableView.value).toBe('columns');
+  });
+});
+
+describe('rowLocation (decision 25 of #4119)', () => {
+  it('a top-level row is level 1 with the row selected', async () => {
+    const m = await load();
+    const p = nestedWorld();
+    expect(m.rowLocation(p, 'P', 'variations', 'V2')).toEqual({
+      annotationId: 'P',
+      fieldKey: 'variations',
+      steps: [],
+      rowId: 'V2',
+    });
+  });
+
+  it('a nested row carries the rows above it as steps', async () => {
+    const m = await load();
+    const p = nestedWorld();
+    expect(m.rowLocation(p, 'P', 'variations', 'X1')).toEqual({
+      annotationId: 'P',
+      fieldKey: 'variations',
+      steps: [
+        { rowId: 'V1', column: 'options' },
+        { rowId: 'O1', column: 'extras' },
+      ],
+      rowId: 'X1',
+    });
+  });
+
+  it('a row that is gone stays on level 1, and clampTableLocation cuts it', async () => {
+    const m = await load();
+    const p = nestedWorld();
+    const location = m.rowLocation(p, 'P', 'variations', 'GONE');
+    expect(location.steps).toEqual([]);
+    m.setTableLocation(location);
+    m.clampTableLocation(p);
+    expect(m.tableLocation.value?.rowId).toBeNull();
+  });
+
+  it('revealTableRow lands the window on a nested row', async () => {
+    const m = await load();
+    const p = nestedWorld();
+    const ui = { selection: signal<unknown>(null) } as unknown as Parameters<
+      typeof m.revealTableRow
+    >[0];
+    expect(
+      m.revealTableRow(ui, p, m.rowLocation(p, 'P', 'variations', 'O2'), {
+        column: null,
+      }),
+    ).toBe(true);
+    expect(m.tableLocation.value).toEqual({
+      annotationId: 'P',
+      fieldKey: 'variations',
+      steps: [{ rowId: 'V1', column: 'options' }],
+      rowId: 'O2',
+    });
+    expect(m.tableFocus.value).toEqual({ column: null });
   });
 });

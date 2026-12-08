@@ -7,7 +7,7 @@ import {
 } from './refGrammar';
 import type { RowAnyRef, SubRef } from './refGrammar';
 import { tableShapeOfField } from './rowAddress';
-import { findTableRow, nestedTablesOf, type TreeRow } from './tableTree';
+import { findTableRow, nestedTablesOf, rowPathText } from './tableTree';
 import { parseMarkdown, inlinesToText } from './markdown';
 import type { MarkdownBlock, MarkdownInline } from './markdown';
 import { memoByProject, projectIndex } from './projectIndex';
@@ -16,7 +16,7 @@ import { fieldOf, typeOfAnnotation } from './specLookup';
 import { fieldLabel, typeName } from './typedDisplay';
 import type { Thread, ThreadMessage } from './thread';
 import { threadSubject } from './threadView';
-import type { Annotation, JsonValue, Project } from './types';
+import type { Annotation, Project } from './types';
 
 // Thread citations (Comments stage, decisions 28, 29 and 33). A citation is a plain markdown
 // link, `[<label>](mapping://<project>/<letter>/<code>…)`, with no new syntax. Here:
@@ -457,23 +457,6 @@ const labelField: Labeler<TargetOf<'field'>> = (ctx, t) => {
   const field = type ? fieldOf(type, t.key) : null;
   return field ? fieldLabel(field) : t.key;
 };
-
-/** Text of the `rowLabel` column; without it, the row's position (1, 2…), as in `refLabel`. */
-function rowText(value: JsonValue | undefined, index: number): string {
-  if (typeof value === 'string' && value !== '') return value;
-  if (typeof value === 'number') return String(value);
-  return `#${index + 1}`;
-}
-
-/** A row's text with the rows above it: `<outer row> › <row>`, each by the `rowLabel` of its own table. */
-function rowPathText(row: TreeRow): string {
-  const parts: string[] = [];
-  for (let at: TreeRow | null = row; at !== null; at = at.parent) {
-    const column = at.table?.rowLabel;
-    parts.unshift(rowText(column ? at.row[column] : undefined, at.index));
-  }
-  return parts.join(' › ');
-}
 
 const labelRow: Labeler<TargetOf<'row'>> = (ctx, t) => {
   const a = annotationOf(ctx, t.annotationId);
