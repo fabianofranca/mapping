@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMPONENT_DRAG_MIME, draggedComponent } from '../../src/app/componentDrag';
+import { draggedComponent } from '../../src/app/componentDrag';
+import { cancelPaletteDrag } from '../../src/app/paletteDrag';
 import { t } from '../../src/i18n';
 import { createStyle } from '../../src/model';
 import { locale } from '../../src/store/settings';
@@ -222,83 +223,77 @@ describe('Library palette', () => {
 });
 
 describe('dragging from the palette', () => {
+  afterEach(cancelPaletteDrag);
   const li = (name: string) =>
     screen
       .getByText(name, { selector: '.library-type-name' })
       .closest('li') as HTMLElement;
 
-  it('the item is draggable and records the MIME and the type being dragged', async () => {
+  function pointer(
+    type: string,
+    target: EventTarget,
+    x: number,
+    y: number,
+    kind = 'mouse',
+  ) {
+    const e = new Event(type, { bubbles: true, cancelable: true }) as PointerEvent;
+    Object.defineProperties(e, {
+      clientX: { value: x },
+      clientY: { value: y },
+      pointerId: { value: 1 },
+      pointerType: { value: kind },
+      isPrimary: { value: true },
+      button: { value: 0 },
+    });
+    target.dispatchEvent(e);
+  }
+
+  it('the row is not an HTML5 draggable; a pointer press and move starts the chip and records the type', async () => {
     const harness = await libraryHarness();
     Object.assign(harness.canvas, { setDropTarget: vi.fn() });
     renderLibrary(harness);
     const item = li('Button');
-    expect(item.getAttribute('draggable')).toBe('true');
-    const data = new Map<string, string>();
-    const event = new Event('dragstart', { bubbles: true }) as DragEvent;
-    Object.defineProperty(event, 'dataTransfer', {
-      value: {
-        setData: (k: string, v: string) => data.set(k, v),
-        setDragImage: vi.fn(),
-        effectAllowed: 'none',
-      },
-    });
-    item.dispatchEvent(event);
-    expect(JSON.parse(data.get(COMPONENT_DRAG_MIME) ?? '{}')).toEqual({
-      specId: 'material3',
-      typeId: 'm3-button',
-    });
+    expect(item.hasAttribute('draggable')).toBe(false);
+    pointer('pointerdown', item, 50, 50);
+    pointer('pointermove', window, 80, 50);
     expect(draggedComponent()).toEqual({ specId: 'material3', typeId: 'm3-button' });
-    item.dispatchEvent(new Event('dragend', { bubbles: true }));
+    const ghost = document.querySelector('.palette-drag-ghost');
+    expect(ghost?.textContent).toBe('Button');
+    expect(ghost?.querySelector('.icon')).toBeNull();
+    pointer('pointermove', window, 90, 60);
+    expect((ghost as HTMLElement).style.transform).toContain('90px');
+    pointer('pointerup', window, 90, 60);
+    expect(document.querySelectorAll('.palette-drag-ghost')).toHaveLength(0);
     expect(draggedComponent()).toBeNull();
   });
 
-  it('the drag image is a chip with the type name, outside the Palette, and never stays behind', async () => {
-    vi.useFakeTimers();
-    try {
-      const harness = await libraryHarness();
-      Object.assign(harness.canvas, { setDropTarget: vi.fn() });
-      renderLibrary(harness);
-      const start = (name: string) => {
-        const setDragImage = vi.fn();
-        const event = new Event('dragstart', { bubbles: true }) as DragEvent;
-        Object.defineProperty(event, 'dataTransfer', {
-          value: { setData: vi.fn(), setDragImage, effectAllowed: 'none' },
-        });
-        li(name).dispatchEvent(event);
-        return setDragImage;
-      };
-      const ghosts = () => document.querySelectorAll('.palette-drag-ghost');
+  it('a container type shows the container icon in the chip', async () => {
+    const harness = await libraryHarness();
+    Object.assign(harness.canvas, { setDropTarget: vi.fn() });
+    renderLibrary(harness);
+    pointer('pointerdown', li('Column'), 50, 50);
+    pointer('pointermove', window, 80, 50);
+    expect(
+      document.querySelector('.palette-drag-ghost')?.querySelector('.icon'),
+    ).not.toBeNull();
+  });
 
-      const button = start('Button');
-      expect(button).toHaveBeenCalledTimes(1);
-      const el = button.mock.calls[0]?.[0] as HTMLElement;
-      expect(el.isConnected).toBe(true);
-      expect(el.classList.contains('palette-drag-ghost')).toBe(true);
-      expect(el.textContent).toBe('Button');
-      expect(el.getAttribute('aria-hidden')).toBe('true');
-      expect(el.hasAttribute('style')).toBe(false);
-      expect(el.querySelector('.icon')).toBeNull();
-
-      start('Column');
-      expect(ghosts()).toHaveLength(1);
-      expect(ghosts()[0]?.querySelector('.icon')).not.toBeNull();
-
-      vi.runAllTimers();
-      expect(ghosts()).toHaveLength(0);
-
-      start('Button');
-      expect(ghosts()).toHaveLength(1);
-      li('Button').dispatchEvent(new Event('dragend', { bubbles: true }));
-      expect(ghosts()).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('a press on the Add button does not start a drag', async () => {
+    const harness = await libraryHarness();
+    renderLibrary(harness);
+    pointer('pointerdown', addButton('Button'), 50, 50);
+    pointer('pointermove', window, 120, 50);
+    expect(document.querySelector('.palette-drag-ghost')).toBeNull();
+    expect(draggedComponent()).toBeNull();
   });
 
   it('read-only: the item does not drag', async () => {
     const harness = await libraryHarness({ readOnly: true });
     renderLibrary(harness);
-    expect(li('Button').getAttribute('draggable')).toBe('false');
+    pointer('pointerdown', li('Button'), 50, 50);
+    pointer('pointermove', window, 120, 50);
+    expect(document.querySelector('.palette-drag-ghost')).toBeNull();
+    expect(li('Button').getAttribute('title')).toBeNull();
   });
 });
 
@@ -337,7 +332,10 @@ describe('Library palette in View', () => {
     const button = addButton('Button');
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('title')).toBe(t('library.editOnly'));
-    expect(document.querySelector('[draggable="true"]')).toBeNull();
+    const row = screen
+      .getByText('Button', { selector: '.library-type-name' })
+      .closest('li');
+    expect(row?.getAttribute('title')).toBeNull();
   });
 });
 
@@ -379,6 +377,28 @@ describe('Library palette — styles of a type (stage #4147, TS7, decision 30)',
     expect(created?.values?.label).toBe('Save');
     harness.store.undo();
     expect(harness.project().annotations).toHaveLength(before);
+  });
+
+  it('a style row does not drag', async () => {
+    const harness = await withStyle();
+    renderLibrary(harness);
+    const row = document.querySelector('.library-type-style') as HTMLElement;
+    for (const [type, x] of [
+      ['pointerdown', 50],
+      ['pointermove', 120],
+    ] as const) {
+      const e = new Event(type, { bubbles: true }) as PointerEvent;
+      Object.defineProperties(e, {
+        clientX: { value: x },
+        clientY: { value: 50 },
+        pointerId: { value: 1 },
+        pointerType: { value: 'mouse' },
+        isPrimary: { value: true },
+        button: { value: 0 },
+      });
+      (type === 'pointerdown' ? row : window).dispatchEvent(e);
+    }
+    expect(document.querySelector('.palette-drag-ghost')).toBeNull();
   });
 
   it('a type without styles keeps its row as it was', async () => {

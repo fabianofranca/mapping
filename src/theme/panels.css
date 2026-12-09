@@ -897,6 +897,9 @@ button.tree-toggle:hover {
   justify-content: space-between;
   gap: var(--space-0-5) var(--space-2);
   min-height: var(--row-height);
+  /* A vertical swipe scrolls the list; a horizontal one is the Palette drag (src/app/paletteDrag.ts). */
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .library-type-style {
