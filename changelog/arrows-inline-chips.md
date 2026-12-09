@@ -7,3 +7,4 @@
 ## Adicionado
 
 - The mention face (`mentionFaceOf`, registered by `peopleLookupOf`), the avatar colors a component drawing uses (`PERSON_DRAWING_COLORS`) and the reserved `$mentionText.<key>` and `$mentionFaces` drawing values (`mentionDrawingValues`), the base of the mention chip on the note (C1, #4539).
+- The mention chip in the `markdown` run item: each `@[email]` outside code in a note's text becomes a pill with the person's avatar (initials or photo) and current name, laid out as an unbreakable atom (`SceneTextRun.avatar`, `mentionChipGeometry`, `withAlpha` exported); no format key added (C2, #4540).

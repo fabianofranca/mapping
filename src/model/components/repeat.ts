@@ -43,7 +43,10 @@ import type {
   TextRunTemplate,
 } from './componentFormat';
 import { isBranchingTemplate, isMarkdownItem, isRunsTable } from './componentFormat';
-import { markdownRuns } from './markdownRuns';
+import { markdownRuns, type MentionFaces } from './markdownRuns';
+import { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX } from '../componentValues';
+import type { MentionFace } from '../mentions';
+import { normalizeEmail } from '../threadUsers';
 import { defaultMonoFamily, type ResolvedTokens } from './tokens';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
@@ -272,6 +275,30 @@ export interface ExpandedComponent {
 }
 
 /**
+ * The stored text and the faces of a mention chip (stage #4537, decisions 1 and 4): only a `markdown` item whose
+ * text is exactly `{ "$field": <key> }` and a scope that holds `$mentionText.<key>` reads them; any other
+ * expression around the field draws the `@Name` text, as before.
+ */
+function mentionSource(
+  expr: unknown,
+  scope: Readonly<Record<string, FieldValue>>,
+): { text: string; faces: MentionFaces } | undefined {
+  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return undefined;
+  const keys = Object.keys(expr);
+  const key = (expr as Record<string, unknown>)['$field'];
+  if (keys.length !== 1 || typeof key !== 'string') return undefined;
+  const text = scope[`${MENTION_TEXT_PREFIX}${key}`];
+  if (typeof text !== 'string') return undefined;
+  const faces = new Map<string, MentionFace>();
+  const rows = scope[MENTION_FACES_FIELD];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const face = row as unknown as MentionFace;
+    if (typeof face?.email === 'string') faces.set(normalizeEmail(face.email), face);
+  }
+  return { text, faces };
+}
+
+/**
  * The component without `repeat` and the values with the rows' extra fields. Without a `repeat`
  * in the template it returns the same objects. Each row's `template` is `hug` on the rows axis
  * unless it says otherwise; the node becomes a frame that is `hug` on that axis and `fill` on
@@ -389,12 +416,16 @@ export function expandRepeats(
    * columns are already the scoped extra fields). Its style objects are copied into the runs as they
    * are, so an expression in one is evaluated by the engine like in any run.
    */
-  const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] =>
-    markdownRuns(
-      evaluateText(item.markdown, { ...values, ...extra }, ''),
+  const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] => {
+    const scope = { ...values, ...extra };
+    const mention = mentionSource(item.markdown, scope);
+    return markdownRuns(
+      mention?.text ?? evaluateText(item.markdown, scope, ''),
       item,
       defaultMonoFamily(tokens),
+      mention?.faces,
     );
+  };
 
   const expandRuns = (node: TemplateNode): TemplateNode => {
     if (node.type !== 'text' || !(node.runs ?? []).some(isExpandedRunsItem)) return node;

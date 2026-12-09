@@ -275,7 +275,7 @@ export function isFormatColor(text: string): boolean {
  * The color with its alpha multiplied by `alpha` (0 to 1), in `#rrggbbaa`. `none`, `transparent`
  * and anything that is not an understood color stay as they are.
  */
-function withAlpha(color: string, alpha: number): string {
+export function withAlpha(color: string, alpha: number): string {
   const text = color.trim();
   const rgba = parseFormatColor(text);
   if (!rgba) return color;
