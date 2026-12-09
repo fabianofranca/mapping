@@ -258,7 +258,15 @@ function drawingsOf(
     cache = createDrawingCache();
     drawingCaches.set(fonts, cache);
   }
-  return cache(project, refs.loaded.catalog, measurerFor(fonts), 0);
+  return cache(
+    project,
+    refs.loaded.catalog,
+    measurerFor(fonts),
+    0,
+    undefined,
+    undefined,
+    refs.loaded.people,
+  );
 }
 
 /**

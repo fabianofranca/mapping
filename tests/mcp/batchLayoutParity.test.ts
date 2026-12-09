@@ -22,6 +22,8 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { peopleLibrary, SPEC_ID as PEOPLE_SPEC } from '../support/peopleMentionsLibrary';
+import { createPerson, personFilePath, serializePerson } from '../../src/model';
 
 // Parity of the batch's layout (stage #3560, decision 7): the batch lays out the materialized trees at its flushes
 // (before an operation that is not on the blind list, and at the end), and `layoutEach: true` (test only) lays out after
@@ -991,5 +993,71 @@ describe('the deferred layout equals the per-operation layout', () => {
     const widest = Math.max(...each.project.markings.map((m) => m.rect.width));
     expect(widest).toBeGreaterThan(100);
     expect(deferred.project).toEqual(each.project);
+  });
+});
+
+// Mentions (stage #4149, MN3): the batch measures `@Name` from the project's people, in both modes, and a hug card whose
+// summary mentions Ana is as wide as the one that spells `@Ana`.
+describe('the batch layout reads the people', () => {
+  let people: LoadedProject;
+
+  beforeAll(async () => {
+    const dir = join(base, 'people-project');
+    const lib = join(dir, 'specs', PEOPLE_SPEC);
+    mkdirSync(join(lib, 'components'), { recursive: true });
+    cpSync(join(FIXTURES, 'people-mentions'), lib, { recursive: true });
+    const cardFile = join(lib, 'components', 'card.json');
+    const card = JSON.parse(readFileSync(cardFile, 'utf8')) as Record<string, unknown>;
+    writeFileSync(
+      cardFile,
+      JSON.stringify({ ...card, sizing: { width: 'hug', height: 'hug' } }),
+    );
+    writeFileSync(
+      join(dir, 'mapping.json'),
+      serialize(peopleLibrary({ hug: true }).base),
+    );
+    const id = '11111111-1111-4111-8111-111111111111';
+    mkdirSync(join(dir, 'people'), { recursive: true });
+    writeFileSync(
+      join(dir, personFilePath(id)),
+      serializePerson(
+        createPerson({
+          id,
+          name: 'Ana',
+          email: 'ana@example.com',
+          at: '2026-12-01T00:00:00.000Z',
+        }),
+      ),
+    );
+    people = await loadProject(roots, await findProject(roots, 'people-project'));
+  });
+
+  const card = (summary: string): Operation[] => [
+    { ...SCREEN, width: 900, height: 600 },
+    op({
+      op: 'create_marking',
+      as: '$card',
+      container: '$screen',
+      rect: { x: 10, y: 10, width: 240, height: 96 },
+      annotation: { type: `${PEOPLE_SPEC}/review-card`, values: { summary } },
+    }),
+  ];
+
+  async function run(summary: string, each: boolean) {
+    vi.restoreAllMocks();
+    sequentialIds();
+    const result = await runBatch(people, card(summary), io(each));
+    expect(result.errors).toEqual([]);
+    return result.project.markings.at(-1)!.rect;
+  }
+
+  it('lays out the same in both modes and measures the name', async () => {
+    const deferred = await run('Ask @[ana@example.com]', false);
+    const each = await run('Ask @[ana@example.com]', true);
+    const spelled = await run('Ask @Ana', true);
+    const email = await run('Ask @[zzzz@example.com]', true);
+    expect(deferred).toEqual(each);
+    expect(each.width).toBe(spelled.width);
+    expect(email.width).toBeGreaterThan(each.width);
   });
 });
