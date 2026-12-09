@@ -3426,6 +3426,8 @@ function collectIssues(
       for (const [key, v] of Object.entries(input.preview)) {
         if (Array.isArray(v))
           checkPreviewRows(v, join('preview', key), out, previewDepth(version));
+        else if (isRecord(v))
+          checkPreviewCell(v, join('preview', key), out, previewDepth(version));
         else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
           add(
             out,
@@ -3632,20 +3634,39 @@ function previewDepth(version: unknown): number {
 }
 
 /**
- * Rows of a `table` field's `preview`: objects with text, number or null values; from formatVersion 4 a cell may be
- * the list of the rows of a nested table (`depth` is how many levels the rows may still go down, the rows themselves included).
+ * Rows of a `table` field's `preview`: objects whose cells are text, a number, null, a nested table's rows (from
+ * formatVersion 4; `depth` is how many levels the rows may still go down, the rows themselves included) or an
+ * `object` column's plain object.
  */
 function checkPreviewRows(rows: unknown[], path: string, out: Ctx, depth: number): void {
   rows.forEach((row, i) => {
     const at = `${path}[${i}]`;
     if (!isRecord(row)) return add(out, at, 'expected an object (a row)');
-    for (const [column, v] of Object.entries(row)) {
-      if (Array.isArray(v) && depth > 1)
-        checkPreviewRows(v, join(at, column), out, depth - 1);
-      else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
-        add(out, join(at, column), 'expected text, a number or null');
-    }
+    for (const [column, v] of Object.entries(row))
+      checkPreviewCell(v, join(at, column), out, depth);
   });
+}
+
+/** A value inside a preview row or an `object` field's preview: a leaf, a list of rows (a table) or an object (its inner values). */
+function checkPreviewCell(v: unknown, path: string, out: Ctx, depth: number): void {
+  if (Array.isArray(v) && depth > 1) checkPreviewRows(v, path, out, depth - 1);
+  else if (isRecord(v) && !Array.isArray(v)) checkPreviewObject(v, path, out, depth);
+  else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
+    add(out, path, 'expected text, a number or null');
+}
+
+/** The inner values of an `object` field's preview: a list inside is a table's rows, with the same depth as a top-level table. */
+function checkPreviewObject(
+  object: Record<string, unknown>,
+  path: string,
+  out: Ctx,
+  depth: number,
+): void {
+  for (const [key, inner] of Object.entries(object)) {
+    const at = join(path, key);
+    if (Array.isArray(inner)) checkPreviewRows(inner, at, out, depth);
+    else checkPreviewCell(inner, at, out, depth);
+  }
 }
 
 function formatIssue(issue: ComponentIssue): string {
