@@ -11,7 +11,7 @@ import type {
   SpecRefColumn,
 } from './spec';
 import { meaningValues } from './annotationValues';
-import { columnAtPath, toPath } from './objectPath';
+import { columnAtPath, getIn, toPath } from './objectPath';
 import { resolveTypeItems } from './specChildren';
 import { fieldOf, getSpec, sharesTag, typeOfAnnotation } from './specLookup';
 import {
@@ -201,7 +201,9 @@ export function refTargetText(p: Project, ref: RefValue): string | null {
       return rowLabel ? text(target.row[rowLabel]) : null;
     }
     case 'field':
-      return text(meaningValues(p, target.annotation)?.[target.key]);
+      return text(
+        getIn(meaningValues(p, target.annotation) ?? undefined, toPath(target.key)),
+      );
   }
 }
 

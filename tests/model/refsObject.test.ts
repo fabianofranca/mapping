@@ -7,6 +7,7 @@ import {
   getBacklinks,
   isRefAccepted,
   parseRefValue,
+  refTargetText,
   refsOf,
   resolveRef,
   setFieldValue,
@@ -249,5 +250,14 @@ describe('the references an annotation makes', () => {
       ['A', 'meta.owner'],
       ['A', 'link'],
     ]);
+  });
+});
+
+describe('refTargetText of a subfield', () => {
+  it('reads the value at the dotted path, as a flat field is read', () => {
+    const p = world();
+    expect(refTargetText(p, ref({ annotationId: 'A2', key: 'form.fieldName' }))).toBe(
+      'email',
+    );
   });
 });

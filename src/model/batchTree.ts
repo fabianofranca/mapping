@@ -8,11 +8,12 @@ import {
   type TreeNode,
   type TreeProblem,
 } from './intentTree';
+import { isRecord } from './isRecord';
 import { projectIndex } from './projectIndex';
 import { fieldOf, findSpecType } from './specLookup';
 import { typeSlots } from './specSlots';
 import { checkSimpleValue, isEmptyValue } from './typed';
-import type { SpecAnnotationType, SpecField } from './spec';
+import type { SpecAnnotationType, SpecColumn, SpecSimpleColumn } from './spec';
 import type { AnnotationTypeRef, JsonValue, Marking, Project } from './types';
 
 // The creation rule of an intent tree (`docs/TREE-FORMAT.md`). Two passes over the same tree: the first lists every
@@ -209,37 +210,22 @@ function resolveNode(
   };
 }
 
-/** A `ref` field (checked elsewhere) or an `object` field (OB3 teaches the batch to check it). */
-function isRefOrObject(
-  field: SpecField,
-): field is Extract<SpecField, { type: 'ref' | 'object' }> {
-  return field.type === 'ref' || field.type === 'object';
+/** The problem of a table value (a list of rows, or `null`), or `null`; the rows are checked by the creation. */
+function tableProblem(node: string, path: string, value: JsonValue): TreeProblem | null {
+  return value === null || Array.isArray(value)
+    ? null
+    : problemAt(node, 'invalid-value', `field ${path}: a table is a list of rows`, {
+        key: path,
+      });
 }
 
-/** The problem of one value of `values`, or `null` (a `ref` is left to the creation, which resolves the alias). */
-function valueProblem(
-  type: SpecAnnotationType,
+/** The problem of a plain value (string, number, enum, date…) of a field at `path`, or `null`. */
+function simpleProblem(
   node: string,
-  key: string,
+  path: string,
+  field: SpecSimpleColumn,
   value: JsonValue,
 ): TreeProblem | null {
-  const field = fieldOf(type, key);
-  if (field === null) {
-    return problemAt(
-      node,
-      'unknown-field',
-      `the type "${type.id}" has no field "${key}"`,
-      { key },
-    );
-  }
-  if (isRefOrObject(field)) return null; // OB3: batch checks of object values
-  if (field.type === 'table') {
-    return value === null || Array.isArray(value)
-      ? null
-      : problemAt(node, 'invalid-value', `field ${key}: a table is a list of rows`, {
-          key,
-        });
-  }
   if (isEmptyValue(value)) return null;
   const bad = checkSimpleValue(field, value);
   if (bad === null) return null;
@@ -247,13 +233,83 @@ function valueProblem(
     node,
     bad,
     bad === 'unknown-option'
-      ? `field ${key}: "${String(value)}" is not one of its options`
-      : `field ${key}: the value is not a ${field.type}`,
+      ? `field ${path}: "${String(value)}" is not one of its options`
+      : `field ${path}: the value is not a ${field.type}`,
     {
-      key,
+      key: path,
       ...(field.type === 'enum' ? { options: field.options } : {}),
     },
   );
+}
+
+/**
+ * The problems of an object value: a non-object is `invalid-value`, an unknown subfield `unknown-field`, and every
+ * subfield is checked like a field of its type, at its dotted path (`null` clears and is always fine).
+ */
+function objectProblems(
+  node: string,
+  path: string,
+  field: Extract<SpecColumn, { type: 'object' }>,
+  value: JsonValue,
+): TreeProblem[] {
+  if (value === null) return [];
+  if (!isRecord(value)) {
+    return [
+      problemAt(
+        node,
+        'invalid-value',
+        `field ${path}: an object takes an object of its subfields`,
+        {
+          key: path,
+        },
+      ),
+    ];
+  }
+  return Object.entries(value).flatMap(([key, inner]) => {
+    const at = `${path}.${key}`;
+    const sub = field.fields.find((f) => f.key === key);
+    return sub === undefined
+      ? [
+          problemAt(node, 'unknown-field', `the object has no subfield "${at}"`, {
+            key: at,
+          }),
+        ]
+      : cellProblems(node, at, sub, inner);
+  });
+}
+
+/** The problems of one value of a field or subfield at `path` (a `ref` is left to the creation, which resolves the alias). */
+function cellProblems(
+  node: string,
+  path: string,
+  field: SpecColumn,
+  value: JsonValue,
+): TreeProblem[] {
+  if (field.type === 'ref') return [];
+  if (field.type === 'object') return objectProblems(node, path, field, value);
+  const found =
+    field.type === 'table'
+      ? tableProblem(node, path, value)
+      : simpleProblem(node, path, field, value);
+  return found === null ? [] : [found];
+}
+
+/** The problems of one value of `values`. */
+function valueProblemsOf(
+  type: SpecAnnotationType,
+  node: string,
+  key: string,
+  value: JsonValue,
+): TreeProblem[] {
+  const field = fieldOf(type, key);
+  if (field === null) {
+    return [
+      problemAt(node, 'unknown-field', `the type "${type.id}" has no field "${key}"`, {
+        key,
+      }),
+    ];
+  }
+  return cellProblems(node, key, field, value);
 }
 
 function valueProblems(p: Project, node: TreeNode, resolved: Resolved): TreeProblem[] {
@@ -262,8 +318,7 @@ function valueProblems(p: Project, node: TreeNode, resolved: Resolved): TreeProb
   if (type === undefined) return [];
   const found: TreeProblem[] = [];
   for (const [key, value] of Object.entries(node.values)) {
-    const bad = valueProblem(type, node.path, key, value);
-    if (bad !== null) found.push(bad);
+    found.push(...valueProblemsOf(type, node.path, key, value));
   }
   return found;
 }
