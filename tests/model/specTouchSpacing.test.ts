@@ -68,10 +68,10 @@ const root = (s: Json): Json => s.accessibility.touchTarget;
 const type = (s: Json): Json => s.layers[0].annotationTypes[0].accessibility.touchTarget;
 
 describe('formatVersion 27: touchTarget.spacing', () => {
-  it('the key is read at 27, which is no longer the current version (37 is), and 26 is still accepted', () => {
+  it('the key is read at 27, which is no longer the current version (38 is), and 26 is still accepted', () => {
     expect(ACCESSIBILITY_SPACING_VERSION).toBe(N);
-    expect(SPEC_FORMAT_VERSION).toBe(N + 10);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(N + 10);
+    expect(SPEC_FORMAT_VERSION).toBe(N + 11);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(N + 11);
     expect(SPEC_FORMAT_VERSIONS).toContain(N);
     expect(SPEC_FORMAT_VERSIONS).toContain(N - 1);
   });

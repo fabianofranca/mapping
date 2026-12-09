@@ -108,10 +108,10 @@ const windowSet = (s: Json): Json => s.containerClasses[1];
 const typeOf = (s: Json, i: number): Json => s.layers[0].annotationTypes[i];
 
 describe('formatVersion 21: version and valid shapes', () => {
-  it('31 is the current version, 27 and 21 still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(37);
+  it('38 is the current version, 27 and 21 still accepted', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(21);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(37);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(38);
   });
 
   it('a computed set, a chosen set and both together are accepted and read as written', () => {

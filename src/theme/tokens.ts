@@ -357,6 +357,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-dialog-lg-height': '640px',
   /** Width of the "On this page" column of the maximized Catalog page. */
   'size-catalog-index': '200px',
+  /** Minimum width of a key-number card (a ```facts block) in a Catalog document. */
+  'size-catalog-fact': '160px',
   /** Floor of the Catalog window's component list: about four rows stay reachable; the area above scrolls instead. */
   'size-catalog-list-min': '144px',
   'size-help-nav': '200px',

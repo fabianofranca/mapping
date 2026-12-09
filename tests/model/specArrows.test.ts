@@ -50,9 +50,9 @@ const issuesOf = (value: Json) => {
 };
 
 describe('formatVersion 36: arrows on the type', () => {
-  it('36 is the version of `arrows` and is in the list (37, of the marking scope, is the current one)', () => {
+  it('36 is the version of `arrows` and is in the list (38, of the free section, is the current one)', () => {
     expect(ARROWS_VERSION).toBe(36);
-    expect(SPEC_FORMAT_VERSION).toBe(37);
+    expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(36);
   });
 
