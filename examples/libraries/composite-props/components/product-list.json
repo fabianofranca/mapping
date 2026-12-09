@@ -1,0 +1,119 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "product-list",
+  "name": "Product list",
+  "description": "A product list: a row of filter chips (a `repeat` on `filters.chips`) and one row per item with its name and its price (a `repeat` on `items` that reads `price.amount` and `price.currency`).",
+  "size": { "width": 280, "height": 160 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "preview": {
+    "title": "Products",
+    "items": [
+      { "name": "Lamp", "price": { "amount": 40, "currency": "usd" } },
+      { "name": "Desk", "price": { "amount": 250, "currency": "eur" } }
+    ],
+    "filters": {
+      "mode": "all",
+      "chips": [
+        { "label": "In stock", "state": "on" },
+        { "label": "On sale", "state": "off" }
+      ]
+    }
+  },
+  "template": {
+    "type": "frame",
+    "name": "product-list",
+    "layout": { "type": "column", "gap": 8, "padding": 12 },
+    "fill": "#FFFFFF",
+    "cornerRadius": 8,
+    "stroke": { "color": "#CBD5E1", "width": 1 },
+    "width": "hug",
+    "height": "hug",
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Products" },
+        "font": { "size": 14, "weight": 700, "lineHeight": 20 },
+        "color": "#0F172A",
+        "width": "hug",
+        "height": "hug"
+      },
+      {
+        "type": "repeat",
+        "name": "chips",
+        "field": "filters.chips",
+        "direction": "row",
+        "gap": 6,
+        "template": {
+          "type": "frame",
+          "name": "chip",
+          "layout": { "type": "row", "padding": [2, 8] },
+          "width": "hug",
+          "height": "hug",
+          "cornerRadius": 10,
+          "fill": {
+            "$switch": "state",
+            "cases": { "on": "#7C3AED" },
+            "default": "#EDE9FE"
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "chip-label",
+              "text": { "$field": "label", "default": "" },
+              "font": { "size": 11, "weight": 600, "lineHeight": 16 },
+              "color": {
+                "$switch": "state",
+                "cases": { "on": "#FFFFFF" },
+                "default": "#5B21B6"
+              },
+              "width": "hug",
+              "height": "hug"
+            }
+          ]
+        }
+      },
+      {
+        "type": "repeat",
+        "name": "items",
+        "field": "items",
+        "direction": "column",
+        "gap": 4,
+        "template": {
+          "type": "frame",
+          "name": "item",
+          "layout": { "type": "row", "gap": 8 },
+          "width": "hug",
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "name": "item-name",
+              "text": { "$field": "name", "default": "" },
+              "font": { "size": 12, "weight": 400, "lineHeight": 16 },
+              "color": "#0F172A",
+              "width": 120,
+              "height": "hug"
+            },
+            {
+              "type": "text",
+              "name": "item-price",
+              "text": {
+                "$concat": [
+                  { "$field": "price.amount", "default": "0" },
+                  " ",
+                  { "$field": "price.currency", "default": "usd" }
+                ]
+              },
+              "font": { "size": 12, "weight": 700, "lineHeight": 16 },
+              "color": "#5B21B6",
+              "width": "hug",
+              "height": "hug"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

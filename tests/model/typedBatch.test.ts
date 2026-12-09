@@ -10,6 +10,7 @@ import {
   setTableCells,
   type JsonValue,
 } from '../../src/model';
+import { objectProject } from './objectFixtures';
 import { build, cell, E1, R1, R2 } from './refColumnFixtures';
 
 function expectCode(fn: () => unknown, code: string): void {
@@ -166,5 +167,32 @@ describe('setTableCells at a nested level (stage #4119, NT4)', () => {
       () => setTableCells(nestedWorld(), 'P', 'variations', 'O1', { extras: [] }),
       'invalid-value',
     );
+  });
+});
+
+describe('setFieldValues with object paths (stage #4557, OB3)', () => {
+  const subfields = (p: ReturnType<typeof objectProject>) =>
+    p.annotations.find((a) => a.id === 'A')?.values?.variant;
+
+  it('writes several subfields of one object at once, keeping the others', () => {
+    const p = setFieldValues(objectProject(), 'A', {
+      'variant.label': 'Ana',
+      'variant.size': 20,
+      title: 'T',
+    });
+    expect(subfields(p)).toMatchObject({ kind: 'initial', label: 'Ana', size: 20 });
+  });
+
+  it('is atomic: an unknown subfield or a wrong value writes nothing', () => {
+    const p = objectProject();
+    expectCode(
+      () => setFieldValues(p, 'A', { 'variant.label': 'Ana', 'variant.nothing': 1 }),
+      'unknown-field',
+    );
+    expectCode(
+      () => setFieldValues(p, 'A', { 'variant.label': 'Ana', 'variant.size': 'big' }),
+      'invalid-value',
+    );
+    expect(subfields(p)).toMatchObject({ label: null });
   });
 });

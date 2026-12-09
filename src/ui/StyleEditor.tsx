@@ -20,6 +20,7 @@ import { IconButton } from './controls';
 import { useEditor } from './EditorContext';
 import { SimpleEditor, StringEditor, type SimpleEditorProps } from './FieldEditors';
 import { TableEditor } from './TableField';
+import { TypedForm } from './TypedForm';
 
 // The values of one style in the configuration window (stage #4147, TS8, decision 31): one row per field a style may
 // set, edited with the Details' controls, each marked Linked or Copied (`isLinkedField`); a value the field refuses
@@ -155,6 +156,8 @@ function StyleFieldRow({
       </div>
       {field.type === 'table' ? (
         <TableValue field={field} value={value} readOnly={readOnly} onWrite={onWrite} />
+      ) : field.type === 'object' ? (
+        <ObjectValue field={field} value={value} readOnly={readOnly} onWrite={onWrite} />
       ) : (
         <ValueEditor
           id={id}
@@ -186,6 +189,25 @@ function ValueEditor({
 }) {
   const Editor = field.type === 'string' ? StringEditor : SimpleEditor;
   return <Editor field={field} {...rest} onSet={(next) => onWrite(next)} />;
+}
+
+interface ObjectValueProps {
+  readonly field: Extract<SpecField, { type: 'object' }>;
+  readonly value: JsonValue | undefined;
+  readonly readOnly: boolean;
+  readonly onWrite: (next: JsonValue | null) => ActionResult;
+}
+
+/** An object's inner fields in the style (decision 25 of #4557): the form edits the whole value, each edit one write. */
+function ObjectValue({ field, value, readOnly, onWrite }: ObjectValueProps) {
+  return (
+    <TypedForm
+      fields={[field]}
+      values={{ [field.key]: value }}
+      readOnly={readOnly}
+      onChange={(_key, next) => onWrite(next)}
+    />
+  );
 }
 
 interface TableValueProps {

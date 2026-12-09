@@ -5,6 +5,7 @@ import { findById, moveItem, normalizeOptionalName, updateById } from './project
 import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import { sameFieldValue } from './specStyles';
+import { conditionHolds } from './specFieldDisplay';
 import {
   DEFAULT_LABEL_TEXTS,
   isRecord,
@@ -15,14 +16,22 @@ import {
   tableRows,
   type LabelTexts,
 } from './refs';
-import { findTableRow, replaceSiblings, type TableShape } from './tableTree';
+import { columnAtPath, getIn, pathText, setIn, toPath } from './objectPath';
+import {
+  findTableRow,
+  replaceSiblings,
+  visitTableTree,
+  type TableShape,
+} from './tableTree';
 import {
   typeAppliesTo,
   type SpecAnnotationType,
   type SpecColumn,
   type SpecField,
+  type SpecObjectField,
   type SpecRefAccepts,
   type SpecSimpleColumn,
+  type SpecTableColumn,
 } from './spec';
 import {
   childTypeIds,
@@ -49,8 +58,9 @@ import type {
 // links with `allowedChildren`/`requiresOwner` and conversion to a free annotation. See
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
-import { checkSimpleValue, isEmptyFieldValue, isEmptyValue } from './fieldValues';
+import { checkSimpleValue, isEmptyValue } from './fieldValues';
 import {
+  isEmptyStored,
   resolvedPlain,
   styleLinkedValue,
   styleOf,
@@ -64,11 +74,21 @@ export {
   type ValueProblem,
 } from './fieldValues';
 
-/** Initial value of the field: the `default`, `[]` for `table` and `null` for the rest. */
+/**
+ * Initial value of a field or column: the `default`, `[]` for `table`, an object built from the inner defaults for
+ * `object` (`{}` when none has one, a nested table with no rows) and `null` for the rest.
+ */
+function initialValue(field: SpecColumn): JsonValue {
+  if (field.type === 'table') return []; // a nested table (`formatVersion` 34) starts with no rows
+  if (field.type === 'object') {
+    return Object.fromEntries(field.fields.map((f) => [f.key, initialValue(f)]));
+  }
+  return field.type === 'ref' ? null : (field.default ?? null);
+}
+
+/** Initial value of the field: the `default`, `[]` for `table`, the inner defaults for `object` and `null` for the rest. */
 export function defaultFieldValue(field: SpecField): JsonValue {
-  if (field.type === 'table') return [];
-  if (field.type === 'ref') return null;
-  return field.default ?? null;
+  return initialValue(field);
 }
 
 /** Initial values of an annotation of the type: all the fields, in the type's order. */
@@ -78,8 +98,7 @@ export function defaultValues(type: SpecAnnotationType): TypedValues {
 
 /** Initial value of a cell: the column's `default`; `null` in a `ref` column and with no default. */
 export function defaultColumnValue(column: SpecColumn): JsonValue {
-  if (column.type === 'table') return []; // a nested table (`formatVersion` 34) starts with no rows
-  return column.type === 'ref' ? null : (column.default ?? null);
+  return initialValue(column);
 }
 
 function newRow(columns: readonly SpecColumn[], rowId: string): TableRow {
@@ -256,11 +275,15 @@ function updateValues(
   };
 }
 
-/** Normalizes (empty text → `null`) and validates the value of a simple field. */
-function checkedSimple(field: SpecSimpleColumn, value: JsonValue): JsonValue {
-  if (isEmptyFieldValue(field, value)) return null;
+/** Normalizes (empty text → `null`) and validates the value of a simple field; `at` names it in the failure. */
+function checkedSimple(
+  field: SpecSimpleColumn,
+  value: JsonValue,
+  at: string = field.key,
+): JsonValue {
+  if (isEmptyValue(value, field)) return null;
   const problem = checkSimpleValue(field, value);
-  if (problem) fail(problem, field.key);
+  if (problem) fail(problem, at);
   return value;
 }
 
@@ -282,33 +305,108 @@ function checkedRef(
   return { ...ref };
 }
 
+/** The rows of a table written inside a whole object: each a record with a text `_id`, its cells checked like a cell's. */
+function checkedRows(
+  p: Project,
+  annotationId: string,
+  table: SpecTableColumn,
+  at: string,
+  value: JsonValue,
+): JsonValue {
+  if (value === null) return [];
+  if (!Array.isArray(value)) return fail('invalid-value', at);
+  return value.map((row) => {
+    if (!isRecord(row) || typeof row._id !== 'string') return fail('invalid-value', at);
+    const cells: Record<string, JsonValue> = { _id: row._id };
+    for (const [column, cell] of Object.entries(row)) {
+      if (column === '_id') continue;
+      const col =
+        table.columns.find((c) => c.key === column) ??
+        fail('unknown-field', `${at}.${column}`);
+      cells[column] =
+        col.type === 'table'
+          ? checkedRows(p, annotationId, col, `${at}.${column}`, cell)
+          : checkedLeaf(p, annotationId, col, `${at}.${column}`, cell);
+    }
+    return cells;
+  });
+}
+
 /**
- * Sets the value of a simple or `ref` field (`null` clears). `table` uses the row operations.
- * The reference must exist and be accepted by the field. A key that is not a field of the type
- * fails with `unknown-field`.
+ * A whole object written at once: `null` clears; otherwise a record whose every key is an inner field, each value
+ * checked as it would be written alone (an inner table takes its rows). Absent keys stay absent.
+ */
+function checkedObject(
+  p: Project,
+  annotationId: string,
+  field: SpecObjectField,
+  at: string,
+  value: JsonValue,
+): JsonValue {
+  if (value === null) return null;
+  if (!isRecord(value)) return fail('invalid-value', at);
+  const written: Record<string, JsonValue> = {};
+  for (const [key, inner] of Object.entries(value)) {
+    const where = `${at}.${key}`;
+    const column =
+      field.fields.find((f) => f.key === key) ?? fail('unknown-field', where);
+    written[key] =
+      column.type === 'table'
+        ? checkedRows(p, annotationId, column, where, inner)
+        : checkedLeaf(p, annotationId, column, where, inner);
+  }
+  return written;
+}
+
+/** The value of a field or column that is not a table (a table is edited by its rows), checked against it. */
+function checkedLeaf(
+  p: Project,
+  annotationId: string,
+  field: SpecColumn,
+  at: string,
+  value: JsonValue,
+): JsonValue {
+  if (field.type === 'table') return fail('invalid-value', at);
+  if (field.type === 'object') return checkedObject(p, annotationId, field, at, value);
+  return field.type === 'ref'
+    ? checkedRef(p, annotationId, field.accepts, at, value)
+    : checkedSimple(field, value, at);
+}
+
+/**
+ * Sets the value of a simple, `ref` or `object` field, at a path through objects (`null` clears). `table` uses the
+ * row operations. The reference must exist and be accepted by the field. A key that is not a field of the type
+ * (or of the object) fails with `unknown-field`. A key and a one-key list are the same, as a dotted text and its
+ * keys are.
  */
 export function setFieldValue(
   p: Project,
   annotationId: string,
-  key: string,
+  path: string | readonly string[],
   value: JsonValue,
 ): Project {
-  return setFieldValues(p, annotationId, { [key]: value });
+  return setFieldValues(p, annotationId, { [pathText(toPath(path))]: value });
 }
 
-/** Already validated value of a simple or `ref` field of the type (`table` and an unknown key fail). */
+/**
+ * Already validated value at `path` (the keys of a top-level field and, below it, of the objects) of the type: a
+ * `table` and an unknown key fail, and so does a step through a field that is not an object.
+ */
 function fieldValueOf(
   p: Project,
   type: SpecAnnotationType,
   annotationId: string,
-  key: string,
+  path: readonly string[],
   value: JsonValue,
 ): JsonValue {
-  const field = fieldOf(type, key) ?? fail('unknown-field', key);
-  if (field.type === 'table') fail('invalid-value', key);
-  return field.type === 'ref'
-    ? checkedRef(p, annotationId, field.accepts, key, value)
-    : checkedSimple(field, value);
+  const [head = '', ...rest] = path;
+  let field: SpecColumn = fieldOf(type, head) ?? fail('unknown-field', head);
+  const at = pathText(path);
+  for (const key of rest) {
+    if (field.type !== 'object') fail('invalid-value', at);
+    field = field.fields.find((f) => f.key === key) ?? fail('unknown-field', at);
+  }
+  return checkedLeaf(p, annotationId, field, at, value);
 }
 
 /**
@@ -330,8 +428,41 @@ function followStyle(
 }
 
 /**
+ * The top-level object after a write below it: when the field follows a style and stores nothing, the style's object is
+ * the base, so the other subfields keep the style's values; the result stored empty when it equals the style's.
+ */
+function writtenInside(
+  p: Project,
+  a: Annotation,
+  type: SpecAnnotationType,
+  current: Readonly<Record<string, JsonValue>>,
+  path: readonly string[],
+  checked: JsonValue,
+): JsonValue {
+  const [head = '', ...rest] = path;
+  const style = styleOf(p, a);
+  const field = fieldOf(type, head);
+  const given = style && field ? styleLinkedValue(style, field) : undefined;
+  if (field === null || given === undefined) return setIn(current[head], rest, checked);
+  const base = isEmptyStored(current[head], field) ? given : current[head];
+  const written = setIn(base, rest, checked);
+  return sameFieldValue(field, given, written) ? null : written;
+}
+
+/** Fails with `duplicate-id` when a row `_id` repeats in the tree of the top-level field (a whole object may hold rows). */
+function assertUniqueRowIds(value: JsonValue | undefined, field: SpecColumn): void {
+  if (field.type !== 'object') return;
+  const seen = new Set<string>();
+  visitTableTree(value, field, ({ row }) => {
+    if (seen.has(row._id)) fail('duplicate-id', row._id);
+    seen.add(row._id);
+  });
+}
+
+/**
  * Sets several fields at once (a single project update, one undo entry), with the same rules as
- * `setFieldValue` for each value. If any fails, nothing is written.
+ * `setFieldValue` for each value; a key may be a dotted path through objects (`variant.label`). If any fails,
+ * nothing is written.
  */
 export function setFieldValues(
   p: Project,
@@ -341,33 +472,95 @@ export function setFieldValues(
   return updateValues(p, annotationId, (current, type, a) => {
     const next: Record<string, JsonValue> = { ...current };
     for (const [key, value] of Object.entries(values)) {
-      next[key] = followStyle(p, a, type, key, fieldValueOf(p, type, a.id, key, value));
+      const path = toPath(key);
+      const checked = fieldValueOf(p, type, a.id, path, value);
+      const head = path[0] ?? key;
+      next[head] =
+        path.length === 1
+          ? followStyle(p, a, type, head, checked)
+          : writtenInside(p, a, type, next, path, checked);
+      const top = fieldOf(type, head);
+      if (top) assertUniqueRowIds(next[head], top);
     }
     return next;
   });
 }
 
-function tableField(type: SpecAnnotationType, key: string) {
-  const field = fieldOf(type, key) ?? fail('unknown-field', key);
-  if (field.type !== 'table') fail('invalid-value', key);
+/** The top-level field a row operation works in: a `table`, or an `object` that holds tables (the key's first step). */
+function rowRoot(
+  type: SpecAnnotationType,
+  key: string,
+): SpecField & { type: 'table' | 'object' } {
+  const head = toPath(key)[0] ?? key;
+  const field = fieldOf(type, head) ?? fail('unknown-field', head);
+  if (field.type !== 'table' && field.type !== 'object') fail('invalid-value', head);
   return field;
 }
 
-/** Items of the table value (keeps invalid items, so as not to lose data). */
-function rawRows(values: TypedValues, key: string): readonly JsonValue[] {
-  const value = values[key];
+/** Items of a table's list (keeps invalid items, so as not to lose data). */
+function rawCell(value: JsonValue | undefined): readonly JsonValue[] {
   return Array.isArray(value) ? value : [];
+}
+
+/** The row's table after it grows by `row` at `path` below `holder` (a row, or the top-level object). */
+function withRowAt(
+  holder: JsonValue | undefined,
+  path: readonly string[],
+  row: TableRow,
+): JsonValue {
+  return setIn(holder, path, [...rawCell(getIn(holder, path)), row]);
 }
 
 /** The sub-table a new row goes to: the row `rowId` of the field's tree and its `table` column `column`. */
 export interface RowParent {
   readonly rowId: string;
+  /** The column of that row, as a dotted path when an object is in between (`price.tiers`). */
   readonly column: string;
 }
 
+/** The value of a field after a row is added to the table at `path` (the field's own, or one inside objects). */
+function withTopRow(
+  stored: JsonValue | undefined,
+  root: Extract<SpecColumn, { type: 'table' | 'object' }>,
+  path: readonly string[],
+  key: string,
+  rowId: string,
+): JsonValue {
+  const table = columnAtPath([root], path) ?? fail('unknown-field', key);
+  if (table.type !== 'table') fail('invalid-value', key);
+  const inside = path.slice(1);
+  const row = newRow(table.columns, rowId);
+  return inside.length === 0 ? [...rawCell(stored), row] : withRowAt(stored, inside, row);
+}
+
+/** The value of a field after a row is added to the `table` column of one of its rows (at any level). */
+function withSubRow(
+  stored: JsonValue | undefined,
+  root: Extract<SpecColumn, { type: 'table' | 'object' }>,
+  parent: RowParent,
+  rowId: string,
+): JsonValue {
+  const holder =
+    findTableRow(stored, root, parent.rowId) ?? fail('not-found', parent.rowId);
+  const columnPath = toPath(parent.column);
+  const column =
+    columnAtPath(holder.table?.columns ?? [], columnPath) ??
+    fail('unknown-field', parent.column);
+  if (column.type !== 'table') fail('invalid-value', parent.column);
+  const grown = replaceSiblings(stored, root, parent.rowId, (siblings, at) =>
+    siblings.map((r, i) =>
+      i === at && isRecord(r)
+        ? withRowAt(r, columnPath, newRow(column.columns, rowId))
+        : r,
+    ),
+  );
+  return grown ?? fail('not-found', parent.rowId);
+}
+
 /**
- * Adds a row (with the columns' `default`s) at the end of the table: the field's own, or, with a `parent`, the
- * `table` column of that row, at any level (`formatVersion` 34). The `_id` is unique in the whole tree of the field.
+ * Adds a row (with the columns' `default`s) at the end of the table: the field's own (`key`, or a dotted path to a
+ * table inside objects, `filters.chips`), or, with a `parent`, the `table` column of that row, at any level
+ * (`formatVersion` 34). The `_id` is unique in the whole tree of the top-level field.
  */
 export function addTableRow(
   p: Project,
@@ -377,38 +570,20 @@ export function addTableRow(
   parent?: RowParent,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
-    const field = tableField(type, key);
-    const rows = rawRows(values, key);
-    if (findTableRow(rows, field, rowId)) fail('duplicate-id', rowId);
-    if (parent === undefined) {
-      return { ...values, [key]: [...rows, newRow(field.columns, rowId)] };
-    }
-    const holder =
-      findTableRow(rows, field, parent.rowId) ?? fail('not-found', parent.rowId);
-    const column =
-      holder.table?.columns.find((c) => c.key === parent.column) ??
-      fail('unknown-field', parent.column);
-    if (column.type !== 'table') fail('invalid-value', parent.column);
-    const grown = replaceSiblings(rows, field, parent.rowId, (siblings, at) =>
-      siblings.map((r, i) =>
-        i === at && isRecord(r)
-          ? {
-              ...r,
-              [column.key]: [...rawCell(r[column.key]), newRow(column.columns, rowId)],
-            }
-          : r,
-      ),
-    );
-    return { ...values, [key]: grown ?? fail('not-found', parent.rowId) };
+    const path = toPath(key);
+    const head = path[0] ?? key;
+    const root = rowRoot(type, head);
+    const stored = values[head];
+    if (findTableRow(stored, root, rowId)) fail('duplicate-id', rowId);
+    const grown =
+      parent === undefined
+        ? withTopRow(stored, root, path, key, rowId)
+        : withSubRow(stored, root, parent, rowId);
+    return { ...values, [head]: grown };
   });
 }
 
-/** Items of a nested table's cell (an absent or invalid cell has none). */
-function rawCell(value: JsonValue | undefined): readonly JsonValue[] {
-  return Array.isArray(value) ? value : [];
-}
-
-/** Sets a cell of the row `rowId` (`null` clears). */
+/** Sets a cell of the row `rowId` (`null` clears); `column` may be a path into an object cell (`price.amount`). */
 export function setTableCell(
   p: Project,
   annotationId: string,
@@ -422,8 +597,9 @@ export function setTableCell(
 
 /**
  * Sets several cells of the row `rowId`, at any level of the field's tree, at once (a single project update), with the
- * same rules as `setTableCell` for each value, checked against the columns of the row's own table. If any fails,
- * nothing is written. A nested `table` cell is not set here: its rows go through the row operations.
+ * same rules as `setTableCell` for each value, checked against the columns of the row's own table. A cell key may be
+ * a dotted path into an object cell. If any fails, nothing is written. A nested `table` cell is not set here: its
+ * rows go through the row operations.
  */
 export function setTableCells(
   p: Project,
@@ -433,24 +609,27 @@ export function setTableCells(
   cells: Readonly<Record<string, JsonValue>>,
 ): Project {
   return updateValues(p, annotationId, (values, type, a) => {
-    const field = tableField(type, key);
-    const rows = rawRows(values, key);
+    const root = rowRoot(type, key);
+    const head = toPath(key)[0] ?? key;
+    const stored = values[head];
     const table: TableShape =
-      findTableRow(rows, field, rowId)?.table ?? fail('not-found', rowId);
-    const checked: Record<string, JsonValue> = {};
+      findTableRow(stored, root, rowId)?.table ?? fail('not-found', rowId);
+    const checked: [readonly string[], JsonValue][] = [];
     for (const [column, value] of Object.entries(cells)) {
-      const col =
-        table.columns.find((c) => c.key === column) ?? fail('unknown-field', column);
-      if (col.type === 'table') fail('invalid-value', column);
-      checked[column] =
-        col.type === 'ref'
-          ? checkedRef(p, a.id, col.accepts, column, value)
-          : checkedSimple(col, value);
+      const path = toPath(column);
+      const col = columnAtPath(table.columns, path) ?? fail('unknown-field', column);
+      checked.push([path, checkedLeaf(p, a.id, col, column, value)]);
     }
-    const next = replaceSiblings(rows, field, rowId, (siblings, at) =>
-      siblings.map((r, i) => (i === at && isRecord(r) ? { ...r, ...checked } : r)),
+    const next = replaceSiblings(stored, root, rowId, (siblings, at) =>
+      siblings.map((r, i) =>
+        i === at && isRecord(r)
+          ? checked.reduce<JsonValue>((row, [path, cell]) => setIn(row, path, cell), r)
+          : r,
+      ),
     );
-    return { ...values, [key]: next ?? fail('not-found', rowId) };
+    const written = next ?? fail('not-found', rowId);
+    assertUniqueRowIds(written, root);
+    return { ...values, [head]: written };
   });
 }
 
@@ -462,11 +641,12 @@ export function removeTableRow(
   rowId: string,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
-    const field = tableField(type, key);
-    const next = replaceSiblings(rawRows(values, key), field, rowId, (siblings, at) =>
+    const root = rowRoot(type, key);
+    const head = toPath(key)[0] ?? key;
+    const next = replaceSiblings(values[head], root, rowId, (siblings, at) =>
       siblings.filter((_, i) => i !== at),
     );
-    return { ...values, [key]: next ?? fail('not-found', rowId) };
+    return { ...values, [head]: next ?? fail('not-found', rowId) };
   });
 }
 
@@ -479,11 +659,12 @@ export function moveTableRow(
   toIndex: number,
 ): Project {
   return updateValues(p, annotationId, (values, type) => {
-    const field = tableField(type, key);
-    const next = replaceSiblings(rawRows(values, key), field, rowId, (siblings, at) =>
+    const root = rowRoot(type, key);
+    const head = toPath(key)[0] ?? key;
+    const next = replaceSiblings(values[head], root, rowId, (siblings, at) =>
       moveItem(siblings, at, toIndex),
     );
-    return { ...values, [key]: next ?? fail('not-found', rowId) };
+    return { ...values, [head]: next ?? fail('not-found', rowId) };
   });
 }
 
@@ -522,8 +703,8 @@ function tablePairs(
       table?.columns.map((c) => c.key) ?? Object.keys(row).filter((k) => k !== '_id');
     for (const col of keys) {
       const cell = row[col];
-      if (cell === undefined || isEmptyValue(cell)) continue;
       const column = table?.columns.find((c) => c.key === col);
+      if (cell === undefined || isEmptyValue(cell, column)) continue;
       pairs.push(
         ...cellPairs(
           p,
@@ -539,6 +720,11 @@ function tablePairs(
   return pairs;
 }
 
+/** The column as a table shape, `null` when it is not a `table` column. */
+function tableShapeOf(column: SpecColumn | undefined): TableShape | null {
+  return column?.type === 'table' ? column : null;
+}
+
 /** The pair of a filled cell (or the pairs of a nested table's rows); `unknown` when the type's columns are gone. */
 function cellPairs(
   p: Project,
@@ -549,9 +735,40 @@ function cellPairs(
   texts: LabelTexts,
 ): { key: string; value: string }[] {
   if (Array.isArray(cell) && (column?.type === 'table' || unknown)) {
-    return tablePairs(p, at, cell, column?.type === 'table' ? column : null, texts);
+    return tablePairs(p, at, cell, tableShapeOf(column), texts);
   }
+  if (column?.type === 'object' && isRecord(cell))
+    return objectPairs(p, at, cell, column, texts);
   return [{ key: at, value: cellText(p, cell, column?.type === 'ref', unknown, texts) }];
+}
+
+/**
+ * The pairs of an object value: one per filled subfield at its dotted key (`variant.label`), a table inside as its
+ * rows (`filters.chips[1].label`), a `ref` as `→ label`, a nested object by the same rule. The subfields come in the
+ * object's order, then the keys it does not declare; a subfield that does not show (its `visibleWhen`, or the
+ * object's, did not hold) is not part of what the annotation meant.
+ */
+function objectPairs(
+  p: Project,
+  at: string,
+  value: Readonly<Record<string, JsonValue>>,
+  object: { readonly fields: readonly SpecField[] },
+  texts: LabelTexts,
+): { key: string; value: string }[] {
+  const declared = new Map(object.fields.map((f) => [f.key, f]));
+  const keys = [
+    ...declared.keys(),
+    ...Object.keys(value).filter((k) => !declared.has(k)),
+  ];
+  const pairs: { key: string; value: string }[] = [];
+  for (const key of keys) {
+    const inner = value[key];
+    const field = declared.get(key);
+    if (inner === undefined || isEmptyValue(inner, field)) continue;
+    if (field && !conditionHolds(field.visibleWhen, value, object.fields)) continue;
+    pairs.push(...cellPairs(p, `${at}.${key}`, inner, field, field === undefined, texts));
+  }
+  return pairs;
 }
 
 /** Text of a simple or `ref` cell: `→ User.name` in a `ref` column (or, with no type, in the reference format), like the field. */
@@ -588,14 +805,11 @@ export function typedValuesToPairs(
   for (const key of keys) {
     const value = values[key];
     const field = fields.get(key);
-    if (
-      value === undefined ||
-      (field ? isEmptyFieldValue(field, value) : isEmptyValue(value))
-    ) {
-      continue;
-    }
+    if (value === undefined || isEmptyValue(value, field)) continue;
     const ref = field?.type === 'ref' || !field ? parseRefValue(value) : null;
-    if (ref || field?.type === 'ref') {
+    if (field?.type === 'object' && isRecord(value)) {
+      pairs.push(...objectPairs(p, key, value, field, texts));
+    } else if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
     } else if (Array.isArray(value) && field?.type !== 'person') {
       pairs.push(

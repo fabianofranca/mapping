@@ -7,6 +7,7 @@ import { STYLE_NAME_FIELD } from './components/expressions';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
   AnchorSide,
+  FieldObject,
   FieldRow,
   FieldValue,
   FieldValues,
@@ -25,6 +26,7 @@ import {
 } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { findSpecType } from './specLookup';
+import { toPath } from './objectPath';
 import { isEmptyValue } from './typed';
 import type { Annotation, JsonValue, Project, Rect } from './types';
 
@@ -76,7 +78,7 @@ function simpleValue(
 ): FieldValue {
   if (value === undefined || isEmptyValue(value)) return null;
   const kind = field?.type;
-  if (kind === 'table' || kind === 'ref') return null;
+  if (kind === 'table' || kind === 'ref' || kind === 'object') return null;
   if (kind === 'number') {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
@@ -102,9 +104,16 @@ function targetValue(
   target: Extract<ResolvedRef, { kind: 'field' }>,
 ): JsonValue | undefined {
   const { annotation, key } = target;
+  const [head = key, ...rest] = toPath(key);
   const type = annotation.type === null ? null : findSpecType(p, annotation.type);
-  if (type === null || annotation.style === undefined) return annotation.values?.[key];
-  return resolvedPlain(p, annotation, type.type)[key] ?? annotation.values?.[key];
+  const stored =
+    type === null || annotation.style === undefined
+      ? annotation.values?.[head]
+      : (resolvedPlain(p, annotation, type.type)[head] ?? annotation.values?.[head]);
+  return rest.reduce<JsonValue | undefined>(
+    (at, step) => (isRecord(at) ? at[step] : undefined),
+    stored,
+  );
 }
 
 /** Value of an already resolved reference for the field's `key`; warnings go to `warnings`. */
@@ -175,33 +184,80 @@ function tableValue(
   people?: PeopleLookup,
 ): readonly FieldRow[] {
   return tableRows(value).map((row, index) => {
-    const out: Record<string, string | number | null | readonly FieldRow[]> = {};
+    const out: Record<string, FieldValue> = {};
     for (const column of table.columns) {
-      const cell = row[column.key];
       const at = `${path}[${index + 1}].${column.key}`;
-      if (column.type === 'table') {
-        out[column.key] = tableValue(
-          p,
-          annotation,
-          column,
-          at,
-          cell,
-          warnings,
-          texts,
-          people,
-        );
-      } else if (column.type === 'ref') {
-        out[column.key] =
-          cell === undefined || isEmptyValue(cell)
-            ? null
-            : (refValue(p, annotation, at, cell, warnings, texts, people) as
-                string | number | null);
-      } else {
-        out[column.key] = simpleValue(column, cell) as string | number | null;
-      }
+      out[column.key] = entryValue(
+        p,
+        annotation,
+        column,
+        at,
+        row[column.key],
+        warnings,
+        texts,
+        people,
+      );
     }
-    return out;
+    return out as FieldRow;
   });
+}
+
+/**
+ * The value of an `object` field (or column) as the engine reads it: one key per inner field, in the object's
+ * order (an absent or malformed stored object gives every key empty), each inner value as `entryValue` gives it,
+ * so a `ref` inside is resolved one level and warns with the dotted path (`variant.link`, `items[1].price.amount`).
+ */
+function objectValue(
+  p: Project,
+  annotation: Annotation,
+  object: { readonly fields: readonly SpecField[] },
+  path: string,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): FieldObject {
+  const stored = isRecord(value) ? value : {};
+  const out: Record<string, FieldValue> = {};
+  for (const field of object.fields) {
+    const at = `${path}.${field.key}`;
+    out[field.key] = entryValue(
+      p,
+      annotation,
+      field,
+      at,
+      stored[field.key],
+      warnings,
+      texts,
+      people,
+    );
+  }
+  return out;
+}
+
+/** The engine's value of one field or column, by its type; `path` is where a warning names it. */
+function entryValue(
+  p: Project,
+  annotation: Annotation,
+  field: SpecField | SpecColumn,
+  path: string,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): FieldValue {
+  switch (field.type) {
+    case 'table':
+      return tableValue(p, annotation, field, path, value, warnings, texts, people);
+    case 'object':
+      return objectValue(p, annotation, field, path, value, warnings, texts, people);
+    case 'ref':
+      return value === undefined || isEmptyValue(value)
+        ? null
+        : refValue(p, annotation, path, value, warnings, texts, people);
+    default:
+      return plainValue(field, value, people);
+  }
 }
 
 /**
@@ -232,26 +288,16 @@ export function drawingValues(
   const values: Record<string, FieldValue> = {};
   const warnings: ModelMessage[] = [];
   for (const field of type.fields) {
-    const value = raw[field.key];
-    if (field.type === 'table') {
-      values[field.key] = tableValue(
-        p,
-        annotation,
-        field,
-        field.key,
-        value,
-        warnings,
-        texts,
-        people,
-      );
-    } else if (field.type === 'ref') {
-      values[field.key] =
-        value === undefined || isEmptyValue(value)
-          ? null
-          : refValue(p, annotation, field.key, value, warnings, texts, people);
-    } else {
-      values[field.key] = plainValue(field, value, people);
-    }
+    values[field.key] = entryValue(
+      p,
+      annotation,
+      field,
+      field.key,
+      raw[field.key],
+      warnings,
+      texts,
+      people,
+    );
   }
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
   const style = styleOf(p, annotation);

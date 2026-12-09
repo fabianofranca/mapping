@@ -24,6 +24,7 @@ import {
   type Project,
   type SpecField,
 } from '../model';
+import { columnAtPath, toPath } from '../model/objectPath';
 import { shownPeople } from '../store/peopleLookup';
 import { annotationLabel } from './labels';
 import { takesMentions } from './people/personOptions';
@@ -202,7 +203,8 @@ export function issueMessage(p: Project, a: Annotation, issue: AnnotationIssue):
   const reason = issueReason(p, a, issue);
   if (!issue.key) return reason;
   const type = typeOfAnnotation(p, a)?.type;
-  const field = type?.fields.find((f) => f.key === issue.key);
+  // A subfield of an object has a dotted key (`variant.url`): it is named by its own label.
+  const field = type ? columnAtPath(type.fields, toPath(issue.key)) : null;
   if (issue.code === 'accessible-label-missing') {
     // A part names itself (and its row); the type's label names the field.
     return (

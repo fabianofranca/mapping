@@ -8,11 +8,12 @@ import {
   type SpecField,
   type TableRow,
 } from '../model';
-import { fieldDisplay, type SpecFieldGroup } from '../model/specFieldDisplay';
+import { getIn, pathText, setIn } from '../model/objectPath';
+import { fieldDisplay, shownAt, type SpecFieldGroup } from '../model/specFieldDisplay';
 import type { ActionResult } from '../store/history';
 import type { TableWidthScope } from '../store/tableColumns';
 import { SimpleEditor } from './FieldEditors';
-import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
+import { FieldDisplayItems, FieldGroup, HiddenFieldsLine } from './FieldGroups';
 import { Icon } from './icons';
 import { PersonField } from './PersonField';
 import { PropertyGrid, Property } from './PropertyGrid';
@@ -24,6 +25,7 @@ import { refButtonName } from './typedText';
 // the Catalog playground. It does not use the store or the EditorContext.
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
+type ObjectFieldDef = Extract<SpecField, { type: 'object' }>;
 
 const OK: ActionResult = { ok: true, value: undefined };
 
@@ -55,6 +57,17 @@ export function TypedForm({
   const display = showAll
     ? fieldDisplay({ fields, fieldGroups }, values, new Set(fields.map((f) => f.key)))
     : base;
+  // An edit at a path: a top-level key goes out as is; below an object the whole top value goes out, rewritten.
+  const write = (path: readonly string[], value: JsonValue) => {
+    const [top, ...rest] = path;
+    if (top === undefined) return;
+    onChange(
+      top,
+      rest.length === 0
+        ? value
+        : (setIn(values[top] as JsonValue | undefined, rest, value) as JsonValue),
+    );
+  };
   const toggle = (id: string) =>
     setCollapsed((current) => {
       const next = new Set(current);
@@ -71,10 +84,12 @@ export function TypedForm({
           <TypedFormField
             key={field.key}
             field={field}
-            value={values[field.key] as JsonValue | undefined}
+            path={[field.key]}
+            values={values}
+            schema={{ fields, fieldGroups }}
             readOnly={readOnly}
             widthKey={widthKey}
-            onChange={onChange}
+            write={write}
           />
         )}
       />
@@ -91,22 +106,34 @@ export function TypedForm({
 
 interface FieldProps {
   readonly field: SpecField;
-  readonly value: JsonValue | undefined;
+  /** The keys from the top-level field down to this one (its own key last). */
+  readonly path: readonly string[];
+  /** The type's fields and groups: an object's inner conditions are read against them. */
+  readonly schema: {
+    readonly fields: readonly SpecField[];
+    readonly fieldGroups?: readonly SpecFieldGroup[] | undefined;
+  };
+  /** The type's whole values: an object's inner conditions read the siblings from here. */
+  readonly values: Readonly<Record<string, unknown>>;
   readonly readOnly: boolean;
   readonly widthKey: TableWidthScope | undefined;
-  readonly onChange: (key: string, value: JsonValue) => void;
+  readonly write: (path: readonly string[], value: JsonValue) => void;
 }
 
-function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldProps) {
+function TypedFormField(props: FieldProps) {
+  const { field, path, values, readOnly, widthKey, write } = props;
   const id = useId();
+  const value = getIn(values[path[0] ?? ''] as JsonValue | undefined, path.slice(1));
+  if (field.type === 'object') return <FormObject {...props} field={field} />;
   if (field.type === 'table') {
     return (
       <FormTable
         field={field}
+        path={path}
         value={value}
         readOnly={readOnly}
         widthKey={widthKey}
-        onChange={onChange}
+        write={write}
       />
     );
   }
@@ -117,7 +144,7 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
       for={id}
       required={field.required}
       hint={field.description}
-      focusKey={field.key}
+      focusKey={pathText(path)}
     >
       {field.type === 'ref' ? (
         /* Exception to Button: reference field (select look), disabled (docs/DESIGN-SYSTEM.md, "Loose buttons") */
@@ -140,7 +167,7 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
           multiple={field.multiple === true}
           readOnly={readOnly}
           onSet={(next) => {
-            onChange(field.key, next);
+            write(path, next);
             return OK;
           }}
         />
@@ -152,7 +179,7 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
           label={label}
           readOnly={readOnly}
           onSet={(next) => {
-            onChange(field.key, next);
+            write(path, next);
             return OK;
           }}
         />
@@ -163,13 +190,17 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
 
 function FormTable({
   field,
+  path,
   value,
   readOnly,
   widthKey,
-  onChange,
-}: FieldProps & { readonly field: TableFieldDef }) {
+  write,
+}: Pick<FieldProps, 'path' | 'readOnly' | 'widthKey' | 'write'> & {
+  readonly field: TableFieldDef;
+  readonly value: JsonValue | undefined;
+}) {
   const rows = tableRows(value);
-  const emit = (next: readonly TableRow[]) => onChange(field.key, next as JsonValue);
+  const emit = (next: readonly TableRow[]) => write(path, next as JsonValue);
 
   return (
     <TableEditor
@@ -199,5 +230,46 @@ function FormTable({
       }}
       onRemoveRow={(rowId) => emit(rows.filter((r) => r._id !== rowId))}
     />
+  );
+}
+
+/**
+ * An `object` field of the form (decision 25 of #4557): a collapsible section with the group look, its inner fields
+ * edited in place (a nested object as a nested section) and the inner `visibleWhen` hiding fields behind a "Show" line.
+ * The collapse state and "Show" are local, as the groups' (the Playground has no editor).
+ */
+function FormObject(props: FieldProps & { readonly field: ObjectFieldDef }) {
+  const { field, path, values } = props;
+  const [collapsed, setCollapsed] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const visible = field.fields.filter((inner) =>
+    shownAt(props.schema, [...path, inner.key], values),
+  );
+  const listed = showAll ? field.fields : visible;
+  const hidden = field.fields.length - visible.length;
+  return (
+    <FieldGroup
+      name={fieldLabel(field)}
+      description={field.description}
+      collapsed={collapsed}
+      onToggle={() => setCollapsed((on) => !on)}
+      object={{ nested: path.length > 1, fieldKey: pathText(path) }}
+    >
+      {listed.map((inner) => (
+        <TypedFormField
+          {...props}
+          key={inner.key}
+          field={inner}
+          path={[...path, inner.key]}
+        />
+      ))}
+      {hidden > 0 && (
+        <HiddenFieldsLine
+          count={hidden}
+          shown={showAll}
+          onToggle={() => setShowAll((on) => !on)}
+        />
+      )}
+    </FieldGroup>
   );
 }

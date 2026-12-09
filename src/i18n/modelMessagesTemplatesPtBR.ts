@@ -76,6 +76,12 @@ export const templatePtBR: {
     '"{key}" é uma table do tipo "{typeId}"; o preview dele deve ser uma lista de linhas',
   'model.library.previewColumnUnknown':
     '"{column}" não é coluna da table "{key}" do tipo "{typeId}"',
+  'model.library.previewObjectNotObject':
+    '"{key}" é um campo object do tipo "{typeId}"; o preview deve ser um objeto',
+  'model.library.previewObjectKeyUnknown':
+    '"{name}" não é campo do objeto "{key}" do tipo "{typeId}"',
+  'model.library.fieldPathUnknown':
+    'o desenho lê "{path}", que não é campo do tipo "{typeId}"',
   'model.library.repeatNotTable':
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.polylineNotTable':
@@ -149,6 +155,8 @@ export const templatePtBR: {
   'model.library.componentNodeNotOption': '"{value}" não é opção do campo "{key}"',
   'model.library.componentNodeTable':
     'o campo table "{key}" só aceita { "$field": … } de um campo table',
+  'model.library.componentNodeObject':
+    'o campo object "{key}" só aceita { "$field": … } de um campo object',
   'model.library.componentNodeRef': 'o campo ref "{key}" não pode ser dado em values',
   'model.library.componentNodeCycle': 'ciclo de componentes: {cycle}',
   'model.library.componentNodeIdOpen':
@@ -274,8 +282,8 @@ export const templatePtBR: {
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
-  'model.spec.tableTooDeep':
-    'uma tabela aninha no máximo 4 níveis; a tabela do nível mais externo é o nível 1',
+  'model.spec.nestingTooDeep':
+    'um campo aninha no máximo 4 níveis de tabelas e objetos; o campo do nível mais externo é o nível 1',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
@@ -296,6 +304,16 @@ export const templatePtBR: {
   'model.spec.columnNoTags': 'colunas não têm etiquetas; use "tags" na table',
   'model.spec.keyRepeated': 'chave "{key}" repetida',
   'model.spec.columnsRequired': 'obrigatório e não vazio em table',
+  'model.spec.objectFieldsRequired': 'obrigatório e não vazio em object',
+  'model.spec.objectKeyNotAllowed':
+    '"{key}" não é permitido em um objeto; declare-o nos campos internos',
+  'model.spec.onlyObject': 'só é permitido em object',
+  'model.spec.topLevelFieldOnly': 'só é válido em um campo do nível mais externo',
+  'model.spec.visibleWhenUnknownSibling': 'o campo "{key}" não é irmão no mesmo objeto',
+  'model.spec.innerNoTags':
+    'um campo dentro de uma tabela não tem tags; use "tags" na tabela',
+  'model.spec.innerTypeNotAllowed': '"{type}" não é permitido dentro de um objeto',
+  'model.spec.linkedRefNotInnerField': '"{key}" não é um campo do objeto',
   'model.spec.rowLabelRequired': 'obrigatório em table com tags',
   'model.spec.rowLabelNotStringColumn': '"{key}" deve ser uma coluna string da tabela',
   'model.spec.codePathInvalid':
@@ -306,7 +324,7 @@ export const templatePtBR: {
   'model.spec.variantsEmptyCase':
     'caso vazio: declare symbol, path, params, values ou notes',
   'model.spec.exampleValueShape':
-    'deve ser texto, número ou null (ou uma lista de linhas, num campo table)',
+    'deve ser texto, número ou null (ou uma lista de linhas num campo table, ou um objeto num campo object)',
   'model.spec.exampleNameRepeated': 'nome "{name}" repetido',
   'model.spec.exampleBothModes':
     'use "values" ou "system" com "file", não os dois modos juntos',
@@ -319,6 +337,9 @@ export const templatePtBR: {
   'model.spec.exampleRowNotObject': 'deve ser um objeto (coluna → valor)',
   'model.spec.exampleNotColumn': '"{key}" não é coluna de "{field}"',
   'model.spec.exampleRefCell': 'coluna "ref" não aceita valor em exemplo',
+  'model.spec.exampleObjectNeedsObject':
+    'um campo "object" aceita só um objeto (campo → valor)',
+  'model.spec.exampleNotInnerField': '"{key}" não é campo de "{field}"',
   'model.spec.appliesToEmpty': 'não pode ser vazio; use "marking", "arrow" ou os dois',
   'model.spec.repeatedValues': 'valores repetidos',
   'model.spec.arrowOnlyNoComponent': 'um tipo só de seta não pode ter component',
@@ -403,10 +424,10 @@ export const templatePtBR: {
   'model.spec.notEmptyList': 'não pode ser vazia',
   'model.spec.copyFieldWhenValue': 'deve ser texto, número ou uma lista não vazia deles',
   'model.spec.copyFieldWhenKind':
-    'um campo "table" ou "ref" não pode ser testado em "when"',
+    'um campo "table", "object" ou "ref" não pode ser testado em "when"',
   'model.spec.copyFieldSame': '"from" e "to" não podem ser o mesmo campo',
   'model.spec.copyFieldMixed':
-    '"from" e "to" devem ser ambos campos, ou ambos colunas da mesma tabela',
+    '"from" e "to" devem estar no mesmo escopo de linha: nenhum dentro de tabela, ou ambos na mesma tabela',
   'model.spec.copyFieldTable':
     'um campo "table" não pode ser copiado; use uma coluna ("table.column")',
   'model.spec.formatInvalid': 'deve ser "{format}"',
@@ -540,9 +561,9 @@ export const templatePtBR: {
   'model.spec.migrationToGreater': 'deve ser maior que "from" ({from})',
   'model.spec.migrationToMax': 'não pode passar de "version" ({version})',
   'model.spec.migrationColumnNotEnum': '"{key}" deve ser uma coluna enum da tabela',
-  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabela',
+  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabelas e objetos',
   'model.spec.fieldRefEmptyPart':
-    '"{ref}" tem uma parte vazia; use "campo" ou um caminho de tabela como "tabela.coluna"',
+    '"{ref}" tem uma parte vazia; use "campo" ou um caminho pontuado como "tabela.coluna" ou "objeto.campo"',
   'model.spec.roleNotOfType': '"{role}" não é um papel do tipo "{typeId}"',
   'model.spec.roleStillExists':
     'papel "{role}" ainda existe no tipo "{typeId}" nesta versão',
@@ -550,7 +571,16 @@ export const templatePtBR: {
   'model.spec.typeNoRoles': 'o tipo "{typeId}" não tem papéis (childRoles) nesta versão',
   'model.spec.typeStillExists': 'tipo "{typeId}" ainda existe nesta versão',
   'model.spec.notFieldOfType': '"{key}" não é um campo do tipo "{typeId}"',
-  'model.spec.notTableOfType': '"{key}" não é uma tabela do tipo "{typeId}"',
+  'model.spec.notContainerOfType':
+    '"{key}" não é nem uma tabela nem um objeto do tipo "{typeId}"',
+  'model.spec.notFieldOfObject':
+    '"{key}" não é um campo do objeto "{object}" do tipo "{typeId}"',
+  'model.spec.fieldStillExistsInObject':
+    'campo "{field}" ainda existe no objeto "{object}" do tipo "{typeId}" nesta versão',
+  'model.spec.renameFieldAcross':
+    '"rename-field" mantém o campo no seu próprio objeto ou tabela: "{from}" e "{to}" devem ter o mesmo caminho até o último ponto',
+  'model.spec.copyFieldObject':
+    'um campo "object" não pode ser copiado; copie seus campos internos ("object.field")',
   'model.spec.notColumnOfTable':
     '"{key}" não é uma coluna da tabela "{table}" do tipo "{typeId}"',
   'model.spec.fieldStillExists':

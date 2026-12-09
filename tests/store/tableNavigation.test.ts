@@ -9,6 +9,7 @@ import {
   locationOfRow,
   schemaOfField,
   selectRow,
+  subTableColumns,
   tableAtDepth,
   tabsOf,
   visibleLevels,
@@ -416,5 +417,117 @@ describe('clampLocation', () => {
     const next = clampLocation(cut, sections, rows);
     expect(next.steps).toEqual([]);
     expect(next.rowId).toBeNull();
+  });
+});
+
+describe('object columns (stage #4557, OB7, decision 28)', () => {
+  type TableField = Extract<SpecField, { type: 'table' }>;
+  // `items` has an object column `price` that holds a table `tiers` and a nested object `meta` with a table `notes`.
+  const field: TableField = {
+    key: 'items',
+    type: 'table',
+    rowLabel: 'name',
+    columns: [
+      { key: 'name', type: 'string' },
+      {
+        key: 'price',
+        label: 'Price',
+        type: 'object',
+        fields: [
+          { key: 'amount', type: 'number' },
+          {
+            key: 'tiers',
+            label: 'Tiers',
+            type: 'table',
+            rowLabel: 'name',
+            columns: [{ key: 'name', type: 'string' }],
+          },
+          {
+            key: 'meta',
+            type: 'object',
+            fields: [
+              {
+                key: 'notes',
+                type: 'table',
+                columns: [{ key: 'text', type: 'string' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const rows = [
+    {
+      _id: 'I1',
+      name: 'Hat',
+      price: {
+        amount: 3,
+        tiers: [{ _id: 'T1', name: 'bulk' }],
+        meta: { notes: [{ _id: 'N1', text: 'x' }] },
+      },
+    },
+  ];
+
+  it('schemaOfField keeps the inner fields of an object column and lists the tables inside as sub-tables', () => {
+    const schema = schemaOfField(field);
+    expect(schema.columns[1]?.fields?.map((c) => c.key)).toEqual([
+      'amount',
+      'tiers',
+      'meta',
+    ]);
+    expect(subTableColumns(schema).map((c) => [c.key, c.label])).toEqual([
+      ['price.tiers', 'Price › Tiers'],
+      ['price.meta.notes', 'Price › meta › notes'],
+    ]);
+  });
+
+  it('tableAtDepth follows a dotted step column through objects', () => {
+    const steps = [{ rowId: 'I1', column: 'price.tiers' }];
+    expect(tableAtDepth(field, steps, 1)?.key).toBe('tiers');
+    expect(
+      tableAtDepth(field, [{ rowId: 'I1', column: 'price.meta.notes' }], 1)?.key,
+    ).toBe('notes');
+    // The path must end in a table.
+    expect(tableAtDepth(field, [{ rowId: 'I1', column: 'price.amount' }], 1)).toBeNull();
+    expect(tableAtDepth(field, [{ rowId: 'I1', column: 'price' }], 1)).toBeNull();
+  });
+
+  it('levelsOf reads the next level from the cell at the dotted path, and the crumbs name it', () => {
+    const schema = schemaOfField(field);
+    const location = {
+      annotationId: 'L',
+      fieldKey: 'items',
+      steps: [{ rowId: 'I1', column: 'price.tiers' }],
+      rowId: 'T1',
+    };
+    const levels = levelsOf(schema, rows as unknown as TableRow[], location);
+    expect(levels.map((l) => l.schema.key)).toEqual(['items', 'tiers']);
+    expect(levels[1]?.rows.map((r) => r._id)).toEqual(['T1']);
+    expect(levels[1]?.selectedRowId).toBe('T1');
+    expect(crumbsOf(levels, { row: (n) => `Row ${n}` }).map((c) => c.label)).toEqual([
+      'items',
+      'Hat',
+      'Price › Tiers',
+    ]);
+  });
+
+  it('selectRow opens the first table inside the object, tabsOf lists both', () => {
+    const schema = schemaOfField(field);
+    const location = { annotationId: 'L', fieldKey: 'items', steps: [], rowId: null };
+    const levels = levelsOf(schema, rows as unknown as TableRow[], location);
+    expect(selectRow(location, levels, 0, 'I1', null).steps).toEqual([
+      { rowId: 'I1', column: 'price.tiers' },
+    ]);
+    expect(tabsOf(schema).map((x) => x.key)).toEqual(['price.tiers', 'price.meta.notes']);
+  });
+
+  it('a table with no object column has the same schema as before', () => {
+    const plain: TableField = {
+      key: 'p',
+      type: 'table',
+      columns: [{ key: 'a', type: 'string' }],
+    };
+    expect(schemaOfField(plain).columns[0]).toEqual({ key: 'a', label: 'a' });
   });
 });

@@ -45,7 +45,7 @@ function topRowOf(
   return owner;
 }
 
-function countText(count: number): string {
+export function countText(count: number): string {
   if (count === 0) return t('typed.rowsNone');
   return count === 1 ? t('typed.rowsOne') : t('typed.rowsMany', { count });
 }

@@ -1024,3 +1024,33 @@ describe('drawOptions: the project icon packs reach the nested measurements (sta
     expect(drawOptions({ ...base, iconPacks: packs }).iconPacks).toBe(packs);
   });
 });
+
+describe('an object field reaches an inner component (OB5)', () => {
+  const objectChip = file(
+    'chip',
+    {},
+    {
+      type: 'frame',
+      layout: { type: 'row' },
+      children: [
+        {
+          type: 'text',
+          text: { $field: 'variant.label', default: '-' },
+          font: { size: 12 },
+          width: 'hug',
+        },
+      ],
+    },
+  );
+  const fields = [field('variant', { type: 'object', fields: [field('label')] })];
+  const labels = (component: ComponentFile, values: FieldValues): string[] =>
+    [...walk(run(component, values).root)].flatMap((n) =>
+      n.type === 'text' ? [n.text] : [],
+    );
+
+  it("the node's values hand it the whole object, and an absent one reads as the default", () => {
+    const c = outer({ values: { variant: { $field: 'variant' } } }, objectChip, fields);
+    expect(labels(c, { variant: { label: 'Hi' } })).toEqual(['Hi']);
+    expect(labels(c, {})).toEqual(['-']);
+  });
+});

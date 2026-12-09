@@ -189,6 +189,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `MentionChip` | `src/ui/MentionChip.tsx` | A person as a chip: the `Avatar` (`sm`) and the current name, or the email for someone who is not in the project; the `person` field adds a remove button inside it. Shared by `PersonField`, `MentionText` and the conversations. |
 | `MentionText` | `src/ui/MentionText.tsx`, `src/ui/MentionBox.tsx` | A text with its `@[email]` mentions as `MentionChip`s; `MentionBox` lays it over the editor of a `mentions` field while it is not focused (`aria-hidden`, the editor keeps the name and the stored text). |
 | `PersonField` | `src/ui/PersonField.tsx`, `src/ui/people/personOptions.ts` | The `person` field type: chips and an **Add person** `IconButton` that opens a picker (filter, profiles, "From conversations", a "Use <email>" row). The `@` list of a `mentions` field is the same people in the `SuggestionPanel`. |
+| `MentionsDialog` | `src/ui/MentionsDialog.tsx`, `src/ui/comments/CommentsWindow.tsx` | "Mentions to you": a `Dialog` (`md`) with **New** and **Earlier** lists of `Button` rows (`ghost`: the author's `Avatar` `sm` or the `person` icon, the sentence, the relative time), **Mark all as seen** and **Close**; the Comments window's **Mentions** `Button` (`sm`) carries the count of new items in a pill (`.comments-mentions-count`). |
 
 ### Sections
 

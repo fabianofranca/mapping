@@ -16,7 +16,7 @@ import {
   type TableLocation,
   type TableView,
 } from './tableNavigation';
-import type { EditorUi, Selection } from './ui';
+import { expandSections, type DetailsSection, type EditorUi, type Selection } from './ui';
 
 // UI state of the Table window (decisions 9 and 10 of #4118): where it is, whether it follows the
 // selection and the view. The location is never in `mapping.json` nor in the undo history and is
@@ -127,6 +127,39 @@ export function clampTableLocation(project: Project): void {
   if (next !== location) tableLocation.value = next;
 }
 
+/**
+ * The collapse key of an object section in the Table window's side pane (stage #4557, OB7): per specialization, type,
+ * top-level table and path from the row (`price.meta`), as the Details' sections are per type and field.
+ */
+export function rowObjectSection(
+  specId: string,
+  typeId: string,
+  rootKey: string,
+  path: string,
+): DetailsSection {
+  return { kind: 'fieldGroup', id: `${specId}/${typeId}/row-object:${rootKey}:${path}` };
+}
+
+/** The sections a focus column opens: every object above the subfield, from the row's object column down. */
+function sectionsOfColumn(
+  project: Project,
+  annotation: Annotation,
+  rootKey: string,
+  column: string,
+): DetailsSection[] {
+  const resolved = typeOfAnnotation(project, annotation);
+  if (!resolved) return [];
+  const steps = column.split('.');
+  return steps.map((_, i) =>
+    rowObjectSection(
+      resolved.spec.id,
+      resolved.type.id,
+      rootKey,
+      steps.slice(0, i + 1).join('.'),
+    ),
+  );
+}
+
 /** A request for the window to move focus to a row's cell once it draws the row. */
 export interface TableFocus {
   /** The column whose cell takes the focus; `null`: the row's first cell. */
@@ -198,6 +231,12 @@ export function revealTableRow(
   if (!annotation) return false;
   const onArrow = projectIndex(project).arrows.has(annotation.markingId);
   batch(() => {
+    // A subfield inside a row (`price.amount`): its sections of the side pane open, so the field can take the focus.
+    if (focus?.column?.includes('.') && location.rowId !== null)
+      expandSections(
+        ui,
+        sectionsOfColumn(project, annotation, location.fieldKey, focus.column),
+      );
     ui.selection.value = {
       kind: onArrow ? 'arrow' : 'marking',
       id: annotation.markingId,

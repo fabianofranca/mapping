@@ -12,6 +12,7 @@ import type {
   BoolExpr,
   Condition,
   Expr,
+  FieldObject,
   FieldRow,
   FieldValue,
   FieldValues,
@@ -60,16 +61,22 @@ export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
 
 const FALSY_TEXT = new Set(['', 'não', 'nao', 'false', '0', 'off', 'no']);
 
-/** Empty: `null`, `undefined`, text with only spaces, or a table with no rows. */
+/** An `object` field's value: a plain object (not a list, not `null`). */
+function isObjectValue(value: unknown): value is FieldObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Empty: `null`, `undefined`, text with only spaces, a table with no rows, or an object whose inner values are all empty. */
 export function isEmpty(value: FieldValue): boolean {
   if (Array.isArray(value)) return value.length === 0;
+  if (isObjectValue(value)) return Object.values(value).every(isEmpty);
   return value === null || value === undefined || String(value).trim() === '';
 }
 
 /** "True" for boolean fields stored as enum (`sim`/`não`) or text. */
 export function truthy(value: FieldValue): boolean {
   if (isEmpty(value)) return false;
-  if (Array.isArray(value)) return true;
+  if (Array.isArray(value) || isObjectValue(value)) return true;
   if (typeof value === 'number') return value !== 0;
   return !FALSY_TEXT.has(String(value).trim().toLowerCase());
 }
@@ -191,6 +198,35 @@ export function isReservedFieldName(name: string): boolean {
   );
 }
 
+/** The field a (possibly dotted) name starts at: `variant.label` → `variant`; a name with no dot is itself. */
+export function fieldRoot(name: string): string {
+  const dot = name.indexOf('.');
+  return dot < 0 ? name : name.slice(0, dot);
+}
+
+/** The key's own value: an inherited member (`constructor`, `toString`, `__proto__`) reads as absent. */
+function ownValue(holder: Readonly<Record<string, FieldValue>>, key: string): FieldValue {
+  return Object.hasOwn(holder, key) ? holder[key] : undefined;
+}
+
+/**
+ * The value a field name reads (decision 23 of #4557): a key of `values` as today (the reserved pseudo-fields
+ * `$anchor.width` and the like are keys with a dot), else a dotted path: the first part resolves as the key (inside a
+ * `repeat`, the row's column shadows the type's field) and the rest walks the `object` value. A part that is absent,
+ * or that sits on something that is not an object, reads as absent.
+ */
+export function readPath(values: FieldValues, name: string): FieldValue {
+  const direct = ownValue(values, name);
+  if (direct !== undefined || !name.includes('.')) return direct;
+  const [first, ...rest] = name.split('.');
+  let current: FieldValue = ownValue(values, first as string);
+  for (const part of rest) {
+    if (!isObjectValue(current)) return undefined;
+    current = ownValue(current, part);
+  }
+  return current;
+}
+
 /** The rows of the `table` field as the engine receives them (non-object items are left out). */
 export function rowsOf(value: FieldValue): readonly FieldRow[] {
   if (!Array.isArray(value)) return [];
@@ -236,7 +272,7 @@ function evaluateCount(
   expr: Record<string, unknown>,
   values: FieldValues,
 ): number | undefined {
-  if ('$rows' in expr) return rowCount(values[expr.$rows as string]);
+  if ('$rows' in expr) return rowCount(readPath(values, expr.$rows as string));
   if ('$lines' in expr) return toNumber(values[linesKey(expr.$lines as string)]);
   return toNumber(values[sizeKey(expr.$size === 'height' ? 'height' : 'width')]);
 }
@@ -301,6 +337,7 @@ export function formatNumber(n: number): string {
 }
 
 function partText(value: unknown): string {
+  if (isObjectValue(value)) return ''; // an object has no text (never "[object Object]")
   return typeof value === 'number' ? formatNumber(value) : String(value);
 }
 
@@ -313,13 +350,13 @@ function evaluateLeaf(condition: Condition, values: FieldValues): boolean | unde
   for (const op of COMPARISON_OPS)
     if (op in condition)
       return compare(op, (condition as Record<string, unknown>)[op], values);
-  if ('$field' in condition) return truthy(values[condition.$field]);
+  if ('$field' in condition) return truthy(readPath(values, condition.$field));
   if ('$eq' in condition) {
     const [field, expected] = condition.$eq;
-    const actual = values[field];
+    const actual = readPath(values, field);
     return isEmpty(actual) ? false : String(actual) === String(expected);
   }
-  if ('$has' in condition) return !isEmpty(values[condition.$has]);
+  if ('$has' in condition) return !isEmpty(readPath(values, condition.$has));
   return undefined;
 }
 
@@ -368,7 +405,7 @@ export function evaluate<T>(
 ): T {
   if (!isExprObject(expr)) return expr as T;
   if ('$field' in expr) {
-    const value = values[expr.$field as string];
+    const value = readPath(values, expr.$field as string);
     if (isEmpty(value)) {
       const fallbackExpr = 'default' in expr ? (expr.default as Expr<T>) : undefined;
       // The default is an expression too: a `$tokenNamed` in it needs the context (`$token` was applied before).
@@ -389,7 +426,7 @@ export function evaluate<T>(
       cases: Record<string, Expr<T>>;
       default?: Expr<T>;
     };
-    const key = values[e.$switch];
+    const key = readPath(values, e.$switch);
     const name = String(key);
     const chosen =
       !isEmpty(key) && Object.hasOwn(e.cases, name) ? e.cases[name] : undefined;
@@ -496,7 +533,7 @@ type JoinSpec = Extract<Expr<string>, { $join: unknown }>['$join'];
  * (`fillRowScope`), joined by `separator` in the table's order. An empty table or an empty result is no value.
  */
 function evaluateJoin(spec: JoinSpec, values: FieldValues): string | undefined {
-  const rows = rowsOf(values[spec.field]);
+  const rows = rowsOf(readPath(values, spec.field));
   if (rows.length === 0) return undefined;
   const columns = new Set(columnsOf(rows));
   for (const key of referencedFields(spec.template))
@@ -590,7 +627,7 @@ function isCondition(value: unknown): value is Condition {
 
 /** Boolean `$field`: an empty field takes the `default` (if any; otherwise false); a filled one, its truthiness. */
 function fieldBoolean(expr: Record<string, unknown>, values: FieldValues): boolean {
-  const value = values[expr.$field as string];
+  const value = readPath(values, expr.$field as string);
   if (!isEmpty(value) || !('default' in expr)) return truthy(value);
   const fallbackValue = expr.default;
   if (typeof fallbackValue === 'boolean') return fallbackValue;
@@ -656,14 +693,38 @@ export function repeatInnerFields(
   return out;
 }
 
-/** Fields cited by the expression or condition (to know what redraws what). */
+/**
+ * Fields cited by the expression or condition (to know what redraws what). A dotted path names the field it starts at
+ * (`variant.label` → `variant`): the type's field, an `object`; `referencedPaths` keeps the whole path.
+ */
 export function referencedFields(
   expr: unknown,
   out: Set<string> = new Set(),
   runsItem = false,
 ): Set<string> {
+  return collectCitations(expr, out, runsItem, false);
+}
+
+/** The paths cited by the expression or condition, as written (`variant.label`): what the library checks look up. */
+export function referencedPaths(
+  expr: unknown,
+  out: Set<string> = new Set(),
+  runsItem = false,
+): Set<string> {
+  return collectCitations(expr, out, runsItem, true);
+}
+
+function collectCitations(
+  expr: unknown,
+  out: Set<string>,
+  runsItem: boolean,
+  whole: boolean,
+): Set<string> {
+  const add = (name: string): void => {
+    out.add(whole ? name : fieldRoot(name));
+  };
   if (Array.isArray(expr)) {
-    for (const item of expr) referencedFields(item, out, runsItem);
+    for (const item of expr) collectCitations(item, out, runsItem, whole);
     return out;
   }
   if (typeof expr !== 'object' || expr === null) return out;
@@ -677,18 +738,18 @@ export function referencedFields(
     // `x` and `y`) reads the columns of the row (`repeatInnerFields`), not the type's fields.
     if (rowKeys.includes(key)) continue;
     if (isRepeat && key === 'field' && typeof value === 'string') {
-      out.add(value);
+      add(value);
     } else if (
       (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
       typeof value === 'string'
     ) {
       // `$index` is a `repeat` row's index, `$anchor.*` come from the anchor and `$container.*` from the
       // container: they are not type fields.
-      if (key === '$rows' || !isReservedFieldName(value)) out.add(value);
+      if (key === '$rows' || !isReservedFieldName(value)) add(value);
     } else if (key === '$eq' && Array.isArray(value) && typeof value[0] === 'string') {
-      if (!isReservedFieldName(value[0])) out.add(value[0]);
+      if (!isReservedFieldName(value[0])) add(value[0]);
     } else {
-      referencedFields(value, out, isRunsKey(record, key));
+      collectCitations(value, out, isRunsKey(record, key), whole);
     }
   }
   return out;

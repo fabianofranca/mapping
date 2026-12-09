@@ -10,9 +10,10 @@ import { ModelError } from './errors';
 import { isRecord } from './isRecord';
 import { setAnnotationParent, setAnnotationRole } from './links';
 import { projectIndex, typeKey } from './projectIndex';
+import { getIn, pathText, toPath } from './objectPath';
 import { tableRows } from './refs';
 import { fieldOf, projectLayerFor, roleNameOf, typeOfAnnotation } from './specLookup';
-import type { SpecField } from './spec';
+import type { SpecColumn, SpecField } from './spec';
 import { findTableRow, type TableShape } from './tableTree';
 import {
   addTableRow,
@@ -210,8 +211,8 @@ export function setBatchValues(
   let next = p;
   for (const [key, value] of entries) {
     const field: SpecField | null = resolved ? fieldOf(resolved.type, key) : null;
-    if (field?.type === 'table') {
-      next = setBatchTable(res, next, annotationId, field, value, rowAliases);
+    if (field?.type === 'table' || field?.type === 'object') {
+      next = setBatchRoot(res, next, annotationId, field, value, rowAliases);
     } else if (field?.type === 'ref') {
       next = setFieldValue(next, annotationId, key, batchRefValue(res, value, key, next));
     } else {
@@ -252,37 +253,44 @@ function defineRowAlias(
   rowAliases.push([alias, { kind: 'row', ...target }]);
 }
 
-/** What the rows of one `table` field share while a call writes them (any level, decision 18 of #4119). */
-interface TableCall {
+/**
+ * What one top-level `table` or `object` field shares while a call writes it (any level, decision 18 of #4119 and
+ * decisions 12 and 19 of #4557).
+ */
+interface FieldCall {
   readonly res: AnnotationResolver;
   readonly annotationId: string;
-  /** The top-level `table` field: every nested row belongs to its tree, and its `_id`s are unique in it. */
-  readonly field: Extract<SpecField, { type: 'table' }>;
+  /** The top-level field: every nested row belongs to its tree, and its `_id`s are unique in it. */
+  readonly root: Extract<SpecField, { type: 'table' | 'object' }>;
   readonly rowAliases: RowAliases;
   /** The `_id`s kept so far by this call (an `_id` repeated is refused). */
   readonly kept: Set<string>;
 }
 
-/** Where a table sits: its columns, the row that holds it (none at level 1), and its path in messages. */
+/** Where a table sits: its columns, the row that holds it (none at level 1), its key and its path in messages. */
 interface TablePlace {
   readonly shape: TableShape;
   readonly parent: RowParent | undefined;
+  /** What the row operations take as the table's key: the field's, or the dotted path inside objects (`filters.chips`). */
+  readonly key: string;
   readonly path: string;
 }
 
-/** The rows now in the table at `place` (the field's own, or a cell of a row of its tree). */
-function currentRows(call: TableCall, p: Project, place: TablePlace): TableRow[] {
-  const root = projectIndex(p).annotations.get(call.annotationId)!.values?.[
-    call.field.key
+/** The rows now in the table at `place` (the field's own, one inside objects, or a cell of a row of its tree). */
+function currentRows(call: FieldCall, p: Project, place: TablePlace): TableRow[] {
+  const stored = projectIndex(p).annotations.get(call.annotationId)!.values?.[
+    call.root.key
   ];
-  if (place.parent === undefined) return tableRows(root);
-  const holder = findTableRow(root, call.field, place.parent.rowId);
-  return tableRows(holder?.row[place.parent.column]);
+  if (place.parent === undefined) {
+    return tableRows(getIn(stored, toPath(place.key).slice(1)));
+  }
+  const holder = findTableRow(stored, call.root, place.parent.rowId);
+  return tableRows(getIn(holder?.row, toPath(place.parent.column)));
 }
 
 /** The `_id` a row asks to keep (`undefined` for a new row), refusing one that is not a row of this table or repeats. */
 function givenRowId(
-  call: TableCall,
+  call: FieldCall,
   row: Record<string, JsonValue>,
   existing: ReadonlySet<string>,
   where: { readonly place: TablePlace; readonly position: number },
@@ -311,46 +319,115 @@ interface RowSpot {
   readonly rowId: string;
 }
 
+/** How the cells of an object are written and named, where the object sits: in a field, or in a cell of a row. */
+interface ObjectSite {
+  /** Writes one leaf at `path` (inside the object's field or cell), through the model: a dotted path merges by key. */
+  write(p: Project, path: readonly string[], value: JsonValue): Project;
+  /** The place of the table at `path` inside the object. */
+  table(path: readonly string[], shape: TableShape): TablePlace;
+  /** The path in messages. */
+  label(path: readonly string[]): string;
+}
+
+function fieldSite(call: FieldCall): ObjectSite {
+  return {
+    write: (p, path, value) => setFieldValue(p, call.annotationId, pathText(path), value),
+    table: (path, shape) => ({
+      shape,
+      parent: undefined,
+      key: pathText(path),
+      path: pathText(path),
+    }),
+    label: pathText,
+  };
+}
+
+function rowSite(call: FieldCall, spot: RowSpot): ObjectSite {
+  const { place, rowId } = spot;
+  const rowPath = `${place.path}[${spot.position}]`;
+  return {
+    write: (p, path, value) =>
+      setTableCell(p, call.annotationId, call.root.key, rowId, pathText(path), value),
+    table: (path, shape) => ({
+      shape,
+      parent: { rowId, column: pathText(path) },
+      key: call.root.key,
+      path: `${rowPath}.${pathText(path)}`,
+    }),
+    // a `ref` cell of the field's own table is named by its column, deeper by its path in the row
+    label: (path) =>
+      place.parent === undefined ? pathText(path) : `${rowPath}.${pathText(path)}`,
+  };
+}
+
+/** One subfield (or cell) of an object, written at `path`: a `ref` like a `ref` field, a table by its rows, the rest alone. */
+function setInner(
+  call: FieldCall,
+  site: ObjectSite,
+  p: Project,
+  path: readonly string[],
+  spec: SpecColumn,
+  value: JsonValue,
+): Project {
+  if (spec.type === 'object') return setObjectValue(call, site, p, path, spec, value);
+  if (spec.type === 'table') {
+    return setTableLevel(call, p, site.table(path, spec), value);
+  }
+  const written =
+    spec.type === 'ref' ? batchRefValue(call.res, value, site.label(path), p) : value;
+  return site.write(p, path, written);
+}
+
+/**
+ * Writes an object: each key given is a subfield and only the keys given change (merge by key, at every level);
+ * `null` clears a subfield (or the object). What is not an object, or names no subfield, fails in the model at the
+ * dotted path (`invalid-value`, `unknown-field`).
+ */
+function setObjectValue(
+  call: FieldCall,
+  site: ObjectSite,
+  p: Project,
+  path: readonly string[],
+  spec: { readonly fields: readonly SpecColumn[] },
+  value: JsonValue,
+): Project {
+  if (!isRecord(value)) return site.write(p, path, value);
+  let next = p;
+  for (const [key, inner] of Object.entries(value)) {
+    const at = [...path, key];
+    const sub = spec.fields.find((f) => f.key === key);
+    next = sub ? setInner(call, site, next, at, sub, inner) : site.write(next, at, inner);
+  }
+  return next;
+}
+
 /** The cells of a row (`_id` and `_as` are not cells): a `ref` cell takes the same value as a `ref` field. */
 function setRowCells(
-  call: TableCall,
+  call: FieldCall,
   p: Project,
   spot: RowSpot,
   row: Record<string, JsonValue>,
 ): Project {
-  const { place, position, rowId } = spot;
-  const rowPath = `${place.path}[${position}]`;
+  const site = rowSite(call, spot);
   let next = p;
   for (const [column, cell] of Object.entries(row)) {
     if (column === '_id' || column === '_as') continue;
-    const spec = place.shape.columns.find((c) => c.key === column);
-    if (spec?.type === 'table') {
-      // the rows of a sub-table: written after the row exists, with the same rules (`_id` keeps, `_as` aliases)
-      const sub = {
-        shape: spec,
-        parent: { rowId, column },
-        path: `${rowPath}.${column}`,
-      };
-      next = setTableLevel(call, next, sub, cell);
-      continue;
-    }
-    // `ref` cell: the same value as the `ref` field (aliases included) or the stored format.
-    const label = place.parent === undefined ? column : `${rowPath}.${column}`;
-    const value =
-      spec?.type === 'ref' ? batchRefValue(call.res, cell, label, next) : cell;
-    next = setTableCell(next, call.annotationId, call.field.key, rowId, column, value);
+    const spec = spot.place.shape.columns.find((c) => c.key === column);
+    next = spec
+      ? setInner(call, site, next, [column], spec, cell)
+      : site.write(next, [column], cell);
   }
   return next;
 }
 
 /** Replaces the rows of one table (any level): `_id` keeps an existing row, `_as` gives it an alias. */
 function setTableLevel(
-  call: TableCall,
+  call: FieldCall,
   p: Project,
   place: TablePlace,
   value: JsonValue,
 ): Project {
-  const key = call.field.key;
+  const key = call.root.key;
   const input = tableInput(place.path, value);
   const current = currentRows(call, p, place);
   const existing = new Set(current.map((row) => row._id));
@@ -366,7 +443,7 @@ function setTableLevel(
   input.forEach((row, position) => {
     const rowId = given[position] ?? crypto.randomUUID();
     if (given[position] === undefined) {
-      next = addTableRow(next, call.annotationId, key, rowId, place.parent);
+      next = addTableRow(next, call.annotationId, place.key, rowId, place.parent);
     }
     next = setRowCells(call, next, { place, position, rowId }, row);
     next = moveTableRow(next, call.annotationId, key, rowId, position);
@@ -379,26 +456,26 @@ function setTableLevel(
   return next;
 }
 
-/** Replaces the rows of a `table` field: `_id` keeps an existing row, `_as` gives it an alias, at every level. */
-function setBatchTable(
+/**
+ * Writes a top-level `table` (its rows are replaced: `_id` keeps one, `_as` gives it an alias, at every level) or
+ * `object` field (merged by key at every level, its tables as rows) of the annotation.
+ */
+function setBatchRoot(
   res: AnnotationResolver,
   p: Project,
   annotationId: string,
-  tableField: Extract<SpecField, { type: 'table' }>,
+  root: Extract<SpecField, { type: 'table' | 'object' }>,
   value: JsonValue,
   rowAliases: RowAliases,
 ): Project {
-  const call: TableCall = {
-    res,
-    annotationId,
-    field: tableField,
-    rowAliases,
-    kept: new Set(),
-  };
+  const call: FieldCall = { res, annotationId, root, rowAliases, kept: new Set() };
+  if (root.type === 'object') {
+    return setObjectValue(call, fieldSite(call), p, [root.key], root, value);
+  }
   return setTableLevel(
     call,
     p,
-    { shape: tableField, parent: undefined, path: tableField.key },
+    { shape: root, parent: undefined, key: root.key, path: root.key },
     value,
   );
 }

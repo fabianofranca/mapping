@@ -478,14 +478,14 @@ const S0 = `${M0}.steps[0]`;
 
 /** Malformed keys: each with its own message, in any step that accepts it. */
 const MALFORMED: [string, string][] = [
-  ['a.b.c.d.e.f', '"a.b.c.d.e.f" is deeper than 4 table levels'],
+  ['a.b.c.d.e.f', '"a.b.c.d.e.f" is deeper than 4 levels of tables and objects'],
   [
     '.col',
-    '".col" has an empty part; use "field" or a dotted table path such as "table.column"',
+    '".col" has an empty part; use "field" or a dotted path such as "table.column" or "object.field"',
   ],
   [
     'rows.',
-    '"rows." has an empty part; use "field" or a dotted table path such as "table.column"',
+    '"rows." has an empty part; use "field" or a dotted path such as "table.column" or "object.field"',
   ],
 ];
 
@@ -522,7 +522,7 @@ describe('migrations: table.column in rename-field', () => {
     expectIssue(
       rename('rows.old', 'label.col'),
       `${S0}.to`,
-      '"label" is not a table of the type "button"',
+      '"label" is neither a table nor an object of the type "button"',
     );
   });
 
@@ -542,7 +542,7 @@ describe('migrations: table.column in rename-field', () => {
     expectIssue(
       rename('label.old', 'rows.kind'),
       `${S0}.from`,
-      '"label" is not a table of the type "button"',
+      '"label" is neither a table nor an object of the type "button"',
     );
   });
 
@@ -573,7 +573,7 @@ describe('migrations: table.column in remove-field', () => {
     expectIssue(
       remove('label.col'),
       `${S0}.field`,
-      '"label" is not a table of the type "button"',
+      '"label" is neither a table nor an object of the type "button"',
     );
   });
 
@@ -616,7 +616,7 @@ describe('migrations: table.column in map-values', () => {
     expectIssue(
       map('label.kind'),
       `${S0}.field`,
-      '"label" is not a table of the type "button"',
+      '"label" is neither a table nor an object of the type "button"',
     );
   });
 
@@ -672,7 +672,7 @@ describe('migrations: table.column in fill-field', () => {
     expectIssue(
       fill('label.n'),
       `${S0}.field`,
-      '"label" is not a table of the type "button"',
+      '"label" is neither a table nor an object of the type "button"',
     );
   });
 
@@ -805,7 +805,7 @@ describe('migrations: a nested column path (decision 19)', () => {
     expectIssue(
       rename('variations.options.state', 'variations.section.status'),
       `${M0}.steps[0].to`,
-      '"variations.section" is not a table of the type "picker"',
+      '"variations.section" is neither a table nor an object of the type "picker"',
     );
     expectIssue(
       rename('variations.options.state', 'variations.ghost.status'),
@@ -826,7 +826,7 @@ describe('migrations: a nested column path (decision 19)', () => {
     expectIssue(
       rename('a.b.c.d.e.f', 'variations.options.status'),
       `${M0}.steps[0].from`,
-      '"a.b.c.d.e.f" is deeper than 4 table levels',
+      '"a.b.c.d.e.f" is deeper than 4 levels of tables and objects',
     );
   });
 
@@ -839,7 +839,7 @@ describe('migrations: a nested column path (decision 19)', () => {
     expectIssue(
       copy('variations.section', 'variations.options.value'),
       `${M0}.steps[0].to`,
-      '"from" and "to" must both be fields, or both columns of the same table',
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
     );
   });
 
@@ -952,5 +952,282 @@ describe('migrations: nested columns rebuilt in earlier versions', () => {
     ];
     const result = parseSpec(spec);
     expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+});
+
+// ─── Object paths (stage #4557, OB4; decision 22) ────────────────────────────
+
+/**
+ * A formatVersion 35 `avatar` type: `variant` (an object with `kind`, `group`, a nested `style` object) and `items`
+ * (a table whose `price` column is an object), `filters` (an object holding the table `chips`).
+ */
+function objectBase(steps: Json[], version = 2): Json {
+  return {
+    format: 'mapping-spec',
+    formatVersion: 35,
+    id: 'objects',
+    name: 'Objects',
+    version,
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#6750A4',
+        annotationTypes: [
+          {
+            id: 'avatar',
+            name: 'Avatar',
+            fields: [
+              { key: 'title', type: 'string' },
+              {
+                key: 'variant',
+                type: 'object',
+                fields: [
+                  { key: 'kind', type: 'enum', options: ['initial', 'photo'] },
+                  { key: 'group', type: 'string' },
+                  {
+                    key: 'style',
+                    type: 'object',
+                    fields: [
+                      { key: 'tone', type: 'string' },
+                      { key: 'size', type: 'number' },
+                    ],
+                  },
+                ],
+              },
+              {
+                key: 'items',
+                type: 'table',
+                columns: [
+                  { key: 'name', type: 'string' },
+                  {
+                    key: 'price',
+                    type: 'object',
+                    fields: [
+                      { key: 'amount', type: 'number' },
+                      { key: 'currency', type: 'string' },
+                    ],
+                  },
+                ],
+              },
+              {
+                key: 'filters',
+                type: 'object',
+                fields: [
+                  {
+                    key: 'chips',
+                    type: 'table',
+                    columns: [{ key: 'label', type: 'string' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    migrations: [{ from: 1, to: 2, steps }],
+  };
+}
+
+describe('migrations: a path through objects (decision 22)', () => {
+  const rename = (from: string, to: string): Json =>
+    objectBase([{ op: 'rename-field', type: 'avatar', from, to }]);
+
+  it('accepts every step on an inner field of an object, at any level', () => {
+    const ok = (step: Json): void => {
+      const result = parseSpec(objectBase([step]));
+      expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+    };
+    ok({
+      op: 'rename-field',
+      type: 'avatar',
+      from: 'variant.category',
+      to: 'variant.group',
+    });
+    ok({
+      op: 'rename-field',
+      type: 'avatar',
+      from: 'variant.style.old',
+      to: 'variant.style.tone',
+    });
+    ok({ op: 'remove-field', type: 'avatar', field: 'variant.legacy' });
+    ok({ op: 'add-field', type: 'avatar', field: 'variant.group' });
+    ok({ op: 'fill-field', type: 'avatar', field: 'variant.style.size', default: 1 });
+    ok({
+      op: 'map-values',
+      type: 'avatar',
+      field: 'variant.kind',
+      values: { old: 'photo' },
+    });
+    ok({ op: 'copy-field', type: 'avatar', from: 'variant.legacy', to: 'variant.group' });
+  });
+
+  it('accepts a path across a table and an object, in both orders', () => {
+    const ok = (step: Json): void => {
+      const result = parseSpec(objectBase([step]));
+      expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+    };
+    ok({
+      op: 'rename-field',
+      type: 'avatar',
+      from: 'items.price.old',
+      to: 'items.price.amount',
+    });
+    ok({ op: 'remove-field', type: 'avatar', field: 'filters.chips.legacy' });
+    ok({
+      op: 'copy-field',
+      type: 'avatar',
+      from: 'items.price.old',
+      to: 'items.price.currency',
+    });
+  });
+
+  it('to: the inner field must exist in its object', () => {
+    expectIssue(
+      rename('variant.category', 'variant.nope'),
+      `${M0}.steps[0].to`,
+      '"variant.nope" is not a field of the object "variant" of the type "avatar"',
+    );
+  });
+
+  it('a part that is neither an object nor a table is an error at its path', () => {
+    expectIssue(
+      rename('variant.category', 'title.group'),
+      `${M0}.steps[0].to`,
+      '"title" is neither a table nor an object of the type "avatar"',
+    );
+    expectIssue(
+      rename('variant.category', 'variant.kind.group'),
+      `${M0}.steps[0].to`,
+      '"variant.kind" is neither a table nor an object of the type "avatar"',
+    );
+  });
+
+  it('from: an inner field that still exists is an error', () => {
+    expectIssue(
+      rename('variant.group', 'variant.style.tone'),
+      `${M0}.steps[0].from`,
+      'field "group" still exists in the object "variant" of the type "avatar" in this version',
+    );
+  });
+
+  it('a path deeper than the cap is its own error', () => {
+    expectIssue(
+      rename('a.b.c.d.e.f', 'variant.group'),
+      `${M0}.steps[0].from`,
+      '"a.b.c.d.e.f" is deeper than 4 levels of tables and objects',
+    );
+  });
+
+  it('rename-field across objects is an error: the parent path must be the same', () => {
+    expectIssue(
+      rename('variant.category', 'variant.style.tone'),
+      `${M0}.steps[0].to`,
+      '"rename-field" keeps the field in its own object or table: "variant.category" and "variant.style.tone" must share the path up to the last dot',
+    );
+    expectIssue(
+      rename('title', 'variant.group'),
+      `${M0}.steps[0].to`,
+      '"rename-field" keeps the field in its own object or table: "title" and "variant.group" must share the path up to the last dot',
+    );
+  });
+
+  it('copy-field across row scopes is an error: no table on either path, or the same table', () => {
+    const copy = (from: string, to: string): Json =>
+      objectBase([{ op: 'copy-field', type: 'avatar', from, to }]);
+    expect(parseSpec(copy('title', 'variant.group')).ok).toBe(true);
+    expect(parseSpec(copy('variant.style.old', 'variant.group')).ok).toBe(true);
+    expectIssue(
+      copy('title', 'items.name'),
+      `${M0}.steps[0].to`,
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
+    );
+    expectIssue(
+      copy('items.price.old', 'filters.chips.label'),
+      `${M0}.steps[0].to`,
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
+    );
+  });
+
+  it('an object is never a copy-field source or destination', () => {
+    expectIssue(
+      objectBase([
+        { op: 'copy-field', type: 'avatar', from: 'variant.style', to: 'variant.group' },
+      ]),
+      `${M0}.steps[0].from`,
+      'an "object" field cannot be copied; copy its inner fields ("object.field")',
+    );
+  });
+
+  it('an object removed in a later migration takes its inner fields with it, in the earlier version', () => {
+    const spec = objectBase([]);
+    const fields = spec.layers[0].annotationTypes[0].fields as Json[];
+    const variant = fields.find((f) => f.key === 'variant') as Json;
+    variant.fields = variant.fields.filter((f: Json) => f.key !== 'style');
+    spec.version = 3;
+    spec.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [{ op: 'remove-field', type: 'avatar', field: 'variant.style.gone' }],
+      },
+      {
+        from: 2,
+        to: 3,
+        steps: [{ op: 'remove-field', type: 'avatar', field: 'variant.style' }],
+      },
+    ];
+    const result = parseSpec(spec);
+    expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+
+  it('a rename of an inner field, then a rename of the same field, checks each step at its own version', () => {
+    const spec = objectBase([]);
+    spec.version = 3;
+    spec.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [
+          {
+            op: 'rename-field',
+            type: 'avatar',
+            from: 'variant.style.legacy',
+            to: 'variant.style.old',
+          },
+        ],
+      },
+      {
+        from: 2,
+        to: 3,
+        steps: [
+          {
+            op: 'rename-field',
+            type: 'avatar',
+            from: 'variant.style.old',
+            to: 'variant.style.tone',
+          },
+        ],
+      },
+    ];
+    const result = parseSpec(spec);
+    expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+
+  it('copy-field: an object field cannot be tested in when', () => {
+    expectIssue(
+      objectBase([
+        {
+          op: 'copy-field',
+          type: 'avatar',
+          from: 'title',
+          to: 'variant.group',
+          when: { variant: 'x' },
+        },
+      ]),
+      `${M0}.steps[0].when.variant`,
+      'a "table", "object" or "ref" field cannot be tested in "when"',
+    );
   });
 });

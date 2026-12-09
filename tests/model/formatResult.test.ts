@@ -546,3 +546,54 @@ describe('nested rows in a `parse` result (stage #4119, decision 17)', () => {
     );
   });
 });
+
+describe('checkFormatResult: object values (stage #4557, OB3)', () => {
+  it('finds the aliases cited and created inside an object, a table inside it and a row cell', () => {
+    const marking = { ...VALID.create_marking, annotationAs: '$a' };
+    const ops = [
+      marking,
+      {
+        op: 'create_annotation',
+        marking: m('m4'),
+        type: 'class',
+        values: {
+          meta: {
+            owner: { annotation: '$a', key: 'form.fieldName' },
+            chips: [{ _as: '$chip', label: 'x' }],
+          },
+        },
+      },
+      {
+        op: 'update_annotation',
+        annotation: '$a',
+        values: {
+          meta: { deep: { link: { annotation: a('a3'), key: 'chips', row: '$chip' } } },
+        },
+      },
+    ];
+    expect(check({ operations: ops }).ok).toBe(true);
+  });
+
+  it('refuses an alias cited inside an object before it is created, at the dotted path', () => {
+    const op = {
+      op: 'create_annotation',
+      marking: m('m4'),
+      type: 'class',
+      values: { meta: { owner: { annotation: '$a' } } },
+    };
+    expect(texts({ operations: [op] })).toEqual([
+      'operations[0].values.meta.owner.annotation: the alias $a is not created before this operation',
+    ]);
+  });
+
+  it('refuses a row alias created twice inside objects', () => {
+    const ops = [
+      {
+        op: 'update_annotation',
+        annotation: a('a3'),
+        values: { meta: { chips: [{ _as: '$r' }, { _as: '$r' }] } },
+      },
+    ];
+    expect(texts({ operations: ops })[0]).toContain('the alias $r was already created');
+  });
+});

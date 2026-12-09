@@ -159,8 +159,17 @@ class Created {
     }
   }
 
-  /** The generated `_id` of each row, at every level: `<field>[i]`, and a nested row `<field>[i]/<column>[j]`. */
+  /**
+   * The generated `_id` of each row, at every level: `<field>[i]`, a nested row `<field>[i]/<column>[j]`, and the rows
+   * of a table inside an object by the dotted path (`filters.chips[i]`, `<field>[i]/price.tiers[j]`): an object is read
+   * by path, so a table inside it is stable across proposals.
+   */
   private collectRows(path: string, rows: JsonValue | undefined): void {
+    if (isRecord(rows)) {
+      for (const [key, inner] of Object.entries(rows))
+        this.collectRows(`${path}.${key}`, inner);
+      return;
+    }
     if (!Array.isArray(rows)) return;
     rows.forEach((row, i) => {
       if (!isRecord(row) || typeof row._id !== 'string') return;

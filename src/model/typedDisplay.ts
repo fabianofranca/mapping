@@ -10,10 +10,17 @@ import {
   tableRows,
   type LabelTexts,
 } from './refs';
-import type { SpecAnnotationType, SpecColumn, SpecField, SpecSimpleColumn } from './spec';
+import type {
+  SpecAnnotationType,
+  SpecColumn,
+  SpecField,
+  SpecObjectField,
+  SpecSimpleColumn,
+} from './spec';
+import { conditionHolds, shownAt } from './specFieldDisplay';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
 import { resolvedPlain } from './styleResolve';
-import { checkSimpleValue, isEmptyFieldValue, isEmptyValue, valueText } from './typed';
+import { checkSimpleValue, isEmptyValue, valueText } from './typed';
 import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
 
 // How a typed annotation appears in the panel, in the list and in the semantic zoom
@@ -125,6 +132,7 @@ function cellDisplay(
   if (column.type === 'table') {
     return Array.isArray(value) ? texts.rows(tableRows(value).length) : '';
   }
+  if (column.type === 'object') return objectSummary(p, column, value, texts, true).text;
   if (column.type !== 'ref' || value === undefined || isEmptyValue(value)) {
     return cellText(value);
   }
@@ -162,10 +170,132 @@ function tableAlert(
     columns.some((c) => {
       const cell = row[c.key];
       if (c.type === 'table') return nestedAlert(p, c, cell);
+      if (c.type === 'object') {
+        return objectSummary(p, c, cell, DEFAULT_DISPLAY_TEXTS, true).alert;
+      }
       if (cell === undefined || isEmptyValue(cell)) return c.required === true;
       return c.type === 'ref' ? refCellAlert(p, cell) : simpleAlert(c, cell);
     }),
   );
+}
+
+/** What an object shows in one line (decision 14 of #4557) and whether it is in the alert color. */
+interface ObjectSummary {
+  readonly text: string;
+  readonly alert: boolean;
+}
+
+/** One subfield's part of a summary: its text (`null` = nothing to show) and whether it is an alert. */
+interface SummaryPart {
+  readonly text: string | null;
+  readonly alert: boolean;
+}
+
+function labelled(field: Pick<SpecField, 'key' | 'label'>, text: string): string {
+  return `${fieldLabel(field)}: ${text}`;
+}
+
+/** The part of a table inside an object: the row count, or `—` while required, shown and empty. */
+function tablePart(
+  p: Project,
+  inner: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+  shown: boolean,
+): SummaryPart {
+  const rows = tableRows(value);
+  if (
+    value === undefined ||
+    value === null ||
+    (Array.isArray(value) && value.length === 0)
+  ) {
+    return inner.required && shown
+      ? { text: labelled(inner, texts.empty), alert: true }
+      : { text: null, alert: false };
+  }
+  const invalid = !Array.isArray(value) || rows.length !== value.length;
+  const alert = invalid || (shown && tableAlert(p, inner.columns, value));
+  return { text: labelled(inner, texts.rows(rows.length)), alert };
+}
+
+/** The part of one subfield of an object, by its type. */
+function summaryPart(
+  p: Project,
+  inner: SpecField,
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+  shown: boolean,
+): SummaryPart {
+  if (inner.type === 'object') {
+    const sub = objectSummary(p, inner, value, texts, shown);
+    return {
+      text: sub.text === '' ? null : labelled(inner, `(${sub.text})`),
+      alert: sub.alert,
+    };
+  }
+  if (inner.type === 'table') return tablePart(p, inner, value, texts, shown);
+  if (value === undefined || isEmptyValue(value)) {
+    return inner.required && shown
+      ? { text: labelled(inner, texts.empty), alert: true }
+      : { text: null, alert: false };
+  }
+  if (inner.type === 'ref') return refPart(p, inner, value, texts);
+  return { text: labelled(inner, cellText(value)), alert: simpleAlert(inner, value) };
+}
+
+/** The part of a filled `ref` subfield: `→ label`, or `→ (broken reference)` in the alert color. */
+function refPart(
+  p: Project,
+  inner: SpecField,
+  value: JsonValue,
+  texts: DisplayTexts,
+): SummaryPart {
+  const ref = parseRefValue(value);
+  const target = ref ? resolveRef(p, ref) : null;
+  const text = `→ ${ref && target ? refLabel(p, ref, texts) : texts.broken}`;
+  return { text: labelled(inner, text), alert: !target };
+}
+
+/**
+ * The one-line summary of an object value, `<label>: <value> · …` (a nested object in parentheses, a table inside as
+ * its row count, a `ref` as `→ label`): an empty optional subfield and a hidden one (its own `visibleWhen`, or the
+ * object's, did not hold) are left out; an empty required one, while shown, is `—` in the alert color, and so is a
+ * wrong value, even a hidden one. `shown` says whether the object itself shows.
+ */
+function objectSummary(
+  p: Project,
+  field: SpecObjectField,
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+  shown: boolean,
+): ObjectSummary {
+  if (value !== undefined && value !== null && !isRecord(value)) {
+    return { text: cellText(value), alert: true };
+  }
+  const record = isRecord(value) ? value : {};
+  const parts: string[] = [];
+  let alert = false;
+  for (const inner of field.fields) {
+    const innerShown = shown && conditionHolds(inner.visibleWhen, record, field.fields);
+    const part = summaryPart(p, inner, record[inner.key], texts, innerShown);
+    alert = alert || part.alert;
+    if (innerShown && part.text !== null) parts.push(part.text);
+  }
+  return { text: parts.join(' · '), alert };
+}
+
+/**
+ * The one-line summary of an object cell of a table row (decision 28 of #4557): the same text as the object's display
+ * (decision 14), the cell's own `visibleWhen` having been settled by the table (the cell is always shown) and whether
+ * the cell is in the alert color.
+ */
+export function objectCellSummary(
+  p: Project,
+  field: SpecObjectField,
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+): { readonly text: string; readonly alert: boolean } {
+  return objectSummary(p, field, value, texts, true);
 }
 
 /**
@@ -217,7 +347,20 @@ export function typedDisplayLines(
       });
       continue;
     }
-    if (value === undefined || isEmptyFieldValue(field, value)) {
+    if (field.type === 'object') {
+      const summary = objectSummary(p, field, value, texts, shownAt(type, [key], values));
+      if (summary.text !== '' || summary.alert) {
+        lines.push({
+          kind: 'value',
+          key,
+          label,
+          text: summary.text,
+          alert: summary.alert,
+        });
+      }
+      continue;
+    }
+    if (value === undefined || isEmptyValue(value, field)) {
       if (field.required) {
         lines.push({ kind: 'value', key, label, text: texts.empty, alert: true });
       }
