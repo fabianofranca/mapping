@@ -170,6 +170,8 @@ describe('package libraries/notes', () => {
     expect(rows.type === 'table' && rows.columns).toMatchObject([
       { key: 'key', type: 'string', required: true },
       { key: 'value', type: 'string' },
+      { key: 'type', type: 'string' },
+      { key: 'required', type: 'enum' },
     ]);
   });
 
@@ -394,7 +396,7 @@ describe('Note type', () => {
     const p = noteProject();
     const annotation = p.annotations.find((a) => a.id === 'AT1')!;
     const { values } = drawingValues(p, annotation, type);
-    expect(values.rows).toEqual([
+    expect(values.rows).toMatchObject([
       { key: 'source', value: 'cart' },
       { key: 'total', value: '149.90' },
     ]);
@@ -544,7 +546,7 @@ describe('Catalog with the Note', () => {
   it('the fields reach the Catalog with the rows column', () => {
     expect(entry.fields.find((f) => f.key === 'rows')).toMatchObject({
       type: 'table',
-      columns: [{ key: 'key' }, { key: 'value' }],
+      columns: [{ key: 'key' }, { key: 'value' }, { key: 'type' }, { key: 'required' }],
     });
   });
 

@@ -4,7 +4,7 @@
   "id": "notes",
   "name": "Notes",
   "version": 9,
-  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, and a dashed arrow with a dot for the arrows that leave the note.",
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note.",
   "icons": "icons.json",
   "layers": [
     {
@@ -37,7 +37,7 @@
               "key": "rows",
               "label": "Rows",
               "type": "table",
-              "description": "One row per record: the key on the left and the value on the right (the properties of an event, the parameters of a call). The order of the rows is the drawing order.",
+              "description": "One row per record: the key on the left and the value on the right (the properties of an event, the parameters of a call), with the optional Type and Required columns. A row whose key starts with \"## \" is a section title. The order of the rows is the drawing order.",
               "columns": [
                 {
                   "key": "key",
@@ -50,7 +50,20 @@
                   "key": "value",
                   "label": "Value",
                   "type": "string",
-                  "description": "The value or its description."
+                  "description": "The value or its description. On a card it is colored by what it looks like: a \"quoted\" text, a number, true or false, and a {variable}; any other text stays plain."
+                },
+                {
+                  "key": "type",
+                  "label": "Type",
+                  "type": "string",
+                  "description": "The data type of the item (string, number), for a table of parameters. The Type column shows on a card only when some row fills it."
+                },
+                {
+                  "key": "required",
+                  "label": "Required",
+                  "type": "enum",
+                  "options": ["yes", "no"],
+                  "description": "Whether the item is required, for a table of parameters. The Required column shows on a card only when some row fills it."
                 }
               ]
             },
