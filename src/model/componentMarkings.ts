@@ -27,7 +27,8 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
-import { hugAxes } from './catalog';
+import { contentDependentAxes } from './components/sizing';
+import { resolveSizing } from './components/sizingResolve';
 import { anchorValues, drawingValues } from './componentValues';
 import { effectiveDensity, unitSpaceOf, unitsToPixels } from './density';
 import { slotInputsOf } from './componentSlotInputs';
@@ -840,7 +841,8 @@ function parentHugAxes(
 ): { readonly width: boolean; readonly height: boolean } {
   const mc = parent === null ? null : markingComponent(p, catalog, parent.id);
   if (mc === null) return { width: false, height: false };
-  return hugAxes(mc.component, drawingValues(p, mc.annotation, mc.type).values);
+  const { values } = drawingValues(p, mc.annotation, mc.type);
+  return contentDependentAxes(resolveSizing(mc.component, values));
 }
 
 /** Id of the provisional marking and annotation with which the initial values are read (never written). */
