@@ -8,7 +8,7 @@
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3604480 para 3620864, pela regra do orçamento.
+- The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.
 
 - The error `spec.tableTooDeep` is now `spec.nestingTooDeep` ("a field nests at most 4 levels of tables and objects; the top-level field is level 1"): the depth cap of nested tables now counts objects too. The MCP server accepts specializations up to `formatVersion` 35.
 
