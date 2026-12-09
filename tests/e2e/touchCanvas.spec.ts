@@ -108,7 +108,10 @@ test('a double tap on a marking selects it', async ({ page }) => {
   const { upper } = await twoMarkings(page);
   const fingers = await Fingers.attach(page);
   await fingers.tap(upper);
+  const width = (await selectedRect(page)).width;
+  await page.keyboard.press('Escape');
+  await fingers.tap(upper);
   await fingers.tap(upper);
   // The second tap alone would have gone up to the image: the double tap keeps the marking.
-  await expect.poll(async () => (await selectedRect(page)).width).toBe(120);
+  await expect.poll(async () => (await selectedRect(page)).width).toBe(width);
 });
