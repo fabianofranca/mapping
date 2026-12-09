@@ -64,7 +64,8 @@ describe('object section in Details', () => {
     expect(valueOf(harness, 'variant')).toMatchObject({ kind: 'photo' });
     const url = screen.getByLabelText('url') as HTMLInputElement;
     expect(url.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('required and empty')).toBeTruthy();
+    const row = url.closest('[data-field]') as HTMLElement;
+    expect(within(row).getByText('required and empty')).toBeTruthy();
     // `label` is hidden now: it is no longer a pending item.
     expect(screen.queryByLabelText('label')).toBeNull();
 
@@ -74,7 +75,7 @@ describe('object section in Details', () => {
       kind: 'photo',
       url: 'http://x/y.png',
     });
-    expect(screen.queryByText('required and empty')).toBeNull();
+    expect(within(row).queryByText('required and empty')).toBeNull();
 
     await user.click(
       within(screen.getByRole('group', { name: 'kind' })).getByRole('button', {
@@ -111,10 +112,14 @@ describe('object section in Details', () => {
     await user.tab();
     const after = valueOf(harness, 'variant');
     expect(after).toMatchObject({ label: 'AB' });
-    act(() => harness.store.undo());
+    act(() => {
+      harness.store.undo();
+    });
     expect(valueOf(harness, 'variant')).toEqual(before);
     expect(harness.store.canUndo.value).toBe(false);
-    act(() => harness.store.redo());
+    act(() => {
+      harness.store.redo();
+    });
     expect(valueOf(harness, 'variant')).toEqual(after);
   });
 
@@ -128,7 +133,9 @@ describe('object section in Details', () => {
       harness.actions.setFieldValue('A', 'variant.size', 20);
     });
     expect(valueOf(harness, 'variant')).toMatchObject({ size: 20 });
-    act(() => harness.store.undo());
+    act(() => {
+      harness.store.undo();
+    });
     expect(valueOf(harness, 'variant')).toMatchObject({ size: 12 });
     expect(valueOf(harness, 'meta')).toMatchObject({ deep: { note: 'hi' } });
     // A top-level key behaves as before.

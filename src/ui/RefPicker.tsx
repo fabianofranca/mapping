@@ -16,6 +16,7 @@ import {
   type SpecField,
   type SpecRefColumn,
 } from '../model';
+import { getIn, toPath } from '../model/objectPath';
 import { IconButton, Tabs, type TabItem } from './controls';
 import { inputAttrs } from './controls/nativeAttrs';
 import { useFocusOrigin, useModal, type FocusReturn } from './focus';

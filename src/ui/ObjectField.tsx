@@ -69,16 +69,21 @@ export function ObjectField({
   // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
   const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
   const shown = (inner: SpecField) =>
-    resolved !== undefined && shownAt(resolved.type, [...path, inner.key], values);
+    resolved != null && shownAt(resolved.type, [...path, inner.key], values);
   // A hidden subfield still shows with a review mark or text of its own, as at the top level.
   const keep = (inner: SpecField) => {
     const at = `values.${pathText([...path, inner.key])}`;
-    return hasContent(ext?.mark(annotation.id, at)) || hasContent(ext?.below(annotation.id, at));
+    return (
+      hasContent(ext?.mark(annotation.id, at)) ||
+      hasContent(ext?.below(annotation.id, at))
+    );
   };
   const visible = field.fields.filter((inner) => shown(inner) || keep(inner));
   const hidden = field.fields.length - visible.length;
   const listed = showAll ? field.fields : visible;
-  const pending = issues.some((i) => isInside(i.key, key) && i.code !== 'unknown-field');
+  const pending = issues.some(
+    (i) => i.key !== undefined && isInside(i.key, key) && i.code !== 'unknown-field',
+  );
   return (
     <FieldGroup
       name={label}
@@ -122,9 +127,15 @@ interface InnerTableProps extends FieldContext {
 }
 
 /** The name of a row of an inner table: its `rowLabel` value, or "Row n". */
-function rowName(field: TableFieldDef, row: Readonly<Record<string, unknown>>, index: number) {
+function rowName(
+  field: TableFieldDef,
+  row: Readonly<Record<string, unknown>>,
+  index: number,
+) {
   const name = field.rowLabel ? row[field.rowLabel] : null;
-  return typeof name === 'string' && name !== '' ? name : t('typed.row', { n: index + 1 });
+  return typeof name === 'string' && name !== ''
+    ? name
+    : t('typed.row', { n: index + 1 });
 }
 
 /**
@@ -140,11 +151,7 @@ export function InnerTableSummary({ field, path, project, annotation }: InnerTab
     .map((i) => issueMessage(project, annotation, i));
   const label = fieldLabel(field);
   return (
-    <div
-      class="props-wide table-field table-summary"
-      data-focus={key}
-      data-field={key}
-    >
+    <div class="props-wide table-field table-summary" data-focus={key} data-field={key}>
       <div class="table-field-head">
         <span class="props-label">{label}</span>
         <span class="table-field-count">{countText(rows.length)}</span>
