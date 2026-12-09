@@ -1182,6 +1182,7 @@ export const ptBR: Dictionary = {
   'typed.convertToFree': 'Converter em anotação livre',
   'typed.fieldGroup.toggle': 'Mostrar ou ocultar {name}',
   'typed.hiddenFields': '{count} campos ocultos',
+  'typed.object.pending': 'Há pendências dentro desta seção',
   'typed.hiddenFieldsOne': '1 campo oculto',
   'typed.showHiddenFields': 'Mostrar',
   'typed.hideHiddenFields': 'Ocultar',

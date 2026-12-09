@@ -1175,6 +1175,7 @@ export const enUS = {
   'typed.convertToFree': 'Convert to free annotation',
   'typed.fieldGroup.toggle': 'Show or hide {name}',
   'typed.hiddenFields': '{count} hidden fields',
+  'typed.object.pending': 'Pending items inside this section',
   'typed.hiddenFieldsOne': '1 hidden field',
   'typed.showHiddenFields': 'Show',
   'typed.hideHiddenFields': 'Hide',

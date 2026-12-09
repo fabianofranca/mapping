@@ -3,6 +3,7 @@ import { useId } from 'preact/hooks';
 import { t } from '../i18n';
 import type { DisplayFieldLike, DisplayItem } from '../model/specFieldDisplay';
 import { Button, HelpTip } from './controls';
+import { classes } from './controls/classes';
 import { Icon } from './icons';
 
 // Field groups of a typed annotation (stage #2918, FG3; decisions 7 and 8): a collapsible subheading
@@ -17,6 +18,16 @@ interface FieldGroupProps {
   readonly onToggle: () => void;
   /** The group's fields (rows of the grid), shown only while it is open. */
   readonly children: ComponentChildren;
+  /**
+   * An `object` field's section (decision 25 of #4557) wears the same look; `nested` is one inside another object. A
+   * `fieldKey` makes the header the target of "go to" and Ctrl+C (`data-focus`, `data-field`).
+   */
+  readonly object?: { readonly nested: boolean; readonly fieldKey: string };
+  /** A pending item inside the section: a mark on the header (the reason is its name). */
+  readonly pending?: string | null;
+  /** The field's ⋯ menu and, in the review, its change mark (the same ones the other fields carry). */
+  readonly menu?: ComponentChildren;
+  readonly mark?: ComponentChildren;
 }
 
 /** The subheading row and, while open, the group's rows (`display: contents`, so the grid holds). */
@@ -26,11 +37,23 @@ export function FieldGroup({
   collapsed,
   onToggle,
   children,
+  object,
+  pending,
+  menu,
+  mark,
 }: FieldGroupProps) {
   const bodyId = useId();
   return (
     <>
-      <div class="field-group-head">
+      <div
+        class={classes(
+          'field-group-head',
+          object && 'field-group-object',
+          object?.nested && 'field-group-nested',
+        )}
+        data-focus={object?.fieldKey}
+        data-field={object?.fieldKey}
+      >
         <Button
           variant="ghost"
           size="sm"
@@ -44,9 +67,19 @@ export function FieldGroup({
           <span class="field-group-name">{name}</span>
         </Button>
         {description !== undefined && <HelpTip name={name} text={description} />}
+        {pending != null && (
+          <span class="field-group-pending" role="img" aria-label={pending} title={pending}>
+            <Icon name="warning" />
+          </span>
+        )}
+        {menu}
+        {mark}
       </div>
       {!collapsed && (
-        <div id={bodyId} class="field-group-body">
+        <div
+          id={bodyId}
+          class={classes('field-group-body', object?.nested && 'field-group-nested')}
+        >
           {children}
         </div>
       )}
