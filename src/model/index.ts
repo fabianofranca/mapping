@@ -170,6 +170,7 @@ export * from './specWarnings';
 export * from './markdown';
 // The reader of the Catalog documents: front matter, callouts, facts, checklist and link cards.
 export * from './catalogMarkdown';
+export * from './catalogMarkdownLint';
 // Type choice: group by group and filter by the search.
 export * from './typeChoice';
 // The marking rules of the MCP batch (`add_container` with a background, `create_marking`, `update_marking`).
