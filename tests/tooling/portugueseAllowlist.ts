@@ -1042,6 +1042,11 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
   },
   { term: 'Aviso não entregue:', source: 'docs/FLOW.md', group: 'session-notices' },
   {
+    term: 'incluídas:',
+    source: 'tests/tooling/flowDelivery.test.ts',
+    group: 'session-notices',
+  },
+  {
     term: 'Sincronização SM<k> pronta',
     source: 'docs/FLOW.md',
     group: 'session-notices',
@@ -1621,6 +1626,16 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
   {
     term: 'Ainda não',
     source: '.agents/skills/via-rapida/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
+    term: 'Entrega integrada (Recomendado)',
+    source: '.agents/skills/detalhar-backlog/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
+    term: 'Etapas separadas',
+    source: '.agents/skills/detalhar-backlog/SKILL.md',
     group: 'owner-chat',
   },
   {
@@ -3501,6 +3516,12 @@ export const PORTUGUESE_LINES: readonly LineException[] = [
     pattern: /não|\bde: |tipo: string|concluída|para testar/,
     reason:
       'the frozen panel values of the early-start tests (ficha value não, arrow keys de/para/tipo, the status concluída) that painel.py writes and reads',
+  },
+  {
+    path: 'tests/tooling/flowDelivery.test.ts',
+    pattern: /'não'|Você é o agente da sincronização/,
+    reason:
+      'the frozen panel value não of the ficha fixture and the first lines of the frozen SM<k> session messages of docs/FLOW.md that the test matches (stage #4639)',
   },
   {
     path: 'tests/tooling/queueEarlyStartText.test.ts',
