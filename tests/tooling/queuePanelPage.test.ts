@@ -545,6 +545,12 @@ describe.each(FORMS)('queue panel page: "Progress" card (PA1), %s', (_forma, wra
     expect(chips('#2').map((c) => c.classes)).toEqual([['open'], ['open']]);
   });
 
+  it('a phase that is out of the delivery shows as out, not as todo', () => {
+    mount({}, [queueRow({ issue: '#1', phases: 'A1:ok|A2:out|B1:todo' })]);
+    expect(chips('#1').map((c) => c.classes)).toEqual([['ok'], ['out'], ['todo']]);
+    expect(chips('#1')[1]?.sr).toBe('out of the delivery');
+  });
+
   it('with an incoming arrow and a reason that is not "dep …", shows the "waits for" and also the reason', () => {
     mount(
       {

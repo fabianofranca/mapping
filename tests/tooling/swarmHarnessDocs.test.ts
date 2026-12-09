@@ -432,7 +432,8 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
     );
     expect(implementarIntro).toContain('HARNESSES.md#shared-board-swarm-harnesses');
     expect(implementarIntro).toContain('precedence');
-    expect(implementar.split('\n').length).toBeLessThanOrEqual(620);
+    // 620 before stage #4639, which may add 4 lines (decision 25 of #4639); the 625 ceiling of contextUsage.test.ts follows.
+    expect(implementar.split('\n').length).toBeLessThanOrEqual(624);
 
     const supervisionarIntro = between(
       supervisionar,

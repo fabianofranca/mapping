@@ -190,7 +190,7 @@ describe('false file conflict text (FC5, #4097): the terms come from the real ou
     expect(panel).toContain(generic(seen.check.split(':')[0]! + ': #2 with #1:'));
   });
 
-  it('the skill stays under its line ceiling of 625, with at most 3 lines added by this phase (617 before it, decision 14)', () => {
-    expect(SKILL.split('\n').length).toBeLessThanOrEqual(620);
+  it('the skill stays under its line ceiling of 625 (620 `split` items before stage #4639, which may add 4: decision 25 of #4639)', () => {
+    expect(SKILL.split('\n').length).toBeLessThanOrEqual(624);
   });
 });

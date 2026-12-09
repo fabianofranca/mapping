@@ -298,6 +298,19 @@ print the line when it is not `none`. Guards (decision 8): with a ficha that car
 `row` refuses `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` while a plan phase is `open` (or, with fourth parts, not `ok`). `waitChild=<id>`
 (decision 9) is the id of `child` that `wait` is about: a `child` write keeps `wait` and `waitChild` while it stays in `child` and clears both otherwise,
 `wait=` clears it, and `atrasadas:` still lists a row with `wait` whose `child` has another id.
+A workstream leaves a delivery (stage #4639, decisions 10 and 11): `stream <folder> '#n' <letter> --out reason="..."` (also in `apply`) refuses a row without `streams=`, an unknown or already
+out letter and the call that would leave the delivery with no workstream; it takes out the workstream and, transitively, every workstream with a phase after one of its phases (`streamsOut` on the row, letters
+in `streams=` order, never written by hand; `import` carries it, `reentra` clears it), turns every phase of the out set into the state `out` (`todo`, `open` and `ok` alike; `phase` refuses to move one),
+prints `stream out: #n A (+C: after A2)` and writes one `log` line with the reason. `out` counts as done for `all merged`, a phase's After and the stage guards, and as not merged in `phasesDone` and the README
+(`1/5 (out: A1, A2)`).
+Merge-back between deliveries (decisions 14 to 17 of #4639): `start <folder> --merge-back` records `meta.mergeBack=true` (sticky across later `start` calls; `--file-hold` turns it off; on a queue with started rows, the ones
+with no `mainSeen` and no `mainSync` take the issues already merged as seen). In that mode a shared counted citation holds no candidate in `slots_plan` (a delivery, a stage and a fast track alike; the early start, the
+`(append)` marker, the `pair` verdicts and `check conflicts:` have nothing left to free) and the graph's waves stop splitting on files; `dep=`, `hold`, an incomplete ficha (`toca=?` included), the free slot, the quota
+holds, the schema rule and the exclusive stage hold as before, and the started rows of other queues are compared by the candidate's queue mode. Row fields `mainSeen` (set when the row starts, with the merged issues of every
+registered queue) and `mainSync`, both `#N #M` in issue order, written by `painel.py` only (by hand only empty; `import` carries them, `reentra` clears them): on every write, a merged issue the row does not know yet whose ficha
+shares a counted citation with it (`side_conflict`, markers and verdicts included) goes into `mainSync`, the others into `mainSeen`; a row in `Fechamento` collects nothing. `show` prints `bring main: #E (#S, #T); …` (or `none`) after `pode sincronizar:`;
+`apply`, a lone `row` and `merged` print it when it is not `none`. While `mainSync` is not empty `phases to start:` lists no phase for the row (`all merged` still shows: the closing brings `main` in; and with `--file-hold` the fields are inert, `bring main:` is `none`); `phase '#n' SM<k>=ok` moves `mainSync` into `mainSeen`; `row '#n' stage=Fechamento`
+clears `mainSync` (into `mainSeen`, so it does not come back). Without the flag no field is written, `show` says `bring main: none` and every other behavior is today's.
 `row '#n' wait="quota: until <ISO>" waitChild=<child>` (decisions 14 and 16 of #4470) marks a child paused by the usage limit (`QUOTA_WAIT_PREFIX`): it is not in `atrasadas:` nor in
 `esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <HH:MM>Z)` (several joined by `; `; `(resume now)` once
 `until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
@@ -378,7 +391,7 @@ HOLD_EMPTY_QUEUE = "ordem do dono (só com a fila vazia)"  # becomes exclusive=s
 HOLD_PAUSED = "pausada pelo dono"  # the transition's drain: `import` erases it, `upgrade` leaves it
 IMPORT_STATUS = ["aguardando", "em andamento", "esperando dono", "falhou", "esperando entrega"]
 IMPORT_FIELDS = ["issue", "title", "kind", "plan", "phases", "phasesTotal", "phasesDone", "stage", "step", "pr",
-                 "started", "hold", "cedo", "freed"]
+                 "started", "hold", "cedo", "freed", "streamsOut", "mainSeen", "mainSync"]
 OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase waiting for the owner in its chat
 QUOTA_WAIT_PREFIX = "quota: until "  # the mark of the `wait` of a child paused by the usage limit (decision 14 of #4470): `quota: until <ISO>`
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
@@ -421,6 +434,13 @@ QUEUE_EMPTY = {
     # reviewed the epic whole), `done`, `failed` (the job failed `max_attempts` times or its lease expired twice); empty: none
     # (decision 19 of #3404). Only a `concluída` row with `pending` gets a job.
     "review": "",
+    # The workstreams of a delivery (`streams=`) that left it, letters separated by spaces in `streams=` order; written by `stream --out`, by hand
+    # only `streamsOut=` (empty); empty: none left (decision 11 of #4639).
+    "streamsOut": "",
+    # Merge-back (decisions 16 and 17 of #4639), written by `painel.py` only while `meta.mergeBack` is on, by hand only empty: `mainSeen` is the merged
+    # issues (`#N #M`, in issue order) the row already knows, `mainSync` the ones merged since that share a counted citation with its ficha, which
+    # the row must bring from `main` before its next session; empty: none.
+    "mainSeen": "", "mainSync": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -543,6 +563,9 @@ class Sessao:
             # The ficha completed phases: the change goes into the publication, even on a `context`, which alone is quiet.
             self.touch("queue")
             self.loud = True
+        if sync_main(self.get("queue"), meta[0], other_queues=other_queues):
+            self.touch("queue")
+            self.loud = True  # the change goes into the publication, even on a quiet write
         prune_pairs(self.get("queue"), meta[0], other_queues=other_queues)
         text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0], other_queues=other_queues)
         meta[0]["vagas"] = text
@@ -609,8 +632,83 @@ def count_phases(phases):
 
 
 PHASE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
-PHASE_STATES = ("todo", "open", "ok")
+PHASE_STATES = ("todo", "open", "ok", "out")
+PHASE_DONE = ("ok", "out")  # a phase that no longer holds the next ones: merged, or out of the delivery (decision 11 of #4639)
 PHASE_SM = re.compile(r"SM[0-9]+")  # a sync session of the stage: while it is open the row starts no new phase
+
+# The delivery unit (decisions 5 to 9 of #4639): a row whose ficha has `streams=<letter>:#<issue>,…` is one integrated delivery. Its phases are
+# `<letter><n>` (a workstream's chain) and the last one is `INT`; a ficha without `streams=` is an ordinary stage.
+STREAM_CODE = re.compile(r"([A-H])[0-9]+")
+STREAM_LETTERS = "ABCDEFGH"
+MAX_STREAMS = 6
+MAX_DELIVERY_PHASES = 16
+INTEGRATION_PHASE = "INT"
+
+
+def parse_streams_value(value):
+    """([(letter, "#n")], [problems]) of a `streams=` value (and of `phase-plan --streams`): items `<letter A-H>:#<issue>` separated by commas,
+    one letter and one issue each, at most MAX_STREAMS. The problems are the reasons (no `invalid: ` prefix); the pairs are the valid items."""
+    out, problems = [], []
+    items = [i.strip() for i in value.split(",")] if value.strip() else []
+    if not items:
+        problems.append("no workstream (expected <letter A-H>:#<issue>)")
+    for item in items:
+        letter, sep, issue = (x.strip() for x in item.partition(":"))
+        if not (sep and letter in STREAM_LETTERS and len(letter) == 1 and re.fullmatch(r"#\d+", issue)):
+            problems.append(f"malformed workstream '{item}' (expected <letter A-H>:#<issue>)")
+        elif any(letter == a for a, _ in out):
+            problems.append(f"workstream {letter} is repeated")
+        elif any(issue == b for _, b in out):
+            problems.append(f"issue {issue} is in two workstreams")
+        else:
+            out.append((letter, issue))
+    if len(items) > MAX_STREAMS:
+        problems.append(f"{len(items)} workstreams, at most {MAX_STREAMS}")
+    return out, problems
+
+
+def plan_streams(plan):
+    """The ficha's `streams=`: None when the field is absent (an ordinary stage); `[]` when it is malformed (see `parse_streams_value`);
+    otherwise [(letter, "#issue")] in the order written."""
+    raw = plan_field(plan or "", "streams")
+    if raw is None:
+        return None
+    pairs, problems = parse_streams_value(raw)
+    return [] if problems else pairs
+
+
+def stream_of(code, letters):
+    """The workstream letter of a phase code (`A1` -> `A`) when it is one of `letters`; None for `INT`, an undeclared letter or a malformed code."""
+    m = STREAM_CODE.fullmatch(code)
+    return m.group(1) if m and m.group(1) in letters else None
+
+
+def phase_ancestors(afters):
+    """{code: set of every phase it is after, directly or not} from `{code: [After codes]}` given in plan order (every After already visited)."""
+    ancestors = {}
+    for code, after in afters.items():
+        ancestors[code] = set(after).union(*(ancestors.get(a, set()) for a in after))
+    return ancestors
+
+
+def delivery_problems(letters, codes, ancestors):
+    """The reasons (no `invalid: ` prefix) a delivery plan breaks decisions 1 and 7 of #4639: every code but `INT` starts with a declared letter
+    followed by digits, `INT` is the last phase, at most MAX_DELIVERY_PHASES, and the phases of one workstream are a chain (`ancestors` empty
+    when the After graph is not valid: the chain is then not checked)."""
+    problems = [f"{c} does not start with a declared workstream letter followed by digits"
+                for c in codes if c != INTEGRATION_PHASE and stream_of(c, letters) is None]
+    if INTEGRATION_PHASE not in codes:
+        problems.append(f"the last phase is not {INTEGRATION_PHASE}")
+    elif codes[-1] != INTEGRATION_PHASE:
+        problems.append(f"{INTEGRATION_PHASE} is not the last phase")
+    if len(codes) > MAX_DELIVERY_PHASES:
+        problems.append(f"{len(codes)} phases, at most {MAX_DELIVERY_PHASES}")
+    problems += [f"workstream {letter} has no phase" for letter in letters if not any(stream_of(c, letters) == letter for c in codes)]
+    for letter in letters:
+        mine = [c for c in codes if stream_of(c, letters) == letter]
+        problems += [f"{cur} is not after {prev}, the previous phase of workstream {letter}"
+                     for prev, cur in zip(mine, mine[1:]) if ancestors and prev not in ancestors[cur]]
+    return problems
 
 
 def validate_phases(value):
@@ -618,7 +716,7 @@ def validate_phases(value):
     for item in value.split("|") if value else []:
         code, sep, st = item.partition(":")
         if not (sep and PHASE_CODE.fullmatch(code) and st in PHASE_STATES):
-            raise Erro(f"invalid phases item '{item}': each one is <code>:<state>, with the state todo, open or ok")
+            raise Erro(f"invalid phases item '{item}': each one is <code>:<state>, with the state todo, open, ok or out")
 
 
 def plan_phase_codes(plan):
@@ -646,7 +744,8 @@ def fill_phases(row):
         code, _, st = item.partition(":")
         if item and code not in state:
             state[code] = st or "open"  # a repeat counts as the first; without ":" (by hand) it becomes open, like the page
-    parts = [(c, state.get(c, "todo")) for c in codes]
+    out_letters = (row.get("streamsOut") or "").split()  # a phase added later to a workstream that left comes back out (decision 11 of #4639)
+    parts = [(c, state.get(c) or ("out" if stream_of(c, out_letters) else "todo")) for c in codes]
     parts += [(c, st) for c, st in state.items() if c not in codes and st != "todo"]
     phases = "|".join(c + ":" + st for c, st in parts)
     total, done = count_phases(phases)
@@ -699,6 +798,11 @@ def cmd_start(a):
         m["phaseSlots"] = a.phase_slots
     if a.merge_mode is not None:
         m["mergeMode"] = a.merge_mode
+    if a.merge_back or a.file_hold:  # sticky: a later `start` without either flag keeps the mode (decision 14 of #4639)
+        was_on = merge_back(m)
+        m["mergeBack"] = bool(a.merge_back)
+        if a.merge_back and not was_on:  # only when the mode turns on: a repeated call must not mark a pending merge as seen
+            stamp_started_main_seen(s)
     s.touch("meta")
     s.commit()
 
@@ -747,6 +851,11 @@ def validate_row_pairs(pairs, issue):
         raise Erro("cedo is written by painel.py when the stage starts early; by hand only `cedo=` (empty) is accepted")
     if pairs.get("freed"):
         raise Erro("freed is written by painel.py when the stage starts; by hand only `freed=` (empty) is accepted")
+    if pairs.get("streamsOut"):
+        raise Erro("streamsOut is written by `stream --out`; by hand only `streamsOut=` (empty) is accepted")
+    for k in ("mainSeen", "mainSync"):
+        if pairs.get(k):
+            raise Erro(f"{k} is written by painel.py in merge-back mode; by hand only `{k}=` (empty) is accepted")
     if "phases" in pairs:
         validate_phases(pairs["phases"])
 
@@ -794,7 +903,7 @@ def check_phases_merged(pairs, row):
         return
     state = dict(parse_row_phases(pairs.get("phases", row.get("phases") or "")))
     strict = plan_has_after(plan)
-    pending = [c for c in codes if state.get(c, "todo") == "open" or (strict and state.get(c, "todo") != "ok")]
+    pending = [c for c in codes if state.get(c, "todo") == "open" or (strict and state.get(c, "todo") not in PHASE_DONE)]
     if pending:
         raise Erro("the phases " + ", ".join(pending) + " are not merged yet: no stage Testador, Fechamento or esperando entrega before them")
 
@@ -840,6 +949,8 @@ def cmd_row(a):
     check_exclusive_owner_guard(a.dir, pairs)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
+    stamp_main_seen(s, pairs, row)
+    clear_main_sync(pairs, row)
     check_phases_merged(pairs, row)
     check_delivery_wait(pairs, row)
     ended_follows_status(pairs, row)
@@ -881,10 +992,12 @@ def cmd_row(a):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
         print_check_conflicts(s)
         print_phases_to_start(s)
+    if BATCH is None:
+        print_bring_main(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo", "freed")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo", "freed", "streamsOut", "mainSeen", "mainSync")
 
 
 def cmd_reentra(a):
@@ -920,7 +1033,7 @@ def cmd_phase(a):
     issue = norm_issue(a.issue)
     row = find_row(q, issue)
     if row is None:
-        raise Erro(f"{issue} não está na fila")
+        raise Erro(f"{issue} is not in the queue")
     changes = parse_pairs(a.pairs)
     for v in changes.values():
         validate_choice("estado de fase", v, ["ok", "open"])
@@ -929,15 +1042,90 @@ def cmd_phase(a):
     for code, st in changes.items():
         for p in parts:
             if p[0] == code:
+                if p[1] == "out":
+                    raise Erro(f"phase {code} is out: its workstream left the delivery")
                 p[1] = st
                 break
         else:
             parts.append([code, st])
     check_phase_after(row, parts, changes)
+    if any(PHASE_SM.fullmatch(c) and st == "ok" for c, st in changes.items()):
+        settle_main_sync(row)
     row["phases"] = "|".join(c + ":" + st for c, st in parts)
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
     s.touch("queue")
     s.commit()
+    if BATCH is None:
+        print_phases_to_start(s)
+
+
+def out_set(plan, letter, letters):
+    """Decision 11 of #4639: {letter: [out phases it is after]} of the workstreams that leave with `letter`, in the order of `letters`: `letter`
+    itself (no codes) and, transitively, every workstream with a phase after a phase of one that is out."""
+    after = plan_phase_after(plan)
+    out = {letter}
+    grew = True
+    while grew:
+        grew = False
+        for x in letters:
+            if x not in out and any(stream_of(a, letters) in out for c, afters in after.items() if stream_of(c, letters) == x for a in afters):
+                out.add(x)
+                grew = True
+    return {x: [a for c, afters in after.items() if stream_of(c, letters) == x for a in afters if stream_of(a, letters) in out - {x}]
+            for x in letters if x in out}
+
+
+def stream_out_text(issue, letter, leaving):
+    """`stream out: #n A (+C: after A2)` (several extras joined by `, `)."""
+    extra = ", ".join(f"+{x}: after {'+'.join(dict.fromkeys(codes))}" for x, codes in leaving.items() if x != letter)
+    return f"stream out: {issue} {letter}" + (f" ({extra})" if extra else "")
+
+
+def cmd_stream(a):
+    """Decisions 10 and 11 of #4639: `stream <folder> '#n' <letter> --out reason="..."` takes a workstream out of a delivery."""
+    if a.out is None:
+        raise Erro("nothing to do: pass --out reason=\"...\"")
+    pairs = parse_pairs(a.out)
+    for k in pairs:
+        if k != "reason":
+            raise Erro(f"unknown field '{k}' of --out; valid: reason")
+    reason = pairs.get("reason", "").strip()
+    if not reason:
+        raise Erro("--out needs reason=\"...\"")
+    s = open_session(a.dir)
+    issue = norm_issue(a.issue)
+    row = find_row(s.get("queue"), issue)
+    if row is None:
+        raise Erro(f"{issue} is not in the queue")
+    plan = row.get("plan") or ""
+    streams = plan_streams(plan)
+    if streams is None:
+        raise Erro(f"{issue} has no streams= in its ficha: only a delivery has workstreams to take out")
+    letters = [x for x, _ in streams]
+    if not letters:
+        raise Erro(f"{issue} has a malformed streams= in its ficha")
+    letter = a.letter.strip()
+    if letter not in letters:
+        raise Erro(f"workstream {letter} is not in streams= of {issue} ({', '.join(letters)})")
+    if row.get("status") in ("concluída", "recusada"):
+        raise Erro(f"{issue} is '{row['status']}': no workstream leaves it")
+    already = (row.get("streamsOut") or "").split()
+    if letter in already:
+        raise Erro(f"workstream {letter} of {issue} is already out")
+    leaving = out_set(plan, letter, letters)
+    now_out = [x for x in letters if x in already or x in leaving]
+    if len(now_out) == len(letters):
+        raise Erro(f"taking out workstream {letter} ({', '.join(leaving)}) would leave the delivery {issue} empty: every workstream is out")
+    fill_phases(row)
+    row["streamsOut"] = " ".join(now_out)
+    row["phases"] = "|".join(f"{c}:{'out' if stream_of(c, now_out) else st}" for c, st in parse_row_phases(row["phases"]))
+    row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
+    text = stream_out_text(issue, letter, {x: c for x, c in leaving.items() if x == letter or x not in already})  # the ones already out are not news
+    s.get("log").append({"at": now(), "text": f"{text}; reason: {reason}"})
+    s.touch("queue")
+    s.touch("log")
+    s.commit()
+    print(text)
     if BATCH is None:
         print_phases_to_start(s)
 
@@ -951,7 +1139,7 @@ def check_phase_after(row, parts, changes):
     state = dict((c, st) for c, st in parts)
     after = plan_phase_after(plan)
     for code, st in changes.items():
-        waiting = [c for c in after.get(code, []) if st == "open" and state.get(c) != "ok"]
+        waiting = [c for c in after.get(code, []) if st == "open" and state.get(c) not in PHASE_DONE]
         if waiting:
             raise Erro(f"phase {code} cannot be open: {', '.join(waiting)} not ok yet (its After)")
 
@@ -2201,6 +2389,7 @@ def cmd_merged(a):
     if BATCH is None:
         print_starting(s)
         print_check_conflicts(s)
+        print_bring_main(s)
 
 
 PAIR_FIELDS = ("free", "real", "evidence")
@@ -4110,7 +4299,9 @@ def format_phases_md(row):
     cell = format_phases_count_md(row)
     raw = row.get("phases")
     open_codes = row_open_phases(row) if isinstance(raw, str) else []
-    return f"{cell} (open: {', '.join(open_codes)})" if open_codes and cell != "—" else cell
+    out_codes = [c for c, st in parse_row_phases(raw) if st == "out"] if isinstance(raw, str) else []  # out of the delivery: not merged (decision 11 of #4639)
+    notes = [f"{label}: {', '.join(codes)}" for label, codes in (("open", open_codes), ("out", out_codes)) if codes]
+    return f"{cell} ({'; '.join(notes)})" if notes and cell != "—" else cell
 
 
 def format_phases_count_md(row):
@@ -5198,7 +5389,10 @@ def parse_plan_phases(plan):
 
 
 def plan_has_after(plan):
-    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before."""
+    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before. A ficha
+    with `streams=` always counts as having one."""
+    if plan_streams(plan) is not None:  # a delivery (valid or not) is always strict: INT must merge before the stage moves on
+        return True
     raw = plan_field(plan or "", "fases")
     return bool(raw) and any(len(item.split(":")) >= 4 for item in raw.split(","))
 
@@ -5229,11 +5423,18 @@ def phase_graph_ok(plan):
     """Do the After codes of the ficha name only earlier codes of its `fases=` (decision 3 of #3536)? An unknown code, the phase itself,
     a later code or an empty part is not."""
     earlier = []
-    for code, after in plan_phase_after(plan).items():
+    afters = plan_phase_after(plan)
+    for code, after in afters.items():
         if any(c not in earlier for c in after):
             return False
         earlier.append(code)
-    return True
+    streams = plan_streams(plan)  # a delivery (decision 7 of #4639); a malformed `streams=` is reported by `incomplete_fields`
+    if not streams:
+        return True
+    ancestors = phase_ancestors(afters)
+    codes = list(afters)
+    return not delivery_problems([a for a, _ in streams], codes, ancestors) and all(
+        c in ancestors[codes[-1]] for c in codes[:-1])
 
 
 def parse_row_phases(phases_str):
@@ -5484,11 +5685,11 @@ def phase_job_specs(r, plan_phases, row_phase_map, startable, leased=()):
     job ids: a claimed phase keeps its job while other rows fill the queue slots), in plan order. A row outside decision 7 (an
     incomplete ficha, a fast track) keeps today's single job: the first plan phase not `ok`."""
     if row_incomplete(r) or r.get("kind") == "via-rapida":
-        return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") != "ok"][:1]
+        return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") not in PHASE_DONE][:1]
     starting = startable if isinstance(startable, list) else []
     return [spec for spec in plan_phases
             if row_phase_map.get(spec[0], "todo") == "open"
-            or (row_phase_map.get(spec[0], "todo") != "ok"
+            or (row_phase_map.get(spec[0], "todo") not in PHASE_DONE
                 and (spec[0] in starting or job_id_for(r["issue"], "phase", spec[0]) in leased))]
 
 
@@ -7402,7 +7603,7 @@ def all_plan_phases_ok(row):
     if not plan_phases:
         return False
     pmap = dict(parse_row_phases(row.get("phases") or ""))
-    return all(pmap.get(code) == "ok" for code, _, _ in plan_phases)
+    return all(pmap.get(code) in PHASE_DONE for code, _, _ in plan_phases)
 
 
 def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note):
@@ -7815,6 +8016,7 @@ def cmd_apply(a):
         print_starting(BATCH)
         print_check_conflicts(BATCH)
         print_phases_to_start(BATCH)
+        print_bring_main(BATCH)
     finally:
         BATCH = None
 
@@ -8235,10 +8437,31 @@ def pair_key(a, b):
     return f"{lo} {hi}"
 
 
+class Released(dict):
+    """`released_pairs`: `{pair key: free citations}`, plus `files`, whether a shared counted citation holds at all (`False` in merge-back mode)."""
+
+    files = True
+
+
+def merge_back(meta):
+    """Is the queue in merge-back mode (`start --merge-back`, decision 14 of #4639)? A shared counted citation then holds no stage."""
+    return bool(meta.get("mergeBack"))
+
+
 def released_pairs(meta):
     """`{pair key: free citations}` of `meta.conflictPairs` (decision 8 of #4097): what every reader of the stage comparison skips for that pair.
-    Only the pairs with a `free` citation are in it."""
-    return {k: frozenset(e["free"]) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free")}
+    Only the pairs with a `free` citation are in it. In merge-back mode its `files` is `False`: `pair_conflict` finds none."""
+    out = Released((k, frozenset(e["free"])) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free"))
+    out.files = not merge_back(meta)
+    return out
+
+
+def pair_conflict(a, b, released, issue_a, issue_b):
+    """`side_conflict` of two `plan_side`s for the readers of the file hold (`slots_plan`, the graph's waves and blockers): `None` in merge-back mode,
+    where a shared counted citation no longer holds (decision 14 of #4639); `released` is `released_pairs(meta)` of the candidate's queue."""
+    if not released.files:
+        return None
+    return side_conflict(a, b, released.get(pair_key(issue_a, issue_b), ()))
 
 
 def pair_excluded(a, b):
@@ -8304,8 +8527,11 @@ def incomplete_fields(plan, exclusive=False):
         bad, _ = first_invalid(cites)
         if bad:
             out.append(f"toca: {bad}")
+    streams = plan_streams(plan)
+    if streams is not None and not streams:
+        out.append("streams")
     fases = plan_field(plan, "fases")
-    if fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan)):
+    if (fases is None and streams) or (fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan))):
         out.append("fases")
     return out
 
@@ -8418,6 +8644,106 @@ def other_queues_done_merged(other_queues):
             if r["status"] == "concluída":
                 done.add(r["issue"])
     return done, merged
+
+
+# --- merge-back between deliveries (stage #4639, decisions 14 to 17) ---
+
+
+def sorted_issues(issues):
+    """The issues (`#N`) without repeats, in number order."""
+    return sorted(set(issues), key=issue_order)
+
+
+def merged_everywhere(meta, other_queues=None):
+    """The merged issues of this queue and of every registered queue, in number order."""
+    return sorted_issues(set(meta.get("merged", [])) | other_queues_done_merged(other_queues)[1])
+
+
+def main_seen(row):
+    return (row.get("mainSeen") or "").split()
+
+
+def main_sync(row):
+    return (row.get("mainSync") or "").split()
+
+
+def stamp_started_main_seen(s):
+    """`start --merge-back` on a queue with started rows: the ones with no `mainSeen` and no `mainSync` (started before the mode) take the issues
+    already merged as seen, so a row does not collect every old merge as news."""
+    q, meta = s.get("queue"), s.get("meta")[0]
+    seen = merged_everywhere(meta, load_other_queues(s.d))
+    for r in q:
+        if is_started(r) and not r.get("mainSeen") and not r.get("mainSync"):
+            r["mainSeen"] = " ".join(seen)
+            s.touch("queue")
+
+
+def stamp_main_seen(s, pairs, row):
+    """Decision 16 of #4639: a candidate that starts (`status=em andamento`) in merge-back mode gets `mainSeen` = the merged issues of every registered
+    queue; an explicit `mainSeen=` in the same call wins. The same write as `stamp_early_start`."""
+    if pairs.get("status") != "em andamento" or "mainSeen" in pairs:
+        return
+    if row is not None and (row["status"] != "aguardando" or row.get("started")):  # a new row created already started stamps too
+        return
+    meta = s.get("meta")[0]
+    if merge_back(meta):
+        pairs["mainSeen"] = " ".join(merged_everywhere(meta, load_other_queues(s.d)))
+
+
+def clear_main_sync(pairs, row):
+    """Decision 17 of #4639: `stage=Fechamento` clears `mainSync` (the closing brings `main` in); what it held counts as seen, so no write brings it back."""
+    if pairs.get("stage") != "Fechamento" or row is None or not row.get("mainSync"):
+        return
+    pairs["mainSeen"] = " ".join(sorted_issues(main_seen(row) + main_sync(row)))
+    pairs["mainSync"] = ""
+
+
+def settle_main_sync(row):
+    """`phase '#n' SM<k>=ok` (decision 17 of #4639): the sync session brought `main` in, so `mainSync` moves into `mainSeen`."""
+    if row.get("mainSync"):
+        row["mainSeen"] = " ".join(sorted_issues(main_seen(row) + main_sync(row)))
+        row["mainSync"] = ""
+
+
+def sync_main(q, meta, other_queues=None):
+    """Decision 16 of #4639, on every write in merge-back mode: for each started row not yet in its closing, a merged issue of any registered queue it
+    does not know yet goes into `mainSync` when its ficha shares a counted citation with the row's (`side_conflict`, markers and verdicts included),
+    otherwise into `mainSeen`. Returns whether a row changed."""
+    if not merge_back(meta):
+        return False
+    merged = merged_everywhere(meta, other_queues)
+    released = released_pairs(meta)
+    changed = False
+    for r in q:
+        if not is_started(r) or r.get("stage") in ("Fechamento", "Mesclada"):
+            continue
+        known = set(main_seen(r)) | set(main_sync(r)) | {r["issue"]}
+        news = [i for i in merged if i not in known]
+        if not news:
+            continue
+        mine = plan_side(r.get("plan", ""))
+        seen, sync = main_seen(r), main_sync(r)
+        for i in news:
+            other, _ = _find_row_across(q, i, other_queues)
+            hit = other is not None and side_conflict(mine, plan_side(other.get("plan", "")), released.get(pair_key(r["issue"], i), ()))
+            (sync if hit else seen).append(i)
+        r["mainSeen"], r["mainSync"] = " ".join(sorted_issues(seen)), " ".join(sorted_issues(sync))
+        changed = True
+    return changed
+
+
+def bring_main_text(q, meta):
+    """`#E (#S, #T); #F (#U)` of the started rows with a `mainSync`, or `none` (always `none` outside merge-back mode: the fields are inert)."""
+    if not merge_back(meta):
+        return "none"
+    return "; ".join(f"{r['issue']} ({', '.join(main_sync(r))})" for r in sorted(q, key=lambda x: x["order"]) if main_sync(r)) or "none"
+
+
+def print_bring_main(s):
+    """`bring main:` after a write, as `phases to start:`; silent when `none`."""
+    text = bring_main_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("bring main: " + text)
 
 
 def _queue_front_exclusive(oq, all_done, all_merged):
@@ -8576,10 +8902,24 @@ def takes_slot(r):
     return r.get("status") == "em andamento" or (r.get("status") == "esperando dono" and bool(row_open_phases(r)))
 
 
+def one_per_stream(todo, open_now, letters):
+    """The `todo` codes (plan order) of a delivery that start now: at most one per workstream, and none for one with a phase `open`. A code
+    outside the workstreams (`INT`) is its own group."""
+    taken = {stream_of(c, letters) or c for c in open_now}
+    ready = []
+    for c in todo:
+        group = stream_of(c, letters) or c
+        if group not in taken:
+            taken.add(group)
+            ready.append(c)
+    return ready
+
+
 def phases_to_start(q, meta):
     """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
     open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
-    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order. A delivery row (`streams=`) opens at most one
+    phase per workstream instead of the stage's slots (decision 9 of #4639), under the same queue cap."""
     if session_held(q, meta):
         return {}
     slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
@@ -8595,12 +8935,18 @@ def phases_to_start(q, meta):
                 or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
             continue
         state = dict(parse_row_phases(r.get("phases")))
-        if all(state.get(c) == "ok" for c in codes):
-            out[r["issue"]] = "all merged"
+        if all(state.get(c) in PHASE_DONE for c in codes):
+            out[r["issue"]] = "all merged"  # the closing brings `main` in, so a `mainSync` does not hide it
+            continue
+        if merge_back(meta) and r.get("mainSync"):  # the row brings `main` in before its next phase (decision 17 of #4639)
             continue
         after = plan_phase_after(r.get("plan") or "")
-        free = min(slots - len(open_now), overall)
-        ready = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))][:max(free, 0)]
+        todo = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) in PHASE_DONE for a in after.get(c, []))]
+        streams = plan_streams(r.get("plan") or "")
+        if streams:  # a delivery: one phase per workstream, under the queue cap (decision 9 of #4639)
+            ready = one_per_stream(todo, open_now, [a for a, _ in streams])[:max(overall, 0)]
+        else:
+            ready = todo[:max(min(slots - len(open_now), overall), 0)]
         if ready:
             out[r["issue"]] = ready
             overall -= len(ready)
@@ -8701,7 +9047,7 @@ def file_conflicts(r, taking, released):
     mine = plan_side(r.get("plan", ""))
     out = []
     for o in taking:
-        c = side_conflict(mine, plan_side(o.get("plan", "")), released.get(pair_key(r["issue"], o["issue"]), ()))
+        c = pair_conflict(mine, plan_side(o.get("plan", "")), released, r["issue"], o["issue"])
         if c:
             out.append((o, c))
     return out
@@ -8885,7 +9231,7 @@ def freed_marks(r, taking, meta):
     mine = plan_side(r.get("plan", ""))
     released = released_pairs(meta)
     out = []
-    for o in sorted(taking, key=lambda x: x["order"]):
+    for o in sorted(taking if released.files else (), key=lambda x: x["order"]):  # merge-back mode holds nothing, so nothing is freed
         other = plan_side(o.get("plan", ""))
         if "?" in mine[0] or "?" in other[0]:  # a `?` still holds: no marker or verdict freed anything against it
             continue
@@ -8983,7 +9329,7 @@ def wave_conflict(a, b, released):
     schema (decision 1 of #2293)."""
     if a[0] or b[0]:
         return False
-    return side_conflict(a[1], b[1], released.get(pair_key(a[2], b[2]), ())) is not None or (a[1][3] and b[1][3])
+    return pair_conflict(a[1], b[1], released, a[2], b[2]) is not None or (a[1][3] and b[1][3])
 
 
 def pack_round(rows, released):
@@ -9037,7 +9383,7 @@ def file_blockers(mine, earlier, released):
     for issue, (skip, side, _), w in earlier:
         if skip and w:
             continue
-        cite = side_conflict(mine[1], side, released.get(pair_key(mine[2], issue), ()))
+        cite = pair_conflict(mine[1], side, released, mine[2], issue)
         if cite:
             files.append((issue, f"arquivo {cite} com {issue}"))
         elif mine[1][3] and side[3]:
@@ -9403,9 +9749,7 @@ def phase_graph_problems(rows):
                 problems.append(f"invalid: {code} is after {a}, a later phase")
     if problems:
         return problems, {}
-    ancestors = {}
-    for code in codes:  # plan order: every After code was already visited
-        ancestors[code] = set(afters[code]).union(*(ancestors[a] for a in afters[code]))
+    ancestors = phase_ancestors(afters)  # plan order: every After code was already visited
     last = codes[-1]
     problems = [f"invalid: {last} (last) is not after {c}" for c in codes[:-1] if c not in ancestors[last]]
     return problems, ancestors
@@ -9422,9 +9766,13 @@ def phase_toca_problems(code, toca):
     return bad, (None if bad else cites)
 
 
-def phase_plan_problems(rows):
-    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid."""
+def phase_plan_problems(rows, letters=None):
+    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid. With `letters` (the declared workstream
+    letters of `--streams`) the plan is a delivery (decision 7 of #4639): its extra rules come after the graph's, and two phases of different
+    workstreams with no After path may share a counted citation."""
     problems, ancestors = phase_graph_problems(rows)
+    if letters is not None:
+        problems += [f"invalid: {p}" for p in delivery_problems(letters, [r[0] for r in rows], ancestors)]
     cites = {}
     for code, v in rows:
         bad, found = phase_toca_problems(code, v["toca"])
@@ -9435,6 +9783,8 @@ def phase_plan_problems(rows):
         for b in codes[i + 1:]:
             if not ancestors or a in ancestors[b] or b in ancestors[a] or cites[a] is None or cites[b] is None:
                 continue
+            if letters is not None and stream_of(a, letters) != stream_of(b, letters):
+                continue  # merge-back inside the delivery (decision 8 of #4639)
             shared = first_conflict(cites[a], cites[b], between_phases=True)
             if shared:
                 problems.append(f"invalid: {a} and {b} share {shared}: put one in the other's After")
@@ -9452,9 +9802,14 @@ def phase_plan_fases(rows):
 
 
 def cmd_phase_plan(a):
-    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1)."""
+    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1).
+    `--streams` checks a delivery (decision 7 of #4639)."""
     rows = parse_phase_plan(batch_lines(a.file))  # a malformed line is an Erro before anything is printed
-    problems = phase_plan_problems(rows)
+    letters, streams_problems = None, []
+    if a.streams is not None:  # a delivery (decision 7 of #4639)
+        pairs, streams_problems = parse_streams_value(a.streams)
+        letters = [letter for letter, _ in pairs]
+    problems = [f"invalid: {p}" for p in streams_problems] if streams_problems else phase_plan_problems(rows, letters)
     if problems:
         print("\n".join(problems))
         return 1
@@ -9600,6 +9955,7 @@ def cmd_show(a):
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
     print("esperando merge para testar: " + waiting_delivery_text(q, meta, other_queues=other_queues))
     print("pode sincronizar: " + can_sync_text(q, meta, other_queues=other_queues))
+    print("bring main: " + bring_main_text(q, meta))
     print("últimas do log:")
     for e in lg[-5:]:
         print(f"  {e['at']}  {e['text']}")
@@ -9629,8 +9985,11 @@ def build_parser():
     sp.add_argument("--force", action="store_true")
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
-    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
+    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS}); a delivery row (`streams=`) opens one per workstream instead, under the queue cap of paralelo x this")
     sp.add_argument("--merge-mode", choices=["auto", "manual"], help="merge mode for this queue (auto or manual)")
+    mode = sp.add_mutually_exclusive_group()
+    mode.add_argument("--merge-back", action="store_true", help="merge-back mode (sticky): a shared counted file no longer holds a stage; `main` is brought into the started rows instead (`bring main:`)")
+    mode.add_argument("--file-hold", action="store_true", help="turns merge-back mode off: a shared counted file holds a stage again")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")
@@ -9641,6 +10000,10 @@ def build_parser():
     sp = add("phase", cmd_phase, "changes the state of the phases of a row (<code>=ok|open; the `todo` comes from the ficha, on every write)")
     sp.add_argument("issue")
     sp.add_argument("pairs", nargs="+")
+    sp = add("stream", cmd_stream, "takes a workstream out of a delivery: '#n' <letter> --out reason=\"...\" (and every workstream with a phase after one of its phases; their phases become `out`)")
+    sp.add_argument("issue")
+    sp.add_argument("letter", help="the workstream letter of `streams=`")
+    sp.add_argument("--out", nargs="*", default=None, metavar="reason=...", help="takes the workstream out; reason=\"...\" is the one `log` line")
     sp = add("reorder", cmd_reorder, "renumbers the aguardando rows")
     sp.add_argument("issues", nargs="+")
     sp = add("log", cmd_log, "appends to the log")
@@ -9730,7 +10093,11 @@ def build_parser():
         description="One line per phase, in plan order: <code> | sub=#<n> | effort=<effort> | after=<codes, comma-separated, or none> | toca=<Toca em>",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Two phases with no After path may share these generated files (each is resolved by its generator):\n"
-               + "\n".join("  " + f for f in REGENERATED))
+               + "\n".join("  " + f for f in REGENERATED)
+               + f"\n\nA delivery (--streams A:#<issue>,B:#<issue>,…): the workstreams are the letters A-H (at most {MAX_STREAMS}), every code but "
+               f"{INTEGRATION_PHASE} is <letter><digits>, the phases of one workstream form a chain, {INTEGRATION_PHASE} is the last phase and the "
+               f"plan has at most {MAX_DELIVERY_PHASES} phases. Two phases of different workstreams with no After path may share a counted citation.")
+    sp.add_argument("--streams", metavar="A:#<issue>,…", help="checks the plan as an integrated delivery with these workstreams (letter A-H, one issue each)")
     sp.add_argument("file", metavar="file", help="file with the lines, or - for stdin")
     sp.set_defaults(fn=cmd_phase_plan)
     sp = sub.add_parser("conflito", help="checks a toca against the queue (read-only): livre (0), `conflito: … com #N (…)` (1) or `inválida: …` (2)")
