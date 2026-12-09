@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   MENTIONS_VERSION,
-  SPEC_FORMAT_VERSION,
   SPEC_FORMAT_VERSIONS,
   addTypedAnnotation,
   applySpecialization,
