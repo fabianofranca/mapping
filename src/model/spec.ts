@@ -50,6 +50,7 @@ import { checkCatalogPage, type SpecCatalogPage } from './catalogPage';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
+import { checkArrows, type SpecArrows } from './specArrows';
 import {
   STYLES_VERSION,
   checkStyles,
@@ -106,7 +107,7 @@ function onlyUpTo(version: number): SpecMsg {
 /** The first `formatVersion` where `sources` are plain data and `origins` is refused. */
 const PLAIN_SOURCES_VERSION = 22;
 
-// Specialization format (`formatVersion` 1 to 34), see docs/SPEC-FORMAT.md. Version 2 adds
+// Specialization format (`formatVersion` 1 to 36), see docs/SPEC-FORMAT.md. Version 2 adds
 // `platforms` and `code`; version 1 is 2 without platforms and without `code`; version 3 is 2 plus
 // `sources` (external origins on types and fields, including `table` columns); version 4 is 3
 // plus the library: the package (the specialization's folder) with `component`, `doc` and
@@ -186,7 +187,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // version contract too (see `catalogPage.ts`);
 // version 34 is 33 plus the nested `table` column (stage #4119: a `table` column inside a `table`'s `columns`,
 // a list of row objects, up to `TABLE_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
-// the version contract (the comparison by path comes with the stage's migrations phase).
+// the version contract (the comparison by path comes with the stage's migrations phase);
+// version 36 is 34 plus `arrows` on the type (stage #4150: the look of every arrow that leaves or reaches a marking
+// of the type, `{ line?, end? }`), outside the version contract (drawing only; see `specArrows.ts`); 35 belongs to
+// another stage in flight and is provisional here (the epic closing renumbers if the number is taken).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -199,11 +203,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 34;
+export const SPEC_FORMAT_VERSION = 36;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -650,6 +654,8 @@ export interface SpecAnnotationType {
   usage?: SpecUsage;
   /** Example styles: named sets of values for the type's fields (`formatVersion` 31 only; `checkStyles`). */
   styles?: SpecStyle[];
+  /** The look of the arrows that leave or reach a marking of the type (`formatVersion` 36 only; `checkArrows`). */
+  arrows?: SpecArrows;
   /** Notices of the type (`formatVersion` 10 only). */
   notices?: SpecNotice[];
   /**
@@ -1872,6 +1878,8 @@ const annotationTypeShape = z
     usage: z.unknown().optional(),
     // `formatVersion` 31 only: validated by `checkStyles` (the version, the shape and the values).
     styles: z.unknown().optional(),
+    // `formatVersion` 36 only: validated by `checkArrows` (the version, the shape and the values).
+    arrows: z.unknown().optional(),
   })
   .strict()
   .superRefine((type, ctx) => {
@@ -3501,6 +3509,7 @@ export const specSchema = z
     checkPatterns(spec, ctx);
     checkCatalogPage(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
+    checkArrows(spec, ctx);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });

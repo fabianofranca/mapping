@@ -706,6 +706,23 @@ A `table` field's `columns` may hold a column of `type: "table"` (a list of row 
 - **Refused on it:** `group`, `visibleWhen`, `codeOnly`, `appearance`, `default`, `options`, `accepts`. `string` columns at every level take `suggestions`, `linkedRef` and `completion`.
 - **Examples:** in `examples[].values` a nested cell is a list of rows with no `_id`, checked at every level with the full path.
 
+### 12i. Arrow look (`arrows`, `formatVersion` 36)
+
+Declare `arrows` on a type when the arrows that touch its markings should look different from the default solid line with a head, for example a dashed arrow from a note to what it comments on, or a dot for "belongs to". Skip it when the default look is enough.
+
+```json
+{
+  "id": "note",
+  "name": "Note",
+  "floating": true,
+  "arrows": { "line": "dashed", "end": "dot" }
+}
+```
+
+- **Shape:** an object with `line` (`"solid"` or `"dashed"`) and/or `end` (`"arrow"`, `"dot"` or `"none"`): at least one key, no other. A missing key keeps today's value.
+- **Which type decides:** the first annotation, in project order, of the arrow's `from` marking whose type declares `arrows`; else the same for the `to` marking; else the default look. Declare it on the types whose markings start the arrows you want styled.
+- **Never** on an arrow-only type (`appliesTo` without `marking`): the error is `an arrow-only type cannot have arrows`. Below `formatVersion` 36 the key is `only allowed with formatVersion 36`. It is drawing only and outside the version contract, so it needs no migration.
+
 ### 13. Version
 
 `formatVersion` is the **minimum** for what the specialization uses. What each version adds:
@@ -744,9 +761,11 @@ A `table` field's `columns` may hold a column of `type: "table"` (a list of row 
 - `formatVersion` 32: `patterns` at the root (the screen patterns of the library, one file per pattern in the package); outside the version contract. Raise to 32 only if the library declares it.
 - `formatVersion` 33: `catalogPage` at the root (which sections the Catalog's component page shows, in what order, and which header parts); outside the version contract. Raise to 33 only if the library declares it.
 - `formatVersion` 34: a nested `table` column inside a `table` field's `columns` (up to 4 levels). Raise to 34 only if the library declares one.
+- `formatVersion` 35: reserved (stage #4557, `epic/object-fields`, not merged yet); provisional placeholder, replaced by that stage's text when it merges.
+- `formatVersion` 36: `arrows` on an annotation type (the look of the arrows that touch its markings: `line`, `end`); outside the version contract. Raise to 36 only if some type declares it.
 - The `markdown` item in a text node's `runs` is a **component** `formatVersion` 4 key, outside this list: it does not raise the specialization's `formatVersion`.
 
-The current format version is 34. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, to 29 only if it declares `design` or `topics`, to 30 only if it declares `usage`, to 31 only if it declares a `color` or `icon` field, `appearance` or `styles`, to 32 only if it declares `patterns`, and to 33 only if it declares `catalogPage`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
+The current format version is 36. **Only raise to 9 if some type uses `variants`, to 10 if some type, field or column uses `notices`, to 11 if something uses a key from the list above (the text `doc` does not count), to 12 only if it declares a role step, to 13 only if a type accepts children of its own layer, to 14 only if a `ref` uses `accepts.annotations`, to 15 only if it declares `tokens`, `icons`, `structural` or `kind: "measured"`, to 16 only if it declares `fieldModels`, `signature`, `ignore`, `calls`, `formats` or a path or positional in `params`, to 17 only if it declares `slots` on a type or in a `code`, to 18 only if it declares `accessibility`, to 19 only if it declares a `copy-field` step, to 20 only if it declares `fileFormats`, to 21 only if it declares `containerClasses`, `classes` on a ready-made size, `appliesIn`, `documents` or `accessibility.variants`, to 22 only if it declares no `origins` and no example with `system`, and its `sources` are read by a `fileFormats` plugin (a specialization that still needs `origins` stays at 21 or below), to 23 only if it declares `axes`, an alias, a composite, a `$value` wrapper or a `$tokens` suggestion, to 24 only if it declares `codeOnly` on a field or an `add-field` step, to 25 only if it declares `decorative` on a type, and to 26 only if a slot's `accepts` clause declares `except` or a type declares `fieldGroups`, `group` or `visibleWhen`, to 27 only if it declares `touchTarget.spacing`, to 28 only if it declares `completion`, to 29 only if it declares `design` or `topics`, to 30 only if it declares `usage`, to 31 only if it declares a `color` or `icon` field, `appearance` or `styles`, to 32 only if it declares `patterns`, and to 33 only if it declares `catalogPage`, to 34 only if it declares a nested `table` column, to 36 only if some type declares `arrows`**: the rest of the library stays at the version that the content requires (the notes library is at 25, because its Frame, Bracket and Line declare `decorative`, and the Kotlin one stays at 8; the Material 3 one is at 18, because it declares `accessibility`). The **component** has its own version, 1 to 4: `formatVersion` 1, 2 when it uses `repeat`, 3 when it uses `image`, or 4 for the fidelity features (`let`, `runs`, `grid`, `$token`, `icon`, `screen`, `anchor`, named slots and reading direction, which this skill itself uses; 1 is still accepted; `repeat` in a 1 is an error). The current component format version is 4. A version greater than necessary prevents importing into old apps with no gain.
 
 - `version` is an integer ≥ 1. New specialization: `1`. Update of an already applied one: one more than the applied one (`update_specialization` requires a greater version). Never change the `id` in an update: it is the identity.
 
@@ -888,7 +907,7 @@ The prompt only needs to specify. Template:
 
 > /spec-author
 >
-> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34>.
+> Specialization **`<id>`** ("<Name>") for Mapping, `formatVersion` <1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36>.
 >
 > **Origin:** <repository, folder or design system>, reading <what to read: components folder, exported catalog, document>. Ignore <what to ignore>.
 >

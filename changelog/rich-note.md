@@ -2,6 +2,7 @@
 
 ## Adicionado
 
+- `arrows` on an annotation type, in the new specialization `formatVersion`: the look of the arrows that touch its markings (`line` solid or dashed, `end` arrow, dot or none), read from the first annotation of the arrow's `from` marking whose type declares it, else the `to` marking's; drawing only, outside the version contract, and the project schema is unchanged.
 - The `markdown` item in a component's `runs` (#4197): `{ "markdown": <text expression>, "strong"?, "em"?, "code"?, "link"? }` turns restricted markdown into runs (bold, italic, code, link labels, list lines) where the item stands, in the canvas, the MCP image and the measurement alike; component `formatVersion` stays 4.
 
 ## Alterado

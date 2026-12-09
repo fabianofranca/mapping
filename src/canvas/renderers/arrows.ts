@@ -53,7 +53,30 @@ export interface ArrowChanges {
 
 const NO_SHAPES: readonly ArrowShape[] = [];
 const NO_PLACEMENTS: ReadonlyMap<string, Placement> = new Map();
-const NO_STROKES: ArrowStrokes = { bodies: [], corners: [], heads: [] };
+const NO_STROKES: ArrowStrokes = {
+  bodies: [],
+  corners: [],
+  dashedBodies: [],
+  dashedCorners: [],
+  heads: [],
+  dots: [],
+};
+
+/** The dashed look (decision 15 of stage #4150): 6 on and 4 off, in screen px. */
+export const DASH_ON = 6;
+export const DASH_OFF = 4;
+
+const dashedCounts = new WeakMap<readonly ArrowShape[], number>();
+
+/** How many of the shapes are dashed, kept per array (the arrays repeat while the painted arrows are the same). */
+function dashedIn(shapes: readonly ArrowShape[]): number {
+  let count = dashedCounts.get(shapes);
+  if (count === undefined) {
+    count = shapes.filter((shape) => shape.look.line === 'dashed').length;
+    dashedCounts.set(shapes, count);
+  }
+  return count;
+}
 
 function sameShapes(a: readonly ArrowShape[], b: readonly ArrowShape[]): boolean {
   return a.length === b.length && a.every((shape, i) => shape === b[i]);
@@ -278,6 +301,16 @@ class ShapesJoin {
   }
 }
 
+/** Nothing to merge in: no body of any kind (the short arrows have no head and no dot). */
+function isBare(strokes: ArrowStrokes): boolean {
+  return (
+    strokes.bodies.length === 0 &&
+    strokes.corners.length === 0 &&
+    strokes.dashedBodies.length === 0 &&
+    strokes.dashedCorners.length === 0
+  );
+}
+
 /** The bodies of `a` and `b` together, in the same stroke pass (the same object while both are). */
 class BodiesMerge {
   private entry: {
@@ -287,13 +320,16 @@ class BodiesMerge {
   } | null = null;
 
   get(a: ArrowStrokes, b: ArrowStrokes): ArrowStrokes {
-    if (b.bodies.length === 0 && b.corners.length === 0) return a;
+    if (isBare(b)) return a;
     const cached = this.entry;
     if (cached && cached.a === a && cached.b === b) return cached.value;
     const value: ArrowStrokes = {
       bodies: [...a.bodies, ...b.bodies],
       corners: [...a.corners, ...b.corners],
+      dashedBodies: [...a.dashedBodies, ...b.dashedBodies],
+      dashedCorners: [...a.dashedCorners, ...b.dashedCorners],
       heads: a.heads,
+      dots: a.dots,
     };
     this.entry = { a, b, value };
     return value;
@@ -333,6 +369,8 @@ export interface ArrowPainter {
   closePath(): void;
   stroke(): void;
   fill(): void;
+  arc(x: number, y: number, radius: number, startAngle: number, endAngle: number): void;
+  setLineDash(segments: number[]): void;
   setAttr(attr: string, value: unknown): void;
 }
 
@@ -412,6 +450,16 @@ export class ArrowRenderer {
   /** How many arrows are painted, counting the drag group's (the `data-arrows`). */
   get painted(): number {
     return this.size + this.dragShapes.length + this.dragThin.length;
+  }
+
+  /** How many painted arrows are dashed, the drag group's included (the `data-arrows-dashed`). */
+  get dashed(): number {
+    return (
+      dashedIn(this.shapes) +
+      dashedIn(this.thinShapes) +
+      dashedIn(this.dragShapes) +
+      dashedIn(this.dragThin)
+    );
   }
 
   /** The arrows that move in a gesture, drawn in the drag group (empty outside it). */
@@ -542,17 +590,17 @@ export class ArrowRenderer {
       painter.stroke();
     }
     // Stroke (of the whole and the short ones) and head in the arrow's color.
-    strokeBodies(
-      painter,
-      caches.merge.get(strokes, slim),
-      style.stroke,
-      style.width / zoom,
-    );
-    if (shapes.length === 0) return;
-    painter.beginPath();
-    for (const head of strokes.heads) polyline(painter, head, true);
-    painter.setAttr('fillStyle', style.stroke);
-    painter.fill();
+    const merged = caches.merge.get(strokes, slim);
+    strokeBodies(painter, merged, style.stroke, style.width / zoom);
+    if (shapes.length > 0) {
+      painter.beginPath();
+      for (const head of strokes.heads) polyline(painter, head, true);
+      painter.setAttr('fillStyle', style.stroke);
+      painter.fill();
+    }
+    // The two extra passes of the arrow look (decision 15): the dashed bodies and the dots.
+    paintDashed(painter, strokes, merged, tokens, zoom);
+    paintDots(painter, strokes.dots, tokens, zoom);
   }
 
   /** Keeps the painted arrows; the still ones keep the array if none changed. */
@@ -740,10 +788,11 @@ export class ArrowRenderer {
  */
 function strokeBodies(
   painter: ArrowPainter,
-  strokes: ArrowStrokes,
+  strokes: Pick<ArrowStrokes, 'bodies' | 'corners'>,
   color: string,
   width: number,
 ): void {
+  if (strokes.bodies.length === 0 && strokes.corners.length === 0) return;
   painter.setAttr('lineJoin', 'round');
   painter.beginPath();
   for (const body of strokes.bodies) polyline(painter, body, false);
@@ -758,6 +807,51 @@ function strokeBodies(
   painter.setAttr('lineWidth', width);
   painter.stroke();
   painter.setAttr('lineJoin', 'round');
+}
+
+/**
+ * The dashed pass: the halo and the stroke of the dashed bodies, 6 on and 4 off in screen px, with butt caps (a
+ * round cap would eat the gaps). The halo is the full arrows' only, as in the solid pass.
+ */
+function paintDashed(
+  painter: ArrowPainter,
+  full: ArrowStrokes,
+  merged: ArrowStrokes,
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  if (merged.dashedBodies.length === 0 && merged.dashedCorners.length === 0) return;
+  const { arrow: style } = tokens;
+  painter.setAttr('lineCap', 'butt');
+  painter.setLineDash([DASH_ON / zoom, DASH_OFF / zoom]);
+  const halo = { bodies: full.dashedBodies, corners: full.dashedCorners };
+  strokeBodies(painter, halo, tokens.halo, (style.width + 2 * HALO_WIDTH) / zoom);
+  const line = { bodies: merged.dashedBodies, corners: merged.dashedCorners };
+  strokeBodies(painter, line, style.stroke, style.width / zoom);
+  painter.setLineDash([]);
+  painter.setAttr('lineCap', 'round');
+}
+
+/** The dots pass: a filled circle at each dot end, with a halo ring, as the head has. */
+function paintDots(
+  painter: ArrowPainter,
+  dots: readonly (readonly number[])[],
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  if (dots.length === 0) return;
+  const circles = (grow: number, color: string) => {
+    painter.beginPath();
+    for (const [x, y, r] of dots) {
+      const radius = (r as number) + grow;
+      painter.moveTo((x as number) + radius, y as number);
+      painter.arc(x as number, y as number, radius, 0, 2 * Math.PI);
+    }
+    painter.setAttr('fillStyle', color);
+    painter.fill();
+  };
+  circles(HALO_WIDTH / zoom, tokens.halo);
+  circles(0, tokens.arrow.stroke);
 }
 
 /** Adds the flat list of points to the path (`closed` closes the head's triangle). */
