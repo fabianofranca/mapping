@@ -114,11 +114,14 @@ export function proposalIndex(p: Pick<Proposal, 'changes'>): ProposalIndex {
 function closure(
   start: readonly string[],
   edges: ReadonlyMap<string, readonly string[]>,
+  /** Nodes that are reached but not walked through (their own neighbors are not visited). */
+  opaque?: ReadonlySet<string>,
 ): string[] {
   const seen = new Set(start);
   const queue = [...start];
   const out: string[] = [];
   for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+    if (opaque?.has(id) && !start.includes(id)) continue;
     for (const next of edges.get(id) ?? []) {
       if (seen.has(next)) continue;
       seen.add(next);
@@ -141,8 +144,10 @@ export function requiredChanges(
 export function dependentChanges(
   p: Pick<Proposal, 'changes'>,
   changeIds: readonly string[],
+  /** Changes reached but not walked through: their own dependents are left out. */
+  opaque?: ReadonlySet<string>,
 ): string[] {
-  return closure(changeIds, proposalIndex(p).dependents);
+  return closure(changeIds, proposalIndex(p).dependents, opaque);
 }
 
 // ---------------------------------------------------------------------------
@@ -449,11 +454,19 @@ export function decide(
   };
   for (const id of targets) set(id, state);
   if (state === 'accepted') {
-    for (const id of requiredChanges(p, targets)) set(id, 'accepted');
+    for (const id of requiredChanges(p, targets)) {
+      // A present creation the reviewer rejected stays rejected: the entity is already in the project, and
+      // accepting it again would only make the application fail with `entity-exists`.
+      if (tree.present.has(id) && next[id]?.state === 'rejected') continue;
+      set(id, 'accepted');
+    }
   } else if (state === 'rejected') {
+    // A present creation reached as a dependent is rejected, but the rejection stops there: rejecting it
+    // keeps the entity, so what cites it still has what it needs.
     const depend = dependentChanges(
       p,
       targets.filter((id) => !tree.present.has(id)),
+      tree.present,
     );
     for (const id of depend) set(id, 'rejected');
   } else {

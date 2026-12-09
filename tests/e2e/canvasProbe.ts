@@ -129,9 +129,12 @@ export async function decodePng(page: Page, png: Buffer): Promise<DecodedImage> 
 
 /** The color at (`x`, `y`) of `image` as `#RRGGBB`. */
 export function hexAt(image: DecodedImage, x: number, y: number): string {
-  if (x < 0 || y < 0 || x >= image.width || y >= image.height)
+  // Round first: the bounds are those of the pixel that is read, not of the fractional coordinate.
+  const px = Math.round(x);
+  const py = Math.round(y);
+  if (px < 0 || py < 0 || px >= image.width || py >= image.height)
     throw new Error(`(${x}, ${y}) is outside the ${image.width} x ${image.height} crop`);
-  const i = (Math.round(y) * image.width + Math.round(x)) * 4;
+  const i = (py * image.width + px) * 4;
   const hex = (v: number) => v.toString(16).padStart(2, '0');
   return `#${hex(image.data[i]!)}${hex(image.data[i + 1]!)}${hex(image.data[i + 2]!)}`.toUpperCase();
 }

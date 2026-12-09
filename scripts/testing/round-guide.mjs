@@ -129,12 +129,29 @@ function stepMarks(markdown) {
   return map;
 }
 
-/** The lines without the marked step rows (outside code blocks). */
+/**
+ * The lines without the marked step rows (outside code blocks) and without the labeled Setup blocks (`The batch
+ * of R<n>.<k>` and its fence) of the marked steps.
+ */
 function dropMarkedRows(lines) {
+  const spans = new Map();
+  labeledBlocks(lines, spans);
+  const marked = new Set(
+    stepRows(lines)
+      .filter((r) => automatedMark(lines[r.i]))
+      .map((r) => r.code),
+  );
+  const gone = new Set();
+  for (const [code, { start, end }] of spans) {
+    if (!marked.has(code)) continue;
+    for (let i = start; i <= end; i += 1) gone.add(i);
+    // The blank line after the block goes with it, so two paragraphs do not end up separated by two.
+    if (!lines[end + 1]?.trim()) gone.add(end + 1);
+  }
   let fence = false;
-  return lines.filter((line) => {
+  return lines.filter((line, i) => {
     if (/^\s*(`{3,}|~{3,})/.test(line)) fence = !fence;
-    return fence || !automatedMark(line);
+    return !gone.has(i) && (fence || !automatedMark(line));
   });
 }
 
@@ -145,6 +162,35 @@ function fullyAutomated(markdown) {
     if (codes.length > 0 && marked.size === codes.length) ids.add(id);
   }
   return ids;
+}
+
+/**
+ * The scripts requested only by ranges whose every step is marked (the guide would print an empty table; `planGroups`
+ * leaves such an item out). A range that does not resolve is not counted: `cutRanges` reports it.
+ */
+function markedOutRanges(markdown, whole, ranges) {
+  const out = [];
+  const marks = stepMarks(markdown);
+  for (const [id, list] of ranges) {
+    const info = marks.get(id);
+    if (whole.has(id) || !info) continue;
+    const covered = new Set();
+    let valid = true;
+    for (const { from, to } of list) {
+      const a = info.codes.indexOf(`${id}.${from}`);
+      const b = info.codes.indexOf(`${id}.${to}`);
+      if (a < 0 || b < a) valid = false;
+      else for (const code of info.codes.slice(a, b + 1)) covered.add(code);
+    }
+    if (
+      valid &&
+      covered.size > 0 &&
+      [...covered].every((code) => info.marked.has(code))
+    ) {
+      out.push(id);
+    }
+  }
+  return out;
 }
 
 /** Strips the passage markers: the passage stays if one of the scripts it cites is requested. */
@@ -419,7 +465,10 @@ export function buildRoundGuide(
   const existing = listRoteiros(markdown);
   const { whole, ranges } = parseRequest(scripts, existing);
   const wanted = new Set([...whole, ...ranges.keys()]);
-  if (!includeAutomated) for (const id of fullyAutomated(markdown)) wanted.delete(id);
+  if (!includeAutomated) {
+    for (const id of fullyAutomated(markdown)) wanted.delete(id);
+    for (const id of markedOutRanges(markdown, whole, ranges)) wanted.delete(id);
+  }
   let dropParent = false;
   let pointedLevel2 = false;
   const kept = [];
@@ -611,9 +660,10 @@ function wholeScript(section, rows) {
 /**
  * The labeled Setup blocks of a script (stage #2450, TC2): a paragraph line that starts with `The
  * batch of R<n>.<k>` or `The calls of R<n>.<k>`, followed by a code fence, belongs to that step.
- * Maps the step code to the lines (paragraph, blank lines and the whole fence).
+ * Maps the step code to the lines (paragraph, blank lines and the whole fence); `spans`, when given, receives
+ * each block's first and last line index.
  */
-function labeledBlocks(lines) {
+function labeledBlocks(lines, spans = new Map()) {
   const blocks = new Map();
   let fence = false;
   lines.forEach((line, i) => {
@@ -627,6 +677,7 @@ function labeledBlocks(lines) {
     let close = open + 1;
     while (close < lines.length && !/^\s*(`{3,}|~{3,})/.test(lines[close])) close += 1;
     blocks.set(code, lines.slice(i, close + 1));
+    spans.set(code, { start: i, end: close });
   });
   return blocks;
 }
@@ -678,7 +729,7 @@ function stepRange(section, rows, item, guideId, skipped = []) {
   const blocks = labeledBlocks(section.lines);
   for (let n = a; n <= b; n += 1) {
     const block = blocks.get(codes[n]);
-    if (!block) continue;
+    if (!block || marks.get(rows[n].i)) continue;
     entries.push(
       { text: '', code: codes[n] },
       {

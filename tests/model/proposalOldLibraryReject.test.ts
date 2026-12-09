@@ -13,10 +13,12 @@ import {
   applySpecialization,
   createMarking,
   parseSpecText,
+  reviewTree,
   setFieldValue,
   updateBundledLibrary,
   validateAccepted,
   type Project,
+  type Proposal,
 } from '../../src/model';
 import { emptyProject } from './fixtures';
 import { decided, propose } from './proposalFixtures';
@@ -38,32 +40,36 @@ function upgraded(p: Project): Project {
   return updated.project;
 }
 
+function scenario(): { current: Project; proposal: Proposal } {
+  const base = v4Project();
+  let after = upgraded(base);
+  after = addContainer(after, {
+    id: 'SC',
+    file: 'images/screen.png',
+    width: 400,
+    height: 300,
+  });
+  after = createMarking(after, {
+    id: 'LBL',
+    containerId: 'SC',
+    name: 'Label',
+    rect: { x: 154, y: 142, width: 92, height: 17 },
+  });
+  const layerId = after.layers.find((l) => l.spec?.specId === 'notes')!.id;
+  after = addTypedAnnotation(after, {
+    id: 'A-LBL',
+    markingId: 'LBL',
+    layerId,
+    type: { specId: 'notes', typeId: 'text' },
+  });
+  after = setFieldValue(after, 'A-LBL', 'text', 'From the MCP');
+  return { current: upgraded(base), proposal: propose(base, after) };
+}
+
 describe('R12.56a: the proposal against the old copy, Project group rejected', () => {
   it('the applied Label keeps its notes/text annotation', () => {
-    const base = v4Project();
-    let after = upgraded(base);
-    after = addContainer(after, {
-      id: 'SC',
-      file: 'images/screen.png',
-      width: 400,
-      height: 300,
-    });
-    after = createMarking(after, {
-      id: 'LBL',
-      containerId: 'SC',
-      name: 'Label',
-      rect: { x: 154, y: 142, width: 92, height: 17 },
-    });
-    const layerId = after.layers.find((l) => l.spec?.specId === 'notes')!.id;
-    after = addTypedAnnotation(after, {
-      id: 'A-LBL',
-      markingId: 'LBL',
-      layerId,
-      type: { specId: 'notes', typeId: 'text' },
-    });
-    after = setFieldValue(after, 'A-LBL', 'text', 'From the MCP');
-    const current = upgraded(base);
-    let proposal = propose(base, after);
+    const { current } = scenario();
+    let { proposal } = scenario();
     proposal = decided(proposal, current, { level: 'proposal', id: null }, 'accepted');
     // Accepting everything is blocked: the update and the rename no longer fit the already updated project.
     expect(validateAccepted(current, proposal).ok).toBe(false);
@@ -78,5 +84,19 @@ describe('R12.56a: the proposal against the old copy, Project group rejected', (
     const ann = result.project.annotations.filter((a) => a.markingId === 'LBL');
     expect(ann).toHaveLength(1);
     expect(ann[0]!.values).toMatchObject({ text: 'From the MCP' });
+  });
+
+  it('accepting the Label item afterwards does not accept the rejected present creation again', () => {
+    const { current, proposal: fresh } = scenario();
+    let proposal = decided(fresh, current, { level: 'project', id: null }, 'rejected');
+    const labelItem = reviewTree(proposal, current).nodes.get('item:LBL');
+    expect(labelItem).toBeDefined();
+    const tree = reviewTree(proposal, current);
+    const present = [...tree.present];
+    expect(present.length).toBeGreaterThan(0);
+    for (const id of present) expect(proposal.decisions[id]?.state).toBe('rejected');
+    proposal = decided(proposal, current, { level: 'item', id: 'LBL' }, 'accepted');
+    for (const id of present) expect(proposal.decisions[id]?.state).toBe('rejected');
+    expect(validateAccepted(current, proposal).ok).toBe(true);
   });
 });

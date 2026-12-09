@@ -1388,4 +1388,81 @@ describe('round-guide.mjs: the `**Automated:**` mark (AT1, decisions 4 and 5)', 
     expect(faixas.status).toBe(0);
     expect(faixas.stdout).toMatch(/^batch 1 of \d+: R1/);
   });
+
+  // Review of the AT1 epic: the labeled Setup blocks of a marked step belong to a step that is not part of the round.
+  describe('labeled Setup blocks of a marked step', () => {
+    const WITH_BLOCKS = [
+      '## Start here',
+      '',
+      '## 8. Test scripts',
+      '',
+      '### R3 — Three',
+      '',
+      'R3 setup.',
+      '',
+      'The batch of R3.2 (set the colors):',
+      '',
+      '```json',
+      '{ "batch": "kept-r3-2" }',
+      '```',
+      '',
+      'The batch of R3.3 (set the sizes):',
+      '',
+      '```json',
+      '{ "batch": "dropped-r3-3" }',
+      '```',
+      '',
+      '| Step | Action | Expected |',
+      '| --- | --- | --- |',
+      '| R3.1 | a1 | e1 |',
+      '| R3.2 | a2 | e2 |',
+      '| R3.3 | a3 | **Automated:** `tests/x.test.ts` › "does three". e3 |',
+      '| R3.4 | a4 | e4 |',
+      '',
+    ].join('\n');
+
+    it('passo does not print the Setup block of a marked step inside a range', async () => {
+      const { guideExcerpt } = await loadAuto();
+      const out = guideExcerpt(WITH_BLOCKS, ['R3.1-R3.4'], undefined, {
+        warn: () => undefined,
+      });
+      expect(out).toContain('R3.3 — automated by');
+      expect(out).toContain('Setup block of R3.2');
+      expect(out).toContain('kept-r3-2');
+      expect(out).not.toContain('Setup block of R3.3');
+      expect(out).not.toContain('dropped-r3-3');
+    });
+
+    it('the round guide leaves out the batch paragraph of a marked step', async () => {
+      const { buildRoundGuide } = await loadAuto();
+      const out = buildRoundGuide(WITH_BLOCKS, ['R3']);
+      expect(out).toContain('The batch of R3.2');
+      expect(out).toContain('kept-r3-2');
+      expect(out).not.toContain('The batch of R3.3');
+      expect(out).not.toContain('dropped-r3-3');
+      expect(buildRoundGuide(WITH_BLOCKS, ['R3'], { includeAutomated: true })).toContain(
+        'dropped-r3-3',
+      );
+    });
+  });
+
+  it('a requested range whose every step is marked, inside a partly marked script, is left out like planGroups does', async () => {
+    const { buildRoundGuide, planGroups } = await loadAuto();
+    const md = MARKED.replace('### R2 — Two (all automated)', '### R2 — Two').replace(
+      '| R2.2 | c | **Automated:** `tests/x.test.ts` › "r2 two". d |',
+      '| R2.2 | c | d |',
+    );
+    expect(planGroups(md, ['R1', 'R2.1-R2.1']).items).toEqual([
+      { token: 'R1', steps: 4 },
+    ]);
+    const out = buildRoundGuide(md, ['R1', 'R2.1-R2.1'], { commit: 'abc' });
+    expect(out).not.toMatch(/^### R2 /m);
+    expect(out).not.toContain('R2 (');
+    expect(out).toContain('scripts R1.');
+    expect(rowsOf(out)).toEqual(['R1.1', 'R1.3', 'R1.5', 'R1.6']);
+    // With the mark kept, the range is not empty and stays.
+    expect(buildRoundGuide(md, ['R2.1-R2.1'], { includeAutomated: true })).toMatch(
+      /^### R2 /m,
+    );
+  });
 });
