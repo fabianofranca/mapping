@@ -1859,6 +1859,95 @@ export async function paletteDrag(
   throw new Error('the Palette drag did not create the instance');
 }
 
+/** How long `touchHold` keeps the finger down: past the app's 500 ms long press (`LONG_PRESS_MS`). */
+export const TOUCH_HOLD_MS = 700;
+
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs `body(send)` on a CDP session of the app page, where `send(type, points)` is one `Input.dispatchTouchEvent`. */
+async function withTouch(page, body) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type, points = []) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })),
+    });
+  try {
+    await body(send);
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
+/** The touch points of a straight move from `de` to `to` in `steps` steps (the last one is `to`). */
+function touchPath(de, to, steps) {
+  return Array.from({ length: steps }, (_, i) => ({
+    x: de.x + ((to.x - de.x) * (i + 1)) / steps,
+    y: de.y + ((to.y - de.y) * (i + 1)) / steps,
+  }));
+}
+
+/**
+ * A tap with a finger at the screen point (CDP `Input.dispatchTouchEvent`: `touchStart`, `touchEnd`).
+ * `count: 2` taps twice in a row, which the app reads as a double tap.
+ */
+export async function touchTap(page, point, { count = 1 } = {}) {
+  await withTouch(page, async (send) => {
+    for (let i = 0; i < count; i += 1) {
+      await send('touchStart', [point]);
+      await send('touchEnd');
+    }
+  });
+}
+
+/**
+ * A long press (`touchStart`, wait `holdMs`, `touchEnd`). With `to`, the finger then drags there
+ * in `steps` steps before lifting: the long press and drag that draws the selection rectangle.
+ */
+export async function touchHold(
+  page,
+  point,
+  { holdMs = TOUCH_HOLD_MS, to, steps = 10 } = {},
+) {
+  await withTouch(page, async (send) => {
+    await send('touchStart', [point]);
+    await sleepMs(holdMs);
+    if (to) for (const p of touchPath(point, to, steps)) await send('touchMove', [p]);
+    await send('touchEnd');
+  });
+}
+
+/**
+ * A finger drag from `de` to `to` in `steps` steps (`touchStart`, `touchMove`…, `touchEnd`);
+ * `holdMs` waits before the first move.
+ */
+export async function touchDrag(page, de, to, { steps = 10, holdMs = 0 } = {}) {
+  await withTouch(page, async (send) => {
+    await send('touchStart', [de]);
+    if (holdMs > 0) await sleepMs(holdMs);
+    for (const p of touchPath(de, to, steps)) await send('touchMove', [p]);
+    await send('touchEnd');
+  });
+}
+
+/**
+ * A two-finger pinch around `center`: the fingers start `from` px apart (horizontally) and end
+ * `to` px apart in `steps` steps. `to` larger than `from` zooms in.
+ */
+export async function touchPinch(page, center, { from = 40, to = 160, steps = 10 } = {}) {
+  const at = (gap) => [
+    { x: center.x - gap / 2, y: center.y },
+    { x: center.x + gap / 2, y: center.y },
+  ];
+  await withTouch(page, async (send) => {
+    await send('touchStart', at(from));
+    for (let i = 1; i <= steps; i += 1) {
+      await send('touchMove', at(from + ((to - from) * i) / steps));
+    }
+    await send('touchEnd');
+  });
+}
+
 /**
  * Sets the Chrome window to the requested `innerWidth × innerHeight` (stage #1148, decision 10):
  * CDP `Browser.getWindowForTarget` + `Browser.setWindowBounds` adding the measured frame
@@ -2615,6 +2704,11 @@ function exportsOf() {
     parseArrowHandles,
     parseContainerBoxes,
     paletteDrag,
+    touchTap,
+    touchHold,
+    touchDrag,
+    touchPinch,
+    TOUCH_HOLD_MS,
     setViewport,
     find,
     formatCandidates,
@@ -2757,6 +2851,26 @@ export const HELP = {
   paletteDrag: {
     sig: 'paletteDrag(page, tipo, to, { capture?, steps? = 10, grupo?, projectDir?, waitMs? })',
     desc: 'drags a type from the open Palette to a screen point and checks the new marking in mapping.json (projectDir; in run the run folder applies); grupo chooses between two groups with the same type; capture = PNG before dropping; returns { via: nativo | sintetico }',
+  },
+  touchTap: {
+    sig: 'touchTap(page, ponto, { count? = 1 })',
+    desc: 'a tap with a finger at a screen point (CDP Input.dispatchTouchEvent); count 2 is a double tap',
+  },
+  touchHold: {
+    sig: 'touchHold(page, ponto, { holdMs? = TOUCH_HOLD_MS, to?, steps? = 10 })',
+    desc: 'a long press with a finger (waits past the 500 ms long press); with to, drags there after the wait (the selection rectangle)',
+  },
+  touchDrag: {
+    sig: 'touchDrag(page, de, to, { steps? = 10, holdMs? = 0 })',
+    desc: 'a finger drag between two screen points (touchStart, touchMove, touchEnd); holdMs waits before the first move',
+  },
+  touchPinch: {
+    sig: 'touchPinch(page, centro, { from? = 40, to? = 160, steps? = 10 })',
+    desc: 'two fingers around a point, moving apart (to > from zooms in) or together (to < from zooms out)',
+  },
+  TOUCH_HOLD_MS: {
+    sig: 'TOUCH_HOLD_MS',
+    desc: 'the default wait of touchHold in ms (700, past the 500 ms long press)',
   },
   setViewport: {
     sig: 'setViewport(page, largura, altura)',
