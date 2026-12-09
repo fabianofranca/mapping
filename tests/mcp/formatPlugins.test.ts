@@ -596,6 +596,103 @@ describe('the operations of a plugin result inside the step', () => {
   });
 });
 
+describe('object values in the plugin input and result (stage #4557, OB3)', () => {
+  /** The library with an `object` field `meta` in `item` (formatVersion 35) and the plugin `body`. */
+  const withObject = (name: string, plugin: string) =>
+    makeProject(name, (lib) => {
+      editSpec(lib, (spec) => {
+        spec.formatVersion = 35;
+        const layers = spec.layers as { annotationTypes: { fields: unknown[] }[] }[];
+        layers[0]!.annotationTypes[0]!.fields.push({
+          key: 'meta',
+          type: 'object',
+          fields: [
+            { key: 'owner', type: 'string' },
+            { key: 'deep', type: 'object', fields: [{ key: 'n', type: 'string' }] },
+            {
+              key: 'chips',
+              type: 'table',
+              columns: [{ key: 'n', type: 'string' }],
+            },
+          ],
+        });
+      });
+      writeIn(lib, 'plugins/notes.js', plugin);
+    });
+
+  const GENERATE = `function generate(input) {
+  return JSON.stringify(input.annotations.map(function (a) { return a.values.meta; }));
+}`;
+  const parseWith = (values: string) => `function parse() {
+  return { operations: [
+    { op: 'add_container', as: '$c', name: 'X', width: 100, height: 100, background: '#FFFFFF' },
+    { op: 'create_marking', container: '$c', rect: { x: 0, y: 0, width: 10, height: 10 },
+      annotation: { type: 'format-lib/item', values: { title: 'A', meta: ${values} } } },
+  ] };
+}`;
+
+  it('export_format gives the plugin the object as nested values, its table as rows', async () => {
+    const dir = await withObject('object-export', GENERATE);
+    const proposed = await propose(mcp, 'object-export', [
+      {
+        op: 'add_container',
+        as: '$a',
+        name: 'First',
+        width: 400,
+        height: 300,
+        background: '#FFFFFF',
+      },
+      {
+        op: 'create_marking',
+        container: '$a',
+        rect: { x: 10, y: 10, width: 100, height: 50 },
+        annotation: {
+          type: 'format-lib/item',
+          values: { title: 'A', meta: { deep: { n: 'x' }, chips: [{ n: 'one' }] } },
+        },
+      },
+    ]);
+    acceptAllAndApply(dir, proposed.proposal.id);
+    const result = ok(
+      await mcp.call<Exported>('export_format', {
+        project: 'object-export',
+        format: FORMAT,
+      }),
+    );
+    expect(JSON.parse(result.text)).toEqual([
+      {
+        owner: null,
+        deep: { n: 'x' },
+        chips: [{ ref: null, values: { n: 'one' } }],
+      },
+    ]);
+  });
+
+  it('a `parse` result writes objects as the batch does: merged over the defaults, `_as` found inside', async () => {
+    await withObject(
+      'object-parse',
+      parseWith("{ deep: { n: 'x' }, chips: [{ n: 'one', _as: '$chip' }] }"),
+    );
+    const planned = await plan('object-parse', [importOp()]);
+    expect(planned.errors).toBeUndefined();
+    expect(planned.valid).toBe(true);
+    expect(kinds(planned, 'annotation')).toHaveLength(1);
+  });
+
+  it('an unknown inner key in the result is the batch error at the result path, with the dotted key', async () => {
+    await withObject('object-bad', parseWith("{ deep: { zzz: 'x' } }"));
+    const planned = await plan('object-bad', [importOp()]);
+    expect(planned.valid).toBe(false);
+    expect(planned.errors![0]).toMatchObject({
+      index: 0,
+      op: 'import_format',
+      code: 'unknown-field',
+      path: 'operations[0].result[1]',
+    });
+    expect(JSON.stringify(planned.errors![0])).toContain('meta.deep.zzz');
+  });
+});
+
 describe('propose_changes with import_format', () => {
   it('stores the op with `text` omitted, and the review reads the proposal as any other', async () => {
     const dir = await makeProject('proposal');

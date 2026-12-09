@@ -22,10 +22,10 @@ import {
 import { projectIndex } from './projectIndex';
 import { formatAnyRef, type RowPathStep } from './refGrammar';
 import { rowAddress, rowCodesOf, tableShapeOfField } from './rowAddress';
-import { parseRefValue, tableRows } from './refs';
+import { isRecord, parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
 import { resolvedPlain, resolvedValues } from './styleResolve';
-import type { Spec, SpecColumn, SpecField } from './spec';
+import type { Spec, SpecColumn, SpecField, SpecTableColumn } from './spec';
 import type {
   Annotation,
   Arrow,
@@ -182,12 +182,58 @@ function refValueText(ctx: Context, value: JsonValue | undefined): string | null
   return refOf(ctx, 'a', ref.annotationId);
 }
 
+/** One subfield (or cell) of an object: a `ref` as its reference text, an object and a table by the same rule. */
+function innerValue(
+  ctx: Context,
+  field: SpecColumn,
+  value: JsonValue | undefined,
+): JsonValue {
+  if (field.type === 'table') return plainRows(ctx, field, value) as unknown as JsonValue;
+  return cellValue(ctx, field, value);
+}
+
+/** An object as nested values: each declared subfield (a missing one as `null`), then the keys it does not declare. */
+function objectValue(
+  ctx: Context,
+  fields: readonly SpecColumn[],
+  value: Readonly<Record<string, JsonValue>>,
+): JsonValue {
+  const declared = fields.map((f): [string, JsonValue] => [
+    f.key,
+    innerValue(ctx, f, value[f.key]),
+  ]);
+  const known = new Set(fields.map((f) => f.key));
+  const rest = Object.entries(value).filter(([key]) => !known.has(key));
+  return Object.fromEntries([...declared, ...rest]);
+}
+
+/**
+ * The rows of a table inside an object, each with its values (a `ref` as text, a nested table as rows). A row of a
+ * table in an object has no reference of its own yet (`ref` is `null`).
+ */
+function plainRows(
+  ctx: Context,
+  table: SpecTableColumn,
+  list: JsonValue | undefined,
+): FormatInputRow[] {
+  return tableRows(list).map((row) => ({
+    ref: null,
+    values: Object.fromEntries(
+      table.columns.map((c) => [c.key, innerValue(ctx, c, row[c.key])]),
+    ),
+  }));
+}
+
 function cellValue(
   ctx: Context,
   column: SpecColumn,
   value: JsonValue | undefined,
 ): JsonValue {
-  return column.type === 'ref' ? refValueText(ctx, value) : (value ?? null);
+  if (column.type === 'ref') return refValueText(ctx, value);
+  if (column.type === 'object' && isRecord(value)) {
+    return objectValue(ctx, column.fields, value);
+  }
+  return value ?? null;
 }
 
 /** What a table's rows share: the annotation's code, the field's key and whether the rows come from a style. */
