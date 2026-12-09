@@ -298,3 +298,87 @@ describe('TableNavigator', () => {
     expect(buttons.length).toBeGreaterThan(0);
   });
 });
+
+describe('object columns and the side pane (stage #4557, OB7)', () => {
+  const tiers: TableSchema = {
+    key: 'tiers',
+    label: 'Tiers',
+    columns: [{ key: 'from', label: 'From' }],
+  };
+  const items: TableSchema = {
+    key: 'items',
+    label: 'Items',
+    rowLabel: 'name',
+    columns: [
+      { key: 'name', label: 'Name' },
+      {
+        key: 'price',
+        label: 'Price',
+        fields: [{ key: 'tiers', label: 'Tiers', table: tiers }],
+      },
+    ],
+  };
+  const itemRows: TableRow[] = [
+    { _id: 'I1', name: 'Hat', price: { tiers: [{ _id: 'T1', from: 1 }] } },
+    { _id: 'I2', name: 'Cap' },
+  ];
+
+  function Nav({ initial }: { readonly initial: TableLocation }) {
+    const [location, setLocation] = useState(initial);
+    return (
+      <TableNavigator
+        annotationName="List"
+        tables={[{ schema: items, rows: itemRows }]}
+        location={location}
+        view="two"
+        onLocation={setLocation}
+        bindLevel={(level) =>
+          level.schema.key === 'items'
+            ? {
+                render: () => (
+                  <div>
+                    {level.rows.map((r) => (
+                      <div key={r._id} data-row-id={r._id} role="row">
+                        {String(r._id)}
+                      </div>
+                    ))}
+                  </div>
+                ),
+                aside: (_ctx, rowId) => (
+                  <aside data-testid="aside">{`pane of ${rowId}`}</aside>
+                ),
+              }
+            : null
+        }
+      />
+    );
+  }
+
+  const first: TableLocation = {
+    annotationId: 'L',
+    fieldKey: 'items',
+    steps: [],
+    rowId: null,
+  };
+
+  it('draws the side pane beside the level of the selected row, none without one', () => {
+    render(<Nav initial={first} />);
+    expect(screen.queryByTestId('aside')).toBeNull();
+    cleanup();
+    render(<Nav initial={{ ...first, rowId: 'I2' }} />);
+    expect(screen.getByTestId('aside').textContent).toBe('pane of I2');
+  });
+
+  it('a row with a table inside its object opens it as the next level, the pane staying on the row', () => {
+    const { container } = render(<Nav initial={first} />);
+    fireEvent.click(container.querySelector('[data-row-id="I1"]')!);
+    expect(screen.getByTestId('aside').textContent).toBe('pane of I1');
+    expect(container.querySelector('[data-level="1"]')?.getAttribute('aria-label')).toBe(
+      'Table: Tiers',
+    );
+    // The crumb names the table inside the object by its path label.
+    expect(
+      within(container.querySelector('.table-path')!).getByText('Price › Tiers'),
+    ).toBeTruthy();
+  });
+});

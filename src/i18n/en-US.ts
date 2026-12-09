@@ -274,6 +274,7 @@ export const enUS = {
   'tableWindow.emptyGone': 'This table is no longer in the project.',
   'tableWindow.levelTable': 'Table: {name}',
   'tableWindow.openRows': '{count} rows ›',
+  'tableWindow.objectPane': 'Object fields of {row}',
   'tableWindow.openRowsOne': '1 row ›',
   'tableWindow.edit': 'Edit table',
   'tableWindow.moreRows': 'and {count} more',

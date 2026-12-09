@@ -20,9 +20,14 @@ interface FieldGroupProps {
   readonly children: ComponentChildren;
   /**
    * An `object` field's section (decision 25 of #4557) wears the same look; `nested` is one inside another object. A
-   * `fieldKey` makes the header the target of "go to" and Ctrl+C (`data-focus`, `data-field`).
+   * `fieldKey` makes the header the target of "go to" and Ctrl+C (`data-focus`, `data-field`); the Table window's side
+   * pane (OB7) has no field to copy and gives only a `focusKey`.
    */
-  readonly object?: { readonly nested: boolean; readonly fieldKey: string };
+  readonly object?: {
+    readonly nested: boolean;
+    readonly fieldKey?: string;
+    readonly focusKey?: string;
+  };
   /** A pending item inside the section: a mark on the header (the reason is its name). */
   readonly pending?: string | null;
   /** The field's ⋯ menu and, in the review, its change mark (the same ones the other fields carry). */
@@ -93,7 +98,7 @@ export function FieldGroup({
     <>
       <div
         class={headClass(object)}
-        data-focus={object?.fieldKey}
+        data-focus={object?.focusKey ?? object?.fieldKey}
         data-field={object?.fieldKey}
       >
         <GroupToggle

@@ -3,9 +3,11 @@ import {
   findTableRow,
   tableRows,
   type JsonValue,
+  type SpecColumn,
   type SpecField,
   type TableRow,
 } from '../model';
+import { columnAtPath, getIn, toPath } from '../model/objectPath';
 
 // Navigation of the Table window over any depth of tables (decision 10 of #4118). Pure: no
 // signal, no DOM. A `table` column of a `table` field (`formatVersion` 34, #4119) fills
@@ -16,6 +18,8 @@ export interface ColumnSchema {
   readonly label: string;
   /** The sub-table this column holds; absent on a value column. */
   readonly table?: TableSchema;
+  /** The inner fields of an `object` column (stage #4557, decision 28), a table inside it included; absent otherwise. */
+  readonly fields?: readonly ColumnSchema[];
 }
 
 export interface TableSchema {
@@ -53,17 +57,25 @@ export interface TableLevel {
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
-/** The schema of a `table` field (or of a nested `table` column): its columns, a `table` one with its own schema. */
+function schemaOfColumn(c: SpecColumn): ColumnSchema {
+  return {
+    key: c.key,
+    label: fieldLabel(c),
+    ...(c.type === 'table' ? { table: schemaOfField(c) } : {}),
+    ...(c.type === 'object' ? { fields: c.fields.map(schemaOfColumn) } : {}),
+  };
+}
+
+/**
+ * The schema of a `table` field (or of a nested `table` column): its columns, a `table` one with its own schema and an
+ * `object` one with its inner fields.
+ */
 export function schemaOfField(field: TableFieldDef): TableSchema {
   return {
     key: field.key,
     label: fieldLabel(field),
     ...(field.rowLabel !== undefined ? { rowLabel: field.rowLabel } : {}),
-    columns: field.columns.map((c) => ({
-      key: c.key,
-      label: fieldLabel(c),
-      ...(c.type === 'table' ? { table: schemaOfField(c) } : {}),
-    })),
+    columns: field.columns.map(schemaOfColumn),
   };
 }
 
@@ -78,7 +90,8 @@ export function tableAtDepth(
 ): TableFieldDef | null {
   let current = field;
   for (const step of steps.slice(0, depth)) {
-    const next = current.columns.find((c) => c.key === step.column);
+    // The step's column is a dotted path when an object is in between (`price.tiers`).
+    const next = columnAtPath(current.columns, toPath(step.column));
     if (next?.type !== 'table') return null;
     current = next;
   }
@@ -104,9 +117,31 @@ export function locationOfRow(
   return { annotationId, fieldKey, steps, rowId };
 }
 
-/** The sub-table columns of a schema, in column order. */
+/** The tables of a list of columns, through objects: a table inside an object is keyed by its dotted path. */
+function tablesIn(
+  columns: readonly ColumnSchema[],
+  path: readonly string[],
+  labels: readonly string[],
+): ColumnSchema[] {
+  return columns.flatMap((c) => {
+    const here = [...path, c.key];
+    const named = [...labels, c.label];
+    if (c.table !== undefined)
+      return [
+        path.length === 0
+          ? c
+          : { key: here.join('.'), label: named.join(' › '), table: c.table },
+      ];
+    return c.fields !== undefined ? tablesIn(c.fields, here, named) : [];
+  });
+}
+
+/**
+ * The sub-table columns of a schema, in column order: the `table` columns and the tables inside its `object` columns
+ * (keyed by the dotted path from the row, `price.tiers`, labelled `Price › Tiers`).
+ */
 export function subTableColumns(schema: TableSchema): readonly ColumnSchema[] {
-  return schema.columns.filter((c) => c.table !== undefined);
+  return tablesIn(schema.columns, [], []);
 }
 
 /**
@@ -123,7 +158,7 @@ export function levelsOf(
   let currentRows = rows;
   for (const step of location.steps) {
     const row = currentRows.find((r) => r._id === step.rowId);
-    const next = current.columns.find((c) => c.key === step.column)?.table;
+    const next = subTableColumns(current).find((c) => c.key === step.column)?.table;
     if (!row || !next) break;
     levels.push({
       schema: current,
@@ -132,7 +167,7 @@ export function levelsOf(
       column: step.column,
     });
     current = next;
-    currentRows = tableRows(row[step.column]);
+    currentRows = tableRows(getIn(row, toPath(step.column)));
   }
   const reached = levels.length === location.steps.length;
   levels.push({
@@ -187,7 +222,8 @@ export function crumbsOf(levels: readonly TableLevel[], texts: CrumbTexts): Crum
     const next = levels[i + 1];
     if (level.selectedRowId === null || level.column === null || !next) return;
     const label =
-      level.schema.columns.find((c) => c.key === level.column)?.label ?? level.column;
+      subTableColumns(level.schema).find((c) => c.key === level.column)?.label ??
+      level.column;
     crumbs.push({
       label: rowName(level, level.selectedRowId, texts),
       level: i,

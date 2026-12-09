@@ -23,6 +23,7 @@ import type {
 } from '../model';
 import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
 import { ModelError } from '../model/errors';
+import { pathText, toPath } from '../model/objectPath';
 import * as paste from '../model/pasteItems';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
@@ -1433,14 +1434,20 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     /** Adds a row to the field's own table, or, with `parent`, to a nested table of the field's tree (one undo entry). */
     addTableRow: (annotationId: string, key: string, parent?: model.RowParent) =>
       create((rowId) => (p) => model.addTableRow(p, annotationId, key, rowId, parent)),
+    /**
+     * One cell of a row, one undo entry. `column` is a column key or, through an object cell, its path (a dotted text or a
+     * list of keys: `price.amount`; stage #4557, decision 28).
+     */
     setTableCell: (
       annotationId: string,
       key: string,
       rowId: string,
-      column: string,
+      column: string | readonly string[],
       value: JsonValue,
     ) =>
-      store.apply((p) => model.setTableCell(p, annotationId, key, rowId, column, value)),
+      store.apply((p) =>
+        model.setTableCell(p, annotationId, key, rowId, pathText(toPath(column)), value),
+      ),
     setTableCells: (
       annotationId: string,
       key: string,

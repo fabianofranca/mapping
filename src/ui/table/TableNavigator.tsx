@@ -35,6 +35,11 @@ export interface PaneContext {
 
 export interface LevelBinding {
   readonly render: (ctx: PaneContext) => ComponentChildren;
+  /**
+   * The side pane of the level's selected row (the row's object columns, stage #4557 decision 28): drawn beside the
+   * grid while the level has a selected row; `null` for none.
+   */
+  readonly aside?: (ctx: PaneContext, rowId: string) => ComponentChildren;
 }
 
 export interface TableTable {
@@ -252,18 +257,23 @@ export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
               onFocusIn={(e) => onPaneEvent(index, e)}
             >
               {paneTabs(index)}
-              <div
-                class="table-pane-body"
-                ref={(el) => {
-                  if (el) bodies.current.set(index, el);
-                  else bodies.current.delete(index);
-                }}
-              >
-                {binding ? (
-                  binding.render(ctx)
-                ) : (
-                  <ReadOnlyLevel level={level} subTables={ctx.subTables} />
-                )}
+              <div class="table-pane-split">
+                <div
+                  class="table-pane-body"
+                  ref={(el) => {
+                    if (el) bodies.current.set(index, el);
+                    else bodies.current.delete(index);
+                  }}
+                >
+                  {binding ? (
+                    binding.render(ctx)
+                  ) : (
+                    <ReadOnlyLevel level={level} subTables={ctx.subTables} />
+                  )}
+                </div>
+                {binding?.aside && level.selectedRowId !== null
+                  ? binding.aside(ctx, level.selectedRowId)
+                  : null}
               </div>
             </section>
           );
