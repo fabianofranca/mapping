@@ -381,6 +381,37 @@ describe('docs/FLOW.md "For the tester": merge-back and workstream out', () => {
     });
   });
 
+  describe('review fixes (/code-review high)', () => {
+    const back = subsection(FLOW, 'Main before a session (merge-back)');
+    const out = subsection(FLOW, 'Workstream out (revert)');
+
+    it('the merge-back message rechecks `origin/main` before the gates, while the PR is not yet open', () => {
+      const block = template(back);
+      const fetch = block.indexOf('git fetch origin main` again');
+      expect(fetch).toBeGreaterThan(0);
+      expect(fetch).toBeLessThan(block.indexOf('npm run lint'));
+      expect(fetch).toBeLessThan(block.indexOf('4. PR with base'));
+    });
+
+    it('a missing issue keeps `SM<k>` open and both `ok` are recorded together, never `ok` for the first alone', () => {
+      expect(back).toContain('keeps `SM<k>` open');
+      expect(back).toContain("`phase '#<stage>' SM<k>=ok SM<k+1>=ok`");
+      expect(out).toContain('keeps `SM<k>` open');
+      expect(out).toContain('records both `ok` together');
+    });
+
+    it('the revert message tells how to see a PR is already reverted', () => {
+      expect(template(out)).toContain('This reverts commit <sha>');
+    });
+
+    it('the workstream letters are `A` to `H`, with no stray exception', () => {
+      expect(subsection(FLOW, 'Integrated delivery')).toContain(
+        'letters `A` to `H`, one per issue',
+      );
+      expect(FLOW).not.toContain('except `I`');
+    });
+  });
+
   describe('Workstream out (revert)', () => {
     const sub = subsection(FLOW, 'Workstream out (revert)');
     const block = template(sub);
