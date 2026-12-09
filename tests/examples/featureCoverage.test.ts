@@ -49,8 +49,6 @@ const EXCEPTIONS: Record<string, string> = {
     'no distributed library has a person to name yet; covered by tests/fixtures/people-mentions and tests/model/specPerson.test.ts (stage #4149, decision 26)',
   'spec:layers[].annotationTypes[].fields[].multiple':
     'a list of people is only meaningful on a person field, which no distributed library declares yet; covered by tests/fixtures/people-mentions (stage #4149, decision 26)',
-  'spec:layers[].annotationTypes[].fields[].mentions':
-    'no distributed library has free text that calls a person yet; covered by tests/fixtures/people-mentions (stage #4149, decision 26)',
   'spec:layers[].annotationTypes[].fields[].columns[].type=person':
     'the schema declares the column with the shape of the field, but person is only valid on a top-level field (a column refuses it with spec.topLevelOnly)',
   'spec:layers[].annotationTypes[].fields[].columns[].multiple':
