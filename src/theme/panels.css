@@ -1340,29 +1340,6 @@ button.tree-toggle:hover {
     width: 32%;
   }
 
-  /* The window is narrow with Details open (~360 px): the Last message and the Status badge wrap onto a second line
-     (the rows are tall anyway) instead of cutting to "Please c…" and "Waiting f…"; the header wraps too ("Last message"). */
-  .comments-table thead th {
-    height: auto;
-    min-height: var(--size-row);
-    white-space: normal;
-  }
-
-  .comments-last {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .comments-badge {
-    white-space: normal;
-    border-radius: var(--radius-md);
-  }
-
-  .comments-badge-text {
-    overflow: visible;
-    overflow-wrap: anywhere;
-  }
-
   .comments-table .list-cell {
     padding-inline: var(--space-2);
   }
