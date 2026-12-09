@@ -328,7 +328,7 @@ function evaluateLeaf(condition: Condition, values: FieldValues): boolean | unde
 }
 
 const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-const VARIABLE_TEXT = /^\{\{[^{}]*\}\}$/;
+const VARIABLE_TEXT = /^(\{\{[^{}]*\}\}|\{[\w.$-]+\})$/;
 
 /** The kind of a text, trimmed first; an empty text has none. */
 function valueKindOf(text: string): (typeof VALUE_KINDS)[number] | undefined {

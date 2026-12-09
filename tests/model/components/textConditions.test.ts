@@ -95,6 +95,16 @@ describe('$valueKind', () => {
     expect(kindOf('{{token')).toEqual(['text']);
   });
 
+  it('classifies a one-brace variable too (decision 10 of #4150): {userId}, but not a sentence or a bare brace', () => {
+    expect(kindOf('{userId}')).toEqual(['variable']);
+    expect(kindOf(' {user.id} ')).toEqual(['variable']);
+    expect(kindOf('{two words}')).toEqual(['text']);
+    expect(kindOf('{}')).toEqual(['text']);
+    expect(kindOf('{"a":1}')).toEqual(['text']);
+    expect(kindOf('{a,b}')).toEqual(['text']);
+    expect(kindOf('{open')).toEqual(['text']);
+  });
+
   it('trims the text first, and an empty text is no kind', () => {
     expect(is('  42  ', 'number')).toBe(true);
     expect(is(' "x" ', 'quoted')).toBe(true);

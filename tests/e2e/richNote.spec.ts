@@ -105,3 +105,32 @@ test('an arrow from a note to a marking is drawn dashed', async ({ page }) => {
   await expect(host).toHaveAttribute('data-arrows', '1');
   await expect(host).toHaveAttribute('data-arrows-dashed', '1');
 });
+
+test('a note with a section and typed rows keeps them in the saved project', async ({
+  page,
+}) => {
+  await createProject(page, 'Rich note');
+  await enterEdit(page);
+  const host = page.locator('.canvas-host');
+  await addNote(page, host);
+  await page.getByLabel('Card', { exact: true }).selectOption('light');
+
+  // The first table is the rows: a section title, then a key with a variable and a Type.
+  await page.getByRole('button', { name: 'Edit table' }).first().click();
+  const table = page.locator('[data-window="table"]');
+  await table.getByRole('button', { name: '+ Row' }).click();
+  await table.getByLabel('Key (Row 1)').fill('## Request');
+  await table.getByRole('button', { name: '+ Row' }).click();
+  await table.getByLabel('Key (Row 2)').fill('userId');
+  await table.getByLabel('Value (Row 2)').fill('{userId}');
+  await table.getByLabel('Type (Row 2)').fill('string');
+  await table.getByLabel('Type (Row 2)').blur();
+  await expect(host).toHaveAttribute('data-components', '1');
+
+  const { mapping } = await exportMapping(page);
+  const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
+  expect(note?.values).toMatchObject({
+    card: 'light',
+    rows: [{ key: '## Request' }, { key: 'userId', value: '{userId}', type: 'string' }],
+  });
+});

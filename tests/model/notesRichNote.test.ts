@@ -188,7 +188,8 @@ describe('notes library version 9', () => {
       measure: approximateMeasurer,
     });
     const after = draw(values, box);
-    for (const name of ['title', 'text', 'key', 'value', 'text-after']) {
+    // The sticky rows gained dotted leaders (decision 26), so the value boxes move; the rest stays.
+    for (const name of ['title', 'text', 'key', 'text-after']) {
       const a = named(before.root, name).map(({ x, y, node }) => [
         x,
         y,
@@ -339,16 +340,226 @@ describe('the Links rows', () => {
   });
 });
 
+describe("the note's table (RN6)", () => {
+  const trow = (key: string, value: string, type = '', required = '') => ({
+    key,
+    value,
+    type,
+    required,
+  });
+  /** The acceptance note: a section and four data rows, one value of each kind. */
+  const REQUEST = [
+    trow('## Request', ''),
+    trow('userId', '{userId}'),
+    trow('retries', '3', 'number'),
+    trow('name', '"Ana"'),
+    trow('active', 'true'),
+  ];
+  const BOX = { x: 0, y: 0, width: 300, height: 360 };
+  const textOf = (root: SceneNode, name: string) =>
+    named(root, name).map((v) => (v.node as TextNode).text);
+  const inkOf = (v: Visit) => {
+    const fill = v.node.fills[0];
+    return fill?.type === 'solid' ? fill.color.toLowerCase() : undefined;
+  };
+
+  it('rows gain the optional Type and Required columns (still version 9)', () => {
+    const rows = noteType.fields.find((f) => f.key === 'rows')!;
+    expect(rows.type === 'table' && rows.columns).toMatchObject([
+      { key: 'key', required: true },
+      { key: 'value' },
+      { key: 'type', type: 'string', label: 'Type' },
+      { key: 'required', type: 'enum', label: 'Required', options: ['yes', 'no'] },
+    ]);
+    const [, , type, required] = rows.type === 'table' ? rows.columns : [];
+    expect(type?.required).toBeUndefined();
+    expect(required?.required).toBeUndefined();
+    expect(current.version).toBe(9);
+  });
+
+  it('a light card draws the column header Key and Value, with Type only when some row fills it', () => {
+    const plain = draw({ card: 'light', rows: [row('a', '1')] }, BOX);
+    expect(textOf(plain.root, 'head-key')).toEqual(['Key']);
+    expect(textOf(plain.root, 'head-value')).toEqual(['Value']);
+    expect(named(plain.root, 'head-type')).toEqual([]);
+    expect(named(plain.root, 'head-required')).toEqual([]);
+
+    const typed = draw({ card: 'light', rows: [trow('a', '1', 'number')] }, BOX);
+    expect(textOf(typed.root, 'head-type')).toEqual(['Type']);
+    expect(textOf(typed.root, 'head-required')).toEqual(['']);
+
+    const required = draw({ card: 'dark', rows: [trow('a', '1', '', 'yes')] }, BOX);
+    expect(textOf(required.root, 'head-required')).toEqual(['Required']);
+    expect(textOf(required.root, 'head-type')).toEqual(['']);
+    for (const drawn of [plain, typed, required]) expect(drawn.warnings).toEqual([]);
+  });
+
+  it('a row whose key starts with "## " is a section: the key without the prefix, in bold, over the full width', () => {
+    const drawn = draw({ card: 'light', rows: REQUEST }, BOX);
+    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    const [section] = named(drawn.root, 'section');
+    expect((section!.node as TextNode).style.fontWeight).toBeGreaterThanOrEqual(700);
+    // The section is not a data row: four keys and four values, none of them "## Request".
+    expect(textOf(drawn.root, 'key')).toEqual(['userId', 'retries', 'name', 'active']);
+    expect(textOf(drawn.root, 'value')).toHaveLength(4);
+    expect(drawn.warnings).toEqual([]);
+  });
+
+  it('the footer counts the data rows, not the sections', () => {
+    expect(textOf(draw({ card: 'light', rows: REQUEST }, BOX).root, 'count')).toEqual([
+      '4 rows',
+    ]);
+    expect(
+      textOf(draw({ card: 'dark', rows: [row('a', '1')] }, BOX).root, 'count'),
+    ).toEqual(['1 row']);
+    expect(
+      textOf(
+        draw(
+          { card: 'light', rows: [row('## A', ''), row('x', '1'), row('## B', '')] },
+          BOX,
+        ).root,
+        'count',
+      ),
+    ).toEqual(['1 row']);
+  });
+
+  it.each(['sticky', 'light', 'dark'] as const)(
+    '%s colors each value by its kind and leaves prose alone',
+    (card) => {
+      const drawn = draw(
+        {
+          card,
+          rows: [
+            row('v', '{userId}'),
+            row('n', '3'),
+            row('q', '"Ana"'),
+            row('b', 'true'),
+            row('p', 'a few words'),
+          ],
+        },
+        BOX,
+      );
+      const inks = named(drawn.root, 'value').map(inkOf);
+      expect(new Set(inks).size).toBe(5);
+      // The prose value has the ink of the card's own text (the same as the title would have).
+      const ink = inkOf(named(draw({ card, title: 'T' }, BOX).root, 'title')[0]!);
+      expect(inks[4]).toBe(ink);
+    },
+  );
+
+  it('light and dark alternate the row fills; sticky does not fill rows', () => {
+    const rows = [row('a', '1'), row('b', '2'), row('c', '3')];
+    for (const card of ['light', 'dark'] as const) {
+      const fills = named(draw({ card, rows }, BOX).root, 'row').map((v) =>
+        v.node.fills.some(
+          (paint) => paint.type === 'solid' && paint.color !== 'transparent',
+        )
+          ? 'filled'
+          : 'plain',
+      );
+      expect(fills, card).toEqual(['plain', 'filled', 'plain']);
+    }
+    for (const v of named(draw({ card: 'sticky', rows }, BOX).root, 'row')) {
+      expect(v.node.fills).toEqual([]);
+    }
+  });
+
+  it('the text after rows is a footnote with the info icon on a card, plain text on the sticky', () => {
+    const values = { rows: [row('a', '1')], textAfter: 'Source: pricing.' };
+    for (const card of ['light', 'dark'] as const) {
+      const drawn = draw({ card, ...values }, BOX);
+      expect(named(drawn.root, 'info'), card).toHaveLength(1);
+      expect(textOf(drawn.root, 'text-after')).toEqual(['Source: pricing.']);
+    }
+    const sticky = draw({ card: 'sticky', ...values }, BOX);
+    expect(named(sticky.root, 'info')).toEqual([]);
+    expect(textOf(sticky.root, 'text-after')).toEqual(['Source: pricing.']);
+    // A card with no rows keeps the text after as plain text too.
+    expect(
+      named(draw({ card: 'light', textAfter: 'Source.' }, BOX).root, 'info'),
+    ).toEqual([]);
+  });
+
+  it('the sticky draws dotted leaders between key and value, with no header and no count', () => {
+    const drawn = draw({ card: 'sticky', rows: REQUEST }, BOX);
+    expect(named(drawn.root, 'leader')).toHaveLength(4);
+    for (const gone of ['head-key', 'head-value', 'count']) {
+      expect(named(drawn.root, gone), gone).toEqual([]);
+    }
+    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(drawn.warnings).toEqual([]);
+  });
+
+  it('the cards have no leaders, and the compact card has no table at all', () => {
+    expect(named(draw({ card: 'light', rows: REQUEST }, BOX).root, 'leader')).toEqual([]);
+    const compact = draw(
+      { card: 'compact', rows: REQUEST, title: 'T' },
+      { x: 0, y: 0, width: 240, height: 40 },
+    );
+    for (const gone of ['key', 'value', 'section', 'head-key', 'count', 'leader']) {
+      expect(named(compact.root, gone), gone).toEqual([]);
+    }
+  });
+
+  it('the cards draw the title in the mono family when there are rows', () => {
+    const mono = (values: Record<string, unknown>) =>
+      (
+        named(draw({ title: 'checkout', ...values }, BOX).root, 'title')[0]!
+          .node as TextNode
+      ).style.fontFamily;
+    expect(mono({ card: 'light', rows: [row('a', '1')] })).toMatch(/mono/i);
+    expect(mono({ card: 'light' })).not.toMatch(/mono/i);
+    expect(mono({ card: 'sticky', rows: [row('a', '1')] })).not.toMatch(/mono/i);
+    expect(mono({ card: 'compact', rows: [row('a', '1')] })).not.toMatch(/mono/i);
+  });
+
+  it('a Type or Required left on a section row does not turn the column on', () => {
+    const drawn = draw(
+      {
+        card: 'light',
+        rows: [trow('## Request', '', 'x', 'yes'), trow('userId', '{userId}')],
+      },
+      BOX,
+    );
+    expect(named(drawn.root, 'head-type')).toEqual([]);
+    expect(named(drawn.root, 'head-required')).toEqual([]);
+  });
+
+  it('a section row is never filled, and the sticky wraps a long value inside its row', () => {
+    const light = draw({ card: 'light', rows: REQUEST }, BOX);
+    const [section] = named(light.root, 'row').filter(
+      (v) => named(v.node, 'section').length > 0,
+    );
+    expect(section?.node.fills).toEqual([{ type: 'solid', color: 'transparent' }]);
+
+    const long = 'a value that runs on and on about nothing in particular, twice over';
+    const sticky = draw({ card: 'sticky', rows: [row('k', long)] });
+    expect(sticky.warnings).toEqual([]);
+    const [value] = named(sticky.root, 'value');
+    expect(value!.node.width).toBeLessThan(216);
+  });
+
+  it('a light note with a section and four typed values draws the header Key, Value and Type and the footer', () => {
+    const drawn = draw({ card: 'light', title: 'GET /users', rows: REQUEST }, BOX);
+    expect(textOf(drawn.root, 'head-key')).toEqual(['Key']);
+    expect(textOf(drawn.root, 'head-value')).toEqual(['Value']);
+    expect(textOf(drawn.root, 'head-type')).toEqual(['Type']);
+    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(textOf(drawn.root, 'count')).toEqual(['4 rows']);
+    expect(drawn.warnings).toEqual([]);
+  });
+});
+
 describe('contrast (decision 19)', () => {
   const COLORS = ['yellow', 'blue', 'green', 'pink', 'orange', 'gray'];
   const cases: [string, Record<string, unknown>, number][] = [
     ...COLORS.map((color): [string, Record<string, unknown>, number] => [
       `sticky ${color}`,
       { card: 'sticky', color },
-      8,
+      20,
     ]),
-    ['light', { card: 'light' }, 8],
-    ['dark', { card: 'dark' }, 8],
+    ['light', { card: 'light' }, 30],
+    ['dark', { card: 'dark' }, 30],
     // The compact card draws only the chip's name and the title.
     ['compact', { card: 'compact' }, 2],
   ];
@@ -359,14 +570,21 @@ describe('contrast (decision 19)', () => {
         title: 'checkout_started',
         text: 'Sent when the **checkout** opens, see `cart` and [the policy](https://example.com).\n\n- first\n- second',
         textAfter: 'A `remark` under the rows.',
-        rows: [row('source', 'cart'), row('total', '149.90')],
+        rows: [
+          { key: '## Request', value: '', type: '', required: '' },
+          { key: 'source', value: '{cart}', type: 'string', required: 'yes' },
+          { key: 'total', value: '149.90', type: 'number', required: 'no' },
+          { key: 'name', value: '"Ana"', type: '', required: '' },
+          { key: 'active', value: 'true', type: '', required: '' },
+          { key: 'note', value: 'plain words', type: '', required: '' },
+        ],
         links: [
           link('Event spec', 'https://example.com/spec'),
           link('Not a link', 'example.com'),
         ],
         ...look,
       },
-      { x: 0, y: 0, width: 280, height: 320 },
+      { x: 0, y: 0, width: 300, height: 480 },
       { name: 'Event' },
     );
     let checked = 0;
