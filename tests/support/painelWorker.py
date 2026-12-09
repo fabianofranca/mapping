@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test worker of `tests/support/painel.ts` (decision 14 of #4717).
 
-Usage: painelWorker.py <painel folder> <request fifo> <response fifo>
+Usage: painelWorker.py <painel folder> <request fifo> <response fifo> <ready file>
 
 Imports `painel` once, then serves one JSON request per line of the request FIFO
 (`{"argv", "cwd", "env", "input"}`). Each request runs in a forked child, so every
@@ -32,9 +32,9 @@ def run_child(painel, req, out_file, err_file, in_file):
             os.environ.update(env)
         argv = [str(a) for a in req["argv"]]
         sys.argv = ["painel.py", *argv]
-        sys.stdin = open(0, "r", closefd=False)
-        sys.stdout = open(1, "w", closefd=False)
-        sys.stderr = open(2, "w", closefd=False)
+        sys.stdin = open(0, "r", encoding="utf-8", closefd=False)
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+        sys.stderr = open(2, "w", encoding="utf-8", closefd=False)
         try:
             result = painel.main(argv)
             code = 0 if result is None else int(result)
@@ -58,7 +58,7 @@ def run_child(painel, req, out_file, err_file, in_file):
                 stream.flush()
             except BaseException:
                 pass
-        os._exit(code & 0xFF if code >= 0 else 1)
+        os._exit(code & 0xFF)
 
 
 def serve(painel, req):
@@ -86,18 +86,26 @@ def serve(painel, req):
 
 
 def main():
-    folder, request_fifo, response_fifo = sys.argv[1:4]
+    folder, request_fifo, response_fifo, ready = sys.argv[1:5]
     sys.path.insert(0, folder)
     import painel
 
-    # Open in the order the helper does (request FIFO first): each open blocks until the other end opens.
-    with open(request_fifo, "r", encoding="utf-8") as requests, open(response_fifo, "w", encoding="utf-8") as responses:
-        for line in requests:
-            line = line.strip()
-            if not line:
-                continue
-            responses.write(json.dumps(serve(painel, json.loads(line))) + "\n")
-            responses.flush()
+    # The helper holds the request FIFO open, then waits for `ready` before opening the response FIFO: each open of a
+    # FIFO blocks until the other end opens, so the order here is request first, `ready`, then response.
+    with open(request_fifo, "r", encoding="utf-8") as requests:
+        with open(ready, "w"):
+            pass
+        with open(response_fifo, "w", encoding="utf-8") as responses:
+            serve_all(painel, requests, responses)
+
+
+def serve_all(painel, requests, responses):
+    for line in requests:
+        line = line.strip()
+        if not line:
+            continue
+        responses.write(json.dumps(serve(painel, json.loads(line))) + "\n")
+        responses.flush()
 
 
 if __name__ == "__main__":

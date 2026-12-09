@@ -1,6 +1,16 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readSync, rmSync, writeSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
+import { constants as osConstants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 
@@ -34,8 +44,6 @@ interface Worker {
   folder: string;
   requestFd: number;
   responseFd: number;
-  exited: boolean;
-  stderr: string;
 }
 
 let worker: Worker | undefined;
@@ -64,31 +72,55 @@ function closeWorker(): void {
   }
 }
 
+function workerStderr(folder: string): string {
+  try {
+    return readFileSync(path.join(folder, 'stderr'), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+const START_TIMEOUT_MS = 30_000;
+
 function startWorker(): Worker {
   const folder = mkdtempSync(path.join(tmpdir(), 'painel-worker-'));
   const requestFifo = path.join(folder, 'req');
   const responseFifo = path.join(folder, 'res');
+  const ready = path.join(folder, 'ready');
   const mk = spawnSync('mkfifo', [requestFifo, responseFifo]);
   if (mk.status !== 0) throw new Error(`mkfifo failed: ${String(mk.stderr)}`);
+  // The worker's stderr goes to a file: the calls are synchronous, so a pipe would never be drained or read.
+  const stderrFd = openSync(path.join(folder, 'stderr'), 'w');
   const child = spawn(
     'python3',
-    [WORKER, path.resolve(root, PAINEL_FOLDER), requestFifo, responseFifo],
-    { stdio: ['ignore', 'inherit', 'pipe'] },
+    [WORKER, path.resolve(root, PAINEL_FOLDER), requestFifo, responseFifo, ready],
+    { stdio: ['ignore', 'ignore', stderrFd] },
   );
-  const w: Worker = { folder, requestFd: -1, responseFd: -1, exited: false, stderr: '' };
-  child.stderr?.on('data', (d: Buffer) => {
-    w.stderr += d.toString();
-  });
-  child.on('exit', () => {
-    w.exited = true;
-  });
+  closeSync(stderrFd);
+  child.on('error', () => undefined);
   child.unref();
-  // The worker opens the response FIFO first (write) and then the request FIFO (read), so open in the order that
-  // unblocks it: the request FIFO for writing and the response FIFO for reading.
-  w.requestFd = openSync(requestFifo, 'w');
-  w.responseFd = openSync(responseFifo, 'r');
-  worker = w;
-  return w;
+  // Opening a FIFO blocks until the other end opens, and the event loop cannot report a worker that never starts.
+  // So: hold the request FIFO read-write (never blocks), wait for the worker's `ready` file (written once `painel`
+  // is imported, polling the stderr file for a failure), and only then open the response FIFO, which the worker
+  // opens for writing right after `ready`.
+  const requestFd = openSync(requestFifo, constants.O_RDWR);
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (!existsSync(ready)) {
+    const err = workerStderr(folder);
+    if (err || Date.now() > deadline) {
+      closeSync(requestFd);
+      rmSync(folder, { recursive: true, force: true });
+      throw new Error(`painel worker did not start${err ? `:\n${err}` : ' (timeout)'}`);
+    }
+    sleepSync(5);
+  }
+  const responseFd = openSync(responseFifo, 'r');
+  worker = { folder, requestFd, responseFd };
+  return worker;
 }
 
 function readLine(fd: number): string | undefined {
@@ -120,7 +152,7 @@ function viaWorker(args: string[], opts: PainelOptions): PainelResult {
     input: opts.input ?? '',
   });
   const died = (): Error => {
-    const stderr = w.stderr;
+    const stderr = workerStderr(w.folder);
     closeWorker();
     return new Error(`painel worker died${stderr ? `:\n${stderr}` : ''}`);
   };
@@ -134,6 +166,10 @@ function viaWorker(args: string[], opts: PainelOptions): PainelResult {
   return JSON.parse(line) as PainelResult;
 }
 
+function signalNumber(signal: NodeJS.Signals): number {
+  return osConstants.signals[signal] ?? 0;
+}
+
 function viaProcess(args: string[], opts: PainelOptions): PainelResult {
   const r = spawnSync('python3', [path.resolve(root, PAINEL_SCRIPT), ...args], {
     encoding: 'utf8',
@@ -142,7 +178,11 @@ function viaProcess(args: string[], opts: PainelOptions): PainelResult {
     input: opts.input,
     maxBuffer: 64 * 1024 * 1024,
   });
-  return { code: r.status ?? (r.signal ? 128 : -1), out: r.stdout, err: r.stderr };
+  return {
+    code: r.status ?? (r.signal ? 128 + signalNumber(r.signal) : -1),
+    out: r.stdout,
+    err: r.stderr,
+  };
 }
 
 export function painel(args: string[], opts: PainelOptions = {}): PainelResult {
