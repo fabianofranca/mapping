@@ -217,7 +217,7 @@ describe('Markdown › catalog', () => {
       const { container } = render(
         <Markdown text={`> [!${marker}]\n> The **text** here.`} catalog />,
       );
-      const callout = within(container).getByRole('note');
+      const callout = within(container as HTMLElement).getByRole('note');
       expect(callout.getAttribute('data-kind')).toBe(marker.toLowerCase());
       const title = callout.querySelector('.markdown-callout-title') as HTMLElement;
       expect(title.querySelector('strong')?.textContent).toBe(label);
