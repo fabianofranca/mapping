@@ -168,3 +168,20 @@ describe('a nested row address is refused when malformed', () => {
     expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('invalid-ref');
   });
 });
+
+describe('an object level address is refused when malformed', () => {
+  it('a subfield under a field that is not an object is not found', async () => {
+    const bad = `${base('a', id('AC'))}/f/name/f/deeper`;
+    expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('not-found');
+  });
+
+  it('more than four containers above a leaf is invalid-ref', async () => {
+    const bad = `${base('a', id('AC'))}/f/a/f/b/f/c/f/d/f/e/f/f`;
+    expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('invalid-ref');
+  });
+
+  it('an empty object level is invalid-ref', async () => {
+    const bad = `${base('a', id('AC'))}/f/name/f/`;
+    expect(errorOf(await mcp.call('resolve', { ref: bad })).code).toBe('invalid-ref');
+  });
+});

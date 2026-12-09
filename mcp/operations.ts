@@ -170,7 +170,8 @@ const values = shared(
         '`table` field: the list of rows, which replaces the table (`{"_id": "…"}` keeps an existing row; `"_as": "$row"` gives the row an alias). ' +
         '`ref` field: `{"annotation": <annotation>, "entry": <key or id of the pair>}` (pair of a free-form annotation), ' +
         '`{"annotation": <annotation>, "key": <table field>, "row": <id, alias or index of the row>}` or `{"annotation": <annotation>, "key": <field>}` or just `{"annotation": <annotation>}` (the whole annotation; the field needs `accepts.annotations`). ' +
-        'A key that is not a field of the type fails with `unknown-field`.',
+        '`object` field: a nested object that MERGES BY KEY at every level (a key left out keeps its value; `null` clears that subfield; on creation the rest take their defaults), e.g. `{"variant": {"url": "…"}}`; a `ref` to a subfield is `{"annotation": <annotation>, "key": "form.fieldName"}`. ' +
+        'A key that is not a field of the type (or of the object) fails with `unknown-field`, at its dotted path.',
     ),
   'AnnotationValues',
 );

@@ -8,11 +8,20 @@ import type { Project } from './types';
 //
 //   mapping://<project>/<m|i|a|p|l|c>/<code>              item, proposal, layer, thread
 //   mapping://<project>/a/<code>/f/<field>                typed field (the key, encoded)
+//   mapping://<project>/a/<code>/f/<field>/f/<key>        subfield of an `object` field (one `/f/<key>` per object
+//                                                         level; the ref's `key` is the dotted path `field.key`)
 //   mapping://<project>/a/<code>/e/<code>                 entry of the free annotation
 //   mapping://<project>/a/<code>/f/<field>/r/<code>       table row
 //   mapping://<project>/a/<code>/f/<field>/r/<code>/f/<column>/r/<code>
 //                                                         row of a nested table (the `/f/<column>/r/<code>` pair
 //                                                         once per level, up to `NESTING_MAX_DEPTH` rows in all)
+//   mapping://<project>/a/<code>/f/<object>/f/<table>/r/<code>
+//                                                         row of a table inside an object (`key` = `object.table`)
+//   mapping://<project>/a/<code>/f/<field>/r/<code>/f/<object>/f/<key>
+//                                                         a subfield or column below a row (the `cell`)
+//
+// Object levels and row levels mix, at most `NESTING_MAX_DEPTH` `/f/` levels above the last row, or above the leaf of
+// an address that ends in one (`NESTING_MAX_DEPTH` containers and the leaf).
 //
 // The letters and segments come after the code, never as a suffix. Reading is strict:
 // any extra suffix, `?`, `#`, inner space, empty segment or unknown letter gives
@@ -40,7 +49,10 @@ export interface FieldAnyRef {
   readonly type: 'field';
   /** Annotation code (normalized). */
   readonly annotation: string;
-  /** The field's key, already decoded. */
+  /**
+   * The field's key, already decoded; the dotted path from the top-level field through objects (`variant.category`)
+   * for a subfield. A one-key path is the plain key.
+   */
   readonly key: string;
 }
 
@@ -53,7 +65,7 @@ export interface EntryAnyRef {
 
 /** A level below a row: the `table` column of the row above and the code of the row among that column's rows. */
 export interface RowPathStep {
-  /** The column's key, already decoded. */
+  /** The column's key, already decoded; the dotted path through objects (`price.tiers`) when the table is in one. */
   readonly column: string;
   /** Code of the row among the rows of that column's table (as received). */
   readonly row: string;
@@ -62,6 +74,10 @@ export interface RowPathStep {
 export interface RowAnyRef {
   readonly type: 'row';
   readonly annotation: string;
+  /**
+   * The table field's key; the dotted path through objects (`filters.chips`) when the table is inside an object. A
+   * top-level table is the plain key.
+   */
   readonly key: string;
   /** Code of the row among the field's own table's rows (level 1; as received). */
   readonly row: string;
@@ -70,6 +86,11 @@ export interface RowAnyRef {
    * Absent (never an empty list) for a row of the field's own table: its address is the same as it always was.
    */
   readonly path?: readonly RowPathStep[];
+  /**
+   * A subfield or column below the last addressed row, as the dotted path from the row (`price.amount`), already
+   * decoded. Absent (never empty) when the address ends in the row.
+   */
+  readonly cell?: string;
 }
 
 /** Sub-reference: a part of an annotation. */
@@ -95,14 +116,21 @@ export function formatSubRef(project: string, ref: SubRef): string {
   return formatAnyRef(project, ref);
 }
 
+/** `/f/<k1>/f/<k2>…` of a dotted path, each key encoded on its own. */
+function keyLevels(path: string): string {
+  return path
+    .split('.')
+    .map((key) => `/f/${encodeRefSegment(key)}`)
+    .join('');
+}
+
 function subPath(ref: SubRef): string {
   if (ref.type === 'entry') return `a/${ref.annotation}/e/${ref.entry}`;
-  const field = `a/${ref.annotation}/f/${encodeRefSegment(ref.key)}`;
+  const field = `a/${ref.annotation}${keyLevels(ref.key)}`;
   if (ref.type === 'field') return field;
-  const below = (ref.path ?? []).map(
-    (s) => `/f/${encodeRefSegment(s.column)}/r/${s.row}`,
-  );
-  return `${field}/r/${ref.row}${below.join('')}`;
+  const below = (ref.path ?? []).map((s) => `${keyLevels(s.column)}/r/${s.row}`);
+  const cell = ref.cell === undefined ? '' : keyLevels(ref.cell);
+  return `${field}/r/${ref.row}${below.join('')}${cell}`;
 }
 
 const SEGMENT = /^(?:[A-Za-z0-9\-._~]|%[0-9A-Fa-f]{2})+$/;
@@ -145,30 +173,83 @@ function entryRef(annotation: string, segs: readonly string[]): SubRef | null {
     : null;
 }
 
-/** The `/f/<column>/r/<code>` levels after the first row (`segs` starts at the first `f`), outermost first. */
-function rowPath(segs: readonly string[]): RowPathStep[] | null {
-  const path: RowPathStep[] = [];
-  for (let at = 6; at < segs.length; at += 4) {
-    const column = decodeSegment(segs[at + 1]!);
-    const row = segs[at + 3]!;
-    if (segs[at] !== 'f' || column === null || segs[at + 2] !== 'r') return null;
-    if (!CODE_WIDE.test(row)) return null;
-    path.push({ column, row });
+/** A level of the address after the annotation: `/f/<key>` (decoded) or `/r/<code>`. */
+interface Level {
+  readonly letter: 'f' | 'r';
+  readonly value: string;
+}
+
+/** The `/f/` and `/r/` pairs of `segs` (from the third segment on); `null` for an odd count, a letter or a bad value. */
+function levelsOf(segs: readonly string[]): Level[] | null {
+  const levels: Level[] = [];
+  for (let at = 2; at < segs.length; at += 2) {
+    const letter = segs[at];
+    const raw = segs[at + 1];
+    if (raw === undefined || (letter !== 'f' && letter !== 'r')) return null;
+    const value = letter === 'f' ? decodeSegment(raw) : raw;
+    if (value === null || (letter === 'r' && !CODE_WIDE.test(value))) return null;
+    levels.push({ letter, value });
   }
-  return path;
+  return levels;
+}
+
+/** The keys that lead to a table and the row's code among that table's rows. */
+interface TableStep {
+  readonly keys: readonly string[];
+  readonly row: string;
+}
+
+/** The levels split at each row: the table keys before it, and the keys left after the last row. */
+function splitRows(
+  levels: readonly Level[],
+): { steps: TableStep[]; rest: string[] } | null {
+  const steps: TableStep[] = [];
+  let keys: string[] = [];
+  for (const level of levels) {
+    if (level.letter === 'f') {
+      keys.push(level.value);
+    } else if (keys.length === 0) {
+      return null; // a row with no table before it
+    } else {
+      steps.push({ keys, row: level.value });
+      keys = [];
+    }
+  }
+  return { steps, rest: keys };
+}
+
+/** Within the depth cap: `NESTING_MAX_DEPTH` levels above the last row, one more for the leaf that ends the address. */
+function withinDepth(levels: readonly Level[]): boolean {
+  const keys = levels.filter((l) => l.letter === 'f').length;
+  const last = levels[levels.length - 1];
+  return keys <= NESTING_MAX_DEPTH + (last?.letter === 'f' ? 1 : 0);
+}
+
+function stepRef(
+  annotation: string,
+  steps: readonly TableStep[],
+  rest: readonly string[],
+): SubRef {
+  const [first, ...below] = steps as [TableStep, ...TableStep[]];
+  const path = below.map((s) => ({ column: s.keys.join('.'), row: s.row }));
+  return {
+    type: 'row',
+    annotation,
+    key: first.keys.join('.'),
+    row: first.row,
+    ...(path.length > 0 ? { path } : {}),
+    ...(rest.length > 0 ? { cell: rest.join('.') } : {}),
+  };
 }
 
 function fieldRef(annotation: string, segs: readonly string[]): SubRef | null {
-  const key = decodeSegment(segs[3]!);
-  if (key === null) return null;
-  if (segs.length === 4) return { type: 'field', annotation, key };
-  const row = segs[5]!;
-  if (segs[4] !== 'r' || !CODE_WIDE.test(row)) return null;
-  const path = rowPath(segs);
-  if (path === null) return null;
-  return path.length === 0
-    ? { type: 'row', annotation, key, row }
-    : { type: 'row', annotation, key, row, path };
+  const levels = levelsOf(segs);
+  const split = levels && withinDepth(levels) ? splitRows(levels) : null;
+  if (!split) return null;
+  if (split.steps.length === 0) {
+    return { type: 'field', annotation, key: split.rest.join('.') };
+  }
+  return stepRef(annotation, split.steps, split.rest);
 }
 
 function subRef(segs: readonly string[]): SubRef | null {
@@ -180,15 +261,7 @@ function subRef(segs: readonly string[]): SubRef | null {
 
 function parseTail(segs: readonly string[]): AnyRef | null {
   if (segs.length === 2) return itemRef(segs[0]!, segs[1]!);
-  // `a/<code>/f/<field>` (4), then `/r/<row>` (6) and one `/f/<column>/r/<row>` (4) per nested level.
-  const levels = (segs.length - 6) / 4;
-  if (
-    segs.length === 4 ||
-    (Number.isInteger(levels) && levels >= 0 && levels < NESTING_MAX_DEPTH)
-  ) {
-    return subRef(segs);
-  }
-  return null;
+  return segs.length >= 4 ? subRef(segs) : null;
 }
 
 /**
