@@ -37,6 +37,8 @@ import {
   ANCHOR_FIELDS,
   COMPARISON_OPS,
   NUMERIC_OPS,
+  TEXT_CONDITION_OPS,
+  VALUE_KINDS,
   isAnchorFieldName,
   isContainerFieldName,
   isStyleFieldName,
@@ -177,6 +179,8 @@ const CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 /** Operators that only exist in a condition (`$field` is ambiguous and stays an expression). */
@@ -187,6 +191,8 @@ const DIRECT_CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
@@ -560,11 +566,29 @@ function checkCondition(value: unknown, path: string, out: Ctx): void {
     case '$lt':
     case '$lte':
       return checkOperands(operand, at, { min: 2, max: 2 }, out);
+    case '$startsWith':
+    case '$valueKind':
+      return checkTextConditionOperands(op, operand, at, out);
     case '$and':
     case '$or':
       if (!Array.isArray(operand)) return add(out, at, 'expected a list of conditions');
       operand.forEach((c: unknown, i) => checkCondition(c, `${at}[${i}]`, out));
   }
+}
+
+/** `$startsWith` (two text operands) and `$valueKind` (a text operand and a literal kind), v4, RN2 of #4150. */
+function checkTextConditionOperands(
+  op: '$startsWith' | '$valueKind',
+  operand: unknown,
+  at: string,
+  out: Ctx,
+): void {
+  if (!Array.isArray(operand)) return add(out, at, 'expected a list of operands');
+  if (operand.length !== 2) return add(out, at, 'needs 2 operands');
+  checkExpr(operand[0], `${at}[0]`, checkTextOrNumber, out);
+  if (op === '$startsWith')
+    return checkExpr(operand[1], `${at}[1]`, checkTextOrNumber, out);
+  oneOf(VALUE_KINDS)(operand[1], `${at}[1]`, out);
 }
 
 const checkOperand = tokenCheck('number', (v, p, out) => {
@@ -2755,6 +2779,14 @@ function paddingSpacingVersionIssues(
   return out;
 }
 
+/** A numeric comparison (`$gt`…) or a text condition (`$startsWith`, `$valueKind`). */
+function isComparisonOrTextCondition(key: string): boolean {
+  return (
+    (TEXT_CONDITION_OPS as readonly string[]).includes(key) ||
+    (COMPARISON_OPS as readonly string[]).includes(key)
+  );
+}
+
 /** The new v4 expression keys (operations, comparisons, `$rows` and `$size`). */
 function isV4OnlyOp(key: string): boolean {
   return (
@@ -2767,7 +2799,7 @@ function isV4OnlyOp(key: string): boolean {
     key === '$join' ||
     isTextOp(key) ||
     key === '$direction' ||
-    (COMPARISON_OPS as readonly string[]).includes(key)
+    isComparisonOrTextCondition(key)
   );
 }
 

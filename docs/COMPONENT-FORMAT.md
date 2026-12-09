@@ -1532,8 +1532,10 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 | `{ "$or": [<condition>, …] }`              | Any holds.                                                                                               |
 | `{ "$gt": [a, b] }`, `$gte`, `$lt`, `$lte` | `formatVersion` 4. Number comparison; an operand with no value gives false (see "Math and comparisons"). |
 | `{ "$direction": "rtl" }` (or `"ltr"`)     | `formatVersion` 4. The **node's effective** reading direction is this one (see "Reading direction").     |
+| `{ "$startsWith": [<text>, <text>] }`      | `formatVersion` 4. The first text starts with the second (see "Text conditions").                        |
+| `{ "$valueKind": [<text>, "<kind>"] }`     | `formatVersion` 4. The trimmed text is of that kind (see "Text conditions").                             |
 
-**`$field` in a condition reads the field by truthiness**, never as text: the field is true when it is not empty and the value, ignoring case, is not `""`, `"não"`, `"nao"`, `"no"`, `"false"`, `"0"` or `"off"`; a number is true when different from 0. This is how booleans work: **a boolean is an `enum` field with `["sim", "não"]`**, and `{ "$field": "selected" }` holds for `sim`. The same applies in `visible: { "$field": "x" }`. The operators `$eq`, `$has`, `$not`, `$and`, `$or`, `$direction`, `$gt`, `$gte`, `$lt` and `$lte` can appear directly in `visible` and `italic`; `$field` stays an expression.
+**`$field` in a condition reads the field by truthiness**, never as text: the field is true when it is not empty and the value, ignoring case, is not `""`, `"não"`, `"nao"`, `"no"`, `"false"`, `"0"` or `"off"`; a number is true when different from 0. This is how booleans work: **a boolean is an `enum` field with `["sim", "não"]`**, and `{ "$field": "selected" }` holds for `sim`. The same applies in `visible: { "$field": "x" }`. The operators `$eq`, `$has`, `$not`, `$and`, `$or`, `$direction`, `$startsWith`, `$valueKind`, `$gt`, `$gte`, `$lt` and `$lte` can appear directly in `visible` and `italic`; `$field` stays an expression.
 
 An expression that cites a field that the **type does not declare** is a library validator error (the drawing cannot find the value); a type field that the drawing does not use is a warning (the drawing is the `template`, the root `weight` and the root `sizing`: a field read only by the `sizing` or the `weight` counts as used), **unless the type's `code` uses it**: a key of `params` or of `values`, the `field` of `variants` (or of its cases) or a whole word of the `notes` (this is the case of `width`, `height`, `weight` and `contentDescription`, which become a modifier or an argument in the code and do not change the drawing).
 
@@ -1570,6 +1572,40 @@ In `formatVersion` 4 expressions **compute**. Each operand is a number expressio
 - **`$lines`.** `{ "$lines": "<text node>" }` is the **number of measured lines** of the `text` node with that `name` (at most `maxLines`; empty text, 0). It applies wherever a number applies and in comparisons (`{ "$gt": [{ "$lines": "msg" }, 1] }`). The name must be that of a unique `text` node of the template: `text node "msg" does not exist` and `more than one text node "msg"` are validation errors, at the `$lines` path; inside a `repeat` the node of the same row applies (from outside the `repeat`, citing a node that is inside it is an error: `text node "cell" is inside a repeat`). `$lines` inside the cited node itself (in its `width`, for example) is an error (`the node cannot depend on its own lines`). See "Height from content".
 - **Cited fields.** The fields inside an operation, a `$rows` or a comparison count for redrawing as in any other expression. `{ "$field": "$index" }` (the row index of a `repeat`) is not a field of the type.
 - **Compute instead of enumerating.** Do not write a `$switch` with dozens of cases over a number (nor one `$eq` per value): use the math. In a `formatVersion` lower than 4, each new key is the error `only allowed with formatVersion 4`, at its path (`template.width.$mul`).
+
+### Text conditions (`formatVersion` 4)
+
+Two conditions decide by the **text** of a value, so a drawing can highlight a section row or color a value by what it is. They are valid wherever a condition is (`visible`, `$if`, `$and`, `$or`, `$not`, `italic`).
+
+- **`{ "$startsWith": [<text>, <text>] }`** is true when the first text starts with the second. Both operands are read like `$concat` parts (any text expression; a number becomes its text). The comparison is case-sensitive and does not trim. An empty first or second text gives false.
+- **`{ "$valueKind": [<text>, "<kind>"] }`** is true when the text, trimmed first, is of that kind. The kind is a literal among `quoted` (starts and ends with `"`), `number` (`42`, `-1.5e3`), `boolean` (`true` or `false`), `variable` (`{{name}}`) and `text` (anything else). An empty text gives false for every kind; a kind outside the list is a validation error (`expected one of: quoted, number, boolean, variable, text`).
+- **Older apps.** In a version lower than 4 each key is `only allowed with formatVersion 4`; an app that does not know them reports `unknown key: $startsWith` (or `$valueKind`) at the key's path.
+
+A section row of a table (the key starts with `## `) in bold:
+
+```json
+{
+  "type": "text",
+  "text": { "$field": "key" },
+  "font": {
+    "weight": {
+      "$if": { "$startsWith": [{ "$field": "key" }, "## "] },
+      "then": 700,
+      "else": 400
+    }
+  }
+}
+```
+
+A value colored by its kind (`42` and `-1.5e3` green, `42 items` left alone):
+
+```json
+{
+  "$if": { "$valueKind": [{ "$field": "value" }, "number"] },
+  "then": "#0B6E4F",
+  "else": "#1F2328"
+}
+```
 
 ### Text operations (`formatVersion` 4)
 

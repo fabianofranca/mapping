@@ -331,6 +331,8 @@ export const CONDITION_OPS = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
 ] as const;
 export const ROOT_KEYS = [
   'format',

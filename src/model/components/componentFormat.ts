@@ -64,6 +64,9 @@ export type FieldValues = Readonly<Record<string, FieldValue>>;
 export type Direction = 'ltr' | 'rtl';
 export const DIRECTIONS: readonly Direction[] = ['ltr', 'rtl'];
 
+/** The kinds `$valueKind` tells apart. */
+export type ValueKind = 'quoted' | 'number' | 'boolean' | 'variable' | 'text';
+
 export type Condition =
   /** "True" field: non-empty and different from `"não"`, `"false"`, `"0"`, `"off"`. */
   | { readonly $field: string }
@@ -74,6 +77,10 @@ export type Condition =
   | { readonly $direction: Direction }
   | { readonly $and: readonly Condition[] }
   | { readonly $or: readonly Condition[] }
+  /** Text (v4, RN2 of #4150): true when the first text starts with the second (case-sensitive, no trimming; an empty one gives false). */
+  | { readonly $startsWith: readonly [Expr<string | number>, Expr<string | number>] }
+  /** Text (v4, RN2 of #4150): the trimmed text is of the literal kind; an empty text is none. */
+  | { readonly $valueKind: readonly [Expr<string | number>, ValueKind] }
   /** Numeric comparisons (v4): an operand without a value gives false. */
   | { readonly $gt: readonly [Expr<number>, Expr<number>] }
   | { readonly $gte: readonly [Expr<number>, Expr<number>] }

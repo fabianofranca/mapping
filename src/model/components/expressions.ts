@@ -55,6 +55,10 @@ export const TEXT_OPS = [
 export function isTextOp(key: string): boolean {
   return (TEXT_OPS as readonly string[]).includes(key);
 }
+/** The text conditions (format 4, RN2 of #4150): `$startsWith` and `$valueKind`. */
+export const TEXT_CONDITION_OPS = ['$startsWith', '$valueKind'] as const;
+/** The kinds `$valueKind` tells apart (decision 10 of #4150). */
+export const VALUE_KINDS = ['quoted', 'number', 'boolean', 'variable', 'text'] as const;
 /** Numeric comparisons: `[a, b]`. */
 export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
 
@@ -323,8 +327,41 @@ function evaluateLeaf(condition: Condition, values: FieldValues): boolean | unde
   return undefined;
 }
 
+const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const VARIABLE_TEXT = /^\{\{[^{}]*\}\}$/;
+
+/** The kind of a text, trimmed first; an empty text has none. */
+function valueKindOf(text: string): (typeof VALUE_KINDS)[number] | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"'))
+    return 'quoted';
+  if (NUMBER_TEXT.test(trimmed)) return 'number';
+  if (trimmed === 'true' || trimmed === 'false') return 'boolean';
+  if (VARIABLE_TEXT.test(trimmed)) return 'variable';
+  return 'text';
+}
+
+/** `$startsWith` and `$valueKind`: `undefined` when the condition is neither. */
+function evaluateTextCondition(
+  condition: Condition,
+  values: FieldValues,
+): boolean | undefined {
+  if ('$startsWith' in condition) {
+    const text = textOperand(condition.$startsWith[0], values);
+    const prefix = textOperand(condition.$startsWith[1], values);
+    return text !== '' && prefix !== '' && text.startsWith(prefix);
+  }
+  if ('$valueKind' in condition) {
+    const [operand, kind] = condition.$valueKind;
+    return valueKindOf(textOperand(operand, values)) === kind;
+  }
+  return undefined;
+}
+
 export function evaluateCondition(condition: Condition, values: FieldValues): boolean {
-  const leaf = evaluateLeaf(condition, values);
+  const leaf =
+    evaluateLeaf(condition, values) ?? evaluateTextCondition(condition, values);
   if (leaf !== undefined) return leaf;
   if ('$not' in condition) return !evaluateCondition(condition.$not, values);
   if ('$direction' in condition)
@@ -576,6 +613,7 @@ const CONDITION_KEYS = [
   '$and',
   '$or',
   '$direction',
+  ...TEXT_CONDITION_OPS,
   ...COMPARISON_OPS,
 ];
 

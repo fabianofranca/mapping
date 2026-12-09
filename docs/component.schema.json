@@ -2489,6 +2489,44 @@
           }
         },
         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$startsWith"],
+          "properties": {
+            "$startsWith": {
+              "description": "Text condition (formatVersion 4): true when the first text starts with the second; case-sensitive, no trimming; an empty operand gives false.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/expr_textOrNumber"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$valueKind"],
+          "properties": {
+            "$valueKind": {
+              "description": "Text condition (formatVersion 4): the trimmed text is of the literal kind; an empty text is no kind.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                {
+                  "enum": ["quoted", "number", "boolean", "variable", "text"]
+                }
+              ],
+              "items": false
+            }
+          }
+        },
+        {
           "$ref": "#/$defs/varRef"
         }
       ]
