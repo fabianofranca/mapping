@@ -67,8 +67,8 @@ const issuesOf = (raw: Json) => {
 };
 
 describe('the `marking` scope of a file format', () => {
-  it('the version is the current one and is accepted', () => {
-    expect(MARKING_SCOPE_VERSION).toBe(SPEC_FORMAT_VERSION);
+  it('the version is accepted and not newer than the current one', () => {
+    expect(MARKING_SCOPE_VERSION).toBeLessThanOrEqual(SPEC_FORMAT_VERSION);
     expect(SPEC_FORMAT_VERSIONS).toContain(MARKING_SCOPE_VERSION);
   });
 

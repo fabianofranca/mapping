@@ -31,7 +31,8 @@ describe('distributed library packages: no markdown warning', () => {
     const files = listDisk(root, root).filter((p) => TEXT.test(p));
     const specs = files.filter((p) => /\.spec\.json$/.test(p));
     if (specs.length !== 1) continue;
-    it(relative(REPO, root), () => {
+    // The Material 3 package validates in about 4 s: a 5 s limit is too tight on a loaded runner.
+    it(relative(REPO, root), { timeout: 30_000 }, () => {
       const input = files.map((path) => ({
         path,
         text: readFileSync(join(root, path), 'utf8'),

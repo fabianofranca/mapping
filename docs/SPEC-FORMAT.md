@@ -305,12 +305,12 @@ From `formatVersion` 23 an item of `suggestions` may be `{ "$tokens": "<group>" 
 
 ```json
 "completion": {
- "rules": [
- { "after": "\\sclass=\"(?:[^\"]*\\s)?(\\w*)", "items": [{ "$tokens": "css" }] },
- { "after": "<(?<tag>\\w+)[^>]*\\s(\\w*)", "itemsBy": "tag",
- "items": { "a": ["href", "target"], "*": ["class", "id"] }, "insert": "$item=\"$0\"" },
- { "after": "<(\\w*)", "items": ["div", "a", "span", "p"], "insert": "$item>$0</$item>" }
- ]
+  "rules": [
+    { "after": "\\sclass=\"(?:[^\"]*\\s)?(\\w*)", "items": [{ "$tokens": "css" }] },
+    { "after": "<(?<tag>\\w+)[^>]*\\s(\\w*)", "itemsBy": "tag",
+      "items": { "a": ["href", "target"], "*": ["class", "id"] }, "insert": "$item=\"$0\"" },
+    { "after": "<(\\w*)", "items": ["div", "a", "span", "p"], "insert": "$item>$0</$item>" }
+  ]
 }
 ```
 
@@ -476,10 +476,10 @@ In the project, the link tree looks like this (event `e1` owns three children, e
 
 ```text
 Click
-└── e1 send-http-request (role: click, in the button's Click)
- ├── e2 send-http-request (role: success)
- ├── e4 send-http-request (role: success)
- └── e3 send-http-request (role: failure)
+└── e1  send-http-request          (role: click, in the button's Click)
+    ├── e2  send-http-request      (role: success)
+    ├── e4  send-http-request      (role: success)
+    └── e3  send-http-request      (role: failure)
 ```
 
 - **What changes in the project.** The **typed** annotation can have an owner in the **same layer** when the owner's type accepts its type (by id or by the own-layer clause); the **free** annotation still only has an owner in **another layer** (the `mapping.json` schema v15 describes the rule). An owner in another layer is still valid as before.
@@ -1646,12 +1646,12 @@ With v4, a specialization is a **library**: a **package**, which is the **specia
 
 ```
 sdui-backend/
- sdui-backend.spec.json the specialization (formatVersion 9)
- components/sdui-button.json one file per component (mapping-component)
- docs/sdui-button.md the type's markdown document
- plugins/sdui.js the plugin of a file format (fileFormats)
- examples/home.sdui.json an example file of the format
- fonts/Roboto-Regular.woff2 the design fonts (optional)
+  sdui-backend.spec.json       the specialization (formatVersion 9)
+  components/sdui-button.json  one file per component (mapping-component)
+  docs/sdui-button.md          the type's markdown document
+  plugins/sdui.js              the plugin of a file format (fileFormats)
+  examples/home.sdui.json      an example file of the format
+  fonts/Roboto-Regular.woff2   the design fonts (optional)
 ```
 
 The folder names (`components/`, `docs/`, `examples/`, `fonts/`) are a convention; what counts is the cited path. **Every path cited** by the specialization is relative to its file, with `/`, **without `..`**, without a leading `/`, and without a drive letter (the same rule as the `path` of `code`), and ends with the expected extension. When reading the library (components, fonts, icons, and `componentPaths`), a `..` that leaves the package folder is a library problem, `path outside the library: <ref>`, at the path of whoever cites it (`<type>`, `fonts[i]`, or `icons`), and is no longer silently discarded. A root of `origins[].screen.roots` with `margin` and without `anchor` is an error: `margin is only valid with anchor` (path `…roots[i].margin`):
@@ -2064,8 +2064,8 @@ The reference file is `tests/fixtures/screen-libraries/ui/ui.spec.json` (`ui`, a
 - **`typography.roles`**: `{ "$tokens": "<group>" }` or a list of **at least one** token name; a role is a composite token with a number `size` field, or a number token.
 - **`actions.primary`**: a list of **at least one** `{ "type": "<type id>", "where"? }`. `where` is `{ "<enum field key>": "<option>" | ["<option>", ...] }`: every key must match, a list means any of its options, and the keys are top-level `enum` fields of the type.
 - **`rules`**: a list of **at least one** entry, of two kinds:
-- **A library's own rule**, `{ id, topic, text, severity?, why? }`: `id` is `lib.` plus `[a-z0-9][a-z0-9-]*` and unique in the list; `topic` is one of the twelve (`spacing`, `alignment`, `hierarchy`, `typography`, `color`, `layout`, `components`, `forms`, `states`, `navigation`, `content`, `accessibility`); `text` has 1 to 500 characters; `severity` is `must` or `should` (the default is `should`); `why` is optional text.
-- **A change to a generic rule**, `{ overrides, reason, off?, params?, check? }`: `overrides` is the id of a generic rule, **at most once** in the list; `reason` is required, 1 to 500 characters; at least one of `off`, `params` or `check`. `off` is only `true` and excludes the other two (the rule is turned off for this library). `params` is an object of at least one `<name>: <number of 0 or more>` that **replaces** those parameters of the rule (looser and stricter are both valid). `check` is only `false`: the rule stays as guidance, and the library asks the design audit not to check it (the audit itself is a later stage; today the key is validated and kept).
+  - **A library's own rule**, `{ id, topic, text, severity?, why? }`: `id` is `lib.` plus `[a-z0-9][a-z0-9-]*` and unique in the list; `topic` is one of the twelve (`spacing`, `alignment`, `hierarchy`, `typography`, `color`, `layout`, `components`, `forms`, `states`, `navigation`, `content`, `accessibility`); `text` has 1 to 500 characters; `severity` is `must` or `should` (the default is `should`); `why` is optional text.
+  - **A change to a generic rule**, `{ overrides, reason, off?, params?, check? }`: `overrides` is the id of a generic rule, **at most once** in the list; `reason` is required, 1 to 500 characters; at least one of `off`, `params` or `check`. `off` is only `true` and excludes the other two (the rule is turned off for this library). `params` is an object of at least one `<name>: <number of 0 or more>` that **replaces** those parameters of the rule (looser and stricter are both valid). `check` is only `false`: the rule stays as guidance, and the library asks the design audit not to check it (the audit itself is a later stage; today the key is validated and kept).
 
 **Nothing blocks.** A library may change or turn off any rule, with a reason; a `must` rule is changed like any other. The `reason` is what the guidance shows next to the rule, so the person who reads it knows why this library differs.
 
@@ -2334,15 +2334,15 @@ Every break needs an entry in `migrations` at the root of the new version. Each 
 | `add-field`    | `type`, `field`               | none: it covers no break and moves no value. It says that `field` (a key or a table path such as `table.column`) exists again in this version after an earlier `remove-field` of it, so each version is checked with its own fields. |
 
 - **`copy-field` (v19).** `{ "op": "copy-field", "type": "chip", "from": "leadingIcon", "to": "avatarIcon", "when": { "variant": "avatar" } }` copies `from` into `to` on the annotations of `type` and leaves `from` with its value. Typical case: a library update splits one field into two (the avatar variant of a chip moves its icon to a new field, while the old field still draws in the default variant); a `rename-field` would take the value away from the old field and a `fill-field` only writes a constant. It follows the rule of `set-role` and `fill-field`: it **fills in and never overwrites**, and it never produces a loss (see "Migration execution").
-- **`from` and `to`:** both top-level fields, or both columns of the **same** table (same path up to the last dot, at any level: `variations.options.a` to `variations.options.b`; the copy goes row by row, in each row of that table). `to` exists in the type in this version. `from` may not exist in this version, so the author can copy and then declare a `remove-field` for it. Any other combination (a field and a column, columns of different tables, a `table` field on either side, `from` equal to `to`) is an error at the step's `to` (or `from`, for a `table` field).
-- **`when`** (optional): an object with one or more keys, and **all** of them must match. Each key is the `key` of a **top-level** field of the type (never `table.column`, also when the step copies a column); each value is text, a number, or a non-empty list of them (any one matches). It compares with the annotation's value at that point of the chain: text exactly, a number by value, an `enum` by the option's text; an empty or missing value never matches. Operators other than equality do not exist. A `table` or `ref` field cannot be tested. In an `enum` field, each value is one of its `options`.
-- **Contract:** `copy-field` covers **no break**: `missingMigrations` and `migrationFor` do not change. An entry may carry only `copy-field` steps for an additive update (the new field is optional); the impact stays additive, and the dialog lists the steps.
-- **Level 2 (comparison with the previous version):** a `from` that was not a field (or column) of the type in the previous version is the warning `the field "<key>" of the type "<type>" did not exist in version <n>`, as in `rename-field`.
+  - **`from` and `to`:** both top-level fields, or both columns of the **same** table (same path up to the last dot, at any level: `variations.options.a` to `variations.options.b`; the copy goes row by row, in each row of that table). `to` exists in the type in this version. `from` may not exist in this version, so the author can copy and then declare a `remove-field` for it. Any other combination (a field and a column, columns of different tables, a `table` field on either side, `from` equal to `to`) is an error at the step's `to` (or `from`, for a `table` field).
+  - **`when`** (optional): an object with one or more keys, and **all** of them must match. Each key is the `key` of a **top-level** field of the type (never `table.column`, also when the step copies a column); each value is text, a number, or a non-empty list of them (any one matches). It compares with the annotation's value at that point of the chain: text exactly, a number by value, an `enum` by the option's text; an empty or missing value never matches. Operators other than equality do not exist. A `table` or `ref` field cannot be tested. In an `enum` field, each value is one of its `options`.
+  - **Contract:** `copy-field` covers **no break**: `missingMigrations` and `migrationFor` do not change. An entry may carry only `copy-field` steps for an additive update (the new field is optional); the impact stays additive, and the dialog lists the steps.
+  - **Level 2 (comparison with the previous version):** a `from` that was not a field (or column) of the type in the previous version is the warning `the field "<key>" of the type "<type>" did not exist in version <n>`, as in `rename-field`.
 - **`add-field` (v24).** `{ "op": "add-field", "type": "brand-badge", "field": "tint" }` says that `field` exists in `type` at the `to` of its entry. A field cannot be removed and come back inside the same file without it: with `1 → 2` `remove-field tint` and `2 → 3` `add-field tint`, version 3 has `tint` again, but the `tint` of version 1 meant something else, and a project that jumps from 1 to 3 must not keep those values. The step moves no value and covers no break (`missingMigrations` and `migrationFor` ignore it); the `remove-field` of the earlier entry is what clears the old values, so that step (or a `rename-field` from the field) also covers the `field-type`, `field-required` and `removed-option` breaks of the field that comes back.
-- **Each version has its own fields.** The checker rebuilds the types of every version of the chain from the file, going backwards: the types of version `to` are those of the entry that starts at `to`, undone from the types after it (`remove-field` puts the field back, `add-field` takes it out). A `remove-field` of `tint` in `1 → 2` is valid while a later `add-field` of `tint` brings it back in `2 → 3`; without the `add-field` the same file is the error `the field "tint" still exists in the type`. A chain that stops early, a broken chain or a `to` beyond the `version` use the types of the file, as before.
-- **Order.** A `remove-field` of `X` followed by an `add-field` of `X` in the **same** entry is valid (read as "cleared and added again"); an `add-field` placed **before** the `remove-field` does not excuse it.
-- **`type` and `field`:** `type` is a type of this version and `field` is a field of it or a `table.column` (a column of a `table` also stores data); `add-field` of a field that is not in the type at that point is an error at the step's `field`.
-- **Level 2 (comparison with the previous version):** an `add-field` of a field (or column) that the previous version already had, with no earlier `remove-field` of it in the same entry, is the warning `library.fieldAlreadyInVersion`, at `migrations[i].steps[j].field`: nothing came back, so the step says nothing.
+  - **Each version has its own fields.** The checker rebuilds the types of every version of the chain from the file, going backwards: the types of version `to` are those of the entry that starts at `to`, undone from the types after it (`remove-field` puts the field back, `add-field` takes it out). A `remove-field` of `tint` in `1 → 2` is valid while a later `add-field` of `tint` brings it back in `2 → 3`; without the `add-field` the same file is the error `the field "tint" still exists in the type`. A chain that stops early, a broken chain or a `to` beyond the `version` use the types of the file, as before.
+  - **Order.** A `remove-field` of `X` followed by an `add-field` of `X` in the **same** entry is valid (read as "cleared and added again"); an `add-field` placed **before** the `remove-field` does not excuse it.
+  - **`type` and `field`:** `type` is a type of this version and `field` is a field of it or a `table.column` (a column of a `table` also stores data); `add-field` of a field that is not in the type at that point is an error at the step's `field`.
+  - **Level 2 (comparison with the previous version):** an `add-field` of a field (or column) that the previous version already had, with no earlier `remove-field` of it in the same entry, is the warning `library.fieldAlreadyInVersion`, at `migrations[i].steps[j].field`: nothing came back, so the step says nothing.
 - **Roles (v12).** In the three role steps, `type` is the type of the **owner** (the one with `childRoles`), identified by the `id` it has **at that point of the chain**: after a `rename-type` of the owner, the new id. `rename-role` and `set-role` only fill in or swap the role and never remove a child; `set-role` **fills in and never overwrites** (a child that already has a role stays as it is). The `childType` of `set-role` can be an old id when the step comes **before** the child's `rename-type`. Coverage: a `removed-role` of a role `r` of type `T` is covered by `rename-role` with `type: T, from: r` or by `remove-role` with `type: T, role: r`; `roles-required` of `T` is covered by any `set-role` with `type: T` (the children that no step reaches are left with the `missing-role` pending item). A v11 specialization only declares these steps after moving up to 12.
 - The field key of a step (`field`, `from`, `to`) is the field's `key` **or** a dotted path to a column (`table.column`, and for a nested table `table.sub.column`, up to 4 table levels; see "Migration paths"): the column of a `table` also stores data, so changing a column (removing it, changing its `type`, making it required) is a break and is covered by the same step.
 - The file is checked on its own (validator level 1): the **new side** of the step exists in the version (`rename-type.to` is a type here; the `to`/`field` field exists in the type (in `copy-field`, `to` exists and `from` may not, and the keys of `when` are fields of the type); the `map-values` targets are in the `options` of an `enum` field; the `default` of `fill-field` is valid for the field) and the **old side** no longer exists (`rename-type.from` and `remove-type.type` are not types of this version; `rename-field.from` and `remove-field.field` are not fields of the type). That the old side existed in the previous version is checked when two versions are compared. In the role steps: `rename-role.type` is a type of this version **with** `childRoles`, `to` is a role of it and `from` is not; `remove-role.type` is a type of this version (it may no longer have `childRoles`), `role` is not a role of it, and `mode` is `clear` or `unlink`; `set-role.type` has `childRoles`, `role` is a role of it, and `childType`, when present, only has its id format checked (a type that does not exist is a no-op). In the comparison (level 2) a `rename-role.from` or `remove-role.role` that was not a role of the type in the previous version (considering the owner's `rename-type`) is a **warning**.
@@ -2614,7 +2614,7 @@ The report carries `ok` (no errors at all), `issues` (all of them, in level orde
 | a front matter key other than `tags`, `status`, `updated`              | `unknown front matter key "<k>"; use tags, status or updated`                               |
 | more than 12 tags, or a tag over 40 characters                         | `at most 12 tags of up to 40 characters`                                                    |
 | a `status` or `updated` value over 40 characters                       | `at most 40 characters`                                                                     |
-| `tags:` followed by YAML list lines (` - a`)                           | `a tags list is not read; write the tags as tags: [a, b] or tags: a, b`                     |
+| `tags:` followed by YAML list lines (`  - a`)                          | `a tags list is not read; write the tags as tags: [a, b] or tags: a, b`                     |
 | a top-level quote whose first line is `[!X]` with an unknown kind      | `unknown callout "[!<X>]"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO or DONT`          |
 | a known marker glued to the text, as `> [!WARNING]Do not`              | `put a space after "[!WARNING]"; without it the quote shows as plain text`                  |
 | a `facts` line with 1 or more than 3 cells, or an empty label or value | `a facts line needs label \| value \| hint (the hint is optional); the block shows as code` |
