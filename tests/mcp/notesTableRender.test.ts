@@ -81,7 +81,7 @@ function project(card: string, name: string): Project {
     if (key === 'userId')
       p = setTableCell(p, ANNOTATION, 'rows', `R${i}`, 'required', 'yes');
   });
-  return { ...p, name, updatedAt: NOW };
+  return { ...p, project: { ...p.project, name, updatedAt: NOW } };
 }
 
 let base: string;
