@@ -12,7 +12,13 @@ import type {
   FieldValue,
   FieldValues,
 } from './components/componentFormat';
-import { mentionDisplay, personNames, type PeopleLookup } from './mentions';
+import {
+  extractMessageMentions,
+  mentionDisplay,
+  mentionFaceOf,
+  personNames,
+  type PeopleLookup,
+} from './mentions';
 import { modelMessage, type ModelMessage } from './modelMessage';
 import {
   annotationRefLabel,
@@ -42,6 +48,11 @@ export interface DrawingValues {
 
 /** The lookup of the drawing when none is given: nobody is known, so a mention and a `person` field draw the email. */
 const NO_PEOPLE: PeopleLookup = new Map();
+
+/** The reserved value that holds a `mentions` field's stored text (stage #4537, decision 2): `$mentionText.<key>`. */
+export const MENTION_TEXT_PREFIX = '$mentionText.';
+/** The reserved table of the faces of the people an annotation mentions (stage #4537, decision 2). */
+export const MENTION_FACES_FIELD = '$mentionFaces';
 
 /** A `string` field that takes mentions (`mentions: true`, only on a top-level field). */
 function isMentionsField(field: SpecField | SpecColumn): boolean {
@@ -261,6 +272,54 @@ function entryValue(
 }
 
 /**
+ * The reserved mention values of an annotation (stage #4537, decision 2): for each top-level `mentions` field that
+ * holds at least one mention, `$mentionText.<key>` with its stored text; and `$mentionFaces`, one row per mentioned
+ * email (normalized, in order of first appearance across the fields), once, when any field mentions someone. Nothing
+ * else: a field without `mentions` holding the same text adds nothing.
+ */
+function mentionReserved(
+  type: SpecAnnotationType,
+  stored: Readonly<Record<string, JsonValue | FieldValue | undefined>>,
+  people: PeopleLookup,
+): Record<string, FieldValue> {
+  const out: Record<string, FieldValue> = {};
+  const rows = new Map<string, FieldRow>();
+  for (const field of type.fields) {
+    const text = stored[field.key];
+    if (!isMentionsField(field) || typeof text !== 'string') continue;
+    const emails = extractMessageMentions(text);
+    if (emails.length === 0) continue;
+    out[`${MENTION_TEXT_PREFIX}${field.key}`] = text;
+    for (const email of emails) {
+      const face = mentionFaceOf(people, email);
+      if (!rows.has(face.email)) rows.set(face.email, { ...face });
+    }
+  }
+  if (rows.size > 0) out[MENTION_FACES_FIELD] = [...rows.values()];
+  return out;
+}
+
+/**
+ * The values of an instance in the form the drawing reads, with the mentions applied (stage #4537, decision 2): each
+ * `mentions` field's text with its mentions written `@Name` (`@<email>` for who `people` lacks), plus the reserved
+ * `$mentionText.<key>` and `$mentionFaces`. The other values stay as given. The viewer calls it with an empty lookup;
+ * `drawingValues` adds the same reserved values itself.
+ */
+export function mentionDrawingValues(
+  type: SpecAnnotationType,
+  values: FieldValues,
+  people: PeopleLookup,
+): FieldValues {
+  const out: Record<string, FieldValue> = { ...values };
+  for (const field of type.fields) {
+    const text = values[field.key];
+    if (isMentionsField(field) && typeof text === 'string')
+      out[field.key] = mentionDisplay(text, people);
+  }
+  return { ...out, ...mentionReserved(type, values, people) };
+}
+
+/**
  * Values of the type's fields for the drawing, in the type's order: `string`/`date`/`enum` as
  * text (or `null`), `number` as a number, `table` as the list of rows (only the `repeat` node
  * reads it), `ref` resolved one level
@@ -302,6 +361,8 @@ export function drawingValues(
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
   const style = styleOf(p, annotation);
   if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
+  // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
+  if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   return { values, warnings };
 }
 
