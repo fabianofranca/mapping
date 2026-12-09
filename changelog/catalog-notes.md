@@ -3,8 +3,11 @@
 ## Adicionado
 
 - A type can carry a free section of the component page: `notes` (a package `.md` file) and `catalogPage.notesTitle` (its heading) with specialization `formatVersion` 38, the `notes` id in `catalogPage.sections`, the package checks (`file not found`, `library.emptyDoc`), and `get_component` returning `notesPath` and `notes` (FN1, #4395).
+- A Catalog document (the type's document, the free section and the library documents) shows a front matter row (status badge, tags, date), callouts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`, `[!DO]`, `[!DONT]`, the last two side by side when they follow each other), key numbers (a ` ```facts ` block), a read-only checklist and link cards; the component page renders the `notes` section, titled by `catalogPage.notesTitle` or, without it, with no heading, named "Usage notes" and left out of the "On this page" index (FN4, #4398).
 - `validate_library` warns, at the `.md` file and with the line, about malformed Catalog blocks in the cited `doc`, `notes` and library documents: an unclosed or unknown front matter, an unknown callout kind and a malformed `facts` block; the package stays valid (FN3, #4397).
 
 ## Alterado
 
+- A Catalog document with `> [!NOTE]` or a ` ```facts ` block now shows it as a block instead of a quote or a code block (FN4, #4398).
+- The ceiling of `dist/index.html` rose 16 KiB, from 3604480 to 3620864, by the budget rule; above the limits, `bug` #4666 for the owner to review.
 - Stage in progress (#4355): the Catalog free section (`notes` on a type with an optional title), visual blocks in every Catalog document, and `validate_library` warnings. The entries of each phase are added as the phases land.
