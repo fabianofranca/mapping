@@ -188,6 +188,7 @@ describe('Markdown › catalog', () => {
     ['EXPERIMENTAL', 'warning'],
     ['deprecated', 'danger'],
     ['draft', 'neutral'],
+    ['constructor', 'neutral'],
   ])('the status %s has the %s tone', (status, tone) => {
     const { container } = render(
       <Markdown text={`---\nstatus: ${status}\n---\n\nx`} catalog />,

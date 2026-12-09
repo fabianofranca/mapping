@@ -31,7 +31,7 @@ export interface MarkdownProps {
   /**
    * A Catalog document (the type's document, the free section, a library document): reads with
    * `parseCatalogMarkdown` and draws the front matter row, callouts, do and don't pairs, key numbers,
-   * the read-only checklist and link cards. Without it, nothing changes.
+   * the read-only checklist and link cards. Without it, nothing changes. `lineBreaks` has no effect with it.
    */
   readonly catalog?: boolean;
 }
@@ -175,7 +175,8 @@ const STATUS_TONES: Readonly<Record<string, StatusTone>> = {
 
 /** The badge tone of a front matter status, compared after folding case; anything else is neutral. */
 function statusTone(status: string): StatusTone {
-  return STATUS_TONES[status.toLowerCase()] ?? 'neutral';
+  const key = status.toLowerCase();
+  return Object.hasOwn(STATUS_TONES, key) ? STATUS_TONES[key]! : 'neutral';
 }
 
 function renderFront(front: CatalogFrontMatter): VNode {
