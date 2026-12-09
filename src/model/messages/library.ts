@@ -7,6 +7,22 @@ export const libraryMessages = {
   // Package files
   'library.notReferenced': 'file not referenced by the specialization',
   'library.emptyDoc': 'empty document',
+  // Malformed Catalog markdown blocks (`catalogMarkdownLint.ts`); warnings only
+  'library.mdFrontUnclosed': 'line {line}: the front matter is not closed with ---',
+  'library.mdFrontKey':
+    'line {line}: unknown front matter key "{key}"; use tags, status or updated',
+  'library.mdFrontTags': 'line {line}: at most {max} tags of up to {length} characters',
+  'library.mdFrontLength': 'line {line}: at most {length} characters',
+  'library.mdFrontTagsList':
+    'line {line}: a tags list is not read; write the tags as tags: [a, b] or tags: a, b',
+  'library.mdCallout':
+    'line {line}: unknown callout "{kind}"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO or DONT',
+  'library.mdCalloutSpace':
+    'line {line}: put a space after "{kind}"; without it the quote shows as plain text',
+  'library.mdFactsLine':
+    'line {line}: a facts line needs label | value | hint (the hint is optional); the block shows as code',
+  'library.mdFactsMax': 'line {line}: at most {max} facts; the block shows as code',
+  'library.mdMore': '… and {count} more',
   'library.fileNotFound': 'file not found: {path}',
   'library.notRead': 'the file content was not read (expected the text)',
   'library.pluginTooLarge': 'the plugin is larger than {max} bytes ({size} bytes)',

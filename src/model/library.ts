@@ -1,3 +1,4 @@
+import { lintCatalogMarkdown } from './catalogMarkdownLint';
 import type { ComponentFile } from './components/componentFormat';
 import { componentSlots, slotKey } from './components/slots';
 import { resolvePath, type TextFile } from './components/library';
@@ -416,14 +417,11 @@ function level1(
     }
     // A `doc` in an external repository (object) is not a package file: level 1 does not check it.
     if (typeof type.doc === 'string') {
-      const path = resolve(type.doc);
-      referenced.add(path);
-      const file = byPath.get(path);
-      if (file === undefined) {
-        out.fileNotFound(specPath, `${base}.doc`, path);
-      } else if ((file.text ?? '').trim() === '') {
-        out.warning(path, '', 'library.emptyDoc');
-      }
+      citedMarkdown(pkg, `${base}.doc`, type.doc, referenced, out);
+    }
+    // `notes` (v38) is always a package `.md`, read like the text `doc`.
+    if (type.notes !== undefined) {
+      citedMarkdown(pkg, `${base}.notes`, type.notes, referenced, out);
     }
     (type.examples ?? []).forEach((example) => {
       if (example.file !== undefined) referenced.add(resolve(example.file));
@@ -486,6 +484,35 @@ function packageImageChecks(pkg: Package, referenced: Set<string>, out: Collecto
   if (total > MAX_IMAGES_TOTAL_BYTES) out.error('', '', 'library.imagesTooHeavy');
 }
 
+/** A package `.md` the specialization cites: it counts as referenced, must exist and warns when empty. */
+function citedMarkdown(
+  pkg: Package,
+  at: string,
+  cited: string,
+  referenced: Set<string>,
+  out: Collector,
+): void {
+  const path = pkg.resolve(cited);
+  referenced.add(path);
+  const file = pkg.byPath.get(path);
+  if (file === undefined) {
+    out.fileNotFound(pkg.specPath, at, path);
+  } else {
+    checkMarkdownFile(path, file.text, out);
+  }
+}
+
+/** An empty cited `.md` warns `library.emptyDoc`; any other one gets the Catalog block lint. */
+function checkMarkdownFile(path: string, text: string | undefined, out: Collector): void {
+  if ((text ?? '').trim() === '') {
+    out.warning(path, '', 'library.emptyDoc');
+    return;
+  }
+  for (const w of lintCatalogMarkdown(text ?? '')) {
+    out.warning(path, '', w.code, { line: w.line, ...w.params });
+  }
+}
+
 /**
  * Level 1 (formatVersion 21): a text document of `documents` is a cited package file (it exists, is
  * not empty, is not "unreferenced"); a `{ repo, path }` one is not a package file and is not read.
@@ -498,8 +525,8 @@ function documentChecks(pkg: Package, referenced: Set<string>, out: Collector): 
     const file = pkg.byPath.get(path);
     if (file === undefined) {
       out.fileNotFound(pkg.specPath, `documents[${i}].doc`, path);
-    } else if ((file.text ?? '').trim() === '') {
-      out.warning(path, '', 'library.emptyDoc');
+    } else {
+      checkMarkdownFile(path, file.text, out);
     }
   });
 }

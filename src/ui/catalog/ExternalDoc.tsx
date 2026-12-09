@@ -130,7 +130,7 @@ export function ExternalDoc({ external, access, onLink }: ExternalDocProps) {
   if (result.status === 'found') {
     return (
       <div class="external-doc">
-        <Markdown text={result.text} onLink={onLink} />
+        <Markdown catalog text={result.text} onLink={onLink} />
         {url !== null && <RepoLink url={url} />}
       </div>
     );

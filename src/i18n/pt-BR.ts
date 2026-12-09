@@ -358,6 +358,9 @@ export const ptBR: Dictionary = {
   'format.export.title': 'Exportar em um formato',
   'format.export.format': 'Formato',
   'format.export.container': 'Container',
+  'format.export.marking': 'Marcação: {label}',
+  'format.export.markingNone':
+    'Selecione uma marcação no canvas para exportá-la neste formato.',
   'format.export.option': '{spec} › {format} (.{extension})',
   'format.export.run': 'Exportar',
   'format.export.running': 'Executando o plugin…',
@@ -373,6 +376,8 @@ export const ptBR: Dictionary = {
     'As alterações pendentes não puderam ser salvas, então nada foi exportado. Corrija o erro de salvamento e tente de novo.',
   'format.error.project': 'Não foi possível ler o projeto para este formato.',
   'format.error.container': 'Escolha um container para exportar.',
+  'format.error.marking':
+    'A marcação não está mais no projeto. Selecione outra para exportar.',
   'format.error.plugin-failed': 'O plugin falhou: {message}',
   'format.error.plugin-failed.at':
     'O plugin falhou: {message} (linha {line}, coluna {column})',
@@ -1835,4 +1840,6 @@ export const ptBR: Dictionary = {
   'crop.frame': 'Moldura da foto',
   'crop.hint':
     'Arraste a moldura, ou use as setas para movê-la (Shift para passos maiores) e + e - para o zoom.',
+  'spec.impact.skipped':
+    'Sem migrações entre as versões {ranges}: essas versões são conferidas contra a cópia aplicada.',
 };

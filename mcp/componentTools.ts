@@ -528,6 +528,58 @@ const jsonBytes = (value: unknown): number =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
 
 /**
+ * The type's `notes` (formatVersion 38): the free section's package `.md`. `notes` is `null` when
+ * the file is missing or exceeds `MAX_DOC_BYTES` (then `notesTooLarge`), like a library document.
+ */
+async function readNotes(
+  source: PackageSource,
+  type: SpecAnnotationType,
+): Promise<{ notesPath: string | null; notes: string | null; notesTooLarge: boolean }> {
+  if (type.notes === undefined)
+    return { notesPath: null, notes: null, notesTooLarge: false };
+  const notesPath = source.resolve(type.notes);
+  const text = await source.read(notesPath);
+  const notesTooLarge = text !== null && Buffer.byteLength(text, 'utf8') > MAX_DOC_BYTES;
+  return { notesPath, notes: notesTooLarge ? null : text, notesTooLarge };
+}
+
+interface HintParts {
+  readonly type: SpecAnnotationType;
+  readonly loaded: Awaited<ReturnType<typeof loadComponent>>;
+  readonly doc: string | null;
+  readonly docPath: string | null;
+  readonly notesPath: string | null;
+  readonly notes: string | null;
+  readonly notesTooLarge: boolean;
+}
+
+/** The hint about the notes file: too large or missing from the package. */
+function notesHint(parts: HintParts): string | undefined {
+  if (parts.notesTooLarge) {
+    return `the notes file ${parts.notesPath} exceeds ${MAX_DOC_BYTES} bytes and was not read; open the file in the package`;
+  }
+  return parts.notesPath !== null && parts.notes === null
+    ? "the type's notes file is missing from the package; run validate_library"
+    : undefined;
+}
+
+/** What `get_component` tells when the type is missing a part or a part did not load. */
+function componentHint(parts: HintParts): string | undefined {
+  const { type, loaded, doc, docPath } = parts;
+  const bare = type.doc === undefined && type.notes === undefined;
+  if (loaded === null && doc === null && bare) {
+    return 'the type has no component or document in the library (fields only); it does not draw in the app';
+  }
+  if (loaded?.problem !== undefined) {
+    return `the component did not load: ${loaded.problem}; run validate_library on the package`;
+  }
+  if (docPath !== null && doc === null) {
+    return "the type's document is missing from the package; run validate_library";
+  }
+  return notesHint(parts);
+}
+
+/**
  * `get_component`: everything about a library type. It is compact by default: the component JSON,
  * the `code` view and the external examples' JSON come with `include` (`omitted` says what was left
  * out and how many bytes it would add), and a long option list that several fields share comes once
@@ -549,6 +601,7 @@ export async function getComponent(
       ? await externalDocument(roots, source.spec, project, type.doc)
       : null;
   const doc = external ? external.text : packageDoc;
+  const { notesPath, notes, notesTooLarge } = await readNotes(source, type);
   const hasExternalExample = (type.examples ?? []).some((e) => e.file !== undefined);
   const examples = await examplesView(source, type, include.has('examples'));
   const code =
@@ -564,13 +617,7 @@ export async function getComponent(
         );
   const hint =
     external?.hint ??
-    (loaded === null && doc === null && type.doc === undefined
-      ? 'the type has no component or document in the library (fields only); it does not draw in the app'
-      : loaded?.problem !== undefined
-        ? `the component did not load: ${loaded.problem}; run validate_library on the package`
-        : docPath !== null && doc === null
-          ? "the type's document is missing from the package; run validate_library"
-          : undefined);
+    componentHint({ type, loaded, doc, docPath, notesPath, notes, notesTooLarge });
   const omitted: { part: ComponentPart; bytes: number }[] = [];
   if (loaded?.json !== undefined && !include.has('component'))
     omitted.push({ part: 'component', bytes: jsonBytes(loaded.json) });
@@ -605,6 +652,9 @@ export async function getComponent(
     doc,
     ...(typeof type.doc === 'object' ? { docRef: { ...type.doc } } : {}),
     ...(external ? { docExternal: external.view } : {}),
+    ...(notesPath === null
+      ? {}
+      : { notesPath, notes, ...(notesTooLarge ? { notesTooLarge: true } : {}) }),
     ...fieldsView(type.fields),
     ...slotsField(source.spec, type, loaded?.component),
     ...accessibilityField(source.spec, type),

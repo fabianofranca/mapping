@@ -357,6 +357,9 @@ export const enUS = {
   'format.export.title': 'Export in a format',
   'format.export.format': 'Format',
   'format.export.container': 'Container',
+  'format.export.marking': 'Marking: {label}',
+  'format.export.markingNone':
+    'Select one marking on the canvas to export it in this format.',
   'format.export.option': '{spec} › {format} (.{extension})',
   'format.export.run': 'Export',
   'format.export.running': 'Running the plugin…',
@@ -372,6 +375,8 @@ export const enUS = {
     'The pending changes could not be saved, so nothing was exported. Fix the save error and try again.',
   'format.error.project': 'The project could not be read for this format.',
   'format.error.container': 'Choose a container to export.',
+  'format.error.marking':
+    'The marking is no longer in the project. Select another one to export.',
   'format.error.plugin-failed': 'The plugin failed: {message}',
   'format.error.plugin-failed.at':
     'The plugin failed: {message} (line {line}, column {column})',
@@ -1831,6 +1836,8 @@ export const enUS = {
   'crop.frame': 'Photo frame',
   'crop.hint':
     'Drag the frame, or use the arrow keys to move it (Shift for larger steps) and + and - to zoom.',
+  'spec.impact.skipped':
+    'No migrations between versions {ranges}: those versions are checked against the applied copy.',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

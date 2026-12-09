@@ -21,6 +21,9 @@ const N = 33;
 const ONLY_N = `only allowed with formatVersion ${N}`;
 const SECTION_IDS = 'doc, props, code, sources, gallery or playground';
 const HEADER_IDS = 'id, description or notices';
+const NOTES_N = 38;
+const ONLY_NOTES = `only allowed with formatVersion ${NOTES_N}`;
+const SECTION_IDS_NOTES = 'doc, notes, props, code, sources, gallery or playground';
 
 function base(catalogPage?: unknown, formatVersion = N): Json {
   const spec: Json = {
@@ -81,7 +84,10 @@ describe('valid', () => {
     ['header', { header: ['notices'] }],
     ['both', { sections: ['gallery', 'doc'], header: ['id', 'notices'] }],
     ['an empty header', { header: [] }],
-    ['all six sections', { sections: [...CATALOG_SECTIONS.map((s) => s.id)] }],
+    [
+      'all six sections of version 33',
+      { sections: ['doc', 'props', 'code', 'sources', 'gallery', 'playground'] },
+    ],
     ['all header parts in any order', { header: ['notices', 'description', 'id'] }],
   ])('accepts %s with no error and no warning', (_name, catalogPage) => {
     expect(problems(catalogPage)).toEqual([]);
@@ -126,8 +132,8 @@ describe('errors (decision 5)', () => {
     ],
     [
       'an unknown section id',
-      { sections: ['doc', 'notes'] },
-      [`catalogPage.sections[1]: section "notes" is invalid; use ${SECTION_IDS}`],
+      { sections: ['doc', 'wiki'] },
+      [`catalogPage.sections[1]: section "wiki" is invalid; use ${SECTION_IDS}`],
     ],
     [
       'a repeated section id',
@@ -159,8 +165,8 @@ describe('errors (decision 5)', () => {
   });
 
   it('gives the invalid-id error at [1] and the repeated error at [2] (acceptance)', () => {
-    expect(problems({ sections: ['doc', 'notes', 'doc'] })).toEqual([
-      `catalogPage.sections[1]: section "notes" is invalid; use ${SECTION_IDS}`,
+    expect(problems({ sections: ['doc', 'wiki', 'doc'] })).toEqual([
+      `catalogPage.sections[1]: section "wiki" is invalid; use ${SECTION_IDS}`,
       'catalogPage.sections[2]: section "doc" repeated',
     ]);
   });
@@ -201,16 +207,20 @@ describe('as written, outside the version contract', () => {
 });
 
 describe('the table of section ids (decision 6)', () => {
-  it('lists the six ids in the default order, each with its first version', () => {
+  it('lists the seven ids in the default order, each with its first version', () => {
     expect(CATALOG_SECTIONS.map((s) => s.id)).toEqual([
       'doc',
+      'notes',
       'props',
       'code',
       'sources',
       'gallery',
       'playground',
     ]);
-    expect(CATALOG_SECTIONS.every((s) => s.since === N)).toBe(true);
+    expect(
+      CATALOG_SECTIONS.filter((s) => s.id !== 'notes').every((s) => s.since === N),
+    ).toBe(true);
+    expect(CATALOG_SECTIONS.find((s) => s.id === 'notes')?.since).toBe(NOTES_N);
     expect(CATALOG_HEADER_PARTS).toEqual(['id', 'description', 'notices']);
   });
 });
@@ -224,6 +234,7 @@ function entry(over: Partial<CatalogPageEntry> = {}): CatalogPageEntry {
   return {
     component,
     docText: '# Doc',
+    notesText: null,
     docExternal: null,
     fields: [{}] as unknown as CatalogPageEntry['fields'],
     code: [{}] as unknown as CatalogPageEntry['code'],
@@ -241,6 +252,7 @@ describe('catalogPageLayout (decision 7)', () => {
     expect(catalogPageLayout(parse(), entry())).toEqual({
       sections: DEFAULT_ORDER,
       header: ALL_HEADER,
+      notesTitle: null,
     });
   });
 
@@ -340,5 +352,151 @@ describe('an empty section (decision 8)', () => {
     const result = sections({ component: null });
     expect(result).toContain('gallery');
     expect(result).not.toContain('playground');
+  });
+});
+
+// ---- `notes` and `notesTitle` (stage #4355, FN1; decisions 1, 3 and 4) -------------------------------
+
+describe('the notes section id and notesTitle (decisions 1 and 3)', () => {
+  const at = (catalogPage: unknown, formatVersion = NOTES_N) =>
+    problems(catalogPage, formatVersion);
+
+  it.each([
+    ['the notes id', { sections: ['notes', 'doc'] }],
+    ['the notes id alone', { sections: ['notes'] }],
+    [
+      'notesTitle with notes in sections',
+      { sections: ['notes'], notesTitle: 'Usage guide' },
+    ],
+    ['notesTitle alone', { notesTitle: 'Usage guide' }],
+    [
+      'notesTitle with notes left out of sections',
+      { sections: ['doc'], notesTitle: 'Guide' },
+    ],
+    ['a notesTitle of 40 characters', { notesTitle: 'x'.repeat(40) }],
+    ['a padded notesTitle', { notesTitle: '  Guide  ' }],
+  ])('accepts %s at the new version, with no error and no warning', (_n, catalogPage) => {
+    const result = parseSpec(base(catalogPage, NOTES_N));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(specWarnings(result.spec)).toEqual([]);
+  });
+
+  it('gates the notes id one version below, at the exact item', () => {
+    expect(at({ sections: ['doc', 'notes'] }, NOTES_N - 1)).toEqual([
+      `catalogPage.sections[1]: ${ONLY_NOTES}`,
+    ]);
+  });
+
+  it('gates notesTitle one version below, at its own path', () => {
+    expect(at({ notesTitle: 'Guide' }, NOTES_N - 1)).toEqual([
+      `catalogPage.notesTitle: ${ONLY_NOTES}`,
+    ]);
+  });
+
+  it('gives all the gates together (acceptance)', () => {
+    expect(
+      at({ sections: ['notes', 'doc'], notesTitle: 'Usage guide' }, NOTES_N - 1),
+    ).toEqual([
+      `catalogPage.sections[0]: ${ONLY_NOTES}`,
+      `catalogPage.notesTitle: ${ONLY_NOTES}`,
+    ]);
+  });
+
+  it.each<[string, unknown, string]>([
+    ['not text', 5, 'must be text'],
+    ['a list', ['a'], 'must be text'],
+    ['empty', '', 'cannot be empty'],
+    ['blank', '   ', 'cannot be empty'],
+    ['41 characters', 'x'.repeat(41), 'at most 40 characters'],
+    ['41 characters after padding', ` ${'x'.repeat(41)} `, 'at most 40 characters'],
+  ])('notesTitle %s', (_n, notesTitle, message) => {
+    expect(at({ notesTitle })).toEqual([`catalogPage.notesTitle: ${message}`]);
+  });
+
+  it('the invalid-id text lists notes from the new version on', () => {
+    expect(at({ sections: ['wiki'] })).toEqual([
+      `catalogPage.sections[0]: section "wiki" is invalid; use ${SECTION_IDS_NOTES}`,
+    ]);
+    expect(at({ sections: ['wiki'] }, NOTES_N - 1)).toEqual([
+      `catalogPage.sections[0]: section "wiki" is invalid; use ${SECTION_IDS}`,
+    ]);
+  });
+
+  it('keeps notesTitle as written and outside the version contract', () => {
+    const written = { sections: ['notes', 'doc'], notesTitle: '  Guide  ' };
+    const result = parseSpec(base(written, NOTES_N));
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    expect(result.spec.catalogPage).toEqual(written);
+    const again = parseSpec(JSON.parse(serializeSpec(result.spec)));
+    if (!again.ok) throw new Error('expected a valid specialization');
+    expect(again.spec.catalogPage).toEqual(written);
+    const plain = parseSpec(base(undefined, NOTES_N));
+    if (!plain.ok) throw new Error('expected a valid specialization');
+    expect(diffSpecs(plain.spec, result.spec)).toEqual(diffSpecs(plain.spec, plain.spec));
+  });
+});
+
+describe('the layout with notes (decision 4)', () => {
+  const parseN = (catalogPage?: unknown) => {
+    const result = parseSpec(base(catalogPage, NOTES_N));
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    return result.spec;
+  };
+  const withNotes = entry({ notesText: '# Usage' });
+
+  it('puts the notes right after the document in the default order', () => {
+    expect(catalogPageLayout(parseN(), withNotes).sections).toEqual([
+      'doc',
+      'notes',
+      'props',
+      'code',
+      'sources',
+      'gallery',
+      'playground',
+    ]);
+  });
+
+  it('follows the list order when sections is written', () => {
+    const spec = parseN({ sections: ['gallery', 'notes', 'doc'] });
+    expect(catalogPageLayout(spec, withNotes).sections).toEqual([
+      'gallery',
+      'notes',
+      'doc',
+    ]);
+  });
+
+  it('leaves notes out of the page when the list leaves it out', () => {
+    const spec = parseN({ sections: ['doc'] });
+    expect(catalogPageLayout(spec, withNotes).sections).toEqual(['doc']);
+  });
+
+  it.each([
+    ['no text (no notes key)', null],
+    ['an empty text', ''],
+    ['a blank text', '  \n\t '],
+  ])('hides notes with %s', (_n, notesText) => {
+    expect(catalogPageLayout(parseN(), entry({ notesText })).sections).not.toContain(
+      'notes',
+    );
+  });
+
+  it('shows a type whose file is missing as hidden (notesText null)', () => {
+    const spec = parseN({ sections: ['notes', 'doc'] });
+    expect(catalogPageLayout(spec, entry({ notesText: null })).sections).toEqual(['doc']);
+  });
+
+  it('gives notesTitle trimmed, and null without it', () => {
+    expect(
+      catalogPageLayout(parseN({ notesTitle: '  Usage guide ' }), withNotes).notesTitle,
+    ).toBe('Usage guide');
+    expect(
+      catalogPageLayout(parseN({ sections: ['notes'] }), withNotes).notesTitle,
+    ).toBeNull();
+    expect(catalogPageLayout(parseN(), withNotes).notesTitle).toBeNull();
+    expect(catalogPageLayout({}, withNotes).notesTitle).toBeNull();
+  });
+
+  it('an existing library with no notes sees no change', () => {
+    expect(catalogPageLayout(parseN(), entry()).sections).toEqual(DEFAULT_ORDER);
   });
 });

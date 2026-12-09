@@ -21,6 +21,7 @@ import {
   MODE_AXIS,
   type TokenSelection,
 } from './components/tokens';
+import type { FileFormatScope } from './fileFormatScope';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {
@@ -144,6 +145,8 @@ export interface CatalogEntry {
   readonly container: boolean;
   /** Text of the type's `.md`; `null` without `doc` or with the file missing. */
   readonly docText: string | null;
+  /** Text of the type's `notes` `.md` (the free section, v38); `null` without `notes` or with the file missing. */
+  readonly notesText: string | null;
   /** Object `doc` (v11): the `.md` lives in a `docRepos` repository; `null` in the other cases. */
   readonly docExternal: CatalogDocExternal | null;
   readonly fields: readonly CatalogField[];
@@ -184,7 +187,7 @@ export interface CatalogFormat {
   readonly id: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
   readonly description?: string;
   /** Package path of the plugin. */
   readonly plugin: string;
@@ -472,6 +475,8 @@ export function buildCatalog(
         container: component !== null && hasSlotComponent(component),
         docText:
           typeof type.doc === 'string' ? (texts.get(resolve(type.doc)) ?? null) : null,
+        notesText:
+          type.notes === undefined ? null : (texts.get(resolve(type.notes)) ?? null),
         docExternal: docExternalOf(spec, type.doc),
         fields: type.fields.map(fieldOf),
         code: codeOf(spec, type),

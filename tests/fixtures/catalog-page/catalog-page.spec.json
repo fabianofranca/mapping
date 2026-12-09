@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 35,
+  "formatVersion": 38,
   "id": "catalog-page",
   "name": "Test catalog page",
   "version": 1,
@@ -13,9 +13,11 @@
     }
   },
   "catalogPage": {
-    "sections": ["gallery", "doc", "props", "playground"],
-    "header": ["notices"]
+    "sections": ["gallery", "doc", "notes", "props", "playground"],
+    "header": ["notices"],
+    "notesTitle": "Usage guide"
   },
+  "documents": [{ "id": "guide", "name": "Guide", "doc": "docs/guide.md" }],
   "layers": [
     {
       "id": "ui",
@@ -28,6 +30,7 @@
           "description": "A card with a title.",
           "component": "components/card.json",
           "doc": "docs/card.md",
+          "notes": "notes/card.md",
           "notices": [{ "kind": "pending", "message": "The dark surface is not final." }],
           "sources": [{ "system": "figma", "name": "Card" }],
           "fields": [

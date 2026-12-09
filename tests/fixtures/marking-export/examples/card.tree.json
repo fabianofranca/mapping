@@ -1,0 +1,25 @@
+{
+  "type": "group",
+  "name": "Card",
+  "values": {
+    "title": "Profile"
+  },
+  "children": [
+    {
+      "type": "item",
+      "name": "Name",
+      "values": {
+        "label": "Name"
+      },
+      "children": []
+    },
+    {
+      "type": "item",
+      "name": "Role",
+      "values": {
+        "label": "Role"
+      },
+      "children": []
+    }
+  ]
+}
