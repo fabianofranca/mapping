@@ -1529,3 +1529,202 @@ describe('nested columns by path (stage #4119, NT5)', () => {
     expect(missingMigrations(nested(1, 'state'), next)).toHaveLength(1);
   });
 });
+
+describe('inner fields of objects by path (stage #4557, OB4; decision 22)', () => {
+  const avatar = (
+    over: { category?: string; extra?: SpecColumn[]; kind?: SpecColumn } = {},
+  ): SpecAnnotationType => ({
+    id: 'avatar',
+    name: 'Avatar',
+    fields: [
+      { key: 'title', type: 'string' },
+      {
+        key: 'variant',
+        type: 'object',
+        fields: [
+          over.kind ?? { key: 'kind', type: 'enum', options: ['initial', 'photo'] },
+          { key: over.category ?? 'category', type: 'string' },
+          ...(over.extra ?? []),
+        ],
+      },
+      {
+        key: 'items',
+        type: 'table',
+        columns: [
+          { key: 'name', type: 'string' },
+          {
+            key: 'price',
+            type: 'object',
+            fields: [{ key: 'amount', type: 'number' }],
+          },
+        ],
+      },
+    ],
+  });
+  const versioned = (
+    version: number,
+    type: SpecAnnotationType,
+    over: Partial<Spec> = {},
+  ): Spec => spec(version, [type], { formatVersion: 35, ...over });
+  const breaks = (previous: Spec, next: Spec) =>
+    plain(diffSpecs(previous, next)).filter((c) => c.kind === 'breaking');
+
+  it('a renamed subfield without a step is a removed-field named by its path', () => {
+    const changes = breaks(
+      versioned(1, avatar()),
+      versioned(2, avatar({ category: 'group' })),
+    );
+    expect(changes).toMatchObject([
+      {
+        code: 'removed-field',
+        fieldKey: 'variant.category',
+        path: 'layers[0].annotationTypes[0].fields[1].fields[1]',
+      },
+    ]);
+    expect(changes[0]?.message).toContain('"variant.category"');
+    expect(changes[0]?.message).toContain('"remove-field" or "rename-field"');
+  });
+
+  it('a rename-field of the path moves it; the new subfield is only additive', () => {
+    const next = versioned(2, avatar({ category: 'group' }), {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            {
+              op: 'rename-field',
+              type: 'avatar',
+              from: 'variant.category',
+              to: 'variant.group',
+            },
+          ],
+        },
+      ],
+    });
+    expect(missingMigrations(versioned(1, avatar()), next)).toEqual([]);
+    expect(parseSpec(next).ok).toBe(true);
+    expect(
+      diffSpecs(versioned(1, avatar()), next).filter((c) => c.code === 'added-field'),
+    ).toMatchObject([{ fieldKey: 'variant.group', kind: 'additive' }]);
+  });
+
+  it('a step that cites only the subfield name does not cover it', () => {
+    const next = versioned(2, avatar({ category: 'group' }), {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-field', type: 'avatar', field: 'category' }],
+        },
+      ],
+    });
+    expect(missingMigrations(versioned(1, avatar()), next)).toHaveLength(1);
+  });
+
+  it('a subfield that turns into an object is a type change at its path', () => {
+    const objectKind: SpecColumn = {
+      key: 'kind',
+      type: 'object',
+      fields: [{ key: 'name', type: 'string' }],
+    };
+    expect(
+      breaks(versioned(1, avatar()), versioned(2, avatar({ kind: objectKind }))),
+    ).toMatchObject([{ code: 'field-type', fieldKey: 'variant.kind' }]);
+  });
+
+  it('a field that turns from a string into an object is reported as breaking', () => {
+    const was: SpecAnnotationType = {
+      id: 'avatar',
+      name: 'Avatar',
+      fields: [{ key: 'variant', type: 'string' }],
+    };
+    const now: SpecAnnotationType = {
+      id: 'avatar',
+      name: 'Avatar',
+      fields: [
+        {
+          key: 'variant',
+          type: 'object',
+          fields: [{ key: 'kind', type: 'string' }],
+        },
+      ],
+    };
+    const changes = breaks(versioned(1, was), versioned(2, now));
+    expect(changes).toMatchObject([
+      {
+        code: 'field-type',
+        fieldKey: 'variant',
+        message: expect.stringContaining('"string" to "object"'),
+      },
+    ]);
+    // and the other way round
+    expect(breaks(versioned(1, now), versioned(2, was))).toMatchObject([
+      { code: 'field-type', fieldKey: 'variant' },
+    ]);
+    const covered = versioned(2, now, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-field', type: 'avatar', field: 'variant' }],
+        },
+      ],
+    });
+    // a `remove-field` followed by an `add-field` clears the old values and covers the type change
+    expect(missingMigrations(versioned(1, was), covered)).toHaveLength(1);
+  });
+
+  it('a new required subfield and a subfield that became required are breaks at the path', () => {
+    const required: SpecColumn = { key: 'url', type: 'string', required: true };
+    const changes = breaks(
+      versioned(1, avatar()),
+      versioned(2, avatar({ extra: [required] })),
+    );
+    expect(changes).toMatchObject([
+      { code: 'field-required', fieldKey: 'variant.url', kind: 'breaking' },
+    ]);
+    expect(changes[0]?.message).toContain('"fill-field"');
+    expect(changes[0]?.message).toContain('"variant.url"');
+  });
+
+  it('a removed enum option of a subfield is named by the subfield path', () => {
+    const narrower: SpecColumn = { key: 'kind', type: 'enum', options: ['initial'] };
+    expect(
+      breaks(versioned(1, avatar()), versioned(2, avatar({ kind: narrower }))),
+    ).toMatchObject([
+      { code: 'removed-option', fieldKey: 'variant.kind', option: 'photo' },
+    ]);
+  });
+
+  it('an object column of a table is compared by its path through the row', () => {
+    const was = avatar();
+    const now = avatar();
+    const price = (now.fields[2] as { columns: SpecColumn[] }).columns[1] as {
+      fields: SpecColumn[];
+    };
+    price.fields = [{ key: 'total', type: 'number' }];
+    const changes = breaks(versioned(1, was), versioned(2, now));
+    expect(changes).toMatchObject([
+      { code: 'removed-field', fieldKey: 'items.price.amount' },
+    ]);
+    const next = versioned(2, now, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            {
+              op: 'rename-field',
+              type: 'avatar',
+              from: 'items.price.amount',
+              to: 'items.price.total',
+            },
+          ],
+        },
+      ],
+    });
+    expect(missingMigrations(versioned(1, was), next)).toEqual([]);
+    expect(parseSpec(next).ok).toBe(true);
+  });
+});

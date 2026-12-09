@@ -13,6 +13,7 @@ import {
   type JsonValue,
   type SpecField,
 } from '../model';
+import { getIn, pathText } from '../model/objectPath';
 import {
   BacklinkList,
   SimpleEditor,
@@ -27,6 +28,7 @@ import { useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { linkedFieldTargets } from './linkedRef';
+import { InnerTableSummary, ObjectField } from './ObjectField';
 import { PersonField } from './PersonField';
 import { Property } from './PropertyGrid';
 import { RefPicker, type RefFieldDef } from './RefPicker';
@@ -41,12 +43,16 @@ export type { FieldContext } from './FieldEditors';
 
 /**
  * A field of the typed annotation, in a row of the properties grid (the table takes
- * the full width). Pending item on the field: invalid state and the reason below.
+ * the full width). Pending item on the field: invalid state and the reason below. `path` is the keys from the
+ * top-level field down through objects to this field (its own key last; the default is the field's own key): an inner
+ * field of an object (decision 25 of #4557) reads and writes its value at that path, and its pending item, citation
+ * and review mark are those of the dotted key (`variant.url`).
  */
 export function TypedField({
   field,
+  path = [field.key],
   ...ctx
-}: FieldContext & { readonly field: SpecField }) {
+}: FieldContext & { readonly field: SpecField; readonly path?: readonly string[] }) {
   const editor = useEditor();
   const { actions } = editor;
   const ext = useDetailsExtension();
@@ -56,31 +62,52 @@ export function TypedField({
   const issues = useIssuesOf(annotation.id);
   const iconSet = useIconSetOf(annotation.type?.specId);
 
-  if (field.type === 'table') return <TableField field={field} {...ctx} />;
+  const [head = field.key, ...inside] = path;
+  const key = pathText(path);
+  const topLevel = inside.length === 0;
+  if (field.type === 'table') {
+    return topLevel ? (
+      <TableField field={field} {...ctx} />
+    ) : (
+      <InnerTableSummary field={field} path={path} {...ctx} />
+    );
+  }
+  if (field.type === 'object') {
+    return (
+      <ObjectField
+        field={field}
+        path={path}
+        renderInner={(inner, innerPath) => (
+          <TypedField key={innerPath.join('.')} field={inner} path={innerPath} {...ctx} />
+        )}
+        {...ctx}
+      />
+    );
+  }
 
   const resolvedType = typeOfAnnotation(project, annotation)?.type;
   // A linked field that follows the annotation's style shows the style's value (decision 15).
   const resolved =
     resolvedType === undefined
       ? undefined
-      : resolvedValues(project, annotation, resolvedType)[field.key];
-  const value =
-    resolved?.from === 'style' ? resolved.value : annotation.values?.[field.key];
+      : resolvedValues(project, annotation, resolvedType)[head];
+  const top = resolved?.from === 'style' ? resolved.value : annotation.values?.[head];
+  const value = getIn(top, inside);
   const backlinks = getBacklinks(project, annotation.id).filter(
-    (b) => 'key' in b.ref && !('rowId' in b.ref) && b.ref.key === field.key,
+    (b) => 'key' in b.ref && !('rowId' in b.ref) && b.ref.key === key,
   );
   const issue = issues.find(
-    (i) => i.key === field.key && i.rowId === undefined && i.code !== 'unknown-field',
+    (i) => i.key === key && i.rowId === undefined && i.code !== 'unknown-field',
   );
   // A default-content field of a slot that has children: it neither draws nor goes into the code now.
-  const filledSlot = editor.derived.inactiveFields.value
-    .get(annotation.id)
-    ?.get(field.key);
+  const filledSlot = topLevel
+    ? editor.derived.inactiveFields.value.get(annotation.id)?.get(field.key)
+    : undefined;
   const label = fieldLabel(field);
   // Free text: the annotation field accepts several lines; the table cell does not.
   const Editor = field.type === 'string' ? StringEditor : SimpleEditor;
   // `linkedRef`: targets of the sibling `ref` in the list, saved together with the text.
-  const linkedKey = field.type === 'string' ? field.linkedRef : undefined;
+  const linkedKey = field.type === 'string' && topLevel ? field.linkedRef : undefined;
   const targets =
     linkedKey === undefined ? null : linkedFieldTargets(project, annotation, linkedKey);
   const linked =
@@ -105,16 +132,16 @@ export function TypedField({
       for={id}
       required={field.required}
       hint={field.description}
-      focusKey={field.key}
-      fieldKey={field.key}
+      focusKey={key}
+      fieldKey={key}
       menu={
         // In the review the label column belongs to the change marker: no menu.
         ext ? undefined : (
           <ActionMenu
             label={t('cite.fieldActions', { name: label })}
             items={citeItems(
-              { kind: 'field', annotationId: annotation.id, key: field.key },
-              { kind: 'field', annotationId: annotation.id, key: field.key },
+              { kind: 'field', annotationId: annotation.id, key },
+              { kind: 'field', annotationId: annotation.id, key },
             )}
           />
         )
@@ -125,11 +152,17 @@ export function TypedField({
           ? undefined
           : t('typed.slotFilledNote', { slot: filledSlot })
       }
-      mark={ext?.mark(annotation.id, `values.${field.key}`)}
-      below={ext?.below(annotation.id, `values.${field.key}`)}
+      mark={ext?.mark(annotation.id, `values.${key}`)}
+      below={ext?.below(annotation.id, `values.${key}`)}
     >
       {field.type === 'ref' ? (
-        <RefField id={id} field={field} invalid={issue !== undefined} {...ctx} />
+        <RefField
+          id={id}
+          field={field}
+          path={path}
+          invalid={issue !== undefined}
+          {...ctx}
+        />
       ) : field.type === 'person' ? (
         <PersonField
           id={id}
@@ -138,7 +171,7 @@ export function TypedField({
           multiple={field.multiple === true}
           readOnly={readOnly}
           invalid={issue !== undefined}
-          onSet={(next) => actions.setFieldValue(annotation.id, field.key, next)}
+          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
         />
       ) : (
         <Editor
@@ -151,10 +184,10 @@ export function TypedField({
           linked={linked}
           iconSet={iconSet}
           iconPacks={project.iconPacks}
-          onSet={(next) => actions.setFieldValue(annotation.id, field.key, next)}
+          onSet={(next) => actions.setFieldValue(annotation.id, path, next)}
         />
       )}
-      {resolvedType && (
+      {resolvedType && topLevel && (
         <FieldStyleNote
           project={project}
           annotation={annotation}
@@ -188,11 +221,14 @@ function isPickKey(e: KeyboardEvent): boolean {
 function RefField({
   id,
   field,
+  path,
   invalid,
   ...ctx
 }: FieldContext & {
   readonly id: string;
   readonly field: RefFieldDef;
+  /** The keys down to the field through objects (the field's own key last). */
+  readonly path: readonly string[];
   readonly invalid: boolean;
 }) {
   const { actions } = useEditor();
@@ -200,9 +236,10 @@ function RefField({
   const followRef = useFollowRef(ctx.onGoToAnnotation);
   const [picking, setPicking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const ref = parseRefValue(annotation.values?.[field.key]);
+  const stored = getIn(annotation.values?.[path[0] ?? field.key], path.slice(1));
+  const ref = parseRefValue(stored);
   const target = ref ? resolveRef(project, ref) : null;
-  const hasValue = annotation.values?.[field.key] != null;
+  const hasValue = stored != null;
   const broken = hasValue && !target;
   const text = !hasValue
     ? t('ref.choosePlaceholder')
@@ -281,20 +318,21 @@ function RefField({
         icon="close"
         label={t('ref.clear')}
         disabled={readOnly || !hasValue}
-        onClick={() => actions.setFieldValue(annotation.id, field.key, null)}
+        onClick={() => actions.setFieldValue(annotation.id, path, null)}
       />
       {picking && (
         <RefPicker
           project={project}
           annotation={annotation}
-          field={field}
+          // The picker reads the field by its dotted path (a `ref` inside an object).
+          field={{ ...field, key: pathText(path) }}
           // The picker returns the focus to the field on close (while it is open, the field is
           // inert).
           returnFocus={() => button.current}
           onClose={() => setPicking(false)}
           onPick={(picked, andGo) => {
             setPicking(false);
-            actions.setFieldValue(annotation.id, field.key, { ...picked.ref });
+            actions.setFieldValue(annotation.id, path, { ...picked.ref });
             if (andGo) followRef(picked.annotation);
           }}
         />

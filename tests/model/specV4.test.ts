@@ -436,7 +436,7 @@ describe('examples of the type', () => {
     expectIssue(
       spec,
       `${BADGE}.examples[0].values.text`,
-      'must be text, a number or null (or a list of rows, in a table field)',
+      'must be text, a number or null (or a list of rows in a table field, or an object in an object field)',
     );
     expect(jsonValidator.safeParse(spec).success).toBe(false);
   });

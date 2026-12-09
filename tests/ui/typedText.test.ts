@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { projectIssues, removeTableRow, type Project } from '../../src/model';
+import {
+  projectIssues,
+  removeTableRow,
+  setFieldValue,
+  type Project,
+} from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { parseNumberInput } from '../../src/ui/FieldEditors';
 import {
@@ -10,6 +15,7 @@ import {
   issueMessage,
   ownerTypeNames,
 } from '../../src/ui/typedText';
+import { objectProject } from '../model/objectFixtures';
 import { cadastroProject } from '../model/specFixtures';
 import { setFieldValues } from '../../src/model';
 import { cardProject } from '../support/peopleCard';
@@ -47,6 +53,19 @@ describe('typed annotation texts', () => {
     expect(
       issuesOf(p, 'AIE').map((i) => issueMessage(p, annotation(p, 'AIE'), i)),
     ).toEqual(['dado — broken reference']);
+  });
+
+  it('a pending subfield of an object is named by its label, not by its dotted path', () => {
+    locale.value = 'en-US';
+    let p = objectProject((raw) => {
+      raw.layers[0].annotationTypes[0].fields[1].fields[3].label = 'Image';
+    });
+    p = setFieldValue(p, 'A', ['variant', 'kind'], 'photo');
+    const issue = issuesOf(p, 'A').find((i) => i.key === 'variant.url');
+    expect(issue).toBeDefined();
+    expect(issueMessage(p, annotation(p, 'A'), issue!)).toBe(
+      'Image — required and empty',
+    );
   });
 
   it('pending items computed once per project version', () => {

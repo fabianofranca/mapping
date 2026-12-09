@@ -1,28 +1,59 @@
+import { isRecord } from './isRecord';
 import { personValueProblem } from './personValue';
-import { isIsoDate, type SpecSimpleColumn } from './spec';
+import { isIsoDate, type SpecColumn, type SpecSimpleColumn } from './spec';
 import { isColorValue, isIconValue } from './specStyles';
 import type { JsonValue } from './types';
 
 // The value rules of one simple field: what is empty and what a non-empty value must look like. A leaf, so
 // `typed.ts` (which re-exports them) and the style files can both use it.
 
-/** Empty field: `null`, absent or empty text. */
-export function isEmptyValue(value: JsonValue | undefined): boolean {
-  return value === undefined || value === null || value === '';
+/**
+ * Empty field: `null`, absent or empty text. Given the `object` field (or column) the value belongs to, an object is
+ * empty when every inner value is (an inner table with no rows, an inner object with only empty values); without it a
+ * record is never empty, so a reference keeps being a value.
+ */
+export function isEmptyValue(
+  value: JsonValue | undefined,
+  field?: { readonly type: string; readonly fields?: readonly SpecColumn[] },
+): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  if (field?.type === 'person') return isEmptyList(value);
+  return (
+    field?.type === 'object' &&
+    isRecord(value) &&
+    isEmptyObject(value, field.fields ?? [])
+  );
 }
 
-/**
- * Empty for a given field: `isEmptyValue`, and `[]` on a `person` field (a `multiple` list with nobody in it; a
- * single one never holds a list, so `[]` there is the same empty rather than a wrong shape).
- */
-export function isEmptyFieldValue(
-  field: { readonly type: string },
-  value: JsonValue | undefined,
+/** An object is empty when every inner value is and it holds no key the fields do not name. */
+function isEmptyObject(
+  value: Readonly<Record<string, JsonValue | undefined>>,
+  inners: readonly SpecColumn[],
 ): boolean {
   return (
-    isEmptyValue(value) ||
-    (field.type === 'person' && Array.isArray(value) && value.length === 0)
+    inners.every((inner) => isEmptyInner(inner, value[inner.key])) &&
+    Object.keys(value).every((key) => inners.some((f) => f.key === key))
   );
+}
+
+/** `[]`: a `person` field's `multiple` list with nobody in it (a single one never holds a list, so `[]` there is the same empty). */
+function isEmptyList(value: JsonValue): boolean {
+  return Array.isArray(value) && value.length === 0;
+}
+
+/** An inner value is empty as a field's is, and a table with no rows is empty too. */
+function isEmptyInner(field: SpecColumn, value: JsonValue | undefined): boolean {
+  if (field.type === 'table')
+    return value === undefined || value === null || isEmptyList(value);
+  return isEmptyValue(value, field);
+}
+
+/** Empty for a given field: `isEmptyValue(value, field)` (the field is the first argument here, as the callers hold it). */
+export function isEmptyFieldValue(
+  field: { readonly type: string; readonly fields?: readonly SpecColumn[] },
+  value: JsonValue | undefined,
+): boolean {
+  return isEmptyValue(value, field);
 }
 
 export type ValueProblem = 'invalid-value' | 'unknown-option';

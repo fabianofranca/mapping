@@ -226,7 +226,6 @@ describe('reference grammar: nested row (stage #4119, decision 15)', () => {
   });
 
   it.each([
-    'a/abc/f/k/r/r1/f/c2', // a column with no row
     'a/abc/f/k/r/r1/f/c2/r', // empty row
     'a/abc/f/k/r/r1/f/c2/r/',
     'a/abc/f/k/r/r1/f//r/r2', // empty column
@@ -245,6 +244,122 @@ describe('reference grammar: nested row (stage #4119, decision 15)', () => {
     expect(formatSubRef('p', nested as Extract<AnyRef, { type: 'row' }>)).toBe(
       formatAnyRef('p', nested),
     );
+  });
+});
+
+// Object fields (stage #4557, OB3, decision 17): one `/f/<key>` per object level, mixed with the row levels.
+describe('reference grammar: object levels', () => {
+  const field = (key: string): AnyRef => ({ type: 'field', annotation: 'abc123', key });
+
+  it('a field of an object is one /f/ per level and its key is the dotted path', () => {
+    const url = formatAnyRef('proj', field('variant.category'));
+    expect(url).toBe('mapping://proj/a/abc123/f/variant/f/category');
+    expect(parseAnyRef(url)).toEqual({ project: 'proj', ref: field('variant.category') });
+    expect(parseAnyRef('a/abc/f/a/f/b/f/c/f/d/f/e')?.ref).toEqual({
+      type: 'field',
+      annotation: 'abc',
+      key: 'a.b.c.d.e',
+    });
+  });
+
+  it('encodes each level on its own and a one-key field stays as it was', () => {
+    expect(formatAnyRef('proj', field('a b.c/d'))).toBe(
+      'mapping://proj/a/abc123/f/a%20b/f/c%2Fd',
+    );
+    expect(parseAnyRef('a/abc/f/a%20b/f/c%2Fd')?.ref).toMatchObject({ key: 'a b.c/d' });
+    expect(formatAnyRef('proj', field('title'))).toBe('mapping://proj/a/abc123/f/title');
+  });
+
+  it('a row of a table inside an object has the dotted table path as its key', () => {
+    const ref: AnyRef = {
+      type: 'row',
+      annotation: 'abc123',
+      key: 'filters.chips',
+      row: 'r1',
+    };
+    const url = formatAnyRef('proj', ref);
+    expect(url).toBe('mapping://proj/a/abc123/f/filters/f/chips/r/r1');
+    expect(parseAnyRef(url)).toEqual({ project: 'proj', ref });
+  });
+
+  it('a nested table reached through an object of the row is a dotted column', () => {
+    const ref: AnyRef = {
+      type: 'row',
+      annotation: 'abc123',
+      key: 'items',
+      row: 'r1',
+      path: [{ column: 'price.tiers', row: 'r2' }],
+    };
+    const url = formatAnyRef('proj', ref);
+    expect(url).toBe('mapping://proj/a/abc123/f/items/r/r1/f/price/f/tiers/r/r2');
+    expect(parseAnyRef(url)).toEqual({ project: 'proj', ref });
+  });
+
+  it('a subfield below a row is the cell, absent when there is none', () => {
+    const ref: AnyRef = {
+      type: 'row',
+      annotation: 'abc123',
+      key: 'items',
+      row: 'r1',
+      cell: 'price.amount',
+    };
+    const url = formatAnyRef('proj', ref);
+    expect(url).toBe('mapping://proj/a/abc123/f/items/r/r1/f/price/f/amount');
+    expect(parseAnyRef(url)).toEqual({ project: 'proj', ref });
+    const plain = parseAnyRef('a/abc/f/items/r/r1')?.ref;
+    expect(plain).not.toHaveProperty('cell');
+    expect(plain).not.toHaveProperty('path');
+  });
+
+  it('a cell below a nested row, with a table inside an object above it', () => {
+    const ref: AnyRef = {
+      type: 'row',
+      annotation: 'abc',
+      key: 'filters.chips',
+      row: 'r1',
+      path: [{ column: 'tiers', row: 'r2' }],
+      cell: 'price.amount',
+    };
+    const url = 'a/abc/f/filters/f/chips/r/r1/f/tiers/r/r2/f/price/f/amount';
+    expect(formatAnyRef('proj', ref)).toBe(`mapping://proj/${url}`);
+    expect(parseAnyRef(url)?.ref).toEqual(ref);
+  });
+
+  it('a column with no row after a row is a cell (it parsed as nothing before objects)', () => {
+    expect(parseAnyRef('a/abc/f/k/r/r1/f/c2')?.ref).toEqual({
+      type: 'row',
+      annotation: 'abc',
+      key: 'k',
+      row: 'r1',
+      cell: 'c2',
+    });
+  });
+
+  it('allows four containers and one leaf, and no more', () => {
+    expect(parseAnyRef('a/abc/f/a/f/b/f/c/f/d/f/e')).not.toBeNull();
+    expect(parseAnyRef('a/abc/f/a/f/b/f/c/f/d/f/e/f/f')).toBeNull();
+    // A row address has at most four /f/ levels above its last row.
+    expect(parseAnyRef('a/abc/f/a/f/b/f/c/f/d/r/r1')).not.toBeNull();
+    expect(parseAnyRef('a/abc/f/a/f/b/f/c/f/d/f/e/r/r1')).toBeNull();
+    // Four containers above a leaf cell, the fifth /f/.
+    expect(parseAnyRef('a/abc/f/a/f/b/r/r1/f/c/f/d/f/e')).not.toBeNull();
+    expect(parseAnyRef('a/abc/f/a/f/b/r/r1/f/c/f/d/f/e/f/f')).toBeNull();
+  });
+
+  it.each([
+    'a/abc/f/a/f/', // an empty level
+    'a/abc/f/a/f//f/b',
+    'a/abc/f/a/f/b/x/c', // unknown letter
+    'a/abc/f/a/f/b%ZZ',
+    'a/abc/f/a/f/b c',
+    'a/abc/f/a/f/b?x',
+    'a/abc/f/a/f/b#x',
+    'a/abc/f/a/r/r1/r/r2', // two rows in a row
+    'a/abc/r/r1', // a row with no field
+    'a/abc/f/a/f/b/e/c', // `e` only right after the code
+    'a/abc/f/a/f/b/f',
+  ])('does not parse %s', (text) => {
+    expect(parseAnyRef(text)).toBeNull();
   });
 });
 

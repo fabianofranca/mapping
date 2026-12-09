@@ -49,6 +49,8 @@ import {
 import { emptyProject } from '../model/fixtures';
 import { legacySduiText } from '../model/specFixtures';
 import { createHarness, renderLive, type Harness } from './harness';
+import { objectProject, objectSpec } from '../model/objectFixtures';
+import { setRaw } from '../model/libraryMigrationFixtures';
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -1477,5 +1479,29 @@ describe('SpecsDialog: update to the built-in version', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: BUTTON }).disabled).toBe(
       true,
     );
+  });
+});
+
+// Stage #4557, OB4 (decision 22): the update dialog names what a step loses by the field's path through objects.
+describe('UpdateImpact: a loss in an object', () => {
+  it('names the lost value by its path through the object', () => {
+    const project = setRaw(objectProject(), 'A', {
+      variant: { kind: 'initial', label: 'AN' },
+    });
+    const next = objectSpec((raw) => {
+      raw.version = 2;
+      const variant = raw.layers[0].annotationTypes[0].fields[1];
+      variant.fields = variant.fields.filter((f: { key: string }) => f.key !== 'label');
+      raw.migrations = [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-field', type: 'avatar', field: 'variant.label' }],
+        },
+      ];
+    });
+    const impact = specializationUpdateImpact(project, next);
+    render(<UpdateImpact project={project} impact={impact} current={1} next={2} />);
+    expect(screen.getByText(/field variant\.label removed \(value "AN"\)/)).toBeTruthy();
   });
 });

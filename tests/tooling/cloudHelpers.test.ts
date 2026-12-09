@@ -552,6 +552,7 @@ describe('scripts/testing/ listed in the repository', () => {
         'cloud.d.mts',
         'cloud.mjs',
         'discovery-bench',
+        'composite-props-project.mjs',
         'fiel.mjs',
         'fx.mjs',
         'gsub-font.mjs',

@@ -59,6 +59,14 @@ export interface RefCellContext {
   readonly title: string | undefined;
 }
 
+/** What the table hands over to draw the cell of an `object` column (the one-line summary, in the Table window). */
+export interface ObjectCellContext {
+  readonly row: TableRow;
+  readonly column: Extract<SpecColumn, { type: 'object' }>;
+  /** Accessible name: the column and the row. */
+  readonly label: string;
+}
+
 /** A column of cells that open a table of the row, drawn after the value columns ("N rows ›"). */
 export interface SubTableCell {
   readonly key: string;
@@ -106,6 +114,11 @@ export interface TableGridProps {
    * (the creation form), the cell shows the unavailable selector.
    */
   readonly renderRefCell?: (cell: RefCellContext) => ComponentChildren;
+  /**
+   * Draws the cell of an `object` column: its one-line summary, read-only (decision 28 of #4557); the row's side pane
+   * edits it. Without it (the creation form) the cell is empty.
+   */
+  readonly renderObjectCell?: (cell: ObjectCellContext) => ComponentChildren;
   /**
    * `linkedRef` of a `string` column (needs the project): returns the targets and the joint
    * write of the cell. Without it (the creation form), only the fixed suggestions apply.
@@ -541,6 +554,8 @@ function ValueCell({
         </span>
       ) : column.type === 'ref' ? (
         <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
+      ) : column.type === 'object' ? (
+        ctx.props.renderObjectCell?.({ row, column, label })
       ) : (
         <SimpleEditor
           field={column}

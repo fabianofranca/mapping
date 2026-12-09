@@ -132,16 +132,19 @@ export async function findBySourceResult(
   };
 }
 
-/** The origin properties of a field (and of a table's columns), only those of the requested system. */
+/**
+ * The origin properties of a field, of a table's columns and of an object's inner fields, only those of the
+ * requested system. An inner field's `path` is relative to the enclosing object's `path` in the same system
+ * (stage #4557, decision 20); the core only reads the shape, so it is returned as declared.
+ */
 function fieldView(field: SpecField | SpecColumn, system: string): Json | null {
   const sources = (field.sources ?? []).filter((s) => s.system === system);
-  const columns =
-    field.type === 'table'
-      ? field.columns
-          .map((column) => fieldView(column, system))
-          .filter((column): column is Json => column !== null)
-      : [];
-  if (sources.length === 0 && columns.length === 0) return null;
+  const members =
+    field.type === 'table' ? field.columns : field.type === 'object' ? field.fields : [];
+  const views = members
+    .map((member) => fieldView(member, system))
+    .filter((view): view is Json => view !== null);
+  if (sources.length === 0 && views.length === 0) return null;
   return {
     key: field.key,
     type: field.type,
@@ -149,12 +152,15 @@ function fieldView(field: SpecField | SpecColumn, system: string): Json | null {
     ...(sources.length > 0
       ? {
           sources: sources.map((s) => ({
-            name: s.name,
+            ...(s.name !== undefined ? { name: s.name } : {}),
+            ...(s.path !== undefined ? { path: s.path } : {}),
             ...(s.values ? { values: s.values } : {}),
           })),
         }
       : {}),
-    ...(columns.length > 0 ? { columns } : {}),
+    ...(views.length > 0
+      ? { [field.type === 'object' ? 'fields' : 'columns']: views }
+      : {}),
   };
 }
 

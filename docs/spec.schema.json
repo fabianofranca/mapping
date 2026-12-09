@@ -857,6 +857,9 @@
           "$ref": "#/$defs/tableField"
         },
         {
+          "$ref": "#/$defs/objectField"
+        },
+        {
           "$ref": "#/$defs/refField"
         },
         {
@@ -1262,16 +1265,60 @@
           "description": "formatVersion 7: reference column; the cell holds a reference (data, not an arrow)."
         },
         {
+          "$ref": "#/$defs/objectColumn",
+          "description": "formatVersion 35: an `object` column whose cell is an object of inner fields. Counts as a nesting level like a table (see objectField)."
+        },
+        {
           "$ref": "#/$defs/nestedTableColumn",
           "description": "formatVersion 34: a table column whose cell is a list of rows. The JSON Schema cannot count depth: the validator caps the nesting at 4 levels (the top-level table field is level 1)."
         }
       ]
     },
+    "objectColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "type", "fields"],
+      "description": "formatVersion 35: an `object` column of a table (the cell is an object of inner fields). It takes no visibleWhen, group, codeOnly, appearance, required, default, options, accepts, tags or rowLabel; its inner fields carry them. Counts as a nesting level (the schema does not count depth; the validator caps it at 4 together with tables).",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "const": "object"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fieldSource"
+          }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        }
+      }
+    },
     "nestedTableColumn": {
       "type": "object",
       "additionalProperties": false,
       "required": ["key", "type", "columns"],
-      "description": "formatVersion 34: a `table` column inside a table's columns (a list of row objects). Below 34 it is an error (only allowed with formatVersion 34). The validator caps the depth at 4 levels (the top-level table field is level 1); a deeper column is the error spec.tableTooDeep. Keys are unique within each table; rowLabel names a string column of its own table and is required with tags; required means at least one row. group, visibleWhen, codeOnly, appearance, default, options and accepts are errors on a column.",
+      "description": "formatVersion 34: a `table` column inside a table's columns (a list of row objects). Below 34 it is an error (only allowed with formatVersion 34). The validator caps the depth at 4 levels (the top-level table field is level 1); a deeper column is the error spec.nestingTooDeep (from 35 the cap is shared with object fields). Keys are unique within each table; rowLabel names a string column of its own table and is required with tags; required means at least one row. group, visibleWhen, codeOnly, appearance, default, options and accepts are errors on a column.",
       "properties": {
         "key": {
           "$ref": "#/$defs/key"
@@ -1310,6 +1357,58 @@
           "items": {
             "$ref": "#/$defs/fieldSource"
           }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        }
+      }
+    },
+    "objectField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "type", "fields"],
+      "description": "formatVersion 35: a nested object of inner fields (a composite or polymorphic property), as a top-level field. Below 35 it is an error (only allowed with formatVersion 35). The JSON Schema cannot count depth: the validator caps the nesting at 4 levels counting objects and tables together (the top-level field is level 1); a fifth is the error spec.nestingTooDeep. `fields` is required and not empty and keys are unique within the object. The object refuses required, default, options, accepts, tags and rowLabel (spec.objectKeyNotAllowed); an inner field refuses group, codeOnly and appearance, and its visibleWhen cites only siblings of the same object (checked by the app validator). Inner required with visibleWhen is valid: required only while visible.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "const": "object"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fieldSource"
+          }
+        },
+        "codeOnly": {
+          "type": "boolean"
+        },
+        "group": {
+          "type": "string"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        },
+        "appearance": {
+          "type": "boolean"
         },
         "notices": {
           "type": "array",

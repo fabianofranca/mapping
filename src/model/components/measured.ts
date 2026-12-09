@@ -161,14 +161,66 @@ function rectOf(raw: unknown, run: Run): Box | undefined {
   };
 }
 
-function fieldLike(field: SpecField): FieldLike {
+/** `a.b` below `base` (the object's own `path`); with no base, the path itself. */
+const joinPath = (base: string | undefined, path: string): string =>
+  base === undefined ? path : `${base}.${path}`;
+
+/** The field's `sources` of the system, with each `path` read below `base` (an enclosing object's path). */
+function fieldLike(
+  field: SpecField,
+  system: string,
+  base: string | undefined,
+): FieldLike {
+  const sources = ((field.sources ?? []) as readonly FieldSource[]).map((source) =>
+    source.system === system && source.path !== undefined
+      ? { ...source, path: joinPath(base, source.path) }
+      : source,
+  );
   return {
     key: field.key,
-    type: field.type,
+    type: field.type === 'object' ? 'string' : field.type,
     options: field.type === 'enum' ? field.options : undefined,
     default: 'default' in field ? field.default : undefined,
-    sources: (field.sources ?? []) as readonly FieldSource[],
+    sources,
   };
+}
+
+type TranslateCtx = Parameters<typeof translateFieldValue>[3];
+
+/** The inner fields of an object the node brought, read below `base`; `undefined` when it brought none. */
+function objectValueOf(
+  fields: readonly SpecField[],
+  props: Record<string, unknown>,
+  path: string,
+  base: string | undefined,
+  run: Run,
+  ctx: TranslateCtx,
+): FieldValue | undefined {
+  const inner: Record<string, FieldValue> = {};
+  for (const child of fields) {
+    const value = valueOf(child, props, path, base, run, ctx);
+    if (value !== undefined) inner[child.key] = value;
+  }
+  return Object.keys(inner).length === 0 ? undefined : inner;
+}
+
+/** What the node brought for one field, below `base`; `undefined` when it brought nothing (the default stays out). */
+function valueOf(
+  field: SpecField,
+  props: Record<string, unknown>,
+  path: string,
+  base: string | undefined,
+  run: Run,
+  ctx: TranslateCtx,
+): FieldValue | undefined {
+  if (field.type === 'table' || field.type === 'ref') return undefined;
+  const like = fieldLike(field, run.system, base);
+  const source = like.sources.find((s) => s.system === run.system);
+  // An object with no source of the system reads its inner fields relative to the same base.
+  if (field.type === 'object')
+    return objectValueOf(field.fields, props, path, source?.path ?? base, run, ctx);
+  if (source?.path === undefined || !readPath(props, source.path).found) return undefined;
+  return translateFieldValue(like, props, path, ctx);
 }
 
 function valuesOf(
@@ -187,11 +239,8 @@ function valuesOf(
     messages: run.messages,
   };
   for (const field of candidate.type.fields) {
-    if (field.type === 'table' || field.type === 'ref') continue;
-    const like = fieldLike(field);
-    const source = like.sources.find((s) => s.system === run.system);
-    if (source?.path === undefined || !readPath(props, source.path).found) continue;
-    values[field.key] = translateFieldValue(like, props, path, ctx);
+    const value = valueOf(field, props, path, undefined, run, ctx);
+    if (value !== undefined) values[field.key] = value;
   }
   return values;
 }

@@ -18,6 +18,7 @@ import {
 import { cadastroProject, codeProject } from './specFixtures';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 import { nestedProject } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
 
 function annotation(p: Project, id: string) {
   const a = p.annotations.find((x) => x.id === id);
@@ -265,5 +266,59 @@ describe('typed display with nested rows (stage #4119, NT2)', () => {
 
   it('the summary of the field counts the top-level rows only', () => {
     expect(texts(nested(), 'P', 'summary')).toContain('variations: 2 rows');
+  });
+});
+
+describe('objects in the display (stage #4557, OB2; decision 14)', () => {
+  const lines = (p: Project, id: string) =>
+    typedDisplayLines(p, annotation(p, id), { tables: 'summary' })
+      .filter((l) => ['variant', 'form', 'filters', 'meta'].includes(l.key))
+      .map((l) =>
+        l.kind === 'value' ? `${l.key}=${l.text}${l.alert ? ' !' : ''}` : l.key,
+      );
+
+  it('a new object shows its defaults, an empty required subfield as — and the object in the alert color', () => {
+    expect(lines(objectProject(), 'A')).toEqual([
+      'variant=kind: initial · label: — · size: 12 !',
+      'filters=mode: all',
+      'meta=deep: (note: —) !',
+    ]);
+  });
+
+  it('joins the filled subfields with · and leaves the hidden and the empty optional out', () => {
+    let p = setFieldValue(objectProject(), 'A', ['variant', 'label'], 'AB');
+    p = setFieldValue(p, 'A', ['variant', 'category'], 'a');
+    p = setFieldValue(p, 'A', ['variant', 'kind'], 'initial');
+    expect(lines(p, 'A')[0]).toBe(
+      'variant=kind: initial · category: a · label: AB · size: 12',
+    );
+    // Photo hides category and label (kept in the value) and asks for the url.
+    p = setFieldValue(p, 'A', ['variant', 'kind'], 'photo');
+    expect(lines(p, 'A')[0]).toBe('variant=kind: photo · url: — · size: 12 !');
+  });
+
+  it('shows a table inside an object as its row count and a ref as an arrow', () => {
+    let p = addTableRow(objectProject(), 'A', 'filters.chips', 'C1');
+    p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'x');
+    p = setFieldValue(p, 'A2', ['form', 'fieldName'], 'email');
+    p = setFieldValue(p, 'A', ['meta', 'owner'], {
+      annotationId: 'A2',
+      key: 'form.fieldName',
+    });
+    const out = lines(p, 'A');
+    expect(out.find((l) => l.startsWith('filters='))).toBe(
+      'filters=mode: all · chips: 1 row',
+    );
+    expect(out.find((l) => l.startsWith('meta='))).toContain('owner: → ');
+  });
+
+  it('an object cell in a row is the same summary, and a missing required subfield alerts the table', () => {
+    const p = addTableRow(objectProject(), 'L', 'items', 'R1');
+    const full = typedDisplayLines(p, annotation(p, 'L'), { tables: 'full' });
+    const table = full[0]!;
+    expect(table.kind).toBe('table');
+    if (table.kind !== 'table') return;
+    expect(table.alert).toBe(true);
+    expect(table.rows[0]!.cells).toEqual(['', 'amount: — · currency: usd']);
   });
 });
