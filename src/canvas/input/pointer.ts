@@ -136,6 +136,9 @@ const KEEPS_SELECTION: ReadonlySet<Intent['kind']> = new Set([
   'resize-image',
 ]);
 
+/** A second click on a link within this time (ms) is the double click's, not another open. */
+const LINK_REPEAT_MS = 500;
+
 /** The least a field-resized rectangle asks of the gesture, in image pixels (the model's floors apply on write). */
 const MATERIALIZED_MIN = { width: 1, height: 1 };
 
@@ -161,6 +164,15 @@ const CANCELLABLE_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'select-rect',
 ]);
 
+/** The cursor a gesture in progress asks for; `null` with none (or a gesture that leaves it to the pointer). */
+function gestureCursor(g: Gesture | null): string | null {
+  if (g === null) return null;
+  if (g.kind === 'pan') return 'grabbing';
+  if (MOVE_GESTURES.has(g.kind)) return 'move';
+  if (g.kind === 'draw' || AIM_GESTURES.has(g.kind)) return 'crosshair';
+  return g.kind === 'blocked' ? 'not-allowed' : null;
+}
+
 function sameRect(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
@@ -176,6 +188,8 @@ export class PointerInput {
    * consecutive clicks: every touch that stops being a click (drag, cancel, pinch) resets it.
    */
   private lastTap: Point | null = null;
+  /** When a link was last opened (`performance.now()`), so a double click opens it once. */
+  private lastLinkOpen = -Infinity;
   /** Type of the last pointer pressed: the `contextmenu` of a long touch is not the mouse's. */
   private lastPointerType = 'mouse';
   /** The multi-select modifier (Shift, Cmd or, outside macOS, Ctrl) was pressed when the pointer
@@ -259,15 +273,13 @@ export class PointerInput {
 
   /** Mouse cursor: that of the gesture in progress or that of the intent under `p` (screen). */
   updateCursor(p: Point | null): void {
-    const g = this.gesture;
-    let cursor: string;
-    if (g?.kind === 'pan') cursor = 'grabbing';
-    else if (g && MOVE_GESTURES.has(g.kind)) cursor = 'move';
-    else if (g?.kind === 'draw' || (g && AIM_GESTURES.has(g.kind))) cursor = 'crosshair';
-    else if (g?.kind === 'blocked') cursor = 'not-allowed';
-    else if (this.o.spaceDown()) cursor = 'grab';
-    else cursor = this.commentCursor(p) ?? this.linkCursor(p) ?? this.intentCursor(p);
-    this.o.container.style.cursor = cursor;
+    this.o.container.style.cursor = gestureCursor(this.gesture) ?? this.restingCursor(p);
+  }
+
+  /** The cursor with no gesture: grab with Space, else a pin, a link or the intent under `p`. */
+  private restingCursor(p: Point | null): string {
+    if (this.o.spaceDown()) return 'grab';
+    return this.commentCursor(p) ?? this.linkCursor(p) ?? this.intentCursor(p);
   }
 
   /** The cursor of the intent under `p` (screen); empty without a point. */
@@ -275,17 +287,39 @@ export class PointerInput {
     return p ? cursorFor(this.intentAt(p)) : '';
   }
 
+  /** Are the drawing's links live now? Not with Space, in review or with the Draw tool (which draws over the drawing). */
+  private linksLive(): boolean {
+    if (this.o.linkAt === undefined || this.o.spaceDown()) return false;
+    if (this.o.reviewing?.() ?? false) return false;
+    return !this.drawAllowed() || this.o.ui.mode.peek() === 'navigate';
+  }
+
+  /** The first marking the click at `c` (canvas) reaches: what a click on a link must not cover. */
+  private topMarkingAt(c: Point): string | undefined {
+    const project = this.project();
+    if (!project) return undefined;
+    const { derived } = this.o;
+    const chain = hitChain(
+      project,
+      derived.markingVisibility.peek(),
+      c,
+      undefined,
+      this.o.containerTitles?.(),
+    );
+    return chain.find((item) => item.kind === 'marking')?.id;
+  }
+
   /**
-   * The link under `p` (screen): the address when the pointer rests on a link of the selected marking and not on
-   * one of its handles (a handle keeps its own click and cursor); `null` otherwise.
+   * The link under `p` (screen): the address when the pointer rests on a link of the selected marking, and not on one
+   * of its handles (a handle keeps its own click and cursor) nor on a marking drawn over it (a child gets the click);
+   * `null` otherwise. The cheap question (`linkAt`) comes first: the hit tests only run over a link.
    */
   private linkUnder(p: Point): string | null {
-    if (this.o.linkAt === undefined || this.o.spaceDown()) return null;
-    if (this.o.reviewing?.() ?? false) return null;
-    // Only the Navigate tool: Draw (in Edit) draws on the drawing instead.
-    if (this.drawAllowed() && this.o.ui.mode.peek() !== 'navigate') return null;
-    if (KEEPS_SELECTION.has(this.intentAt(p).kind)) return null;
-    return this.o.linkAt(this.o.viewport.toCanvas(p));
+    if (!this.linksLive()) return null;
+    const c = this.o.viewport.toCanvas(p);
+    const href = this.o.linkAt?.(c) ?? null;
+    if (href === null || KEEPS_SELECTION.has(this.intentAt(p).kind)) return null;
+    return this.topMarkingAt(c) === this.o.ui.selection.peek()?.id ? href : null;
   }
 
   /** `pointer` over a link, `null` elsewhere. */
@@ -994,7 +1028,12 @@ export class PointerInput {
     const href = shift ? null : this.linkUnder(p);
     if (href !== null) {
       this.lastTap = null;
-      this.o.openLink?.(href);
+      // The second click of a double click is not another open.
+      const now = performance.now();
+      if (now - this.lastLinkOpen >= LINK_REPEAT_MS) {
+        this.lastLinkOpen = now;
+        this.o.openLink?.(href);
+      }
       return;
     }
     // A click on a handle (link, of the selected arrow, or resize) does not change the selection: the

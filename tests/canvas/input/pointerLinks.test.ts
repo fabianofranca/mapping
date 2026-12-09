@@ -38,7 +38,9 @@ function setup(options: { pin?: boolean } = {}) {
     editor.ui.selection.peek()?.id === 'M1' &&
     ((c.x >= 140 && c.x <= 160 && c.y >= 120 && c.y <= 140) ||
       // Under the conversation pin at M1's top right corner.
-      (c.x >= 700 && c.x <= 740 && c.y >= 80 && c.y <= 100))
+      (c.x >= 700 && c.x <= 740 && c.y >= 80 && c.y <= 100) ||
+      // Over M2, a child marking inside M1.
+      (c.x >= 210 && c.x <= 230 && c.y >= 210 && c.y <= 230))
       ? LINK
       : null;
   let pins: readonly PinPlace[] = [];
@@ -202,6 +204,24 @@ describe('the click on a link', () => {
       }),
     );
     expect(s.openLink).not.toHaveBeenCalled();
+  });
+
+  it('a child marking over the link box gets the click and the cursor', () => {
+    const s = (current = setup());
+    s.ui.selection.value = { kind: 'marking', id: 'M1' };
+    s.move(220, 220);
+    expect(s.container.style.cursor).not.toBe('pointer');
+    s.click(220, 220);
+    expect(s.openLink).not.toHaveBeenCalled();
+    expect(s.ui.selection.peek()).toEqual({ kind: 'marking', id: 'M2' });
+  });
+
+  it('the second click of a double click does not open it again', () => {
+    const s = (current = setup());
+    s.ui.selection.value = { kind: 'marking', id: 'M1' };
+    s.click(150, 130);
+    s.click(150, 130);
+    expect(s.openLink).toHaveBeenCalledTimes(1);
   });
 
   it('a conversation pin over the link keeps its own click', () => {

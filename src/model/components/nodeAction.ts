@@ -6,7 +6,14 @@
  */
 import { linkKind } from '../markdown';
 import type { Box } from './box';
-import { hasChildren, type SceneNode } from './scene';
+import {
+  IDENTITY,
+  hasChildren,
+  multiply,
+  nodeMatrix,
+  type Matrix,
+  type SceneNode,
+} from './scene';
 
 /** A clickable box of an instance (component units, in the root's space) and the address it opens. */
 export interface LinkBox {
@@ -30,22 +37,53 @@ export function linkOf(value: unknown): { href?: string; invalid?: string } {
   return isLiveLink(text) ? { href: text } : { invalid: text };
 }
 
+/** The bounding box of the node's box (`width` × `height`) through the matrix, normalized (a mirror flips the sign). */
+function boxThrough(m: Matrix, width: number, height: number): Box {
+  const xs = [0, width].flatMap((x) =>
+    [0, height].map((y) => m[0] * x + m[2] * y + m[4]),
+  );
+  const ys = [0, width].flatMap((x) =>
+    [0, height].map((y) => m[1] * x + m[3] * y + m[5]),
+  );
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+function intersect(a: Box, b: Box | undefined): Box {
+  if (b === undefined) return a;
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x),
+    height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y),
+  };
+}
+
 /**
- * The link boxes of a scene, in the root's space (translations only, like `absoluteBoxes`), in tree order. A hidden
+ * The link boxes of a scene, in the root's space, in tree order: where each node is **drawn** (its matrix with the
+ * `rotation` and the `scale`, a `path`'s viewBox scale and a mirror included, as the bounding box), cut by the
+ * `clip` of the ancestor frames (their `clipBox` when they have one). A box cut to nothing is left out. A hidden
  * node never reaches the scene, so it has none. An empty list when the scene has no link.
  */
 export function linkBoxesOf(root: SceneNode): LinkBox[] {
   const out: LinkBox[] = [];
-  const visit = (node: SceneNode, ox: number, oy: number): void => {
-    const x = ox + node.transform[4];
-    const y = oy + node.transform[5];
-    if (node.href !== undefined)
-      out.push({
-        box: { x, y, width: node.width, height: node.height },
-        href: node.href,
-      });
-    if (hasChildren(node)) for (const child of node.children) visit(child, x, y);
+  const visit = (node: SceneNode, parent: Matrix, clip: Box | undefined): void => {
+    const matrix = multiply(parent, nodeMatrix(node));
+    if (node.href !== undefined) {
+      const box = intersect(boxThrough(matrix, node.width, node.height), clip);
+      if (box.width > 0 && box.height > 0) out.push({ box, href: node.href });
+    }
+    if (!hasChildren(node)) return;
+    const own =
+      node.type === 'frame' && node.clip
+        ? boxThrough(matrix, node.width, node.height)
+        : undefined;
+    const next = own === undefined ? clip : intersect(own, clip);
+    for (const child of node.children) visit(child, matrix, next);
   };
-  visit(root, 0, 0);
+  visit(root, IDENTITY, undefined);
   return out;
 }

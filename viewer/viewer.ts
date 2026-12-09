@@ -537,14 +537,15 @@ export function createViewer(
     if (!interactive) return;
     if (e.evt instanceof MouseEvent && e.evt.button !== 0) return;
     const pointer = stage.getPointerPosition();
-    const point = pointer
+    const known = pointer
       ? toScreen(pointer)
       : e.evt instanceof MouseEvent
         ? clientToScreen({ x: e.evt.clientX, y: e.evt.clientY })
-        : { x: 0, y: 0 };
-    options.onClick?.(renderer.instanceIdOf(e.target), point);
-    const href = renderer.linkAt(point);
-    if (href !== undefined) options.onLink?.(href);
+        : undefined;
+    options.onClick?.(renderer.instanceIdOf(e.target), known ?? { x: 0, y: 0 });
+    // A tap with no position is no click on a link (the (0, 0) of `onClick` is only a placeholder).
+    const href = known && renderer.linkAt(known);
+    if (href) options.onLink?.(href);
   });
 
   let observer: ResizeObserver | undefined;

@@ -929,7 +929,6 @@ export const enUS = {
   'citation.unnamed': '(unnamed)',
   'citation.missing': 'The cited item no longer exists',
   'citation.chipLabel': '{name}, citation',
-  'drawingLink.elsewhere': 'This link points to an item that is not in this project.',
   'citation.picker': 'Items to cite',
   'citation.group.here': 'On this item',
   'citation.group.marking': 'Markings',
@@ -938,6 +937,7 @@ export const enUS = {
   'citation.group.annotation': 'Annotations',
   'citation.group.layer': 'Layers',
   'citation.group.thread': 'Conversations',
+  'drawingLink.elsewhere': 'This link points to an item that is not in this project.',
   // CM5-D: Cited in, selection filter and proposal in the conversation
   'thread.citedIn': 'Cited in',
   'comments.filter.citesSelection': 'Citing selection',

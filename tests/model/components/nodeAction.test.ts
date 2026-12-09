@@ -268,6 +268,61 @@ describe('action: the link boxes of an instance', () => {
     expect(withKey.warnings).toEqual(without.warnings);
   });
 
+  it('follows what is drawn: a path scaled to its box, a node with `scale`, a mirrored one', () => {
+    const icon = (extra: Raw = {}): Raw => ({
+      type: 'path',
+      d: 'M0 0H24V24H0Z',
+      viewBox: [24, 24],
+      width: 48,
+      height: 48,
+      action: open('https://icon.example'),
+      ...extra,
+    });
+    expect(draw(component([icon()])).links).toEqual([
+      { box: { x: 0, y: 0, width: 48, height: 48 }, href: 'https://icon.example' },
+    ]);
+    // `scale` 2 around the center of the 20×10 box at (10, 10): it is drawn 40×20, from (0, 5).
+    const padded = (child: Raw): Raw => ({
+      type: 'frame',
+      width: 100,
+      height: 50,
+      layout: { type: 'row', padding: 10 },
+      children: [child],
+    });
+    const scaled = draw(
+      component([padded(box(open('https://s.example'), { scale: 2 }))]),
+    ).links;
+    expect(scaled).toEqual([
+      { box: { x: 0, y: 5, width: 40, height: 20 }, href: 'https://s.example' },
+    ]);
+    // A mirrored icon (rtl) is still where it is drawn: inside its own box.
+    const mirrored = draw(
+      component([icon({ mirror: true })], 4, { direction: 'rtl' }),
+    ).links;
+    expect(mirrored?.[0]?.box).toEqual({ x: 152, y: 0, width: 48, height: 48 });
+  });
+
+  it('a link cut out by the clip of an ancestor frame has no box where it is cut', () => {
+    const raw = component([
+      {
+        type: 'frame',
+        clip: true,
+        width: 30,
+        height: 10,
+        layout: { type: 'row', gap: 0 },
+        children: [
+          box(open('https://in.example')),
+          box(open('https://half.example')),
+          box(open('https://out.example')),
+        ],
+      },
+    ]);
+    expect(draw(raw).links).toEqual([
+      { box: { x: 0, y: 0, width: 20, height: 10 }, href: 'https://in.example' },
+      { box: { x: 20, y: 0, width: 10, height: 10 }, href: 'https://half.example' },
+    ]);
+  });
+
   it('linkBoxesOf lists the nodes of a scene that carry an href', () => {
     const { root } = draw(component([box(open('https://a.org'))]));
     const nodes = [...walk(root)].filter((n) => (n as { href?: string }).href);

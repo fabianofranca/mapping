@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ptBR } from '../../src/i18n/pt-BR';
 import { formatRef, shortCodes } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { openDrawingLink } from '../../src/ui/drawingLinks';
@@ -72,8 +73,9 @@ describe('openDrawingLink', () => {
     locale.value = 'pt-BR';
     const h = createHarness(sampleProject());
     openDrawingLink(h.context, 'mapping://other/m/abc');
-    expect(h.ui.toast.peek()).toBe(
-      'Este link aponta para um item que não está neste projeto.',
+    expect(h.ui.toast.peek()).toBe(ptBR['drawingLink.elsewhere']);
+    expect(ptBR['drawingLink.elsewhere']).not.toBe(
+      'This link points to an item that is not in this project.',
     );
   });
 

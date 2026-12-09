@@ -1,13 +1,8 @@
 import { t } from '../i18n';
-import {
-  linkKind,
-  parseAnyRef,
-  resolveCitation,
-  threadSubject,
-  type CitationContext,
-} from '../model';
+import { linkKind, parseAnyRef, resolveCitation } from '../model';
 import { showToast } from '../store/ui';
 import { goToCitation } from './comments/citationNav';
+import { buildCitationContext, type CitationUiContext } from './comments/citationContext';
 import type { EditorContextValue } from './EditorContext';
 
 // What a click on a link of a drawing does in the app (stage #4150, RN4, decision 12): an external address opens in a
@@ -15,19 +10,17 @@ import type { EditorContextValue } from './EditorContext';
 // project's reference, or one that resolves to nothing, shows a toast. Never a `fetch`: a link opens by navigation.
 
 /** The citations context of the project in view, read at the moment of the click (no subscription). */
-function citationContext(
-  editor: EditorContextValue,
-): (CitationContext & { readonly projectName: string }) | null {
+function citationContext(editor: EditorContextValue): CitationUiContext | null {
   const project = editor.review.derived.shownProject.peek();
-  if (project === null) return null;
   const { session } = editor;
-  return {
-    project,
-    threads: session.threads.list.peek(),
-    proposals: session.proposals.list.peek().map(({ id, title }) => ({ id, title })),
-    subjectOf: threadSubject,
-    projectName: session.storage.folderName ?? project.project.name,
-  };
+  return project === null
+    ? null
+    : buildCitationContext(
+        project,
+        session.threads.list.peek(),
+        session.proposals.list.peek().map(({ id, title }) => ({ id, title })),
+        session.storage.folderName,
+      );
 }
 
 /** Goes to the item of a `mapping://` reference of this project; `false` when it points elsewhere or at nothing. */
