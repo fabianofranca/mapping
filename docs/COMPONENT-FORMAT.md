@@ -2433,7 +2433,6 @@ With `body` = `"Pay **now** with `card`\n\n- see [the policy](https://example.co
 
 The chip is a pill, as tall as the run's line height + 2, with a radius of half that height and the run's color at alpha 0.12 as background. It holds a circle of height − 4 diameter, 2 px from the left edge, with the person's initials (white, weight 700) on their drawing color, or their photo when the host has it; the name (no `@`) starts 4 px after the circle, in the run's color and font at weight 600 (700 inside bold), and ends 8 px before the right edge. It is an unbreakable atom: it moves whole to the next line and `ellipsis` never cuts it. Its width never depends on the photo. The scene run carries it as `avatar` (`initials`, `color`, `diameter`, `person`, `photo`; the last two empty without a profile or a photo). An older app or MCP draws the same text as `@Name`, and one that does not know `avatar` draws the chip's background and the name.
 
-
 **What belongs to the node and what to the run.** The node gives the base: the `font` and the `color`. The run overrides only `weight`, `italic`, `family`, `size`, `decoration`, `decorationStyle` and `color`. `lineHeight`, `letterSpacing`, `align`, `verticalAlign`, `wrap`, `ellipsis` and `maxLines` are **the node's only** and apply to all runs (they do not exist on the run: unknown key).
 
 **Line wrapping.** The runs wrap **as a single text, by word**, and not one run per line:
