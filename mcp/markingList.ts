@@ -148,8 +148,14 @@ export function findMarking(refs: Refs, query: string): Marking {
   const found = new Set<string>();
   if (index.markings.has(query) || index.arrows.has(query)) found.add(query);
   else {
-    markingsNamed(refs.project, query).forEach((id) => found.add(id));
-    matchMarkingCode(refs, query).forEach((id) => found.add(id));
+    // A name only one marking has wins (as for a container); the code and the reference are tried when the name
+    // gives none or several, together with those.
+    const named = markingsNamed(refs.project, query);
+    if (named.length === 1) found.add(named[0]!);
+    else {
+      named.forEach((id) => found.add(id));
+      matchMarkingCode(refs, query).forEach((id) => found.add(id));
+    }
   }
   if (found.size === 0) {
     throw new ToolError('not-found', `marking not found: ${query}`, { marking: query });

@@ -11,3 +11,4 @@
 ## Alterado
 
 - A library update across versions without `migrations` entries is accepted when the entries declared after them cover every break between the applied copy and the new version, and the steps after the gap now run; a break they leave uncovered is still refused (stage #4555, MG1; no new `formatVersion`).
+- MCP: `export_format` with a `marking` of scope `marking` takes a name that only one marking has before the short codes and references, so a short name such as `B` is no longer `ambiguous-ref` against the ids that start with it, and a name that reads like a reference of another kind (`i/o`) is still a name (found by the closing review of #4555).
