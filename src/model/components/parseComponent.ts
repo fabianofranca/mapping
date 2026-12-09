@@ -3650,12 +3650,16 @@ function checkPreviewRows(rows: unknown[], path: string, out: Ctx, depth: number
 /** A value inside a preview row or an `object` field's preview: a leaf, a list of rows (a table) or an object (its inner values). */
 function checkPreviewCell(v: unknown, path: string, out: Ctx, depth: number): void {
   if (Array.isArray(v) && depth > 1) checkPreviewRows(v, path, out, depth - 1);
-  else if (isRecord(v) && !Array.isArray(v)) checkPreviewObject(v, path, out, depth);
+  else if (isRecord(v) && !Array.isArray(v) && depth >= 1)
+    checkPreviewObject(v, path, out, depth - 1);
   else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
     add(out, path, 'expected text, a number or null');
 }
 
-/** The inner values of an `object` field's preview: a list inside is a table's rows, with the same depth as a top-level table. */
+/**
+ * The inner values of an `object` field's preview (`depth` is what is left after the object itself, so objects and
+ * tables share the cap `previewDepth`): a list inside is a table's rows.
+ */
 function checkPreviewObject(
   object: Record<string, unknown>,
   path: string,

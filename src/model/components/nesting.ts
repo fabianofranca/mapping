@@ -138,8 +138,9 @@ function tableColumns(
   for (const outer of [...chain].reverse()) {
     const column = outer.find((candidate) => candidate.key === head);
     if (column === undefined) continue;
-    if (rest.length === 0) return column.columns;
-    return tableIn(column.fields, rest);
+    // A column of that name that is not a table does not stop the search: outer rows and top-level fields follow.
+    const found = rest.length === 0 ? column.columns : tableIn(column.fields, rest);
+    if (found !== undefined) return found;
   }
   const field = fields.find((candidate) => candidate.key === head);
   if (field === undefined) return undefined;

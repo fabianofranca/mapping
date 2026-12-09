@@ -61,16 +61,22 @@ export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
 
 const FALSY_TEXT = new Set(['', 'não', 'nao', 'false', '0', 'off', 'no']);
 
-/** Empty: `null`, `undefined`, text with only spaces, or a table with no rows. */
+/** An `object` field's value: a plain object (not a list, not `null`). */
+function isObjectValue(value: unknown): value is FieldObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Empty: `null`, `undefined`, text with only spaces, a table with no rows, or an object whose inner values are all empty. */
 export function isEmpty(value: FieldValue): boolean {
   if (Array.isArray(value)) return value.length === 0;
+  if (isObjectValue(value)) return Object.values(value).every(isEmpty);
   return value === null || value === undefined || String(value).trim() === '';
 }
 
 /** "True" for boolean fields stored as enum (`sim`/`não`) or text. */
 export function truthy(value: FieldValue): boolean {
   if (isEmpty(value)) return false;
-  if (Array.isArray(value)) return true;
+  if (Array.isArray(value) || isObjectValue(value)) return true;
   if (typeof value === 'number') return value !== 0;
   return !FALSY_TEXT.has(String(value).trim().toLowerCase());
 }
@@ -198,6 +204,11 @@ export function fieldRoot(name: string): string {
   return dot < 0 ? name : name.slice(0, dot);
 }
 
+/** The key's own value: an inherited member (`constructor`, `toString`, `__proto__`) reads as absent. */
+function ownValue(holder: Readonly<Record<string, FieldValue>>, key: string): FieldValue {
+  return Object.hasOwn(holder, key) ? holder[key] : undefined;
+}
+
 /**
  * The value a field name reads (decision 23 of #4557): a key of `values` as today (the reserved pseudo-fields
  * `$anchor.width` and the like are keys with a dot), else a dotted path: the first part resolves as the key (inside a
@@ -205,14 +216,13 @@ export function fieldRoot(name: string): string {
  * or that sits on something that is not an object, reads as absent.
  */
 export function readPath(values: FieldValues, name: string): FieldValue {
-  const direct = values[name];
+  const direct = ownValue(values, name);
   if (direct !== undefined || !name.includes('.')) return direct;
   const [first, ...rest] = name.split('.');
-  let current: FieldValue = values[first as string];
+  let current: FieldValue = ownValue(values, first as string);
   for (const part of rest) {
-    if (typeof current !== 'object' || current === null || Array.isArray(current))
-      return undefined;
-    current = (current as FieldObject)[part];
+    if (!isObjectValue(current)) return undefined;
+    current = ownValue(current, part);
   }
   return current;
 }
@@ -262,7 +272,7 @@ function evaluateCount(
   expr: Record<string, unknown>,
   values: FieldValues,
 ): number | undefined {
-  if ('$rows' in expr) return rowCount(values[expr.$rows as string]);
+  if ('$rows' in expr) return rowCount(readPath(values, expr.$rows as string));
   if ('$lines' in expr) return toNumber(values[linesKey(expr.$lines as string)]);
   return toNumber(values[sizeKey(expr.$size === 'height' ? 'height' : 'width')]);
 }
@@ -327,6 +337,7 @@ export function formatNumber(n: number): string {
 }
 
 function partText(value: unknown): string {
+  if (isObjectValue(value)) return ''; // an object has no text (never "[object Object]")
   return typeof value === 'number' ? formatNumber(value) : String(value);
 }
 
@@ -522,7 +533,7 @@ type JoinSpec = Extract<Expr<string>, { $join: unknown }>['$join'];
  * (`fillRowScope`), joined by `separator` in the table's order. An empty table or an empty result is no value.
  */
 function evaluateJoin(spec: JoinSpec, values: FieldValues): string | undefined {
-  const rows = rowsOf(values[spec.field]);
+  const rows = rowsOf(readPath(values, spec.field));
   if (rows.length === 0) return undefined;
   const columns = new Set(columnsOf(rows));
   for (const key of referencedFields(spec.template))

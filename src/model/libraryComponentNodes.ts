@@ -337,6 +337,14 @@ interface Feeds {
   readonly object: (name: string) => boolean;
 }
 
+/** A row column of that kind: a table has `columns`, an object has `fields` (set by `resolvedColumns` only for these). */
+function columnGives(
+  column: { readonly columns?: unknown; readonly fields?: unknown },
+  type: 'table' | 'object',
+): boolean {
+  return type === 'table' ? column.columns !== undefined : column.fields !== undefined;
+}
+
 /**
  * What a `table` field of the inner component can be fed from (decision 21 of #4119): a `table` field of the outer
  * type or, inside a `repeat`, a `table` column of the nearest enclosing row that has a column of that name. An `object`
@@ -350,8 +358,7 @@ function feedsOf(outer: SpecAnnotationType, tables: readonly string[]): Feeds {
     const [root = '', ...rest] = name.split('.');
     for (const columns of [...chain].reverse()) {
       const column = columns.find((candidate) => candidate.key === root);
-      if (column !== undefined)
-        return rest.length > 0 || (column.columns !== undefined) === (type === 'table');
+      if (column !== undefined) return rest.length > 0 || columnGives(column, type);
     }
     const start = outer.fields.find((field) => field.key === root);
     return start !== undefined && memberAt(start, rest)?.type === type;

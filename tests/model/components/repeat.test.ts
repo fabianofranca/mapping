@@ -261,11 +261,11 @@ describe('the preview of an object field (OB5)', () => {
       variant: { label: 'A', size: 3, empty: null, deep: { note: 'n' }, chips: ROWS },
       table: [{ name: 'a', price: { amount: 3, tiers: [{ from: 1 }] } }],
     };
-    expect(parseComponent(raw({ preview })).ok).toBe(true);
-    expect(errorsOf(raw({ preview: { variant: { deep: { bad: true } } } }))).toContain(
-      'preview.variant.deep.bad: expected text, a number or null',
-    );
-    expect(errorsOf(raw({ preview: { variant: { chips: ['x'] } } }))).toContain(
+    expect(parseComponent(raw({ preview }, {}, 4)).ok).toBe(true);
+    expect(
+      errorsOf(raw({ preview: { variant: { deep: { bad: true } } } }, {}, 4)),
+    ).toContain('preview.variant.deep.bad: expected text, a number or null');
+    expect(errorsOf(raw({ preview: { variant: { chips: ['x'] } } }, {}, 4))).toContain(
       'preview.variant.chips[0]: expected an object (a row)',
     );
   });

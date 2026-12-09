@@ -23,6 +23,7 @@ import {
 } from './components/tokens';
 import type { LibraryIssue } from './library';
 import { isRecord } from './isRecord';
+import { fieldDefaults } from './fieldDefaults';
 import { imageFieldRefs } from './libraryImages';
 import { isPackageImagePath } from './components/imagePath';
 import { libraryIssue } from './libraryIssue';
@@ -34,7 +35,7 @@ import {
   templateMessage,
   type ModelMessageTemplateCode,
 } from './messages';
-import type { Spec, SpecAnnotationType, SpecField } from './spec';
+import type { Spec, SpecAnnotationType } from './spec';
 
 // Level 3 of the library validator: the drawing proof. It instantiates each component with the
 // values of the `preview` and of each values example, at the size its materialization gives (decision 22 of
@@ -103,18 +104,6 @@ const approximate = (message: ModelMessage): ModelMessage => {
 
 export function defaultValues(type: SpecAnnotationType): Record<string, FieldValue> {
   return fieldDefaults(type.fields);
-}
-
-/** Each field's default (an `object` builds its value from the inner defaults; a `table` and a `ref` are empty). */
-function fieldDefaults(fields: readonly SpecField[]): Record<string, FieldValue> {
-  const values: Record<string, FieldValue> = {};
-  for (const field of fields) {
-    if (field.type === 'object') values[field.key] = fieldDefaults(field.fields);
-    else
-      values[field.key] =
-        field.type === 'table' || field.type === 'ref' ? null : (field.default ?? null);
-  }
-  return values;
 }
 
 /**

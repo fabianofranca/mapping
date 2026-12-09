@@ -4,7 +4,10 @@ import {
   approximateMeasurer,
   instantiate,
 } from '../../../src/model/components/instantiate';
-import { parseComponent } from '../../../src/model/components/parseComponent';
+import {
+  parseComponent,
+  validateComponent,
+} from '../../../src/model/components/parseComponent';
 import type { FrameNode, SceneNode } from '../../../src/model/components/scene';
 import type {
   Condition,
@@ -16,9 +19,12 @@ import {
   evaluateBoolean,
   evaluateCondition,
   evaluateText,
+  isEmpty,
+  truthy,
   referencedFields,
   referencedPaths,
 } from '../../../src/model/components/expressions';
+import { tableChain } from '../../../src/model/components/nesting';
 
 const values: FieldValues = {
   variant: { kind: 'photo', category: null, label: 'Ana', url: 'a.png', on: 'yes' },
@@ -141,5 +147,81 @@ describe('the engine reads objects (decision 23)', () => {
 
   it('outside the repeat the top-level object is read', () => {
     expect(drawn(text('price.amount'), { price: { amount: 'top' } })).toEqual(['top']);
+  });
+});
+
+describe('review findings (OB5)', () => {
+  it('$rows and $join read a table inside an object by path', () => {
+    const v: FieldValues = { filters: { chips: [{ n: 'a' }, { n: 'b' }] } };
+    expect(evaluate({ $rows: 'filters.chips' } as Expr<number>, v, 0)).toBe(2);
+    expect(
+      evaluate(
+        {
+          $join: { field: 'filters.chips', template: { $field: 'n' }, separator: ',' },
+        } as Expr<string>,
+        v,
+        '',
+      ),
+    ).toBe('a,b');
+  });
+
+  it('an object with every inner value empty is empty and falsy', () => {
+    const empty: FieldValues = {
+      variant: { label: null, url: '', nested: { deep: null }, chips: [] },
+    };
+    expect(isEmpty(empty.variant!)).toBe(true);
+    expect(truthy(empty.variant!)).toBe(false);
+    expect(evaluateCondition({ $has: 'variant' } as Condition, empty)).toBe(false);
+    expect(evaluateBoolean({ $field: 'variant' }, empty, true)).toBe(false);
+    const filled: FieldValues = { variant: { label: null, nested: { deep: 'x' } } };
+    expect(isEmpty(filled.variant!)).toBe(false);
+    expect(evaluateCondition({ $has: 'variant' } as Condition, filled)).toBe(true);
+    expect(isEmpty([])).toBe(true);
+  });
+
+  it('a text fed an object draws no [object Object]', () => {
+    expect(evaluateText({ $field: 'variant' }, values)).not.toContain('[object');
+    expect(evaluateText({ $concat: ['a', { $field: 'variant' }] }, values)).not.toContain(
+      '[object',
+    );
+  });
+
+  it('a path never reads an inherited member', () => {
+    for (const name of ['variant.constructor', 'variant.toString', 'variant.__proto__'])
+      expect(evaluate({ $field: name, default: 'd' }, values, '')).toBe('d');
+    expect(evaluate({ $field: 'constructor.name', default: 'd' }, values, '')).toBe('d');
+  });
+
+  it('a repeat over an items column that is not a table resolves the top-level table', () => {
+    const fields = [
+      {
+        key: 'items',
+        type: 'table',
+        columns: [{ key: 'label', type: 'string' }],
+      },
+      { key: 'rows', type: 'table', columns: [{ key: 'items', type: 'string' }] },
+    ];
+    const out = tableChain(fields as never, ['rows', 'items']);
+    expect(out[1]?.map((c) => c.key)).toEqual(['label']);
+  });
+
+  it('a preview nested past the shared depth cap is rejected, objects and tables alike', () => {
+    const base = {
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'obj',
+      name: 'Obj',
+      size: { width: 20, height: 20 },
+      template: { type: 'frame', layout: { type: 'column' }, children: [] },
+    };
+    const errors = (preview: Raw) => validateComponent({ ...base, preview });
+    expect(errors({ a: { b: { c: { d: { x: 'ok' } } } } })).toEqual([]);
+    expect(errors({ a: { b: { c: { d: { e: { x: 'no' } } } } } }).length).toBeGreaterThan(
+      0,
+    );
+    expect(errors({ a: { t: [{ u: [{ w: [{ z: 'ok' }] }] }] } })).toEqual([]);
+    expect(
+      errors({ a: { t: [{ u: [{ w: [{ y: [{ z: 'no' }] }] }] }] } }).length,
+    ).toBeGreaterThan(0);
   });
 });

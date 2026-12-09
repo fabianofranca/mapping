@@ -4,6 +4,7 @@
 // draws `preview`, `examples` and the defaults with objects.
 import { describe, expect, it } from 'vitest';
 import { validateLibrary, type LibraryIssue } from '../../src/model/library';
+import { initialValues, loadLibrary } from '../../src/model/components/library';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { previewObject } from '../../src/model/libraryRows';
 import type { SpecAnnotationType } from '../../src/model/spec';
@@ -391,5 +392,87 @@ describe('defaults and the drawing proof', () => {
       ];
     });
     expect(found.map((w) => w.message)).toContainEqual(expect.stringContaining('"E"'));
+  });
+});
+
+describe('review findings (OB5)', () => {
+  const rowsField = (columns: Raw[]): Raw => ({ key: 'rows', type: 'table', columns });
+  const withRows =
+    (columns: Raw[], more: Raw[] = []) =>
+    (raw: Raw) => {
+      const outer = (raw.layers[0].annotationTypes as Raw[])[0] as Raw;
+      outer.fields.push(rowsField(columns), ...more);
+    };
+  const feed = (column: string): Raw => ({
+    type: 'repeat',
+    field: 'rows',
+    gap: 2,
+    template: column_([
+      {
+        type: 'component',
+        id: 'inner',
+        width: 100,
+        height: 40,
+        values: { variant: { $field: column } },
+      },
+    ]),
+  });
+  function column_(children: Raw[]): Raw {
+    return column(children);
+  }
+
+  it('an object field is not fed from a string row column, but is from an object column', () => {
+    const columns = [
+      { key: 'v', type: 'string' },
+      {
+        key: 'o',
+        type: 'object',
+        fields: [{ key: 'label', type: 'string' }],
+      },
+    ];
+    const bad = validate(component([text('title'), feed('v')]), withRows(columns));
+    expect(bad.errors.map((e) => e.path)).toContain(
+      'template.children[1].template.children[0].values.variant',
+    );
+    const ok = validate(component([text('title'), feed('o')]), withRows(columns));
+    expect(ok.errors).toEqual([]);
+  });
+
+  it('a dotted name whose root is shadowed by an object row column is not an unknown path', () => {
+    const report = validate(
+      component([
+        text('title'),
+        {
+          type: 'repeat',
+          field: 'rows',
+          gap: 2,
+          template: column_([text('price.amount')]),
+        },
+      ]),
+      withRows(
+        [{ key: 'price', type: 'object', fields: [{ key: 'amount', type: 'string' }] }],
+        [{ key: 'price', type: 'table', columns: [{ key: 'amount', type: 'string' }] }],
+      ),
+    );
+    expect(report.warnings.filter((w) => w.message.includes('price.amount'))).toEqual([]);
+  });
+
+  it('a new instance starts an object with the inner defaults, the preview still wins', () => {
+    const fixed = spec((raw) => {
+      const variant = raw.layers[0].annotationTypes[0].fields[1];
+      variant.fields[0].default = 'Plain';
+    });
+    const load = (comp: Raw) =>
+      loadLibrary([
+        { path: SPEC_PATH, text: JSON.stringify(fixed) },
+        { path: 'components/obj.json', text: JSON.stringify(comp) },
+        { path: 'components/inner.json', text: JSON.stringify(innerComponent()) },
+      ]).types.find((t) => t.id === 'obj')!;
+    const plain = initialValues(load(component([text('title')])));
+    expect(plain.variant).toMatchObject({ label: 'Plain', url: null });
+    const previewed = initialValues(
+      load(component([text('title')], { preview: { variant: { label: 'P' } } })),
+    );
+    expect(previewed.variant).toEqual({ label: 'P' });
   });
 });
