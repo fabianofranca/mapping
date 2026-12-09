@@ -64,7 +64,8 @@ const MAX_BLOCK_GUIDE_CHARS = 326_000;
 // SM4 of #3585 raised the base ceiling by 1,000 (47,000 -> 48,000): R79 in block 2 (its guide items belong to the base) took the base to 47,058.
 // SM2 of #3587 raised the base ceiling by 1,000 (48,000 -> 49,000): R80 (from the epic) in block 8 (its guide items belong to the base) took the base to 48,050.
 // SM2 of #4338 raised it by 1,000 (49,000 -> 50,000): R104 (from the epic) in block 2 took the base to 49,189.
-const MAX_BLOCK_BASE_CHARS = 50_000;
+// Closing of #4557 (merge of main into the epic of #4557) raised it by 1,000 (50,000 -> 51,000): R111 (from the epic, 16 steps) went to block 3, the roomiest for it (325,142 of 326,000), and its guide items belong to the base, which measures 50,175.
+const MAX_BLOCK_BASE_CHARS = 51_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');

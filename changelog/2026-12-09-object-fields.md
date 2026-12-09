@@ -1,4 +1,4 @@
-# Native `object` field type: composite and polymorphic properties — [Não lançado] (épico `epic/object-fields`, PR #4637, MCP 0.111.0, schema v30)
+# Native `object` field type: composite and polymorphic properties — 2026-12-09 (épico `epic/object-fields`, PR #4637, MCP 0.117.0, schema v30 unchanged)
 
 ## Adicionado
 
@@ -23,10 +23,8 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.
+- The `dist/index.html` ceiling rose by 48 KiB, from 3620864 to 3670016, by the budget rule (at the closing, after `main` was merged in); above the limits, `bug` #4711 for the owner to review.
 
-- The `dist/index.html` ceiling rose by 16 KiB, from 3620864 to 3637248, by the budget rule; above the limits, `bug` #4685 for the owner to review.
-
-- The error `spec.tableTooDeep` is now `spec.nestingTooDeep` ("a field nests at most 4 levels of tables and objects; the top-level field is level 1"): the depth cap of nested tables now counts objects too. The MCP server accepts specializations up to `formatVersion` 35.
+- The error `spec.tableTooDeep` is now `spec.nestingTooDeep` ("a field nests at most 4 levels of tables and objects; the top-level field is level 1"): the depth cap of nested tables now counts objects too. The MCP server accepts specializations up to `formatVersion` 38 (the object field is 35).
 
 - Stage in progress (#4557): the native `object` field type with inner `fields`, `visibleWhen`, `default`, `table` and dotted `$field` access. The entries of each phase are added as the phases land.

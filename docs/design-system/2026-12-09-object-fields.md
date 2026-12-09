@@ -1,4 +1,4 @@
-# Native `object` field type: composite and polymorphic properties — [Não lançado] (épico `epic/object-fields`)
+# Native `object` field type: composite and polymorphic properties — 2026-12-09 (épico `epic/object-fields`)
 
 ## Pendências
 
