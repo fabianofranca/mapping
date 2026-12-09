@@ -59,6 +59,7 @@ import { withIconPacks, type IconPackSource, type IconSet } from './components/i
 import type { InstanceStyle } from './components/style';
 import type { ModelMessage } from './modelMessage';
 import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { effectiveDensity, unitSpaceOf, type UnitSpace } from './density';
 import { effectiveDirection } from './direction';
 import {
@@ -250,6 +251,8 @@ export type DrawingCache = (
    * whole-project call. Absent = every container (the app canvas and the viewer).
    */
   containerId?: string,
+  /** The names mentions and person fields draw (`drawingValues`); a different lookup redraws. Absent = nobody is known. */
+  people?: PeopleLookup,
 ) => ComponentDrawings;
 
 interface Entry {
@@ -261,6 +264,8 @@ interface Entry {
   readonly values: FieldValues;
   readonly valueWarnings: readonly ModelMessage[];
   readonly measure: TextMeasurer;
+  /** The names the values were read with (compared by identity). */
+  readonly people: PeopleLookup | undefined;
   readonly epoch: number;
   /** Effective drawing mode of the marking (axis → entry; `undefined` = the first entry of each axis). */
   readonly mode: DrawingModeSelection | undefined;
@@ -1273,6 +1278,7 @@ export function createDrawingCache(): DrawingCache {
     epoch: number;
     untitled: string;
     containerId: string | undefined;
+    people: PeopleLookup | undefined;
     result: ComponentDrawings;
   } | null = null;
 
@@ -1283,6 +1289,7 @@ export function createDrawingCache(): DrawingCache {
     epoch,
     untitled = DEFAULT_LABEL_TEXTS.untitled,
     containerId,
+    people,
   ) => {
     if (
       last !== null &&
@@ -1291,13 +1298,23 @@ export function createDrawingCache(): DrawingCache {
       last.measure === measure &&
       last.epoch === epoch &&
       last.untitled === untitled &&
-      last.containerId === containerId
+      last.containerId === containerId &&
+      last.people === people
     ) {
       return last.result;
     }
     if (p === null) {
       entries = new Map();
-      last = { p, catalog, measure, epoch, untitled, containerId, result: NO_DRAWINGS };
+      last = {
+        p,
+        catalog,
+        measure,
+        epoch,
+        untitled,
+        containerId,
+        people,
+        result: NO_DRAWINGS,
+      };
       return NO_DRAWINGS;
     }
 
@@ -1358,6 +1375,7 @@ export function createDrawingCache(): DrawingCache {
         mc.annotation,
         mc.type,
         { ...DEFAULT_LABEL_TEXTS, untitled },
+        people,
       );
       // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
       const own = screen ? NO_CHILDREN : (children.get(marking.id) ?? NO_CHILDREN);
@@ -1391,6 +1409,7 @@ export function createDrawingCache(): DrawingCache {
         sameRect(before.rect, marking.rect) &&
         before.component === mc.component &&
         before.measure === measure &&
+        before.people === people &&
         before.epoch === epoch &&
         sameDrawingMode(before.mode, mode) &&
         sameSpecTokens(before.specTokens, specTokens) &&
@@ -1470,6 +1489,7 @@ export function createDrawingCache(): DrawingCache {
         values,
         valueWarnings,
         measure,
+        people,
         epoch,
         mode,
         specTokens,
@@ -1508,7 +1528,7 @@ export function createDrawingCache(): DrawingCache {
       );
       if (same) result = previous;
     }
-    last = { p, catalog, measure, epoch, untitled, containerId, result };
+    last = { p, catalog, measure, epoch, untitled, containerId, people, result };
     return result;
   };
 }
