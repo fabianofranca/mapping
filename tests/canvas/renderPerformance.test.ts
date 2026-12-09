@@ -1567,7 +1567,12 @@ describe('review labels with 200 removed and 200 created names in view', () => {
       };
       // Stage #4724: 3 warm-up rounds, then 3 batches of 15; the lowest median per metric counts, against the calibrated limit.
       const runner = measureRunner();
-      const result = measureRounds(round, { warmup: 3, samples: 15, rounds: 3 });
+      const result = measureRounds(round, {
+        warmup: 3,
+        samples: 15,
+        rounds: 3,
+        collect: () => undefined,
+      });
       expectBelowCalibrated(result.pan, RENDER_BUDGET_MS, runner, 'pan');
       expectBelowCalibrated(result.zoom, RENDER_BUDGET_MS, runner, 'zoom');
       controller.destroy();
