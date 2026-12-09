@@ -38,7 +38,7 @@ import {
 } from './specAccessibility';
 import { checkSignatureKeys } from './specSignature';
 import { checkMigrations as checkMigrationSteps } from './specMigrationChecks';
-import { TABLE_MAX_DEPTH } from './tableDepth';
+import { NESTING_MAX_DEPTH } from './nestingDepth';
 import { checkFileFormats, type SpecFileFormat } from './fileFormats';
 import {
   checkContainerClasses,
@@ -189,8 +189,12 @@ const PLAIN_SOURCES_VERSION = 22;
 // Catalog shows, in what order, and which optional parts of its header), kept as written and outside the
 // version contract too (see `catalogPage.ts`);
 // version 34 is 33 plus the nested `table` column (stage #4119: a `table` column inside a `table`'s `columns`,
-// a list of row objects, up to `TABLE_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
+// a list of row objects, up to `NESTING_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
 // the version contract (the comparison by path comes with the stage's migrations phase);
+// version 35 is 34 plus the `object` field (stage #4557: a field that holds `fields` of its own, as a top-level
+// field, an inner field of an object or a `table` column, under one depth cap with the tables, up to
+// `NESTING_MAX_DEPTH` levels; inside an object `visibleWhen` reads the siblings of the same object), which takes
+// part in the version contract (the comparison by path comes with the stage's migrations phase);
 // version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
 // descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
@@ -506,7 +510,7 @@ export type SpecSimpleColumn =
 export type SpecRefColumn = SpecFieldBase & { type: 'ref'; accepts: SpecRefAccepts };
 
 /**
- * `table` field, or a `table` column inside a `table` (`formatVersion` 34, up to `TABLE_MAX_DEPTH` levels): the
+ * `table` field, or a `table` column inside a `table` (`formatVersion` 34, up to `NESTING_MAX_DEPTH` levels): the
  * cell holds a list of row objects. `rowLabel` (a `string` column of its own table) and `tags` make its rows
  * `ref` targets.
  */
@@ -516,14 +520,28 @@ export type SpecTableColumn = SpecFieldBase & {
   rowLabel?: string;
 };
 
-export type SpecColumn = SpecSimpleColumn | SpecRefColumn | SpecTableColumn;
+/**
+ * `object` field (`formatVersion` 35), a top-level field, an inner field of an object or a `table` column: the
+ * value is an object keyed by the inner keys. It shares the depth cap of the tables (`NESTING_MAX_DEPTH`). It takes
+ * no `required`, `default`, `options`, `accepts`, `tags` or `rowLabel` (its inner fields carry them), and at the
+ * top level only `group`, `visibleWhen`, `codeOnly` and `appearance`; an inner field reads the siblings of the same
+ * object in its `visibleWhen`.
+ */
+export type SpecObjectField = SpecFieldBase & { type: 'object'; fields: SpecField[] };
 
-export type SpecField = SpecSimpleColumn | SpecTableColumn | SpecRefColumn;
+export type SpecColumn =
+  SpecSimpleColumn | SpecRefColumn | SpecTableColumn | SpecObjectField;
+
+export type SpecField =
+  SpecSimpleColumn | SpecTableColumn | SpecRefColumn | SpecObjectField;
 
 /** First `formatVersion` where a `table` column may sit inside a `table` (decision 10 of stage #4119). */
 export const NESTED_TABLES_VERSION = 34;
 
-export { TABLE_MAX_DEPTH };
+/** First `formatVersion` where the `object` field exists (decision 6 of stage #4557). */
+export const OBJECT_FIELDS_VERSION = 35;
+
+export { NESTING_MAX_DEPTH };
 
 /**
  * `allowedChildren` clause (`formatVersion` 11 only): the types of layer `layer`; with `groups`,
@@ -802,6 +820,7 @@ const fieldType = z.enum(
     'color',
     'icon',
     'table',
+    'object',
     'ref',
     REMOVED_FIELD_TYPE,
   ],
@@ -937,6 +956,8 @@ const fieldShape = z
     // `formatVersion` 28 (the version and the type are checked by `checkCompletion`).
     completion: completionShape.optional(),
     columns: z.array(z.unknown()).optional(),
+    // `formatVersion` 35, an `object` only (the version is `checkNoObjects`, the type `checkField`).
+    fields: z.array(z.unknown()).optional(),
     tags: tags.optional(),
     rowLabel: z.string().optional(),
     accepts: acceptsSchema.optional(),
@@ -989,6 +1010,8 @@ function valueProblem(
       return isIconValue(value) ? undefined : 'must be an icon name or <pack>:<name>';
     case 'table':
       return 'does not exist for table';
+    case 'object':
+      return 'does not exist for object';
     case 'ref':
       return 'does not exist for ref';
     default:
@@ -1023,16 +1046,30 @@ function checkSuggestions(
 }
 
 /**
- * Validates a field; `column` = inside `table` (simple types, `ref` and, from `formatVersion` 34, `table`: the
- * version and the depth are `checkNestedTables` and `checkColumns`).
+ * Where a field sits: `parent` is the kind of its container (`type` = a top-level field, `table` = a column,
+ * `object` = an inner field of an `object`), `viaTable` whether a `table` is anywhere on its path (the rows are
+ * then the reference targets, so a simple field takes no `tags`).
+ */
+interface FieldScope {
+  parent: 'type' | 'table' | 'object';
+  viaTable: boolean;
+}
+
+const TOP_SCOPE: FieldScope = { parent: 'type', viaTable: false };
+
+/**
+ * Validates a field at `scope` (a column: simple types, `ref` and, from `formatVersion` 34, `table`; an inner field
+ * of an object: any type, from `formatVersion` 35 `object` too; the versions and the depth are `checkNestedTables`,
+ * `checkNoObjects` and `checkMembers`).
  */
 function checkField(
   field: RawField,
   ctx: z.RefinementCtx,
   path: (string | number)[],
-  column: boolean,
+  scope: FieldScope,
   siblings: ReadonlyMap<string, string>,
 ): void {
+  const column = scope.parent !== 'type';
   const add = (sub: string, message: string | SpecMsg) =>
     addSpecIssue(ctx, [...path, sub], message);
   const add2 = (sub: (string | number)[], message: string | SpecMsg) =>
@@ -1040,12 +1077,24 @@ function checkField(
 
   const { type } = field;
   if (column && type === REMOVED_FIELD_TYPE) {
-    add('type', specMsg('spec.columnTypeNotAllowed', { type }));
+    add(
+      'type',
+      specMsg(
+        scope.parent === 'object'
+          ? 'spec.innerTypeNotAllowed'
+          : 'spec.columnTypeNotAllowed',
+        { type },
+      ),
+    );
     return;
   }
   // Removed type: the whole field is ignored (with a warning from whoever imports), nothing is checked.
   if (type === REMOVED_FIELD_TYPE) return;
   checkNotices(field.notices, ctx, path);
+  if (type === 'object') {
+    checkObjectField(field, ctx, path, scope);
+    return;
+  }
   if (type === 'enum') {
     const options = field.options;
     if (!options || options.length === 0) {
@@ -1073,16 +1122,18 @@ function checkField(
       const target = siblings.get(field.linkedRef);
       const key = field.linkedRef;
       if (target === undefined) {
-        add(
-          'linkedRef',
-          specMsg(column ? 'spec.linkedRefNotColumn' : 'spec.notTypeField', { key }),
-        );
+        add('linkedRef', specMsg(linkedRefMissing(scope), { key }));
       } else if (target !== 'ref') {
         add(
           'linkedRef',
-          specMsg(column ? 'spec.linkedRefNotRefColumn' : 'spec.linkedRefNotRefField', {
-            key,
-          }),
+          specMsg(
+            scope.parent === 'table'
+              ? 'spec.linkedRefNotRefColumn'
+              : 'spec.linkedRefNotRefField',
+            {
+              key,
+            },
+          ),
         );
       }
     }
@@ -1092,6 +1143,7 @@ function checkField(
     if (field.columns !== undefined) add('columns', 'only allowed in a table');
     if (field.rowLabel !== undefined) add('rowLabel', 'only allowed in a table');
   }
+  if (field.fields !== undefined) add('fields', specMsg('spec.onlyObject'));
   if (type !== 'ref' && field.accepts !== undefined) {
     add('accepts', 'only allowed in a ref');
   }
@@ -1121,21 +1173,85 @@ function checkField(
     }
   });
 
-  if (column && field.codeOnly !== undefined) {
-    add('codeOnly', specMsg('spec.topLevelOnly'));
+  checkPlacement(field, add, scope);
+  if (type === 'table' && column) return;
+  if (scope.parent === 'table' && field.tags !== undefined) {
+    add('tags', 'columns have no tags; use "tags" on the table');
+  } else if (scope.viaTable && field.tags !== undefined) {
+    add('tags', specMsg('spec.innerNoTags'));
   }
-  if (column) {
-    for (const sub of ['group', 'visibleWhen', 'appearance'] as const) {
-      if (field[sub] !== undefined) add(sub, specMsg('spec.topLevelOnly'));
+}
+
+/** The text for a `linkedRef` that names no sibling: a table column, an inner field or a top-level field. */
+function linkedRefMissing(
+  scope: FieldScope,
+): 'spec.linkedRefNotColumn' | 'spec.linkedRefNotInnerField' | 'spec.notTypeField' {
+  if (scope.parent === 'table') return 'spec.linkedRefNotColumn';
+  return scope.parent === 'object' ? 'spec.linkedRefNotInnerField' : 'spec.notTypeField';
+}
+
+/**
+ * The keys that belong on a top-level field: a column takes none of them; an inner field of an object takes
+ * `visibleWhen` (its siblings are checked by `checkInnerConditions`) but not `group`, `codeOnly` or `appearance`.
+ */
+function checkPlacement(
+  field: RawField,
+  add: (sub: string, message: string | SpecMsg) => void,
+  scope: FieldScope,
+): void {
+  if (scope.parent === 'type') {
+    if (field.type === 'ref' && field.appearance !== undefined) {
+      add('appearance', specMsg('spec.appearanceOnRef'));
+    }
+    return;
+  }
+  const keys = ['codeOnly', 'group', 'visibleWhen', 'appearance'] as const;
+  for (const sub of keys) {
+    if (field[sub] === undefined) continue;
+    if (scope.parent === 'object') {
+      if (sub !== 'visibleWhen') add(sub, specMsg('spec.topLevelFieldOnly'));
+    } else {
+      add(sub, specMsg('spec.topLevelOnly'));
     }
   }
-  if (!column && type === 'ref' && field.appearance !== undefined) {
-    add('appearance', specMsg('spec.appearanceOnRef'));
+}
+
+/** The keys an `object` refuses: its inner fields carry them. */
+const OBJECT_REFUSED_KEYS = [
+  'required',
+  'default',
+  'options',
+  'accepts',
+  'tags',
+  'rowLabel',
+] as const;
+
+/**
+ * An `object` field (`formatVersion` 35): the keys it refuses, its placement and its `sources`; its inner fields
+ * are `checkMembers`.
+ */
+function checkObjectField(
+  field: RawField,
+  ctx: z.RefinementCtx,
+  path: (string | number)[],
+  scope: FieldScope,
+): void {
+  const add = (sub: string, message: string | SpecMsg) =>
+    addSpecIssue(ctx, [...path, sub], message);
+  for (const key of OBJECT_REFUSED_KEYS) {
+    if (field[key] !== undefined) add(key, specMsg('spec.objectKeyNotAllowed', { key }));
   }
-  if (type === 'table' && column) return;
-  if (column && field.tags !== undefined) {
-    add('tags', 'columns have no tags; use "tags" on the table');
+  if (field.columns !== undefined) add('columns', 'only allowed in a table');
+  for (const key of ['suggestions', 'linkedRef'] as const) {
+    if (field[key] !== undefined) add(key, 'only allowed in a string field or column');
   }
+  if (field.platforms !== undefined) add('platforms', 'not allowed in this field type');
+  (field.sources ?? []).forEach((source, i) => {
+    if (source.values !== undefined) {
+      addSpecIssue(ctx, [...path, 'sources', i, 'values'], 'only allowed in enum fields');
+    }
+  });
+  checkPlacement(field, add, scope);
 }
 
 /** The zod issues carry the `input`, which the default text's `received` comes from (not the model). */
@@ -1171,71 +1287,174 @@ function checkFields(
       addSpecIssue(ctx, [...p, 'key'], specMsg('spec.keyRepeated', { key: field.key }));
     }
     seen.add(field.key);
-    checkField(field, ctx, p, false, siblings);
-    if (field.type === 'table') checkColumns(field, ctx, p, 1);
+    checkField(field, ctx, p, TOP_SCOPE, siblings);
+    if (field.type === 'table' || field.type === 'object') {
+      checkMembers(field, ctx, p, 1, false);
+    }
   });
 }
 
+/** The key that holds the members of a container field: a table's `columns`, an object's `fields`. */
+const membersKey = (parent: RawField): 'columns' | 'fields' =>
+  parent.type === 'object' ? 'fields' : 'columns';
+
+/** The sibling types of the members of a container, read before each member is checked. */
+function memberTypes(list: readonly unknown[]): Map<string, string> {
+  const types = new Map<string, string>();
+  for (const raw of list) {
+    if (isRecord(raw) && typeof raw.key === 'string' && typeof raw.type === 'string') {
+      types.set(raw.key, raw.type);
+    }
+  }
+  return types;
+}
+
 /**
- * The columns of a `table` (field or column) at `depth` (the top-level table is 1): each one by `checkField`,
- * the keys, `rowLabel` and `tags`, and the table columns recursively. A table column that would be level
- * `TABLE_MAX_DEPTH + 1` is `spec.tableTooDeep` at its `type`, and its content is not read.
+ * The members of a `table` (its columns) or of an `object` (its inner fields) at `depth` (the top-level field is
+ * 1): each one by `checkField`, the keys, then for a table `rowLabel` and `tags`, for an object the conditions of
+ * its fields, and the containers among them recursively. A table or an object that would be level
+ * `NESTING_MAX_DEPTH + 1` is `spec.nestingTooDeep` at its `type`, and its content is not read.
  */
-function checkColumns(
-  table: RawField,
+function checkMembers(
+  parent: RawField,
   ctx: z.RefinementCtx,
   p: (string | number)[],
   depth: number,
+  parentViaTable: boolean,
 ): void {
-  const cols = table.columns;
-  if (!cols || cols.length === 0) {
-    ctx.addIssue({
-      code: 'custom',
-      path: [...p, 'columns'],
-      message: 'required and not empty in a table',
-    });
+  const key = membersKey(parent);
+  const list = parent[key];
+  if (!list || list.length === 0) {
+    const required =
+      key === 'fields'
+        ? 'required and not empty in an object'
+        : 'required and not empty in a table';
+    ctx.addIssue({ code: 'custom', path: [...p, key], message: required });
     return;
   }
-  const colSeen = new Set<string>();
-  const colTypes = new Map<string, string>();
-  const colSiblings = new Map<string, string>();
-  for (const raw of cols) {
-    if (isRecord(raw) && typeof raw.key === 'string' && typeof raw.type === 'string') {
-      colSiblings.set(raw.key, raw.type);
-    }
-  }
-  cols.forEach((raw, j) => {
-    const cp = [...p, 'columns', j];
+  const scope: FieldScope = {
+    parent: parent.type === 'object' ? 'object' : 'table',
+    viaTable: parentViaTable || parent.type === 'table',
+  };
+  const seen = new Set<string>();
+  const types = new Map<string, string>();
+  const parsedMembers = new Map<string, RawField>();
+  const siblings = memberTypes(list);
+  list.forEach((raw, j) => {
+    const cp = [...p, key, j];
     const parsed = parseColumn(raw);
     if (!parsed.success) {
       for (const issue of parsed.error.issues)
         forwardIssue(ctx, issue, cp, false, KNOWN_SPEC_MSGS);
       return;
     }
-    const col = parsed.data;
-    if (colSeen.has(col.key)) {
-      addSpecIssue(ctx, [...cp, 'key'], specMsg('spec.keyRepeated', { key: col.key }));
+    const member = parsed.data;
+    if (seen.has(member.key)) {
+      addSpecIssue(ctx, [...cp, 'key'], specMsg('spec.keyRepeated', { key: member.key }));
+    } else {
+      parsedMembers.set(member.key, member);
     }
-    colSeen.add(col.key);
-    colTypes.set(col.key, col.type);
-    checkField(col, ctx, cp, true, colSiblings);
-    if (col.type === 'table') checkNestedColumn(col, ctx, cp, depth + 1);
+    seen.add(member.key);
+    types.set(member.key, member.type);
+    checkField(member, ctx, cp, scope, siblings);
+    if (member.type === 'table' || member.type === 'object') {
+      checkNestedMember(member, ctx, cp, depth + 1, scope.viaTable);
+    }
   });
-  checkRowLabel(table, colTypes, ctx, p);
+  if (parent.type === 'object')
+    checkInnerConditions(list, parsedMembers, ctx, [...p, key]);
+  else checkRowLabel(parent, types, ctx, p);
 }
 
-/** A `table` column at `depth`: past `TABLE_MAX_DEPTH` it is `spec.tableTooDeep` (its content is not read). */
-function checkNestedColumn(
-  column: RawField,
+/** A `table` or `object` member at `depth`: past `NESTING_MAX_DEPTH` it is `spec.nestingTooDeep` (its content is not read). */
+function checkNestedMember(
+  member: RawField,
   ctx: z.RefinementCtx,
   at: (string | number)[],
   depth: number,
+  viaTable: boolean,
 ): void {
-  if (depth > TABLE_MAX_DEPTH) {
-    addSpecIssue(ctx, [...at, 'type'], specMsg('spec.tableTooDeep', {}));
+  if (depth > NESTING_MAX_DEPTH) {
+    addSpecIssue(ctx, [...at, 'type'], specMsg('spec.nestingTooDeep', {}));
     return;
   }
-  checkColumns(column, ctx, at, depth);
+  checkMembers(member, ctx, at, depth, viaTable);
+}
+
+/** The types an inner `visibleWhen` may cite (the top-level rule: `enum`, `string` and `number`). */
+const CITABLE_INNER = new Set(['enum', 'string', 'number']);
+
+/**
+ * `visibleWhen` of the inner fields of an object (`formatVersion` 35): it reads only the siblings of the same
+ * object (an `enum`, `string` or `number`, never the field itself), with the values of the top-level rule. `required`
+ * with `visibleWhen` is allowed here: the subfield is required only while it is shown.
+ */
+function checkInnerConditions(
+  list: readonly unknown[],
+  members: ReadonlyMap<string, RawField>,
+  ctx: z.RefinementCtx,
+  at: (string | number)[],
+): void {
+  list.forEach((raw, j) => {
+    const parsed = parseColumn(raw);
+    if (!parsed.success || parsed.data.visibleWhen === undefined) return;
+    const when = parsed.data.visibleWhen;
+    if (!isRecord(when)) return;
+    for (const [key, wanted] of Object.entries(when)) {
+      const path = [...at, j, 'visibleWhen', key];
+      const problem = innerCiteProblem(key, members.get(key), parsed.data.key);
+      if (problem !== undefined) addSpecIssue(ctx, path, problem);
+      else checkInnerWhenValues(members.get(key), wanted, path, ctx);
+    }
+  });
+}
+
+/** Why an inner `visibleWhen` cannot cite `key`; `undefined` if it can. */
+function innerCiteProblem(
+  key: string,
+  target: RawField | undefined,
+  self: string,
+): SpecMsg | undefined {
+  if (target === undefined) return specMsg('spec.visibleWhenUnknownSibling', { key });
+  if (key === self) return specMsg('spec.visibleWhenSelf');
+  if (!CITABLE_INNER.has(target.type)) {
+    return specMsg('spec.visibleWhenFieldType', { key, type: target.type });
+  }
+  return undefined;
+}
+
+/** The value (or list of values) of an inner condition against the sibling it reads. */
+function checkInnerWhenValues(
+  target: RawField | undefined,
+  wanted: unknown,
+  path: (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  if (target === undefined) return;
+  const one = (value: unknown, at: (string | number)[]) => {
+    const problem = innerValueProblem(target, value);
+    if (problem !== undefined) addSpecIssue(ctx, at, problem);
+  };
+  if (!Array.isArray(wanted)) {
+    one(wanted, path);
+    return;
+  }
+  if (wanted.length === 0) addSpecIssue(ctx, path, 'cannot be empty');
+  wanted.forEach((item, i) => one(item, [...path, i]));
+}
+
+function innerValueProblem(target: RawField, value: unknown): SpecMsg | undefined {
+  if (target.type === 'string') {
+    return typeof value === 'string' ? undefined : specMsg('spec.mustBeText');
+  }
+  if (target.type === 'number') {
+    return typeof value === 'number' && Number.isFinite(value)
+      ? undefined
+      : specMsg('spec.valueMustBeNumber');
+  }
+  return typeof value === 'string' && (target.options ?? []).includes(value)
+    ? undefined
+    : specMsg('spec.notInOptions', { value: String(value) });
 }
 
 /** `rowLabel` names a `string` column of its own table, and `tags` need a `rowLabel`. */
@@ -1417,9 +1636,19 @@ const exampleShape = z
         z.string(),
         // The list of rows of a `table` field; the rows and cells are checked in
         // `checkExamples`, with the exact message and path.
-        z.union([z.string(), z.number(), z.null(), z.array(z.unknown())], {
-          error: 'must be text, a number or null (or a list of rows, in a table field)',
-        }),
+        z.union(
+          [
+            z.string(),
+            z.number(),
+            z.null(),
+            z.array(z.unknown()),
+            z.record(z.string(), z.unknown()),
+          ],
+          {
+            error:
+              'must be text, a number or null (or a list of rows in a table field, or an object in an object field)',
+          },
+        ),
       )
       .optional(),
     system: nonEmpty.optional(),
@@ -1441,6 +1670,8 @@ export interface ExampleField {
   readonly type: string;
   readonly options?: readonly string[] | undefined;
   readonly columns?: readonly unknown[] | undefined;
+  /** The inner fields of an `object` (`formatVersion` 35). */
+  readonly fields?: readonly unknown[] | undefined;
 }
 
 /**
@@ -1464,9 +1695,8 @@ export function checkExampleValues(
       report(at, specMsg('spec.notTypeField', { key: k }));
     } else if (value === null) {
       continue;
-    } else if (field.type === 'table') {
-      if (Array.isArray(value)) checkExampleRows(field, value, at, report);
-      else report(at, specMsg('spec.exampleTableNeedsRows'));
+    } else if (field.type === 'table' || field.type === 'object') {
+      checkExampleContainer(field, value, at, report);
     } else if (field.type === 'ref') {
       report(at, 'a "ref" field takes no value in an example');
     } else {
@@ -1501,6 +1731,75 @@ function checkExamples(
   });
 }
 
+/** The value of a `table` (a list of rows) or of an `object` (an object of its inner fields) at `at`. */
+function checkExampleContainer(
+  field: ExampleField,
+  value: unknown,
+  at: (string | number)[],
+  report: ExampleReport,
+): void {
+  if (field.type === 'object') {
+    checkExampleObject(field, value, at, report);
+  } else if (Array.isArray(value)) {
+    checkExampleRows(field, value, at, report);
+  } else {
+    report(at, specMsg('spec.exampleTableNeedsRows'));
+  }
+}
+
+/** The fields of an example container by key, as parsed (the members that do not parse are left out). */
+function exampleMembers(list: readonly unknown[] | undefined): Map<string, RawField> {
+  const members = new Map<string, RawField>();
+  for (const raw of list ?? []) {
+    const member = parseColumn(raw);
+    if (member.success) members.set(member.data.key, member.data);
+  }
+  return members;
+}
+
+/** One cell of a row or one inner value of an object: null clears, a `ref` takes none, else by its type. */
+function checkExampleCell(
+  member: RawField,
+  cell: unknown,
+  at: (string | number)[],
+  report: ExampleReport,
+): void {
+  if (cell === null) return;
+  if (member.type === 'ref') report(at, specMsg('spec.exampleRefCell'));
+  else if (member.type === 'table' || member.type === 'object') {
+    // A nested table (`formatVersion` 34) or an object (35): checked the same way, with the full path.
+    checkExampleContainer(member, cell, at, report);
+  } else {
+    const problem = valueProblem(member.type, member.options, cell);
+    if (problem !== undefined) report(at, problem);
+  }
+}
+
+/** The value of an `object` field's example: key → value of each inner field, at every level. */
+function checkExampleObject(
+  field: ExampleField,
+  value: unknown,
+  path: (string | number)[],
+  report: ExampleReport,
+): void {
+  if (!isRecord(value)) {
+    report(path, specMsg('spec.exampleObjectNeedsObject'));
+    return;
+  }
+  const members = exampleMembers(field.fields);
+  for (const [key, inner] of Object.entries(value)) {
+    const member = members.get(key);
+    if (member === undefined) {
+      report(
+        [...path, key],
+        specMsg('spec.exampleNotInnerField', { key, field: field.key }),
+      );
+    } else {
+      checkExampleCell(member, inner, [...path, key], report);
+    }
+  }
+}
+
 /** The rows of a `table` field's example: column → value objects, each cell of the column's type. */
 function checkExampleRows(
   field: ExampleField,
@@ -1508,11 +1807,7 @@ function checkExampleRows(
   path: (string | number)[],
   report: ExampleReport,
 ): void {
-  const columns = new Map<string, RawField>();
-  for (const raw of field.columns ?? []) {
-    const column = parseColumn(raw);
-    if (column.success) columns.set(column.data.key, column.data);
-  }
+  const columns = exampleMembers(field.columns);
   rows.forEach((row, i) => {
     const rowPath = [...path, i];
     if (typeof row !== 'object' || row === null || Array.isArray(row)) {
@@ -1524,17 +1819,8 @@ function checkExampleRows(
       const column = columns.get(key);
       if (column === undefined) {
         report(cellPath, specMsg('spec.exampleNotColumn', { key, field: field.key }));
-      } else if (cell === null) {
-        continue;
-      } else if (column.type === 'ref') {
-        report(cellPath, specMsg('spec.exampleRefCell'));
-      } else if (column.type === 'table') {
-        // A nested table (`formatVersion` 34): a list of rows, checked the same way, with the full path.
-        if (Array.isArray(cell)) checkExampleRows(column, cell, cellPath, report);
-        else report(cellPath, specMsg('spec.exampleTableNeedsRows'));
       } else {
-        const problem = valueProblem(column.type, column.options, cell);
-        if (problem !== undefined) report(cellPath, problem);
+        checkExampleCell(column, cell, cellPath, report);
       }
     }
   });
@@ -1547,12 +1833,10 @@ function checkStyleValue(
   path: (string | number)[],
   ctx: z.RefinementCtx,
 ): void {
-  if (field.type === 'table') {
-    if (Array.isArray(value))
-      checkExampleRows(field, value, path, (at, message) =>
-        addSpecIssue(ctx, at, message),
-      );
-    else addSpecIssue(ctx, path, specMsg('spec.exampleTableNeedsRows'));
+  if (field.type === 'table' || field.type === 'object') {
+    checkExampleContainer(field, value, path, (at, message) =>
+      addSpecIssue(ctx, at, message),
+    );
     return;
   }
   const problem = valueProblem(field.type, field.options, value);
@@ -2036,6 +2320,35 @@ function checkNestedTables(
   });
 }
 
+/**
+ * Before v35, an `object` (a top-level field, an inner field of an object or a `table` column) is
+ * `only allowed with formatVersion 35` at its `type`, at any level (the depth cap is `checkMembers`).
+ */
+function checkNoObjects(
+  layers: readonly {
+    annotationTypes: readonly { fields: readonly RawField[] }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const walk = (field: unknown, at: (string | number)[]) => {
+    if (!isRecord(field)) return;
+    if (field.type === 'object') {
+      addSpecIssue(ctx, [...at, 'type'], onlyFormat(OBJECT_FIELDS_VERSION));
+    }
+    for (const key of ['columns', 'fields'] as const) {
+      const members = field[key];
+      if (Array.isArray(members)) members.forEach((m, i) => walk(m, [...at, key, i]));
+    }
+  };
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        walk(field, ['layers', li, 'annotationTypes', ti, 'fields', fi]);
+      });
+    });
+  });
+}
+
 /** Before v38, `notes` on a type is `only allowed with formatVersion 38` at the exact path. */
 function checkNoNotes(
   layers: readonly { annotationTypes: readonly { notes?: unknown }[] }[],
@@ -2512,27 +2825,35 @@ function checkSources(
       type.fields.forEach((field, fi) => {
         const fp = [...tp, 'fields', fi];
         checkFieldSources(field.sources, fp, version, executable, ctx);
-        checkColumnSources(field.columns, fp, version, executable, ctx);
+        checkMemberSources(field, fp, version, executable, ctx);
       });
     });
   });
 }
 
-/** `checkFieldSources` over the columns of a table and, recursively, over those of its nested tables. */
-function checkColumnSources(
-  columns: readonly unknown[] | undefined,
+/**
+ * `checkFieldSources` over the columns of a table and the inner fields of an object and, recursively, over those
+ * of the tables and objects among them (`formatVersion` 34 and 35).
+ */
+function checkMemberSources(
+  parent: {
+    columns?: readonly unknown[] | undefined;
+    fields?: readonly unknown[] | undefined;
+  },
   at: (string | number)[],
   version: number,
   executable: ReadonlySet<string>,
   ctx: z.RefinementCtx,
 ): void {
-  (columns ?? []).forEach((raw, ci) => {
-    const column = parseColumn(raw);
-    if (!column.success) return;
-    const cp = [...at, 'columns', ci];
-    checkFieldSources(column.data.sources, cp, version, executable, ctx);
-    checkColumnSources(column.data.columns, cp, version, executable, ctx);
-  });
+  for (const key of ['columns', 'fields'] as const) {
+    (parent[key] ?? []).forEach((raw, ci) => {
+      const member = parseColumn(raw);
+      if (!member.success) return;
+      const cp = [...at, key, ci];
+      checkFieldSources(member.data.sources, cp, version, executable, ctx);
+      checkMemberSources(member.data, cp, version, executable, ctx);
+    });
+  }
 }
 
 /**
@@ -2627,9 +2948,11 @@ function checkFonts(
   });
 }
 
-/** Column `key` of a `table` field (read by the same shape as fields); `undefined` if none. */
-function columnOf(table: RawField, key: string): RawField | undefined {
-  for (const raw of table.columns ?? []) {
+/** Member `key` of a `table` (a column) or an `object` (an inner field), read by the same shape as fields; `undefined` if none. */
+function columnOf(container: RawField, key: string): RawField | undefined {
+  for (const raw of container.type === 'object'
+    ? (container.fields ?? [])
+    : (container.columns ?? [])) {
     const parsed = parseColumn(raw);
     if (parsed.success && parsed.data.key === key) return parsed.data;
   }
@@ -2801,6 +3124,7 @@ interface V14Field {
   readonly accepts?:
     { readonly annotations?: readonly unknown[] | undefined } | undefined;
   readonly columns?: readonly unknown[] | undefined;
+  readonly fields?: readonly unknown[] | undefined;
 }
 
 interface V11Layer {
@@ -2963,26 +3287,32 @@ function eachAccepts(
     const fieldPath = [...typePath, 'fields', fi];
     const own = field.accepts?.annotations;
     if (own !== undefined) visit(own, [...fieldPath, 'accepts', 'annotations']);
-    eachColumnAccepts(field.columns, fieldPath, visit);
+    eachColumnAccepts(field, fieldPath, visit);
   });
 }
 
-/** The `accepts` of the columns of a table, and of those of its nested tables (`formatVersion` 34). */
+/**
+ * The `accepts` of the members of a field: the columns of a table and the inner fields of an object, and of those
+ * of the tables and objects among them (`formatVersion` 34 and 35).
+ */
 function eachColumnAccepts(
-  columns: readonly unknown[] | undefined,
+  parent: {
+    columns?: readonly unknown[] | undefined;
+    fields?: readonly unknown[] | undefined;
+  },
   at: (string | number)[],
   visit: (annotations: readonly unknown[], path: (string | number)[]) => void,
 ): void {
-  (columns ?? []).forEach((column, ci) => {
-    const cp = [...at, 'columns', ci];
-    const inner =
-      isRecord(column) && isRecord(column.accepts) ? column.accepts : undefined;
-    const items = inner?.annotations;
-    if (Array.isArray(items)) visit(items, [...cp, 'accepts', 'annotations']);
-    if (isRecord(column) && Array.isArray(column.columns)) {
-      eachColumnAccepts(column.columns, cp, visit);
-    }
-  });
+  for (const key of ['columns', 'fields'] as const) {
+    (parent[key] ?? []).forEach((member, ci) => {
+      const cp = [...at, key, ci];
+      const inner =
+        isRecord(member) && isRecord(member.accepts) ? member.accepts : undefined;
+      const items = inner?.annotations;
+      if (Array.isArray(items)) visit(items, [...cp, 'accepts', 'annotations']);
+      if (isRecord(member)) eachColumnAccepts(member, cp, visit);
+    });
+  }
 }
 
 /**
@@ -3412,6 +3742,7 @@ export const specSchema = z
     // v31: the `color` and `icon` types and `appearance`. Before it, an error at the exact path.
     if (spec.formatVersion < STYLES_VERSION) checkNoV31Keys(spec.layers, ctx);
     if (spec.formatVersion < NESTED_TABLES_VERSION) checkNestedTables(spec.layers, ctx);
+    if (spec.formatVersion < OBJECT_FIELDS_VERSION) checkNoObjects(spec.layers, ctx);
     // v38: `notes` on the type. Before it, an error at the exact path.
     if (spec.formatVersion < CATALOG_NOTES_VERSION) checkNoNotes(spec.layers, ctx);
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.

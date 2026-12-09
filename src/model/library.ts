@@ -52,9 +52,11 @@ import { libraryIssue } from './libraryIssue';
 import {
   fieldReferences,
   imageChecks,
+  previewObject,
   previewRows,
   repeatChecks,
   rowsChecks,
+  unknownPathChecks,
 } from './libraryRows';
 import {
   MAX_IMAGES_TOTAL_BYTES,
@@ -193,20 +195,22 @@ function eachType(
   });
 }
 
-/** The type's fields by key; `table` columns come in as `table.column`, a nested table's as `table.sub.column`. */
+/**
+ * The type's fields by key; `table` columns come in as `table.column`, a nested table's as `table.sub.column`, and the
+ * inner fields of an `object` (also inside a table row) by their dotted path (`variant.category`).
+ */
 function fieldKeys(type: SpecAnnotationType): Map<string, SpecField> {
   const keys = new Map<string, SpecField>();
-  const addColumns = (prefix: string, columns: readonly SpecColumn[]): void => {
-    for (const column of columns) {
-      keys.set(`${prefix}.${column.key}`, column);
-      if (column.type === 'table') addColumns(`${prefix}.${column.key}`, column.columns);
+  const addMembers = (prefix: string, members: readonly SpecColumn[]): void => {
+    for (const member of members) {
+      const path = `${prefix}.${member.key}`;
+      keys.set(path, member);
+      if (member.type === 'table') addMembers(path, member.columns);
+      else if (member.type === 'object') addMembers(path, member.fields);
     }
   };
-  for (const field of type.fields) {
-    keys.set(field.key, field);
-    if (field.type === 'table') addColumns(field.key, field.columns);
-  }
-  return keys;
+  addMembers('', type.fields);
+  return new Map([...keys].map(([path, field]) => [path.slice(1), field]));
 }
 
 /**
@@ -978,6 +982,7 @@ function typeCoherence(
       typeId: type.id,
     });
   }
+  unknownPathChecks(type, path, where, out);
   remapIssues(pkg, path, out.issues, from);
   containerNameChecks(pkg, type, path, raw, out);
   // The `tokenRefs` already come with the written file's path (`parseComponent`).
@@ -1000,6 +1005,8 @@ function typeCoherence(
       });
     } else if (field.type === 'table') {
       previewRows(type, field, key, value, path, out);
+    } else if (field.type === 'object') {
+      previewObject(type, field, key, value, `preview.${key}`, path, out);
     } else if (Array.isArray(value)) {
       out.warning(path, `preview.${key}`, 'library.previewNotTable', {
         key,

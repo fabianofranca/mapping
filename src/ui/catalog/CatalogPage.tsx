@@ -76,6 +76,7 @@ const TYPE_LABEL = {
   color: 'catalog.page.type.color',
   icon: 'catalog.page.type.icon',
   table: 'catalog.page.type.table',
+  object: 'catalog.page.type.object',
   ref: 'catalog.page.type.ref',
 } as const;
 
@@ -87,7 +88,7 @@ interface FieldRow {
 function flatten(fields: readonly CatalogField[], depth = 0): FieldRow[] {
   return fields.flatMap((field) => [
     { field, depth },
-    ...flatten(field.columns ?? [], depth + 1),
+    ...flatten(field.columns ?? field.fields ?? [], depth + 1),
   ]);
 }
 

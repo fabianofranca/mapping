@@ -259,6 +259,7 @@ interface Owner {
   readonly type?: unknown;
   readonly completion?: unknown;
   readonly columns?: unknown;
+  readonly fields?: unknown;
 }
 
 /** The `completion` of one field or column: the version, the type, the rule count and each rule. */
@@ -293,11 +294,16 @@ function checkOwner(owner: Owner, path: Path, env: TokenEnv): void {
 
 function checkFieldAndColumns(field: Owner, path: Path, env: TokenEnv): void {
   checkOwner(field, path, env);
-  if (!Array.isArray(field.columns)) return;
-  field.columns.forEach((column: unknown, ci) => {
-    // A nested table (`formatVersion` 34) is a field-like owner with its own columns, at every level.
-    if (isObject(column)) checkFieldAndColumns(column, [...path, 'columns', ci], env);
-  });
+  // A nested table (`formatVersion` 34) and an object (`formatVersion` 35) are field-like owners with
+  // their own `columns` / `fields`, at every level.
+  for (const key of ['columns', 'fields'] as const) {
+    const list = field[key];
+    if (key === 'fields' && field.type !== 'object') continue;
+    if (!Array.isArray(list)) continue;
+    list.forEach((member: unknown, i) => {
+      if (isObject(member)) checkFieldAndColumns(member, [...path, key, i], env);
+    });
+  }
 }
 
 interface Layered {
@@ -363,10 +369,12 @@ function expandOwner(owner: unknown, tokens: unknown): unknown {
       completionSource: completion,
     };
   }
-  const before: unknown = owner.columns;
-  if (Array.isArray(before)) {
-    const columns = before.map((column: unknown) => expandOwner(column, tokens));
-    if (columns.some((column, i) => column !== before[i])) out = { ...out, columns };
+  for (const key of ['columns', 'fields'] as const) {
+    const before: unknown = owner[key];
+    if (!Array.isArray(before)) continue;
+    const members = before.map((member: unknown) => expandOwner(member, tokens));
+    if (members.some((member, i) => member !== before[i]))
+      out = { ...out, [key]: members };
   }
   return out;
 }

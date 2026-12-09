@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addTableRow,
   citationLabel,
   citationUrl,
   citeCandidates,
@@ -8,6 +9,7 @@ import {
   parseAnyRef,
   renameMarking,
   resolveCitation,
+  setTableCell,
   type CitationContext,
   type CitationTarget,
   type Project,
@@ -15,6 +17,7 @@ import {
   type ThreadAnchor,
 } from '../../src/model';
 import { nestedWorld } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
 import { build } from './refColumnFixtures';
 import { message, sampleThread } from './threadFixtures';
 
@@ -426,5 +429,119 @@ describe('nested rows as citation targets', () => {
     expect(here.filter((c) => c.target.kind === 'row').map((c) => c.target)).toEqual(
       ['V1', 'O1', 'X1', 'O2', 'V2', 'O3'].map(row),
     );
+  });
+});
+
+// A subfield is a citation target with a dotted key; a row inside an object is an ordinary row (stage #4557, OB3).
+describe('object subfields as citation targets', () => {
+  const world = (): Project => {
+    let p = objectProject((raw) => {
+      const avatar = raw.layers[0].annotationTypes[0];
+      avatar.fields[1].label = 'Variant';
+      avatar.fields[1].fields[1].label = 'Category';
+    });
+    p = addTableRow(p, 'A', 'filters.chips', 'C1');
+    p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'Primary');
+    p = addTableRow(p, 'L', 'items', 'R1');
+    p = addTableRow(p, 'L', 'items', 'T1', { rowId: 'R1', column: 'price.tiers' });
+    return p;
+  };
+  const ctx = ctxOf(world(), []);
+  const field = (key: string): CitationTarget => ({
+    kind: 'field',
+    annotationId: 'A',
+    key,
+  });
+
+  it.each([
+    ['variant.category', 'a/a/f/variant/f/category'],
+    ['meta.deep.note', 'a/a/f/meta/f/deep/f/note'],
+    ['title', 'a/a/f/title'],
+  ])('builds the URL of %s and it resolves to the same target', (key, path) => {
+    const url = urlOf(ctx, field(key));
+    expect(url).toBe(`mapping://My%20project/${path}`);
+    expect(resolveCitation(ctx, parseAnyRef(url!)!.ref)).toEqual({
+      found: true,
+      target: field(key),
+    });
+  });
+
+  it('a subfield that the type does not declare is cited by a URL that does not resolve', () => {
+    const url = urlOf(ctx, field('variant.nope'));
+    expect(resolveCitation(ctx, parseAnyRef(url!)!.ref).found).toBe(false);
+  });
+
+  it('a row of a table inside an object and one inside a row object have their own addresses', () => {
+    const chip: CitationTarget = {
+      kind: 'row',
+      annotationId: 'A',
+      key: 'filters',
+      rowId: 'C1',
+    };
+    const tier: CitationTarget = {
+      kind: 'row',
+      annotationId: 'L',
+      key: 'items',
+      rowId: 'T1',
+    };
+    expect(urlOf(ctx, chip)).toBe('mapping://My%20project/a/a/f/filters/f/chips/r/c1');
+    expect(urlOf(ctx, tier)).toBe(
+      'mapping://My%20project/a/l/f/items/r/r1/f/price/f/tiers/r/t1',
+    );
+    for (const target of [chip, tier]) {
+      const parsed = parseAnyRef(urlOf(ctx, target)!)!;
+      expect(resolveCitation(ctx, parsed.ref)).toEqual({ found: true, target });
+    }
+  });
+
+  it('labels a subfield with each level', () => {
+    expect(citationLabel(ctx, field('variant.category'), UNNAMED)).toBe(
+      'Variant › Category',
+    );
+  });
+
+  it('the here group lists the subfields right after their object, then the rows of the tree', () => {
+    const here = citeCandidates(ctx, '', { kind: 'annotation', id: 'A' }, OPTIONS).filter(
+      (c) => c.group === 'here',
+    );
+    const keys = here.map((c) =>
+      c.target.kind === 'field'
+        ? c.target.key
+        : c.target.kind === 'row'
+          ? `row:${c.target.rowId}`
+          : '?',
+    );
+    expect(keys).toEqual([
+      'title',
+      'variant',
+      'variant.kind',
+      'variant.category',
+      'variant.label',
+      'variant.url',
+      'variant.size',
+      'form',
+      'form.formId',
+      'form.fieldName',
+      'filters',
+      'filters.mode',
+      'filters.chips',
+      'row:C1',
+      'meta',
+      'meta.owner',
+      'meta.deep',
+      'meta.deep.note',
+      'meta.deep.count',
+      'link',
+    ]);
+    expect(here.find((c) => c.label === 'Variant › Category')?.detail).toBe(
+      'Avatar › Variant › Category',
+    );
+  });
+
+  it('a subfield inside a row is not listed: its row is', () => {
+    const here = citeCandidates(ctx, '', { kind: 'annotation', id: 'L' }, OPTIONS).filter(
+      (c) => c.group === 'here',
+    );
+    expect(here.map((c) => c.target.kind)).toEqual(['field', 'row', 'row']);
   });
 });

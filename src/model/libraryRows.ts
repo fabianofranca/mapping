@@ -1,5 +1,5 @@
 import { isRowsNode, isRunsKey, rowScopeKeys } from './components/componentFormat';
-import { isReservedFieldName } from './components/expressions';
+import { fieldRoot, isReservedFieldName } from './components/expressions';
 import { isRecord } from './isRecord';
 import type { ModelMessageTemplateCode } from './messages';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
@@ -58,26 +58,48 @@ function resolveField(
   fields: ReadonlyMap<string, SpecField>,
 ): Resolved {
   if (typeof key !== 'string') return { kind: 'none' };
+  const [root = '', ...rest] = key.split('.');
   for (const scope of scopes) {
-    const column = scope.columns?.get(key);
+    const column = scope.columns?.get(root);
     if (column === undefined) continue;
-    return column.type === 'table'
-      ? {
-          kind: 'table',
-          scope: { path: `${scope.path}.${key}`, columns: columnMap(column.columns) },
-          topLevel: null,
-        }
-      : { kind: 'other', fieldType: column.type };
+    return memberResolved(memberAt(column, rest), `${scope.path}.${key}`, null);
   }
-  const field = fields.get(key);
-  if (field === undefined) return { kind: 'missing' };
-  return field.type === 'table'
-    ? {
-        kind: 'table',
-        scope: { path: key, columns: columnMap(field.columns) },
-        topLevel: key,
-      }
-    : { kind: 'other', fieldType: field.type };
+  const field = fields.get(root);
+  return field === undefined
+    ? { kind: 'missing' }
+    : memberResolved(memberAt(field, rest), key, root);
+}
+
+/** What a member (a column or a field, at the end of a path) is to a rows node: a table with its columns, or another kind. */
+function memberResolved(
+  member: SpecColumn | undefined,
+  path: string,
+  topLevel: string | null,
+): Resolved {
+  if (member === undefined) return { kind: 'missing' };
+  return member.type === 'table'
+    ? { kind: 'table', scope: { path, columns: columnMap(member.columns) }, topLevel }
+    : { kind: 'other', fieldType: member.type };
+}
+
+function reachedMember(
+  root: SpecColumn | undefined,
+  rest: readonly string[],
+): SpecColumn | undefined {
+  return root === undefined ? undefined : memberAt(root, rest);
+}
+
+/** The member a dotted path reaches from `root`: each part after the first is an inner field of an `object`. */
+export function memberAt(
+  root: SpecColumn,
+  rest: readonly string[],
+): SpecColumn | undefined {
+  let member: SpecColumn | undefined = root;
+  for (const part of rest) {
+    member =
+      member?.type === 'object' ? member.fields.find((f) => f.key === part) : undefined;
+  }
+  return member;
 }
 
 const scopeOf = (resolved: Resolved): RowScope =>
@@ -213,9 +235,10 @@ function rowCitationIssues(
     fieldReferences(node[rowKey], `${at}.${rowKey}`, inner, false, true);
   const own = chain[0] as RowScope;
   for (const [name, where] of inner) {
-    if (chain.some((scope) => scope.columns?.has(name) === true)) continue;
-    if (fields.has(name)) {
-      used.add(name);
+    const root = fieldRoot(name);
+    if (chain.some((scope) => scope.columns?.has(root) === true)) continue;
+    if (fields.has(root)) {
+      used.add(root);
     } else if (own.columns !== undefined) {
       report(where, 'library.repeatRowUnknownColumn', {
         name,
@@ -307,8 +330,10 @@ export function rowsChecks(
   const check = (key: string, at: string, scopes: readonly RowScope[]): void => {
     // The innermost enclosing row that has a column of this name decides, whatever its type (as the engine reads it:
     // the column shadows the type's field); with none, the name reads the type's field.
-    const column = scopes.map((s) => s.columns?.get(key)).find((c) => c !== undefined);
-    const fieldType = column !== undefined ? column.type : fields.get(key)?.type;
+    const [root = '', ...rest] = key.split('.');
+    const column = scopes.map((s) => s.columns?.get(root)).find((c) => c !== undefined);
+    const start = column ?? fields.get(root);
+    const fieldType = start === undefined ? undefined : memberAt(start, rest)?.type;
     if (fieldType !== undefined && fieldType !== 'table')
       out.error(path, at, 'library.rowsNotTable', { key, fieldType, typeId: type.id });
   };
@@ -352,25 +377,45 @@ function imageSrcIssue(
   fields: ReadonlyMap<string, SpecField>,
   out: RowIssueSink,
 ): void {
-  const scope = scopes.find((s) => s.columns?.has(key) === true);
-  const column = scope?.columns?.get(key);
-  if (column !== undefined) {
-    if (column.type !== 'string')
-      out.error(path, at, 'library.imageColumnNotString', {
-        key,
-        table: scope?.path ?? '',
-        typeId: type.id,
-        fieldType: column.type,
-      });
-    return;
-  }
-  const own = fields.get(key);
-  if (own !== undefined && own.type !== 'string')
+  const [root = '', ...rest] = key.split('.');
+  const scope = scopes.find((s) => s.columns?.has(root) === true);
+  const rootColumn = scope?.columns?.get(root);
+  // A path that leads nowhere is the library's "unknown path" warning, not a kind error.
+  const reached = reachedMember(rootColumn ?? fields.get(root), rest);
+  if (reached === undefined || reached.type === 'string') return;
+  if (rootColumn !== undefined)
+    out.error(path, at, 'library.imageColumnNotString', {
+      key,
+      table: scope?.path ?? '',
+      typeId: type.id,
+      fieldType: reached.type,
+    });
+  else
     out.error(path, at, 'library.imageFieldNotString', {
       key,
-      fieldType: own.type,
+      fieldType: reached.type,
       typeId: type.id,
     });
+}
+
+/**
+ * A dotted path the drawing reads (`variant.label`) that the type's `object` fields do not have: a warning at the node
+ * that reads it, naming the path. The root that is not a field of the type is `library.fieldUndeclared`, not this.
+ * `where` is `fieldReferences` of the template: each name with the path of its first citation.
+ */
+export function unknownPathChecks(
+  type: SpecAnnotationType,
+  path: string,
+  where: ReadonlyMap<string, string>,
+  out: RowIssueSink,
+): void {
+  for (const [name, at] of where) {
+    if (!name.includes('.')) continue;
+    const [root = '', ...rest] = name.split('.');
+    const start = type.fields.find((f) => f.key === root);
+    if (start !== undefined && memberAt(start, rest) === undefined)
+      out.warning(path, at, 'library.fieldPathUnknown', { path: name, typeId: type.id });
+  }
 }
 
 /**
@@ -417,7 +462,7 @@ function previewTable(
   });
 }
 
-/** One cell of a `preview` row: an unknown column, a list in a column that is not a table, or a nested table's rows. */
+/** One cell of a `preview` row: an unknown column, or the member the column describes. */
 function previewCell(
   type: SpecAnnotationType,
   column: SpecColumn | undefined,
@@ -434,12 +479,57 @@ function previewCell(
       key: tableKey,
       typeId: type.id,
     });
-  } else if (column.type === 'table') {
-    previewTable(type, column.columns, `${tableKey}.${name}`, cell, at, path, out);
-  } else if (Array.isArray(cell)) {
-    out.warning(path, at, 'library.previewNotTable', {
-      key: `${tableKey}.${name}`,
-      typeId: type.id,
-    });
+    return;
+  }
+  previewMember(type, column, `${tableKey}.${name}`, cell, at, path, out);
+}
+
+/** The value of a member of a table row or an object: a nested table's rows, an object, or a simple value (never a list). */
+function previewMember(
+  type: SpecAnnotationType,
+  member: SpecColumn,
+  key: string,
+  value: unknown,
+  at: string,
+  path: string,
+  out: RowIssueSink,
+): void {
+  if (member.type === 'table') {
+    previewTable(type, member.columns, key, value, at, path, out);
+  } else if (member.type === 'object') {
+    previewObject(type, member, key, value, at, path, out);
+  } else if (Array.isArray(value)) {
+    out.warning(path, at, 'library.previewNotTable', { key, typeId: type.id });
+  }
+}
+
+/**
+ * The `preview` of an `object` field is an object whose keys are inner fields of it, at every level (an inner table's
+ * rows and an inner object are checked the same way). The path of a finding is the whole one: `preview.variant.chips[0].name`.
+ */
+export function previewObject(
+  type: SpecAnnotationType,
+  field: Extract<SpecColumn, { type: 'object' }>,
+  key: string,
+  value: unknown,
+  at: string,
+  path: string,
+  out: RowIssueSink,
+): void {
+  if (value === null) return;
+  if (!isRecord(value)) {
+    out.warning(path, at, 'library.previewObjectNotObject', { key, typeId: type.id });
+    return;
+  }
+  const byKey = columnMap(field.fields);
+  for (const [name, inner] of Object.entries(value)) {
+    const member = byKey.get(name);
+    if (member === undefined)
+      out.warning(path, `${at}.${name}`, 'library.previewObjectKeyUnknown', {
+        name,
+        key,
+        typeId: type.id,
+      });
+    else previewMember(type, member, `${key}.${name}`, inner, `${at}.${name}`, path, out);
   }
 }

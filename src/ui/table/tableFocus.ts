@@ -14,6 +14,13 @@ function controlOf(cell: Element): HTMLElement | null {
   return cell.querySelector<HTMLElement>(CONTROLS) ?? cell.querySelector('button');
 }
 
+/** The field of the side pane with the focus key, or `undefined`. */
+function paneField(root: ParentNode, focusKey: string): Element | undefined {
+  return [...root.querySelectorAll<HTMLElement>('[data-table-aside] [data-focus]')].find(
+    (el) => el.dataset['focus'] === focusKey,
+  );
+}
+
 /**
  * The cell the focus goes to: the `column`'s cell of the row (the grid's `data-focus`), or the
  * row's first cell. `null` while the row is not drawn.
@@ -28,6 +35,10 @@ export function findTableCell(
     (el) => el.dataset['rowId'] === rowId,
   );
   if (!row) return null;
+  // A subfield of an object cell (`price.amount`) lives in the side pane, not in a cell of the row (decision 28 of #4557).
+  const inPane =
+    column === null ? undefined : paneField(root, `${fieldKey}:${rowId}:${column}`);
+  if (inPane) return controlOf(inPane);
   const cells = [...row.querySelectorAll<HTMLElement>('[data-cell-value]')];
   const wanted = column === null ? undefined : `${fieldKey}:${rowId}:${column}`;
   const cell = cells.find((c) => c.dataset['focus'] === wanted) ?? cells[0];

@@ -287,6 +287,74 @@ describe('importMeasured: booleans per specialization', () => {
   });
 });
 
+describe('an object field (OB5)', () => {
+  // `origins` and `sources` are refused after formatVersion 21 and `object` needs 35: the sources are put on the
+  // parsed spec, as an older library that was upgraded would still carry them.
+  const chip = (objectPath: string | undefined) => {
+    const raw = rawSpec(35, []);
+    delete raw.origins;
+    raw.layers[0].annotationTypes = [
+      {
+        id: 'chip',
+        name: 'Chip',
+        fields: [
+          {
+            key: 'variant',
+            type: 'object',
+            fields: [
+              { key: 'label', type: 'string' },
+              { key: 'kind', type: 'enum', options: ['a', 'b'] },
+              { key: 'note', type: 'string' },
+            ],
+          },
+        ],
+      },
+    ];
+    const parsed = spec(raw);
+    const type = parsed.layers[0]!.annotationTypes[0]!;
+    const variant = type.fields[0] as unknown as Json;
+    const [label, kind, note] = variant.fields as [Json, Json, Json];
+    const at = (path: string, values?: Record<string, string>) => [
+      { system: 'dom', path, ...(values ? { values } : {}) },
+    ];
+    label.sources = at('label');
+    kind.sources = at('kind', { x: 'b' });
+    note.sources = at('note');
+    if (objectPath !== undefined) variant.sources = at(objectPath);
+    (type as Json).sources = [{ system: 'dom', name: 'chip' }];
+    (parsed as Json).origins = [MEASURED];
+    return parsed;
+  };
+  const tree = (props: Json) => ({
+    type: 'chip',
+    classes: ['chip'],
+    rect: { x: 0, y: 0, width: 40, height: 20 },
+    props,
+  });
+
+  it('nests the inner fields read below the object source path', () => {
+    const r = importMeasured([chip('variant')], {
+      system: 'dom',
+      tree: tree({ variant: { label: 'Hi', kind: 'x' } }),
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.markings[0]?.values).toEqual({ variant: { label: 'Hi', kind: 'b' } });
+  });
+
+  it('with no source on the object, the inner paths are relative to the props', () => {
+    const r = importMeasured([chip(undefined)], {
+      system: 'dom',
+      tree: tree({ label: 'Hi' }),
+    });
+    expect(r.markings[0]?.values).toEqual({ variant: { label: 'Hi' } });
+  });
+
+  it('brings nothing when no inner field is found', () => {
+    const r = importMeasured([chip('variant')], { system: 'dom', tree: tree({}) });
+    expect(r.markings[0]?.values).toEqual({});
+  });
+});
+
 const NODE = { type: 'type', props: 'props', children: 'children' };
 const SCREEN = { width: 100, height: 100, roots: [{ path: 'root' }] };
 

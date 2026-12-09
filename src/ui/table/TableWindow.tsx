@@ -34,6 +34,7 @@ import { OpenMarkContext } from '../review/ChangeMark';
 import { useReviewItemExtension, useShownReviewItem } from '../review/reviewItem';
 import { ToolWindow } from '../ToolWindow';
 import { BoundTable, styledTableRows, type NestedLevel } from './BoundTable';
+import { ObjectPane } from './ObjectPane';
 import { findTableCell } from './tableFocus';
 import { TableNavigator, type TableTable } from './TableNavigator';
 import { TableWindowActions } from './TableWindowActions';
@@ -206,14 +207,31 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
                 bindLevel={(level, index) => {
                   const bound = levelBinding(shown.fields, location, level.rows, index);
                   if (!bound) return null;
+                  const levelReadOnly = readOnly || (index > 0 && followsStyle);
                   return {
+                    aside: (ctx, rowId) => {
+                      const row = level.rows.find((r) => r._id === rowId);
+                      return row ? (
+                        <ObjectPane
+                          key={row._id}
+                          project={project}
+                          annotation={shown.annotation}
+                          readOnly={levelReadOnly}
+                          onGoToAnnotation={panel.onGoToAnnotation}
+                          rootKey={location.fieldKey}
+                          table={bound.field}
+                          row={row}
+                          subTables={ctx.subTables}
+                        />
+                      ) : null;
+                    },
                     render: (ctx) => (
                       <BoundTable
                         field={bound.field}
                         {...(bound.level ? { level: bound.level } : {})}
                         annotation={shown.annotation}
                         project={project}
-                        readOnly={readOnly || (index > 0 && followsStyle)}
+                        readOnly={levelReadOnly}
                         onGoToAnnotation={panel.onGoToAnnotation}
                         subTables={ctx.subTables}
                         chrome="pane"
