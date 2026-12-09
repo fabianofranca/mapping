@@ -13,6 +13,7 @@ import {
   type Layer,
   type Project,
 } from '../model';
+import { pathText, toPath } from '../model/objectPath';
 import { fieldDisplay } from '../model/specFieldDisplay';
 import {
   expandSections,
@@ -24,7 +25,7 @@ import { IssueBadge } from './AnnotationSummary';
 import { CodeDefinitions } from './CodeDefinitions';
 import { CommitInput } from './CommitInput';
 import { CopyButtons, ItemMenu } from './CopyActions';
-import { useDetailsExtension } from './DetailsExtension';
+import { hasContent, useDetailsExtension } from './DetailsExtension';
 import { useSplitHeader } from './useSplitHeader';
 import { Dialog } from './Dialog';
 import { LinkedRow } from './LinkedAnnotations';
@@ -53,12 +54,6 @@ interface AnnotationEditorProps {
   readonly readOnly: boolean;
 }
 
-/** What an extension answered counts only when it draws something: not `''`, `[]` or `false`. */
-function hasContent(c: unknown): boolean {
-  if (c === undefined || c === null || c === false || c === '') return false;
-  return !(Array.isArray(c) && c.length === 0);
-}
-
 /** Confirmation of a deletion that breaks references (annotation or tuple). */
 type PendingDelete =
   | { readonly kind: 'annotation'; readonly brokenRefs: number; readonly linked: number }
@@ -69,23 +64,36 @@ type PendingDelete =
       readonly brokenRefs: number;
     };
 
-/** A "go to" link to a field inside a collapsed group opens the group, so the field is in the DOM. */
+/**
+ * A "go to" link to a field inside a collapsed group (or a collapsed object section: the focus key of a subfield is its
+ * dotted path) opens them, so the field is in the DOM.
+ */
 function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
   const { ui } = useEditor();
   const focusedField =
     ui.focusAnnotation.value === annotation.id ? ui.focusField.value : null;
   const resolved = typeOfAnnotation(project, annotation);
-  const group =
-    focusedField === null
-      ? undefined
-      : resolved?.type.fields.find((f) => f.key === focusedField)?.group;
-  const sectionId =
-    group === undefined || !resolved
-      ? null
-      : `${resolved.spec.id}/${resolved.type.id}/${group}`;
+  const path = focusedField === null ? [] : toPath(focusedField);
+  const group = resolved?.type.fields.find((f) => f.key === path[0])?.group;
+  const base = resolved ? `${resolved.spec.id}/${resolved.type.id}` : null;
+  // The sections above the field: its group and every object it is inside of.
+  const sectionIds =
+    base === null
+      ? []
+      : [
+          ...(group === undefined ? [] : [`${base}/${group}`]),
+          ...path
+            .slice(0, -1)
+            .map((_, i) => `${base}/object:${pathText(path.slice(0, i + 1))}`),
+        ];
+  const sectionsKey = sectionIds.join('\n');
   useEffect(() => {
-    if (sectionId !== null) expandSections(ui, [{ kind: 'fieldGroup', id: sectionId }]);
-  }, [ui, sectionId, focusedField]);
+    if (sectionsKey === '') return;
+    expandSections(
+      ui,
+      sectionsKey.split('\n').map((id) => ({ kind: 'fieldGroup', id }) as const),
+    );
+  }, [ui, sectionsKey, focusedField]);
 }
 
 /** Fields of the typed annotation; nonexistent type: read-only values and "Convert". */
@@ -145,12 +153,12 @@ function TypedBody({
   const ctx = { project: fieldProject, annotation, readOnly, onGoToAnnotation };
   const { type } = resolved;
   // A hidden field still shows with a pending item of its own (a `table` field also with one on
-  // a row, #3086), a review mark or text below it.
+  // a row, #3086; an `object` field also with one on a subfield), a review mark or text below it.
   const keep = new Set(
     type.fields
       .filter(
         (f) =>
-          issues.some((i) => i.key === f.key) ||
+          issues.some((i) => i.key === f.key || i.key?.startsWith(`${f.key}.`)) ||
           hasContent(ext?.mark(annotation.id, `values.${f.key}`)) ||
           hasContent(ext?.below(annotation.id, `values.${f.key}`)),
       )

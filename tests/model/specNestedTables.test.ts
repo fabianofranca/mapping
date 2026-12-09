@@ -1,17 +1,18 @@
 // `formatVersion` 34 (stage #4119, NT1; decisions 10 to 13): a `table` column inside a `table` field's
-// `columns`, up to TABLE_MAX_DEPTH levels (the top-level table is level 1). Valid from 34; before it
-// `only allowed with formatVersion 34` at `…columns[c].type`; the fifth level is `spec.tableTooDeep`
+// `columns`, up to NESTING_MAX_DEPTH levels (the top-level table is level 1). Valid from 34; before it
+// `only allowed with formatVersion 34` at `…columns[c].type`; the fifth level is `spec.nestingTooDeep`
 // at its path; the rules of a column hold at every level; the example rows are checked at every level.
 import { describe, expect, it } from 'vitest';
 import { SPEC_FORMAT_VERSION, SPEC_FORMAT_VERSIONS, parseSpec } from '../../src/model';
-import { TABLE_MAX_DEPTH } from '../../src/model/spec';
+import { NESTING_MAX_DEPTH } from '../../src/model/spec';
 import { specMessages } from '../../src/model/messages/spec';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const TYPE = 'layers[0].annotationTypes[0]';
 const FIELD = `${TYPE}.fields[0]`;
-const TOO_DEEP = 'a table nests at most 4 levels; the top-level table is level 1';
+const TOO_DEEP =
+  'a field nests at most 4 levels of tables and objects; the top-level field is level 1';
 
 /**
  * The columns of a table that has `levels - 1` tables below it, one inside the other: `name` and `state`,
@@ -88,10 +89,11 @@ const variations = (s: Json): Json => s.layers[0].annotationTypes[0].fields[0];
 const OPTIONS = `${FIELD}.columns[1]`;
 
 describe('formatVersion 34: the nested table column', () => {
-  it('38 is the current version and the cap is 4 levels', () => {
+  it('38 is the current version, 34 is still accepted and the cap is 4 levels across tables and objects', () => {
     expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(34);
-    expect(TABLE_MAX_DEPTH).toBe(4);
+    expect(SPEC_FORMAT_VERSIONS).toContain(35);
+    expect(NESTING_MAX_DEPTH).toBe(4);
   });
 
   it('a table column inside a table is valid in 34 and is kept in the parsed spec', () => {
@@ -159,12 +161,12 @@ describe('formatVersion 34: the nested table column', () => {
     expect(tooDeep).toHaveLength(1);
     expect(tooDeep[0]).toMatchObject({
       path: `${FIELD}.columns[2].columns[2].columns[2].columns[2].type`,
-      code: 'spec.tableTooDeep',
+      code: 'spec.nestingTooDeep',
     });
   });
 
   it('the depth cap message is in the catalog', () => {
-    expect(specMessages['spec.tableTooDeep']).toBe(TOO_DEEP);
+    expect(specMessages['spec.nestingTooDeep']).toBe(TOO_DEEP);
   });
 
   it('a table column at level 3 needs columns, not empty', () => {

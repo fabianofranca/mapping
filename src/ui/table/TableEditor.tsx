@@ -62,6 +62,8 @@ export interface TableEditorProps {
    * (the creation form), the cell shows the unavailable selector.
    */
   readonly renderRefCell?: TableGridProps['renderRefCell'];
+  /** Draws the cell of an `object` column (the one-line summary); without it the cell is empty. */
+  readonly renderObjectCell?: TableGridProps['renderObjectCell'];
   /**
    * `linkedRef` of a `string` column (needs the project): returns the targets and the joint
    * write of the cell. Without it (the creation form), only the fixed suggestions apply.

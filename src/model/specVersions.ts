@@ -34,7 +34,7 @@ import { templateMessage, type ModelMessageTemplateCode } from './messages';
 // layer), the field is the `key` within the type, the option is the text within the `enum` field,
 // the example is the `name` within the type and the font is the `family` + `weight` + `style` pair.
 //
-// `table` columns count as fields of the type: a removed column, one with a changed `type`, one
+// `table` columns and the inner fields of an `object` (stage #4557) count as fields of the type: a removed column, one with a changed `type`, one
 // that became required or a new one already required is a break, with the same code as fields. The
 // `path` points to the column (`layers[0].annotationTypes[1].fields[2].columns[0]`) and the
 // `fieldKey` has the format `table.column` (`table.column.subcolumn` for a nested column); a migration step covers the column by citing the same
@@ -103,23 +103,28 @@ function said(
   return { message: m.text, messageCode: code, messageParams: params };
 }
 
-/** Where we are: the type and, inside a `table`, the table's field. */
+/** Where we are: the type and, inside a `table` or an `object`, the holder's dotted path. */
 interface Where {
   readonly typeId: string;
-  /** Path of the field list (`...annotationTypes[1].fields`) or of the columns (`...columns`). */
+  /** Path of the field list (`...annotationTypes[1].fields`), of the columns (`...columns`) or of the inner fields (`...fields`). */
   readonly listPath: string;
-  /** Key of the `table` when the list is the columns one; the dotted path (`variations.options`) for a nested table. */
+  /** The dotted path of the holder (`variations.options`, `variant`, `items.price`) when the list is not the type's own. */
   readonly tableKey?: string;
+  /** The holder is an `object` (decision 22 of #4557): its inner fields read as fields named by their path. */
+  readonly inObject?: boolean;
 }
 
 const fieldKeyOf = (w: Where, key: string): string =>
   w.tableKey === undefined ? key : `${w.tableKey}.${key}`;
 
-/** Parameters of the phrase for a field or column; `ref` is the `table.column` that the step cites. */
+/**
+ * Parameters of the phrase for a field or column; `ref` is the `table.column` that the step cites. An inner field of
+ * an object is a field of the type named by its path (`variant.category`), which is also what the step cites.
+ */
 function subjectParams(w: Where, key: string): Params {
-  return w.tableKey === undefined
-    ? { key, typeId: w.typeId }
-    : { key, typeId: w.typeId, table: w.tableKey, ref: fieldKeyOf(w, key) };
+  if (w.tableKey === undefined) return { key, typeId: w.typeId };
+  if (w.inObject === true) return { key: fieldKeyOf(w, key), typeId: w.typeId };
+  return { key, typeId: w.typeId, table: w.tableKey, ref: fieldKeyOf(w, key) };
 }
 
 /** The field's code or the column's, depending on where we are (one code per variant). */
@@ -127,7 +132,24 @@ const variant = (
   w: Where,
   field: ModelMessageTemplateCode,
   column: ModelMessageTemplateCode,
-): ModelMessageTemplateCode => (w.tableKey === undefined ? field : column);
+): ModelMessageTemplateCode =>
+  w.tableKey === undefined || w.inObject === true ? field : column;
+
+/** Where the members of a `table` or `object` field are: its `columns` or its `fields`, and what the holder is. */
+function innerWhere(
+  w: Where,
+  holder: { readonly type: string },
+  path: string,
+  key: string,
+): Where {
+  const inObject = holder.type === 'object';
+  return {
+    typeId: w.typeId,
+    listPath: `${path}.${inObject ? 'fields' : 'columns'}`,
+    tableKey: key,
+    inObject,
+  };
+}
 
 function forwardFields(
   previous: readonly SpecField[],
@@ -210,7 +232,14 @@ function forwardFields(
       forwardFields(
         old.columns,
         field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: base.fieldKey },
+        innerWhere(w, field, path, base.fieldKey),
+        out,
+      );
+    } else if (old.type === 'object' && field.type === 'object') {
+      forwardFields(
+        old.fields,
+        field.fields,
+        innerWhere(w, field, path, base.fieldKey),
         out,
       );
     }
@@ -261,12 +290,9 @@ function goneFields(
         });
       });
     } else if (old.type === 'table' && field.type === 'table') {
-      goneFields(
-        old.columns,
-        field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: fieldKey },
-        out,
-      );
+      goneFields(old.columns, field.columns, innerWhere(w, field, path, fieldKey), out);
+    } else if (old.type === 'object' && field.type === 'object') {
+      goneFields(old.fields, field.fields, innerWhere(w, field, path, fieldKey), out);
     }
   });
 }

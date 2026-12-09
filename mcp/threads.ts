@@ -34,11 +34,13 @@ import {
   type RowAnyRef,
   type PeopleDirectory,
   type Project,
+  type TableRow,
   type Thread,
   type ThreadAnchor,
   type ThreadAuthor,
   type ThreadMessage,
 } from '../src/model';
+import { getIn, toPath } from '../src/model/objectPath';
 import { rowAddress, tableShapeOfField } from '../src/model/rowAddress';
 import { ToolError } from './errors';
 import { loadProjectPeople } from './people';
@@ -312,7 +314,11 @@ function partValue(env: Env, target: CitationTarget): unknown {
   const owner =
     'annotationId' in target ? annotationOf(env, target.annotationId) : undefined;
   if (target.kind === 'field') {
-    return (owner ? meaningValues(env.refs.project, owner)?.[target.key] : null) ?? null;
+    return (
+      (owner
+        ? getIn(meaningValues(env.refs.project, owner) ?? undefined, toPath(target.key))
+        : null) ?? null
+    );
   }
   if (target.kind === 'entry') {
     return owner?.entries.find((e) => e.id === target.entryId)?.value ?? null;
@@ -1218,41 +1224,67 @@ function entryView(item: ResolvedItem, annotation: Annotation, base: SubBase): J
 function fieldView(item: ResolvedItem, annotation: Annotation, base: SubBase): Json {
   const sub = item.sub as Extract<NonNullable<ResolvedItem['sub']>, { type: 'field' }>;
   const target: PartTarget = { kind: 'field', annotationId: annotation.id, key: sub.key };
+  const values = meaningValues(item.refs.project, annotation) ?? undefined;
   return {
     kind: 'field',
     ref: partRefOf(item.refs.projectName, item.refs.project, target),
     ...base,
+    // The dotted path from the top-level field through objects (`variant.category`).
     key: sub.key,
-    value: meaningValues(item.refs.project, annotation)?.[sub.key] ?? null,
+    value: getIn(values, toPath(sub.key)) ?? null,
   };
+}
+
+/** The `cell` of a row address, when it has one (the address of the row itself has none). */
+function cellOf(sub: RowAnyRef): { cell?: string } {
+  return sub.cell === undefined ? {} : { cell: sub.cell };
+}
+
+/** The subfield or column below the addressed row: its dotted path and its value; nothing for a plain row address. */
+function cellView(sub: RowAnyRef, row: TableRow | undefined): Json {
+  if (sub.cell === undefined) return {};
+  return { cell: sub.cell, cellValue: getIn(row, toPath(sub.cell)) ?? null };
+}
+
+/** The row a `resolve` of a row address designates, with the row's stored (top-level) key. */
+function rowOf(item: ResolvedItem, annotation: Annotation, sub: RowAnyRef) {
+  const { refs } = item;
+  const resolution = resolveCitation(
+    { project: refs.project, threads: [], proposals: [] },
+    sub,
+  );
+  const rowId =
+    resolution.found && resolution.target.kind === 'row' ? resolution.target.rowId : '';
+  // The stored key of a row target is the top-level field's (`filters` for `filters.chips`).
+  const key = toPath(sub.key)[0] ?? sub.key;
+  const found = findTableRow(
+    annotation.values?.[key],
+    tableShapeOfField(refs.project, annotation, key),
+    rowId,
+  );
+  return { key, rowId, found };
 }
 
 function rowView(item: ResolvedItem, annotation: Annotation, base: SubBase): Json {
   const sub = item.sub as Extract<NonNullable<ResolvedItem['sub']>, { type: 'row' }>;
   const { refs } = item;
-  const ctx = { project: refs.project, threads: [], proposals: [] };
-  const resolution = resolveCitation(ctx, sub);
-  const rowId =
-    resolution.found && resolution.target.kind === 'row' ? resolution.target.rowId : '';
-  const found = findTableRow(
-    annotation.values?.[sub.key],
-    tableShapeOfField(refs.project, annotation, sub.key),
-    rowId,
-  );
-  const target: PartTarget = {
+  const { key, rowId, found } = rowOf(item, annotation, sub);
+  const code = shortCode(refs.project, 'a', annotation.id);
+  const own = rowPartRef(refs.project, annotation, code, {
     kind: 'row',
     annotationId: annotation.id,
-    key: sub.key,
+    key,
     rowId,
-  };
+  });
   return {
     kind: 'row',
-    ref: partRefOf(refs.projectName, refs.project, target),
+    ref: formatAnyRef(refs.projectName, { ...own, ...cellOf(sub) }),
     ...base,
-    key: sub.key,
+    key,
     rowId: found?.row._id,
     index: found?.index ?? -1,
     value: found?.row ?? null,
+    ...cellView(sub, found?.row),
   };
 }
 

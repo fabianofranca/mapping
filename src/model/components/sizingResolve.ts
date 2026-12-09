@@ -17,7 +17,13 @@ import type {
 import { type InstanceAnchor, anchorFieldValues } from './anchor';
 import { type InstanceContainer, containerFieldValues } from './container';
 import { type InstanceStyle, styleFieldValues } from './style';
-import { DIRECTION_FIELD, evaluate, evaluateCondition, isEmpty } from './expressions';
+import {
+  DIRECTION_FIELD,
+  evaluate,
+  evaluateCondition,
+  isEmpty,
+  readPath,
+} from './expressions';
 import { type ResolvedTokens, substituteTokens } from './tokens';
 import { describeValue, isIntrinsicSize, parseSizeSpec } from './layoutValues';
 import { numericValue } from './gridPlan';
@@ -133,7 +139,7 @@ function ifBranch(e: Record<string, unknown>, values: FieldValues): unknown {
 /** The case a `$switch` picks with `values`, else its `default`. */
 function switchBranch(e: Record<string, unknown>, values: FieldValues): unknown {
   const cases = (e.cases ?? {}) as Record<string, unknown>;
-  const key = values[e.$switch as string];
+  const key = readPath(values, e.$switch as string);
   const name = String(key);
   return !isEmpty(key) && Object.hasOwn(cases, name) ? cases[name] : e.default;
 }

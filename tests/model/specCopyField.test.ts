@@ -207,7 +207,7 @@ describe('copy-field: level 1 (one file)', () => {
 
   it('both are fields, or both are columns of the same table', () => {
     const mixed =
-      '"from" and "to" must both be fields, or both columns of the same table';
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
     expectIssue(
       withSteps([copy({ from: 'leadingIcon', to: 'rows.a' })]),
       `${S0}.to`,
@@ -223,7 +223,7 @@ describe('copy-field: level 1 (one file)', () => {
 
   it('nested columns (formatVersion 34): the same table up to the last dot, never across levels', () => {
     const mixed =
-      '"from" and "to" must both be fields, or both columns of the same table';
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
     const nested = (edit?: (spec: Json) => void) => (steps: Json[]) =>
       withSteps(steps, 34, (spec) => {
         const type = spec.layers[0].annotationTypes[0];
@@ -251,6 +251,64 @@ describe('copy-field: level 1 (one file)', () => {
     );
   });
 
+  it('objects (formatVersion 35): inner fields of any objects when no table is on either path, the same table otherwise', () => {
+    const mixed =
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
+    const build = (steps: Json[]) =>
+      withSteps(steps, 35, (spec) => {
+        const type = spec.layers[0].annotationTypes[0];
+        type.fields.push(
+          {
+            key: 'form',
+            type: 'object',
+            fields: [
+              { key: 'x', type: 'string' },
+              { key: 'y', type: 'string' },
+            ],
+          },
+          { key: 'meta', type: 'object', fields: [{ key: 'z', type: 'string' }] },
+        );
+        type.fields
+          .find((f: Json) => f.key === 'rows')
+          .columns.push({
+            key: 'price',
+            type: 'object',
+            fields: [{ key: 'amount', type: 'string' }],
+          });
+      });
+    for (const [from, to] of [
+      ['form.x', 'form.y'],
+      ['form.x', 'meta.z'],
+      ['leadingIcon', 'form.y'],
+      ['form.x', 'avatarIcon'],
+      ['rows.a', 'rows.price.amount'],
+    ] as const) {
+      const ok = parseSpec(build([copy({ from, to })]));
+      expect(ok.ok, `${from} → ${to}: ${ok.ok ? '' : ok.errors.join('\n')}`).toBe(true);
+    }
+    expectIssue(build([copy({ from: 'form.x', to: 'rows.a' })]), `${S0}.to`, mixed);
+    expectIssue(
+      build([copy({ from: 'rows.price.amount', to: 'form.y' })]),
+      `${S0}.to`,
+      mixed,
+    );
+    expectIssue(
+      build([copy({ from: 'form.x', to: 'meta' })]),
+      `${S0}.to`,
+      'an "object" field cannot be copied; copy its inner fields ("object.field")',
+    );
+    expectIssue(
+      build([copy({ from: 'form', to: 'meta.z' })]),
+      `${S0}.from`,
+      'an "object" field cannot be copied; copy its inner fields ("object.field")',
+    );
+    expectIssue(
+      build([copy({ from: 'form.x', to: 'form.nope' })]),
+      `${S0}.to`,
+      '"form.nope" is not a field of the object "form" of the type "chip"',
+    );
+  });
+
   it('a table field on either side', () => {
     const table = 'a "table" field cannot be copied; use a column ("table.column")';
     expectIssue(withSteps([copy({ to: 'rows' })]), `${S0}.to`, table);
@@ -272,7 +330,7 @@ describe('copy-field: level 1 (one file)', () => {
     expectIssue(
       withSteps([copy({ when: { rows: 'x' } })]),
       `${S0}.when.rows`,
-      'a "table" or "ref" field cannot be tested in "when"',
+      'a "table", "object" or "ref" field cannot be tested in "when"',
     );
   });
 

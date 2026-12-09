@@ -126,6 +126,8 @@ What enters:
   }
   ```
 
+- **Object fields.** A specialization of `formatVersion` 35 may declare an `object` field or column. Its value, in `values` (or in a row's `values`), is a nested object with the inner fields as keys; a `ref` inside it is the reference text, as everywhere. A `table` inside an object is a list of `{ ref, values }` rows, and its `ref` is the row address (`…/f/filters/f/chips/r/<row>`). The plugin `contract` stays 1.
+
 - **Writing a reference back.** The projection hands a `ref` field as a reference text, but the operations take the MCP form of a `ref` value: an object. Wrap the reference: `{ "annotation": "mapping://shop/a/3f2a9c1e" }` for the whole annotation, `{ "annotation": …, "key": "attributes" }` for a field and `{ "annotation": …, "key": "attributes", "row": "<row code>" }` for a row (`/f/<field>` and `/r/<code>` of the text are the `key` and the `row`). `null` clears the value. A row created in the same operation is cited by its alias (`"row": "$row"`, the row has `_as`).
 - **What a plugin can cite.** The items of the input and the items the input mentions (the end of an arrow, an anchor target, an owner or a `ref` value may point at an item that holds nothing of the format, so it is not listed but is a valid reference). A container that holds nothing of the format is not in a scope `project` input: to write into an existing container, use scope `container` (the target is always there); otherwise `add_container` creates a new one.
 
@@ -168,6 +170,8 @@ There is **no** `delete_*`, no `add_image` and no layer or specialization operat
   }
 }
 ```
+
+**Objects in a result.** An `object` value is written as the batch does: a nested object in `values`, **merged by key** over the defaults on `create_annotation` (a subfield left out keeps its default; `null` clears it); `_as` and `$alias` work inside objects, including on the rows of a table inside an object. The errors come from the batch at the dotted path of the subfield (`variant.kind`).
 
 Rules the core checks (`checkFormatResult`):
 

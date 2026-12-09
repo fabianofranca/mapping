@@ -1,0 +1,237 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 35,
+  "id": "composite-props",
+  "name": "Composite props",
+  "version": 1,
+  "description": "Object fields: a property made of inner fields. Avatar (`avatar`): `variant` is a polymorphic object (`kind` chooses `initial`, `photo` or `icon`, and each kind shows its own inner fields) drawn with a `$switch` on `variant.kind`, and `form` is an object whose `fieldName` carries `tags` for a `ref`. Product list (`product-list`): `items` is a table whose `price` column is an object (`amount`, `currency`) and `filters` is an object that holds a table (`chips`), drawn by a `repeat` on each.",
+  "icons": "icons/icons.json",
+  "layers": [
+    {
+      "id": "props",
+      "name": "Composite props",
+      "color": "#7C3AED",
+      "annotationTypes": [
+        {
+          "id": "avatar",
+          "name": "Avatar",
+          "component": "components/avatar.json",
+          "doc": "docs/avatar.md",
+          "fields": [
+            {
+              "key": "variant",
+              "label": "Variant",
+              "description": "What the avatar shows: an initial, a photo or an icon. Each kind shows its own inner fields.",
+              "type": "object",
+              "fields": [
+                {
+                  "key": "kind",
+                  "label": "Kind",
+                  "type": "enum",
+                  "options": ["initial", "photo", "icon"],
+                  "default": "initial"
+                },
+                {
+                  "key": "category",
+                  "label": "Category",
+                  "type": "enum",
+                  "options": ["person", "brand"],
+                  "default": "person",
+                  "visibleWhen": { "kind": "initial" }
+                },
+                {
+                  "key": "label",
+                  "label": "Label",
+                  "type": "string",
+                  "required": true,
+                  "visibleWhen": { "kind": "initial" }
+                },
+                {
+                  "key": "url",
+                  "label": "Image",
+                  "description": "A package image path (images/avatar.png).",
+                  "type": "string",
+                  "required": true,
+                  "visibleWhen": { "kind": "photo" }
+                },
+                {
+                  "key": "icon",
+                  "label": "Icon",
+                  "type": "enum",
+                  "options": ["person", "star", "heart"],
+                  "default": "person",
+                  "visibleWhen": { "kind": "icon" }
+                }
+              ]
+            },
+            {
+              "key": "form",
+              "label": "Form",
+              "description": "The form field the avatar edits.",
+              "type": "object",
+              "codeOnly": true,
+              "fields": [
+                { "key": "formId", "label": "Form", "type": "string" },
+                {
+                  "key": "fieldName",
+                  "label": "Field name",
+                  "type": "string",
+                  "tags": ["form-field"]
+                }
+              ]
+            },
+            {
+              "key": "linkedTo",
+              "label": "Linked to",
+              "description": "A form field (`form.fieldName` of another avatar), picked from the fields tagged `form-field`.",
+              "type": "ref",
+              "accepts": { "tags": ["form-field"] },
+              "codeOnly": true
+            }
+          ],
+          "code": {
+            "android": {
+              "symbol": "com.example.shop.Avatar",
+              "path": "app/src/main/java/com/example/shop/Avatar.kt",
+              "params": { "variant": "variant", "form": "form" }
+            }
+          },
+          "examples": [
+            {
+              "name": "Initial",
+              "values": {
+                "variant": { "kind": "initial", "category": "person", "label": "AB" },
+                "form": { "formId": "profile", "fieldName": "owner" }
+              }
+            },
+            {
+              "name": "Photo",
+              "values": {
+                "variant": { "kind": "photo", "url": "images/avatar.png" },
+                "form": { "formId": "profile", "fieldName": "picture" }
+              }
+            },
+            {
+              "name": "Icon",
+              "values": {
+                "variant": { "kind": "icon", "icon": "star" },
+                "form": { "formId": "profile", "fieldName": "badge" }
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-list",
+          "name": "Product list",
+          "component": "components/product-list.json",
+          "doc": "docs/product-list.md",
+          "fields": [
+            { "key": "title", "label": "Title", "type": "string", "default": "Products" },
+            {
+              "key": "items",
+              "label": "Items",
+              "type": "table",
+              "rowLabel": "name",
+              "columns": [
+                { "key": "name", "label": "Name", "type": "string", "required": true },
+                {
+                  "key": "price",
+                  "label": "Price",
+                  "type": "object",
+                  "fields": [
+                    {
+                      "key": "amount",
+                      "label": "Amount",
+                      "type": "number",
+                      "required": true
+                    },
+                    {
+                      "key": "currency",
+                      "label": "Currency",
+                      "type": "enum",
+                      "options": ["usd", "eur"],
+                      "default": "usd"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "filters",
+              "label": "Filters",
+              "type": "object",
+              "fields": [
+                {
+                  "key": "mode",
+                  "label": "Mode",
+                  "type": "enum",
+                  "options": ["all", "any"],
+                  "default": "all"
+                },
+                {
+                  "key": "chips",
+                  "label": "Chips",
+                  "type": "table",
+                  "rowLabel": "label",
+                  "columns": [
+                    {
+                      "key": "label",
+                      "label": "Label",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "key": "state",
+                      "label": "State",
+                      "type": "enum",
+                      "options": ["on", "off"],
+                      "default": "off"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "code": {
+            "android": {
+              "symbol": "com.example.shop.ProductList",
+              "path": "app/src/main/java/com/example/shop/ProductList.kt",
+              "params": { "title": "title", "items": "items", "filters": "filters" }
+            }
+          },
+          "examples": [
+            {
+              "name": "Two products",
+              "values": {
+                "title": "Products",
+                "items": [
+                  { "name": "Lamp", "price": { "amount": 40, "currency": "usd" } },
+                  { "name": "Desk", "price": { "amount": 250, "currency": "eur" } }
+                ],
+                "filters": {
+                  "mode": "all",
+                  "chips": [
+                    { "label": "In stock", "state": "on" },
+                    { "label": "On sale", "state": "off" }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "platforms": [
+    {
+      "id": "android",
+      "name": "Android",
+      "language": "kotlin",
+      "repo": {
+        "url": "https://github.com/example/shop-android",
+        "urlTemplate": "https://github.com/example/shop-android/blob/main/{path}",
+        "ref": "main"
+      }
+    }
+  ]
+}

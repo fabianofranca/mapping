@@ -1779,6 +1779,30 @@ button.layer-group-label:hover {
   font: var(--t-body-strong);
 }
 
+/* An `object` field's section (stage #4557, OB6): the group look; a nested object sits one step in, with its
+   rows held by the same grid. */
+.field-group-object .field-group-name {
+  font: var(--t-body-strong);
+}
+
+.field-group-head.field-group-nested {
+  padding-left: var(--space-3);
+}
+
+.field-group-body.field-group-nested {
+  display: contents;
+}
+
+.field-group-pending {
+  display: inline-flex;
+  color: var(--color-warning);
+}
+
+.field-group-pending .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
 .hidden-fields-text {
   font: var(--t-text-small);
   color: var(--color-text-muted);

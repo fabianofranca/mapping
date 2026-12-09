@@ -514,27 +514,24 @@ function field(value: JsonValue, key: string): JsonValue | undefined {
 /** Weak references (`ref` fields) inside the values of a typed annotation. */
 function valueRefs(values: JsonValue | undefined, out: ValueRef[]): void {
   if (!isRecord(values)) return;
-  for (const value of Object.values(values)) {
-    refOfValue(value, out);
-    // `ref` column of `table` (decision (e)): each cell of the row can be a reference.
-    if (Array.isArray(value)) tableRefs(value, out);
-  }
+  for (const value of Object.values(values)) cellRefs(value, out);
 }
 
-/** The `ref` cells of a table's rows, and of the rows of its nested `table` cells, at every level. */
-function tableRefs(rows: readonly JsonValue[], out: ValueRef[]): void {
-  for (const row of rows) {
-    if (!isRecord(row)) continue;
-    for (const cell of Object.values(row)) {
-      if (Array.isArray(cell)) tableRefs(cell, out);
-      else refOfValue(cell, out);
-    }
+/**
+ * The references a value holds: a `ref` value itself, or the ones inside it: the `ref` cells of a table's rows (decision
+ * (e)), the rows of its nested `table` cells, and the subfields of an `object` (stage #4557), at every level.
+ */
+function cellRefs(value: JsonValue | undefined, out: ValueRef[]): void {
+  if (Array.isArray(value)) {
+    for (const row of value) cellRefs(row, out);
+    return;
   }
-}
-
-function refOfValue(value: JsonValue | undefined, out: ValueRef[]): void {
   const ref = parseRefValue(value);
-  if (ref) out.push({ key: entityKey('annotation', ref.annotationId), strong: false });
+  if (ref) {
+    out.push({ key: entityKey('annotation', ref.annotationId), strong: false });
+  } else if (isRecord(value)) {
+    for (const inner of Object.values(value)) cellRefs(inner, out);
+  }
 }
 
 function push(out: ValueRef[], entity: ChangeEntity, id: string | null): void {
@@ -592,7 +589,7 @@ function fieldRefs(entity: ChangeEntity, name: string, value: JsonValue): ValueR
       push(out, 'specialization', str(field(field(value, 'type') ?? null, 'specId')));
       valueRefs(field(value, 'values'), out);
     }
-    if (name.startsWith(VALUES_FIELD_PREFIX)) refOfValue(value, out);
+    if (name.startsWith(VALUES_FIELD_PREFIX)) cellRefs(value, out);
   } else if (entity === 'layer' && name === 'spec') {
     push(out, 'specialization', str(field(value, 'specId')));
   }

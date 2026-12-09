@@ -270,3 +270,70 @@ describe('TypedForm with a nested table column (decision 26 of #4119)', () => {
     expect(rows[0]?.options ?? []).toEqual([]);
   });
 });
+
+describe('TypedForm with an object field (decision 25 of #4557)', () => {
+  const objectFields: SpecField[] = [
+    {
+      key: 'variant',
+      type: 'object',
+      fields: [
+        { key: 'kind', type: 'enum', options: ['initial', 'photo'], default: 'initial' },
+        { key: 'label', type: 'string', visibleWhen: { kind: 'initial' } },
+        { key: 'url', type: 'string', visibleWhen: { kind: 'photo' } },
+        {
+          key: 'deep',
+          type: 'object',
+          fields: [{ key: 'note', type: 'string' }],
+        },
+      ],
+    },
+  ];
+
+  function setupObject(values: Record<string, unknown>) {
+    const onChange = vi.fn();
+    render(<TypedForm fields={objectFields} values={values} onChange={onChange} />);
+    return { onChange, user: userEvent.setup() };
+  }
+
+  it('is a section with its inner fields (a nested object is a nested section)', () => {
+    setupObject({ variant: { kind: 'initial' } });
+    expect(screen.getByRole('button', { name: 'Show or hide variant' })).toBeTruthy();
+    expect(screen.getByLabelText('label')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show or hide deep' })).toBeTruthy();
+    expect(screen.getByLabelText('note')).toBeTruthy();
+    // The inner condition hides `url` behind the "Show" line.
+    expect(screen.queryByLabelText('url')).toBeNull();
+  });
+
+  it('an inner edit goes out as the whole object at the top-level key, keeping its siblings', async () => {
+    const { onChange, user } = setupObject({
+      variant: { kind: 'initial', deep: { note: 'n' } },
+    });
+    await user.type(screen.getByLabelText('label'), 'AB');
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith('variant', {
+      kind: 'initial',
+      deep: { note: 'n' },
+      label: 'AB',
+    });
+  });
+
+  it('a nested inner edit rewrites only its path', async () => {
+    const { onChange, user } = setupObject({ variant: { kind: 'initial' } });
+    await user.type(screen.getByLabelText('note'), 'x');
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith('variant', {
+      kind: 'initial',
+      deep: { note: 'x' },
+    });
+  });
+
+  it('collapses the section and lists the hidden subfields with Show', async () => {
+    const { user } = setupObject({ variant: { kind: 'initial' } });
+    await user.click(screen.getByRole('button', { name: 'Show or hide variant' }));
+    expect(screen.queryByLabelText('label')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show or hide variant' }));
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByLabelText('url')).toBeTruthy();
+  });
+});

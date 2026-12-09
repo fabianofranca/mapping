@@ -6,17 +6,20 @@ import {
   type ParsedAnyRef,
 } from './refGrammar';
 import type { RowAnyRef, SubRef } from './refGrammar';
+import { isRecord } from './isRecord';
+import { columnAtPath, getIn, toPath } from './objectPath';
 import { tableShapeOfField } from './rowAddress';
-import { findTableRow, nestedTablesOf, rowPathText } from './tableTree';
+import type { SpecColumn } from './spec';
+import { findTableRow, nestedTablesOf, rowPathText, type TableShape } from './tableTree';
 import { parseMarkdown, inlinesToText } from './markdown';
 import type { MarkdownBlock, MarkdownInline } from './markdown';
 import { memoByProject, projectIndex } from './projectIndex';
 import { instanceLabel, tableRows } from './refs';
-import { fieldOf, typeOfAnnotation } from './specLookup';
+import { typeOfAnnotation } from './specLookup';
 import { fieldLabel, typeName } from './typedDisplay';
 import type { Thread, ThreadMessage } from './thread';
 import { threadSubject } from './threadView';
-import type { Annotation, Project } from './types';
+import type { Annotation, JsonValue, Project, TableRow } from './types';
 
 // Thread citations (Comments stage, decisions 28, 29 and 33). A citation is a plain markdown
 // link, `[<label>](mapping://<project>/<letter>/<code>…)`, with no new syntax. Here:
@@ -339,19 +342,50 @@ const ITEM_RESOLVERS: {
     })),
 };
 
-/** The field exists in the annotation: the type declares it or, without a type, there is a value with that key. */
+/** Whether every step of `path` exists in the stored value, through objects. */
+function storedPath(value: JsonValue | undefined, path: readonly string[]): boolean {
+  let at: JsonValue | undefined = value;
+  for (const key of path) {
+    if (!isRecord(at) || !Object.hasOwn(at, key)) return false;
+    at = at[key];
+  }
+  return true;
+}
+
+/**
+ * The field exists in the annotation: the type declares it (`key` may be the dotted path of a subfield through objects)
+ * or, without a type, there is a value at that path.
+ */
 function hasField(p: Project, a: Annotation, key: string): boolean {
   if (a.values === null) return false;
   const type = typeOfAnnotation(p, a)?.type;
-  return type ? fieldOf(type, key) !== null : Object.hasOwn(a.values, key);
+  return type
+    ? columnAtPath(type.fields, toPath(key)) !== null
+    : storedPath(a.values, toPath(key));
 }
 
-/** The field `key` is a `table` (by the type or, without a type, by the value). */
-function isTableField(p: Project, a: Annotation, key: string): boolean {
-  if (a.values === null) return false;
+/** The table the dotted `key` names (through objects), with its stored rows; `null` when it is not one. */
+function tableAt(
+  p: Project,
+  a: Annotation,
+  key: string,
+): { readonly table: TableShape | null; readonly value: JsonValue | undefined } | null {
+  const path = toPath(key);
   const type = typeOfAnnotation(p, a)?.type;
-  if (!type) return Array.isArray(a.values[key]);
-  return fieldOf(type, key)?.type === 'table';
+  const value = getIn(a.values ?? undefined, path);
+  if (!type) return Array.isArray(value) ? { table: null, value } : null;
+  const column = columnAtPath(type.fields, path);
+  return column?.type === 'table' ? { table: column, value } : null;
+}
+
+/** The subfield or column `cell` exists below a row of `table` (the declared columns, or the stored cells). */
+function hasCell(
+  table: TableShape | null,
+  row: Readonly<Record<string, JsonValue>>,
+  cell: string,
+): boolean {
+  const path = toPath(cell);
+  return table ? columnAtPath(table.columns, path) !== null : storedPath(row, path);
 }
 
 function resolveSubOf(p: Project, a: Annotation, ref: SubRef): CitationResolution {
@@ -364,36 +398,57 @@ function resolveSubOf(p: Project, a: Annotation, ref: SubRef): CitationResolutio
   if (ref.type === 'field') {
     return foundOf({ kind: 'field', annotationId: a.id, key: ref.key });
   }
-  if (!isTableField(p, a, ref.key)) return { found: false, reason: 'missing' };
   return resolveRowPath(p, a, ref);
 }
 
+/** The one row of `rows` that the code designates, or the reason there is none. */
+function pickRow(
+  rows: readonly TableRow[],
+  code: string,
+): { readonly row: TableRow } | { readonly reason: 'missing' | 'ambiguous' } {
+  const ids = buildMatcher(rows.map((r) => r._id))(code);
+  if (ids.length !== 1) return { reason: ids.length > 1 ? 'ambiguous' : 'missing' };
+  return { row: rows.find((r) => r._id === ids[0]) as TableRow };
+}
+
 /**
- * A row address: the code of the first row among the field's rows, then, per level, the `table` column of the row
- * found and the code among that column's rows (decision 15). Every code is read among the rows of its own table.
+ * A row address: the code of the first row among the rows of the table the key names (the field itself, or a table
+ * inside objects), then, per level, the `table` column of the row found (a dotted path through objects) and the code
+ * among that column's rows (decision 15). Every code is read among the rows of its own table. A `cell` below the last
+ * row must exist; it resolves to that row.
  */
 function resolveRowPath(p: Project, a: Annotation, ref: RowAnyRef): CitationResolution {
-  let table = tableShapeOfField(p, a, ref.key);
-  let rows = tableRows(a.values?.[ref.key]);
+  const first = tableAt(p, a, ref.key);
+  if (!first) return { found: false, reason: 'missing' };
+  let table = first.table;
+  let rows = tableRows(first.value);
   let code = ref.row;
   const path = ref.path ?? [];
   for (let level = 0; ; level++) {
-    const ids = buildMatcher(rows.map((r) => r._id))(code);
-    if (ids.length !== 1) {
-      return { found: false, reason: ids.length > 1 ? 'ambiguous' : 'missing' };
-    }
-    const rowId = ids[0] as string;
+    const picked = pickRow(rows, code);
+    if (!('row' in picked)) return { found: false, ...picked };
+    const { row } = picked;
     const step = path[level];
-    if (step === undefined) {
-      return foundOf({ kind: 'row', annotationId: a.id, key: ref.key, rowId });
-    }
-    const row = rows.find((r) => r._id === rowId);
-    const below = row && nestedTablesOf(row, table).find((n) => n.column === step.column);
+    if (step === undefined) return rowTarget(a, ref, table, row);
+    const below = nestedTablesOf(row, table).find((n) => n.column === step.column);
     if (!below) return { found: false, reason: 'missing' };
     table = below.table;
     rows = tableRows(below.value);
     code = step.row;
   }
+}
+
+function rowTarget(
+  a: Annotation,
+  ref: RowAnyRef,
+  table: TableShape | null,
+  row: TableRow,
+): CitationResolution {
+  if (ref.cell !== undefined && !hasCell(table, row, ref.cell)) {
+    return { found: false, reason: 'missing' };
+  }
+  const key = toPath(ref.key)[0] ?? ref.key;
+  return foundOf({ kind: 'row', annotationId: a.id, key, rowId: row._id });
 }
 
 function resolveSub(ctx: CitationContext, ref: SubRef): CitationResolution {
@@ -450,12 +505,31 @@ function annotationOf(ctx: CitationContext, id: string): Annotation | undefined 
   return projectIndex(ctx.project).annotations.get(id);
 }
 
+/**
+ * The label of the field at the dotted `key`: every level's label joined with ` › ` (`Variant › Category`), a level
+ * the type no longer declares by its key. A one-key path is that field's label.
+ */
+export function fieldPathLabel(
+  project: Project,
+  annotation: Annotation,
+  key: string,
+): string {
+  const type = typeOfAnnotation(project, annotation)?.type;
+  const path = toPath(key);
+  return path
+    .map((part, i) => {
+      const column: SpecColumn | null = type
+        ? columnAtPath(type.fields, path.slice(0, i + 1))
+        : null;
+      return column ? fieldLabel(column) : part;
+    })
+    .join(' › ');
+}
+
 const labelField: Labeler<TargetOf<'field'>> = (ctx, t) => {
   const a = annotationOf(ctx, t.annotationId);
   if (!a || !hasField(ctx.project, a, t.key)) return undefined;
-  const type = typeOfAnnotation(ctx.project, a)?.type;
-  const field = type ? fieldOf(type, t.key) : null;
-  return field ? fieldLabel(field) : t.key;
+  return fieldPathLabel(ctx.project, a, t.key);
 };
 
 /** "Outer row › row" of a table row at any level, by the row `_id`; `undefined` when the row is gone. */
