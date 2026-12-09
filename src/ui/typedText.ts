@@ -5,9 +5,12 @@ import {
   annotationTitle,
   fieldLabel,
   findTableRow,
+  mentionDisplay,
   ownerRolesOf,
   ownerTypesOf,
+  personNames,
   projectIndex,
+  resolvedPlain,
   rowPathText,
   tableRows,
   typeOfAnnotation,
@@ -17,9 +20,13 @@ import {
   type DisplayLine,
   type DisplayTexts,
   type LabelTexts,
+  type PeopleLookup,
   type Project,
+  type SpecField,
 } from '../model';
+import { shownPeople } from '../store/peopleLookup';
 import { annotationLabel } from './labels';
+import { takesMentions } from './people/personOptions';
 
 export function labelTexts(): LabelTexts {
   return { untitled: t('annotation.untitled'), broken: t('ref.broken') };
@@ -51,25 +58,80 @@ export function displayTexts(): DisplayTexts {
   };
 }
 
+/** `true` when the annotation's type has a field that takes mentions: its titles may carry `@[email]`. */
+function hasMentionsField(p: Project, a: Annotation): boolean {
+  return typeOfAnnotation(p, a)?.type.fields.some(takesMentions) ?? false;
+}
+
+/**
+ * The model's title of the annotation (stored text) as the app shows it: a type with a `mentions` field draws each
+ * mention as `@Name`, the email when the person is not in the project (decision 18 of stage #4149). `people` defaults
+ * to the open project's lookup.
+ */
+export function annotationTitleShown(
+  p: Project,
+  a: Annotation,
+  people: PeopleLookup = shownPeople.value,
+): string | null {
+  const title = annotationTitle(p, a);
+  return title !== null && hasMentionsField(p, a) ? mentionDisplay(title, people) : title;
+}
+
 /**
  * Displayed name of the annotation: for a typed one, "Button · Buy" (or just "Button"); for a
- * free one, the name or the first pair.
+ * free one, the name or the first pair. A mention shows as `@Name`.
  */
-export function annotationDisplayName(p: Project, a: Annotation): string {
-  return a.type ? (annotationTitle(p, a) ?? '') : annotationLabel(a);
+export function annotationDisplayName(
+  p: Project,
+  a: Annotation,
+  people: PeopleLookup = shownPeople.value,
+): string {
+  return a.type ? (annotationTitleShown(p, a, people) ?? '') : annotationLabel(a);
 }
 
 /** Short label of whoever makes a reference, e.g. "Input input_name". */
-export function annotationSourceLabel(p: Project, a: Annotation): string {
-  return annotationShortLabel(p, a, labelTexts());
+export function annotationSourceLabel(
+  p: Project,
+  a: Annotation,
+  people: PeopleLookup = shownPeople.value,
+): string {
+  const label = annotationShortLabel(p, a, labelTexts());
+  return hasMentionsField(p, a) ? mentionDisplay(label, people) : label;
 }
 
+/** The text of a `person` or `mentions` value line as the app shows it: the names, or the text with `@Name`. */
+function peopleLine(
+  field: SpecField,
+  value: unknown,
+  people: PeopleLookup,
+): string | null {
+  if (field.type === 'person') return personNames(value, people) || null;
+  return takesMentions(field) && typeof value === 'string'
+    ? mentionDisplay(value, people)
+    : null;
+}
+
+/** The lines of the annotation's values (`typedDisplayLines`), a `person` field by its names and a mention as `@Name`. */
 export function displayLines(
   p: Project,
   a: Annotation,
   tables: 'summary' | 'full',
+  people: PeopleLookup = shownPeople.value,
 ): DisplayLine[] {
-  return typedDisplayLines(p, a, { tables, texts: displayTexts() });
+  const lines = typedDisplayLines(p, a, { tables, texts: displayTexts() });
+  const type = typeOfAnnotation(p, a)?.type;
+  if (
+    type === undefined ||
+    !type.fields.some((f) => f.type === 'person' || takesMentions(f))
+  )
+    return lines;
+  const values = resolvedPlain(p, a, type);
+  return lines.map((line) => {
+    if (line.kind !== 'value') return line;
+    const field = type.fields.find((f) => f.key === line.key);
+    const text = field === undefined ? null : peopleLine(field, values[line.key], people);
+    return text === null || line.text === '' ? line : { ...line, text };
+  });
 }
 
 /** Names of the types that can be owners, e.g. "Button or Image". */
@@ -174,10 +236,14 @@ export function issueMessage(p: Project, a: Annotation, issue: AnnotationIssue):
  * One-line summary of the annotation (collapsed header): "Review — status: pending".
  * For a free one with no name, the first pair is already the name.
  */
-export function annotationSummary(p: Project, a: Annotation): string {
-  const name = annotationDisplayName(p, a);
+export function annotationSummary(
+  p: Project,
+  a: Annotation,
+  people: PeopleLookup = shownPeople.value,
+): string {
+  const name = annotationDisplayName(p, a, people);
   const values = a.type
-    ? displayLines(p, a, 'summary').map((line) =>
+    ? displayLines(p, a, 'summary', people).map((line) =>
         line.kind === 'value' ? `${line.label}: ${line.text}` : line.label,
       )
     : (a.name === null ? a.entries.slice(1) : a.entries).map(

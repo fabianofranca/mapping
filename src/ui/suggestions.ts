@@ -1,5 +1,15 @@
+import type { PersonColor } from '../model/people';
+
 // Suggestions in the text field (stage Suggestions in the text field, decision 3): pure functions,
 // with no DOM, to find the word under the cursor, filter the list and replace only that word.
+
+/** The face of a person item in the `@` list: what an `Avatar` draws beside the name (stage #4149, MN4). */
+export interface SuggestionPerson {
+  readonly name: string;
+  readonly initials: string;
+  readonly color: PersonColor;
+  readonly photoUrl: string | null;
+}
 
 /** A list item: the text that goes into the field and, optionally, a secondary text (SG2). */
 export interface SuggestionItem {
@@ -7,6 +17,10 @@ export interface SuggestionItem {
   readonly detail?: string;
   /** Identifies a `linkedRef` target; only items with an `id` are returned on confirm. */
   readonly id?: string;
+  /** A person of the `@` list: the panel draws the face before the name. */
+  readonly person?: SuggestionPerson;
+  /** The text a pick writes in place of the trigger (`@[email] `); without it the label is written. */
+  readonly insert?: string;
 }
 
 /** Item as the format delivers it (plain text) or already with a secondary text. */
@@ -82,6 +96,21 @@ export function replaceWord(
   return {
     text: text.slice(0, start) + suggestion + text.slice(end),
     cursor: start + suggestion.length,
+  };
+}
+
+/** Replaces `text` from `start` up to the cursor by `inserted`; the cursor goes after it, what follows stays. */
+export function insertAt(
+  text: string,
+  cursor: number,
+  start: number,
+  inserted: string,
+): { readonly text: string; readonly cursor: number } {
+  const end = Math.max(0, Math.min(cursor, text.length));
+  const from = Math.max(0, Math.min(start, end));
+  return {
+    text: text.slice(0, from) + inserted + text.slice(end),
+    cursor: from + inserted.length,
   };
 }
 

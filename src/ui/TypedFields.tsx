@@ -27,6 +27,7 @@ import { useDetailsExtension } from './DetailsExtension';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { linkedFieldTargets } from './linkedRef';
+import { PersonField } from './PersonField';
 import { Property } from './PropertyGrid';
 import { RefPicker, type RefFieldDef } from './RefPicker';
 import { TableField } from './TableField';
@@ -129,6 +130,16 @@ export function TypedField({
     >
       {field.type === 'ref' ? (
         <RefField id={id} field={field} invalid={issue !== undefined} {...ctx} />
+      ) : field.type === 'person' ? (
+        <PersonField
+          id={id}
+          label={label}
+          value={value}
+          multiple={field.multiple === true}
+          readOnly={readOnly}
+          invalid={issue !== undefined}
+          onSet={(next) => actions.setFieldValue(annotation.id, field.key, next)}
+        />
       ) : (
         <Editor
           id={id}

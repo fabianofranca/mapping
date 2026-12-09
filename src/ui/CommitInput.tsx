@@ -4,12 +4,13 @@ import { t } from '../i18n';
 import type { SpecCompletion } from '../model/specCompletion';
 import { toItems, type SuggestionInput, type SuggestionItem } from './suggestions';
 import {
-  completionList,
+  listAfterPick,
   listAtCursor,
   pickResult,
   useSuggestionList,
 } from './useSuggestionList';
 import { inputAttrs } from './controls/nativeAttrs';
+import { Avatar } from './people/Avatar';
 
 type InputProps = Omit<
   LooseInputHTMLAttributes<HTMLInputElement>,
@@ -40,6 +41,12 @@ interface CommitInputProps extends InputProps {
    * alone. A pick never saves; Enter on a pick confirms only when the new text is the chosen one.
    */
   readonly completion?: SpecCompletion;
+  /**
+   * The people of a `mentions` field (stage #4149, decision 16): while the text before the cursor ends in `@` and a
+   * term (at the start or after a space) the list is theirs alone; a pick writes `@[email] `. Without people the
+   * field is as without mentions.
+   */
+  readonly mentions?: readonly SuggestionItem[];
 }
 
 /**
@@ -50,18 +57,32 @@ interface CommitInputProps extends InputProps {
  * (stage 8, F5); Esc with something to revert goes back to the current value and stops there (it does not close the dialog
  * or the surrounding menu); with nothing to revert, it bubbles up.
  */
-export function CommitInput({ suggestions, completion, ...props }: CommitInputProps) {
+export function CommitInput({
+  suggestions,
+  completion,
+  mentions,
+  ...props
+}: CommitInputProps) {
   const editable = props.readOnly !== true && props.disabled !== true;
-  const withSuggestions = suggestions !== undefined && suggestions.length > 0;
-  return editable && (withSuggestions || completion !== undefined) ? (
+  return (
     <CommitInputBody
       {...props}
-      {...(withSuggestions ? { suggestions } : {})}
-      {...(completion === undefined ? {} : { completion })}
+      {...(editable ? lists(suggestions, completion, mentions) : {})}
     />
-  ) : (
-    <CommitInputBody {...props} />
   );
+}
+
+/** The lists a field gives its input: only the ones it has (an empty `suggestions` or `mentions` is none). */
+function lists(
+  suggestions: readonly SuggestionInput[] | undefined,
+  completion: SpecCompletion | undefined,
+  mentions: readonly SuggestionItem[] | undefined,
+) {
+  return {
+    ...(suggestions !== undefined && suggestions.length > 0 ? { suggestions } : {}),
+    ...(completion === undefined ? {} : { completion }),
+    ...(mentions !== undefined && mentions.length > 0 ? { mentions } : {}),
+  };
 }
 
 type KeyEvent = KeyboardEvent & { readonly currentTarget: HTMLInputElement };
@@ -87,13 +108,14 @@ function CommitInputBody({
   onCommit,
   suggestions,
   completion,
+  mentions,
   ...rest
 }: CommitInputProps) {
   // The draft only holds while the external value is the same as when it was typed.
   const [draft, setDraft] = useState({ base: value, text: value });
   const text = draft.base === value ? draft.text : value;
   const setText = (next: string) => setDraft({ base: value, text: next });
-  const combo = suggestions !== undefined || completion !== undefined;
+  const combo = [suggestions, completion, mentions].some((list) => list !== undefined);
   const inputEl = useRef<HTMLInputElement>(null);
   const pendingCursor = useRef<number | null>(null);
   const allItems = suggestions === undefined ? [] : toItems(suggestions);
@@ -104,7 +126,7 @@ function CommitInputBody({
     at: number,
     explicit: boolean,
     typed = inputEl.current?.value ?? text,
-  ) => listAtCursor(completion, allItems, typed, at, explicit);
+  ) => listAtCursor(completion, allItems, typed, at, explicit, mentions);
   const choose = (item: SuggestionItem): string | null => {
     const el = inputEl.current;
     if (!el) return null;
@@ -119,7 +141,7 @@ function CommitInputBody({
     pendingCursor.current = result.cursor;
     setText(result.text);
     // The context again at the new cursor: a rule with items reopens the list; the fallback does not.
-    sl.setList(completionList(completion, result.text, result.cursor, false) ?? null);
+    sl.setList(listAfterPick(sl.list, completion, result.text, result.cursor));
     return result.text;
   };
 
@@ -296,6 +318,15 @@ export function SuggestionPanel({
           class="suggestion"
           onClick={() => onPick(item)}
         >
+          {item.person && (
+            <Avatar
+              name={item.person.name}
+              initials={item.person.initials}
+              color={item.person.color}
+              photoUrl={item.person.photoUrl}
+              size="sm"
+            />
+          )}
           <span class="suggestion-label">{item.label}</span>
           {item.detail !== undefined && (
             <span class="suggestion-detail">{item.detail}</span>

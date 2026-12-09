@@ -186,6 +186,9 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `Avatar` | `src/ui/people/Avatar.tsx`, `AuthorAvatar.tsx` | Photo circle, initials on the person's color or the agent's AG; `sm` 20 px, `md` 28 px, `lg` 64 px; guide and preview. |
 | `PersonMenu` | `src/ui/people/PersonMenu.tsx` | The main bar person button (the `Avatar`, or the `person` icon when nobody signs) and its menu; guide and preview. |
 | `PeopleDialogs` | `src/ui/people/WhoAreYouDialog.tsx`, `ProfileForm.tsx`, `PhotoCrop.tsx`, `PeopleDialog.tsx` | "Who are you?", the profile form, the photo crop, the People dialog and the removal confirmation; guide and preview. |
+| `MentionChip` | `src/ui/MentionChip.tsx` | A person as a chip: the `Avatar` (`sm`) and the current name, or the email for someone who is not in the project; the `person` field adds a remove button inside it. Shared by `PersonField`, `MentionText` and the conversations. |
+| `MentionText` | `src/ui/MentionText.tsx`, `src/ui/MentionBox.tsx` | A text with its `@[email]` mentions as `MentionChip`s; `MentionBox` lays it over the editor of a `mentions` field while it is not focused (`aria-hidden`, the editor keeps the name and the stored text). |
+| `PersonField` | `src/ui/PersonField.tsx`, `src/ui/people/personOptions.ts` | The `person` field type: chips and an **Add person** `IconButton` that opens a picker (filter, profiles, "From conversations", a "Use <email>" row). The `@` list of a `mentions` field is the same people in the `SuggestionPanel`. |
 
 ### Sections
 

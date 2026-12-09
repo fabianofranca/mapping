@@ -5,10 +5,14 @@ import { parseNumberInput } from '../../src/ui/FieldEditors';
 import {
   annotationDisplayName,
   annotationSourceLabel,
+  annotationSummary,
+  displayLines,
   issueMessage,
   ownerTypeNames,
 } from '../../src/ui/typedText';
 import { cadastroProject } from '../model/specFixtures';
+import { setFieldValues } from '../../src/model';
+import { cardProject } from '../support/peopleCard';
 
 /** The model's pending items of one annotation (the components read the same ones from `derived.issues`). */
 const issuesOf = (p: Project, id: string) => projectIssues(p).get(id) ?? [];
@@ -60,5 +64,65 @@ describe('typed annotation texts', () => {
     expect(parseNumberInput(' 1,5 ')).toBe(1.5);
     expect(parseNumberInput('')).toBeNull();
     expect(parseNumberInput('abc')).toBeUndefined();
+  });
+});
+
+describe('people in the texts of an annotation (stage #4149, MN4, decision 18)', () => {
+  const people = new Map([
+    ['ana@example.com', 'Ana Souza'],
+    ['bruno@example.com', 'Bruno Lima'],
+  ]);
+  /** The `review-card` annotation with `summary` as its label field and the given values. */
+  function card(values: Record<string, unknown>): Project {
+    const p = cardProject((spec) => {
+      const type = spec.layers[0]?.annotationTypes[0] as Record<string, unknown>;
+      type['labelField'] = 'summary';
+    });
+    return setFieldValues(p, 'AC', values as never);
+  }
+
+  it('the title shows a mention of the label field as @Name, and the email of someone unknown', () => {
+    const p = card({ summary: 'Ping @[ana@example.com] and @[carla@example.com]' });
+    expect(annotationDisplayName(p, annotation(p, 'AC'), people)).toBe(
+      'Review card · Ping @Ana Souza and @carla@example.com',
+    );
+  });
+
+  it('the short label (breadcrumbs, references) follows', () => {
+    const p = card({ summary: '@[bruno@example.com] review' });
+    expect(annotationSourceLabel(p, annotation(p, 'AC'), people)).toBe(
+      'Review card @Bruno Lima review',
+    );
+  });
+
+  it('the value lines show a person field by its names and a mention as @Name', () => {
+    const p = card({
+      summary: 'Hi @[ana@example.com]',
+      owner: 'bruno@example.com',
+      watchers: ['ana@example.com', 'carla@example.com'],
+    });
+    const lines = displayLines(p, annotation(p, 'AC'), 'full', people);
+    const text = (key: string) => lines.find((l) => l.key === key && l.kind === 'value');
+    expect(text('summary')).toMatchObject({ text: 'Hi @Ana Souza' });
+    expect(text('owner')).toMatchObject({ text: 'Bruno Lima' });
+    expect(text('watchers')).toMatchObject({ text: 'Ana Souza, carla@example.com' });
+  });
+
+  it('the summary line of the card uses the names too', () => {
+    const p = card({ summary: '@[ana@example.com] first', owner: 'bruno@example.com' });
+    const summary = annotationSummary(p, annotation(p, 'AC'), people);
+    expect(summary).toContain('@Ana Souza first');
+    expect(summary).not.toContain('@[ana@example.com]');
+  });
+
+  it('with no people the stored email shows; a field without mentions keeps its text', () => {
+    const p = card({ summary: '@[ana@example.com]', body: '@[ana@example.com]' });
+    expect(annotationDisplayName(p, annotation(p, 'AC'), new Map())).toBe(
+      'Review card · @ana@example.com',
+    );
+    const body = displayLines(p, annotation(p, 'AC'), 'full', people).find(
+      (l) => l.key === 'body',
+    );
+    expect(body).toMatchObject({ text: '@[ana@example.com]' });
   });
 });
