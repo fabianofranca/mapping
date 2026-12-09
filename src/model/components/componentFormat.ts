@@ -522,6 +522,11 @@ export interface FilterSpec {
   readonly grayscale?: Expr<number>;
 }
 
+/** The `action` of a node: the address it opens (see `TemplateNodeBase.action`). */
+export interface NodeAction {
+  readonly open: Expr<string>;
+}
+
 interface TemplateNodeBase {
   /** Name of the node (appears in the tree and on hover); optional. */
   readonly name?: string;
@@ -563,6 +568,14 @@ interface TemplateNodeBase {
    * a `component` node, which have no child markings.
    */
   readonly overlay?: boolean;
+  /**
+   * `formatVersion` 4 (RN4 of #4150): makes the node a link, `{ open: <text expression> }` with only `open`. The
+   * address is live when it is an absolute `http(s)://` one or a `mapping://` reference; an empty value is no
+   * link, any other text is no link with the warning `invalid value in action.open`, and a literal that is not
+   * a link is a validation error. It opens only from the app canvas (the selected marking) and the viewer
+   * (`onLink`); the layout, the measurement and the drawing do not change. Not valid on a `repeat`.
+   */
+  readonly action?: NodeAction;
   /**
    * `formatVersion` 4: pins the reading direction of the subtree (literal `ltr` or `rtl`), instead
    * of following the container's: a phone number, a snippet of code. The node is placed by its

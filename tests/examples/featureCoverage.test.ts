@@ -297,6 +297,9 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/textConditions.test.ts and the schema test.
   'component:cond.$startsWith',
   'component:cond.$valueKind',
+  // The links of the rich note (stage #4150, RN4): the `action` node key. The notes library adopts it in RN5; until then it is
+  // covered by tests/model/components/nodeAction.test.ts, the canvas and viewer link tests and the schema test.
+  'component:node.action',
   // Tokens (formatVersion 15, stage #747, CF5): the `tokens` root already has an example in the Material 3 library
   // (stage #833, M1); `$token` in the components of the other libraries does not yet. Covered by
   // tests/model/specTokens.test.ts, tests/model/components/tokens.test.ts, libraryTokens.test.ts and

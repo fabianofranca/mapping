@@ -361,6 +361,7 @@ export const BASE_KEYS = [
   'blendMode',
   'ignorePadding',
   'overlay',
+  'action',
   'width',
   'height',
   'anchors',
