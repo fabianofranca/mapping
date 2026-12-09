@@ -1,4 +1,4 @@
-# CI test time — the product shards split and load timeouts (A), the queue tooling tests on a forked harness in their own CI job (B): integrated delivery of #4717 and #4768 — [Não lançado] (épico `epic/test-time`, PR #0, MCP unchanged, schema v30 unchanged)
+# CI test time — the product shards split and load timeouts (A), the queue tooling tests on a forked harness in their own CI job (B): integrated delivery of #4717 and #4768 — [Não lançado] (épico `epic/test-time`, PR #4779, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
