@@ -21,8 +21,9 @@ import {
   type MarkdownListItem,
 } from '../markdown';
 import type { MarkdownRunTemplate, TextRunText } from './componentFormat';
-import { extractMentions, mentionFaceOf, type MentionFace } from '../mentions';
-import { normalizeEmail } from '../threadUsers';
+import { extractMentions } from '../mentionGrammar';
+import type { MentionFace } from '../mentions';
+import { nameInitials, normalizeEmail } from '../threadUsers';
 
 /** The style objects of a `markdown` item: any text-run key but `text`, each literal or an expression. */
 export type MarkdownRunStyles = Pick<
@@ -92,6 +93,16 @@ function hideMentions(text: string): {
   return { text: out + text.slice(at), emails, sources };
 }
 
+/** The face of an email `$mentionFaces` lacks (it never does: the drawing values list every mention). */
+const missingFace = (email: string): MentionFace => ({
+  email,
+  name: email,
+  initials: nameInitials(email),
+  color: 'blue',
+  person: '',
+  photo: '',
+});
+
 class RunWriter {
   readonly runs: TextRunText[] = [];
   private lastStyle = '';
@@ -151,7 +162,7 @@ class MarkdownWriter {
   }
 
   private chip(email: string, faces: MentionFaces, style: Style): void {
-    const face = faces.get(normalizeEmail(email)) ?? mentionFaceOf(new Map(), email);
+    const face = faces.get(normalizeEmail(email)) ?? missingFace(email);
     const { initials, color, person, photo } = face;
     this.out.chip(face.name, { ...style, mention: { initials, color, person, photo } });
   }

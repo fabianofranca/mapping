@@ -19,6 +19,7 @@ import {
   personNames,
   type PeopleLookup,
 } from './mentions';
+import { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX } from './mentionGrammar';
 import { modelMessage, type ModelMessage } from './modelMessage';
 import {
   annotationRefLabel,
@@ -49,10 +50,7 @@ export interface DrawingValues {
 /** The lookup of the drawing when none is given: nobody is known, so a mention and a `person` field draw the email. */
 const NO_PEOPLE: PeopleLookup = new Map();
 
-/** The reserved value that holds a `mentions` field's stored text (stage #4537, decision 2): `$mentionText.<key>`. */
-export const MENTION_TEXT_PREFIX = '$mentionText.';
-/** The reserved table of the faces of the people an annotation mentions (stage #4537, decision 2). */
-export const MENTION_FACES_FIELD = '$mentionFaces';
+export { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX };
 
 /** A `string` field that takes mentions (`mentions: true`, only on a top-level field). */
 function isMentionsField(field: SpecField | SpecColumn): boolean {

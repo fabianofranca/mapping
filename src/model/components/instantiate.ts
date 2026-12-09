@@ -99,7 +99,7 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import { PERSON_DRAWING_COLORS } from '../people';
+import { PERSON_DRAWING_COLORS } from '../personDrawingColors';
 import {
   BLEND_MODES,
   IMAGE_FITS_V4,

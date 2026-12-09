@@ -44,7 +44,7 @@ import type {
 } from './componentFormat';
 import { isBranchingTemplate, isMarkdownItem, isRunsTable } from './componentFormat';
 import { markdownRuns, type MentionFaces } from './markdownRuns';
-import { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX } from '../componentValues';
+import { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX } from '../mentionGrammar';
 import type { MentionFace } from '../mentions';
 import { normalizeEmail } from '../threadUsers';
 import { defaultMonoFamily, type ResolvedTokens } from './tokens';
