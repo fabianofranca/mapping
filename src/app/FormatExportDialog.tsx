@@ -4,7 +4,8 @@ import { Dialog, type FocusReturn } from '../ui/Dialog';
 import { useEditor } from '../ui/EditorContext';
 import { Button } from '../ui/controls';
 import { exportInFormat, formatChoices, type FormatChoice } from '../store/formatActions';
-import type { ProjectContainer } from '../model';
+import type { Project, ProjectContainer } from '../model';
+import type { Selection } from '../store/ui';
 import { reportError } from '../utils/report';
 import { exportErrorText } from './formatErrors';
 import {
@@ -12,6 +13,7 @@ import {
   FormatSelect,
   hasContainer,
   selectedContainer,
+  selectedMarking,
 } from './formatDialogParts';
 import { runFormat } from './formatRunner';
 
@@ -57,6 +59,7 @@ function Messages({
 function useFormatRun(
   choice: FormatChoice | null,
   container: string | null,
+  marking: string | null,
   onGenerated: (file: File) => void,
 ) {
   const { session, store, derived } = useEditor();
@@ -84,6 +87,7 @@ function useFormatRun(
         },
         choice,
         container,
+        marking,
       );
       if (!alive.current) return;
       if (result.ok) onGenerated(result.file);
@@ -96,6 +100,26 @@ function useFormatRun(
     }
   };
   return { running, error, run };
+}
+
+/** Scope `marking`: the marking of the selection (`null` while none is selected). */
+function markingPick(
+  choice: FormatChoice | null,
+  project: Project | null,
+  selection: Selection,
+) {
+  const needsMarking = choice?.scope === 'marking';
+  return {
+    needsMarking,
+    marking: needsMarking ? selectedMarking(project, selection) : null,
+  };
+}
+
+/** Whether Export is off: no format, a run going, or the container or marking the scope asks for is missing. */
+function exportBlocked(pick: ReturnType<typeof useFormatPick>, running: boolean) {
+  if (pick.choice === null || running) return true;
+  if (pick.needsContainer && !pick.containerId) return true;
+  return pick.needsMarking && pick.marking === null;
 }
 
 /** What is picked: the format (the first one by default) and, for scope `container`, the container. */
@@ -119,6 +143,7 @@ function useFormatPick() {
     selectedContainer(project, ui.selection.value),
   );
   const needsContainer = choice?.scope === 'container';
+  const pickedMarking = markingPick(choice, project, ui.selection.value);
   return {
     choices,
     index,
@@ -126,6 +151,7 @@ function useFormatPick() {
     containers,
     containerId: needsContainer ? containerId : null,
     needsContainer,
+    ...pickedMarking,
     setFormatRef: setPickedRef,
     setContainer,
   };
@@ -151,10 +177,10 @@ export function FormatExportDialog({
   const { running, error, run } = useFormatRun(
     pick.choice,
     pick.containerId,
+    pick.marking?.id ?? null,
     onGenerated,
   );
-  const blocked =
-    pick.choice === null || running || (pick.needsContainer && !pick.containerId);
+  const blocked = exportBlocked(pick, running);
 
   return (
     <Dialog
@@ -186,6 +212,13 @@ export function FormatExportDialog({
         label={t('format.export.container')}
         onChange={pick.setContainer}
       />
+      {pick.needsMarking && (
+        <p class={pick.marking === null ? 'notice' : 'muted'}>
+          {pick.marking === null
+            ? t('format.export.markingNone')
+            : t('format.export.marking', { label: pick.marking.label })}
+        </p>
+      )}
       <Messages choices={pick.choices} running={running} error={error} />
     </Dialog>
   );

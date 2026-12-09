@@ -146,19 +146,20 @@ function hasComponents(spec: Spec): boolean {
   );
 }
 
-/** The projection of `project` for the format; `container` is the target container's id (scope `container`). */
+/** The projection of `project` for the format; `target` is the container (scope `container`) or the marking (scope `marking`) it is about. */
 function projectionOf(
   memory: Memory,
   project: Project,
   found: Found,
-  container: string | undefined,
+  target: { readonly container?: string; readonly marking?: string },
 ): FormatInput {
   const drawings = hasComponents(memory.spec)
     ? createDrawingCache()(project, memory.catalog, memory.deps.measure, 0)
     : undefined;
   return buildFormatInput(project, found.ref, {
     projectName: memory.spec.id,
-    ...(container === undefined ? {} : { target: container }),
+    ...(target.container === undefined ? {} : { target: target.container }),
+    ...(target.marking === undefined ? {} : { marking: target.marking }),
     ...(drawings === undefined ? {} : { drawings }),
   });
 }
@@ -345,17 +346,49 @@ async function applyExample(
   return { ok: true, project: outcome.project, warnings: checked.result.warnings ?? [] };
 }
 
-/** The text `generate` gives for `project` (scope `container`: the first container). */
-function generated(memory: Memory, project: Project, found: Found): Promise<string> {
-  const scoped = found.format.scope === 'container';
-  const container = scoped ? project.containers[0]?.id : undefined;
-  if (scoped && container === undefined) {
-    throw new CheckError(
-      'plugin-output-invalid',
-      'parse created no container to generate from',
-    );
+/** The first marking of the project with no parent that holds an annotation of the format's specialization. */
+function firstRootMarking(memory: Memory, project: Project): string | undefined {
+  const hosts = new Set(
+    project.annotations
+      .filter((a) => a.type?.specId === memory.spec.id)
+      .map((a) => a.markingId),
+  );
+  return project.markings.find((m) => m.parentId === null && hosts.has(m.id))?.id;
+}
+
+/** What `generate` is called on after a `parse`: the first container (scope `container`) or root marking (scope `marking`). */
+function generateTarget(
+  memory: Memory,
+  project: Project,
+  scope: SpecFileFormat['scope'],
+): { readonly container?: string; readonly marking?: string } {
+  if (scope === 'container') {
+    const container = project.containers[0]?.id;
+    if (container === undefined) {
+      throw new CheckError(
+        'plugin-output-invalid',
+        'parse created no container to generate from',
+      );
+    }
+    return { container };
   }
-  return generateText(memory, found, projectionOf(memory, project, found, container));
+  if (scope === 'marking') {
+    const marking = firstRootMarking(memory, project);
+    if (marking === undefined) {
+      throw new CheckError(
+        'plugin-output-invalid',
+        'parse created no marking to generate from',
+      );
+    }
+    return { marking };
+  }
+  return {};
+}
+
+/** The text `generate` gives for `project` (scope `container`: the first container; scope `marking`: the first root marking). */
+function generated(memory: Memory, project: Project, found: Found): Promise<string> {
+  const target = generateTarget(memory, project, found.format.scope);
+  return generateText(memory, found, projectionOf(memory, project, found, target));
 }
 
 async function roundTrip(

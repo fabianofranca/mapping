@@ -1,0 +1,29 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 4,
+  "id": "migration-gap",
+  "name": "Migration gap",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#1E88E5",
+      "annotationTypes": [
+        {
+          "id": "card",
+          "name": "Card",
+          "fields": [
+            { "key": "title", "type": "string" },
+            { "key": "legacy", "type": "string" }
+          ]
+        },
+        {
+          "id": "badge",
+          "name": "Badge",
+          "fields": [{ "key": "text", "type": "string" }]
+        }
+      ]
+    }
+  ]
+}
