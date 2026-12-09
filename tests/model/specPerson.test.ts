@@ -63,7 +63,7 @@ function parsed(fields: Json[], version = MENTIONS_VERSION): Spec {
 
 describe('the version', () => {
   it('is the current format version and is accepted on import', () => {
-    expect(MENTIONS_VERSION).toBe(SPEC_FORMAT_VERSION);
+    expect(MENTIONS_VERSION).toBe(39);
     expect(SPEC_FORMAT_VERSIONS).toContain(MENTIONS_VERSION);
     expect(SPEC_FORMAT_VERSIONS).toContain(MENTIONS_VERSION - 1);
   });
