@@ -113,6 +113,64 @@ export function findContainer(refs: Refs, query: string): ProjectContainer {
   );
 }
 
+/** Markings (arrows excluded) whose name is `query` (ignoring accents and case). */
+function markingsNamed(p: Project, query: string): readonly string[] {
+  const folded = fold(query);
+  return p.markings
+    .filter((m) => m.name !== null && fold(m.name) === folded)
+    .map((m) => m.id);
+}
+
+/** Ids a reference (`mapping://project/m/code`, `m/code`) or a short code matches; one from another project matches none. */
+function matchMarkingCode(refs: Refs, query: string): readonly string[] {
+  const parsed = parseRef(query);
+  if (parsed === null) return [];
+  if (parsed.kind !== null && parsed.kind !== 'm') {
+    throw new ToolError(
+      'wrong-kind',
+      `the reference is to a ${parsed.kind}, not a marking`,
+      {
+        kind: parsed.kind,
+      },
+    );
+  }
+  if (parsed.project !== null && fold(parsed.project) !== fold(refs.projectName))
+    return [];
+  return matchShortCode(refs.project, 'm', parsed.code).map((c) => c.id);
+}
+
+/**
+ * The marking a reference, short code, id or unique name points to (scope `marking` of `export_format`). A code
+ * or name shared by several is `ambiguous-ref` with their references; an arrow is `wrong-kind`.
+ */
+export function findMarking(refs: Refs, query: string): Marking {
+  const index = projectIndex(refs.project);
+  const found = new Set<string>();
+  if (index.markings.has(query) || index.arrows.has(query)) found.add(query);
+  else {
+    markingsNamed(refs.project, query).forEach((id) => found.add(id));
+    matchMarkingCode(refs, query).forEach((id) => found.add(id));
+  }
+  if (found.size === 0) {
+    throw new ToolError('not-found', `marking not found: ${query}`, { marking: query });
+  }
+  if (found.size > 1) {
+    throw new ToolError(
+      'ambiguous-ref',
+      `${found.size} markings match ${query}: use the full reference of one of them`,
+      { ref: query, candidates: [...found].slice(0, 20).map((id) => refs.ref('m', id)) },
+    );
+  }
+  const id = [...found][0]!;
+  const marking = index.markings.get(id);
+  if (marking) return marking;
+  throw new ToolError(
+    'wrong-kind',
+    `${query} is an arrow, not a marking: pass the marking an arrow points to`,
+    { ref: refs.ref('m', id) },
+  );
+}
+
 function matchesType(p: Project, a: Annotation, query: string): boolean {
   if (!a.type) return false;
   const wanted = fold(query);
