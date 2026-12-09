@@ -8,3 +8,4 @@
 ## Alterado
 
 - Stage in progress (#4149): Mention people: `@` in note and conversation text, a `person` field type and "Mentions to you" on opening the project. The entries of each phase are added as the phases land.
+- The notes library is version 9 (specialization `formatVersion` 39, provisional): the note's title, text and text after turn `mentions` on, so `@` opens the project's people in every project after the automatic update on opening. The example project, the guide and the test scripts name version 9; the migrations keep their steps and now end at version 9.
