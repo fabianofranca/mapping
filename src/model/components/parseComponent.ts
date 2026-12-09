@@ -22,7 +22,9 @@ import {
   isRunsKey,
   rowScopeKeys,
   isBranchingTemplate,
+  isMarkdownItem,
   isRunsTable,
+  MARKDOWN_STYLE_KEYS,
   runItemRuns,
   type ComponentFile,
 } from './componentFormat';
@@ -31,10 +33,13 @@ import { MAX_TRACKS, parseTrack } from './gridLayout';
 import { isPackageImagePath } from './imagePath';
 import { isValidFontFamily } from './fontFamily';
 import { isFormatColor } from './tokens';
+import { isLiveLink } from './nodeAction';
 import {
   ANCHOR_FIELDS,
   COMPARISON_OPS,
   NUMERIC_OPS,
+  TEXT_CONDITION_OPS,
+  VALUE_KINDS,
   isAnchorFieldName,
   isContainerFieldName,
   isStyleFieldName,
@@ -175,6 +180,8 @@ const CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 /** Operators that only exist in a condition (`$field` is ambiguous and stays an expression). */
@@ -185,6 +192,8 @@ const DIRECT_CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
@@ -208,6 +217,7 @@ const BASE_KEYS = [
   'filter',
   'blendMode',
   'overlay',
+  'action',
   'width',
   'height',
   'minWidth',
@@ -234,7 +244,7 @@ const INTENDED_VALUES = ['intended'] as const;
 const POSITION_VALUES = ['absolute'] as const;
 
 /** Base keys a `repeat` does not have: the drawing belongs to each row's `template`. */
-const REPEAT_REJECTED_BASE_KEYS = ['overflow'];
+const REPEAT_REJECTED_BASE_KEYS = ['overflow', 'action'];
 
 /** Base keys a `polyline` does not have: it has no corners. */
 const POLYLINE_REJECTED_BASE_KEYS = ['cornerRadius'];
@@ -558,11 +568,29 @@ function checkCondition(value: unknown, path: string, out: Ctx): void {
     case '$lt':
     case '$lte':
       return checkOperands(operand, at, { min: 2, max: 2 }, out);
+    case '$startsWith':
+    case '$valueKind':
+      return checkTextConditionOperands(op, operand, at, out);
     case '$and':
     case '$or':
       if (!Array.isArray(operand)) return add(out, at, 'expected a list of conditions');
       operand.forEach((c: unknown, i) => checkCondition(c, `${at}[${i}]`, out));
   }
+}
+
+/** `$startsWith` (two text operands) and `$valueKind` (a text operand and a literal kind), v4, RN2 of #4150. */
+function checkTextConditionOperands(
+  op: '$startsWith' | '$valueKind',
+  operand: unknown,
+  at: string,
+  out: Ctx,
+): void {
+  if (!Array.isArray(operand)) return add(out, at, 'expected a list of operands');
+  if (operand.length !== 2) return add(out, at, 'needs 2 operands');
+  checkExpr(operand[0], `${at}[0]`, checkTextOrNumber, out);
+  if (op === '$startsWith')
+    return checkExpr(operand[1], `${at}[1]`, checkTextOrNumber, out);
+  oneOf(VALUE_KINDS)(operand[1], `${at}[1]`, out);
 }
 
 const checkOperand = tokenCheck('number', (v, p, out) => {
@@ -1552,9 +1580,14 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object (run)');
   if ('icon' in value) return checkIconRun(value, path, out);
   checkKeys(value, RUN_KEYS, path, out);
-  if (!('text' in value)) add(out, join(path, 'text'), 'required field');
+  if ('text' in value) checkExpr(value.text, join(path, 'text'), checkTextOrNumber, out);
+  else add(out, join(path, 'text'), 'required field');
+  checkRunStyleValues(value, path, out);
+}
+
+/** The style keys of a run (or of a `markdown` style object), each a literal or an expression. */
+function checkRunStyleValues(value: Rec, path: string, out: Ctx): void {
   const specs: Record<string, Check> = {
-    text: checkTextOrNumber,
     weight: checkWeight,
     color: checkColor,
     decoration: oneOf(['none', 'underline', 'line-through']),
@@ -1569,6 +1602,24 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   for (const [key, check] of Object.entries(specs))
     if (key in value) checkExpr(value[key], join(path, key), check, out);
   if ('italic' in value) checkBoolExpr(value.italic, join(path, 'italic'), out);
+}
+
+/** The keys of a style object of a `markdown` item: every text-run key but `text`. */
+const MARKDOWN_STYLE_OBJECT_KEYS = RUN_KEYS.filter((key) => key !== 'text');
+
+/** A style object of a `markdown` item (`strong`, `em`, `code`, `link`): text-run keys only, each a literal or an expression. */
+function checkMarkdownStyle(value: unknown, path: string, out: Ctx): void {
+  if (!isRecord(value)) return add(out, path, 'expected an object');
+  checkKeys(value, MARKDOWN_STYLE_OBJECT_KEYS, path, out);
+  checkRunStyleValues(value, path, out);
+}
+
+/** A `markdown` run item (v4): `markdown` (a text expression, required) and the four optional style objects. */
+function checkMarkdownItem(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['markdown', ...MARKDOWN_STYLE_KEYS], path, out);
+  checkExpr(value.markdown, join(path, 'markdown'), checkTextOrNumber, out);
+  for (const key of MARKDOWN_STYLE_KEYS)
+    if (key in value) checkMarkdownStyle(value[key], join(path, key), out);
 }
 
 /** A result of a branching runs table `template`: a run; a nested `$switch` or `$if` is not one. */
@@ -1619,11 +1670,12 @@ function checkRunsTable(value: Rec, path: string, out: Ctx): void {
 function checkRuns(value: unknown, path: string, out: Ctx): void {
   if (!Array.isArray(value) || value.length === 0)
     return add(out, path, 'expected a non-empty list of runs');
-  value.forEach((item: unknown, i) =>
-    isRunsTable(item)
-      ? checkRunsTable(item as unknown as Rec, `${path}[${i}]`, out)
-      : checkRun(item, `${path}[${i}]`, out),
-  );
+  value.forEach((item: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (isMarkdownItem(item)) checkMarkdownItem(item as unknown as Rec, at, out);
+    else if (isRunsTable(item)) checkRunsTable(item as unknown as Rec, at, out);
+    else checkRun(item, at, out);
+  });
 }
 
 /** `text` node: `text` or `runs` (one of the two), plus `font` and `color`. */
@@ -1803,6 +1855,7 @@ function checkNode(
   checkBlendMode(value, path, out);
   checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
+  checkAction(value, path, out);
   checkBackdropBlur(value, path, out);
   checkNodeSizes(value, path, type, out);
   checkSpanWeight(value, path, type, parent, out);
@@ -2013,6 +2066,27 @@ function checkIgnorePadding(value: Rec, path: string, out: Ctx): void {
   }
 }
 
+/**
+ * `action` (v4, RN4 of #4150): `{ open: <text expression> }` with only `open`. A literal `open` must be empty (no link) or a
+ * live address (`http(s)://` or `mapping://`); an expression is checked when the instance is drawn (warning).
+ */
+function checkAction(value: Rec, path: string, out: Ctx): void {
+  if (!('action' in value)) return;
+  const at = join(path, 'action');
+  const action = value.action;
+  if (!isRecord(action)) return add(out, at, 'expected an object with `open`');
+  checkKeys(action, ['open'], at, out);
+  if (!('open' in action)) return add(out, join(at, 'open'), 'required field');
+  checkExpr(action.open, join(at, 'open'), checkOpenAddress, out);
+}
+
+/** The literal `action.open`: text that is empty or a live link. */
+const checkOpenAddress: Check = (v, p, out) => {
+  if (typeof v !== 'string') return add(out, p, 'expected text');
+  if (v !== '' && !isLiveLink(v))
+    add(out, p, 'not a link: expected an absolute http(s):// address or mapping://');
+};
+
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
 function checkOverlay(value: Rec, path: string, out: Ctx): void {
   if ('overlay' in value && typeof value.overlay !== 'boolean')
@@ -2089,6 +2163,7 @@ function checkComponentBase(
   checkBlendMode(value, path, out);
   checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
+  checkAction(value, path, out);
   checkNodeSizes(value, path, 'component', out);
   checkSpanWeight(value, path, 'component', parent, out);
   if ('anchors' in value) checkAnchors(value.anchors, join(path, 'anchors'), out);
@@ -2381,6 +2456,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['blendMode'],
   ['ignorePadding'],
   ['overlay'],
+  ['action'],
   ['backdropBlur'],
   ['clipPath'],
   ['startAngle'],
@@ -2729,6 +2805,14 @@ function paddingSpacingVersionIssues(
   return out;
 }
 
+/** A numeric comparison (`$gt`…) or a text condition (`$startsWith`, `$valueKind`). */
+function isComparisonOrTextCondition(key: string): boolean {
+  return (
+    (TEXT_CONDITION_OPS as readonly string[]).includes(key) ||
+    (COMPARISON_OPS as readonly string[]).includes(key)
+  );
+}
+
 /** The new v4 expression keys (operations, comparisons, `$rows` and `$size`). */
 function isV4OnlyOp(key: string): boolean {
   return (
@@ -2741,7 +2825,7 @@ function isV4OnlyOp(key: string): boolean {
     key === '$join' ||
     isTextOp(key) ||
     key === '$direction' ||
-    (COMPARISON_OPS as readonly string[]).includes(key)
+    isComparisonOrTextCondition(key)
   );
 }
 

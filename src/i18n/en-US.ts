@@ -961,6 +961,7 @@ export const enUS = {
   'citation.group.thread': 'Conversations',
   'citation.group.people': 'People',
   'citation.mentionLabel': '{name}, mention',
+  'drawingLink.elsewhere': 'This link points to an item that is not in this project.',
   // CM5-D: Cited in, selection filter and proposal in the conversation
   'thread.citedIn': 'Cited in',
   'comments.filter.citesSelection': 'Citing selection',

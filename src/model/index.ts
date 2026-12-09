@@ -81,6 +81,8 @@ export * from './patternFile';
 export * from './patternSearch';
 export * from './projectScreens';
 export * from './specStyles';
+export * from './specArrows';
+export * from './arrowLook';
 export * from './formatPlugin';
 export * from './formatInput';
 export * from './formatResult';

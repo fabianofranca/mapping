@@ -181,6 +181,10 @@
     #mp .amostra.fase-open {
       border-color: var(--color-warn);
     }
+    #mp .amostra.fase-out {
+      border-style: dotted;
+      border-color: var(--color-fg-muted);
+    }
     #mp .amostra.fase-todo,
     #mp .amostra.w-arquivo {
       border-style: dashed;
@@ -348,6 +352,10 @@
     #mp .fase.todo,
     #mp .w.arquivo {
       border-style: dashed;
+    }
+    #mp .fase.out {
+      border-style: dotted;
+      text-decoration: line-through;
     }
     #mp .w.entrega {
       border-style: dotted;
@@ -1164,7 +1172,12 @@
         ['ficha', 'ficha incompleta'],
       ];
       const ESTADO_ROTULO = Object.fromEntries(ESTADOS);
-      const FASE_ESTADO = { ok: 'merged', open: 'open', todo: 'not opened yet' };
+      const FASE_ESTADO = {
+        ok: 'merged',
+        open: 'open',
+        todo: 'not opened yet',
+        out: 'out of the delivery',
+      };
       const ESPERA_TIPO = {
         dep: 'dependency',
         arquivo: 'shared file',

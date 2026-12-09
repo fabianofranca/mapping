@@ -1062,7 +1062,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(result.proposed, JSON.stringify(result)).toBe(true);
     expect(result.summary[0]).toMatch(/Update the specialization "notes" to v9/);
     expect(result.files.packages).toEqual([
-      expect.objectContaining({ files: 11 }) as unknown,
+      expect.objectContaining({ files: 12 }) as unknown,
     ]);
     const id = result.proposal.id;
     const proposal = readProposal(dir, id);
@@ -1088,6 +1088,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(readdirSync(join(dir, applied.packages[0]!.from)).sort()).toEqual([
       'components',
       'docs',
+      'icons.json',
       'notes.spec.json',
     ]);
     expect(

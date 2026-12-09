@@ -79,6 +79,7 @@ import {
   type FrameNode,
   type Matrix,
 } from './components/scene';
+import type { LinkBox } from './components/nodeAction';
 import type { AnchorSide, Marking, Project, ReadingDirection, Rect } from './types';
 
 // Component drawings (Library stage, B3): the instantiated scene of each marking that has a
@@ -178,6 +179,18 @@ export interface ComponentDrawing {
    * without an anchor.
    */
   readonly anchor?: DrawingAnchor;
+  /**
+   * The links of the drawing (`action: { open }`, RN4 of #4150), in image pixels (or canvas units) with the density
+   * applied, in tree order: one per visible node with a live address. Absent = none, and always absent with `screen`
+   * (its pixels are not the marking's). The canvas opens them on the selected marking; the viewer calls `onLink`.
+   */
+  readonly links?: readonly DrawingLink[];
+}
+
+/** A clickable box of a drawing and the address it opens (`ComponentDrawing.links`). */
+export interface DrawingLink {
+  readonly rect: Rect;
+  readonly href: string;
 }
 
 /**
@@ -1211,12 +1224,25 @@ function draw(input: DrawInput): Drawn {
     ...facts,
     ...placement(screen, rect, received),
     ...(anchor === undefined ? {} : { anchor }),
+    ...linksOf(instantiated.links, screen === undefined, space),
   };
   return {
     drawing,
     offers: provides,
     slotClips:
       screen === undefined ? slotClipsOf(instantiated.root, space) : NO_SLOT_CLIPS,
+  };
+}
+
+/** `links` of a drawing: the instance's boxes (component units) in image pixels; nothing with `screen` or without a link. */
+function linksOf(
+  boxes: readonly LinkBox[] | undefined,
+  inPixels: boolean,
+  space: UnitSpace,
+): { links?: readonly DrawingLink[] } {
+  if (boxes === undefined || !inPixels) return {};
+  return {
+    links: boxes.map((link) => ({ rect: space.toPixels(link.box), href: link.href })),
   };
 }
 

@@ -54,6 +54,7 @@ import {
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
+import { checkArrows, type SpecArrows } from './specArrows';
 import {
   STYLES_VERSION,
   checkStyles,
@@ -196,6 +197,8 @@ const PLAIN_SOURCES_VERSION = 22;
 // field, an inner field of an object or a `table` column, under one depth cap with the tables, up to
 // `NESTING_MAX_DEPTH` levels; inside an object `visibleWhen` reads the siblings of the same object), which takes
 // part in the version contract (the comparison by path comes with the stage's migrations phase);
+// version 36 is 35 plus `arrows` on the type (stage #4150: the look of every arrow that leaves or reaches a marking
+// of the type, `{ line?, end? }`), outside the version contract (drawing only; see `specArrows.ts`).
 // version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
 // descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
@@ -705,6 +708,8 @@ export interface SpecAnnotationType {
   usage?: SpecUsage;
   /** Example styles: named sets of values for the type's fields (`formatVersion` 31 only; `checkStyles`). */
   styles?: SpecStyle[];
+  /** The look of the arrows that leave or reach a marking of the type (`formatVersion` 36 only; `checkArrows`). */
+  arrows?: SpecArrows;
   /** Notices of the type (`formatVersion` 10 only). */
   notices?: SpecNotice[];
   /**
@@ -2237,6 +2242,8 @@ const annotationTypeShape = z
     usage: z.unknown().optional(),
     // `formatVersion` 31 only: validated by `checkStyles` (the version, the shape and the values).
     styles: z.unknown().optional(),
+    // `formatVersion` 36 only: validated by `checkArrows` (the version, the shape and the values).
+    arrows: z.unknown().optional(),
   })
   .strict()
   .superRefine((type, ctx) => {
@@ -3962,6 +3969,7 @@ export const specSchema = z
     checkPatterns(spec, ctx);
     checkCatalogPage(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
+    checkArrows(spec, ctx);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });

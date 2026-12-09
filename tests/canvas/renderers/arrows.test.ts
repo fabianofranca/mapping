@@ -4,6 +4,7 @@ import { arrowStrokes, visibleArrowShapes } from '../../../src/canvas/arrowGeome
 import { ArrowRenderer, type ArrowPainter } from '../../../src/canvas/renderers/arrows';
 import { setArrowName, setArrowStyle, type Project } from '../../../src/model';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
+import { withLook, withLooksSpec } from '../../model/arrowLookFixtures';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
 beforeAll(installFakeCanvas);
@@ -22,6 +23,8 @@ function recorder() {
     stroke: () => calls.push(['stroke']),
     fill: () => calls.push(['fill']),
     setAttr: (attr, value) => calls.push(['set', attr, value]),
+    setLineDash: (segments) => calls.push(['setLineDash', [...segments]]),
+    arc: (x, y, radius) => calls.push(['arc', x, y, radius]),
   };
   return { calls, painter };
 }
@@ -215,5 +218,84 @@ describe('ArrowRenderer: label', () => {
     render();
     expect(renderer.label('r1')?.group).toBe(group);
     expect(group?.x()).toBe(x);
+  });
+});
+
+describe('ArrowRenderer: the look of the arrows (stage #4150, RN3)', () => {
+  const looked = () => withLook(withLooksSpec(arrowProject()), 'a1', 'both');
+
+  it('an arrow with the default look paints no dash and no dot (the passes stay the same)', () => {
+    const { render, paint, renderer } = setup();
+    render();
+    const calls = paint();
+    expect(calls.some((c) => c[0] === 'setLineDash' || c[0] === 'arc')).toBe(false);
+    expect(attr(calls, 'lineCap')).toEqual(['round']);
+    expect(renderer.dashed).toBe(0);
+  });
+
+  it('a dashed arrow draws 6 on and 4 off in screen px, dividing by the zoom, with butt caps', () => {
+    const { render, paint, renderer } = setup(
+      withLook(withLooksSpec(arrowProject()), 'a1', 'dash'),
+    );
+    render({ viewport: { x: 0, y: 0, scale: 2 } });
+    const calls = paint();
+    const dashes = calls.filter((c) => c[0] === 'setLineDash').map((c) => c[1]);
+    // One dashed section in the halo pass and one in the stroke pass.
+    expect(dashes).toEqual([[3, 2], [], [3, 2], []]);
+    // Each dashed section: butt caps, then the round ones again.
+    expect(attr(calls, 'lineCap')).toEqual(['round', 'butt', 'round', 'butt', 'round']);
+    expect(renderer.dashed).toBe(1);
+    // The halo of the dashed body is in the first section and its stroke in the second, in the two colors.
+    const open = calls.findIndex((c) => c[0] === 'setLineDash');
+    const close = calls.findIndex((c, i) => i > open && c[0] === 'setLineDash');
+    expect(attr(calls.slice(open, close), 'strokeStyle')).toEqual([TOKENS.halo]);
+    const open2 = calls.findIndex((c, i) => i > close && c[0] === 'setLineDash');
+    const close2 = calls.findIndex((c, i) => i > open2 && c[0] === 'setLineDash');
+    expect(attr(calls.slice(open2, close2), 'strokeStyle')).toEqual([
+      TOKENS.arrow.stroke,
+    ]);
+  });
+
+  it('a dot end paints a halo circle and a filled one, both at the head size', () => {
+    const { render, paint } = setup(withLook(withLooksSpec(arrowProject()), 'a1', 'dot'));
+    render();
+    const calls = paint();
+    const arcs = calls.filter((c) => c[0] === 'arc');
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0]?.[3]).toBeGreaterThan(arcs[1]?.[3] as number); // the halo is bigger.
+    expect(arcs[1]?.[3]).toBeCloseTo(TOKENS.arrow.head / 2, 6);
+    expect(calls.filter((c) => c[0] === 'closePath')).toHaveLength(0); // no triangle.
+    // The halo ring is in the halo pass (with the heads' halo), the filled circle in the stroke pass.
+    expect(attr(calls, 'fillStyle')).toEqual([
+      TOKENS.halo,
+      TOKENS.halo,
+      TOKENS.arrow.stroke,
+      TOKENS.arrow.stroke,
+    ]);
+  });
+
+  it('every halo (solid, dashed and dot) is painted before the first stroke, so a halo never covers another arrow', () => {
+    const p = withArrow(
+      withLook(withLooksSpec(arrowProject()), 'a1', 'both'),
+      'r2',
+      'a3',
+      'b2',
+    );
+    const { render, paint } = setup(p);
+    render();
+    const colors = paint()
+      .filter((c) => c[0] === 'set' && (c[1] === 'strokeStyle' || c[1] === 'fillStyle'))
+      .map((c) => c[2]);
+    const firstStroke = colors.indexOf(TOKENS.arrow.stroke);
+    expect(firstStroke).toBeGreaterThan(0);
+    expect(colors.slice(firstStroke)).not.toContain(TOKENS.halo);
+  });
+
+  it('counts the dashed arrows painted, in the drag group too', () => {
+    const p = withArrow(looked(), 'r2', 'a3', 'b2');
+    const { render, renderer } = setup(p);
+    render();
+    expect(renderer.dashed).toBe(1);
+    expect(renderer.painted).toBe(2);
   });
 });

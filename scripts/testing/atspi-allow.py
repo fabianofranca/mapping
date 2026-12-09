@@ -1,10 +1,10 @@
-#!/usr/bin/env python3.12
+#!/usr/bin/env python3
 """Clicks "Allow"/"Allow on every visit" in Chrome's permission prompt
 (docs/TESTING.md, appendix A, cloud recipe 6), through AT-SPI.
 
-Usage: /usr/bin/python3.12 scripts/testing/atspi-allow.py
+Usage: python3 scripts/testing/atspi-allow.py
 
-Always use /usr/bin/python3.12: the `python3` on the PATH breaks `gi` in this environment.
+Where /usr/bin/python3.12 exists, use it: the `python3` on the PATH may break `gi` there (cloud.mjs picks it).
 
 Output and exit code:
   - "clicked <button> <action>", 0: found and triggered the button.
@@ -20,6 +20,8 @@ gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi  # noqa: E402
 
 # Chrome's own button labels, in the browser's pt-BR and en-US locales.
+# Chrome's prompt buttons are `push button` on some images and `button` on others.
+ROLES = ('push button', 'button')
 NAMES = ['Permitir em todas as visitas', 'Permitir', 'Allow on every visit', 'Allow']
 
 
@@ -27,7 +29,7 @@ def walk(node, found, depth=0):
     if node is None or depth > 60:
         return
     try:
-        if node.get_role_name() == 'push button':
+        if node.get_role_name() in ROLES:
             found.append(node)
         for i in range(node.get_child_count()):
             walk(node.get_child_at_index(i), found, depth + 1)

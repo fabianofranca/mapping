@@ -62,6 +62,8 @@ function packageFiles(extra: string): Map<string, string> {
   files.delete(NOTES_LIBRARY.specFile);
   for (let i = 1; files.size < 11; i++)
     files.set(`docs/extra-${i}.md`, `# extra ${i}${extra}`);
+  // The library already has 11 package files: the marker goes in an existing doc so an update shows.
+  files.set('docs/text.md', `# text${extra}`);
   return files;
 }
 
@@ -248,6 +250,7 @@ function register(opened: Opened, op: FolderOp, since: Mark, limit?: number) {
 }
 
 // TX1 of #2081: the notes library has 7 files (it had 5), one more call per file in `save`, `library` and `decide`.
+// RN5: the notes library gained `icons.json` (11 package files, it had 10; the fixture no longer needs an extra doc): +2 calls in `save` (20 -> 22), +2 in `library` (119 -> 121) and +2 in `decide` (22 -> 24).
 // DM5 of #2826: the package has 11 files (it had 7: frame, bracket and line), so +4 calls in `save` (16 -> 20), `library` (115 -> 119) and `decide` (18 -> 22).
 describe('baseline of the calls to the folder (fixed project)', () => {
   let current: Opened | null = null;
@@ -273,7 +276,7 @@ describe('baseline of the calls to the folder (fixed project)', () => {
     const result = opened.session.actions.renameMarking('M3', 'Fechadura nova');
     expect(result.ok).toBe(true);
     await opened.session.flush();
-    register(opened, 'save', since, 20);
+    register(opened, 'save', since, 22);
     // Decision 5: a single edit of `mapping.json` resolves no folder (the root is enough).
     expect(opened.resolved.length - since.resolved).toBe(0);
     expect(
@@ -295,8 +298,8 @@ describe('baseline of the calls to the folder (fixed project)', () => {
     );
     expect(result.ok).toBe(true);
     await opened.session.flush();
-    expect(await opened.root.read(`${PACKAGE_DIR}/docs/extra-1.md`)).toContain('(v2)');
-    register(opened, 'library', since, 119);
+    expect(await opened.root.read(`${PACKAGE_DIR}/docs/text.md`)).toContain('(v2)');
+    register(opened, 'library', since, 121);
   });
 
   it('decide and apply: one change of an open proposal', async () => {
@@ -311,7 +314,7 @@ describe('baseline of the calls to the folder (fixed project)', () => {
       'accepted',
     );
     expect(decided.ok).toBe(true);
-    register(opened, 'decide', since, 22);
+    register(opened, 'decide', since, 24);
 
     since = markOf(opened);
     const result = await opened.session.proposalActions.applyAccepted('P1');

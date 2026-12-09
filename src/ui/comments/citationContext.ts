@@ -5,7 +5,9 @@ import {
   parseAnyRef,
   threadSubject,
   type CitationContext,
+  type CitationProposal,
   type CitationTarget,
+  type Project,
   type Thread,
 } from '../../model';
 import { shownPeople } from '../../store/peopleLookup';
@@ -23,6 +25,22 @@ export interface CitationUiContext extends CitationContext {
 // Read while a chip draws, so a renamed person redraws it.
 const subjectOf = (thread: Thread): string =>
   threadSubject(thread, undefined, shownPeople.value);
+
+/** The citations context of `project`: the one place that decides what a `mapping://` reference is read against. */
+export function buildCitationContext(
+  project: Project,
+  threads: readonly Thread[],
+  proposals: readonly CitationProposal[],
+  folderName: string | undefined,
+): CitationUiContext {
+  return {
+    project,
+    threads,
+    proposals,
+    subjectOf,
+    projectName: folderName ?? project.project.name,
+  };
+}
 
 /**
  * The citations context of the project in view (`review.derived.shownProject`, which follows the
@@ -47,13 +65,7 @@ export function useCitationContext(
     () =>
       project === null
         ? null
-        : {
-            project,
-            threads,
-            proposals,
-            subjectOf,
-            projectName: folderName ?? project.project.name,
-          },
+        : buildCitationContext(project, threads, proposals, folderName),
     [project, threads, proposals, folderName],
   );
 }

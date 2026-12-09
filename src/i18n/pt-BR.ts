@@ -966,6 +966,7 @@ export const ptBR: Dictionary = {
   'citation.group.thread': 'Conversas',
   'citation.group.people': 'Pessoas',
   'citation.mentionLabel': '{name}, menção',
+  'drawingLink.elsewhere': 'Este link aponta para um item que não está neste projeto.',
   'thread.citedIn': 'Citada em',
   'comments.filter.citesSelection': 'Citam a seleção',
   'comments.filter.citesSelectionHint':

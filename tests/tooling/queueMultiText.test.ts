@@ -463,7 +463,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(primary).toContain('`without reservation`');
   });
 
-  it('the skill does not grow in lines (decision 30)', () => {
-    expect(SKILL.split('\n').length).toBeLessThanOrEqual(620);
+  it('the skill grows by at most the 4 lines of stage #4639 (decision 25 of #4639; was 620 `split` items, decision 30 of #4549)', () => {
+    expect(SKILL.split('\n').length).toBeLessThanOrEqual(624);
   });
 });

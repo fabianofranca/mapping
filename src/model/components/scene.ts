@@ -246,6 +246,11 @@ interface NodeBase {
   readonly id: string;
   readonly name: string;
   readonly visible: boolean;
+  /**
+   * The address the node opens (`action: { open }`, v4): only a live link (`https://…` or `mapping://…`). Drawing
+   * ignores it; `linkBoxesOf` lists the nodes that carry it. Absent = not a link.
+   */
+  readonly href?: string;
   /** 0..1, of the whole node (children included). */
   readonly opacity: number;
   readonly transform: Matrix;

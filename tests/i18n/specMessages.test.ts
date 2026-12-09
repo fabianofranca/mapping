@@ -928,6 +928,28 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       (type(s).decorative = true)
     ),
   ],
+  [
+    'spec.arrowOnlyNoArrows',
+    (s) => (
+      (s.formatVersion = 36),
+      (type(s).appliesTo = ['arrow']),
+      (type(s).arrows = { line: 'dashed' })
+    ),
+  ],
+  ['spec.arrowsShape', (s) => ((s.formatVersion = 36), (type(s).arrows = 'x'))],
+  ['spec.arrowsEmpty', (s) => ((s.formatVersion = 36), (type(s).arrows = {}))],
+  [
+    'spec.arrowsKeyUnknown',
+    (s) => ((s.formatVersion = 36), (type(s).arrows = { zz: 1 })),
+  ],
+  [
+    'spec.arrowsLineInvalid',
+    (s) => ((s.formatVersion = 36), (type(s).arrows = { line: 'wavy' })),
+  ],
+  [
+    'spec.arrowsEndInvalid',
+    (s) => ((s.formatVersion = 36), (type(s).arrows = { end: 'x' })),
+  ],
   ['spec.labelFieldNotString', (s) => (type(s).labelField = 'zz')],
   ['spec.onlyFormat', (s) => ((s.formatVersion = 14), (type(s).structural = true))],
   [

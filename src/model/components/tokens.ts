@@ -501,6 +501,12 @@ export function defaultFontFamily(tokens: ResolvedTokens | undefined): string {
   return typeof sans === 'string' ? sans : DEFAULT_SANS;
 }
 
+/** The default monospace family: the table's `font-mono`. */
+export function defaultMonoFamily(tokens: ResolvedTokens | undefined): string {
+  const mono = tokens?.[FONT_MONO_TOKEN];
+  return typeof mono === 'string' ? mono : DEFAULT_MONO;
+}
+
 /** The notices (`deprecated`, `removed`…) of the token `name`; empty when it has none or does not exist. */
 export function tokenNotices(
   tokens: SpecTokens | undefined,

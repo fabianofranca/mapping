@@ -21,7 +21,7 @@ import { emptyProject } from '../model/fixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
 
 // Stage #3136, MZ5 (decisions 21 and 28): a writable project whose notes copy is the old `notas`
-// library opens with `notes` 8: the size of each Frame, Bracket, Line, Note and fixed Text goes into
+// library opens with `notes` 9: the size of each Frame, Bracket, Line, Note and fixed Text goes into
 // its new fields, nothing is laid out, and the first save writes `specs/notes/` and removes `specs/notas/`.
 // The old data keeps the Portuguese ids (tests/model/fixtures/notas-v7.spec.json is frozen).
 
