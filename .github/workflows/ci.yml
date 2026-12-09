@@ -37,7 +37,10 @@ concurrency:
 # green runs of 2026-11-09, with cache (epic 11 s, static 105 s, test 175 s per
 # shard, coverage 31 s, build 186 s, check 4 s, e2e 179 s + 1 min of `playwright install` without
 # cache). The test job was measured again on 2026-12-01: the shards of PR #3482 took up to
-# 7.9 min against the 8-min limit, so it is 15 min now. The build job was measured again on 2026-12-03 (stage #3560): it
+# 7.9 min against the 8-min limit, so it was 15 min. On 2026-12-09 (bug #4767) shard 1 ran 10 to 14 min in every CI
+# run of the queue's PRs and three runs were cancelled at 15 min (runs 48402968136, twice, and 48394229960), with no
+# failing test; the other shards took about 10 min. It is 25 min now, as a stopgap until the shard balance
+# and the split of the heavy files (#4717) bring the time down. The build job was measured again on 2026-12-03 (stage #3560): it
 # took 6.3 min on BL1's code, 6.8 min on BL2's and, on BL3's, 7 min to more than 9 min depending on the runner
 # (`test:perf` alone runs 258 to 360 s, bug #3697), so it was 12 min, with the owner's authorization.
 # On 2026-12-04 (bug #4007) slow runners cancelled it at 12 min, in the `build:viewer` step after
@@ -188,7 +191,7 @@ jobs:
   # uploads the blob with the coverage data, without generating a report (the `coverage` job merges and reports).
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
