@@ -46,7 +46,11 @@ import {
   type SpecContainerChoice,
   type SpecContainerClassSet,
 } from './containerClasses';
-import { checkCatalogPage, type SpecCatalogPage } from './catalogPage';
+import {
+  CATALOG_NOTES_VERSION,
+  checkCatalogPage,
+  type SpecCatalogPage,
+} from './catalogPage';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
@@ -189,6 +193,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // the version contract (the comparison by path comes with the stage's migrations phase);
 // version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
 // descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
+// version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
+// component page of the Catalog), the `notes` section id and `catalogPage.notesTitle`, all kept as written
+// and outside the version contract too (see `catalogPage.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -201,11 +208,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 37;
+export const SPEC_FORMAT_VERSION = 38;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -630,6 +637,11 @@ export interface SpecAnnotationType {
    * `formatVersion` 11, `{ repo, path }` of a repository declared in `docRepos`.
    */
   doc?: string | SpecDocRef;
+  /**
+   * `.md` package path of the type's free section on the Catalog's component page (`formatVersion` 38
+   * only; the section is placed by `catalogPage.sections`). A package file only, never `{ repo, path }`.
+   */
+  notes?: string;
   /** Examples of the type (`formatVersion` 4 only). */
   examples?: SpecExample[];
   /**
@@ -1853,6 +1865,8 @@ const annotationTypeShape = z
     sources: z.array(typeSourceShape).optional(),
     component: packagePath('.json').optional(),
     doc: docShape.optional(),
+    // `formatVersion` 38 only (`checkNoNotes` gates it below that).
+    notes: packagePath('.md').optional(),
     examples: z.array(exampleShape).optional(),
     floating: z.boolean().optional(),
     decorative: z.boolean({ error: 'must be true or false' }).optional(),
@@ -2018,6 +2032,23 @@ function checkNestedTables(
       type.fields.forEach((field, fi) => {
         walk(field.columns, ['layers', li, 'annotationTypes', ti, 'fields', fi]);
       });
+    });
+  });
+}
+
+/** Before v38, `notes` on a type is `only allowed with formatVersion 38` at the exact path. */
+function checkNoNotes(
+  layers: readonly { annotationTypes: readonly { notes?: unknown }[] }[],
+  ctx: z.RefinementCtx,
+): void {
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      if (type.notes === undefined) return;
+      addSpecIssue(
+        ctx,
+        ['layers', li, 'annotationTypes', ti, 'notes'],
+        onlyFormat(CATALOG_NOTES_VERSION),
+      );
     });
   });
 }
@@ -3381,6 +3412,8 @@ export const specSchema = z
     // v31: the `color` and `icon` types and `appearance`. Before it, an error at the exact path.
     if (spec.formatVersion < STYLES_VERSION) checkNoV31Keys(spec.layers, ctx);
     if (spec.formatVersion < NESTED_TABLES_VERSION) checkNestedTables(spec.layers, ctx);
+    // v38: `notes` on the type. Before it, an error at the exact path.
+    if (spec.formatVersion < CATALOG_NOTES_VERSION) checkNoNotes(spec.layers, ctx);
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);
     // v6: `containers`. Before it, an error at the exact path.

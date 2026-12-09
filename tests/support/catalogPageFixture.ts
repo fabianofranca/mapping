@@ -6,10 +6,17 @@ import type { LibraryFile } from '../../src/model/library';
 const DIR = 'tests/fixtures/catalog-page';
 const read = (path: string): string => readFileSync(join(DIR, path), 'utf8');
 
-/** The package's files; `withoutKey` drops `catalogPage` from the specialization. */
-export function catalogPageFiles(withoutKey = false): LibraryFile[] {
+/**
+ * The package's files; `withoutKey` drops `catalogPage` from the specialization and `edit` changes the
+ * parsed specialization before it is written back.
+ */
+export function catalogPageFiles(
+  withoutKey = false,
+  edit?: (spec: Record<string, unknown>) => void,
+): LibraryFile[] {
   const spec = JSON.parse(read('catalog-page.spec.json')) as Record<string, unknown>;
   if (withoutKey) delete spec.catalogPage;
+  edit?.(spec);
   const folder = (name: string) =>
     readdirSync(join(DIR, name)).map((file) => ({
       path: `${name}/${file}`,
@@ -19,5 +26,6 @@ export function catalogPageFiles(withoutKey = false): LibraryFile[] {
     { path: 'catalog-page.spec.json', text: JSON.stringify(spec) },
     ...folder('components'),
     ...folder('docs'),
+    ...folder('notes'),
   ];
 }

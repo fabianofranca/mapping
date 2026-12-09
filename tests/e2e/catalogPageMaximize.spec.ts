@@ -139,6 +139,7 @@ for (const size of SIZES) {
       await expect(index.getByRole('button')).toHaveText([
         'Gallery',
         'Document',
+        'Usage guide',
         'Properties',
         'Playground',
       ]);
