@@ -2915,9 +2915,11 @@ function checkFonts(
   });
 }
 
-/** Column `key` of a `table` field (read by the same shape as fields); `undefined` if none. */
-function columnOf(table: RawField, key: string): RawField | undefined {
-  for (const raw of table.columns ?? []) {
+/** Member `key` of a `table` (a column) or an `object` (an inner field), read by the same shape as fields; `undefined` if none. */
+function columnOf(container: RawField, key: string): RawField | undefined {
+  for (const raw of container.type === 'object'
+    ? (container.fields ?? [])
+    : (container.columns ?? [])) {
     const parsed = parseColumn(raw);
     if (parsed.success && parsed.data.key === key) return parsed.data;
   }

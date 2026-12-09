@@ -23,6 +23,7 @@ import {
   valuesOf,
 } from './libraryMigrationFixtures';
 import { nestedProject, nestedSpec, type Raw } from './nestedFixtures';
+import { objectProject, objectSpec, type Raw as ObjectRaw } from './objectFixtures';
 import { idGen } from './specFixtures';
 
 // Pure execution of the `migrations` (`runLibraryMigrations`): one test per step, the chaining of
@@ -1803,5 +1804,418 @@ describe('steps on nested columns', () => {
       rowId: 'O1',
     });
     expect(out.steps[0]).toMatchObject({ refs: 2 });
+  });
+});
+
+describe('steps on inner fields of objects (stage #4557, OB4; decision 22)', () => {
+  const avatarFields = (raw: ObjectRaw): ObjectRaw[] =>
+    raw.layers[0].annotationTypes[0].fields;
+  const fieldOf = (raw: ObjectRaw, ...path: string[]): ObjectRaw => {
+    // `list` is the second type: its top-level fields are `items`
+    const type = path[0] === 'items' ? 1 : 0;
+    let list: ObjectRaw[] = raw.layers[0].annotationTypes[type].fields;
+    let found: ObjectRaw = {};
+    for (const key of path) {
+      found = list.find((f) => f.key === key) ?? {};
+      list = found.fields ?? found.columns ?? [];
+    }
+    return found;
+  };
+  /** The `objects` spec at version 2 with the steps and `edit` applied. */
+  const objectNext = (
+    steps: SpecMigrationStep[],
+    edit: (raw: ObjectRaw) => void = () => undefined,
+  ) =>
+    objectSpec((raw) => {
+      raw.version = 2;
+      raw.migrations = [{ from: 1, to: 2, steps }];
+      edit(raw);
+    });
+  const base = (): Project =>
+    setRaw(
+      setRaw(objectProject(), 'A', {
+        title: 'Ana',
+        variant: { kind: 'initial', category: 'a', label: 'AN', size: 12 },
+        form: { formId: 'F1', fieldName: 'email' },
+        filters: {
+          mode: 'all',
+          chips: [row('C1', { label: 'one', color: 'red' }), row('C2', { label: 'two' })],
+        },
+      }),
+      'L',
+      {
+        items: [
+          row('R1', {
+            name: 'Pen',
+            price: {
+              amount: 3,
+              currency: 'usd',
+              tiers: [
+                row('T1', { name: 'bulk', from: 10 }),
+                row('T2', { name: 'big', from: 100 }),
+              ],
+            },
+          }),
+          row('R2', { name: 'Ink', price: { amount: 5 } }),
+          row('R3', { name: 'No price' }),
+        ],
+      },
+    );
+  type Items = { price?: Record<string, JsonValue> }[];
+  const itemsOf = (p: Project) => valuesOf(p, 'L').items as Items;
+
+  it('rename-field of variant.category moves the value and keeps the other subfields', () => {
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'avatar',
+          from: 'variant.category',
+          to: 'variant.group',
+        },
+      ],
+      (raw) => {
+        fieldOf(raw, 'variant', 'category').key = 'group';
+      },
+    );
+    const out = run(base(), next);
+    expect(valuesOf(out.project, 'A').variant).toEqual({
+      kind: 'initial',
+      group: 'a',
+      label: 'AN',
+      size: 12,
+    });
+    // A2 holds the created default (`category: null`): it moves too, and nothing else of it changes
+    expect(out.steps[0]).toMatchObject({ annotations: 2, values: 2, losses: [] });
+    expect(valuesOf(out.project, 'A2').variant).toEqual({
+      kind: 'initial',
+      group: null,
+      label: null,
+      url: null,
+      size: 12,
+    });
+  });
+
+  it('rename-field onto a filled subfield overwrites it with a loss named by the path', () => {
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'avatar',
+          from: 'variant.category',
+          to: 'variant.label',
+        },
+      ],
+      (raw) => {
+        const fields = fieldOf(raw, 'variant').fields as ObjectRaw[];
+        fields.splice(
+          fields.findIndex((f) => f.key === 'category'),
+          1,
+        );
+      },
+    );
+    const out = run(base(), next);
+    expect(out.losses).toEqual([
+      expect.objectContaining({
+        reason: 'overwritten-value',
+        annotationId: 'A',
+        field: 'variant.label',
+        value: 'AN',
+      }),
+    ]);
+    expect(valuesOf(out.project, 'A').variant).toEqual({
+      kind: 'initial',
+      label: 'a',
+      size: 12,
+    });
+  });
+
+  it('rename-field of an inner field of a nested object', () => {
+    const p = setRaw(base(), 'A', { meta: { deep: { note: 'n', count: 2 } } });
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'avatar',
+          from: 'meta.deep.note',
+          to: 'meta.deep.text',
+        },
+      ],
+      (raw) => {
+        fieldOf(raw, 'meta', 'deep', 'note').key = 'text';
+      },
+    );
+    const out = run(p, next);
+    expect(valuesOf(out.project, 'A').meta).toEqual({ deep: { text: 'n', count: 2 } });
+    // A2 holds `meta.deep.note: null`, which moves as well
+    expect(out.steps[0]).toMatchObject({ annotations: 2, values: 2 });
+  });
+
+  it('rename-field of an object inside a table moves it row by row, keeping the _id', () => {
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'list',
+          from: 'items.price.amount',
+          to: 'items.price.total',
+        },
+      ],
+      (raw) => {
+        fieldOf(raw, 'items', 'price', 'amount').key = 'total';
+      },
+    );
+    // `list` is the second type of the fixture
+    const out = run(base(), next);
+    const items = itemsOf(out.project);
+    expect(items[0]).toMatchObject({ _id: 'R1', name: 'Pen' });
+    expect(items[0]?.price).toMatchObject({ total: 3, currency: 'usd' });
+    expect(items[0]?.price).not.toHaveProperty('amount');
+    expect(items[1]?.price).toEqual({ total: 5 });
+    expect(items[2]).toEqual(row('R3', { name: 'No price' }));
+    expect(out.steps[0]).toMatchObject({ annotations: 1, values: 2 });
+  });
+
+  it('a table inside an object inside a row is walked row by row, at each level', () => {
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'list',
+          from: 'items.price.tiers.from',
+          to: 'items.price.tiers.start',
+        },
+      ],
+      (raw) => {
+        fieldOf(raw, 'items', 'price', 'tiers', 'from').key = 'start';
+      },
+    );
+    const out = run(base(), next);
+    expect(itemsOf(out.project)[0]?.price?.tiers).toEqual([
+      row('T1', { name: 'bulk', start: 10 }),
+      row('T2', { name: 'big', start: 100 }),
+    ]);
+    expect(out.steps[0]).toMatchObject({ values: 2 });
+  });
+
+  it('a table inside an object: rename of a column keeps the _id of every row', () => {
+    const next = objectNext(
+      [
+        {
+          op: 'rename-field',
+          type: 'avatar',
+          from: 'filters.chips.color',
+          to: 'filters.chips.tone',
+        },
+      ],
+      (raw) => {
+        fieldOf(raw, 'filters', 'chips', 'color').key = 'tone';
+      },
+    );
+    const out = run(base(), next);
+    expect((valuesOf(out.project, 'A').filters as { chips: JsonValue[] }).chips).toEqual([
+      row('C1', { label: 'one', tone: 'red' }),
+      row('C2', { label: 'two' }),
+    ]);
+  });
+
+  it('remove-field names the lost value by path (and the rowId inside a table)', () => {
+    const noUrl = objectNext(
+      [{ op: 'remove-field', type: 'avatar', field: 'variant.label' }],
+      (raw) => {
+        const fields = fieldOf(raw, 'variant').fields as ObjectRaw[];
+        fields.splice(
+          fields.findIndex((f) => f.key === 'label'),
+          1,
+        );
+      },
+    );
+    const a = run(base(), noUrl);
+    expect(a.losses).toEqual([
+      expect.objectContaining({
+        reason: 'removed-field',
+        annotationId: 'A',
+        field: 'variant.label',
+        value: 'AN',
+      }),
+    ]);
+    expect(valuesOf(a.project, 'A').variant).not.toHaveProperty('label');
+
+    const noCurrency = objectNext(
+      [{ op: 'remove-field', type: 'list', field: 'items.price.tiers.from' }],
+      (raw) => {
+        const fields = fieldOf(raw, 'items', 'price', 'tiers').columns as ObjectRaw[];
+        fields.splice(
+          fields.findIndex((f) => f.key === 'from'),
+          1,
+        );
+      },
+    );
+    const b = run(base(), noCurrency);
+    expect(b.losses.map((l) => [l.field, l.rowId, l.value])).toEqual([
+      ['items.price.tiers.from', 'T1', 10],
+      ['items.price.tiers.from', 'T2', 100],
+    ]);
+  });
+
+  it('fill-field, map-values and copy-field reach the inner fields', () => {
+    const p = setRaw(base(), 'A', {
+      variant: { kind: 'initial', size: '' as JsonValue },
+      form: { formId: '', fieldName: 'email' },
+      meta: { deep: { note: 'kept' } },
+    });
+    const filled = run(
+      p,
+      objectNext([
+        { op: 'fill-field', type: 'avatar', field: 'variant.size', default: 20 },
+      ]),
+    );
+    expect((valuesOf(filled.project, 'A').variant as { size: JsonValue }).size).toBe(20);
+
+    const mapped = run(
+      base(),
+      objectNext([
+        {
+          op: 'map-values',
+          type: 'avatar',
+          field: 'variant.kind',
+          values: { initial: 'photo' },
+        },
+      ]),
+    );
+    expect((valuesOf(mapped.project, 'A').variant as { kind: string }).kind).toBe(
+      'photo',
+    );
+
+    const copied = run(
+      p,
+      objectNext([
+        { op: 'copy-field', type: 'avatar', from: 'meta.deep.note', to: 'form.formId' },
+      ]),
+    );
+    expect(valuesOf(copied.project, 'A').form).toEqual({
+      formId: 'kept',
+      fieldName: 'email',
+    });
+    expect(valuesOf(copied.project, 'A').meta).toEqual({ deep: { note: 'kept' } });
+  });
+
+  it('rename-field of a subfield rewrites the refs that point to it, wherever they are stored', () => {
+    const p = setRaw(base(), 'A2', {
+      link: { annotationId: 'A', key: 'form.fieldName' },
+      meta: { owner: { annotationId: 'A', key: 'form.fieldName' } },
+    });
+    const p2 = setRaw(p, 'L', {
+      items: [
+        row('R1', {
+          name: 'Pen',
+          price: { link: { annotationId: 'A', key: 'form.fieldName' } },
+        }),
+      ],
+    });
+    const next = objectNext(
+      [{ op: 'rename-field', type: 'avatar', from: 'form.fieldName', to: 'form.name' }],
+      (raw) => {
+        fieldOf(raw, 'form', 'fieldName').key = 'name';
+      },
+    );
+    const out = run(p2, next);
+    expect(valuesOf(out.project, 'A').form).toEqual({ formId: 'F1', name: 'email' });
+    expect(valuesOf(out.project, 'A2').link).toEqual({
+      annotationId: 'A',
+      key: 'form.name',
+    });
+    expect((valuesOf(out.project, 'A2').meta as { owner: JsonValue }).owner).toEqual({
+      annotationId: 'A',
+      key: 'form.name',
+    });
+    expect(itemsOf(out.project)[0]?.price?.link).toEqual({
+      annotationId: 'A',
+      key: 'form.name',
+    });
+    expect(out.steps[0]).toMatchObject({ refs: 3 });
+  });
+
+  it('rename-field of the object itself rewrites the refs to its subfields', () => {
+    const p = setRaw(base(), 'A2', {
+      link: { annotationId: 'A', key: 'form.fieldName' },
+    });
+    const next = objectNext(
+      [{ op: 'rename-field', type: 'avatar', from: 'form', to: 'contact' }],
+      (raw) => {
+        fieldOf(raw, 'form').key = 'contact';
+      },
+    );
+    const out = run(p, next);
+    expect(valuesOf(out.project, 'A').contact).toEqual({
+      formId: 'F1',
+      fieldName: 'email',
+    });
+    expect(valuesOf(out.project, 'A2').link).toEqual({
+      annotationId: 'A',
+      key: 'contact.fieldName',
+    });
+    expect(out.steps[0]).toMatchObject({ values: 1, refs: 1 });
+  });
+
+  it('a rename-field across holders moves nothing and leaves the refs as they were', () => {
+    const p = setRaw(base(), 'A2', {
+      link: { annotationId: 'A', key: 'form.fieldName' },
+    });
+    // The check refuses this step in a file; the runner is given one anyway and must not invent a move
+    const next: Spec = {
+      ...objectSpec(),
+      version: 2,
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            {
+              op: 'rename-field',
+              type: 'avatar',
+              from: 'form.fieldName',
+              to: 'meta.owner',
+            },
+          ],
+        },
+      ],
+    };
+    const out = run(p, next);
+    expect(valuesOf(out.project, 'A2').link).toEqual({
+      annotationId: 'A',
+      key: 'form.fieldName',
+    });
+    expect(out.steps[0]).toMatchObject({ refs: 0 });
+  });
+
+  it('a top-level path and a table path behave as before', () => {
+    const next = objectNext(
+      [{ op: 'rename-field', type: 'avatar', from: 'title', to: 'headline' }],
+      (raw) => {
+        avatarFields(raw)[0]!.key = 'headline';
+      },
+    );
+    const out = run(base(), next);
+    expect(valuesOf(out.project, 'A')).toMatchObject({ headline: 'Ana' });
+    expect(valuesOf(out.project, 'A')).not.toHaveProperty('title');
+  });
+
+  it('the impact lists the values a step loses, by path', () => {
+    const next = objectNext(
+      [{ op: 'remove-field', type: 'list', field: 'items.price.tiers.from' }],
+      (raw) => {
+        const columns = fieldOf(raw, 'items', 'price', 'tiers').columns as ObjectRaw[];
+        columns.splice(
+          columns.findIndex((f) => f.key === 'from'),
+          1,
+        );
+      },
+    );
+    const impact = specializationUpdateImpact(base(), next);
+    expect(impact.losses.map((l) => [l.field, l.rowId, l.value])).toEqual([
+      ['items.price.tiers.from', 'T1', 10],
+      ['items.price.tiers.from', 'T2', 100],
+    ]);
   });
 });
