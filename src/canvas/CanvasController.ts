@@ -11,6 +11,7 @@ import {
   humanUserKey,
   peopleDirectory,
   type Person,
+  type PersonColor,
   type Placement,
   type Project,
   type ProjectContainer,
@@ -71,6 +72,7 @@ import {
   type Frame,
   type HoverLock,
   type InteractionState,
+  type MentionRingFrame,
   type QuickFrame,
   type RemovedGhost,
 } from './frame';
@@ -95,6 +97,8 @@ import { ImageRenderer } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { OverlayRenderer } from './renderers/overlay';
 import { CommentPinRenderer } from './renderers/commentPins';
+import { MentionRingRenderer } from './renderers/mentionRings';
+import { mentionRingMarkings } from './mentionRings';
 import { ArrivalRenderer } from './renderers/arrivals';
 import { arrivalMarks } from './arrivals';
 import { QuickGhostRenderer } from './renderers/quickGhost';
@@ -179,6 +183,17 @@ export interface CanvasControllerOptions {
    * opener's face on a pin. Without it (or without a photo), the pin shows the initials.
    */
   readonly people?: PinPeople | null;
+  /**
+   * The mention rings (stage #4149, MN7): the markings with a new mention or assignment of the current person and
+   * the person's color. Without it, no ring.
+   */
+  readonly mentions?: MentionRingSource | null;
+}
+
+/** What the canvas reads of the mention inbox: the markings with a new item and the current person's color. */
+export interface MentionRingSource {
+  readonly ringMarkings: ReadonlySignal<ReadonlySet<string>>;
+  readonly colorName: ReadonlySignal<PersonColor>;
 }
 
 /** What the canvas reads of the session's people store: the profiles and their photo bytes. */
@@ -199,6 +214,7 @@ function optionalSources(options: CanvasControllerOptions) {
     page: options.page ?? null,
     packageImages: options.packageImages ?? null,
     people: options.people ?? null,
+    mentions: options.mentions ?? null,
   };
 }
 
@@ -225,6 +241,7 @@ interface Overlays {
   readonly pinSelected: Frame['pinSelected'];
   readonly draftPin: Frame['draftPin'];
   readonly arrivals: Frame['arrivals'];
+  readonly mentionRings: Frame['mentionRings'];
 }
 const NO_PINS: readonly PinPlace[] = [];
 const NO_HITS: readonly RemovedHit[] = [];
@@ -235,6 +252,7 @@ const LABEL_KEYS = ['visibility', 'incomplete', 'filter'] as const;
 const REVIEW_KEYS = ['review', 'project', 'tokens', 'locale'] as const;
 const PIN_KEYS = ['pins', 'pinSelected', 'draftPin', 'tokens', 'locale'] as const;
 const ARRIVAL_KEYS = ['arrivals', 'tokens', 'locale'] as const;
+const MENTION_KEYS = ['mentionRings', 'project', 'tokens'] as const;
 
 /** Puts in `into` the containers' files (the background one, without a file, has no bitmap). */
 function addFiles(
@@ -273,6 +291,7 @@ export class CanvasController {
   private readonly remoteImages: RemoteImageSource;
   private readonly packageImages: PackageImages | null;
   private readonly people: PinPeople | null;
+  private readonly mentions: MentionRingSource | null;
   /** Bumped when a face bitmap becomes ready or goes away: the pins are placed again. */
   private readonly avatarRevision = signal(0);
   /** The decoded photos of the pin faces: one per photo, closed on change and on `destroy`. */
@@ -348,6 +367,7 @@ export class CanvasController {
   /** What leaves, faded, in the review's Both view (stage #3206): a group at the bottom of the components layer. */
   private readonly removedRenderer: RemovedGhostRenderer;
   private readonly pinLayer: CommentPinRenderer;
+  private readonly mentionLayer: MentionRingRenderer;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
   private arrivalsStale = false;
@@ -686,6 +706,27 @@ export class CanvasController {
   });
 
   /**
+   * The mention rings (stage #4149, MN7, decision 24): the drawn markings with a new item, only in the Current view.
+   * The same object while the list and the color do not change: pan and zoom do not enter here.
+   */
+  private lastRings: MentionRingFrame | null = null;
+  private readonly mentionRings = computed((): MentionRingFrame | null => {
+    const source = this.mentions;
+    if (!source) return null;
+    const markings = mentionRingMarkings(
+      this.drawnProject.value,
+      source.ringMarkings.value,
+      this.derived.markingVisibility.value,
+      this.review?.proposalId.value != null,
+    );
+    const color = source.colorName.value;
+    const last = this.lastRings;
+    if (markings.length === 0) return (this.lastRings = null);
+    if (last && last.color === color && last.markings === markings) return last;
+    return (this.lastRings = { markings, color });
+  });
+
+  /**
    * The arrival marks (PE3, decision 8): the "Came from <name>" stamp and the band, only on the Main one.
    * None with a perspective or an open proposal; memoized by the project (pan and zoom do not
    * enter here).
@@ -719,6 +760,7 @@ export class CanvasController {
     pinSelected: selectedThreadId(this.ui),
     draftPin: this.draftPin.value,
     arrivals: this.arrivalMarks.value,
+    mentionRings: this.mentionRings.value,
   }));
 
   /** Frame inputs: project, UI, derived data and viewport. */
@@ -763,6 +805,7 @@ export class CanvasController {
       pinSelected: over.pinSelected,
       draftPin: over.draftPin,
       arrivals: over.arrivals,
+      mentionRings: over.mentionRings,
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
       removedSelection: this.removedSelection.value,
@@ -803,6 +846,7 @@ export class CanvasController {
     this.remoteImages = options.remoteImages ?? sharedRemoteImageSource();
     this.packageImages = optional.packageImages;
     this.people = optional.people;
+    this.mentions = optional.mentions;
 
     // The drawings measure text with Konva (the layout matches what is painted) and redraw themselves
     // when the measurer changes; the model and the store never import Konva.
@@ -857,6 +901,9 @@ export class CanvasController {
     const pinGroup = new Konva.Group({ listening: false });
     overlayLayer.add(pinGroup);
     this.pinLayer = new CommentPinRenderer(pinGroup);
+    const mentionGroup = new Konva.Group({ listening: false });
+    overlayLayer.add(mentionGroup);
+    this.mentionLayer = new MentionRingRenderer(mentionGroup);
     // The arrival band and stamps sit below the overlays, above the review marks.
     const arrivalGroup = new Konva.Group({ listening: false });
     overlayLayer.add(arrivalGroup);
@@ -1454,6 +1501,7 @@ export class CanvasController {
       ['pins', String(pins)],
       ['pinStates', pinStates],
       ['pinFaces', String(pinFaces)],
+      ['mentionRings', String(this.mentionLayer.size)],
       ['quickReview', quickReviewText(frame)],
       // The removed ones drawn faded in view (Both); absent outside the review.
       ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
@@ -1532,6 +1580,10 @@ export class CanvasController {
     if (redo(REVIEW_KEYS) || headers !== this.labelsRevision) {
       this.labelsRevision = headers;
       this.reviewLayer.render(frame, this.placements, this.markings);
+      this.dirty.add(this.layers.overlay);
+    }
+    if (redo(MENTION_KEYS)) {
+      this.mentionLayer.render(frame, this.placements);
       this.dirty.add(this.layers.overlay);
     }
     if (redo(PIN_KEYS)) {

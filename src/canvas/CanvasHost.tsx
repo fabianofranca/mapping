@@ -7,8 +7,19 @@ import { CanvasController } from './CanvasController';
  * (commands such as "fit"). The only component that knows Konva.
  */
 export function CanvasHost() {
-  const { store, actions, display, ui, derived, canvas, view, review, quick, session } =
-    useEditor();
+  const {
+    store,
+    actions,
+    display,
+    ui,
+    derived,
+    canvas,
+    view,
+    review,
+    quick,
+    session,
+    mentions,
+  } = useEditor();
   const { perspective, page } = session;
   const ref = useRef<HTMLDivElement>(null);
 
@@ -31,6 +42,8 @@ export function CanvasHost() {
       packageImages: session.components.images,
       // The profiles and their photos: the pins of a conversation opened by a person with a photo show it.
       people: session.people,
+      // The rings of the markings that mention or assign the current person, until seen.
+      mentions,
     });
     canvas.current = controller;
     return () => {
@@ -50,6 +63,7 @@ export function CanvasHost() {
     perspective,
     page,
     session,
+    mentions,
   ]);
 
   return <div ref={ref} class="canvas-host" />;

@@ -1285,6 +1285,8 @@ export const ptBR: Dictionary = {
   'issue.accessible-label-missing-part-row':
     'Sem rótulo acessível na parte {part}, linha {row}',
   'list.incomplete': 'Só incompletas',
+  'list.mentionsMe': 'Me mencionam',
+  'list.responsible': 'Sou responsável',
   'list.emptyIncomplete': 'Nenhuma anotação incompleta.',
   'marking.section': 'Marcação',
   'marking.position': 'Posição',
