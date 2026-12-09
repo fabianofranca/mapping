@@ -81,7 +81,7 @@ describe('detalhar-backlog: "2. Grouping" (decisions 1, 20 and 22)', () => {
   it('the grouping prompt proposes deliveries: at most 6 issues, a larger group split in two, `ready` yes and `in-progress` never', () => {
     expect(GROUPING).toMatch(/integrated delivery/);
     expect(GROUPING).toMatch(/at most 6 issues/);
-    expect(GROUPING).toMatch(/split (it )?into two deliveries/);
+    expect(GROUPING).toMatch(/split into as many deliveries as needed/);
     expect(GROUPING).toMatch(/`ready`[^.]*never[^.]*`in-progress`/);
   });
 
@@ -119,7 +119,7 @@ describe('detalhar-backlog: "3. Detailing", the frozen message (decisions 19, 21
 
   it('`INT` carries the **Testador** with the scripts per workstream', () => {
     expect(DETAILING).toMatch(
-      /`INT`[^.]*\*\*Testador\*\*|`INT` carries the \*\*Tester\*\*/,
+      /`INT` also carries the \*\*Testador\*\* section, with the scripts per workstream/,
     );
     expect(DETAILING).toContain('`A: R111; B: R97, R108`');
   });
@@ -131,13 +131,16 @@ describe('detalhar-backlog: "3. Detailing", the frozen message (decisions 19, 21
   });
 
   it('the report carries the delivery line, `Entrega:`', () => {
-    expect(DETAILING).toMatch(/Entrega: <streams=/);
+    expect(DETAILING).toMatch(/Entrega: <streams=A:#a,B:#b of a delivery, or "nenhuma">/);
   });
 });
 
 describe('detalhar-backlog: "4. During", the `PRONTA` check of a delivery', () => {
   it('absorbed issues closed as duplicates and `streams=` consistent with the sub-issues', () => {
-    expect(DURING).toMatch(/delivery/);
+    expect(DURING).toMatch(
+      /A delivery \(`Entrega:` with `streams=`\) also passes the delivery check: the `\*\*Workstreams:\*\*` line of the body says the same/,
+    );
+    expect(DURING).toMatch(/with the \*\*Testador\*\* section on `INT`/);
     expect(DURING).toMatch(/absorbed[^.]*closed as duplicates/);
     expect(DURING).toMatch(/`streams=`[^.]*(consistent|matches)[^.]*sub-issues/);
     expect(DURING).toContain('phase-plan --streams');
