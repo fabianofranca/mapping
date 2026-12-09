@@ -123,6 +123,22 @@ describe('specializations help: version and structure', () => {
   }
 
   it.each(['pt-BR', 'en-US'] as const)(
+    '%s: the formatVersion 33 catalogPage rule lists the notes id and notesTitle (formatVersion 38)',
+    (locale) => {
+      const rule = sectionText(locale, 'validation')
+        .split('\n')
+        .find((line) => line.startsWith('formatVersion 33, catalogPage'));
+      expect(rule).toBeDefined();
+      expect(rule).toContain('notesTitle');
+      expect(rule).toContain(
+        'use doc, notes, props, code, sources, gallery or playground',
+      );
+      expect(rule).not.toContain('no key besides sections and header');
+      expect(rule).not.toContain('sem chave além de sections e header');
+    },
+  );
+
+  it.each(['pt-BR', 'en-US'] as const)(
     '%s: the formatVersion 4 rule says ignore also applies next to signature (formatVersion 16)',
     (locale) => {
       const row = sectionText(locale, 'validation')

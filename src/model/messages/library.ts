@@ -7,6 +7,22 @@ export const libraryMessages = {
   // Package files
   'library.notReferenced': 'file not referenced by the specialization',
   'library.emptyDoc': 'empty document',
+  // Malformed Catalog markdown blocks (`catalogMarkdownLint.ts`); warnings only
+  'library.mdFrontUnclosed': 'line {line}: the front matter is not closed with ---',
+  'library.mdFrontKey':
+    'line {line}: unknown front matter key "{key}"; use tags, status or updated',
+  'library.mdFrontTags': 'line {line}: at most {max} tags of up to {length} characters',
+  'library.mdFrontLength': 'line {line}: at most {length} characters',
+  'library.mdFrontTagsList':
+    'line {line}: a tags list is not read; write the tags as tags: [a, b] or tags: a, b',
+  'library.mdCallout':
+    'line {line}: unknown callout "{kind}"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO or DONT',
+  'library.mdCalloutSpace':
+    'line {line}: put a space after "{kind}"; without it the quote shows as plain text',
+  'library.mdFactsLine':
+    'line {line}: a facts line needs label | value | hint (the hint is optional); the block shows as code',
+  'library.mdFactsMax': 'line {line}: at most {max} facts; the block shows as code',
+  'library.mdMore': '… and {count} more',
   'library.fileNotFound': 'file not found: {path}',
   'library.notRead': 'the file content was not read (expected the text)',
   'library.pluginTooLarge': 'the plugin is larger than {max} bytes ({size} bytes)',
@@ -59,6 +75,12 @@ export const libraryMessages = {
     '"{key}" is a table of the type "{typeId}"; its preview must be a list of rows',
   'library.previewColumnUnknown':
     '"{column}" is not a column of the table "{key}" of the type "{typeId}"',
+  'library.previewObjectNotObject':
+    '"{key}" is an object field of the type "{typeId}"; its preview must be an object',
+  'library.previewObjectKeyUnknown':
+    '"{name}" is not a field of the object "{key}" of the type "{typeId}"',
+  'library.fieldPathUnknown':
+    'the drawing reads "{path}", which is not a field of the type "{typeId}"',
   'library.repeatNotTable':
     'the repeat repeats the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.polylineNotTable':
@@ -137,6 +159,8 @@ export const libraryMessages = {
   'library.componentNodeNotOption': '"{value}" is not an option of the field "{key}"',
   'library.componentNodeTable':
     'the table field "{key}" only accepts { "$field": … } of a table field',
+  'library.componentNodeObject':
+    'the object field "{key}" only accepts { "$field": … } of an object field',
   'library.componentNodeRef': 'the ref field "{key}" cannot be given in values',
   'library.componentNodeCycle': 'component cycle: {cycle}',
   'library.componentNodeIdOpen':

@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 37,
+  "formatVersion": 38,
   "id": "materialized-size",
   "name": "Materialized size",
   "version": 1,

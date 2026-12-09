@@ -1,6 +1,7 @@
 import {
   fieldLabel,
   getBacklinks,
+  objectCellSummary,
   refsBrokenBy,
   removeTableRow,
   resolvedValues,
@@ -20,10 +21,10 @@ import { useIconSetOf } from '../IconPickerField';
 import { linkedCellTargets, type LinkedTargets } from '../linkedRef';
 import { RefCell, refCellText } from '../RefCell';
 import { FieldStyleNote } from '../StyleField';
-import { issueMessage } from '../typedText';
+import { displayTexts, issueMessage } from '../typedText';
 import { useIssuesOf } from '../useIssues';
 import { TableEditor } from './TableEditor';
-import type { SubTableCell, TableGridProps } from './TableGrid';
+import type { ObjectCellContext, SubTableCell, TableGridProps } from './TableGrid';
 
 type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 
@@ -74,6 +75,31 @@ export function styledTableRows(
 /** The row's ⋯ menu target: Copy reference, Cite and Comment. */
 function rowTarget(annotation: Annotation, key: string, row: TableRow) {
   return { kind: 'row', annotationId: annotation.id, key, rowId: row._id } as const;
+}
+
+/** The read-only cell of an `object` column: its one-line summary, in the alert color while a subfield is wrong. */
+function ObjectSummaryCell({
+  project,
+  cell,
+}: {
+  readonly project: Project;
+  readonly cell: ObjectCellContext;
+}) {
+  const { text, alert } = objectCellSummary(
+    project,
+    cell.column,
+    cell.row[cell.column.key],
+    displayTexts(),
+  );
+  return (
+    <span
+      class={alert ? 'grid-object-summary is-alert' : 'grid-object-summary'}
+      title={text}
+      aria-label={`${cell.label}: ${text}`}
+    >
+      {text}
+    </span>
+  );
 }
 
 type LinkedCell = NonNullable<TableGridProps['linkedCell']>;
@@ -192,9 +218,12 @@ export function BoundTable({
       }
       {...(subTables ? { subTables } : {})}
       widthKey={widthKeyOf(resolved, level)}
-      cellText={(row, column) =>
-        column.type === 'ref' ? refCellText(project, row[column.key]) : undefined
-      }
+      cellText={(row, column) => {
+        if (column.type === 'object')
+          return objectCellSummary(project, column, row[column.key], displayTexts()).text;
+        return column.type === 'ref' ? refCellText(project, row[column.key]) : undefined;
+      }}
+      renderObjectCell={(cell) => <ObjectSummaryCell project={project} cell={cell} />}
       onAddRow={() => actions.addTableRow(annotation.id, rootKey, parent).ok}
       onSetCell={(rowId, column, value) =>
         actions.setTableCell(annotation.id, rootKey, rowId, column, value)

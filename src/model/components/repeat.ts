@@ -50,6 +50,8 @@ import {
   evaluate,
   linesCitations,
   linesNodeName,
+  fieldRoot,
+  readPath,
   referencedFields,
   repeatInnerFields,
   rowsOf,
@@ -179,8 +181,9 @@ function scopedFieldEntry(
   columns: ReadonlySet<string>,
   scope: string,
 ): unknown {
+  // A dotted name (`price.amount`) is the row's column `price` walked: the scoped extra field keeps the whole path.
   const rename = (name: string): string =>
-    columns.has(name) ? `${scope}:${name}` : name;
+    columns.has(fieldRoot(name)) ? `${scope}:${name}` : name;
   if (
     (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
     typeof item === 'string'
@@ -229,7 +232,10 @@ function scoped(
       key,
       isRepeat && key === 'template'
         ? item
-        : isRepeat && key === 'field' && typeof item === 'string' && columns.has(item)
+        : isRepeat &&
+            key === 'field' &&
+            typeof item === 'string' &&
+            columns.has(fieldRoot(item))
           ? `${scope}:${item}`
           : scopedEntry(key, item, columns, scope, lines),
     ]),
@@ -306,9 +312,11 @@ export function expandRepeats(
     field: string,
     template: unknown,
   ): { rows: readonly FieldRow[]; columns: Set<string> } => {
-    const known = field in extra || field in values;
+    const root = fieldRoot(field);
+    const known = root in extra || root in values;
     if (!known) messages.push(templateMessage('engine.fieldMissing', { key: field }));
-    const rows = rowsOf(field in extra ? extra[field] : values[field]);
+    // A dotted `field` names a `table` inside an `object` (`filters.chips`), of the type or of an enclosing row.
+    const rows = rowsOf(root in extra ? readPath(extra, field) : readPath(values, field));
     // A column that the `template` cites, is not a field of the type and no row carries (a row
     // saved before the column existed) is also a column: it stays empty, instead of becoming
     // "field not provided". A nested `repeat`'s own citations count for this row too.

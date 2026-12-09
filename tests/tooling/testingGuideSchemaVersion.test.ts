@@ -12,7 +12,7 @@ describe('the scripts of the guide follow SCHEMA_VERSION', () => {
     const stale: string[] = [];
     guide.forEach((line, i) => {
       if (!/^\| R\d+(\.\d+)* \|/.test(line)) return;
-      for (const m of line.matchAll(/schemaVersion`? (\d+)/g)) {
+      for (const m of line.matchAll(/schemaVersion`? `?(\d+)/g)) {
         if (Number(m[1]) !== SCHEMA_VERSION) {
           stale.push(`${line.split(' |')[0]} (line ${i + 1}) says ${m[1]}`);
         }

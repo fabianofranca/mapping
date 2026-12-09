@@ -10,8 +10,10 @@ import type { ComponentDrawings } from './componentDrawings';
 import { resolveCode, type CaseSheets } from './codeVariants';
 import { fail } from './errors';
 import { projectIndex } from './projectIndex';
+import { isRecord } from './isRecord';
 import { instanceLabel, parseRefValue, refLabel, resolveRef, tableRows } from './refs';
 import type { SpecCode, SpecColumn, SpecField } from './spec';
+import { conditionHolds } from './specFieldDisplay';
 import type { Signature } from './signatures/types';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
 import { resolvedPlain } from './styleResolve';
@@ -168,9 +170,29 @@ function tableMapping(
           ? refText(p, row[c.key])
           : c.type === 'table'
             ? tableMapping(p, c.columns, row[c.key])
-            : (row[c.key] ?? null),
+            : c.type === 'object'
+              ? objectMapping(p, c.fields, row[c.key])
+              : (row[c.key] ?? null),
       ]),
     ),
+  );
+}
+
+/**
+ * An object argument as a nested map (decision 21 of #4557): one entry per inner field that shows (a subfield whose
+ * `visibleWhen`, or an enclosing one, does not hold is left out, as it is not part of what the annotation means), a
+ * `ref` by its label, a table as its rows, a nested object as a nested map, an empty value `null`.
+ */
+function objectMapping(
+  p: Project,
+  fields: readonly SpecField[],
+  value: JsonValue | undefined,
+): JsonValue {
+  const record = isRecord(value) ? value : {};
+  return Object.fromEntries(
+    fields
+      .filter((inner) => conditionHolds(inner.visibleWhen, record, fields))
+      .map((inner) => [inner.key, mappingValue(p, inner, record[inner.key])]),
   );
 }
 
@@ -180,10 +202,12 @@ function mappingValue(
   field: SpecField,
   value: JsonValue | undefined,
 ): JsonValue {
-  if (value === undefined || isEmptyValue(value)) return null;
+  if (value === undefined || isEmptyValue(value, field)) return null;
   switch (field.type) {
     case 'ref':
       return refText(p, value);
+    case 'object':
+      return objectMapping(p, field.fields, value);
     case 'table':
       return tableMapping(p, field.columns, value);
     default:
@@ -239,6 +263,45 @@ function wholeRefOf(value: JsonValue | undefined): WholeRef | null {
   return ref && Object.keys(ref).length === 1 ? (ref as WholeRef) : null;
 }
 
+/** Where a field or column lives in the annotation, as a `WholeSite` names it. */
+type SiteAt = Pick<WholeSite, 'field' | 'row' | 'column'>;
+
+/** Where the inner field `key` of an object at `at` lives: a dotted field path, or a dotted column inside a row. */
+function innerAt(at: SiteAt, key: string): SiteAt {
+  return at.row === null
+    ? { field: `${at.field}.${key}`, row: null, column: null }
+    : { field: at.field, row: at.row, column: `${at.column ?? ''}.${key}` };
+}
+
+/** The whole-annotation `ref`s of one field or column and, through objects (and the rows of a table), what it holds. */
+function collectSites(
+  sites: WholeSite[],
+  field: SpecColumn,
+  value: JsonValue | undefined,
+  at: SiteAt,
+): void {
+  if (field.type === 'ref') {
+    const ref = wholeRefOf(value);
+    if (ref) sites.push({ ...at, ref });
+  } else if (field.type === 'object') {
+    const record = isRecord(value) ? value : {};
+    for (const inner of field.fields) {
+      if (!conditionHolds(inner.visibleWhen, record, field.fields)) continue;
+      collectSites(sites, inner, record[inner.key], innerAt(at, inner.key));
+    }
+  } else if (field.type === 'table' && at.row === null) {
+    tableRows(value).forEach((row, index) => {
+      for (const column of field.columns) {
+        collectSites(sites, column, row[column.key], {
+          field: at.field,
+          row: index,
+          column: column.key,
+        });
+      }
+    });
+  }
+}
+
 /** The whole-annotation `ref`s of the fields and cells, in the order of the fields and rows. */
 function wholeSites(
   fields: readonly SpecField[],
@@ -246,17 +309,11 @@ function wholeSites(
 ): WholeSite[] {
   const sites: WholeSite[] = [];
   for (const field of fields) {
-    if (field.type === 'ref') {
-      const ref = wholeRefOf(values[field.key]);
-      if (ref) sites.push({ field: field.key, row: null, column: null, ref });
-    } else if (field.type === 'table') {
-      tableRows(values[field.key]).forEach((row, index) => {
-        for (const column of field.columns) {
-          const ref = column.type === 'ref' ? wholeRefOf(row[column.key]) : null;
-          if (ref) sites.push({ field: field.key, row: index, column: column.key, ref });
-        }
-      });
-    }
+    collectSites(sites, field, values[field.key], {
+      field: field.key,
+      row: null,
+      column: null,
+    });
   }
   return sites;
 }

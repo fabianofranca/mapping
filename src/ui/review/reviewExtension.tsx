@@ -20,6 +20,8 @@ import {
   type Proposal,
   walkTableTree,
 } from '../../model';
+import { getIn, toPath } from '../../model/objectPath';
+import { jsonEqual } from '../../model/proposalValues';
 import {
   reviewSide,
   type EntityChanges,
@@ -189,6 +191,50 @@ function fieldValue(
   }
 }
 
+/**
+ * A subfield of an object field (`values.<field>.<inner>…`): the review records one change for the whole top-level field,
+ * so the subfield is read inside that change (decision 25 of #4557). `null` for any other field.
+ */
+function subfieldOf(field: string): { top: string; rest: readonly string[] } | null {
+  if (!field.startsWith(VALUES_FIELD_PREFIX)) return null;
+  const [first, ...rest] = toPath(field.slice(VALUES_FIELD_PREFIX.length));
+  return first !== undefined && rest.length > 0
+    ? { top: `${VALUES_FIELD_PREFIX}${first}`, rest }
+    : null;
+}
+
+/** The mark of a field of a created or removed entity: the part, with no decision of its own. */
+function partMark(
+  project: Project,
+  e: EntityChanges,
+  entityId: string,
+  field: string,
+  sub: ReturnType<typeof subfieldOf>,
+) {
+  if (!e.whole) return null;
+  if (e.entity === 'annotation' && !isAnnotationPanelField(field)) return null;
+  const own = fieldValue(project, e, entityId, sub?.top ?? field);
+  return (
+    <ChangeMark
+      change={e.whole}
+      field={field}
+      part
+      value={(sub ? getIn(own, sub.rest) : own) ?? null}
+    />
+  );
+}
+
+/** The object's change, shown at each subfield that differs between the current and the proposed value. */
+function changedSubfieldMark(
+  e: EntityChanges,
+  field: string,
+  sub: NonNullable<ReturnType<typeof subfieldOf>>,
+) {
+  const c = e.fields.get(sub.top);
+  if (!c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest))) return null;
+  return <ChangeMark change={c} field={field} part={false} />;
+}
+
 /** An annotation that goes away, in the place where it was (Proposed view). */
 function RemovedAnnotationCard({
   project,
@@ -265,18 +311,9 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     if (field === '') {
       return e.whole ? <ChangeMark change={e.whole} field="" part={false} /> : null;
     }
-    if (e.whole) {
-      // Field of a created or removed entity: the part, with no decision of its own.
-      if (e.entity === 'annotation' && !isAnnotationPanelField(field)) return null;
-      return (
-        <ChangeMark
-          change={e.whole}
-          field={field}
-          part
-          value={fieldValue(project, e, entityId, field) ?? null}
-        />
-      );
-    }
+    const sub = subfieldOf(field);
+    if (e.whole) return partMark(project, e, entityId, field, sub);
+    if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
     return c ? <ChangeMark change={c} field={field} part={false} /> : null;
   };
@@ -433,8 +470,9 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     // The rows of a level: the field's own, or the sub-table `parent.column` of the row `parent.rowId` (anywhere in the tree).
     const level = (value: JsonValue): JsonValue => {
       if (!parent) return value;
-      const holder = findTableRow(value, null, parent.rowId)?.row[parent.column];
-      return holder ?? null;
+      // The column is a dotted path when an object is in between (`price.tiers`).
+      const row = findTableRow(value, null, parent.rowId)?.row;
+      return (row && getIn(row, toPath(parent.column))) ?? null;
     };
     const ids = (value: JsonValue, whole: boolean) =>
       new Set(

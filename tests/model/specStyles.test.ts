@@ -78,8 +78,8 @@ const messageAt = (value: Json, path: string) =>
   issuesOf(value).find((issue) => issue.path === path)?.message;
 
 describe('formatVersion 31: color and icon field types', () => {
-  it('31 is the current version', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(37);
+  it('38 is the current version', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(38);
     expect(SPEC_FORMAT_VERSIONS).toContain(31);
   });
 
@@ -198,11 +198,19 @@ describe('formatVersion 31: appearance on a field', () => {
       expect(isLinkedField(f(type)), type).toBe(true);
       expect(isLinkedField(f(type, false)), type).toBe(false);
     }
-    for (const type of ['string', 'date', 'table']) {
+    for (const type of ['string', 'date', 'table', 'object']) {
       expect(isLinkedField(f(type)), type).toBe(false);
       expect(isLinkedField(f(type, true)), type).toBe(true);
     }
     expect(isLinkedField(f('ref'))).toBe(false);
+  });
+
+  it('an object with no appearance is copied; appearance true links it whole', () => {
+    const object = { key: 'o', type: 'object', fields: [{ key: 'a', type: 'enum' }] };
+    expect(isLinkedField(object as never)).toBe(false);
+    expect(isLinkedField({ ...object, appearance: false } as never)).toBe(false);
+    expect(isLinkedField({ ...object, appearance: true } as never)).toBe(true);
+    expect(styleableFields({ fields: [object] as never[] })).toHaveLength(1);
   });
 
   it('is outside the version contract; a type change to or from color/icon is breaking', () => {

@@ -55,7 +55,7 @@ export interface CatalogField {
   readonly key: string;
   /** The field's `label` or, without it, the `key`. */
   readonly label: string;
-  readonly type: FieldType;
+  readonly type: FieldType | 'object';
   readonly required: boolean;
   /** The `enum`'s options. */
   readonly options?: readonly string[];
@@ -65,6 +65,8 @@ export interface CatalogField {
   readonly notices?: readonly SpecNotice[];
   /** Columns of a `table` field. */
   readonly columns?: readonly CatalogField[];
+  /** Inner fields of an `object` field or column (`formatVersion` 35), nested under it. */
+  readonly fields?: readonly CatalogField[];
   readonly rowLabel?: string;
   /** What a `ref` field accepts. */
   readonly accepts?: SpecRefAccepts;
@@ -143,6 +145,8 @@ export interface CatalogEntry {
   readonly container: boolean;
   /** Text of the type's `.md`; `null` without `doc` or with the file missing. */
   readonly docText: string | null;
+  /** Text of the type's `notes` `.md` (the free section, v38); `null` without `notes` or with the file missing. */
+  readonly notesText: string | null;
   /** Object `doc` (v11): the `.md` lives in a `docRepos` repository; `null` in the other cases. */
   readonly docExternal: CatalogDocExternal | null;
   readonly fields: readonly CatalogField[];
@@ -251,6 +255,8 @@ function fieldOf(field: SpecField | SpecColumn): CatalogField {
         columns: field.columns.map(fieldOf),
         ...(field.rowLabel === undefined ? {} : { rowLabel: field.rowLabel }),
       };
+    case 'object':
+      return { ...base, fields: field.fields.map(fieldOf) };
     case 'ref':
       return { ...base, accepts: field.accepts };
     default:
@@ -469,6 +475,8 @@ export function buildCatalog(
         container: component !== null && hasSlotComponent(component),
         docText:
           typeof type.doc === 'string' ? (texts.get(resolve(type.doc)) ?? null) : null,
+        notesText:
+          type.notes === undefined ? null : (texts.get(resolve(type.notes)) ?? null),
         docExternal: docExternalOf(spec, type.doc),
         fields: type.fields.map(fieldOf),
         code: codeOf(spec, type),

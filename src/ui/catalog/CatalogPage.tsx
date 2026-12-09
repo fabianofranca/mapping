@@ -76,6 +76,7 @@ const TYPE_LABEL = {
   color: 'catalog.page.type.color',
   icon: 'catalog.page.type.icon',
   table: 'catalog.page.type.table',
+  object: 'catalog.page.type.object',
   ref: 'catalog.page.type.ref',
 } as const;
 
@@ -87,7 +88,7 @@ interface FieldRow {
 function flatten(fields: readonly CatalogField[], depth = 0): FieldRow[] {
   return fields.flatMap((field) => [
     { field, depth },
-    ...flatten(field.columns ?? [], depth + 1),
+    ...flatten(field.columns ?? field.fields ?? [], depth + 1),
   ]);
 }
 
@@ -675,7 +676,7 @@ export function DocumentBody({
     );
   }
   if (text !== null)
-    return <Markdown text={text} {...(onLink === undefined ? {} : { onLink })} />;
+    return <Markdown catalog text={text} {...(onLink === undefined ? {} : { onLink })} />;
   return <p class="muted">{t(emptyKey)}</p>;
 }
 
@@ -730,6 +731,14 @@ export function CatalogPage({
         {...(onLink === undefined ? {} : { onLink })}
       />
     ),
+    // Empty notes never get here: `catalogPageLayout` drops the section.
+    notes: () => (
+      <Markdown
+        catalog
+        text={entry.notesText ?? ''}
+        {...(onLink === undefined ? {} : { onLink })}
+      />
+    ),
     props: () => <PropertiesTable fields={entry.fields} />,
     code: () => <CodeSection entry={entry} specId={specId} project={project} />,
     sources: () => <SourcesSection entry={entry} />,
@@ -761,13 +770,32 @@ export function CatalogPage({
   };
   const titles: Record<CatalogSectionId, string> = {
     doc: t('catalog.page.document'),
+    notes: layout.notesTitle ?? '',
     props: t('catalog.page.properties'),
     code: t('catalog.page.code'),
     sources: t('catalog.page.sources'),
     gallery: t('catalog.gallery.title'),
     playground: t('catalog.playground.title'),
   };
-  const showIndex = index && layout.sections.length > 0;
+  // A section with no title (only the free section can have none) is named by an `aria-label` and draws no heading.
+  const sectionName = (id: CatalogSectionId) =>
+    titles[id] === ''
+      ? { 'aria-label': t('catalog.page.notesLabel') }
+      : { 'aria-labelledby': section(id) };
+  const sectionHeading = (id: CatalogSectionId) => {
+    if (titles[id] === '') return null;
+    if (id === 'gallery' || id === 'playground') return heading(id, titles[id]);
+    return (
+      <h3 id={section(id)} tabIndex={-1}>
+        {titles[id]}
+      </h3>
+    );
+  };
+  // The free section has no default title: with none, an index entry would have no text, so it is left out.
+  const indexEntries = layout.sections
+    .filter((id) => titles[id] !== '')
+    .map((id) => ({ id, title: titles[id] }));
+  const showIndex = index && indexEntries.length > 0;
   return (
     <article
       class={showIndex ? 'catalog-page catalog-page-indexed' : 'catalog-page'}
@@ -776,7 +804,7 @@ export function CatalogPage({
     >
       {showIndex && (
         <CatalogPageIndex
-          entries={layout.sections.map((id) => ({ id, title: titles[id] }))}
+          entries={indexEntries}
           headingId={section}
           rows={layout.sections.length + 1}
           page={pageRef}
@@ -822,14 +850,8 @@ export function CatalogPage({
       </header>
 
       {layout.sections.map((id) => (
-        <section key={id} aria-labelledby={section(id)} class="catalog-section">
-          {id === 'gallery' || id === 'playground' ? (
-            heading(id, titles[id])
-          ) : (
-            <h3 id={section(id)} tabIndex={-1}>
-              {titles[id]}
-            </h3>
-          )}
+        <section key={id} class="catalog-section" {...sectionName(id)}>
+          {sectionHeading(id)}
           {body[id]()}
         </section>
       ))}

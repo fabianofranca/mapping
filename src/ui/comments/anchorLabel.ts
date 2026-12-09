@@ -1,12 +1,10 @@
 import { t, type TranslationKey } from '../../i18n';
 import {
   annotationTitle,
-  fieldLabel,
-  fieldOf,
+  fieldPathLabel,
   projectIndex,
   resolveAnchor,
   rowPathOf,
-  typeOfAnnotation,
   type Annotation,
   type Project,
   type ThreadAnchor,
@@ -40,9 +38,7 @@ function entryKey(project: Project, annotation: Annotation, entryId: string): st
 }
 
 function fieldText(project: Project, annotation: Annotation, key: string): string {
-  const type = typeOfAnnotation(project, annotation)?.type;
-  const field = type ? fieldOf(type, key) : null;
-  return field ? fieldLabel(field) : key;
+  return fieldPathLabel(project, annotation, key);
 }
 
 /** "Annotation › field" (field), "Annotation › field › row path" (row) or "Annotation › pair key". */
