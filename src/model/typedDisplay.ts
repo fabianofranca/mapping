@@ -285,6 +285,20 @@ function objectSummary(
 }
 
 /**
+ * The one-line summary of an object cell of a table row (decision 28 of #4557): the same text as the object's display
+ * (decision 14), the cell's own `visibleWhen` having been settled by the table (the cell is always shown) and whether
+ * the cell is in the alert color.
+ */
+export function objectCellSummary(
+  p: Project,
+  field: SpecObjectField,
+  value: JsonValue | undefined,
+  texts: DisplayTexts,
+): { readonly text: string; readonly alert: boolean } {
+  return objectSummary(p, field, value, texts, true);
+}
+
+/**
  * Values of the typed annotation in the order of the fields, with the `label`: empty
  * optional ones omitted; empty required ones as `id: —` (alert); `ref` as
  * `data: → User.name` (broken: `→ (broken reference)`, alert). Empty on a

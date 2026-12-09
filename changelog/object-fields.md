@@ -13,6 +13,8 @@
 
 - Editing an object in Details (stage #4557, phase OB6): an `object` field is a collapsible section with its inner fields edited in place (a nested object is a nested section, an inner table is a read-only summary until the Table window opens it), a `visibleWhen` hides the fields of the other variants behind a "<n> hidden fields · Show" line, a required subfield is a pending item only while it shows (a warning on the section header), every edit is one undo entry and Ctrl+C or Cite on a subfield uses its dotted address. The Catalog Playground and the style window edit objects with the same section, and in the review the section header and each subfield that differs carry the change mark.
 
+- Objects in the Table window (stage #4557, phase OB7): an `object` column of a table shows its one-line summary in the grid (read-only); selecting a row opens a side pane beside the grid with the row's object columns, one section each with the Details rules (a `visibleWhen` hides fields behind a "<n> hidden fields · Show" line, a pending subfield marks the field and the section), every edit one undo entry; a table inside an object opens as the next level of the window (the path reads `price › tiers`); a pending subfield's link opens the window on its row with the pane open at the subfield, even from a collapsed section. A row of the Details summary with a pending subfield shows the pending icon.
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.

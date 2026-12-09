@@ -275,6 +275,7 @@ export const ptBR: Dictionary = {
   'tableWindow.emptyGone': 'Esta tabela não está mais no projeto.',
   'tableWindow.levelTable': 'Tabela: {name}',
   'tableWindow.openRows': '{count} linhas ›',
+  'tableWindow.objectPane': 'Campos de objeto de {row}',
   'tableWindow.openRowsOne': '1 linha ›',
   'tableWindow.edit': 'Editar tabela',
   'tableWindow.moreRows': 'e mais {count}',
