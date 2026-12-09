@@ -1,10 +1,7 @@
 {
   "format": "mapping-icons",
   "formatVersion": 1,
-  "viewBox": [
-    24,
-    24
-  ],
+  "viewBox": [24, 24],
   "icons": {
     "link": {
       "paths": [

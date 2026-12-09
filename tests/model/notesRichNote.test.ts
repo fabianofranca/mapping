@@ -11,7 +11,12 @@ import { parseComponentText } from '../../src/model/components/parseComponent';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
 import { parseIconsFile } from '../../src/model/components/icons';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
-import { compositeOver, contrastRatio, rgbOf, rgbaOf } from '../../src/model/design/audit/colorMath';
+import {
+  compositeOver,
+  contrastRatio,
+  rgbOf,
+  rgbaOf,
+} from '../../src/model/design/audit/colorMath';
 import { notesCatalog } from './notesFixtures';
 
 const FIXTURES = join(__dirname, 'fixtures');
@@ -66,12 +71,7 @@ interface Visit {
 /** Every drawn node with its absolute position and what is painted under it. */
 function visit(root: SceneNode): Visit[] {
   const out: Visit[] = [];
-  const walk = (
-    node: SceneNode,
-    ox: number,
-    oy: number,
-    under: Visit['under'],
-  ): void => {
+  const walk = (node: SceneNode, ox: number, oy: number, under: Visit['under']): void => {
     if (!node.visible) return;
     const x = ox + node.transform[4];
     const y = oy + node.transform[5];
@@ -185,8 +185,18 @@ describe('notes library version 9', () => {
     });
     const after = draw(values, box);
     for (const name of ['title', 'text', 'key', 'value', 'text-after']) {
-      const a = named(before.root, name).map(({ x, y, node }) => [x, y, node.width, node.height]);
-      const b = named(after.root, name).map(({ x, y, node }) => [x, y, node.width, node.height]);
+      const a = named(before.root, name).map(({ x, y, node }) => [
+        x,
+        y,
+        node.width,
+        node.height,
+      ]);
+      const b = named(after.root, name).map(({ x, y, node }) => [
+        x,
+        y,
+        node.width,
+        node.height,
+      ]);
       expect(b.length, name).toBeGreaterThan(0);
       expect(b, name).toEqual(a);
     }
@@ -262,7 +272,10 @@ describe('the four looks', () => {
 
   it('light and dark draw the accent stripe; sticky does not', () => {
     for (const card of ['light', 'dark', 'compact']) {
-      expect(named(draw({ title: 'T', card, accent: '#7C3AED' }).root, 'stripe'), card).toHaveLength(1);
+      expect(
+        named(draw({ title: 'T', card, accent: '#7C3AED' }).root, 'stripe'),
+        card,
+      ).toHaveLength(1);
     }
     expect(named(draw({ title: 'T' }).root, 'stripe')).toEqual([]);
   });
@@ -272,10 +285,7 @@ describe('the Links rows', () => {
   it('carry their link boxes, one per row, in order', () => {
     const drawn = draw(
       {
-        links: [
-          link('Spec', 'https://example.com/spec'),
-          link('', 'mapping://p/m/ab12'),
-        ],
+        links: [link('Spec', 'https://example.com/spec'), link('', 'mapping://p/m/ab12')],
       },
       { x: 0, y: 0, width: 240, height: 120 },
     );
@@ -293,7 +303,9 @@ describe('the Links rows', () => {
     const labels = named(drawn.root, 'link-label').map((v) => (v.node as TextNode).text);
     expect(labels).toEqual(['https://example.com/a', 'Plain']);
     expect(drawn.links?.map((l) => l.href)).toEqual(['https://example.com/a']);
-    expect(drawn.warnings.join('\n')).toMatch(/invalid value in action\.open: example\.com/);
+    expect(drawn.warnings.join('\n')).toMatch(
+      /invalid value in action\.open: example\.com/,
+    );
   });
 
   it('use the mapping icon for a mapping:// address and the link icon for the rest', () => {
@@ -330,7 +342,10 @@ describe('contrast (decision 19)', () => {
         text: 'Sent when the **checkout** opens, see `cart` and [the policy](https://example.com).\n\n- first\n- second',
         textAfter: 'A `remark` under the rows.',
         rows: [row('source', 'cart'), row('total', '149.90')],
-        links: [link('Event spec', 'https://example.com/spec'), link('Not a link', 'example.com')],
+        links: [
+          link('Event spec', 'https://example.com/spec'),
+          link('Not a link', 'example.com'),
+        ],
         ...look,
       },
       { x: 0, y: 0, width: 280, height: 320 },
