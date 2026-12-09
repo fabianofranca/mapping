@@ -44,6 +44,8 @@ export interface ActionDeps {
   readonly components?: () => ComponentCatalog;
   /** Current text measurer (default: `textMeasurer`'s, which the canvas swaps for the real one). */
   readonly measure?: () => TextMeasurer;
+  /** The people's names the drawings use (`session.peopleLookup`, read at the time of use); none = the emails. */
+  readonly people?: () => model.PeopleLookup | undefined;
   /**
    * The open perspective (`null` = Main; without this function, always Main). With one
    * open, the canvas calls the actions with view coordinates and they become what actually changes
@@ -176,12 +178,13 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     return pageId === undefined ? {} : { pageId };
   };
   const measure = deps.measure ?? (() => textMeasurer.peek());
+  const people = (): model.PeopleLookup | undefined => deps.people?.();
   /**
    * The nature-change options of the annotation and specialization operations (stage #3087, decision 7): with the
    * catalog and the measurer a marking that becomes materialized stores the slot the geometry gives it.
    */
   const natureOptions = (): model.NatureOptions => ({
-    slotOf: model.slotReader(catalog(), measure()),
+    slotOf: model.slotReader(catalog(), measure(), people()),
   });
   /**
    * Did the new component land in free space (decision 5 of #1891)? Only automatic placement counts:
@@ -220,6 +223,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         ...(args.drawings === undefined ? {} : { drawings: args.drawings }),
       },
       measure(),
+      people(),
     );
   };
   /** A perspectiva aberta em `p` (`null` = a Principal). */
@@ -421,12 +425,22 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       components,
       measure(),
       false,
+      undefined,
+      people(),
     ).project;
     // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
     // container): that one is decided by the settle first, as an operation always did.
     if (slidBack(base, raw, laid)) {
       const settled = op(base, last);
-      return model.layoutAfterOperation(base, settled, components, measure()).project;
+      return model.layoutAfterOperation(
+        base,
+        settled,
+        components,
+        measure(),
+        true,
+        undefined,
+        people(),
+      ).project;
     }
     // `base` is settled (the committed project or the gesture's start): the settle is clipped to what changed.
     return model.settleFrom(base, laid, settleOptions(base));
@@ -1252,6 +1266,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             ...(defaults === undefined ? {} : { anchorDefaults: defaults }),
           },
           measure(),
+          people(),
         );
         free = bornInFreeSpace(p, next, markingId, anchorTo, args);
         return style === undefined
@@ -1279,6 +1294,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             markingIds,
             measure(),
             settleOptions(p),
+            people(),
           );
           warnings = fitted.warnings;
           return fitted.project;
@@ -1384,6 +1400,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         input,
         catalog: catalog(),
         measure: measure(),
+        people: people(),
         page: deps.page?.(),
       });
       if (!outcome.ok)

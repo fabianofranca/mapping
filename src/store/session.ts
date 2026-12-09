@@ -12,6 +12,7 @@ import {
   specFiles,
   toLibraryFiles,
   uniqueImageFile,
+  type PeopleLookup,
   type Perspective,
   type Project,
   type SpecComponents,
@@ -81,6 +82,7 @@ import { createProposalStore, type ProposalStore } from './proposals';
 import { createProjectIdentity, identity, type ProjectIdentity } from './identity';
 import { createThreadActions, type ThreadActions } from './threadActions';
 import { createPeopleStore, type PeopleStore } from './people';
+import { peopleLookup } from './peopleLookup';
 import {
   NO_SHARED_OPEN,
   createSharedFolder,
@@ -323,6 +325,11 @@ export interface ProjectSession {
    */
   readonly people: PeopleStore;
   /**
+   * The people's names for the drawings (stage #4149, `src/store/peopleLookup.ts`): normalized email → current name,
+   * over the people and the conversations' authors. The canvas, the layout, the Proposed view and the previews read it.
+   */
+  readonly peopleLookup: ReadonlySignal<PeopleLookup>;
+  /**
    * The project's shared folder (stage #4378): the declaration (`shared.json`), where this computer
    * finds the folder and the actions that set it up, move the own profiles and stop using it. The
    * only writer of `shared.json` and of the shared folder. `session.people` follows it.
@@ -562,6 +569,8 @@ export function openSession(options: SessionOptions): ProjectSession {
         ),
       measure: () =>
         memoizedTextMeasurer(textMeasurer.peek(), components.fontsEpoch.peek()),
+      // The people come further below; the layout reads their names at the time of use, as it does the catalog.
+      people: () => peopleNames.peek(),
     }),
   });
   // The components are read further below (they need the package cache); the actions only ask for
@@ -569,6 +578,7 @@ export function openSession(options: SessionOptions): ProjectSession {
   const baseActions = createProjectActions(store, {
     newId: options.newId,
     components: () => components.catalog.peek(),
+    people: () => peopleNames.peek(),
     perspective: () => perspective.openId(),
     page: () => page.openId(),
     onMoved: (pageId) => page.announceMoved(pageId),
@@ -642,6 +652,8 @@ export function openSession(options: SessionOptions): ProjectSession {
     ...(options.newId === undefined ? {} : { newId: options.newId }),
     onChanged: () => options.onChanged?.(),
   });
+  // The people's names the drawings and the layout use (stage #4149): `@Name` for a mention, the names of a `person` field.
+  const peopleNames = peopleLookup({ people: people.list, threads: threads.list });
   const shared = createSharedFolder({
     storage,
     people,
@@ -1753,6 +1765,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     proposalActions,
     threads,
     people,
+    peopleLookup: peopleNames,
     shared,
     who,
     threadActions,

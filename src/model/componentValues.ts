@@ -50,22 +50,32 @@ function isMentionsField(field: SpecField | SpecColumn): boolean {
 function peopleText(
   field: SpecField,
   value: JsonValue,
-  people: PeopleLookup,
+  people: PeopleLookup | undefined,
 ): string | null {
-  if (field.type === 'person') return personNames(value, people) || null;
-  return typeof value === 'string' ? mentionDisplay(value, people) : null;
+  const known = people ?? NO_PEOPLE;
+  if (field.type === 'person') return personNames(value, known) || null;
+  return typeof value === 'string' ? mentionDisplay(value, known) : null;
+}
+
+/** The value of a top-level field that is neither a table nor a `ref`: the people's text, or the simple value. */
+function plainValue(
+  field: SpecField,
+  value: JsonValue | undefined,
+  people: PeopleLookup | undefined,
+): FieldValue {
+  if (value === undefined || isEmptyValue(value)) return null;
+  if (field.type === 'person' || isMentionsField(field))
+    return peopleText(field, value, people);
+  return simpleValue(field, value);
 }
 
 /** Simple value (text, number) of a field or column; anything else is empty. */
 function simpleValue(
   field: SpecField | SpecColumn | null,
   value: JsonValue | undefined,
-  people: PeopleLookup = NO_PEOPLE,
 ): FieldValue {
   if (value === undefined || isEmptyValue(value)) return null;
   const kind = field?.type;
-  if (field !== null && (kind === 'person' || isMentionsField(field)))
-    return peopleText(field as SpecField, value, people);
   if (kind === 'table' || kind === 'ref') return null;
   if (kind === 'number') {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -200,7 +210,7 @@ export function drawingValues(
   annotation: Annotation,
   type: SpecAnnotationType,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
-  people: PeopleLookup = NO_PEOPLE,
+  people?: PeopleLookup,
 ): DrawingValues {
   // What the annotation means: a linked field it stores empty follows its style (an annotation with none reads its own).
   const raw: Record<string, JsonValue | undefined> =
@@ -227,7 +237,7 @@ export function drawingValues(
           ? null
           : refValue(p, annotation, field.key, value, warnings, texts);
     } else {
-      values[field.key] = simpleValue(field, value, people);
+      values[field.key] = plainValue(field, value, people);
     }
   }
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.

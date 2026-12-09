@@ -56,7 +56,9 @@ describe('peopleLookup', () => {
     const lookup = peopleLookup(s);
     const before = lookup.value;
     s.people.value = [ana()];
-    s.threads.value = [sampleThread({ id: 't1', messages: [message('m1', T0, AGENT, 'hi')] })];
+    s.threads.value = [
+      sampleThread({ id: 't1', messages: [message('m1', T0, AGENT, 'hi')] }),
+    ];
     expect(lookup.value).toBe(before);
   });
 

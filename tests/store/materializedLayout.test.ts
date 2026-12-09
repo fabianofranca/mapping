@@ -382,7 +382,8 @@ describe('the layout measures the names of the people', () => {
 
   it('shows the Proposed view laid out with the lookup the review reads', () => {
     const base = addCard(lib, lib.base, 'C1', r(20, 20, 10, 10));
-    const proposalOf = (): Proposal => propose(base, setFieldValue(base, 'A_C1', 'summary', MENTION));
+    const proposalOf = (): Proposal =>
+      propose(base, setFieldValue(base, 'A_C1', 'summary', MENTION));
     const shown = (people: PeopleLookup | undefined): Project => {
       const store = createProjectStore({ now: () => '2026-12-08T00:00:00.000Z' });
       store.load(base);

@@ -23,7 +23,7 @@ export function PreviewHost(props: {
   /** Rectangles outlined over the preview: what comes solid, what leaves dashed. */
   readonly outlines?: readonly PreviewOutline[];
 }) {
-  const { display, review, ui } = useEditor();
+  const { display, review, session, ui } = useEditor();
   const { components } = review;
   // The preview follows the drawing mode the person sees (stage #4347, decision 15): the project it
   // draws is `props.project` with the person's view over it, the same object without a view.
@@ -43,6 +43,8 @@ export function PreviewHost(props: {
       memoizedTextMeasurer(textMeasurer.peek(), epoch),
       epoch,
       t('annotation.untitled'),
+      undefined,
+      session.peopleLookup.peek(),
     );
   };
 
@@ -66,6 +68,7 @@ export function PreviewHost(props: {
     const stop = effect(() => {
       void components.catalog.value;
       void components.fontsEpoch.value;
+      void session.peopleLookup.value;
       void locale.value;
       if (first) {
         first = false;

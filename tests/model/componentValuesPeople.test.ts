@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LABEL_TEXTS,
+  approximateMeasurer,
+  createDrawingCache,
   drawingValues,
   setFieldValue,
   type Project,
@@ -93,5 +95,43 @@ describe('drawingValues with people', () => {
   it('does not change a field of another kind with or without the lookup', () => {
     const p = card({ body: 'plain' });
     expect(draw(p, WITH_ANA)).toEqual(draw(p));
+  });
+});
+
+describe('the drawing cache with people', () => {
+  const MENTION = `Ask @[${ANA}]`;
+  const project = card({ summary: MENTION });
+  const drawnText = (people?: PeopleLookup, cache = createDrawingCache()) => {
+    const drawings = cache(
+      project,
+      lib.catalog,
+      approximateMeasurer,
+      0,
+      'Untitled',
+      undefined,
+      people,
+    );
+    return { drawings, text: JSON.stringify(drawings.get('M1')) };
+  };
+
+  it('draws @Name from the lookup and the email without it', () => {
+    expect(drawnText(WITH_ANA).text).toContain('@Ana');
+    expect(drawnText().text).toContain(`@${ANA}`);
+  });
+
+  it('redraws the mention when the lookup changes (a rename gives a new map)', () => {
+    const cache = createDrawingCache();
+    const first = drawnText(WITH_ANA, cache);
+    const renamed = new Map([[ANA, 'Ana Souza']]);
+    const second = drawnText(renamed, cache);
+    expect(second.text).toContain('@Ana Souza');
+    expect(second.drawings.get('M1')).not.toBe(first.drawings.get('M1'));
+  });
+
+  it('keeps the same drawing while the lookup is the same object', () => {
+    const cache = createDrawingCache();
+    const first = drawnText(WITH_ANA, cache);
+    const second = drawnText(WITH_ANA, cache);
+    expect(second.drawings).toBe(first.drawings);
   });
 });

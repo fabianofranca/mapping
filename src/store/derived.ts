@@ -2,6 +2,7 @@ import { computed, signal, untracked, type ReadonlySignal } from '@preact/signal
 import { t } from '../i18n';
 import {
   EMPTY_CATALOG,
+  type PeopleLookup,
   NO_DRAWINGS,
   accessibilityAudit,
   buildAuditRows,
@@ -280,6 +281,11 @@ export interface ComponentSources {
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images of the applied libraries (absent = every package image is the placeholder). */
   readonly images?: PackageImages;
+  /**
+   * The people's names the drawings and the layout use (`session.peopleLookup`, stage #4149): a mention draws `@Name`
+   * and a `person` field its names. Absent = nobody is known, so the emails show.
+   */
+  readonly people?: ReadonlySignal<PeopleLookup>;
 }
 
 const NO_SIZE_DIFFERS: ReadonlyMap<string, string> = new Map();
@@ -638,6 +644,8 @@ export function createEditorDerived(
         memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
         components.fontsEpoch.value,
         t('annotation.untitled'),
+        undefined,
+        components.people?.value,
       );
     };
   const drawings = drawingsWith(drawingCache);
@@ -703,6 +711,7 @@ export function createEditorDerived(
       catalog,
       memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
       layoutCache,
+      components.people?.value,
     );
     const same =
       next.size === lastDiffers.size &&
@@ -1835,6 +1844,9 @@ export function createReviewDerived(
         raw.project,
         (components.layoutCatalog ?? components.catalog).value,
         memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+        true,
+        undefined,
+        components.people?.value,
       ).project;
       return laid === raw.project ? raw : { ...raw, project: laid };
     },
@@ -1901,6 +1913,7 @@ export function createReviewDerived(
       ? (sources.components.layoutCatalog ?? sources.components.catalog).value
       : null,
     sources.components?.fontsEpoch.value,
+    sources.components?.people?.value,
     textMeasurer.value,
   ]);
   let sharedFull: { inputs: readonly unknown[]; project: Project | null } | null = null;
@@ -1922,6 +1935,9 @@ export function createReviewDerived(
           full,
           (components.layoutCatalog ?? components.catalog).value,
           memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+          true,
+          undefined,
+          components.people?.value,
         ).project
       : full;
   });
