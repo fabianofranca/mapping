@@ -9,8 +9,19 @@ import { CanvasController } from './CanvasController';
  */
 export function CanvasHost() {
   const editor = useEditor();
-  const { store, actions, display, ui, derived, canvas, view, review, quick, session, mentions } =
-    editor;
+  const {
+    store,
+    actions,
+    display,
+    ui,
+    derived,
+    canvas,
+    view,
+    review,
+    quick,
+    session,
+    mentions,
+  } = editor;
   const { perspective, page } = session;
   const ref = useRef<HTMLDivElement>(null);
   // The click on a drawing's link reads the editor at that moment: the controller is not recreated for it.

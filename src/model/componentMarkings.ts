@@ -888,7 +888,13 @@ function parentHugAxes(
 ): { readonly width: boolean; readonly height: boolean } {
   const mc = parent === null ? null : markingComponent(p, catalog, parent.id);
   if (mc === null) return { width: false, height: false };
-  const { values } = drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people);
+  const { values } = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   return contentDependentAxes(resolveSizing(mc.component, values));
 }
 
