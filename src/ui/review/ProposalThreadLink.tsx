@@ -24,7 +24,10 @@ export function ProposalThreadLink({ proposalId }: { readonly proposalId: string
   return (
     <span class="proposal-row-thread" data-proposal-thread="">
       <span class="muted">{t('proposals.fromThread')}</span>
-      <CitationChip url={url} label={threadSubject(thread, undefined, shownPeople.value)} />
+      <CitationChip
+        url={url}
+        label={threadSubject(thread, undefined, shownPeople.value)}
+      />
     </span>
   );
 }
