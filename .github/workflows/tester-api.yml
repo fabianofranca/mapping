@@ -1,4 +1,5 @@
 name: 'Tester'
+run-name: 'Tester · ${{ inputs.branch }}'
 
 # Runs the cloud tester (docs/TESTING-NUVEM.md) on a runner with Claude Code billed to the
 # ANTHROPIC_API_KEY secret, to measure cost and quality against the subscription tester (#4324).
