@@ -713,6 +713,7 @@ An `object` field holds a nested object of inner fields: a composite property (a
 - **`visibleWhen` inside an object:** `{ "<sibling key>": value | [values] }`, an `enum`, `string` or `number` sibling of the same object, never the field itself and never a field outside the object. There `required: true` with `visibleWhen` is valid and means required only while visible (a hidden subfield is never a pending item).
 - **`tags`** on a simple inner field are valid when only objects enclose it (no table on its path); the target is a `FieldRef` whose `key` is the dotted path (`form.fieldName`). Inside a table the rows are the targets.
 - **Examples:** in `examples[].values` an object is a JSON object keyed by the inner keys (a table inside has rows with no `_id`), checked at every level with the full path (`variant.url`).
+- **Read it in the component, do not flatten.** Model a polymorphic or composite property of the code contract as an `object` field and read it with a dotted `$field` (`{ "$switch": "variant.kind", … }`, `{ "$field": "variant.url" }`) instead of flattening it into top-level fields with `fieldGroups` and `visibleWhen`. `validate_library` warns about a dotted path the type does not have, and an object read through any path is not `library.fieldUnused`.
 
 ### 13. Version
 

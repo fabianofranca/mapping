@@ -64,12 +64,7 @@ export interface FieldObject {
  * `table` field arrives as the list of rows, which only the `repeat` node reads.
  */
 export type FieldValue =
-  | string
-  | number
-  | null
-  | undefined
-  | readonly FieldRow[]
-  | FieldObject;
+  string | number | null | undefined | readonly FieldRow[] | FieldObject;
 
 /** Values of the instance's fields, by the field's `key`. */
 export type FieldValues = Readonly<Record<string, FieldValue>>;
@@ -1297,6 +1292,8 @@ export interface ResolvedComponentColumn {
   readonly options?: readonly string[];
   /** The columns of a `table` column (an inner `repeat` reads them; its `enum` columns resolve an `id` too). */
   readonly columns?: readonly ResolvedComponentColumn[];
+  /** The inner fields of an `object` column (a dotted `$field` in the row walks them). */
+  readonly fields?: readonly ResolvedComponentField[];
 }
 
 /** The inner component of a `component` node (with its own `resolvedComponents`) and its type's fields. */

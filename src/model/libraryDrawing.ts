@@ -1,12 +1,13 @@
 import type {
   ComponentFile,
   Direction,
+  FieldValue,
   FieldValues,
   ResolvedComponentField,
 } from './components/componentFormat';
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
-import { componentFields } from './libraryComponentNodes';
 import { type Box, approximateMeasurer, instantiate } from './components/instantiate';
+import { readPath } from './components/expressions';
 import { isDirectionSensitive } from './components/direction';
 import { containerReads, type InstanceContainer } from './components/container';
 import type { SpecContainerClassSet } from './containerClasses';
@@ -33,7 +34,7 @@ import {
   templateMessage,
   type ModelMessageTemplateCode,
 } from './messages';
-import type { Spec, SpecAnnotationType } from './spec';
+import type { Spec, SpecAnnotationType, SpecField } from './spec';
 
 // Level 3 of the library validator: the drawing proof. It instantiates each component with the
 // values of the `preview` and of each values example, at the size its materialization gives (decision 22 of
@@ -100,15 +101,18 @@ const approximate = (message: ModelMessage): ModelMessage => {
   return modelMessage('engine.approximate', params, text, message);
 };
 
-export function defaultValues(
-  type: SpecAnnotationType,
-): Record<string, string | number | null> {
-  const values: Record<string, string | number | null> = {};
-  for (const field of type.fields) {
-    values[field.key] =
-      field.type === 'table' || field.type === 'ref' || field.type === 'object' // OB5: object defaults
-        ? null
-        : (field.default ?? null);
+export function defaultValues(type: SpecAnnotationType): Record<string, FieldValue> {
+  return fieldDefaults(type.fields);
+}
+
+/** Each field's default (an `object` builds its value from the inner defaults; a `table` and a `ref` are empty). */
+function fieldDefaults(fields: readonly SpecField[]): Record<string, FieldValue> {
+  const values: Record<string, FieldValue> = {};
+  for (const field of fields) {
+    if (field.type === 'object') values[field.key] = fieldDefaults(field.fields);
+    else
+      values[field.key] =
+        field.type === 'table' || field.type === 'ref' ? null : (field.default ?? null);
   }
   return values;
 }
@@ -530,7 +534,7 @@ function nestedComponents(ctx: DrawingContext): ReadonlyMap<string, ComponentFil
       if (component === undefined) continue;
       byType.set(type.id, component);
       paths.set(type.id, path);
-      fields.set(type.id, resolvedFields(componentFields(type.fields)));
+      fields.set(type.id, resolvedFields(type.fields));
     }
   const attached = attachResolvedComponents(byType, (id) => fields.get(id));
   const out = new Map(ctx.components);
@@ -550,6 +554,11 @@ interface ValueScope {
   readonly path: string;
 }
 
+/** A value by name: a key of the record, else a dotted path walking the objects (as the engine reads it). */
+function valueAt(record: Readonly<Record<string, unknown>>, name: string): unknown {
+  return readPath(record as FieldValues, name);
+}
+
 /**
  * The rows the `repeat`s around an image read, one level per table: the rows of `values[table]` and, at each
  * deeper level, the table of each row above (a column) or, when the row has none, the type's own table.
@@ -563,8 +572,8 @@ function rowsAlong(
   for (const table of tables) {
     const next: ValueScope[] = [];
     for (const scope of level) {
-      const own = scope.record[table];
-      const rows = Array.isArray(own) ? own : values[table];
+      const own = valueAt(scope.record, table);
+      const rows = Array.isArray(own) ? own : valueAt(values, table);
       if (!Array.isArray(rows)) continue;
       rows.forEach((row: unknown, index) => {
         if (isRecord(row))
@@ -583,11 +592,11 @@ function imageValueTexts(
   prefix: string,
 ): { path: string; text: string }[] {
   const out: { path: string; text: string }[] = [];
-  const own = imagePathOf(values[ref.key]);
+  const own = imagePathOf(valueAt(values, ref.key));
   if (own !== undefined) out.push({ path: `${prefix}.${ref.key}`, text: own });
   if (ref.tables.length === 0) return out;
   for (const row of rowsAlong(values, ref.tables, prefix)) {
-    const text = imagePathOf(row.record[ref.key]);
+    const text = imagePathOf(valueAt(row.record, ref.key));
     if (text !== undefined) out.push({ path: `${row.path}.${ref.key}`, text });
   }
   return out;

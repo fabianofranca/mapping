@@ -6,6 +6,8 @@
 
 - Object values in the project (stage #4557, phase OB2): an annotation stores an `object` field as a nested object; the defaults, writes (`setFieldValue` with a dotted path), the row operations through objects, `_id` uniqueness, references to a tagged subfield (dotted `FieldRef` key), pending items per subfield (a required subfield is pending only while it is shown), the one-line display, type styles, `get_code_hints` arguments, the free version and the proposal comparison all read it.
 
+- A component reads an `object` field with a dotted `$field` (stage #4557, phase OB5): `{ "$field": "variant.category" }`, also in `$has`, `$eq`, `$switch` (`variant.kind`) and the boolean `$field`, in the app canvas and the Catalog, the viewer and the MCP drawing. An absent part draws the `default`; `repeat.field` may name a table inside an object, a `component` node may pass an object on, and an enum inside an object can pick an instance-swap `id`. `validate_library` warns about a dotted path the type does not have, does not report an object read through any path as unused, and checks `preview` and `examples[].values` objects at every level.
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.

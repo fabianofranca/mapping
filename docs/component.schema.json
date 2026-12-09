@@ -118,6 +118,7 @@
   },
   "$defs": {
     "fieldKey": {
+      "description": "A field of the type, a column of the row, or a dotted path into an object field (\"variant.kind\"; the first part is the field, the rest walks the object; an absent part reads as absent).",
       "type": "string",
       "minLength": 1
     },

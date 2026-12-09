@@ -1,4 +1,4 @@
-import { hasSlotComponent, withoutObjects } from './componentCatalog';
+import { hasSlotComponent } from './componentCatalog';
 import { issueParts, modelMessage, type ModelMessage } from './modelMessage';
 import type {
   ComponentFile,
@@ -543,7 +543,7 @@ function withResolvedComponents(layers: CatalogLayer[]): CatalogLayer[] {
     for (const entry of layer.entries) {
       if (entry.component === null) continue;
       components.set(entry.type.id, entry.component);
-      fields.set(entry.type.id, resolvedFields(withoutObjects(entry.type.fields)));
+      fields.set(entry.type.id, resolvedFields(entry.type.fields));
     }
   const attached = attachResolvedComponents(components, (id) => fields.get(id));
   return layers.map((layer) => ({

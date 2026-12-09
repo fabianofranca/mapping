@@ -263,25 +263,12 @@ function nestComponents(spec: Spec, byType: Map<string, ComponentFile>): void {
   const fields = new Map(
     spec.layers.flatMap((layer) =>
       layer.annotationTypes.map(
-        (type) => [type.id, resolvedFields(withoutObjects(type.fields))] as const,
+        (type) => [type.id, resolvedFields(type.fields)] as const,
       ),
     ),
   );
   for (const [id, component] of attachResolvedComponents(byType, (id) => fields.get(id)))
     byType.set(id, component);
-}
-
-/**
- * The fields a `component` node can read: an `object` field is left out until OB5 of #4557 teaches the
- * component engine its inner paths.
- */
-export function withoutObjects<F extends { readonly type: string }>(
-  fields: readonly F[],
-): Exclude<F, { readonly type: 'object' }>[] {
-  return fields.filter((f) => f.type !== 'object') as Exclude<
-    F,
-    { readonly type: 'object' }
-  >[];
 }
 
 export interface MarkingComponent {

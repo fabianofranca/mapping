@@ -51,9 +51,11 @@ import { libraryIssue } from './libraryIssue';
 import {
   fieldReferences,
   imageChecks,
+  previewObject,
   previewRows,
   repeatChecks,
   rowsChecks,
+  unknownPathChecks,
 } from './libraryRows';
 import {
   MAX_IMAGES_TOTAL_BYTES,
@@ -951,6 +953,7 @@ function typeCoherence(
       typeId: type.id,
     });
   }
+  unknownPathChecks(type, path, where, out);
   remapIssues(pkg, path, out.issues, from);
   containerNameChecks(pkg, type, path, raw, out);
   // The `tokenRefs` already come with the written file's path (`parseComponent`).
@@ -973,6 +976,8 @@ function typeCoherence(
       });
     } else if (field.type === 'table') {
       previewRows(type, field, key, value, path, out);
+    } else if (field.type === 'object') {
+      previewObject(type, field, key, value, `preview.${key}`, path, out);
     } else if (Array.isArray(value)) {
       out.warning(path, `preview.${key}`, 'library.previewNotTable', {
         key,
