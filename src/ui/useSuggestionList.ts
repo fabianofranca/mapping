@@ -1,10 +1,12 @@
 import type { RefObject } from 'preact';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { completionContext, type SpecCompletion } from '../model/specCompletion';
+import { filterMentionItems, mentionTrigger } from './people/personOptions';
 import { place } from './Popover';
 import {
   applyCompletion,
   containsWord,
+  insertAt,
   filterSuggestions,
   replaceWord,
   toItems,
@@ -22,6 +24,8 @@ export interface ListRule {
   readonly prefixStart: number;
   readonly insert: string;
   readonly items: readonly SuggestionItem[];
+  /** `mention`: the `@` list of a `mentions` field (stage #4149, decision 16): people items, filtered by name or email. */
+  readonly kind?: 'mention';
 }
 
 /** The open list: the filtered text, the active item and whether an item identical to the word stays. */
@@ -48,7 +52,9 @@ export function useSuggestionList(
   const shown =
     list === null
       ? []
-      : filterSuggestions(list.rule?.items ?? fallbackItems, list.word, list.exact);
+      : list.rule?.kind === 'mention'
+        ? filterMentionItems(list.rule.items, list.word)
+        : filterSuggestions(list.rule?.items ?? fallbackItems, list.word, list.exact);
   const visible = list !== null && shown.length > 0;
   const active = visible ? Math.min(list.active, shown.length - 1) : -1;
   const close = () => setList(null);
@@ -148,8 +154,32 @@ export function wordList(
 }
 
 /**
- * The list at the cursor: the rule's, when one matches; else the word's (today's path). `null` (a rule matched and
- * its filtered list is empty) closes the list: only `undefined` falls back to the field's own items.
+ * The `@` list of a `mentions` field (stage #4149, decision 16): `undefined` without people or when the text before
+ * the cursor has no trigger (the field then behaves as without mentions), `null` when the trigger matches but no
+ * person does (closed, with no fallback), else the open list. While the trigger matches, the people are the only list.
+ */
+export function mentionList(
+  people: readonly SuggestionItem[],
+  text: string,
+  cursor: number,
+): OpenList | null | undefined {
+  if (people.length === 0) return undefined;
+  const trigger = mentionTrigger(text, cursor);
+  if (trigger === undefined) return undefined;
+  if (filterMentionItems(people, trigger.term).length === 0) return null;
+  const rule: ListRule = {
+    prefixStart: trigger.start,
+    insert: '',
+    items: people,
+    kind: 'mention',
+  };
+  return { word: trigger.term, active: 0, exact: false, rule };
+}
+
+/**
+ * The list at the cursor: the people's when the `@` trigger matches, else the rule's, when one matches; else the
+ * word's (today's path). `null` (a rule matched and its filtered list is empty) closes the list: only `undefined`
+ * falls back to the field's own items.
  */
 export function listAtCursor(
   completion: SpecCompletion | undefined,
@@ -157,7 +187,10 @@ export function listAtCursor(
   text: string,
   cursor: number,
   explicit: boolean,
+  people: readonly SuggestionItem[] = [],
 ): OpenList | null {
+  const byPeople = mentionList(people, text, cursor);
+  if (byPeople !== undefined) return byPeople;
   const byRule = completionList(completion, text, cursor, explicit);
   return byRule === undefined ? wordList(items, text, cursor, explicit) : byRule;
 }
@@ -168,6 +201,40 @@ export function listAtCursor(
  * one at the cursor, or a word list whose word is no longer the one under it, is never applied (the caller closes it).
  */
 export function pickResult(
+  completion: SpecCompletion | undefined,
+  list: OpenList | null,
+  text: string,
+  at: number,
+  item: SuggestionItem,
+): { readonly text: string; readonly cursor: number } | null {
+  const rule = list?.rule;
+  if (rule?.kind === 'mention') return pickMention(rule, text, at, item);
+  return pickCompletion(completion, list, text, at, item);
+}
+
+/** A pick of the `@` list: stale once the trigger the list opened for is no longer the one at the cursor. */
+function pickMention(
+  rule: ListRule,
+  text: string,
+  at: number,
+  item: SuggestionItem,
+): { readonly text: string; readonly cursor: number } | null {
+  if (mentionTrigger(text, at)?.start !== rule.prefixStart) return null;
+  return insertAt(text, at, rule.prefixStart, item.insert ?? item.label);
+}
+
+/** The list that follows a pick: a person pick leaves the `@` behind and closes it; else the rule's context at the new cursor. */
+export function listAfterPick(
+  list: OpenList | null,
+  completion: SpecCompletion | undefined,
+  text: string,
+  cursor: number,
+): OpenList | null {
+  if (list?.rule?.kind === 'mention') return null;
+  return completionList(completion, text, cursor, false) ?? null;
+}
+
+function pickCompletion(
   completion: SpecCompletion | undefined,
   list: OpenList | null,
   text: string,

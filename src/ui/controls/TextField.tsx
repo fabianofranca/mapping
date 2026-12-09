@@ -8,7 +8,7 @@ import { CLOSING_KEYS, CommitInput, SuggestionPanel } from '../CommitInput';
 import type { SpecCompletion } from '../../model/specCompletion';
 import { toItems, type SuggestionInput, type SuggestionItem } from '../suggestions';
 import {
-  completionList,
+  listAfterPick,
   listAtCursor,
   pickResult,
   useSuggestionList,
@@ -52,6 +52,8 @@ type CommitProps = CommonProps &
     readonly suggestions?: readonly SuggestionInput[];
     /** Completion rules of the field (stage #3166): the list comes from the rule that matches the text before the cursor. */
     readonly completion?: SpecCompletion;
+    /** The people of a `mentions` field: `@` and a term open their list (see `CommitInput`). */
+    readonly mentions?: readonly SuggestionItem[];
   };
 
 type TextFieldProps = PlainProps | CommitProps;
@@ -129,6 +131,8 @@ interface TextAreaProps extends NativeTextArea {
   readonly suggestions?: readonly SuggestionInput[];
   /** Completion rules of the field: the list comes from the rule that matches the text before the cursor. */
   readonly completion?: SpecCompletion;
+  /** The people of a `mentions` field: `@` and a term open their list below the area. */
+  readonly mentions?: readonly SuggestionItem[];
 }
 
 /**
@@ -140,12 +144,14 @@ export function TextArea({
   label,
   suggestions,
   completion,
+  mentions,
   base,
   ...props
 }: TextAreaProps) {
   const editable = props.readOnly !== true && props.disabled !== true;
   const withSuggestions = suggestions !== undefined && suggestions.length > 0;
-  const combo = editable && (withSuggestions || completion !== undefined);
+  const withPeople = mentions !== undefined && mentions.length > 0;
+  const combo = editable && (withSuggestions || completion !== undefined || withPeople);
   // One component whatever `combo` says: a list that becomes available while typing never remounts the textarea.
   const control = (
     <AreaBody
@@ -154,6 +160,7 @@ export function TextArea({
       combo={combo}
       suggestions={withSuggestions ? suggestions : []}
       completion={completion}
+      mentions={withPeople ? mentions : undefined}
     />
   );
   return label === undefined ? (
@@ -215,6 +222,7 @@ function AreaBody({
   textAreaRef,
   suggestions = [],
   completion,
+  mentions,
   rows = 3,
   combo,
   ...rest
@@ -225,7 +233,14 @@ function AreaBody({
   const sl = useSuggestionList(host, allItems);
   const { listId, shown, visible, active } = sl;
   const listAt = (el: HTMLTextAreaElement, explicit: boolean, at = el.selectionStart) =>
-    listAtCursor(completion, allItems, el.value, at ?? el.value.length, explicit);
+    listAtCursor(
+      completion,
+      allItems,
+      el.value,
+      at ?? el.value.length,
+      explicit,
+      mentions,
+    );
 
   // Changing the text from JS moves the cursor to the end: put it after the pick.
   useLayoutEffect(() => {
@@ -245,7 +260,7 @@ function AreaBody({
     sl.recordPick(item, base);
     pendingCursor.current = result.cursor;
     onInput?.(result.text);
-    sl.setList(completionList(completion, result.text, result.cursor, false) ?? null);
+    sl.setList(listAfterPick(sl.list, completion, result.text, result.cursor));
   };
   const takePick = (typed: string) => sl.takePick(typed, base);
 

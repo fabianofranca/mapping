@@ -1,4 +1,4 @@
-import { computed, signal, type ReadonlySignal } from '@preact/signals';
+import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import {
   peopleDirectory,
   peopleLookupOf,
@@ -47,4 +47,23 @@ export function peopleLookup(
     last = next.size === 0 ? NO_PEOPLE_LOOKUP : next;
     return last;
   });
+}
+
+/**
+ * The lookup of the project open in the editor, for the app's texts (stage #4149, MN4, decision 18): the Tree, the
+ * List, the breadcrumbs, the Details titles and the review rows show a `mentions` value as `@Name` and a `person` value
+ * as its names. A text built outside a component reads it here, so it follows a renamed profile; one that has the
+ * lookup in hand (a test, a surface with its own session) passes it instead.
+ */
+export const shownPeople = signal<PeopleLookup>(NO_PEOPLE_LOOKUP);
+
+/** Makes `source` the lookup the app's texts read; returns the stop (the editor closing clears it). */
+export function bindShownPeople(source: ReadonlySignal<PeopleLookup>): () => void {
+  const stop = effect(() => {
+    shownPeople.value = source.value;
+  });
+  return () => {
+    stop();
+    if (shownPeople.peek() === source.peek()) shownPeople.value = NO_PEOPLE_LOOKUP;
+  };
 }

@@ -1,6 +1,5 @@
 import { t, type TranslationKey } from '../../i18n';
 import {
-  annotationTitle,
   fieldLabel,
   fieldOf,
   projectIndex,
@@ -13,6 +12,7 @@ import {
   type ThreadMissingKind,
 } from '../../model';
 import { annotationLabel, arrowText, imageLabel, markingLabel } from '../labels';
+import { annotationTitleShown } from '../typedText';
 
 // Label of a thread anchor (Comments stage): "Button › variant", "Layer Data",
 // "Canvas · loose point", "Deleted marking · orphan". Plain text, no icon; used by the
@@ -32,7 +32,7 @@ const MISSING: Record<ThreadMissingKind, TranslationKey> = {
 type ItemAnchor = Extract<ThreadAnchor, { id: string }>;
 
 function annotationText(project: Project, annotation: Annotation): string {
-  return annotationTitle(project, annotation) ?? annotationLabel(annotation);
+  return annotationTitleShown(project, annotation) ?? annotationLabel(annotation);
 }
 
 function entryKey(project: Project, annotation: Annotation, entryId: string): string {

@@ -27,6 +27,7 @@ import type { ProjectSession } from '../store/session';
 import { createEditorUi, hideToast, showToast, type EditorUi } from '../store/ui';
 import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
+import { bindShownPeople } from '../store/peopleLookup';
 import { attachViewDrawingModePersistence } from '../store/viewDrawingMode';
 
 /** Everything the editor components share, without going through props. */
@@ -68,6 +69,8 @@ export interface EditorContextValue {
   readonly configureStyles: Signal<AnnotationTypeRef | null>;
   /** Stops storing the view mode choice (when closing the editor). */
   readonly stopCanvasFilter: () => void;
+  /** Stops handing the project's people to the app's texts (`shownPeople`, when closing the editor). */
+  readonly stopShownPeople: () => void;
   /** Stops storing the drawing mode the person sees (`store/viewDrawingMode.ts`). */
   readonly stopViewDrawingMode: () => void;
   /**
@@ -227,6 +230,8 @@ export function createEditorContextValue(
       ui,
       session.remember ? session.storage.copyId : undefined,
     ),
+    // The labels, summaries and review rows read the project's people (decision 18 of stage #4149).
+    stopShownPeople: bindShownPeople(session.peopleLookup),
     // The drawing mode the person sees is restored and stored the same way (stage #4347, decision 12).
     stopViewDrawingMode: attachViewDrawingModePersistence(
       ui,
@@ -268,11 +273,17 @@ export function EditorProvider({
       value.review.dispose();
       value.quick.dispose();
       value.stopCanvasFilter();
+      value.stopShownPeople();
       value.stopViewDrawingMode();
     },
     [value],
   );
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
+}
+
+/** The editor's context, or `null` outside the editor (the Catalog Playground has no project). */
+export function useOptionalEditor(): EditorContextValue | null {
+  return useContext(EditorContext);
 }
 
 export function useEditor(): EditorContextValue {

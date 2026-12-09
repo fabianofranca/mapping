@@ -1909,3 +1909,165 @@ button.layer-group-label:hover {
   grid-column: 1 / -1;
   margin: 0;
 }
+
+/* Mentions and the person field (stage #4149, MN4): the chip (photo and current name), a `mentions` field's chips
+   view over its editor, and the person field's picker. */
+.mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-1-5) 0 var(--space-0-5);
+  font: var(--t-text-small);
+  color: var(--color-text);
+  vertical-align: middle;
+  background: var(--color-selection-muted);
+  border-radius: var(--radius-full);
+}
+
+.mention-chip > .icon-button,
+.mention-chip > .tooltip-anchor {
+  margin-inline-end: calc(-1 * var(--space-1));
+}
+
+.mention-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The field's own box holds the editor and, while nobody edits it, the chips view over the same text. */
+.mention-box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mention-box.is-chips .input {
+  color: transparent;
+  caret-color: transparent;
+}
+
+.mention-box-view {
+  position: absolute;
+  inset: var(--space-px);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  font: var(--t-text-input);
+  line-height: var(--space-6);
+  pointer-events: none;
+}
+
+.mention-box:has(.input-area) .mention-box-view {
+  align-items: flex-start;
+  padding: var(--space-1-5);
+  line-height: inherit;
+}
+
+.mention-box-view > .mention-text {
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mention-box:not(:has(.input-area)) .mention-box-view > .mention-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-field {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.person-field.is-invalid {
+  outline: 1px solid var(--color-danger);
+  outline-offset: var(--space-0-5);
+  border-radius: var(--control-radius);
+}
+
+.person-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: calc(12 * var(--space-6));
+  padding: var(--space-1);
+}
+
+.person-list {
+  display: flex;
+  flex-direction: column;
+  /* Up to 8 people in view; the rest scrolls. */
+  max-height: calc(8 * var(--control-height-sm) + var(--space-1));
+  overflow-y: auto;
+}
+
+.person-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  font: var(--t-text-input);
+  color: var(--color-text);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius);
+  cursor: pointer;
+}
+
+.person-row:hover:not(:disabled),
+.person-row:focus-visible {
+  background: var(--color-selection);
+}
+
+.person-row:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.person-row .mention-chip {
+  background: transparent;
+}
+
+.person-row-email {
+  overflow: hidden;
+  font: var(--t-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-group {
+  padding: var(--space-1) var(--space-2) 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.person-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+/* A person in the `@` list: the face, the name (taking the room) and the email. */
+.suggestion > .avatar {
+  flex: none;
+}
+
+.suggestion > .avatar + .suggestion-label {
+  flex: 1;
+  min-width: 0;
+}

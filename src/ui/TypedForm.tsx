@@ -14,6 +14,7 @@ import type { TableWidthScope } from '../store/tableColumns';
 import { SimpleEditor } from './FieldEditors';
 import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
 import { Icon } from './icons';
+import { PersonField } from './PersonField';
 import { PropertyGrid, Property } from './PropertyGrid';
 import { TableEditor } from './TableField';
 import { refButtonName } from './typedText';
@@ -131,6 +132,18 @@ function TypedFormField({ field, value, readOnly, widthKey, onChange }: FieldPro
           <Icon name="search" />
           <span class="ref-control-text">{t('ref.choosePlaceholder')}</span>
         </button>
+      ) : field.type === 'person' ? (
+        <PersonField
+          id={id}
+          label={label}
+          value={value}
+          multiple={field.multiple === true}
+          readOnly={readOnly}
+          onSet={(next) => {
+            onChange(field.key, next);
+            return OK;
+          }}
+        />
       ) : (
         <SimpleEditor
           id={id}
