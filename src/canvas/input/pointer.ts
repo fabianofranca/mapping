@@ -93,6 +93,7 @@ import {
   isDoubleTap,
   TOUCH_ARROW_TOLERANCE,
   TOUCH_DRAG_THRESHOLD,
+  TOUCH_HANDLE_RADIUS,
   TOUCH_TAP_REPEAT_DISTANCE,
 } from './touch';
 
@@ -1102,8 +1103,8 @@ export class PointerInput {
     const reviewing = this.o.reviewing?.() ?? false;
     const multi = touch && !reviewing && peekSelectedItems(this.o.ui).length >= 2;
     const double = touch && this.registerTouchTap(p, multi, reviewing);
-    this.tapSelect(p, shift, multi);
-    if (double) this.doubleAction(p, this.selectionBeforeTap);
+    const consumed = this.tapSelect(p, shift, multi);
+    if (double && !consumed) this.doubleAction(p, this.selectionBeforeTap);
   }
 
   /**
@@ -1119,11 +1120,12 @@ export class PointerInput {
     return double;
   }
 
-  private tapSelect(p: Point, shift: boolean, multi: boolean): void {
+  /** `true` if the tap was consumed by a comment pin or a link (no double tap on top of it). */
+  private tapSelect(p: Point, shift: boolean, multi: boolean): boolean {
     const { ui, derived, viewport } = this.o;
     const c = viewport.toCanvas(p);
     this.selectionBeforeTap = ui.selection.peek();
-    if (this.tapComment(c)) return;
+    if (this.tapComment(c)) return true;
     // A link of the selected marking opens and leaves the selection as it is (the first click on an unselected
     // marking has no link yet, so it selects as before); Shift is the multi-select click.
     const href = shift ? null : this.linkUnder(p);
@@ -1135,7 +1137,7 @@ export class PointerInput {
         this.lastLinkOpen = now;
         this.o.openLink?.(href);
       }
-      return;
+      return true;
     }
     // A click on a handle (link, of the selected arrow, or resize) does not change the selection: the
     // double click on a waypoint removes it, and the first click must not take the arrow out of
@@ -1143,12 +1145,12 @@ export class PointerInput {
     const onHandle = this.intentAt(p).kind;
     if (!shift && KEEPS_SELECTION.has(onHandle)) {
       this.lastTap = null;
-      return;
+      return false;
     }
     if ((shift || multi) && !(this.o.reviewing?.() ?? false)) {
       this.lastTap = null; // A later simple click does not continue the cycle.
       this.toggleAt(c, multi);
-      return;
+      return false;
     }
     const repeat = isRepeatTap(
       this.lastTap,
@@ -1167,6 +1169,7 @@ export class PointerInput {
       this.o.containerTitles?.(),
       this.o.removedHits?.(),
     );
+    return false;
   }
 
   /** Toggles the first item under `c` in the selection; in the void a finger (`clears`) empties it. */
@@ -1203,11 +1206,11 @@ export class PointerInput {
   private doubleAction(p: Point, target: Selection): void {
     const { ui } = this.o;
     const project = this.project();
+    this.lastTap = null;
     if (!project || !target) return;
     if (this.o.reviewing?.()) return;
     // Draw (Edit only) makes a double click mean nothing; in View the mode is always Navigate.
     if (ui.editing.peek() && ui.mode.peek() !== 'navigate') return;
-    this.lastTap = null;
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
       // Removing a waypoint is Edit-only (stage #3181, decision 12); in a perspective it edits only that view.
@@ -1235,7 +1238,17 @@ export class PointerInput {
     const shape = arrow && arrowShape(project, arrow);
     if (!arrow || !shape || store.readOnly.peek() || !canEditArrow(project, arrowId))
       return;
-    const handle = arrowHandleAt(shape, viewport.toCanvas(p), viewport.scale);
+    // The finger's reach, as `intentAt` uses for the same press.
+    const handle =
+      this.lastPointerType === 'touch'
+        ? arrowHandleAt(
+            shape,
+            viewport.toCanvas(p),
+            viewport.scale,
+            TOUCH_HANDLE_RADIUS,
+            TOUCH_ARROW_TOLERANCE,
+          )
+        : arrowHandleAt(shape, viewport.toCanvas(p), viewport.scale);
     if (handle?.kind !== 'point' && handle?.kind !== 'segment') return;
     const result = actions.setArrowRoute(
       arrowId,

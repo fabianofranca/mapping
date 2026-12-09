@@ -217,4 +217,20 @@ describe('PointerInput: double tap (decision 15)', () => {
     expect(points()).toHaveLength(2);
     s.cleanup();
   });
+
+  it("a double tap within the finger's reach of the waypoint (15 px) removes it", () => {
+    vi.useFakeTimers();
+    const project = setArrowRoute(setArrowStyle(arrowProject(), 'r1', 'straight'), 'r1', [
+      { x: 700, y: 300 },
+      { x: 700, y: 500 },
+    ]);
+    const s = setup(project);
+    s.ui.selection.value = { kind: 'arrow', id: 'r1' };
+    s.tap(715, 300, 100);
+    s.tap(715, 300, 0);
+    expect(s.store.project.peek()?.arrows.find((a) => a.id === 'r1')?.points).toEqual([
+      { x: 700, y: 500 },
+    ]);
+    s.cleanup();
+  });
 });
