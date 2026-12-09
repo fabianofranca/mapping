@@ -22,6 +22,11 @@ const DIR = 'tests/fixtures/people-mentions';
 export const SPEC_ID = 'people-mentions';
 const read = (path: string): string => readFileSync(join(DIR, path), 'utf8');
 
+/** The part of the fixture's specialization file the tests edit. */
+export interface SpecJson {
+  layers: { annotationTypes: { fields: Record<string, unknown>[] }[] }[];
+}
+
 export interface PeopleLibrary {
   readonly catalog: ComponentCatalog;
   readonly base: Project;
@@ -31,10 +36,10 @@ export function peopleLibrary(
   options: {
     readonly hug?: boolean;
     /** An edit of the specialization file (a field added, …). */
-    readonly spec?: (spec: Record<string, any>) => void;
+    readonly spec?: (spec: SpecJson) => void;
   } = {},
 ): PeopleLibrary {
-  const raw = JSON.parse(read('people-mentions.spec.json')) as Record<string, any>;
+  const raw = JSON.parse(read('people-mentions.spec.json')) as SpecJson;
   options.spec?.(raw);
   const parsed = parseSpec(raw);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));

@@ -139,7 +139,7 @@ describe('the drawing cache with people', () => {
 describe('a reference to a person or mentions field', () => {
   const linked = peopleLibrary({
     spec: (spec) => {
-      spec.layers[0].annotationTypes[0].fields.push({
+      spec.layers[0]!.annotationTypes[0]!.fields.push({
         key: 'link',
         type: 'ref',
         accepts: { free: true },
