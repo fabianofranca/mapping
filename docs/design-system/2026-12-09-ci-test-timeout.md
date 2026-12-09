@@ -1,4 +1,4 @@
-# CI test timeout — [Não lançado] (épico `epic/ci-test-timeout`)
+# CI test timeout — 2026-12-09 (épico `epic/ci-test-timeout`)
 
 ## Pendências
 
