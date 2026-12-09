@@ -1,4 +1,4 @@
-# Catalog free section — `notes` on a type with an optional title, visual blocks in every Catalog document, and `validate_library` warnings (MCP minor) — [Não lançado] (épico `epic/catalog-notes`, PR #4643, MCP 0.114.0, schema v30 unchanged)
+# Catalog free section — `notes` on a type with an optional title, visual blocks in every Catalog document, and `validate_library` warnings (MCP minor) — 2026-12-09 (épico `epic/catalog-notes`, PR #4643, MCP 0.114.0, schema v30 unchanged)
 
 ## Adicionado
 
@@ -11,4 +11,7 @@
 
 - A Catalog document with `> [!NOTE]` or a ` ```facts ` block now shows it as a block instead of a quote or a code block (FN4, #4398).
 - The ceiling of `dist/index.html` rose 16 KiB, from 3604480 to 3620864, by the budget rule; above the limits, `bug` #4666 for the owner to review.
-- Stage in progress (#4355): the Catalog free section (`notes` on a type with an optional title), visual blocks in every Catalog document, and `validate_library` warnings. The entries of each phase are added as the phases land.
+
+## Corrigido
+
+- The vertical gap between consecutive blocks of a Catalog document (callouts, facts, checklist, link cards) is now the same as between paragraphs, and the R105 script wording matches what the page shows (CL1, #4678).
