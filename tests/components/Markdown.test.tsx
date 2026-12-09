@@ -1,8 +1,13 @@
-import { cleanup, render } from '@testing-library/preact';
+import { cleanup, render, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/i18n';
+import { locale } from '../../src/store/settings';
 import { Markdown } from '../../src/ui/markdown/Markdown';
 
+beforeEach(() => {
+  locale.value = 'en-US';
+});
 afterEach(cleanup);
 
 const DOC = [
@@ -146,5 +151,200 @@ describe('Markdown › lineBreaks', () => {
     const { container } = render(<Markdown text={'line 1\nline 2'} lineBreaks />);
     expect(container.querySelectorAll('p br').length).toBe(1);
     expect(container.querySelector('p')?.textContent).toBe('line 1line 2');
+  });
+});
+
+// Stage #4355, FN4 (decisions 15 and 16): the `catalog` prop renders the Catalog blocks.
+describe('Markdown › catalog', () => {
+  const CALLOUTS = [
+    ['NOTE', 'Note', 'info'],
+    ['TIP', 'Tip', 'help'],
+    ['IMPORTANT', 'Important', 'note'],
+    ['WARNING', 'Warning', 'warning'],
+    ['CAUTION', 'Caution', 'error'],
+    ['DO', 'Do', 'check'],
+    ['DONT', "Don't", 'close'],
+  ] as const;
+
+  it('the front matter row: status badge with its tone, tags as plain chips, the date', () => {
+    const text = '---\ntags: [a, b]\nstatus: Stable\nupdated: 2026-12-08\n---\n\nBody';
+    const { container } = render(<Markdown text={text} catalog />);
+    const row = container.querySelector('.markdown-front') as HTMLElement;
+    expect([...row.children].map((c) => c.textContent)).toEqual([
+      'Stable',
+      'a',
+      'b',
+      t('catalog.markdown.updated', { date: '2026-12-08' }),
+    ]);
+    expect(row.children[0]?.getAttribute('data-tone')).toBe('success');
+    // Tags are not the filter button.
+    expect(row.querySelector('button, .chip')).toBeNull();
+    expect(container.querySelector('p')?.textContent).toBe('Body');
+  });
+
+  it.each([
+    ['stable', 'success'],
+    ['Beta', 'warning'],
+    ['EXPERIMENTAL', 'warning'],
+    ['deprecated', 'danger'],
+    ['draft', 'neutral'],
+  ])('the status %s has the %s tone', (status, tone) => {
+    const { container } = render(
+      <Markdown text={`---\nstatus: ${status}\n---\n\nx`} catalog />,
+    );
+    expect(
+      container
+        .querySelector('.markdown-front > :first-child')
+        ?.getAttribute('data-tone'),
+    ).toBe(tone);
+  });
+
+  it('without a front matter, there is no row; with an empty one, none either', () => {
+    expect(
+      render(<Markdown text="Body" catalog />).container.querySelector('.markdown-front'),
+    ).toBeNull();
+    cleanup();
+    const { container } = render(
+      <Markdown text={'---\nfoo: bar\n---\n\nBody'} catalog />,
+    );
+    expect(container.querySelector('.markdown-front')).toBeNull();
+    expect(container.textContent).toBe('Body');
+  });
+
+  it.each(CALLOUTS)(
+    'the [!%s] callout has role note, its label in strong and its icon',
+    (marker, label, icon) => {
+      const { container } = render(
+        <Markdown text={`> [!${marker}]\n> The **text** here.`} catalog />,
+      );
+      const callout = within(container).getByRole('note');
+      expect(callout.getAttribute('data-kind')).toBe(marker.toLowerCase());
+      const title = callout.querySelector('.markdown-callout-title') as HTMLElement;
+      expect(title.querySelector('strong')?.textContent).toBe(label);
+      expect(title.querySelector('[data-icon] > svg.icon')).toBeTruthy();
+      expect(title.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe(icon);
+      expect(callout.textContent).toContain('The text here.');
+      expect(container.querySelector('blockquote')).toBeNull();
+    },
+  );
+
+  it('the labels are translated', () => {
+    locale.value = 'pt-BR';
+    const { container } = render(<Markdown text={'> [!DONT]\n> x'} catalog />);
+    expect(container.querySelector('.markdown-callout-title strong')?.textContent).toBe(
+      'Não faça',
+    );
+  });
+
+  it('do and don’t in a row are one pair of two callouts', () => {
+    const { container } = render(
+      <Markdown text={'> [!DO]\n> Good.\n\n> [!DONT]\n> Bad.'} catalog />,
+    );
+    const pair = container.querySelector('.markdown-pair') as HTMLElement;
+    expect(
+      within(pair)
+        .getAllByRole('note')
+        .map((n) => n.getAttribute('data-kind')),
+    ).toEqual(['do', 'dont']);
+  });
+
+  it('the facts block is a list of cards: value, label and hint', () => {
+    const { container } = render(
+      <Markdown text={'```facts\nRadius | 12 | Medium\nWidth | 160\n```'} catalog />,
+    );
+    const cards = [...container.querySelectorAll('.markdown-facts > li')];
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.querySelector('.markdown-fact-value')?.textContent).toBe('12');
+    expect(cards[0]?.querySelector('.markdown-fact-label')?.textContent).toBe('Radius');
+    expect(cards[0]?.querySelector('.markdown-fact-hint')?.textContent).toBe('Medium');
+    expect(cards[1]?.querySelector('.markdown-fact-hint')).toBeNull();
+    expect(container.querySelector('pre')).toBeNull();
+  });
+
+  it('a malformed facts block stays a code block', () => {
+    const { container } = render(
+      <Markdown text={'```facts\nonly one cell\n```'} catalog />,
+    );
+    expect(container.querySelector('.markdown-facts')).toBeNull();
+    expect(container.querySelector('pre code')?.textContent).toBe('only one cell');
+  });
+
+  it('the checklist: no bullet, a box with hidden Done / To do text, nothing to toggle', () => {
+    const { container } = render(
+      <Markdown text={'- [x] Done item\n- [ ] Open item\n- plain'} catalog />,
+    );
+    const items = [...container.querySelectorAll('li')];
+    expect(items[0]?.classList.contains('markdown-task')).toBe(true);
+    expect(items[0]?.querySelector('.markdown-check svg.icon')).toBeTruthy();
+    expect(items[0]?.querySelector('.visually-hidden')?.textContent).toBe(
+      t('catalog.markdown.done'),
+    );
+    expect(items[1]?.querySelector('.markdown-check svg')).toBeNull();
+    expect(items[1]?.querySelector('.visually-hidden')?.textContent).toBe(
+      t('catalog.markdown.todo'),
+    );
+    expect(items[1]?.textContent).toContain('Open item');
+    expect(items[2]?.classList.contains('markdown-task')).toBe(false);
+    expect(container.querySelector('input, button, [role="checkbox"]')).toBeNull();
+  });
+
+  describe('link cards', () => {
+    const TEXT = '- [Chip](mapping://chip)\n- [Guide](https://example.com/design/cards)';
+
+    it('a mapping:// card calls onLink and says Component; an https:// card opens a new tab and shows its host', async () => {
+      const user = userEvent.setup();
+      const onLink = vi.fn();
+      const { container } = render(<Markdown text={TEXT} onLink={onLink} catalog />);
+      const cards = [
+        ...container.querySelectorAll<HTMLAnchorElement>('.markdown-cards a'),
+      ];
+      expect(cards).toHaveLength(2);
+      expect(cards[0]?.querySelector('.markdown-card-sub')?.textContent).toBe(
+        t('catalog.markdown.component'),
+      );
+      await user.click(cards[0] as HTMLElement);
+      expect(onLink).toHaveBeenCalledExactlyOnceWith('mapping://chip');
+      expect(cards[1]?.getAttribute('href')).toBe('https://example.com/design/cards');
+      expect(cards[1]?.getAttribute('target')).toBe('_blank');
+      expect(cards[1]?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(cards[1]?.querySelector('.markdown-card-sub')?.textContent).toBe(
+        'example.com',
+      );
+      await user.click(cards[1] as HTMLElement);
+      expect(onLink).toHaveBeenCalledTimes(1);
+    });
+
+    it('without onLink the mapping:// card is not a link', () => {
+      const { container } = render(<Markdown text={TEXT} catalog />);
+      expect(container.querySelectorAll('.markdown-cards a')).toHaveLength(1);
+      expect(container.textContent).toContain('Chip');
+    });
+  });
+
+  it('javascript: stays text, never a link or a card', () => {
+    const { container } = render(
+      <Markdown text="- [bad](javascript:alert(1))" onLink={vi.fn()} catalog />,
+    );
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('.markdown-cards')).toBeNull();
+    expect(container.textContent).toContain('bad');
+  });
+
+  it('without catalog, the same text renders as before', () => {
+    const text =
+      '---\nstatus: stable\n---\n\n> [!NOTE]\n> x\n\n```facts\nA | 1\n```\n\n- [x] done';
+    const { container } = render(<Markdown text={text} />);
+    for (const cls of [
+      '.markdown-front',
+      '.markdown-callout',
+      '.markdown-facts',
+      '.markdown-task',
+    ]) {
+      expect(container.querySelector(cls)).toBeNull();
+    }
+    expect(container.querySelector('blockquote')).toBeTruthy();
+    expect(container.querySelector('pre code[data-lang="facts"]')).toBeTruthy();
+    expect(container.textContent).toContain('[x] done');
+    expect(container.querySelector('hr, [role="note"]')).toBeNull();
   });
 });
