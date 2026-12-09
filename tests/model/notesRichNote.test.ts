@@ -8,6 +8,10 @@ import { NOTES_FILES, NOTES_ID, NOTES_SPEC_FILE } from '../../libraries/notes';
 import { diffSpecs, missingMigrations, parseSpecText, type Spec } from '../../src/model';
 import { validateLibrary } from '../../src/model/library';
 import { parseComponentText } from '../../src/model/components/parseComponent';
+import {
+  resolveSizing,
+  resolveSizingFields,
+} from '../../src/model/components/sizingResolve';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
 import { parseIconsFile } from '../../src/model/components/icons';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
@@ -268,6 +272,20 @@ describe('the four looks', () => {
     const [chip] = named(drawn.root, 'chip');
     expect(title!.y).toBe(chip!.y + (chip!.node.height - title!.node.height) / 2);
     expect(title!.x).toBeGreaterThan(chip!.x + chip!.node.width);
+  });
+
+  it('compact is always 40 high, whatever the Height field says; the others follow it', () => {
+    const height = (values: Record<string, unknown>) =>
+      resolveSizing(component, { ...EMPTY, ...values } as never).height.spec;
+    expect(height({ card: 'compact', height: 200 })).toBe(40);
+    expect(height({ card: 'compact' })).toBe(40);
+    expect(height({ card: 'light', height: 200 })).toBe(200);
+    expect(height({})).toBe(120);
+    // Only the other looks resize by the Height field (the compact card has no vertical handles).
+    const fields = (card: string) =>
+      resolveSizingFields(component, { ...EMPTY, card, height: 200 } as never);
+    expect(fields('compact').height).toBeUndefined();
+    expect(fields('light').height).toBe('height');
   });
 
   it('light and dark draw the accent stripe; sticky does not', () => {

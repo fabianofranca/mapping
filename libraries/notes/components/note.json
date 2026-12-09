@@ -10,14 +10,20 @@
   },
   "minSize": {
     "width": 160,
-    "height": 32
+    "height": 40
   },
   "sizing": {
     "width": {
       "$field": "width"
     },
     "height": {
-      "$field": "height"
+      "$if": {
+        "$eq": ["card", "compact"]
+      },
+      "then": 40,
+      "else": {
+        "$field": "height"
+      }
     }
   },
   "preview": {

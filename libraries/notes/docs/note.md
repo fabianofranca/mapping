@@ -19,12 +19,12 @@ The parts are drawn in this order: chip, title, text, rows, text after, links. A
 
 ## The looks
 
-| Card      | What it draws                                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sticky`  | Today's note: one of the six fills with its ink, radius 2 and a shadow. No stripe.                                                                            |
-| `light`   | A white card (`#FFFFFF`) with a thin border (`#D0D5DD`), radius 8 and the accent stripe on the left; ink `#1D2939`, keys `#475467`, links `#0B5BD3`.          |
-| `dark`    | A dark card (`#20262E`) with a thin border (`#3C4550`), radius 8 and the accent stripe; ink `#F2F4F7`, keys `#C9D1DA`, links `#8AB4FF`.                       |
-| `compact` | The light card with only the chip and the title on one line, ending in an ellipsis; nothing else is drawn. Type a **Height** of about 40 (the minimum is 32). |
+| Card      | What it draws                                                                                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sticky`  | Today's note: one of the six fills with its ink, radius 2 and a shadow. No stripe.                                                                                                                                           |
+| `light`   | A white card (`#FFFFFF`) with a thin border (`#D0D5DD`), radius 8 and the accent stripe on the left; ink `#1D2939`, keys `#475467`, links `#0B5BD3`.                                                                         |
+| `dark`    | A dark card (`#20262E`) with a thin border (`#3C4550`), radius 8 and the accent stripe; ink `#F2F4F7`, keys `#C9D1DA`, links `#8AB4FF`.                                                                                      |
+| `compact` | The light card with only the chip and the title on one line, ending in an ellipsis; nothing else is drawn. It is always 40 high: the Height field is ignored (and the vertical handles are off) while the card is `compact`. |
 
 The ink of every look passes 4.5:1 on its fill, links, code and chip included (a test proves it).
 
@@ -40,9 +40,9 @@ The **Text** and the **Text after** accept restricted markdown, drawn where the 
 - `` `code` `` is a mono-spaced chip;
 - a line starting with `- ` is a bullet, and `1. ` a numbered line;
 - `[label](address)` is drawn as the label, underlined, in the link color. It is **not clickable** here: the links that open are the Links rows;
-- headings, images, quotes and tables are drawn as plain text.
+- headings, images, quotes and tables are drawn as plain text, **without their markers** (a line `# of users` shows as `of users`); a line that starts with `1. ` or `2024. ` is a numbered list line.
 
-A text with no markdown draws exactly as before. A line that starts with `- ` is now a bullet, which is the feature.
+A text with none of those marks draws exactly as before. A line that starts with `- ` is now a bullet, which is the feature; a line that starts with `#`, `>` or a number and a dot loses its marker, so keep such a line out of the start of a line (or put a word first).
 
 ## The links
 
@@ -57,7 +57,7 @@ A note can have a **style** (a named set of the look fields: Card, Color, Accent
 - **Question**: card `light`, accent `#0EA5E9`, icon `question`.
 - **Reference**: card `compact`, accent `#10B981`, icon `bookmark`.
 
-The icon set has `bolt`, `flag`, `star`, `question`, `alert`, `check`, `bookmark`, `lightbulb`, `chart` and `code` for the Icon field, and `link`, `mapping` and `info` that the note draws itself.
+The icon set has `bolt`, `flag`, `star`, `question`, `alert`, `check`, `bookmark`, `lightbulb`, `chart`, `code` and `info` for the Icon field, and `link` and `mapping`, which the Links rows draw themselves (they can be picked for the chip as well).
 
 ## How the note behaves
 
@@ -73,4 +73,4 @@ Version 5 and earlier had a separate **Table** type. Updating the library turns 
 
 ## For the agent
 
-Read the note with `get_marking`: the values of the `note` annotation hold `title`, `text` (markdown), `rows` (rows with `key` and `value`), `textAfter`, `links` (rows with `label` and `address`), `card`, `color`, `accent` and `icon`, and `floating` is `true`. The kind of the note is the name of its **style** (`get_annotation` gives it); a style also sets the look fields, so read them through the resolved values, not only the stored ones. To know which element it talks about, look at the marking's arrows, in `arrows`. To create a table, do `create_marking` on the canvas (with `near` to sit beside the container), an annotation of the `note` type with the `rows` (and a `style`, when the project has the kind you want), and link it to the target with `create_arrow`. Write the text with plain markdown (bold, code and `- ` lines) and put what should open in `links`, not in the text. A compact note needs a Height of about 40. A note is a human comment or auxiliary data: use it as context, not as an interface specification.
+Read the note with `get_marking`: the values of the `note` annotation hold `title`, `text` (markdown), `rows` (rows with `key` and `value`), `textAfter`, `links` (rows with `label` and `address`), `card`, `color`, `accent` and `icon`, and `floating` is `true`. The kind of the note is the name of its **style** (`get_annotation` gives it); a style also sets the look fields, so read them through the resolved values, not only the stored ones. To know which element it talks about, look at the marking's arrows, in `arrows`. To create a table, do `create_marking` on the canvas (with `near` to sit beside the container), an annotation of the `note` type with the `rows` (and a `style`, when the project has the kind you want), and link it to the target with `create_arrow`. Write the text with plain markdown (bold, code and `- ` lines) and put what should open in `links`, not in the text. A compact note is always 40 high. A note is a human comment or auxiliary data: use it as context, not as an interface specification.

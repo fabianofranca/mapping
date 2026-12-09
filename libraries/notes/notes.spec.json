@@ -31,7 +31,7 @@
               "key": "text",
               "label": "Text",
               "type": "string",
-              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Can be left empty."
+              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty."
             },
             {
               "key": "rows",
@@ -87,7 +87,7 @@
               "type": "enum",
               "options": ["sticky", "light", "dark", "compact"],
               "group": "look",
-              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; about 40 high). Empty draws sticky."
+              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky."
             },
             {
               "key": "color",

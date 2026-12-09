@@ -1411,12 +1411,21 @@ describe('Size fields of the notes library', () => {
   it('the components size by their fields (the Text only while fixed, hug otherwise)', () => {
     const sizing = (id: string) =>
       catalog.get(NOTES_ID)!.byType.get(id)!.sizing as Record<string, unknown>;
-    for (const id of ['frame', 'bracket', 'line', 'note']) {
+    for (const id of ['frame', 'bracket', 'line']) {
       expect(sizing(id), id).toEqual({
         width: { $field: 'width' },
         height: { $field: 'height' },
       });
     }
+    // The note follows its fields too, except the compact card, which is always 40 high.
+    expect(sizing('note')).toEqual({
+      width: { $field: 'width' },
+      height: {
+        $if: { $eq: ['card', 'compact'] },
+        then: 40,
+        else: { $field: 'height' },
+      },
+    });
     expect(sizing('text')).toEqual({
       width: {
         $switch: 'width',
