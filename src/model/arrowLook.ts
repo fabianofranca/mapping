@@ -2,6 +2,7 @@ import { colorOverWhite } from './components/tokens';
 import { effectiveDrawingMode } from './drawingMode';
 import { memoByProject, projectIndex, typeKey, type ProjectIndex } from './projectIndex';
 import { tokenTablesOf } from './projectTokens';
+import { resolvedValues } from './styleResolve';
 import type {
   ArrowLine,
   ArrowMarker,
@@ -72,25 +73,34 @@ function declaredOn(index: ProjectIndex, itemId: string): Declared | undefined {
   return undefined;
 }
 
-/** The value that picks the case: the annotation's own value, else the field's `default`. */
+/**
+ * The value that picks the case: the annotation's meaning of the field (`resolvedValues`: a linked field stored empty
+ * follows its style), else the field's `default`.
+ */
 function variantValue(
+  p: Project,
   index: ProjectIndex,
   annotation: Annotation,
   field: string,
 ): string | undefined {
-  const raw = annotation.values?.[field];
-  if (typeof raw === 'string' && raw !== '') return raw;
   if (annotation.type === null) return undefined;
   const type = index.types.get(typeKey(annotation.type.specId, annotation.type.typeId));
-  const declared = type?.type.fields.find((f) => f.key === field);
+  if (type === undefined) return undefined;
+  const raw = resolvedValues(p, annotation, type.type)[field]?.value;
+  if (typeof raw === 'string' && raw !== '') return raw;
+  const declared = type.type.fields.find((f) => f.key === field);
   return declared?.type === 'enum' ? declared.default : undefined;
 }
 
 /** The case of `variants` the annotation's value picks. */
-function caseOf(index: ProjectIndex, declared: Declared): SpecArrowCase | undefined {
+function caseOf(
+  p: Project,
+  index: ProjectIndex,
+  declared: Declared,
+): SpecArrowCase | undefined {
   const variants = declared.arrows.variants;
   if (variants === undefined) return undefined;
-  const value = variantValue(index, declared.annotation, variants.field);
+  const value = variantValue(p, index, declared.annotation, variants.field);
   return value === undefined ? undefined : variants.cases[value];
 }
 
@@ -110,7 +120,7 @@ function colorOf(
   containerId: string | null,
 ): string | null {
   if (color === undefined) return null;
-  if (typeof color === 'string') return color;
+  if (typeof color === 'string') return color.toUpperCase();
   const spec = p.specializations.find((s) => s.id === specId)?.spec;
   const value = tokenTablesOf(spec?.tokens)?.get(effectiveDrawingMode(p, containerId))[
     color.$token
@@ -135,7 +145,7 @@ function resolveLook(
   const declared = deciding(index, arrow);
   if (declared === undefined) return undefined;
   // The case replaces the keys it declares; the base gives the rest.
-  const merged: SpecArrowCase = { ...declared.arrows, ...caseOf(index, declared) };
+  const merged: SpecArrowCase = { ...declared.arrows, ...caseOf(p, index, declared) };
   const container = sharedContainer(index, arrow);
   return lookOf(
     merged.line ?? 'solid',

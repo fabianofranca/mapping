@@ -2724,7 +2724,7 @@ The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend
 
 Error messages carry the path, e.g.: `layers[1].annotationTypes[0].fields[2].type: "numero" is invalid; use "string", "number", "date", "enum", "color", "icon", "table" or "ref"`.
 
-- `format`, `formatVersion` (1 to 39), `id`, `name`, and `version` are required; `version` is an integer ≥ 1;
+- `format`, `formatVersion` (1 to 40), `id`, `name`, and `version` are required; `version` is an integer ≥ 1;
 - **v39, `person` and `mentions`:** `person` and `mentions` need `formatVersion` 39 (below it, `only allowed with formatVersion 39`, at the key); `person` is top-level only; `multiple` is only for `person`; `mentions` is only for a top-level `string` field; a `person` field takes no `default`, `suggestions`, `completion`, `linkedRef`, `mentions` or `tags`; a `mentions` field whose `completion` rule matches `@` at the start of the word gets the warning `mentions-completion` (the editor's own @-popup and the rule would compete); an example's `person` value must be a valid email (or list of emails).
 - layer ids are unique; type ids are unique across the whole specialization; `key` is unique in the type and in the columns; no `key` starting with `_`;
 - `allowedChildren` only references existing types **in another layer** (from `formatVersion` 13, also in the owner's own layer, including the type itself);

@@ -35,7 +35,7 @@ export type ArrowLine = (typeof ARROW_LINES)[number];
 /** What an end draws: a head, a diamond, a dot or nothing. */
 export type ArrowMarker = (typeof ARROW_MARKERS)[number];
 /** Kept for the `to` end of #4150. */
-export type ArrowEndLook = ArrowMarker;
+export type ArrowEndLook = (typeof ARROW_ENDS)[number];
 
 /** A look color: `#RRGGBB` or a color token of the specialization (a name only). */
 export type SpecArrowColor = string | { readonly $token: string };
