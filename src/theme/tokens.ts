@@ -350,6 +350,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-app-min-height': `${BREAKPOINTS.appMinHeight}px`,
   'size-canvas-min': '360px',
   'size-resize-hit': '8px',
+  /** Hit size of the tool window dividers under a coarse pointer (a finger), like `size-table-col-hit`. */
+  'size-resize-hit-coarse': '16px',
   'size-label-col': '92px',
   /** Minimum width of a value column in the table (DataGrid); above that the table scrolls. */
   'size-grid-col-min': '96px',
