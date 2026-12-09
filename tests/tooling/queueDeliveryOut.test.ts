@@ -32,7 +32,7 @@ function lineOf(text: string, prefix: string): string {
 
 function ficha(fases: string, streams: string | null): string {
   return (
-    'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=não | ' +
+    'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=n\u00e3o | ' +
     (streams === null ? '' : `streams=${streams} | `) +
     `fases=${fases} | testador=nenhum`
   );
@@ -92,8 +92,8 @@ describe('painel.py stream --out (DL2)', () => {
       }[];
       const lines = lg.filter((e) => e.text.includes('stream out'));
       expect(lines).toHaveLength(1);
-      expect(lines[0].text).toContain('#7');
-      expect(lines[0].text).toContain('B failed after the 5th round');
+      expect(lines[0]?.text).toContain('#7');
+      expect(lines[0]?.text).toContain('B failed after the 5th round');
     },
     TIMEOUT,
   );

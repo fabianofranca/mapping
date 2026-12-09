@@ -701,7 +701,7 @@ def validate_phases(value):
     for item in value.split("|") if value else []:
         code, sep, st = item.partition(":")
         if not (sep and PHASE_CODE.fullmatch(code) and st in PHASE_STATES):
-            raise Erro(f"invalid phases item '{item}': each one is <code>:<state>, with the state todo, open or ok")
+            raise Erro(f"invalid phases item '{item}': each one is <code>:<state>, with the state todo, open, ok or out")
 
 
 def plan_phase_codes(plan):
