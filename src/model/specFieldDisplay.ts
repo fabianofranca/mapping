@@ -5,8 +5,9 @@ import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 // the type, `group` and `visibleWhen` on a top-level field. The shapes, the cross checks and the pure
 // resolver (`fieldDisplay`) live here; the keys change only what Details shows, so they are outside
 // the version contract. From `formatVersion` 35 an inner field of an `object` takes `visibleWhen` too (it reads
-// its siblings in the same object); the pending items read it through `shownAt` (the other readers of the
-// keys, such as the MCP reads, code hints and the drawing, still do not).
+// its siblings in the same object); the pending items, the code hints (`codeBlueprint.ts`) and the free version of
+// the values (`typed.ts`) read it through `shownAt` / `conditionHolds` (the drawing and the MCP reads of the raw
+// values still do not).
 // No browser APIs: reusable by the MCP server.
 
 /** First `formatVersion` of `fieldGroups`, `group` and `visibleWhen`. */

@@ -90,12 +90,24 @@ function hasValue(a: Meant, key: string): boolean {
 }
 
 /**
+ * An empty field (`isEmptyValue`) or an object whose inner values are all blank (the defaults of an `object` field:
+ * `{ kind: null, form: { name: '' } }`), an inner table with no rows included: such an object is no value to a notice.
+ */
+function isBlank(value: JsonValue | undefined): boolean {
+  if (isEmptyValue(value)) return true;
+  if (value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return false;
+  const inner = Object.values(value);
+  return inner.every((v) => (Array.isArray(v) ? v.length === 0 : isBlank(v)));
+}
+
+/**
  * Whether the value holds something at the path: a list of rows (a table) is walked row by row, an object by
  * key, so a path goes through tables and objects alike (`options.value`, `variant.form.name`, `price.amount`).
  */
 function hasPathValue(value: unknown, path: readonly string[]): boolean {
   const [first, ...rest] = path;
-  if (first === undefined) return !isEmptyValue(value as JsonValue | undefined);
+  if (first === undefined) return !isBlank(value as JsonValue | undefined);
   if (Array.isArray(value)) return value.some((row) => hasPathValue(row, path));
   if (typeof value !== 'object' || value === null) return false;
   return hasPathValue((value as Readonly<Record<string, unknown>>)[first], rest);

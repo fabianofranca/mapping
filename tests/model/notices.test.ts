@@ -490,6 +490,17 @@ describe('notices on inner fields of an object (formatVersion 35)', () => {
     expect(affected(withValues({ variant: null }), 'variant')).toEqual([]);
   });
 
+  it('an object whose inner values are all empty (the defaults) is not a value', () => {
+    expect(
+      affected(withValues({ variant: { kind: null, form: { name: '' } } }), 'variant'),
+    ).toEqual([]);
+    const emptyCell = withValues({
+      filters: { chips: [{ _id: 'r1', label: 'a', price: { amount: null } }] },
+    });
+    expect(affected(emptyCell, 'price')).toEqual([]);
+    expect(affected(emptyCell, 'label')).toEqual(['A1']);
+  });
+
   it('a column notice walks rows and objects', () => {
     const rows = {
       filters: { chips: [{ _id: 'r1', label: 'a', price: { amount: 3 } }] },
