@@ -1,13 +1,14 @@
 import type { z } from 'zod';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 import type { RawField, SpecMigrationStep } from './spec';
-import { TABLE_MAX_DEPTH } from './tableDepth';
+import { NESTING_MAX_DEPTH } from './nestingDepth';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
 // the new side exists and the old side no longer exists. A step's field key is `key` (top-level
-// field) or a dotted path `table.column` (column of a `table` field, which also holds data), down to
-// `table.column.subcolumn…` for a nested `table` column (decision 19 of #4119, up to `TABLE_MAX_DEPTH` tables). Whether the old
-// side existed in the previous version is a matter for `diffSpecs`, which compares two versions.
+// field) or a dotted path through tables and objects (`table.column`, `variant.category`,
+// `items.price.amount`; decision 19 of #4119 and decision 22 of #4557): every part before the last is a `table` or an
+// `object` of the previous one, up to `NESTING_MAX_DEPTH` levels. Whether the old side existed in the previous version
+// is a matter for `diffSpecs`, which compares two versions.
 //
 // Each step is checked against the types **at its own `to`** (stage #2829, decision 9): the types
 // of the file are those of the current `version`, and the ones before are rebuilt backwards by
@@ -30,8 +31,8 @@ const COPY_FIELD_VERSION = 19;
 
 /** What the checks read from the specialization's code, which this module does not import. */
 export interface MigrationHelpers {
-  /** The column `key` of a `table` field, read like the fields; `undefined` if none. */
-  readonly columnOf: (table: RawField, key: string) => RawField | undefined;
+  /** The member `key` of a `table` (its column) or an `object` (its inner field), read like the fields; `undefined` if none. */
+  readonly columnOf: (container: RawField, key: string) => RawField | undefined;
   /** Why `value` does not work as the value of a field of this type; `undefined` if it works. */
   readonly valueProblem: (
     type: RawField['type'],
@@ -105,76 +106,95 @@ function currentTypes(spec: MigrationSpec, h: MigrationHelpers): Types {
   return types;
 }
 
-/** A step's field key: `key` (top level) or the path `table.column` / `table.column.subcolumn…`. */
+/**
+ * A step's field key: `key` (top level) or a path through tables and objects (`table.column`,
+ * `variant.category`, `items.price.amount`). `parents` are the enclosing tables and objects, from the top-level field.
+ */
 type FieldRef =
   | { kind: 'field' }
-  | { kind: 'column'; tables: readonly string[]; column: string }
+  | { kind: 'column'; parents: readonly string[]; column: string }
   | { kind: 'invalid'; message: SpecMsg };
 
-/** The dotted path of the tables of a column step (`variations.options`). */
-const tablesPath = (tables: readonly string[]): string => tables.join('.');
+/** The dotted path of the parents of a step's field (`variations.options`). */
+const parentsPath = (parents: readonly string[]): string => parents.join('.');
 
 function parseFieldRef(ref: string): FieldRef {
   const parts = ref.split('.');
   if (parts.length === 1) return { kind: 'field' };
-  // The column's table is at most level `TABLE_MAX_DEPTH`, so a path has at most one part more.
-  if (parts.length > TABLE_MAX_DEPTH + 1) {
+  // The last parent is at most level `NESTING_MAX_DEPTH`, so a path has at most one part more.
+  if (parts.length > NESTING_MAX_DEPTH + 1) {
     return {
       kind: 'invalid',
-      message: specMsg('spec.fieldRefTooDeep', { ref, max: TABLE_MAX_DEPTH }),
+      message: specMsg('spec.fieldRefTooDeep', { ref, max: NESTING_MAX_DEPTH }),
     };
   }
   if (parts.some((part) => part === '')) {
     return { kind: 'invalid', message: specMsg('spec.fieldRefEmptyPart', { ref }) };
   }
-  return { kind: 'column', tables: parts.slice(0, -1), column: parts.at(-1) ?? '' };
+  return { kind: 'column', parents: parts.slice(0, -1), column: parts.at(-1) ?? '' };
 }
 
-/** Some table of the path (or the path's top table) is a placeholder: nothing is known below it. */
+/** Some parent of the path (or the path's top field) is a placeholder: nothing is known below it. */
 function placeholderAbove(
   placeholders: ReadonlySet<string>,
-  tables: readonly string[],
+  parents: readonly string[],
 ): boolean {
-  return tables.some((_, i) => placeholders.has(tablesPath(tables.slice(0, i + 1))));
+  return parents.some((_, i) => placeholders.has(parentsPath(parents.slice(0, i + 1))));
 }
 
-const isRawTable = (raw: unknown): boolean =>
-  typeof raw === 'object' && raw !== null && (raw as { type?: unknown }).type === 'table';
+/** A raw `table` or `object`: the fields that hold members. */
+const isRawContainer = (raw: unknown): boolean =>
+  typeof raw === 'object' &&
+  raw !== null &&
+  ['table', 'object'].includes((raw as { type?: unknown }).type as string);
 
 const hasKey = (raw: unknown, key: string): boolean =>
   typeof raw === 'object' && raw !== null && (raw as { key?: unknown }).key === key;
 
-/** The `table` field with its raw columns changed by `change`. */
-function withColumns(
-  table: RawField,
-  change: (columns: readonly unknown[]) => readonly unknown[],
+/** The raw members of a container: a `table`'s columns or an `object`'s inner fields. */
+const membersOf = (container: RawField): readonly unknown[] =>
+  (container.type === 'object' ? container.fields : container.columns) ?? [];
+
+/** The `table` or `object` with its raw members changed by `change`. */
+function withMembers(
+  container: RawField,
+  change: (members: readonly unknown[]) => readonly unknown[],
 ): RawField {
-  return table.type === 'table'
-    ? { ...table, columns: [...change(table.columns ?? [])] }
-    : table;
+  if (container.type === 'table') {
+    return { ...container, columns: [...change(container.columns ?? [])] };
+  }
+  return container.type === 'object'
+    ? { ...container, fields: [...change(container.fields ?? [])] }
+    : container;
 }
 
-/** The same, in the nested `table` column that `nested` names (the path below `table`). */
-function withColumnsAt(
-  table: RawField,
+/** The same, in the nested `table` or `object` member that `nested` names (the path below `container`). */
+function withMembersAt(
+  container: RawField,
   nested: readonly string[],
-  change: (columns: readonly unknown[]) => readonly unknown[],
+  change: (members: readonly unknown[]) => readonly unknown[],
 ): RawField {
   const [head, ...rest] = nested;
-  if (head === undefined) return withColumns(table, change);
-  return withColumns(table, (columns) =>
-    columns.map((c) =>
-      hasKey(c, head) && isRawTable(c) ? withColumnsAt(c as RawField, rest, change) : c,
+  if (head === undefined) return withMembers(container, change);
+  return withMembers(container, (members) =>
+    members.map((m) =>
+      hasKey(m, head) && isRawContainer(m)
+        ? withMembersAt(m as RawField, rest, change)
+        : m,
     ),
   );
 }
 
-/** The raw nested `table` column that `nested` names inside `table`; `undefined` if the path does not lead to one. */
-function tableAt(table: RawField, nested: readonly string[]): RawField | undefined {
-  let current: RawField | undefined = table;
+/** The raw nested `table` or `object` that `nested` names inside `container`; `undefined` if the path does not lead to one. */
+function containerAt(
+  container: RawField,
+  nested: readonly string[],
+): RawField | undefined {
+  let current: RawField | undefined = container;
   for (const name of nested) {
-    const found: unknown = current?.columns?.find((c) => hasKey(c, name));
-    current = isRawTable(found) ? (found as RawField) : undefined;
+    const found: unknown =
+      current === undefined ? undefined : membersOf(current).find((m) => hasKey(m, name));
+    current = isRawContainer(found) ? (found as RawField) : undefined;
   }
   return current;
 }
@@ -199,13 +219,13 @@ function dropField(state: TypeState, key: string): TypeState {
   if (ref.kind === 'field') {
     next.fields.delete(key);
   } else if (ref.kind === 'column') {
-    const [top = '', ...nested] = ref.tables;
-    const table = next.fields.get(top);
-    if (table) {
+    const [top = '', ...nested] = ref.parents;
+    const container = next.fields.get(top);
+    if (container) {
       next.fields.set(
         top,
-        withColumnsAt(table, nested, (columns) =>
-          columns.filter((c) => !hasKey(c, ref.column)),
+        withMembersAt(container, nested, (members) =>
+          members.filter((m) => !hasKey(m, ref.column)),
         ),
       );
     }
@@ -225,42 +245,46 @@ function putBackField(state: TypeState, key: string): TypeState {
     }
     return next;
   }
-  if (ref.kind === 'invalid' || placeholderAbove(next.placeholders, ref.tables)) {
+  if (ref.kind === 'invalid' || placeholderAbove(next.placeholders, ref.parents)) {
     return state;
   }
-  const [top = '', ...nested] = ref.tables;
-  const table = next.fields.get(top);
-  if (table === undefined) {
+  const [top = '', ...nested] = ref.parents;
+  const container = next.fields.get(top);
+  if (container === undefined) {
     next.fields.set(top, unknownField(top));
     next.placeholders.add(top);
-  } else if (table.type === 'table') {
-    next.fields.set(top, putBackIn(table, nested, ref.column, [top], next.placeholders));
+  } else if (isRawContainer(container)) {
+    next.fields.set(
+      top,
+      putBackIn(container, nested, ref.column, [top], next.placeholders),
+    );
   }
   return next;
 }
 
 /**
- * Puts the column back in the table `table` (reached by `path`) below `nested`: a missing level, or the
- * column, comes back as a placeholder, recorded by its dotted path.
+ * Puts the member back in the container `container` (reached by `path`) below `nested`: a missing level, or the
+ * member, comes back as a placeholder, recorded by its dotted path.
  */
 function putBackIn(
-  table: RawField,
+  container: RawField,
   nested: readonly string[],
   column: string,
   path: readonly string[],
   placeholders: Set<string>,
 ): RawField {
   const [head, ...rest] = nested;
-  const columns = table.columns ?? [];
   const name = head ?? column;
-  const found: unknown = columns.find((c) => hasKey(c, name));
+  const found: unknown = membersOf(container).find((m) => hasKey(m, name));
   if (found === undefined) {
-    placeholders.add(tablesPath([...path, name]));
-    return withColumns(table, (cols) => [...cols, unknownField(name)]);
+    placeholders.add(parentsPath([...path, name]));
+    return withMembers(container, (members) => [...members, unknownField(name)]);
   }
-  if (head === undefined || !isRawTable(found)) return table;
+  if (head === undefined || !isRawContainer(found)) return container;
   const inner = putBackIn(found as RawField, rest, column, [...path, head], placeholders);
-  return withColumns(table, (cols) => cols.map((c) => (c === found ? inner : c)));
+  return withMembers(container, (members) =>
+    members.map((m) => (m === found ? inner : m)),
+  );
 }
 
 /** Moves the field `to` back to the name `from`; a field that is not there comes back as a placeholder. */
@@ -280,30 +304,35 @@ function moveFieldBack(state: TypeState, from: string, to: string): TypeState {
   return next;
 }
 
-/** Moves the column `to` of the table back to the name `from` (a missing one comes back as a placeholder). */
+/** Moves the member `to` of the container back to the name `from` (a missing one comes back as a placeholder). */
 function moveColumnBack(
   state: TypeState,
-  tables: readonly string[],
+  parents: readonly string[],
   from: string,
   to: string,
 ): TypeState {
   const next = clone(state);
-  const [top = '', ...nested] = tables;
+  const [top = '', ...nested] = parents;
   const field = next.fields.get(top);
-  if (field?.type !== 'table' || placeholderAbove(next.placeholders, tables))
+  if (
+    field === undefined ||
+    !isRawContainer(field) ||
+    placeholderAbove(next.placeholders, parents)
+  ) {
     return state;
-  const inner = tableAt(field, nested);
+  }
+  const inner = containerAt(field, nested);
   if (inner === undefined) return state;
-  const found = (inner.columns ?? []).some((c) => hasKey(c, to));
+  const found = membersOf(inner).some((m) => hasKey(m, to));
   next.fields.set(
     top,
-    withColumnsAt(field, nested, (columns) =>
+    withMembersAt(field, nested, (members) =>
       found
-        ? columns.map((c) => (hasKey(c, to) ? { ...(c as object), key: from } : c))
-        : [...columns, unknownField(from)],
+        ? members.map((m) => (hasKey(m, to) ? { ...(m as object), key: from } : m))
+        : [...members, unknownField(from)],
     ),
   );
-  const prefix = tablesPath(tables);
+  const prefix = parentsPath(parents);
   const wasPlaceholder = next.placeholders.delete(`${prefix}.${to}`);
   if (wasPlaceholder || !found) next.placeholders.add(`${prefix}.${from}`);
   return next;
@@ -317,9 +346,9 @@ function renameBack(state: TypeState, from: string, to: string): TypeState {
   if (
     a.kind === 'column' &&
     b.kind === 'column' &&
-    tablesPath(a.tables) === tablesPath(b.tables)
+    parentsPath(a.parents) === parentsPath(b.parents)
   ) {
-    return moveColumnBack(state, a.tables, a.column, b.column);
+    return moveColumnBack(state, a.parents, a.column, b.column);
   }
   return state;
 }
@@ -419,81 +448,86 @@ function typeHere(env: StepEnv, id: string): TypeState | undefined {
   return state;
 }
 
-/** Nothing is known of this field's shape: a placeholder, or a column of a placeholder table or type. */
+/** Nothing is known of this field's shape: a placeholder, or a member of a placeholder container or type. */
 function shapeUnknown(state: TypeState, key: string): boolean {
   if (state.placeholder || state.placeholders.has(key)) return true;
   const ref = parseFieldRef(key);
-  return ref.kind === 'column' && placeholderAbove(state.placeholders, ref.tables);
+  return ref.kind === 'column' && placeholderAbove(state.placeholders, ref.parents);
+}
+
+/** What a missing member of a container is called in the messages: a column of a table, a field of an object. */
+function missingMember(
+  container: RawField,
+  key: string,
+  path: string,
+  typeId: string,
+): SpecMsg {
+  return container.type === 'object'
+    ? specMsg('spec.notFieldOfObject', { key, object: path, typeId })
+    : specMsg('spec.notColumnOfTable', { key, table: path, typeId });
 }
 
 /**
- * The table the path `tables` names: the top-level `table` field, then a nested `table` column per part. A missing
- * part or one that is not a table is reported (new side) and `undefined` comes back.
+ * The container the path `parents` names: the top-level `table` or `object` field, then one nested `table` or
+ * `object` member per part. A missing part or one that is neither is reported (new side) and `undefined` comes back.
  */
-function tableHere(
+function containerHere(
   state: TypeState,
   typeId: string,
-  tables: readonly string[],
+  parents: readonly string[],
   where: string,
   env: StepEnv,
-): { table: RawField; path: string } | undefined {
-  const [top = '', ...nested] = tables;
+): { container: RawField; path: string } | undefined {
+  const [top = '', ...nested] = parents;
   const field = state.fields.get(top);
   if (!field) {
     env.add(where, specMsg('spec.notFieldOfType', { key: top, typeId }));
     return undefined;
   }
-  if (field.type !== 'table') {
-    env.add(where, specMsg('spec.notTableOfType', { key: top, typeId }));
+  if (!isRawContainer(field)) {
+    env.add(where, specMsg('spec.notContainerOfType', { key: top, typeId }));
     return undefined;
   }
-  let table = field;
+  let container = field;
   let path = top;
   for (const name of nested) {
     const here = `${path}.${name}`;
-    const inner = env.h.columnOf(table, name);
+    const inner = env.h.columnOf(container, name);
     if (!inner) {
-      env.add(
-        where,
-        specMsg('spec.notColumnOfTable', { key: here, table: path, typeId }),
-      );
+      env.add(where, missingMember(container, here, path, typeId));
       return undefined;
     }
-    if (inner.type !== 'table') {
-      env.add(where, specMsg('spec.notTableOfType', { key: here, typeId }));
+    if (!isRawContainer(inner)) {
+      env.add(where, specMsg('spec.notContainerOfType', { key: here, typeId }));
       return undefined;
     }
-    table = inner;
+    container = inner;
     path = here;
   }
-  return { table, path };
+  return { container, path };
 }
 
-/** The column of the table path exists (new side). */
+/** The member of the container path exists (new side). */
 function columnHere(
   state: TypeState,
   typeId: string,
-  ref: { tables: readonly string[]; column: string },
+  ref: { parents: readonly string[]; column: string },
   where: string,
   env: StepEnv,
 ): RawField | undefined {
-  const found = tableHere(state, typeId, ref.tables, where, env);
+  const found = containerHere(state, typeId, ref.parents, where, env);
   if (!found) return undefined;
-  const column = env.h.columnOf(found.table, ref.column);
+  const column = env.h.columnOf(found.container, ref.column);
   if (!column) {
     env.add(
       where,
-      specMsg('spec.notColumnOfTable', {
-        key: `${found.path}.${ref.column}`,
-        table: found.path,
-        typeId,
-      }),
+      missingMember(found.container, `${found.path}.${ref.column}`, found.path, typeId),
     );
   }
   return column;
 }
 
-/** The field (or the column `table.column`) exists on the type (new side). */
+/** The field (or the member `table.column`, `object.field`) exists on the type (new side). */
 function fieldHere(
   state: TypeState,
   typeId: string,
@@ -508,7 +542,7 @@ function fieldHere(
   }
   if (state.placeholder) return unknownField(key);
   if (ref.kind === 'column') {
-    return placeholderAbove(state.placeholders, ref.tables)
+    return placeholderAbove(state.placeholders, ref.parents)
       ? unknownField(key)
       : columnHere(state, typeId, ref, where, env);
   }
@@ -517,43 +551,49 @@ function fieldHere(
   return field;
 }
 
-/** The old side of a column step: a column that still exists in a table of this version. */
+/** The old side of a path step: a member that still exists in a table or object of this version. */
 function columnGone(
   state: TypeState,
   typeId: string,
-  ref: { tables: readonly string[]; column: string },
+  ref: { parents: readonly string[]; column: string },
   where: string,
   env: StepEnv,
 ): void {
-  // A table (at any level) that no longer exists: the column went with it, and that is what the step declares.
-  if (placeholderAbove(state.placeholders, ref.tables)) return;
-  const [top = '', ...nested] = ref.tables;
-  let table = state.fields.get(top);
+  // A container (at any level) that no longer exists: the member went with it, and that is what the step declares.
+  if (placeholderAbove(state.placeholders, ref.parents)) return;
+  const [top = '', ...nested] = ref.parents;
+  let container = state.fields.get(top);
   let path = top;
   for (const name of nested) {
-    if (table === undefined) return;
-    if (table.type !== 'table') break;
-    const inner = env.h.columnOf(table, name);
+    if (container === undefined) return;
+    if (!isRawContainer(container)) break;
+    const inner = env.h.columnOf(container, name);
     if (!inner) {
-      // Not a column of the table now, and not a table that went away: a mistyped path.
-      env.add(
-        where,
-        specMsg('spec.notColumnOfTable', { key: `${path}.${name}`, table: path, typeId }),
-      );
+      // Not a member of the container now, and not a container that went away: a mistyped path.
+      env.add(where, missingMember(container, `${path}.${name}`, path, typeId));
       return;
     }
-    table = inner;
+    container = inner;
     path = `${path}.${name}`;
   }
-  if (!table) return;
-  if (table.type !== 'table') {
-    env.add(where, specMsg('spec.notTableOfType', { key: path, typeId }));
-  } else if (env.h.columnOf(table, ref.column)) {
-    env.add(
-      where,
-      specMsg('spec.columnStillExists', { column: ref.column, table: path, typeId }),
-    );
+  if (!container) return;
+  if (!isRawContainer(container)) {
+    env.add(where, specMsg('spec.notContainerOfType', { key: path, typeId }));
+  } else if (env.h.columnOf(container, ref.column)) {
+    env.add(where, stillExists(container, ref.column, path, typeId));
   }
+}
+
+/** The member of the container still exists in this version (old side of a step). */
+function stillExists(
+  container: RawField,
+  column: string,
+  path: string,
+  typeId: string,
+): SpecMsg {
+  return container.type === 'object'
+    ? specMsg('spec.fieldStillExistsInObject', { field: column, object: path, typeId })
+    : specMsg('spec.columnStillExists', { column, table: path, typeId });
 }
 
 /** The field (or the column `table.column`) no longer exists on the type (old side). */
@@ -599,6 +639,23 @@ function checkTypeStep(step: TypeStep, env: StepEnv): void {
   typeGone(env, step.from, 'from');
 }
 
+/** The path of a field without its last part (the object or table that holds it); empty at the top level. */
+const holderPath = (key: string): string => key.split('.').slice(0, -1).join('.');
+
+/**
+ * A `rename-field` that goes through an object keeps the field in its own object: `from` and `to` share the path up
+ * to the last dot (decision 22). Between table columns it stays as it was: accepted, and it moves nothing.
+ */
+function renameStaysPut(
+  step: StepOf<'rename-field'>,
+  state: TypeState,
+  env: StepEnv,
+): void {
+  if (holderPath(step.from) === holderPath(step.to)) return;
+  if (!crossesObject(state, step.from) && !crossesObject(state, step.to)) return;
+  env.add('to', specMsg('spec.renameFieldAcross', { from: step.from, to: step.to }));
+}
+
 /** `rename-field`, `remove-field` and `add-field`; the last one needs `formatVersion` 24. */
 function checkFieldStep(step: FieldStep, env: StepEnv): void {
   if (step.op === 'add-field' && env.formatVersion < ADD_FIELD_VERSION) {
@@ -608,8 +665,9 @@ function checkFieldStep(step: FieldStep, env: StepEnv): void {
   const state = typeHere(env, step.type);
   if (!state) return;
   if (step.op === 'rename-field') {
-    fieldHere(state, step.type, step.to, 'to', env);
+    const to = fieldHere(state, step.type, step.to, 'to', env);
     if (!env.readded) fieldGone(state, step.type, step.from, 'from', env);
+    if (to) renameStaysPut(step, state, env);
   } else if (step.op === 'add-field') {
     fieldHere(state, step.type, step.field, 'field', env);
   } else if (!env.readded) {
@@ -718,7 +776,11 @@ function checkCopyWhen(step: CopyFieldStep, state: TypeState, env: StepEnv): voi
     const field = state.fields.get(key);
     if (!field) {
       env.add(['when', key], specMsg('spec.notFieldOfType', { key, typeId: step.type }));
-    } else if (field.type === 'table' || field.type === 'ref') {
+    } else if (
+      field.type === 'table' ||
+      field.type === 'object' ||
+      field.type === 'ref'
+    ) {
       env.add(['when', key], specMsg('spec.copyFieldWhenKind'));
     } else if (field.type === 'enum') {
       const list = typeof value === 'object' ? value : [value];
@@ -731,52 +793,91 @@ function checkCopyWhen(step: CopyFieldStep, state: TypeState, env: StepEnv): voi
   }
 }
 
-/** The `type` of the column a path names in this version, read quietly (undefined when it is not there). */
-function columnTypeOf(
+/** The `table` or `object` the path `parents` names in this version, read quietly (`undefined` when there is none). */
+function containerOfParents(
   state: TypeState,
-  ref: { tables: readonly string[]; column: string },
-  env: StepEnv,
-): string | undefined {
-  const [top = '', ...nested] = ref.tables;
+  parents: readonly string[],
+): RawField | undefined {
+  const [top = '', ...nested] = parents;
   const field = state.fields.get(top);
-  const table = field?.type === 'table' ? tableAt(field, nested) : undefined;
-  return table ? env.h.columnOf(table, ref.column)?.type : undefined;
+  return field && isRawContainer(field) ? containerAt(field, nested) : undefined;
 }
 
-/** `from` of a `copy-field` names a `table`: a top-level field or a nested column. */
-function fromIsTable(
-  step: CopyFieldStep,
-  from: ReturnType<typeof parseFieldRef>,
+/** The raw member a path names in this version, read quietly (`undefined` when it is not there). */
+function memberOf(
   state: TypeState,
+  ref: { parents: readonly string[]; column: string },
   env: StepEnv,
-): boolean {
-  if (from.kind === 'field') return state.fields.get(step.from)?.type === 'table';
-  return from.kind === 'column' && columnTypeOf(state, from, env) === 'table';
+): RawField | undefined {
+  const container = containerOfParents(state, ref.parents);
+  return container ? env.h.columnOf(container, ref.column) : undefined;
 }
 
-/** The shape of `from` and `to` (decision 10 of #2164); `toField` is the field that `to` names. */
+/** The type of the field `key` names in this version, read quietly (`undefined` when it is not there). */
+function typeOfKey(
+  state: TypeState,
+  key: string,
+  env: StepEnv,
+): RawField['type'] | undefined {
+  const ref = parseFieldRef(key);
+  if (ref.kind === 'field') return state.fields.get(key)?.type;
+  return ref.kind === 'column' ? memberOf(state, ref, env)?.type : undefined;
+}
+
+/** The kinds (`table` or `object`) of the parents of a path in this version; one that is not there is left out. */
+function parentKinds(
+  state: TypeState,
+  key: string,
+): readonly { path: string; type: RawField['type'] }[] {
+  const ref = parseFieldRef(key);
+  if (ref.kind !== 'column') return [];
+  return ref.parents.flatMap((_, i) => {
+    const parents = ref.parents.slice(0, i + 1);
+    const container = containerOfParents(state, parents);
+    return container ? [{ path: parentsPath(parents), type: container.type }] : [];
+  });
+}
+
+/**
+ * The tables on the parents of a path, by their dotted path: the row scope the field lives in. A parent that does
+ * not exist in this version (a removed object) counts as no table.
+ */
+const tableScope = (state: TypeState, key: string): string =>
+  parentKinds(state, key)
+    .filter((p) => p.type === 'table')
+    .map((p) => p.path)
+    .join(' ');
+
+/** Some parent of the path is an `object` in this version. */
+const crossesObject = (state: TypeState, key: string): boolean =>
+  parentKinds(state, key).some((p) => p.type === 'object');
+
+/** The shape of `from` and `to` (decision 10 of #2164 and decision 22 of #4557); `toField` is the field that `to` names. */
 function copyShapeProblem(
   step: CopyFieldStep,
   state: TypeState,
   toField: RawField,
   env: StepEnv,
 ): { key: 'from' | 'to'; message: SpecMsg } | undefined {
-  const from = parseFieldRef(step.from);
-  const to = parseFieldRef(step.to);
   if (step.from === step.to) {
     return { key: 'to', message: specMsg('spec.copyFieldSame') };
   }
-  if (fromIsTable(step, from, state, env)) {
+  const fromType = typeOfKey(state, step.from, env);
+  if (fromType === 'table') {
     return { key: 'from', message: specMsg('spec.copyFieldTable') };
+  }
+  if (fromType === 'object') {
+    return { key: 'from', message: specMsg('spec.copyFieldObject') };
   }
   if (toField.type === 'table') {
     return { key: 'to', message: specMsg('spec.copyFieldTable') };
   }
-  const sameShape =
-    from.kind === to.kind &&
-    (from.kind !== 'column' ||
-      tablesPath(from.tables) === tablesPath((to as typeof from).tables));
-  return sameShape ? undefined : { key: 'to', message: specMsg('spec.copyFieldMixed') };
+  if (toField.type === 'object') {
+    return { key: 'to', message: specMsg('spec.copyFieldObject') };
+  }
+  // Both in the same row scope: no table on either path, or the same tables (objects do not change the row).
+  const sameScope = tableScope(state, step.from) === tableScope(state, step.to);
+  return sameScope ? undefined : { key: 'to', message: specMsg('spec.copyFieldMixed') };
 }
 
 /**

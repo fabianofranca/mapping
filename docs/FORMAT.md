@@ -180,6 +180,7 @@ file on read.
 - Icon packs (v30): `id` matches `^[a-z0-9][a-z0-9-]*$` and is unique; `name` is non-empty and unique ignoring case; `file` is exactly `icons/<id>.json`.
 - Pairs (`entries`): key non-empty (after `trim`) and unique within the annotation; pair ids unique in the project.
 - `table` rows: `_id` unique in the whole tree of the field (stage #4119): a row of a nested `table` column (`formatVersion` 34) is a row of the field's tree, so its `_id` differs from every other row's of the same field, at any level (`duplicate-row-id`, read by shape: a nested list is walked even when its type is gone). Two different fields may repeat an `_id`.
+- An `object` value (stage #4557, `formatVersion` 35): a nested JSON object stored under the field's key (a column's key inside a row), with the inner keys of the declared `fields`; an absent or `null` object reads as `{}`, and a value that is not an object is `invalid-value` at its path. `_id` stays unique in the whole tree of the top-level field **through objects**: a table inside an object, or inside an object cell of a row, belongs to that tree (`duplicate-row-id`). A hidden subfield (its `visibleWhen`, or an enclosing object's, does not hold) keeps its value and is never a pending item; a required one is pending only while it shows. A pending item inside an object names the dotted path (`key: "variant.url"`); inside a row it names the top-level table, the row and the dotted column (`column: "price.amount"`). The stored value needs no schema change (`SCHEMA_VERSION` 30).
 - `source` (v8): `null` or `{ system, id, url }`, with `system` and `id` non-empty strings and `url` a string or
   `null` (all three keys present).
 - `platformRepos` (v11): keys in the format `[a-z0-9-]+`; each value with `localPath` (string). An
@@ -403,7 +404,9 @@ keys is not a reference.
    reference keeps the same three keys at any level). The label uses the value of the column indicated by `rowLabel` in
    the row's **own** table (the field's, or the nested column's), and an unlabeled row is `#<position>` in its own table.
 4. If it has only `key`: the target is the `values[key]` field of the typed annotation; the label uses the field's
-   `label` (or the `key`).
+   `label` (or the `key`). The `key` may be a dotted path through objects (`form.fieldName`, stage #4557): the target is
+   the subfield, which must carry `tags` to be accepted; an object is never a target as a whole. A `rowId` still names
+   the top-level field's `key`, even for a row of a table inside an object.
 5. To know whether the target is **accepted**, compare with the source field's `accepts`: a free pair is only
    valid with `"free": true`; a row or field must have, in the specialization, one of the
    tags (`tags`) in `accepts.tags` (a row: the tags of its own table, so a nested table with `tags` makes its rows targets); a whole annotation must be typed, of the **same

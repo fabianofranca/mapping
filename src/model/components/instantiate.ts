@@ -64,6 +64,7 @@ import type {
   ComponentNodeTemplate,
   Direction,
   Expr,
+  FieldObject,
   FieldRow,
   FieldValue,
   FieldValues,
@@ -128,6 +129,7 @@ import {
   linesKey,
   linesNodeName,
   providedKey,
+  readPath,
   referencedFields,
   sizeKey,
   toNumber,
@@ -2024,7 +2026,9 @@ function createEngine(
   const innerFieldValue = (value: unknown): FieldValue => {
     if (typeof value === 'string' || typeof value === 'number') return value;
     if (typeof value === 'boolean') return String(value);
-    return Array.isArray(value) ? (value as FieldValue) : null;
+    if (Array.isArray(value)) return value as FieldValue;
+    // An `object` field takes the whole object (`{ "$field": "variant" }`).
+    return typeof value === 'object' && value !== null ? (value as FieldObject) : null;
   };
 
   /** The values of a `provide` (a node's or a frame's) evaluated in the outer scope: text or a finite number; nothing else offers. */
@@ -2092,7 +2096,12 @@ function createEngine(
     spec: ResolvedComponentField,
   ): FieldValue | undefined => {
     const mapped = entry.component.inherit;
-    if (mapped === undefined || spec.type === 'table' || spec.type === 'ref')
+    if (
+      mapped === undefined ||
+      spec.type === 'table' ||
+      spec.type === 'ref' ||
+      spec.type === 'object'
+    )
       return undefined;
     if (!Object.hasOwn(mapped, spec.key)) return undefined;
     const scope = scopesOf(node).drawing;
@@ -4303,7 +4312,7 @@ function createEngine(
 
   /** The points of a `polyline`, one per row; a row with no number in `x` or `y` is a gap (`undefined`). */
   const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] => {
-    const rows = rowsOf(values[node.field]);
+    const rows = rowsOf(readPath(values, node.field));
     const columns = polylineColumns(node, rows);
     const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
       toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));

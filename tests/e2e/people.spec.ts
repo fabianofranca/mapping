@@ -1,5 +1,6 @@
 import { createPerson, personFilePath, serializePerson } from '../../src/model';
 import { expect, test, type Page } from '@playwright/test';
+import { openFolderProject, listFolder, readFolderText } from './projectFolder';
 import { fixtureFiles } from './proposalFixture';
 
 // Stage #4146, phase PE4: "Who are you?" in a folder that has a profile, the choice remembered
@@ -23,40 +24,11 @@ const PNG_2X1 = Buffer.from(
   'base64',
 );
 
-/** Seeds the OPFS folder (without overwriting people created by an earlier visit) and makes it the one chosen. */
-async function openFolder(page: Page, first: boolean): Promise<void> {
-  const files = [...fixtureFiles()].map(([path, data]) => ({
-    path,
-    data: [...(typeof data === 'string' ? Buffer.from(data) : data)],
-  }));
-  files.push({
-    path: personFilePath(ANA.id),
-    data: [...Buffer.from(serializePerson(ANA))],
-  });
-  await page.addInitScript(
-    ([name, list, seed]) => {
-      Reflect.set(window, 'showDirectoryPicker', async () => {
-        const root = await navigator.storage.getDirectory();
-        const dir = await root.getDirectoryHandle(name, { create: true });
-        if (!seed) return dir;
-        for (const f of list) {
-          const parts = f.path.split('/');
-          let d = dir;
-          for (const part of parts.slice(0, -1))
-            d = await d.getDirectoryHandle(part, { create: true });
-          const h = await d.getFileHandle(parts[parts.length - 1]!, { create: true });
-          const w = await h.createWritable();
-          await w.write(new Uint8Array(f.data));
-          await w.close();
-        }
-        return dir;
-      });
-    },
-    [FOLDER, files, first] as const,
-  );
-  await page.goto('/');
-  await page.getByRole('button', { name: /Open folder/ }).click();
-  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+/** Seeds the OPFS folder with the proposal fixture and Ana's profile and makes it the one chosen. */
+async function openFolder(page: Page): Promise<void> {
+  const files = new Map<string, Uint8Array | string>(fixtureFiles());
+  files.set(personFilePath(ANA.id), serializePerson(ANA));
+  await openFolderProject(page, { folder: FOLDER, files });
 }
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Who are you?' });
@@ -64,7 +36,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'Who are you?' }
 test('a folder with a profile asks who you are, and the remembered choice survives a reload', async ({
   page,
 }) => {
-  await openFolder(page, true);
+  await openFolder(page);
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByText('Ana Souza')).toBeVisible();
   await expect(
@@ -83,7 +55,7 @@ test('a folder with a profile asks who you are, and the remembered choice surviv
 });
 
 test('"Just read for now" closes the dialog (Esc does the same)', async ({ page }) => {
-  await openFolder(page, true);
+  await openFolder(page);
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeHidden();
@@ -92,7 +64,7 @@ test('"Just read for now" closes the dialog (Esc does the same)', async ({ page 
 test('"I\'m new here…" creates a profile with a photo from a PNG and signs as it', async ({
   page,
 }) => {
-  await openFolder(page, true);
+  await openFolder(page);
   await dialog(page).getByRole('button', { name: "I'm new here…" }).click();
   const form = page.getByRole('dialog', { name: 'Create your profile' });
   await form.getByLabel('Name', { exact: true }).fill('Bruno Reis');
@@ -107,21 +79,13 @@ test('"I\'m new here…" creates a profile with a photo from a PNG and signs as 
   await expect(page.getByRole('dialog')).toBeHidden();
 
   // The profile and its photo are in the folder, written by the session.
-  const files = await page.evaluate(async (folder) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (
-      await root.getDirectoryHandle(folder)
-    ).getDirectoryHandle('people');
-    const out: Record<string, string> = {};
-    for await (const [name, handle] of dir as unknown as AsyncIterable<
-      [string, FileSystemHandle]
-    >) {
-      if (handle.kind !== 'file') continue;
-      const file = await (handle as FileSystemFileHandle).getFile();
-      out[name] = name.endsWith('.json') ? await file.text() : `${file.size} bytes`;
-    }
-    return out;
-  }, FOLDER);
+  const names = await listFolder(page, FOLDER, 'people');
+  const files: Record<string, string> = {};
+  for (const name of names) {
+    files[name] = name.endsWith('.json')
+      ? await readFolderText(page, FOLDER, `people/${name}`)
+      : name;
+  }
   const bruno = Object.entries(files).find(
     ([name, text]) => name.endsWith('.json') && text.includes('bruno@example.com'),
   );
@@ -135,7 +99,7 @@ test('the main bar keeps one line at 900×720 with the person button', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 900, height: 720 });
-  await openFolder(page, true);
+  await openFolder(page);
   await page.keyboard.press('Escape');
   const bar = page.getByRole('banner', { name: /./ }).first();
   const person = page.getByRole('button', { name: 'Who are you?' });
@@ -150,7 +114,7 @@ test('the main bar keeps one line at 900×720 with the person button', async ({
 test('the person menu opens the People dialog, edits a profile and removes it', async ({
   page,
 }) => {
-  await openFolder(page, true);
+  await openFolder(page);
   await dialog(page)
     .getByRole('button', { name: /Ana Souza/ })
     .click();
@@ -180,7 +144,7 @@ test('the profile dialog with the photo crop fits at 720 px high, Save and Cance
   page,
 }) => {
   await page.setViewportSize({ width: 900, height: 720 });
-  await openFolder(page, true);
+  await openFolder(page);
   await dialog(page).getByRole('button', { name: "I'm new here…" }).click();
   const form = page.getByRole('dialog', { name: 'Create your profile' });
   await form.locator('input[type="file"]').setInputFiles({

@@ -66,6 +66,19 @@ export function followedAxes(resolved: ResolvedSizing): Record<SizingAxis, boole
 }
 
 /**
+ * The axes whose evaluated `sizing` depends on the children (`hug`, `min-content` or `max-content`). Unlike
+ * `followedAxes`, an axis that follows an expression's px (a `fixed` field) is not one: the size is the field's,
+ * and the children never grow it (CL1, finding 1.1 of #4525).
+ */
+export function contentDependentAxes(
+  resolved: ResolvedSizing,
+): Record<SizingAxis, boolean> {
+  const depends = (a: ResolvedAxis): boolean =>
+    a.spec === 'hug' || isIntrinsicSize(a.spec);
+  return { width: depends(resolved.width), height: depends(resolved.height) };
+}
+
+/**
  * Does an axis of the evaluated `sizing` depend on the content (`hug`, `min-content` or `max-content`)? An axis
  * that follows an expression's px does not: the size is the field's, not the children's. A component with a slot
  * born with such an axis has no children to measure yet.

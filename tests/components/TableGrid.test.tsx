@@ -386,3 +386,38 @@ describe('TableGrid: structure', () => {
     expect(screen.getByText('No rows.')).toBeTruthy();
   });
 });
+
+describe('TableGrid: an object column (stage #4557, OB7)', () => {
+  const withObject: TableFieldDef = {
+    key: 'items',
+    type: 'table',
+    columns: [
+      { key: 'name', type: 'string' },
+      { key: 'price', type: 'object', fields: [{ key: 'amount', type: 'number' }] },
+    ],
+  };
+
+  it('draws the cell the caller gives, read-only, with the focus key of the column', () => {
+    setup({
+      field: withObject,
+      rows: [{ _id: 'r1', name: 'Hat', price: { amount: 3 } }],
+      renderObjectCell: ({ row, column }) => (
+        <span data-testid="object-cell">{`${column.key}:${row._id}`}</span>
+      ),
+    });
+    const cell = screen.getByTestId('object-cell');
+    expect(cell.textContent).toBe('price:r1');
+    expect(cell.closest('[data-focus]')?.getAttribute('data-focus')).toBe(
+      'items:r1:price',
+    );
+    expect(cell.closest('[data-cell-value]')?.querySelector('input')).toBeNull();
+  });
+
+  it('leaves the cell empty without a renderer (the creation form)', () => {
+    setup({
+      field: withObject,
+      rows: [{ _id: 'r1', name: 'Hat', price: { amount: 3 } }],
+    });
+    expect(screen.queryByText('3')).toBeNull();
+  });
+});

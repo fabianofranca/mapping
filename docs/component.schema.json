@@ -110,6 +110,10 @@
                 "type": ["string", "number", "null"]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "An object field (formatVersion 35 of the specialization): its inner values by key; a table inside is a list of rows without _id, an object inside is another object."
           }
         ]
       }
@@ -120,6 +124,7 @@
   },
   "$defs": {
     "fieldKey": {
+      "description": "A field of the type, a column of the row, or a dotted path into an object field (\"variant.kind\"; the first part is the field, the rest walks the object; an absent part reads as absent).",
       "type": "string",
       "minLength": 1
     },

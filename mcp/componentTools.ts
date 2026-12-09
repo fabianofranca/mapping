@@ -6,6 +6,7 @@ import {
   repoLink,
   typeAccessibility,
   type Spec,
+  type SpecColumn,
   type SpecAnnotationType,
 } from '../src/model';
 import { ToolError } from './errors';
@@ -197,13 +198,17 @@ const OPTION_SET_MIN_OPTIONS = 20;
 
 type SpecField = SpecAnnotationType['fields'][number];
 
-/** The `enum` fields and columns of the type, in `fields` order (a column as `<table>.<column>`). */
+/**
+ * The `enum` fields and columns of the type, in `fields` order (a column or an inner field of an object as
+ * `<parent>.<key>`, at every level).
+ */
 function enumLists(fields: readonly SpecField[], prefix: string): [string, string[]][] {
   const lists: [string, string[]][] = [];
   for (const field of fields) {
     const key = prefix + field.key;
     if (field.type === 'enum') lists.push([key, field.options]);
     else if (field.type === 'table') lists.push(...enumLists(field.columns, `${key}.`));
+    else if (field.type === 'object') lists.push(...enumLists(field.fields, `${key}.`));
   }
   return lists;
 }
@@ -225,18 +230,29 @@ function sharedOptionSets(fields: readonly SpecField[]): Map<string, string> {
   return shared;
 }
 
-function fieldView(
-  field: SpecField,
-  shared: ReadonlyMap<string, string>,
-  sets: Record<string, string[]>,
-): Json {
-  const base: Json = {
+/** What every field view carries: the key, the label, the type, the description and where it comes from in a source. */
+function baseView(field: SpecField | SpecColumn, nested: boolean): Json {
+  return {
     key: field.key,
     label: field.label ?? field.key,
     type: field.type,
     required: field.required === true,
     ...(field.description === undefined ? {} : { description: field.description }),
+    // The inner fields of objects and tables carry their `sources` (an inner field's `path` is relative to its
+    // object's); a top-level field outside an object keeps the shorter answer it always had.
+    ...(!(nested || field.type === 'object') || (field.sources ?? []).length === 0
+      ? {}
+      : { sources: field.sources }),
   };
+}
+
+function fieldView(
+  field: SpecField | SpecColumn,
+  shared: ReadonlyMap<string, string>,
+  sets: Record<string, string[]>,
+  nested = false,
+): Json {
+  const base = baseView(field, nested);
   if (field.type === 'enum') {
     const holder = shared.get(JSON.stringify(field.options));
     if (holder === undefined) base.options = field.options;
@@ -247,7 +263,10 @@ function fieldView(
     }
     if (field.default !== undefined) base.default = field.default;
   } else if (field.type === 'table') {
-    base.columns = field.columns.map((c) => fieldView(c, shared, sets));
+    base.columns = field.columns.map((c) => fieldView(c, shared, sets, true));
+  } else if (field.type === 'object') {
+    // `formatVersion` 35: the inner fields nest under the object, as a table's columns do under it.
+    base.fields = field.fields.map((f) => fieldView(f, shared, sets, true));
   } else if (field.type === 'ref') {
     base.accepts = field.accepts;
   } else if (field.default !== undefined) {

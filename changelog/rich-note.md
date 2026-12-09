@@ -1,4 +1,4 @@
-# The rich note — notes library version 9 with a kind chip, formatted text, links, card looks, the note's table and a dashed arrow — [Não lançado] (épico `epic/rich-note`, PR #4640, MCP 0.116.0, schema v30 unchanged)
+# The rich note — notes library version 9 with a kind chip, formatted text, links, card looks, the note's table and a dashed arrow — [Não lançado] (épico `epic/rich-note`, PR #4640, MCP 0.119.0, schema v30 unchanged)
 
 ## Adicionado
 
@@ -7,9 +7,11 @@
 - The `action: { "open": <text> }` node key (#4200): a node that is a link, live for an absolute `http(s)://` address or a `mapping://` reference. On the app canvas it opens only on the selected marking (a click without a drag; a drag still moves it), an external link in a new tab and a `mapping://` reference by going to the item; the viewer gains `onLink(href)`. The MCP draws as before. Component `formatVersion` stays 4.
 - Notes library version 9, the rich note (#4201): the `note` offers a **Card** (`sticky`, `light`, `dark` or `compact`), the **Accent** and **Icon** of the look (in a "Look" group), formatted **Text** (bold, code, lists, link labels), **Links** rows that open on the selected note and a kind chip that shows only when the annotation has a style; an arrow from a note is dashed with a dot. The package gains an icon set (`icons.json`, twelve files) and moves to specialization `formatVersion` 36; the update from version 8 is additive and a version 8 note draws in the same boxes (the text is now markdown: a line starting with `- ` becomes a bullet, and a heading or quote marker at the start of a line is no longer drawn).
 - The note's table (#4202): on the `light`, `dark` and `sticky` cards the note's rows are drawn as a table with a Key and Value header, optional **Type** and **Required** columns (shown when a row fills them), `## ` rows as section titles, alternating rows, value colors by kind (quoted text, number, boolean, variable), a footer with the row count and a footnote with the `info` icon; the sticky card draws dotted leaders between key and value and has no header, and the compact card has no table. The `variable` value kind of `$valueKind` now accepts `{x}` as well as `{{x}}` (additive, bug #4718). The notes package stays at version 9 and `formatVersion` 36; a version 8 note still draws in the same boxes except the sticky `value` box, which now hugs its text (up to 60% of the row, then wraps).
+- Test script R112 (The rich note, 16 steps, block 2 of the full round; #4150): the note's looks, the kind chip, the formatted text, the links, the table, the dashed arrow with a dot and the MCP reads; the notes library version 9 (12 files) in the scripts that name its version.
 
 ## Alterado
 
 - Ceiling of `dist/index.html` went up 16 KiB, from 3604480 to 3620864 bytes, by the budget rule; above the limits, bug #4683 for the owner to review.
 - Ceiling of `dist/index.html` went up 32 KiB, from 3620864 to 3653632 bytes, by the budget rule (the notes library at version 9 is embedded in the build); above the limits, bug #4690 for the owner to review.
+- Ceiling of `dist/index.html` went up 48 KiB, from 3686400 to 3735552 bytes, by the budget rule (the merge of `main` into the epic); above the limits, bug #4726 for the owner to review.
 - Stage in progress (#4150): The rich note — notes library version 9 with a kind chip, formatted text, links, card looks, the note's table and a dashed arrow. The entries of each phase are added as the phases land.

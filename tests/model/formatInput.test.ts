@@ -10,13 +10,17 @@ import {
   createMarking,
   createPage,
   createStyle,
+  addTableRow,
   parseSpec,
   setFieldValue,
+  setTableCell,
+  shortCode,
   type FormatInput,
   type Project,
 } from '../../src/model';
 import { FORMAT_SPEC_ID, formatProject, formatSpec } from './formatFixtures';
 import { nestedSpec, nestedWorld } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
 import { layerOf } from './specFixtures';
 
 const NAME = 'shop';
@@ -449,5 +453,98 @@ describe('buildFormatInput: nested tables', () => {
       input(p).annotations[0]!.rows.variations![0]!.values.options as Cell
     )[0]!.ref;
     expect(input(p).annotations[1]!.values.pick).toBe(optionRef);
+  });
+});
+
+describe('buildFormatInput: object values (stage #4557, OB3)', () => {
+  const objects = (): Project => {
+    let p = objectProject((raw) => {
+      raw.fileFormats = [
+        {
+          id: 'dump',
+          name: 'Dump',
+          extension: 'txt',
+          plugin: 'plugins/dump.js',
+          contract: 1,
+        },
+      ];
+    });
+    p = setFieldValue(p, 'A', 'variant.label', 'Ana');
+    p = setFieldValue(p, 'A', 'form.fieldName', 'email');
+    p = setFieldValue(p, 'A2', 'meta.owner', {
+      annotationId: 'A',
+      key: 'form.fieldName',
+    });
+    p = setFieldValue(p, 'A2', 'link', { annotationId: 'A', key: 'form.fieldName' });
+    p = addTableRow(p, 'A', 'filters.chips', 'C1');
+    p = setTableCell(p, 'A', 'filters.chips', 'C1', 'label', 'red');
+    p = addTableRow(p, 'L', 'items', 'R1');
+    p = setTableCell(p, 'L', 'items', 'R1', 'price.amount', 9);
+    p = setTableCell(p, 'L', 'items', 'R1', 'price.link', {
+      annotationId: 'A',
+      key: 'form.fieldName',
+    });
+    p = addTableRow(p, 'L', 'items', 'T1', { rowId: 'R1', column: 'price.tiers' });
+    p = setTableCell(p, 'L', 'items', 'T1', 'name', 'bulk');
+    return p;
+  };
+  const input = () => build(objects(), 'objects/dump');
+  const codeOf = (p: Project, id: string) => shortCode(p, 'a', id);
+
+  it('carries an object as nested values, the defaults of its subfields included', () => {
+    const p = objects();
+    const avatar = input().annotations.find((x) => x.ref === a(codeOf(p, 'A')))!;
+    expect(avatar.values.variant).toEqual({
+      kind: 'initial',
+      category: null,
+      label: 'Ana',
+      url: null,
+      size: 12,
+    });
+    expect(avatar.values.form).toEqual({ formId: null, fieldName: 'email' });
+  });
+
+  it('writes a `ref` inside an object as the reference text, like a `ref` field', () => {
+    const p = objects();
+    const other = input().annotations.find((x) => x.ref === a(codeOf(p, 'A2')))!;
+    const text = new RegExp(
+      `^mapping://shop/a/${codeOf(p, 'A')}/f/form(\\.|/f/)fieldName$`,
+    );
+    expect(other.values.link).toMatch(text);
+    expect((other.values.meta as Record<string, unknown>).owner).toMatch(text);
+  });
+
+  it('holds a table inside an object as a list of rows with their values', () => {
+    const p = objects();
+    const avatar = input().annotations.find((x) => x.ref === a(codeOf(p, 'A')))!;
+    const filters = avatar.values.filters as {
+      mode: string;
+      chips: { values: unknown }[];
+    };
+    expect(filters.mode).toBe('all');
+    expect(filters.chips.map((r) => r.values)).toEqual([{ label: 'red', color: null }]);
+  });
+
+  it('gives a row of a table inside an object its own address', () => {
+    const p = objects();
+    const avatar = input().annotations.find((x) => x.ref === a(codeOf(p, 'A')))!;
+    const chips = (avatar.values.filters as { chips: { ref: string | null }[] }).chips;
+    expect(chips[0]!.ref).toMatch(
+      new RegExp(`^mapping://shop/a/${codeOf(p, 'A')}/f/filters/f/chips/r/`),
+    );
+  });
+
+  it('carries an object cell of a row, with its `ref` as text and its sub-table as rows', () => {
+    const p = objects();
+    const list = input().annotations.find((x) => x.ref === a(codeOf(p, 'L')))!;
+    const price = list.rows.items![0]!.values.price as Record<string, unknown>;
+    expect(price).toMatchObject({
+      amount: 9,
+      currency: 'usd',
+    });
+    expect(price.link).toMatch(new RegExp(`^mapping://shop/a/${codeOf(p, 'A')}/f/form`));
+    expect((price.tiers as { values: unknown }[]).map((r) => r.values)).toEqual([
+      { name: 'bulk', from: null },
+    ]);
   });
 });

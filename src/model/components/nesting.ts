@@ -101,12 +101,64 @@ function enumOptionsOf(
   fields: readonly ResolvedComponentField[],
   tables: readonly string[],
 ): readonly string[] | undefined {
+  const [head = key, ...rest] = key.split('.');
   for (const columns of [...tableChain(fields, tables)].reverse()) {
-    const column = columns.find((candidate) => candidate.key === key);
-    if (column !== undefined) return column.options;
+    const column = columns.find((candidate) => candidate.key === head);
+    if (column !== undefined)
+      return rest.length === 0 ? column.options : optionsAt(column.fields, rest);
   }
-  const field = fields.find((candidate) => candidate.key === key);
-  return field?.type === 'enum' ? field.options : undefined;
+  const field = fields.find((candidate) => candidate.key === head);
+  if (field === undefined) return undefined;
+  if (rest.length === 0) return field.type === 'enum' ? field.options : undefined;
+  return optionsAt(field.fields, rest);
+}
+
+/** The options of the `enum` at `path` below an object's inner fields; `undefined` when the path is not one. */
+function optionsAt(
+  fields: readonly ResolvedComponentField[] | undefined,
+  path: readonly string[],
+): readonly string[] | undefined {
+  const [head, ...rest] = path;
+  const field = fields?.find((candidate) => candidate.key === head);
+  if (field === undefined) return undefined;
+  if (rest.length === 0) return field.type === 'enum' ? field.options : undefined;
+  return optionsAt(field.fields, rest);
+}
+
+/**
+ * The columns of the table a `repeat` names (`items`, or a path through objects: `filters.chips`): the nearest
+ * enclosing row's column of the first step (innermost first), else a top-level field; the rest walks the objects.
+ */
+function tableColumns(
+  name: string,
+  fields: readonly ResolvedComponentField[],
+  chain: readonly (readonly ResolvedComponentColumn[])[],
+): readonly ResolvedComponentColumn[] | undefined {
+  const [head = name, ...rest] = name.split('.');
+  for (const outer of [...chain].reverse()) {
+    const column = outer.find((candidate) => candidate.key === head);
+    if (column === undefined) continue;
+    // A column of that name that is not a table does not stop the search: outer rows and top-level fields follow.
+    const found = rest.length === 0 ? column.columns : tableIn(column.fields, rest);
+    if (found !== undefined) return found;
+  }
+  const field = fields.find((candidate) => candidate.key === head);
+  if (field === undefined) return undefined;
+  return rest.length === 0 && field.type === 'table'
+    ? field.columns
+    : tableIn(field.fields, rest);
+}
+
+/** The columns of the table at `path` below an object's inner fields. */
+function tableIn(
+  fields: readonly ResolvedComponentField[] | undefined,
+  path: readonly string[],
+): readonly ResolvedComponentColumn[] | undefined {
+  const [head, ...rest] = path;
+  const field = fields?.find((candidate) => candidate.key === head);
+  if (field === undefined) return undefined;
+  if (rest.length === 0) return field.type === 'table' ? field.columns : undefined;
+  return tableIn(field.fields, rest);
 }
 
 /**
@@ -120,15 +172,7 @@ export function tableChain(
 ): readonly (readonly ResolvedComponentColumn[])[] {
   const chain: (readonly ResolvedComponentColumn[])[] = [];
   for (const name of tables) {
-    let columns: readonly ResolvedComponentColumn[] | undefined;
-    for (const outer of [...chain].reverse()) {
-      columns = outer.find((candidate) => candidate.key === name)?.columns;
-      if (columns !== undefined) break;
-    }
-    columns ??= fields.find(
-      (field) => field.key === name && field.type === 'table',
-    )?.columns;
-    chain.push(columns ?? []);
+    chain.push(tableColumns(name, fields, chain) ?? []);
   }
   return chain;
 }
@@ -417,6 +461,14 @@ interface DeclaredColumn {
   readonly type: string;
   readonly options?: readonly string[];
   readonly columns?: readonly DeclaredColumn[];
+  readonly fields?: readonly DeclaredField[];
+}
+
+/** An inner field of an `object` as the spec or the library declares it. */
+interface DeclaredField extends DeclaredColumn {
+  readonly type: ResolvedComponentField['type'];
+  readonly required?: boolean;
+  readonly default?: unknown;
 }
 
 /** The columns of a `table` as a `component` node needs them: the `enum` options and, for a `table` column, its own columns. */
@@ -428,6 +480,9 @@ function resolvedColumns(columns: readonly DeclaredColumn[]): ResolvedComponentC
       : {}),
     ...(column.type === 'table' && column.columns !== undefined
       ? { columns: resolvedColumns(column.columns) }
+      : {}),
+    ...(column.type === 'object' && column.fields !== undefined
+      ? { fields: resolvedFields(column.fields) }
       : {}),
   }));
 }
@@ -441,6 +496,7 @@ export function resolvedFields(
     readonly default?: unknown;
     readonly options?: readonly string[];
     readonly columns?: readonly DeclaredColumn[];
+    readonly fields?: readonly DeclaredField[];
   }[],
 ): ResolvedComponentField[] {
   return fields.map((field) => ({
@@ -455,6 +511,9 @@ export function resolvedFields(
       : {}),
     ...(field.type === 'table' && field.columns !== undefined
       ? { columns: resolvedColumns(field.columns) }
+      : {}),
+    ...(field.type === 'object' && field.fields !== undefined
+      ? { fields: resolvedFields(field.fields) }
       : {}),
   }));
 }

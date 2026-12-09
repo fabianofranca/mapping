@@ -336,7 +336,16 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(reading).toContain('node scripts/ci/ciStatus.mjs');
     expect(reading).not.toContain('get_check_runs');
     expect(reading).toMatch(/never with `get_status`/);
-    for (const job of ['epic', 'static', 'test', 'coverage', 'build', 'check', 'e2e'])
+    for (const job of [
+      'epic',
+      'static',
+      'test',
+      'coverage',
+      'build',
+      'check',
+      'e2e-shard',
+      'e2e',
+    ])
       expect(reading).toContain(`\`${job}\``);
     expect(reading).toMatch(/`queued` or `in_progress`/);
     expect(reading).toMatch(/`failure`, `cancelled` or `timed_out`/);

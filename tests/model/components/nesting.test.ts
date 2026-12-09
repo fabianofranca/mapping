@@ -154,6 +154,68 @@ describe('componentNodeIds', () => {
     ]);
   });
 
+  it('a dotted $field walks the object: an enum inside gives its options (OB5)', () => {
+    const variant = field('variant', {
+      type: 'object',
+      fields: [
+        field('kind', { type: 'enum', options: ['a', 'b'] }),
+        field('deep', {
+          type: 'object',
+          fields: [field('x', { type: 'enum', options: ['d'] })],
+        }),
+        field('label'),
+      ],
+    });
+    expect(componentNodeIds(node({ $field: 'variant.kind' }), [variant])).toEqual({
+      ids: ['a', 'b'],
+      open: false,
+    });
+    expect(componentNodeIds(node({ $field: 'variant.deep.x' }), [variant]).ids).toEqual([
+      'd',
+    ]);
+    expect(componentNodeIds(node({ $field: 'variant.label' }), [variant]).open).toBe(
+      true,
+    );
+    expect(componentNodeIds(node({ $field: 'variant.nope' }), [variant]).open).toBe(true);
+  });
+
+  it('inside a repeat the row column shadows first, and a column that is an object is walked (OB5)', () => {
+    const items = field('items', {
+      type: 'table',
+      columns: [
+        {
+          key: 'price',
+          fields: [field('tone', { type: 'enum', options: ['row1', 'row2'] })],
+        },
+      ],
+    });
+    const price = field('price', {
+      type: 'object',
+      fields: [field('tone', { type: 'enum', options: ['top'] })],
+    });
+    expect(
+      componentNodeIds(node({ $field: 'price.tone' }), [items, price], ['items']).ids,
+    ).toEqual(['row1', 'row2']);
+    expect(componentNodeIds(node({ $field: 'price.tone' }), [items, price]).ids).toEqual([
+      'top',
+    ]);
+  });
+
+  it('a repeat over a table inside an object has its columns (OB5)', () => {
+    const filters = field('filters', {
+      type: 'object',
+      fields: [
+        field('chips', {
+          type: 'table',
+          columns: [{ key: 'tone', options: ['x', 'y'] }],
+        }),
+      ],
+    });
+    expect(
+      componentNodeIds(node({ $field: 'tone' }), [filters], ['filters.chips']).ids,
+    ).toEqual(['x', 'y']);
+  });
+
   it('a $field default that is itself an expression adds its candidates', () => {
     const id = {
       $field: 'kind',

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BatchRuleError,
   ModelError,
+  addContainer,
+  applySpecialization,
+  parseSpec,
   createBatchAnnotation,
   createBatchArrow,
   projectIndex,
@@ -14,6 +17,11 @@ import {
 } from '../../src/model';
 import { FORMAT_SPEC_ID, formatProject } from './formatFixtures';
 import { nestedProject, nestedWorld } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
+import { checkBatchTree, createBatchTree } from '../../src/model/batchTree';
+import { harness } from '../support/treeHarness';
+import { emptyProject } from './fixtures';
+import { SPEC_JSON, testCatalog } from './componentFixtures';
 
 // The annotation and arrow rules of the MCP batch (`create_annotation`, `update_annotation`,
 // `create_arrow`) live in `src/model/batchAnnotations.ts`: pure functions over the project and a resolver
@@ -564,5 +572,235 @@ describe('nested rows in `values`', () => {
       }),
     );
     expect(beyond.code).toBe('not-found');
+  });
+});
+
+describe('object values (stage #4557, OB3)', () => {
+  const AVATAR = 'objects/avatar';
+  const valuesOf = (p: Project, id: string) => annotationOf(p, id).values!;
+  const update = (p: Project, annotation: string, values: Record<string, JsonValue>) =>
+    updateBatchAnnotation(resolver(), p, { annotation, values });
+  const rowsOf = (p: Project, id: string, key: string) => tableRows(valuesOf(p, id)[key]);
+
+  it('create fills the absent subfields with their defaults and keeps the ones written', () => {
+    const made = createBatchAnnotation(resolver(), objectProject(), {
+      marking: 'M1',
+      type: AVATAR,
+      values: { variant: { url: 'https://x/y.png' } },
+    });
+    expect(valuesOf(made.project, made.annotationId).variant).toMatchObject({
+      kind: 'initial',
+      size: 12,
+      url: 'https://x/y.png',
+    });
+  });
+
+  it('an update with a partial object keeps the other subfields (merge by key)', () => {
+    let p = update(objectProject(), 'A', {
+      variant: { kind: 'photo', label: 'Ana', size: 20 },
+    }).project;
+    p = update(p, 'A', { variant: { url: 'u' } }).project;
+    expect(valuesOf(p, 'A').variant).toMatchObject({
+      kind: 'photo',
+      label: 'Ana',
+      size: 20,
+      url: 'u',
+    });
+  });
+
+  it('null clears one subfield and keeps the rest; null on the object clears it all', () => {
+    let p = update(objectProject(), 'A', { variant: { label: 'Ana', url: 'u' } }).project;
+    p = update(p, 'A', { variant: { url: null } }).project;
+    expect(valuesOf(p, 'A').variant).toMatchObject({ label: 'Ana', url: null });
+    p = update(p, 'A', { variant: null }).project;
+    expect(valuesOf(p, 'A').variant).toBeNull();
+  });
+
+  it('merges by key at every level', () => {
+    let p = update(objectProject(), 'A', { meta: { deep: { note: 'n' } } }).project;
+    p = update(p, 'A', { meta: { deep: { count: 2 } } }).project;
+    expect(valuesOf(p, 'A').meta).toMatchObject({ deep: { note: 'n', count: 2 } });
+  });
+
+  it('refuses a non-object value and an unknown subfield at the dotted path', () => {
+    const notObject = thrown(() => update(objectProject(), 'A', { variant: 'x' }));
+    expect([notObject.code, (notObject as ModelError).message]).toEqual([
+      'invalid-value',
+      expect.stringContaining('variant'),
+    ]);
+    const unknown = thrown(() =>
+      update(objectProject(), 'A', { meta: { deep: { bogus: 1 } } }),
+    );
+    expect(unknown.code).toBe('unknown-field');
+    expect(unknown.message).toContain('meta.deep.bogus');
+  });
+
+  it('checks every subfield like a field of its type, at its path', () => {
+    const option = thrown(() =>
+      update(objectProject(), 'A', { variant: { kind: 'bogus' } }),
+    );
+    expect(option.code).toBe('unknown-option');
+    expect(option.message).toContain('variant.kind');
+    const number = thrown(() =>
+      update(objectProject(), 'A', { variant: { size: 'big' } }),
+    );
+    expect(number.code).toBe('invalid-value');
+    expect(number.message).toContain('variant.size');
+  });
+
+  it('a `ref` to a tagged subfield takes the dotted key, in a field and in a subfield', () => {
+    const made = update(objectProject(), 'A', {
+      link: { annotation: 'A2', key: 'form.fieldName' },
+      meta: { owner: { annotation: 'A2', key: 'form.fieldName' } },
+    });
+    const ref = { annotationId: 'A2', key: 'form.fieldName' };
+    expect(valuesOf(made.project, 'A').link).toEqual(ref);
+    expect(valuesOf(made.project, 'A').meta).toMatchObject({ owner: ref });
+    const untagged = thrown(() =>
+      update(objectProject(), 'A', { link: { annotation: 'A2', key: 'variant.label' } }),
+    );
+    expect(untagged.code).toBe('ref-not-accepted');
+    const missing = thrown(() =>
+      update(objectProject(), 'A', { link: { annotation: 'A2', key: 'form.nope' } }),
+    );
+    expect(missing.code).toBe('ref-not-accepted');
+  });
+
+  it('a table inside an object follows the row rules: `_as`, `_id` keeps, the rest goes', () => {
+    const first = update(objectProject(), 'A', {
+      filters: { mode: 'some', chips: [{ label: 'a', _as: '$a' }, { label: 'b' }] },
+    });
+    const chips = tableRows(
+      (valuesOf(first.project, 'A').filters as Record<string, JsonValue>).chips,
+    );
+    expect(chips.map((c) => c.label)).toEqual(['a', 'b']);
+    expect(first.rowAliases).toEqual([
+      ['$a', { kind: 'row', annotationId: 'A', key: 'filters', rowId: chips[0]!._id }],
+    ]);
+    const second = update(first.project, 'A', {
+      filters: { chips: [{ _id: chips[1]!._id, color: 'red' }] },
+    });
+    const filters = valuesOf(second.project, 'A').filters as Record<string, JsonValue>;
+    expect(filters.mode).toBe('some');
+    expect(tableRows(filters.chips)).toEqual([
+      { _id: chips[1]!._id, label: 'b', color: 'red' },
+    ]);
+    const bad = thrown(() =>
+      update(second.project, 'A', { filters: { chips: [{ _id: 'zzz' }] } }),
+    );
+    expect(bad.code).toBe('not-found');
+  });
+
+  it('an object cell of a row merges by key, with its sub-table inside', () => {
+    const first = update(objectProject(), 'L', {
+      items: [
+        {
+          name: 'x',
+          price: { amount: 3, tiers: [{ name: 't1', from: 1, _as: '$t' }] },
+        },
+      ],
+    });
+    const [row] = rowsOf(first.project, 'L', 'items');
+    expect(row!.price).toMatchObject({ amount: 3, currency: 'usd' });
+    const price = row!.price as Record<string, JsonValue>;
+    const tiers = tableRows(price.tiers);
+    expect(tiers.map((t) => t.name)).toEqual(['t1']);
+    expect(first.rowAliases[0]).toEqual([
+      '$t',
+      { kind: 'row', annotationId: 'L', key: 'items', rowId: tiers[0]!._id },
+    ]);
+    const second = update(first.project, 'L', {
+      items: [{ _id: row!._id, price: { currency: 'eur' } }],
+    });
+    const [kept] = rowsOf(second.project, 'L', 'items');
+    expect(kept!.price).toMatchObject({ amount: 3, currency: 'eur' });
+    expect(tableRows((kept!.price as Record<string, JsonValue>).tiers)).toHaveLength(1);
+    const unknown = thrown(() =>
+      update(second.project, 'L', {
+        items: [{ _id: row!._id, price: { bogus: 1 } }],
+      }),
+    );
+    expect(unknown.code).toBe('unknown-field');
+    expect(unknown.message).toContain('price.bogus');
+  });
+});
+
+describe('object values in an intent tree node (stage #4557, OB3)', () => {
+  /** The `test` library, with an `object` field `meta` added to its `text` type (specialization `formatVersion` 35). */
+  function treeProject() {
+    const raw = JSON.parse(JSON.stringify(SPEC_JSON)) as typeof SPEC_JSON;
+    raw.formatVersion = 35;
+    const text = raw.layers[0]!.annotationTypes.find((t) => t.id === 'text')!;
+    text.fields.push({
+      key: 'meta',
+      type: 'object',
+      fields: [
+        { key: 'kind', type: 'enum', options: ['a', 'b'] },
+        { key: 'size', type: 'number' },
+        { key: 'deep', type: 'object', fields: [{ key: 'count', type: 'number' }] },
+        { key: 'link', type: 'ref', accepts: { free: true } },
+      ],
+    } as never);
+    const parsed = parseSpec(raw);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const base = addContainer(
+      applySpecialization(emptyProject(), parsed.spec, {
+        newId: (() => {
+          let n = 0;
+          return () => `LS${++n}`;
+        })(),
+        packageSpecName: 'test.spec.json',
+      }),
+      { id: 'I1', file: 'images/screen.png', width: 1000, height: 800 },
+    );
+    return { base, h: harness(testCatalog(), base) };
+  }
+  const problemsOf = (values: Record<string, JsonValue>) => {
+    const { base, h } = treeProject();
+    const found = checkBatchTree(h.ctx, base, {
+      container: 'I1',
+      tree: { type: 'test/text', values: { meta: values } },
+    });
+    return found.problems.map((p) => [p.code, p.message]);
+  };
+
+  it('accepts a nested object and checks its subfields like fields of their type', () => {
+    expect(problemsOf({ kind: 'a', size: 3, deep: { count: 1 }, link: null })).toEqual(
+      [],
+    );
+    expect(problemsOf({ kind: 'z' })).toEqual([
+      ['unknown-option', expect.stringContaining('meta.kind')],
+    ]);
+    expect(problemsOf({ deep: { count: 'x' } })).toEqual([
+      ['invalid-value', expect.stringContaining('meta.deep.count')],
+    ]);
+    expect(problemsOf({ bogus: 1 })).toEqual([
+      ['unknown-field', expect.stringContaining('meta.bogus')],
+    ]);
+  });
+
+  it('refuses a value that is not an object', () => {
+    const { base, h } = treeProject();
+    const found = checkBatchTree(h.ctx, base, {
+      container: 'I1',
+      tree: { type: 'test/text', values: { meta: 'x' } },
+    });
+    expect(found.problems.map((p) => p.code)).toEqual(['invalid-value']);
+  });
+
+  it('creates the node with the object merged over its defaults', () => {
+    const { base, h } = treeProject();
+    const outcome = createBatchTree(h.ctx, base, {
+      container: 'I1',
+      tree: { type: 'test/text', values: { meta: { size: 4 } } },
+    });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.problems));
+    const created = outcome.created[0]!.annotationId!;
+    expect(
+      projectIndex(outcome.project).annotations.get(created)!.values?.meta,
+    ).toMatchObject({
+      size: 4,
+      kind: null,
+    });
   });
 });
