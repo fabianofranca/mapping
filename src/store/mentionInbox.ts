@@ -1,7 +1,12 @@
 import { computed, effect, untracked, type ReadonlySignal } from '@preact/signals';
 import {
   mentionInbox,
+  peopleDirectory,
+  personColorFor,
+  personFor,
   projectIndex,
+  type Person,
+  type PersonColor,
   type MentionItem,
   type Project,
   type Thread,
@@ -33,6 +38,14 @@ export interface MentionInbox {
   readonly newItems: ReadonlySignal<readonly MentionRow[]>;
   readonly earlierItems: ReadonlySignal<readonly MentionRow[]>;
   readonly newCount: ReadonlySignal<number>;
+  /** The annotations with a `text` item (a `mentions` field that names the person), seen or not: the List filter "Mentions me". */
+  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
+  /** The annotations with an `assigned` item (a `person` field that holds the person): the List filter "I'm responsible". */
+  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
+  /** The markings with a new `text` or `assigned` item: the canvas draws a ring around each until it is seen. */
+  readonly ringMarkings: ReadonlySignal<ReadonlySet<string>>;
+  /** The current person's color (their profile's, else the one derived from the email), for the ring. */
+  readonly colorName: ReadonlySignal<PersonColor>;
   /** Marks the items with these keys seen (a message item marks its conversation read up to its last message). */
   markSeen(keys: readonly string[]): void;
   /** Marks every new item seen. */
@@ -55,8 +68,12 @@ export interface MentionInboxSources {
    */
   readonly copyId: string | null;
   readonly ui: Pick<EditorUi, 'selection'>;
+  /** The project's profiles, for the person's color; without them the color derives from the email. */
+  readonly people?: ReadonlySignal<readonly Person[]>;
   readonly now?: () => string;
 }
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 const byNewest = (a: MentionRow, b: MentionRow): number =>
   Date.parse(b.when) - Date.parse(a.when);
@@ -102,9 +119,41 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
       .sort(byNewest);
   });
 
+  const annotationsOf = (kinds: readonly string[]) =>
+    computed((): ReadonlySet<string> => {
+      const ids = items.value
+        .filter((item) => kinds.includes(item.kind) && item.annotationId !== null)
+        .map((item) => item.annotationId as string);
+      return ids.length === 0 ? NO_IDS : new Set(ids);
+    });
+  const textAnnotations = annotationsOf(['text']);
+  const assignedAnnotations = annotationsOf(['assigned']);
+
   const newItems = computed(() => rows.value.filter((row) => row.isNew));
   const earlierItems = computed(() => rows.value.filter((row) => !row.isNew));
   const newCount = computed(() => newItems.value.length);
+
+  const ringMarkings = computed((): ReadonlySet<string> => {
+    const p = sources.project.value;
+    if (p === null) return NO_IDS;
+    const { annotations } = projectIndex(p);
+    const ids = new Set<string>();
+    for (const { item } of newItems.value) {
+      const annotation =
+        item.annotationId === null ? undefined : annotations.get(item.annotationId);
+      if (annotation) ids.add(annotation.markingId);
+    }
+    return ids.size === 0 ? NO_IDS : ids;
+  });
+
+  const colorName = computed((): PersonColor => {
+    const me = email.value;
+    const profile =
+      me === null || !sources.people
+        ? null
+        : personFor(peopleDirectory(sources.people.value, sources.threads.value), me);
+    return profile?.color ?? personColorFor(me);
+  });
 
   // Records what the device finds. A field item that appears while the same person works in this session, through a
   // store action or accepting a proposal (the project changed and its revision is above zero), is seen at once; one
@@ -183,6 +232,10 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
     newItems,
     earlierItems,
     newCount,
+    textAnnotations,
+    assignedAnnotations,
+    ringMarkings,
+    colorName,
     markSeen,
     markAllSeen: () => markSeen(newItems.peek().map(({ item }) => item.key)),
     dispose() {
@@ -204,5 +257,6 @@ export function createSessionMentionInbox(
     identity: session.who.effective,
     copyId: session.remember ? (session.storage.copyId ?? null) : null,
     ui,
+    people: session.people.list,
   });
 }

@@ -101,6 +101,19 @@ export const TOKENS: CanvasTokens = {
     glyphGap: 2,
     charWidth: 7,
   },
+  mentionRing: {
+    width: 3,
+    colors: {
+      blue: '#2563b0',
+      teal: '#0f766e',
+      green: '#1e7a46',
+      amber: '#8a5a00',
+      orange: '#b2480f',
+      red: '#c62828',
+      pink: '#b8296b',
+      purple: '#7c3aed',
+    },
+  },
   arrival: { height: 20, pad: 8, gap: 4, gapBelow: 10, nameBand: 24, charWidth: 7 },
   radius: { sm: 4, md: 6 },
 };

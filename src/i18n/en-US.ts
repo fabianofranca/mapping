@@ -1278,6 +1278,8 @@ export const enUS = {
   'issue.accessible-label-missing-part-row':
     'Missing accessible label on the part {part}, row {row}',
   'list.incomplete': 'Incomplete only',
+  'list.mentionsMe': 'Mentions me',
+  'list.responsible': "I'm responsible",
   'list.emptyIncomplete': 'No incomplete annotations.',
   // Details (R5)
   'marking.section': 'Marking',

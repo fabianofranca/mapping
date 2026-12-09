@@ -198,6 +198,8 @@ export function createEditorContextValue(
   const carried = openHistoryReview(open, review, ui);
   // The open perspective: the shown project already comes cropped by it.
   const perspective = createOpenPerspective(store, session.perspective.id);
+  // The inbox keeps its memory in this browser: a History view (`remember: false`) has none, so no inbox.
+  const mentions = createSessionMentionInbox(session, ui);
   return {
     open,
     session,
@@ -221,6 +223,7 @@ export function createEditorContextValue(
         people: session.peopleLookup,
       },
       perspective,
+      mentions,
     ),
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),
@@ -236,8 +239,7 @@ export function createEditorContextValue(
     ),
     // The labels, summaries and review rows read the project's people (decision 18 of stage #4149).
     stopShownPeople: bindShownPeople(session.peopleLookup),
-    // The inbox keeps its memory in this browser: a History view (`remember: false`) has none, so no inbox.
-    mentions: createSessionMentionInbox(session, ui),
+    mentions,
     // The drawing mode the person sees is restored and stored the same way (stage #4347, decision 12).
     stopViewDrawingMode: attachViewDrawingModePersistence(
       ui,

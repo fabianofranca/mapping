@@ -618,6 +618,31 @@ function pageIssues(
  * already comes clipped
  * by it (`review.derived.shownProject`); here it decides the hidden layers.
  */
+/**
+ * What the List's "Mentions me" and "I'm responsible" filters read of the mention inbox (stage #4149, MN7, decision
+ * 23): the annotations with a `text` or an `assigned` item of the current person.
+ */
+export interface MentionFilters {
+  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
+  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
+}
+
+const NO_ANNOTATION_IDS: ReadonlySet<string> = new Set();
+const NO_MENTION_FILTERS: MentionFilters = {
+  textAnnotations: signal(NO_ANNOTATION_IDS),
+  assignedAnnotations: signal(NO_ANNOTATION_IDS),
+};
+
+/** The ids every given set holds; `null` filters (off) do not count, and with none the result is `undefined` (no filter). */
+function intersectOnly(
+  sets: readonly (ReadonlySet<string> | null)[],
+): ReadonlySet<string> | undefined {
+  const on = sets.filter((set): set is ReadonlySet<string> => set !== null);
+  const [first, ...rest] = on;
+  if (first === undefined) return undefined;
+  return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
+}
+
 export function createEditorDerived(
   store: ProjectStore,
   ui: EditorUi,
@@ -625,6 +650,7 @@ export function createEditorDerived(
   components: ComponentSources = NO_COMPONENTS,
   threadSources: ThreadSources = NO_THREAD_SOURCES,
   perspective: ReadonlySignal<Perspective | null> = NO_PERSPECTIVE,
+  mentions: MentionFilters = NO_MENTION_FILTERS,
 ): EditorDerived {
   const project = shown;
 
@@ -902,9 +928,11 @@ export function createEditorDerived(
     if (!p) return [];
     return buildListing(p, p.layers, {
       showEmpty: ui.listShowEmpty.value,
-      onlyAnnotations: ui.listIncompleteOnly.value
-        ? new Set(issues.value.keys())
-        : undefined,
+      onlyAnnotations: intersectOnly([
+        ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
+        ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
+        ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
+      ]),
     });
   });
 

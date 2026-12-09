@@ -268,3 +268,26 @@ test('opening a folder changed while closed lists the mention and the message; M
   await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('a marking that mentions Ana keeps a ring on the canvas until it is selected (MN7)', async ({
+  page,
+}) => {
+  await openChangedFolder(page, true);
+  await page
+    .getByRole('dialog', { name: 'Who are you?' })
+    .getByRole('button', { name: /Ana Souza/ })
+    .click();
+  const mentions = page.getByRole('dialog', { name: 'Mentions to you' });
+  await expect(mentions).toBeVisible();
+  // Close keeps the items new: the ring stays.
+  await mentions.getByRole('button', { name: 'Close', exact: true }).click();
+  const host = page.locator('.canvas-host');
+  await expect(host).toHaveAttribute('data-mention-rings', '1');
+
+  // Selecting the marking sees its items: the ring goes on the next frame.
+  await page
+    .locator('.tree-label', { hasText: /Review card/ })
+    .first()
+    .click();
+  await expect(host).toHaveAttribute('data-mention-rings', '0');
+});

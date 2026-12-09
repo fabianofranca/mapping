@@ -133,6 +133,35 @@ function AnnotationCell({
 }
 
 /**
+ * The "Mentions me" and "I'm responsible" filters (stage #4149, MN7): only for a current person (a History view has
+ * none). Without one the controls are gone, so a filter left on is turned off: it would hide every row with no way back.
+ */
+function MentionFilters() {
+  const { ui, mentions } = useEditor();
+  const hasPerson = mentions.email.value !== null;
+  useEffect(() => {
+    if (hasPerson) return;
+    ui.listMentionsMe.value = false;
+    ui.listResponsible.value = false;
+  }, [hasPerson, ui]);
+  if (!hasPerson) return null;
+  return (
+    <>
+      <Choice
+        checked={ui.listMentionsMe.value}
+        label={t('list.mentionsMe')}
+        onChange={(e) => (ui.listMentionsMe.value = e.currentTarget.checked)}
+      />
+      <Choice
+        checked={ui.listResponsible.value}
+        label={t('list.responsible')}
+        onChange={(e) => (ui.listResponsible.value = e.currentTarget.checked)}
+      />
+    </>
+  );
+}
+
+/**
  * List window (P7): table Marking | Layer | Annotation | Content, grouped by
  * image, with one row per annotation. Choosing a row selects the marking. The
  * filters are "markings without annotation" and "incomplete only".
@@ -179,6 +208,7 @@ export function ListView({ onSelect }: ListViewProps) {
           }
           onChange={(e) => (ui.listIncompleteOnly.value = e.currentTarget.checked)}
         />
+        <MentionFilters />
       </div>
 
       {project.containers.length === 0 && project.markings.length === 0 ? (
