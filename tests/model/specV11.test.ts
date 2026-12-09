@@ -39,21 +39,21 @@ function withDoc(doc: unknown, edit?: (spec: Json) => void): Json {
 
 describe('formatVersion 11: versions', () => {
   it('the current version is 31 and v1 to v11 are still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(34);
+    expect(SPEC_FORMAT_VERSION).toBe(39);
     expect(SPEC_FORMAT_VERSIONS).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-      24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+      24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
     ]);
     for (const v of SPEC_FORMAT_VERSIONS) {
       expect(issuesOf(v11Json(undefined, v)), `v${v}`).toEqual([]);
     }
   });
 
-  it('the invalid-version message lists 1 to 34', () => {
-    expect(issuesOf(v11Json(undefined, 35))).toContainEqual({
+  it('the invalid-version message lists 1 to 39', () => {
+    expect(issuesOf(v11Json(undefined, 40))).toContainEqual({
       path: 'formatVersion',
       message:
-        'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33 or 34',
+        'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38 or 39',
     });
   });
 

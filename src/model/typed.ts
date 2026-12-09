@@ -49,7 +49,7 @@ import type {
 // links with `allowedChildren`/`requiresOwner` and conversion to a free annotation. See
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
-import { checkSimpleValue, isEmptyValue } from './fieldValues';
+import { checkSimpleValue, isEmptyFieldValue, isEmptyValue } from './fieldValues';
 import {
   resolvedPlain,
   styleLinkedValue,
@@ -57,7 +57,12 @@ import {
   valuesWithStyle,
 } from './styleResolve';
 
-export { checkSimpleValue, isEmptyValue, type ValueProblem } from './fieldValues';
+export {
+  checkSimpleValue,
+  isEmptyFieldValue,
+  isEmptyValue,
+  type ValueProblem,
+} from './fieldValues';
 
 /** Initial value of the field: the `default`, `[]` for `table` and `null` for the rest. */
 export function defaultFieldValue(field: SpecField): JsonValue {
@@ -253,7 +258,7 @@ function updateValues(
 
 /** Normalizes (empty text → `null`) and validates the value of a simple field. */
 function checkedSimple(field: SpecSimpleColumn, value: JsonValue): JsonValue {
-  if (isEmptyValue(value)) return null;
+  if (isEmptyFieldValue(field, value)) return null;
   const problem = checkSimpleValue(field, value);
   if (problem) fail(problem, field.key);
   return value;
@@ -493,6 +498,10 @@ export interface ConvertOptions extends NatureOptions {
 export function valueText(value: JsonValue): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  // A `multiple` person field stores a list of emails: read as `a@x.org, b@x.org`, not as JSON.
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    return value.join(', ');
+  }
   return JSON.stringify(value);
 }
 
@@ -578,12 +587,17 @@ export function typedValuesToPairs(
   const pairs: { key: string; value: string }[] = [];
   for (const key of keys) {
     const value = values[key];
-    if (value === undefined || isEmptyValue(value)) continue;
     const field = fields.get(key);
+    if (
+      value === undefined ||
+      (field ? isEmptyFieldValue(field, value) : isEmptyValue(value))
+    ) {
+      continue;
+    }
     const ref = field?.type === 'ref' || !field ? parseRefValue(value) : null;
     if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
-    } else if (Array.isArray(value)) {
+    } else if (Array.isArray(value) && field?.type !== 'person') {
       pairs.push(
         ...tablePairs(p, key, value, field?.type === 'table' ? field : null, texts),
       );

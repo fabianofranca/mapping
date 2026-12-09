@@ -1,3 +1,4 @@
+import { personValueProblem } from './personValue';
 import { isIsoDate, type SpecSimpleColumn } from './spec';
 import { isColorValue, isIconValue } from './specStyles';
 import type { JsonValue } from './types';
@@ -8,6 +9,20 @@ import type { JsonValue } from './types';
 /** Empty field: `null`, absent or empty text. */
 export function isEmptyValue(value: JsonValue | undefined): boolean {
   return value === undefined || value === null || value === '';
+}
+
+/**
+ * Empty for a given field: `isEmptyValue`, and `[]` on a `person` field (a `multiple` list with nobody in it; a
+ * single one never holds a list, so `[]` there is the same empty rather than a wrong shape).
+ */
+export function isEmptyFieldValue(
+  field: { readonly type: string },
+  value: JsonValue | undefined,
+): boolean {
+  return (
+    isEmptyValue(value) ||
+    (field.type === 'person' && Array.isArray(value) && value.length === 0)
+  );
 }
 
 export type ValueProblem = 'invalid-value' | 'unknown-option';
@@ -29,6 +44,8 @@ const CHECKS: { readonly [T in SpecSimpleColumn['type']]: Check } = {
   enum: checkEnum,
   color: (_field, value) => ok(isColorValue(value)),
   icon: (_field, value) => ok(isIconValue(value)),
+  person: (field, value) =>
+    personValueProblem(field.type === 'person' && field.multiple === true, value),
 };
 
 /** Checks a non-empty value against a simple field (or column). */

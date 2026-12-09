@@ -264,6 +264,7 @@ export const templatePtBR: {
   'model.spec.optionsRepeated': 'opções repetidas',
   'model.spec.optionsOnlyEnum': 'só é permitido em enum',
   'model.spec.onlyStringField': 'só é permitido em campo ou coluna string',
+  'model.spec.onlyPersonField': 'só é permitido em campo person',
   'model.spec.notTypeField': '"{key}" não é um campo do tipo',
   'model.spec.linkedRefNotColumn': '"{key}" não é uma coluna da tabela',
   'model.spec.linkedRefNotRefField': '"{key}" deve ser um campo ref',
@@ -621,6 +622,8 @@ export const templatePtBR: {
     'a plataforma "{id}" tem tipos com `path` ({count}), mas não declara `repo`: o agente não sabe em que repositório estão esses arquivos; declare `repo` (formatVersion 5)',
   'model.versions.designUnknownRule': 'o guia de design não tem a regra "{id}"',
   'model.versions.designUnknownParam': 'a regra "{id}" não tem o parâmetro "{name}"',
+  'model.versions.mentionsCompletion':
+    'o @ deste campo abre a lista de pessoas; a regra de completion que casa com @ não é oferecida',
   'model.versions.fieldNew': 'o campo "{key}" do tipo "{typeId}" é novo',
   'model.versions.columnNew':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" é nova',

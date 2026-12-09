@@ -1,0 +1,57 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "card",
+  "name": "Review card",
+  "size": {
+    "width": 240,
+    "height": 96
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "column",
+      "gap": 4
+    },
+    "children": [
+      {
+        "type": "text",
+        "text": {
+          "$field": "summary",
+          "default": "summary"
+        },
+        "font": {
+          "size": 14
+        },
+        "width": "hug"
+      },
+      {
+        "type": "text",
+        "text": {
+          "$field": "owner",
+          "default": "owner"
+        },
+        "font": {
+          "size": 12
+        },
+        "width": "hug"
+      },
+      {
+        "type": "text",
+        "text": {
+          "$field": "watchers",
+          "default": "watchers"
+        },
+        "font": {
+          "size": 12
+        },
+        "width": "hug"
+      }
+    ]
+  },
+  "preview": {
+    "summary": "Review the draft",
+    "owner": "ana@example.org",
+    "watchers": "bia@example.org, caio@example.org"
+  }
+}

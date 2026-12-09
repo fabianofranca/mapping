@@ -89,7 +89,7 @@ const OPTIONS = `${FIELD}.columns[1]`;
 
 describe('formatVersion 34: the nested table column', () => {
   it('34 is the current version and the cap is 4 levels', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(34);
+    expect(SPEC_FORMAT_VERSION).toBe(39);
     expect(SPEC_FORMAT_VERSIONS).toContain(34);
     expect(TABLE_MAX_DEPTH).toBe(4);
   });

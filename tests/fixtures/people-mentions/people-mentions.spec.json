@@ -1,0 +1,46 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 39,
+  "id": "people-mentions",
+  "name": "Test people and mentions",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "review-card",
+          "name": "Review card",
+          "component": "components/card.json",
+          "fields": [
+            {
+              "key": "summary",
+              "type": "string",
+              "label": "Summary",
+              "mentions": true
+            },
+            {
+              "key": "owner",
+              "type": "person",
+              "label": "Owner"
+            },
+            {
+              "key": "watchers",
+              "type": "person",
+              "label": "Watchers",
+              "multiple": true
+            },
+            {
+              "key": "body",
+              "type": "string",
+              "label": "Body",
+              "codeOnly": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

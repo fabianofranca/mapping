@@ -11,7 +11,7 @@ import {
 import { projectIndex } from './projectIndex';
 import { fieldOf, findSpecType } from './specLookup';
 import { typeSlots } from './specSlots';
-import { checkSimpleValue, isEmptyValue } from './typed';
+import { checkSimpleValue, isEmptyFieldValue } from './typed';
 import type { SpecAnnotationType } from './spec';
 import type { AnnotationTypeRef, JsonValue, Marking, Project } from './types';
 
@@ -233,7 +233,7 @@ function valueProblem(
           key,
         });
   }
-  if (isEmptyValue(value)) return null;
+  if (isEmptyFieldValue(field, value)) return null;
   const bad = checkSimpleValue(field, value);
   if (bad === null) return null;
   return problemAt(
