@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draggedComponent } from '../../src/app/componentDrag';
@@ -283,6 +283,22 @@ describe('dragging from the palette', () => {
     renderLibrary(harness);
     pointer('pointerdown', addButton('Button'), 50, 50);
     pointer('pointermove', window, 120, 50);
+    expect(document.querySelector('.palette-drag-ghost')).toBeNull();
+    expect(draggedComponent()).toBeNull();
+  });
+
+  it('unmounting the Palette cancels a drag in progress', async () => {
+    const harness = await libraryHarness();
+    Object.assign(harness.canvas, { setDropTarget: vi.fn() });
+    const { unmount } = render(
+      <EditorContext.Provider value={harness.context}>
+        <LibraryPalette onOpenSpecs={vi.fn()} />
+      </EditorContext.Provider>,
+    );
+    pointer('pointerdown', li('Button'), 50, 50);
+    pointer('pointermove', window, 80, 50);
+    expect(document.querySelector('.palette-drag-ghost')).not.toBeNull();
+    await act(async () => unmount());
     expect(document.querySelector('.palette-drag-ghost')).toBeNull();
     expect(draggedComponent()).toBeNull();
   });

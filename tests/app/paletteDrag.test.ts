@@ -77,6 +77,7 @@ function press(fake: Fake, kind = 'mouse', at = { x: 100, y: 100 }) {
   startPaletteDragPress(e, TYPE, fake.host);
 }
 
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const ghost = () => document.querySelector<HTMLElement>('.palette-drag-ghost');
 
 beforeEach(() => {
@@ -163,16 +164,28 @@ describe('while dragging', () => {
     expect(el?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('over the canvas the target lights up; outside it nothing lights', () => {
+  it('over the canvas the target lights up; outside it nothing lights', async () => {
     const fake = fakeHost();
     press(fake);
     pointer('pointermove', { x: 130, y: 100 });
+    await frame();
     expect(fake.hover).toHaveBeenLastCalledWith(130, 100);
     fake.over = false;
     fake.clear.mockClear();
     pointer('pointermove', { x: 20, y: 20 });
+    await frame();
     expect(fake.clear).toHaveBeenCalled();
     expect(fake.hover).toHaveBeenCalledTimes(1);
+  });
+
+  it('the target is recomputed once per frame, from the latest position', async () => {
+    const fake = fakeHost();
+    press(fake);
+    for (const x of [120, 130, 140, 150]) pointer('pointermove', { x, y: 100 });
+    expect(fake.hover).not.toHaveBeenCalled();
+    await frame();
+    expect(fake.hover).toHaveBeenCalledTimes(1);
+    expect(fake.hover).toHaveBeenCalledWith(150, 100);
   });
 });
 
@@ -269,5 +282,31 @@ describe('ending the drag', () => {
     pointer('pointermove', { x: 150, y: 100 });
     press(fake, 'mouse', { x: 10, y: 10 });
     expect(document.querySelectorAll('.palette-drag-ghost')).toHaveLength(0);
+  });
+
+  it('another mouse button or a context menu cancels', () => {
+    for (const cancel of [
+      () => pointer('pointerdown', { x: 100, y: 100, button: 2 }),
+      () => window.dispatchEvent(new Event('contextmenu')),
+    ]) {
+      const fake = fakeHost();
+      press(fake);
+      pointer('pointermove', { x: 150, y: 100 });
+      expect(ghost()).not.toBeNull();
+      cancel();
+      expect(ghost()).toBeNull();
+      pointer('pointerup', { x: 160, y: 100 });
+      expect(fake.drop).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cancelPaletteDrag ends the drag and a pending frame never lights a target', async () => {
+    const fake = fakeHost();
+    press(fake);
+    pointer('pointermove', { x: 150, y: 100 });
+    cancelPaletteDrag();
+    await frame();
+    expect(ghost()).toBeNull();
+    expect(fake.hover).not.toHaveBeenCalled();
   });
 });

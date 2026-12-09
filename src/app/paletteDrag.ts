@@ -77,14 +77,19 @@ export function startPaletteDragPress(
   const origin = { x: e.clientX, y: e.clientY };
   const holder = e.currentTarget instanceof Element ? e.currentTarget : null;
   let dragging = false;
+  // The target is recomputed at most once per frame, from the latest pointer position.
+  let frame = 0;
 
   const end = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
     window.removeEventListener('pointerdown', onOtherPointer, true);
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('blur', onCancel);
+    window.removeEventListener('contextmenu', onCancel);
     window.removeEventListener('touchmove', preventTouchScroll);
     if (holder?.hasPointerCapture?.(pointerId)) holder.releasePointerCapture(pointerId);
     if (dragging) {
@@ -109,8 +114,12 @@ export function startPaletteDragPress(
 
   const update = (x: number, y: number) => {
     movePaletteDragGhost(x, y);
-    if (host.overCanvas(x, y)) host.hover(x, y);
-    else host.clear();
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (host.overCanvas(x, y)) host.hover(x, y);
+      else host.clear();
+    });
   };
 
   function onMove(ev: PointerEvent) {
@@ -140,9 +149,9 @@ export function startPaletteDragPress(
     end();
   }
 
-  // A second pointer (another finger) cancels.
+  // A second pointer (another finger) or another button of the mouse cancels.
   function onOtherPointer(ev: PointerEvent) {
-    if (ev.pointerId !== pointerId) end();
+    if (ev.pointerId !== pointerId || ev.button !== 0) end();
   }
 
   // Esc during the drag cancels and does not reach the editor shortcuts (the selection stays).
@@ -163,4 +172,5 @@ export function startPaletteDragPress(
   window.addEventListener('pointerdown', onOtherPointer, true);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('blur', onCancel);
+  window.addEventListener('contextmenu', onCancel);
 }

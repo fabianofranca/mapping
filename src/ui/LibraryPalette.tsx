@@ -1,6 +1,6 @@
 import { Fragment } from 'preact';
-import { useState } from 'preact/hooks';
-import { startPaletteDragPress } from '../app/paletteDrag';
+import { useEffect, useState } from 'preact/hooks';
+import { cancelPaletteDrag, startPaletteDragPress } from '../app/paletteDrag';
 import { useComponentDrop } from '../app/useComponentDrop';
 import { t } from '../i18n';
 import {
@@ -88,6 +88,8 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
   // A drop that fails (the library refused it) is told in the Palette, where the drag started.
   const [dropError, setDropError] = useState<string | null>(null);
   const dropHost = useComponentDrop({ setMessage: setDropError });
+  // A drag never outlives the Palette that started it (the window closed, History or review opened).
+  useEffect(() => cancelPaletteDrag, []);
   const draggable =
     !store.locked.value && ui.editing.value && review.proposalId.value === null;
   const { add, labelFor, disabledReason, error } = useAddComponent();
@@ -125,6 +127,7 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
                             // Not from the Add button: it only clicks.
                             if (e.target instanceof Element && e.target.closest('button'))
                               return;
+                            setDropError(null);
                             startPaletteDragPress(e, type, dropHost);
                           }}
                         >
