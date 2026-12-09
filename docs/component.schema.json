@@ -108,6 +108,10 @@
                 "type": ["string", "number", "null"]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "An object field (formatVersion 35 of the specialization): its inner values by key; a table inside is a list of rows without _id, an object inside is another object."
           }
         ]
       }
