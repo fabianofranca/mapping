@@ -510,6 +510,33 @@ describe("the note's table (RN6)", () => {
     expect(mono({ card: 'light', rows: [row('a', '1')] })).toMatch(/mono/i);
     expect(mono({ card: 'light' })).not.toMatch(/mono/i);
     expect(mono({ card: 'sticky', rows: [row('a', '1')] })).not.toMatch(/mono/i);
+    expect(mono({ card: 'compact', rows: [row('a', '1')] })).not.toMatch(/mono/i);
+  });
+
+  it('a Type or Required left on a section row does not turn the column on', () => {
+    const drawn = draw(
+      {
+        card: 'light',
+        rows: [trow('## Request', '', 'x', 'yes'), trow('userId', '{userId}')],
+      },
+      BOX,
+    );
+    expect(named(drawn.root, 'head-type')).toEqual([]);
+    expect(named(drawn.root, 'head-required')).toEqual([]);
+  });
+
+  it('a section row is never filled, and the sticky wraps a long value inside its row', () => {
+    const light = draw({ card: 'light', rows: REQUEST }, BOX);
+    const [section] = named(light.root, 'row').filter(
+      (v) => named(v.node, 'section').length > 0,
+    );
+    expect(section?.node.fills).toEqual([{ type: 'solid', color: 'transparent' }]);
+
+    const long = 'a value that runs on and on about nothing in particular, twice over';
+    const sticky = draw({ card: 'sticky', rows: [row('k', long)] });
+    expect(sticky.warnings).toEqual([]);
+    const [value] = named(sticky.root, 'value');
+    expect(value!.node.width).toBeLessThan(216);
   });
 
   it('a light note with a section and four typed values draws the header Key, Value and Type and the footer', () => {

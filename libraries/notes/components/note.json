@@ -136,7 +136,16 @@
       "hasType": {
         "$gt": [
           {
-            "$length": { "$join": { "field": "rows", "template": { "$field": "type" } } }
+            "$length": {
+              "$join": {
+                "field": "rows",
+                "template": {
+                  "$if": { "$var": "section" },
+                  "then": "",
+                  "else": { "$field": "type" }
+                }
+              }
+            }
           },
           0
         ]
@@ -145,7 +154,14 @@
         "$gt": [
           {
             "$length": {
-              "$join": { "field": "rows", "template": { "$field": "required" } }
+              "$join": {
+                "field": "rows",
+                "template": {
+                  "$if": { "$var": "section" },
+                  "then": "",
+                  "else": { "$field": "required" }
+                }
+              }
             }
           },
           0
@@ -322,7 +338,7 @@
                   },
                   "ellipsis": { "$var": "compact" },
                   "family": {
-                    "$if": { "$and": [{ "$var": "isCard" }, { "$var": "hasRows" }] },
+                    "$if": { "$and": [{ "$var": "isCard" }, { "$var": "table" }] },
                     "then": { "$token": "font-mono" },
                     "else": { "$token": "font-sans" }
                   }
@@ -469,6 +485,9 @@
                       "color": { "$var": "valueInk" },
                       "font": { "size": 12, "lineHeight": 16, "align": "right" },
                       "width": "hug",
+                      "maxWidth": {
+                        "$mul": [{ "$sub": [{ "$size": "width" }, 24] }, 0.6]
+                      },
                       "visible": { "$not": { "$var": "section" } }
                     }
                   ]
@@ -490,7 +509,12 @@
                   "height": "hug",
                   "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
                   "fill": {
-                    "$if": { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] },
+                    "$if": {
+                      "$and": [
+                        { "$not": { "$var": "section" } },
+                        { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
+                      ]
+                    },
                     "then": { "$var": "alt" },
                     "else": "transparent"
                   },
@@ -546,7 +570,12 @@
                   "height": "hug",
                   "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
                   "fill": {
-                    "$if": { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] },
+                    "$if": {
+                      "$and": [
+                        { "$not": { "$var": "section" } },
+                        { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
+                      ]
+                    },
                     "then": { "$var": "alt" },
                     "else": "transparent"
                   },

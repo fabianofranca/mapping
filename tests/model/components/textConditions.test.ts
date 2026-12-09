@@ -100,6 +100,8 @@ describe('$valueKind', () => {
     expect(kindOf(' {user.id} ')).toEqual(['variable']);
     expect(kindOf('{two words}')).toEqual(['text']);
     expect(kindOf('{}')).toEqual(['text']);
+    expect(kindOf('{"a":1}')).toEqual(['text']);
+    expect(kindOf('{a,b}')).toEqual(['text']);
     expect(kindOf('{open')).toEqual(['text']);
   });
 
