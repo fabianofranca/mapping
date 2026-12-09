@@ -368,12 +368,24 @@ describe('PointerInput', () => {
     s.cleanup();
   });
 
-  it('touch: dragging over the selected marking pans, without moving it', () => {
+  it('touch: dragging over the selected marking moves it, with one undo entry', () => {
     const s = setup();
     s.ui.selection.value = { kind: 'marking', id: 'M1' };
     s.drag([400, 400], [450, 430], { kind: 'touch' });
+    expect(s.markingRect('M1')).toEqual({ x: 150, y: 130, width: 600, height: 500 });
+    expect(s.viewport.viewport.value).toMatchObject({ x: 0, y: 0, scale: 1 });
+    expect(s.store.undo()).toBe(true);
+    expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('touch: dragging over an unselected marking pans and does not select it', () => {
+    const s = setup();
+    s.drag([400, 400], [450, 430], { kind: 'touch' });
     expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
     expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30, scale: 1 });
+    expect(s.ui.selection.value).toBeNull();
     s.cleanup();
   });
 
@@ -1509,12 +1521,16 @@ describe('PointerInput: multiple selection', () => {
       s.cleanup();
     });
 
-    it('touch: dragging over the multiple selection pans, without moving anything', () => {
+    it('touch: dragging over the multiple selection moves the set, with one undo entry', () => {
       const s = groupSetup();
       selectItems(s.ui, [im('I1'), im('I2')]);
       s.drag([1300, 300], [1350, 330], { kind: 'touch' });
+      expect(s.containerOf('I2')?.placement).toEqual({ x: 1150, y: 30, scale: 1 });
+      expect(s.containerOf('I1')?.placement).toEqual({ x: 50, y: 30, scale: 1 });
+      expect(s.viewport.viewport.value).toMatchObject({ x: 0, y: 0, scale: 1 });
+      expect(s.store.undo()).toBe(true);
       expect(s.containerOf('I2')?.placement).toEqual({ x: 1100, y: 0, scale: 1 });
-      expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30, scale: 1 });
+      expect(s.store.canUndo.value).toBe(false);
       s.cleanup();
     });
 
