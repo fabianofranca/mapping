@@ -114,11 +114,14 @@ export function proposalIndex(p: Pick<Proposal, 'changes'>): ProposalIndex {
 function closure(
   start: readonly string[],
   edges: ReadonlyMap<string, readonly string[]>,
+  /** Nodes that are reached but not walked through (their own neighbors are not visited). */
+  opaque?: ReadonlySet<string>,
 ): string[] {
   const seen = new Set(start);
   const queue = [...start];
   const out: string[] = [];
   for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+    if (opaque?.has(id) && !start.includes(id)) continue;
     for (const next of edges.get(id) ?? []) {
       if (seen.has(next)) continue;
       seen.add(next);
@@ -141,8 +144,10 @@ export function requiredChanges(
 export function dependentChanges(
   p: Pick<Proposal, 'changes'>,
   changeIds: readonly string[],
+  /** Changes reached but not walked through: their own dependents are left out. */
+  opaque?: ReadonlySet<string>,
 ): string[] {
-  return closure(changeIds, proposalIndex(p).dependents);
+  return closure(changeIds, proposalIndex(p).dependents, opaque);
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +167,12 @@ export interface ReviewTree {
   readonly nodes: ReadonlyMap<string, ReviewNode>;
   /** All the target's changes (the level and everything below), in the proposal's order. */
   changeIdsOf(target: ReviewTarget): readonly string[];
+  /**
+   * Creations whose entity already exists in the project (conflicts: the library the proposal updates was
+   * already updated on opening). Rejecting one leaves the entity as it is, so what cites it keeps what it needs
+   * and is not rejected along (CL1, finding 1.5 of #4525).
+   */
+  readonly present: ReadonlySet<string>;
 }
 
 function nodeKey(level: ReviewLevel, id: string | null): string {
@@ -318,9 +329,15 @@ export function reviewTree(p: Proposal, project: Project): ReviewTree {
     all.set(nodeKey(level, null), []);
   }
   const changes = proposalIndex(p).changes;
+  const present = new Set(
+    p.changes
+      .filter((c) => c.kind === 'create' && currentValue(project, c) !== undefined)
+      .map((c) => c.id),
+  );
   return {
     root,
     nodes,
+    present,
     changeIdsOf: (target) => {
       if (target.level === 'change') {
         return target.id !== null && changes.has(target.id) ? [target.id] : [];
@@ -411,7 +428,9 @@ export type DecideResult =
  * - accepting requires what the changes require (creation of the item, of the ancestors, of
  *   the layer…, and, for a removal, the cascade), which also becomes accepted;
  * - rejecting rejects what depends on them (what is inside the created item, what cites
- *   the item, and, in the cascade of a removal, the removal of whoever causes it);
+ *   the item, and, in the cascade of a removal, the removal of whoever causes it), except when the
+ *   created entity already exists in the project (`tree.present`: rejecting keeps it, so its dependents
+ *   still have what they cite);
  * - clearing removes the acceptance of what depended on them.
  * Applied changes do not change. Only an open proposal accepts decisions.
  */
@@ -435,9 +454,21 @@ export function decide(
   };
   for (const id of targets) set(id, state);
   if (state === 'accepted') {
-    for (const id of requiredChanges(p, targets)) set(id, 'accepted');
+    for (const id of requiredChanges(p, targets)) {
+      // A present creation the reviewer rejected stays rejected: the entity is already in the project, and
+      // accepting it again would only make the application fail with `entity-exists`.
+      if (tree.present.has(id) && next[id]?.state === 'rejected') continue;
+      set(id, 'accepted');
+    }
   } else if (state === 'rejected') {
-    for (const id of dependentChanges(p, targets)) set(id, 'rejected');
+    // A present creation reached as a dependent is rejected, but the rejection stops there: rejecting it
+    // keeps the entity, so what cites it still has what it needs.
+    const depend = dependentChanges(
+      p,
+      targets.filter((id) => !tree.present.has(id)),
+      tree.present,
+    );
+    for (const id of depend) set(id, 'rejected');
   } else {
     for (const id of dependentChanges(p, targets)) {
       if (next[id]?.state === 'accepted') set(id, null);

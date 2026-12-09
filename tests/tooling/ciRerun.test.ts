@@ -43,6 +43,8 @@ describe('expected jobs, read from ci.yml', () => {
       'coverage',
       'build',
       'check',
+      'e2e-shard (1)',
+      'e2e-shard (2)',
       'e2e',
     ]);
   });
@@ -82,6 +84,8 @@ describe('rerun decision', () => {
       'test (2)',
       'test (4)',
       'build',
+      'e2e-shard (1)',
+      'e2e-shard (2)',
       'e2e',
     ]);
   });
@@ -126,6 +130,28 @@ describe('rerun decision', () => {
     expect(decision.rerun).toBe(true);
     expect(decision.abandoned).toEqual(['test (4)']);
     expect(decision.reason).toBe('abandonados test (4)');
+  });
+
+  // Stage #4525, phase AT4: the `e2e` aggregator fails when a shard's runner is abandoned, as `coverage` does with a test shard.
+  it('an abandoned e2e-shard with a red e2e aggregator reruns', () => {
+    const jobs = replace(without(allOk, 'e2e-shard (2)'), bad('e2e'));
+    const decision = decide({ expected, jobs });
+    expect(decision.rerun).toBe(true);
+    expect(decision.abandoned).toEqual(['e2e-shard (2)']);
+    expect(decision.reason).toBe('abandonados e2e-shard (2)');
+  });
+
+  it('a red e2e-shard is a legitimate failure and does not rerun', () => {
+    const jobs = replace(replace(allOk, bad('e2e-shard (1)')), bad('e2e'));
+    const decision = decide({ expected, jobs });
+    expect(decision.rerun).toBe(false);
+    expect(decision.reason).toBe('falha legítima (e2e-shard (1), e2e)');
+  });
+
+  it('a red e2e aggregator with every shard present is a legitimate failure', () => {
+    const decision = decide({ expected, jobs: replace(allOk, bad('e2e')) });
+    expect(decision.rerun).toBe(false);
+    expect(decision.reason).toBe('falha legítima (e2e)');
   });
 
   it('a red coverage with no abandoned test is a legitimate failure', () => {
