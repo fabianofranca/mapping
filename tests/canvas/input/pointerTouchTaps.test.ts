@@ -13,7 +13,12 @@ import {
 import { arrowProject } from '../../model/arrowFixtures';
 import { canvasProject, editorFor } from '../harness';
 
+// A manual clock for `performance.now()`: the double tap compares the time between two taps.
+let clock = 0;
+
 function setup(project = canvasProject()) {
+  clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
   const editor = editorFor(project, false);
   const container = document.createElement('div');
   document.body.append(container);
@@ -45,7 +50,7 @@ function setup(project = canvasProject()) {
   const tap = (x: number, y: number, wait = 400, pointerType = 'touch') => {
     fire('pointerdown', x, y, pointerType);
     fire('pointerup', x, y, pointerType);
-    vi.advanceTimersByTime(wait);
+    clock += wait;
   };
   return {
     ...editor,
@@ -74,12 +79,11 @@ const M3 = [1200, 100] as const;
 const VOID = [20, 900] as const;
 
 afterEach(() => {
-  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('PointerInput: touch taps with a multi-selection (decision 14)', () => {
   it('adds an item, removes one and leaves the others alone', () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     s.tap(...M1);
@@ -92,7 +96,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
   });
 
   it('with one item left, a tap selects as today and a repeated tap goes up the chain', () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     s.tap(...M2); // removes M2: M3 is left alone
@@ -105,7 +108,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
   });
 
   it('a tap on empty space clears the selection', () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     s.tap(...VOID);
@@ -114,7 +116,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
   });
 
   it("a tap on the primary's resize handle keeps the selection", () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     const before = s.ids();
@@ -124,7 +125,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
   });
 
   it('in review a tap is a plain tap', () => {
-    vi.useFakeTimers();
     const s = setup();
     s.setReviewing(true);
     selectItems(s.ui, [mk('M2'), mk('M3')]);
@@ -134,7 +134,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
   });
 
   it('the mouse is unchanged: a plain click replaces the multi-selection', () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     s.tap(...M1, 400, 'mouse');
@@ -145,7 +144,6 @@ describe('PointerInput: touch taps with a multi-selection (decision 14)', () => 
 
 describe('PointerInput: double tap (decision 15)', () => {
   it('on a marking with nothing selected selects it with its content, the marking as primary', () => {
-    vi.useFakeTimers();
     const s = setup();
     s.tap(...M1, 100);
     s.tap(...M1, 0);
@@ -155,7 +153,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it('with a multi-selection active it is two toggles and nothing else', () => {
-    vi.useFakeTimers();
     const s = setup();
     selectItems(s.ui, [mk('M2'), mk('M3')]);
     s.tap(...M1, 100);
@@ -165,7 +162,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it('two taps too far apart in time or in space are not a double tap', () => {
-    vi.useFakeTimers();
     const s = setup();
     s.tap(...M1, DOUBLE_TAP_MS + 100);
     s.tap(...M1, 0);
@@ -179,7 +175,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it("the browser's dblclick for a touch does nothing more", () => {
-    vi.useFakeTimers();
     const s = setup();
     s.tap(...M1, 400);
     s.container.dispatchEvent(
@@ -190,7 +185,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it('in review it is two plain taps', () => {
-    vi.useFakeTimers();
     const s = setup();
     s.setReviewing(true);
     s.tap(...M1, 100);
@@ -200,7 +194,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it("on the selected arrow's waypoint removes it, in one undo entry", () => {
-    vi.useFakeTimers();
     const project = setArrowRoute(setArrowStyle(arrowProject(), 'r1', 'straight'), 'r1', [
       { x: 700, y: 300 },
       { x: 700, y: 500 },
@@ -219,7 +212,6 @@ describe('PointerInput: double tap (decision 15)', () => {
   });
 
   it("a double tap within the finger's reach of the waypoint (15 px) removes it", () => {
-    vi.useFakeTimers();
     const project = setArrowRoute(setArrowStyle(arrowProject(), 'r1', 'straight'), 'r1', [
       { x: 700, y: 300 },
       { x: 700, y: 500 },
