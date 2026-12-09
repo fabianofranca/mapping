@@ -8,5 +8,5 @@
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3604480 para 3620864, pela regra do orçamento; acima dos limites, `bug` #4683 para o dono revisar
+- Ceiling of `dist/index.html` went up 16 KiB, from 3604480 to 3620864 bytes, by the budget rule; above the limits, bug #4683 for the owner to review.
 - Stage in progress (#4150): The rich note — notes library version 9 with a kind chip, formatted text, links, card looks, the note's table and a dashed arrow. The entries of each phase are added as the phases land.
