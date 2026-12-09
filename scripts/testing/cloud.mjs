@@ -22,7 +22,7 @@
 // Never: register `page.on('filechooser')` or `waitForEvent('filechooser')`, or use
 // `setInputFiles` as a shortcut (rule of the "Never" section of docs/TESTING-NUVEM.md); never send Enter to
 // a GTK file/folder picker or a "Save as" — only alt+o / alt+s / alt+c.
-/* global document, location, CSS, MutationObserver, DataTransfer, DragEvent -- only inside the functions that run on the page */
+/* global document, location, CSS, MutationObserver, PointerEvent -- only inside the functions that run on the page */
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -1709,10 +1709,12 @@ function paletteGroupsOf({ tipo }) {
 }
 
 /**
- * Fires the Palette drag through events (runs on the page): `dragstart`, `dragover`, `drop`,
- * `dragend`. Returns `{ ok: true }` or `{ motivo }`: "the item '<type>' disappeared from the
- * Palette" or "the point (x, y) does not fall on the canvas (<element>)" (no element at the point;
- * the check of being inside the `.canvas-host` is `onCanvas`'s, done by `paletteDrag` beforehand).
+ * Fires the Palette drag through pointer events (runs on the page): `pointerdown` on the item,
+ * a few `pointermove` toward the point (the first one past the 6 px threshold, so the drag
+ * starts) and `pointerup` under it. Returns `{ ok: true }` or `{ motivo }`: "the item '<type>'
+ * disappeared from the Palette" or "the point (x, y) does not fall on the canvas (<element>)" (no
+ * element at the point; the check of being inside the `.canvas-host` is `onCanvas`'s, done by
+ * `paletteDrag` beforehand).
  */
 function syntheticPaletteDrag({ tipo, to, grupo }) {
   const groups = grupo
@@ -1729,21 +1731,30 @@ function syntheticPaletteDrag({ tipo, to, grupo }) {
     return {
       motivo: `the point (${to.x}, ${to.y}) does not fall on the canvas (nothing)`,
     };
-  const data = new DataTransfer();
-  const fire = (el, type) =>
+  const box = item.getBoundingClientRect();
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const fire = (el, type, point) =>
     el.dispatchEvent(
-      new DragEvent(type, {
+      new PointerEvent(type, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: data,
-        clientX: to.x,
-        clientY: to.y,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: 0,
+        clientX: point.x,
+        clientY: point.y,
       }),
     );
-  fire(item, 'dragstart');
-  fire(target, 'dragover');
-  fire(target, 'drop');
-  fire(item, 'dragend');
+  fire(item, 'pointerdown', from);
+  const steps = 5;
+  for (let i = 1; i <= steps; i += 1) {
+    fire(target, 'pointermove', {
+      x: from.x + ((to.x - from.x) * i) / steps,
+      y: from.y + ((to.y - from.y) * i) / steps,
+    });
+  }
+  fire(target, 'pointerup', to);
   return { ok: true };
 }
 
@@ -1773,10 +1784,10 @@ async function countMarkings(projectDir) {
  * Drags a type from the open Palette to a screen point (stage #1256, decision 7; #1533, decisions
  * 9 and 10). Finds the item by the `.library-type-name` with the exact text (two groups with the
  * same type: throws with the list of groups; `{ grupo }`, the `aria-label` of the
- * `section.library-group`, chooses), does the native drag through Playwright's mouse (`move` on
+ * `section.library-group`, chooses), does the drag through Playwright's mouse (`move` on
  * the item, `down`, `move` in `steps` steps to `to`, `up`) and checks that the project folder's
- * `mapping.json` gained a marking. Without a new marking, redoes it through events (`dragstart` on
- * the item; `dragover`, `drop` and `dragend` under the point, which must be on the `.canvas-host`);
+ * `mapping.json` gained a marking. Without a new marking, redoes it through pointer events (`pointerdown` on
+ * the item; `pointermove` steps and `pointerup` under the point, which must be on the `.canvas-host`);
  * if the native one created it, the synthetic one does not run. With none, throws "the Palette
  * drag did not create the instance"; a synthetic one that could not run throws the reason.
  * `projectDir` is required (in the `run` body, the `run` folder applies): without it throws

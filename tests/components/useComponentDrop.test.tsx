@@ -1,12 +1,13 @@
 import { cleanup, render } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMPONENT_DRAG_MIME, setDraggedComponent } from '../../src/app/componentDrag';
-import { useComponentDrop, type ComponentDrop } from '../../src/app/useComponentDrop';
+import { setDraggedComponent } from '../../src/app/componentDrag';
+import type { PaletteDragHost } from '../../src/app/paletteDrag';
+import { useComponentDrop } from '../../src/app/useComponentDrop';
 import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { libraryHarness } from './libraryHarness';
 
-// ME2: dropping on the canvas a type dragged from the palette.
+// ME2 (T4, stage #4733): dropping on the canvas, at a client point, a type dragged from the palette.
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -17,22 +18,12 @@ afterEach(() => {
   setDraggedComponent(null);
 });
 
-function event(type: string, point = { x: 0, y: 0 }): DragEvent {
-  const e = new Event(type, { cancelable: true }) as DragEvent;
-  Object.defineProperty(e, 'dataTransfer', {
-    value: { types: [COMPONENT_DRAG_MIME], dropEffect: 'none' },
-  });
-  Object.defineProperty(e, 'clientX', { value: point.x });
-  Object.defineProperty(e, 'clientY', { value: point.y });
-  return e;
-}
-
 async function setup(options: { readOnly?: boolean } = {}) {
   const harness = await libraryHarness(options);
   const setDropTarget = vi.fn();
   const canvasPointAt = vi.fn((x: number, y: number) => ({ x, y }));
   Object.assign(harness.canvas, { setDropTarget, canvasPointAt });
-  let drop: ComponentDrop | undefined;
+  let drop: PaletteDragHost | undefined;
   const setMessage = vi.fn();
   const Probe = () => {
     drop = useComponentDrop({ setMessage });
@@ -59,12 +50,10 @@ describe('dropping a palette type on the canvas', () => {
       y: (image?.placement.y ?? 0) + 150,
     };
     const before = s.harness.project().markings.length;
-    const over = event('dragover', point);
-    s.handlers().onDragOver(over);
-    expect(over.defaultPrevented).toBe(true);
+    s.handlers().hover(point.x, point.y);
     expect(s.setDropTarget).toHaveBeenLastCalledWith({ containerId: 'I1' });
 
-    s.handlers().onDrop(event('drop', point));
+    s.handlers().drop(point.x, point.y);
     const project = s.harness.project();
     expect(project.markings).toHaveLength(before + 1);
     const created = project.markings.at(-1);
@@ -81,14 +70,14 @@ describe('dropping a palette type on the canvas', () => {
       x: (image?.placement.x ?? 0) + 200,
       y: (image?.placement.y ?? 0) + 150,
     };
-    s.handlers().onDrop(event('drop', point));
+    s.handlers().drop(point.x, point.y);
     expect(add).toHaveBeenCalledTimes(1);
     expect(add.mock.calls[0]?.[0].drawings).toBeDefined();
   });
 
   it('in the empty space far from everything: canvas marking', async () => {
     const s = await setup();
-    s.handlers().onDrop(event('drop', { x: -5000, y: -5000 }));
+    s.handlers().drop(-5000, -5000);
     const created = s.harness.project().markings.at(-1);
     expect(created?.containerId).toBeNull();
     expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: created?.id });
@@ -102,7 +91,7 @@ describe('dropping a palette type on the canvas', () => {
       x: (image?.placement.x ?? 0) + 200,
       y: (image?.placement.y ?? 0) + 150,
     };
-    s.handlers().onDrop(event('drop', point));
+    s.handlers().drop(point.x, point.y);
     const column = s.harness.project().markings.at(-1);
     expect(column).toBeDefined();
     const rect = column?.rect;
@@ -113,24 +102,22 @@ describe('dropping a palette type on the canvas', () => {
     };
 
     setDraggedComponent({ specId: 'material3', typeId: 'm3-button' });
-    s.handlers().onDragOver(event('dragover', inside));
+    s.handlers().hover(inside.x, inside.y);
     expect(s.setDropTarget).toHaveBeenLastCalledWith(
       expect.objectContaining({
         containerId: column?.containerId,
         markingId: column?.id,
       }),
     );
-    s.handlers().onDrop(event('drop', inside));
+    s.handlers().drop(inside.x, inside.y);
     expect(s.harness.project().markings.at(-1)?.parentId).toBe(column?.id);
   });
 
   it('read-only: does not accept', async () => {
     const s = await setup({ readOnly: true });
     const before = s.harness.project().markings.length;
-    const over = event('dragover');
-    s.handlers().onDragOver(over);
-    expect(over.defaultPrevented).toBe(false);
-    s.handlers().onDrop(event('drop'));
+    expect(s.handlers().accepts()).toBe(false);
+    s.handlers().drop(0, 0);
     expect(s.harness.project().markings).toHaveLength(before);
   });
 
@@ -138,19 +125,38 @@ describe('dropping a palette type on the canvas', () => {
     const s = await setup();
     s.harness.ui.editing.value = false;
     const before = s.harness.project().markings.length;
-    const over = event('dragover');
-    s.handlers().onDragOver(over);
-    expect(over.defaultPrevented).toBe(false);
-    s.handlers().onDrop(event('drop'));
+    expect(s.handlers().accepts()).toBe(false);
+    s.handlers().drop(0, 0);
     expect(s.harness.project().markings).toHaveLength(before);
   });
 
-  it('drag without the component MIME is ignored', async () => {
+  it('a refused library call tells the message and writes nothing', async () => {
     const s = await setup();
-    const e = new Event('dragover', { cancelable: true }) as DragEvent;
-    Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'] } });
-    s.handlers().onDragOver(e);
-    expect(e.defaultPrevented).toBe(false);
-    expect(s.setDropTarget).not.toHaveBeenCalled();
+    vi.spyOn(s.harness.actions, 'addComponent').mockReturnValue({
+      ok: false,
+      error: 'no-such-type',
+    } as never);
+    const before = s.harness.project().markings.length;
+    s.handlers().drop(-5000, -5000);
+    expect(s.setMessage).toHaveBeenCalledTimes(1);
+    expect(s.setMessage.mock.calls[0]?.[0]).toEqual(expect.any(String));
+    expect(s.harness.project().markings).toHaveLength(before);
+  });
+
+  it('without a dragged type: nothing is written', async () => {
+    const s = await setup();
+    setDraggedComponent(null);
+    const before = s.harness.project().markings.length;
+    s.handlers().drop(-5000, -5000);
+    expect(s.harness.project().markings).toHaveLength(before);
+  });
+
+  it('a drop is one undo entry', async () => {
+    const s = await setup();
+    const before = s.harness.project().markings.length;
+    s.handlers().drop(-5000, -5000);
+    expect(s.harness.project().markings).toHaveLength(before + 1);
+    s.harness.store.undo();
+    expect(s.harness.project().markings).toHaveLength(before);
   });
 });
