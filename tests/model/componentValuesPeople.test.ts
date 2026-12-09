@@ -135,3 +135,52 @@ describe('the drawing cache with people', () => {
     expect(second.drawings).toBe(first.drawings);
   });
 });
+
+describe('a reference to a person or mentions field', () => {
+  const linked = peopleLibrary({
+    spec: (spec) => {
+      spec.layers[0].annotationTypes[0].fields.push({
+        key: 'link',
+        type: 'ref',
+        accepts: { free: true },
+      });
+    },
+  });
+  const type = linked.base.specializations
+    .flatMap((s) => s.spec?.layers ?? [])
+    .flatMap((l) => l.annotationTypes)
+    .find((t) => t.id === 'review-card') as SpecAnnotationType;
+
+  function linkedTo(key: string, value: unknown): Record<string, unknown> {
+    let p = addCard(linked, linked.base, 'M1', { x: 0, y: 0, width: 240, height: 96 });
+    p = addCard(linked, p, 'M2', { x: 300, y: 0, width: 240, height: 96 });
+    p = setFieldValue(p, 'A_M2', key, value as never);
+    // Written straight into the annotation: the `ref` rules of `accepts` are not what this test is about.
+    p = {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'A_M1'
+          ? { ...a, values: { ...a.values, link: { annotationId: 'A_M2', key } } }
+          : a,
+      ),
+    };
+    const annotation = p.annotations.find((a) => a.id === 'A_M1')!;
+    return drawingValues(p, annotation, type, DEFAULT_LABEL_TEXTS, WITH_ANA).values;
+  }
+
+  it('reads a person field as its names', () => {
+    expect(linkedTo('owner', ANA).link).toBe('Ana');
+  });
+
+  it('reads a multiple person field as its names', () => {
+    expect(linkedTo('watchers', [ANA, BRUNO]).link).toBe(`Ana, ${BRUNO}`);
+  });
+
+  it('reads a mentions field with @Name', () => {
+    expect(linkedTo('summary', `Ask @[${ANA}]`).link).toBe('Ask @Ana');
+  });
+
+  it('reads another text field as it is stored', () => {
+    expect(linkedTo('body', `Ask @[${ANA}]`).link).toBe(`Ask @[${ANA}]`);
+  });
+});

@@ -986,7 +986,12 @@ export function createEditorDerived(
     if (!p || all.size === 0) return NO_RESIZE_AXES;
     const next = new Map<string, ResizeAxes>();
     for (const id of all.keys()) {
-      const fields = sizeFieldsOf(p, components.catalog.value, id);
+      const fields = sizeFieldsOf(
+        p,
+        components.catalog.value,
+        id,
+        components.people?.value,
+      );
       next.set(id, {
         width: fields.width !== undefined,
         height: fields.height !== undefined,

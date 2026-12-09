@@ -27,8 +27,16 @@ export interface PeopleLibrary {
   readonly base: Project;
 }
 
-export function peopleLibrary(options: { readonly hug?: boolean } = {}): PeopleLibrary {
-  const parsed = parseSpec(JSON.parse(read('people-mentions.spec.json')));
+export function peopleLibrary(
+  options: {
+    readonly hug?: boolean;
+    /** An edit of the specialization file (a field added, …). */
+    readonly spec?: (spec: Record<string, any>) => void;
+  } = {},
+): PeopleLibrary {
+  const raw = JSON.parse(read('people-mentions.spec.json')) as Record<string, any>;
+  options.spec?.(raw);
+  const parsed = parseSpec(raw);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   const card = JSON.parse(read('components/card.json')) as Record<string, unknown>;
   const edited = options.hug

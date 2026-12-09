@@ -59,13 +59,13 @@ function peopleText(
 
 /** The value of a top-level field that is neither a table nor a `ref`: the people's text, or the simple value. */
 function plainValue(
-  field: SpecField,
+  field: SpecField | SpecColumn | null,
   value: JsonValue | undefined,
   people: PeopleLookup | undefined,
 ): FieldValue {
   if (value === undefined || isEmptyValue(value)) return null;
-  if (field.type === 'person' || isMentionsField(field))
-    return peopleText(field, value, people);
+  if (field !== null && (field.type === 'person' || isMentionsField(field)))
+    return peopleText(field as SpecField, value, people);
   return simpleValue(field, value);
 }
 
@@ -115,6 +115,7 @@ function refValue(
   value: JsonValue,
   warnings: ModelMessage[],
   texts: LabelTexts,
+  people?: PeopleLookup,
 ): FieldValue {
   const ref = parseRefValue(value);
   const target = ref === null ? null : resolveRef(p, ref);
@@ -149,7 +150,8 @@ function refValue(
         );
         return null;
       }
-      return simpleValue(target.field, raw);
+      // A target that is a `person` or `mentions` field reads as the drawing of that field does (the names).
+      return plainValue(target.field, raw, people);
     }
   }
 }
@@ -170,6 +172,7 @@ function tableValue(
   value: JsonValue | undefined,
   warnings: ModelMessage[],
   texts: LabelTexts,
+  people?: PeopleLookup,
 ): readonly FieldRow[] {
   return tableRows(value).map((row, index) => {
     const out: Record<string, string | number | null | readonly FieldRow[]> = {};
@@ -177,12 +180,21 @@ function tableValue(
       const cell = row[column.key];
       const at = `${path}[${index + 1}].${column.key}`;
       if (column.type === 'table') {
-        out[column.key] = tableValue(p, annotation, column, at, cell, warnings, texts);
+        out[column.key] = tableValue(
+          p,
+          annotation,
+          column,
+          at,
+          cell,
+          warnings,
+          texts,
+          people,
+        );
       } else if (column.type === 'ref') {
         out[column.key] =
           cell === undefined || isEmptyValue(cell)
             ? null
-            : (refValue(p, annotation, at, cell, warnings, texts) as
+            : (refValue(p, annotation, at, cell, warnings, texts, people) as
                 string | number | null);
       } else {
         out[column.key] = simpleValue(column, cell) as string | number | null;
@@ -230,12 +242,13 @@ export function drawingValues(
         value,
         warnings,
         texts,
+        people,
       );
     } else if (field.type === 'ref') {
       values[field.key] =
         value === undefined || isEmptyValue(value)
           ? null
-          : refValue(p, annotation, field.key, value, warnings, texts);
+          : refValue(p, annotation, field.key, value, warnings, texts, people);
     } else {
       values[field.key] = plainValue(field, value, people);
     }
