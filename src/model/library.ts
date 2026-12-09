@@ -1,3 +1,4 @@
+import { lintCatalogMarkdown } from './catalogMarkdownLint';
 import type { ComponentFile } from './components/componentFormat';
 import { componentSlots, slotKey } from './components/slots';
 import { resolvePath, type TextFile } from './components/library';
@@ -492,8 +493,19 @@ function citedMarkdown(
   const file = pkg.byPath.get(path);
   if (file === undefined) {
     out.fileNotFound(pkg.specPath, at, path);
-  } else if ((file.text ?? '').trim() === '') {
+  } else {
+    checkMarkdownFile(path, file.text, out);
+  }
+}
+
+/** An empty cited `.md` warns `library.emptyDoc`; any other one gets the Catalog block lint. */
+function checkMarkdownFile(path: string, text: string | undefined, out: Collector): void {
+  if ((text ?? '').trim() === '') {
     out.warning(path, '', 'library.emptyDoc');
+    return;
+  }
+  for (const w of lintCatalogMarkdown(text ?? '')) {
+    out.warning(path, '', w.code, { line: w.line, ...w.params });
   }
 }
 
@@ -509,8 +521,8 @@ function documentChecks(pkg: Package, referenced: Set<string>, out: Collector): 
     const file = pkg.byPath.get(path);
     if (file === undefined) {
       out.fileNotFound(pkg.specPath, `documents[${i}].doc`, path);
-    } else if ((file.text ?? '').trim() === '') {
-      out.warning(path, '', 'library.emptyDoc');
+    } else {
+      checkMarkdownFile(path, file.text, out);
     }
   });
 }

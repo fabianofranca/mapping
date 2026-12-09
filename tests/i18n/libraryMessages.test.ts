@@ -358,6 +358,33 @@ describe('library validator messages', () => {
     );
   });
 
+  it('FN3: the Catalog markdown warnings have a pt-BR text with the same parameters', () => {
+    const codes = [
+      'library.mdFrontUnclosed',
+      'library.mdFrontKey',
+      'library.mdFrontTags',
+      'library.mdFrontLength',
+      'library.mdCallout',
+      'library.mdFactsLine',
+      'library.mdFactsMax',
+      'library.mdMore',
+    ] as const;
+    for (const code of codes) {
+      expect(isModelMessageTemplateCode(code), code).toBe(true);
+      const pt = (templatePtBR as Readonly<Record<string, string | undefined>>)[
+        `model.${code}`
+      ];
+      expect(pt, code).toBeTruthy();
+      const params = (t: string) => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+      expect(params(pt ?? ''), code).toEqual(
+        params(templateMessage(code, {}).text.replace(/\{(\w+)\}/g, '{$1}')),
+      );
+    }
+    expect(ptBRText(modelMessage('library.mdMore', { count: 3 }, 'x'))).toBe(
+      '… e mais 3',
+    );
+  });
+
   it('en-US: no Portuguese word outside the parameters', () => {
     locale.value = 'en-US';
     for (const issue of allIssues()) {
