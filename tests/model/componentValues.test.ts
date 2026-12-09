@@ -14,6 +14,7 @@ import {
 import { SPEC_ID, componentProject, testSpec } from './componentFixtures';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
 import { nestedSpec, nestedWorld } from './nestedFixtures';
+import { objectProject, objectSpec } from './objectFixtures';
 
 const CHIP_TYPE = chipSpec().layers[0]!.annotationTypes.find((t) => t.id === 'chip')!;
 const TEXT = (testSpec().layers[0]?.annotationTypes ?? []).find((t) => t.id === 'text')!;
@@ -295,6 +296,90 @@ describe('drawingValues with nested rows (NT6, decision 24)', () => {
         'value.refBroken',
         { key: 'picks[1].inner[2].target' },
         'broken reference: picks[1].inner[2].target',
+      ),
+    ]);
+  });
+});
+
+describe('drawingValues with object fields (OB5)', () => {
+  const type = (id: string) =>
+    objectSpec().layers[0]!.annotationTypes.find((t) => t.id === id)!;
+
+  it('an object is a nested value with every inner key; an absent object has every key empty; inner tables are rows', () => {
+    let p = objectProject();
+    p = setFieldValue(p, 'A', 'variant.kind', 'photo');
+    p = setFieldValue(p, 'A', 'variant.url', 'u.png');
+    const { values, warnings } = drawingValues(p, annotation(p, 'A'), type('avatar'));
+    expect(warnings).toEqual([]);
+    expect(values.variant).toEqual({
+      kind: 'photo',
+      category: null,
+      label: null,
+      url: 'u.png',
+      size: 12,
+    });
+    expect(values.meta).toEqual({ owner: null, deep: { note: null, count: null } });
+    expect(values.filters).toEqual({ mode: 'all', chips: [] });
+    const bare = withValues(p, 'A', { variant: null, meta: 7 });
+    const out = drawingValues(bare, annotation(bare, 'A'), type('avatar')).values;
+    expect(out.variant).toEqual({
+      kind: null,
+      category: null,
+      label: null,
+      url: null,
+      size: null,
+    });
+    expect(out.meta).toEqual({ owner: null, deep: { note: null, count: null } });
+  });
+
+  it('an inner ref is resolved one level and warns with the dotted path', () => {
+    let p = objectProject();
+    p = setFieldValue(p, 'A2', 'form.fieldName', 'email');
+    p = setFieldValue(p, 'A', 'meta.owner', {
+      annotationId: 'A2',
+      key: 'form.fieldName',
+    });
+    const ok = drawingValues(p, annotation(p, 'A'), type('avatar'));
+    expect((ok.values.meta as Record<string, unknown>).owner).toBe('email');
+    expect(ok.warnings).toEqual([]);
+    const broken = withValues(p, 'A', {
+      meta: { owner: { annotationId: 'ZZ', key: 'x' } },
+    });
+    const out = drawingValues(broken, annotation(broken, 'A'), type('avatar'));
+    expect(out.warnings).toEqual([
+      modelMessage(
+        'value.refBroken',
+        { key: 'meta.owner' },
+        'broken reference: meta.owner',
+      ),
+    ]);
+  });
+
+  it('a table column that is an object nests too, with the path items[1].price.link', () => {
+    let p = objectProject();
+    p = addTableRow(p, 'L', 'items', 'R1');
+    p = setTableCell(p, 'L', 'items', 'R1', 'name', 'Tea');
+    p = withValues(p, 'L', {
+      items: [
+        {
+          _id: 'R1',
+          name: 'Tea',
+          price: { amount: 3, link: { annotationId: 'ZZ', key: 'x' } },
+        },
+      ],
+    });
+    const { values, warnings } = drawingValues(p, annotation(p, 'L'), type('list'));
+    expect(values.items).toEqual([
+      {
+        name: 'Tea',
+        price: { amount: 3, currency: null, link: null, tiers: [] },
+      },
+    ]);
+    expect(warnings).toEqual([
+      modelMessage(
+        'value.refBroken',
+        { key: 'items[1].price.link' },
+        'broken reference: items[1].price.link',
       ),
     ]);
   });

@@ -59,6 +59,12 @@ export const templatePtBR: {
     '"{key}" é uma table do tipo "{typeId}"; o preview dele deve ser uma lista de linhas',
   'model.library.previewColumnUnknown':
     '"{column}" não é coluna da table "{key}" do tipo "{typeId}"',
+  'model.library.previewObjectNotObject':
+    '"{key}" é um campo object do tipo "{typeId}"; o preview deve ser um objeto',
+  'model.library.previewObjectKeyUnknown':
+    '"{name}" não é campo do objeto "{key}" do tipo "{typeId}"',
+  'model.library.fieldPathUnknown':
+    'o desenho lê "{path}", que não é campo do tipo "{typeId}"',
   'model.library.repeatNotTable':
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.polylineNotTable':
@@ -132,6 +138,8 @@ export const templatePtBR: {
   'model.library.componentNodeNotOption': '"{value}" não é opção do campo "{key}"',
   'model.library.componentNodeTable':
     'o campo table "{key}" só aceita { "$field": … } de um campo table',
+  'model.library.componentNodeObject':
+    'o campo object "{key}" só aceita { "$field": … } de um campo object',
   'model.library.componentNodeRef': 'o campo ref "{key}" não pode ser dado em values',
   'model.library.componentNodeCycle': 'ciclo de componentes: {cycle}',
   'model.library.componentNodeIdOpen':

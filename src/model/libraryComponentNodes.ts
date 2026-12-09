@@ -15,6 +15,7 @@ import { tokenAxes } from './components/tokens';
 import { componentSlots } from './components/slots';
 import type { LibraryIssue } from './library';
 import { libraryIssue } from './libraryIssue';
+import { memberAt } from './libraryRows';
 import type { Spec, SpecAnnotationType, SpecField } from './spec';
 
 // Level 2 of the `component` node (formatVersion 4, `components/nesting.ts`): the inner type
@@ -52,7 +53,7 @@ export function nestingEnv(
   for (const [id, type] of types) {
     const component = componentOf(id);
     if (component === undefined) continue;
-    const fields = resolvedFields(componentFields(type.fields));
+    const fields = resolvedFields(type.fields);
     graph.set(
       id,
       componentNodes(component.template).flatMap(
@@ -68,15 +69,6 @@ export function nestingEnv(
   };
 }
 
-/** OB5: the fields a `component` node can be fed from; an `object` field is left out until the engine supports it. */
-export function componentFields(
-  fields: readonly SpecField[],
-): Exclude<SpecField, { type: 'object' }>[] {
-  return fields.filter(
-    (field): field is Exclude<SpecField, { type: 'object' }> => field.type !== 'object',
-  );
-}
-
 /** The level 2 problems of every `component` node of `component` (the component of the type `type`, in `file`). */
 export function componentNodeIssues(
   env: NestingEnv,
@@ -86,7 +78,7 @@ export function componentNodeIssues(
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   const nodes = componentNodes(component.template);
-  const fields = resolvedFields(componentFields(type.fields));
+  const fields = resolvedFields(type.fields);
   for (const { path, node, tables } of nodes) {
     const { ids, open } = componentNodeIds(node, fields, tables);
     if (open)
@@ -133,7 +125,7 @@ function candidateIssues(
   }
   const known = ids.flatMap((id) => env.types.get(id) ?? []);
   const scope = { file, path, several: ids.length > 1, unknown };
-  out.push(...valuesIssues(tableFeeds(type, tables), known, drawable, node, scope));
+  out.push(...valuesIssues(feedsOf(type, tables), known, drawable, node, scope));
   return out;
 }
 
@@ -208,7 +200,7 @@ interface ValuesScope {
  * in document order that has it.
  */
 function valuesIssues(
-  feeds: TableFeeds,
+  feeds: Feeds,
   known: readonly SpecAnnotationType[],
   drawable: readonly SpecAnnotationType[],
   node: ComponentNodeTemplate,
@@ -249,7 +241,7 @@ function noFieldIssue(
 
 /** The first problem of `value` for the key among the drawable candidates that have it. */
 function firstValueIssue(
-  feeds: TableFeeds,
+  feeds: Feeds,
   drawable: readonly SpecAnnotationType[],
   owners: readonly SpecAnnotationType[],
   key: string,
@@ -305,7 +297,7 @@ function requiredIssues(
 
 /** The problem of one value for its field, if any. */
 function valueIssue(
-  feeds: TableFeeds,
+  feeds: Feeds,
   field: SpecField,
   value: unknown,
   file: string,
@@ -316,9 +308,15 @@ function valueIssue(
       key: field.key,
     });
   if (field.type === 'table')
-    return tableValueOk(feeds, value)
+    return fieldRefOk(feeds.table, value)
       ? undefined
       : libraryIssue('error', file, at, 'library.componentNodeTable', { key: field.key });
+  if (field.type === 'object')
+    return fieldRefOk(feeds.object, value)
+      ? undefined
+      : libraryIssue('error', file, at, 'library.componentNodeObject', {
+          key: field.key,
+        });
   if (field.type === 'enum' && isLiteral(value) && !field.options.includes(String(value)))
     return libraryIssue('error', file, at, 'library.componentNodeNotOption', {
       value: String(value),
@@ -333,26 +331,43 @@ function isLiteral(value: unknown): value is string | number | boolean {
   );
 }
 
-/** Does the name give the rows of a table: a `table` column of a row around the node or a `table` field of the outer type? */
-type TableFeeds = (name: string) => boolean;
+/** What a `table` or an `object` field of the inner component can be fed from: does the name give one of that kind? */
+interface Feeds {
+  readonly table: (name: string) => boolean;
+  readonly object: (name: string) => boolean;
+}
+
+/** A row column of that kind: a table has `columns`, an object has `fields` (set by `resolvedColumns` only for these). */
+function columnGives(
+  column: { readonly columns?: unknown; readonly fields?: unknown },
+  type: 'table' | 'object',
+): boolean {
+  return type === 'table' ? column.columns !== undefined : column.fields !== undefined;
+}
 
 /**
  * What a `table` field of the inner component can be fed from (decision 21 of #4119): a `table` field of the outer
- * type or, inside a `repeat`, a `table` column of the nearest enclosing row that has a column of that name.
+ * type or, inside a `repeat`, a `table` column of the nearest enclosing row that has a column of that name. An `object`
+ * field is fed the same way (decision 23 of #4557), by a (dotted) path to an `object` of the outer type; a path may
+ * also reach a table inside an object. A path that starts at a column of an enclosing row cannot be followed (the
+ * columns carry no inner fields), so it is accepted.
  */
-function tableFeeds(outer: SpecAnnotationType, tables: readonly string[]): TableFeeds {
-  const chain = tableChain(resolvedFields(componentFields(outer.fields)), tables);
-  return (name) => {
+function feedsOf(outer: SpecAnnotationType, tables: readonly string[]): Feeds {
+  const chain = tableChain(resolvedFields(outer.fields), tables);
+  const of = (type: 'table' | 'object') => (name: string) => {
+    const [root = '', ...rest] = name.split('.');
     for (const columns of [...chain].reverse()) {
-      const column = columns.find((candidate) => candidate.key === name);
-      if (column !== undefined) return column.columns !== undefined;
+      const column = columns.find((candidate) => candidate.key === root);
+      if (column !== undefined) return rest.length > 0 || columnGives(column, type);
     }
-    return outer.fields.some((field) => field.key === name && field.type === 'table');
+    const start = outer.fields.find((field) => field.key === root);
+    return start !== undefined && memberAt(start, rest)?.type === type;
   };
+  return { table: of('table'), object: of('object') };
 }
 
-/** A `table` field takes exactly `{ "$field": "<a table column of an enclosing row or a table field of the outer type>" }`. */
-function tableValueOk(feeds: TableFeeds, value: unknown): boolean {
+/** A `table` or `object` field takes exactly `{ "$field": "<a name that gives one of that kind>" }`. */
+function fieldRefOk(feeds: (name: string) => boolean, value: unknown): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const keys = Object.keys(value);
   const ref = (value as Record<string, unknown>).$field;

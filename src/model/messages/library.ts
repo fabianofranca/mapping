@@ -59,6 +59,12 @@ export const libraryMessages = {
     '"{key}" is a table of the type "{typeId}"; its preview must be a list of rows',
   'library.previewColumnUnknown':
     '"{column}" is not a column of the table "{key}" of the type "{typeId}"',
+  'library.previewObjectNotObject':
+    '"{key}" is an object field of the type "{typeId}"; its preview must be an object',
+  'library.previewObjectKeyUnknown':
+    '"{name}" is not a field of the object "{key}" of the type "{typeId}"',
+  'library.fieldPathUnknown':
+    'the drawing reads "{path}", which is not a field of the type "{typeId}"',
   'library.repeatNotTable':
     'the repeat repeats the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.polylineNotTable':
@@ -137,6 +143,8 @@ export const libraryMessages = {
   'library.componentNodeNotOption': '"{value}" is not an option of the field "{key}"',
   'library.componentNodeTable':
     'the table field "{key}" only accepts { "$field": … } of a table field',
+  'library.componentNodeObject':
+    'the object field "{key}" only accepts { "$field": … } of an object field',
   'library.componentNodeRef': 'the ref field "{key}" cannot be given in values',
   'library.componentNodeCycle': 'component cycle: {cycle}',
   'library.componentNodeIdOpen':
