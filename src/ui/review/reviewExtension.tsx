@@ -470,8 +470,9 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     // The rows of a level: the field's own, or the sub-table `parent.column` of the row `parent.rowId` (anywhere in the tree).
     const level = (value: JsonValue): JsonValue => {
       if (!parent) return value;
-      const holder = findTableRow(value, null, parent.rowId)?.row[parent.column];
-      return holder ?? null;
+      // The column is a dotted path when an object is in between (`price.tiers`).
+      const row = findTableRow(value, null, parent.rowId)?.row;
+      return (row && getIn(row, toPath(parent.column))) ?? null;
     };
     const ids = (value: JsonValue, whole: boolean) =>
       new Set(

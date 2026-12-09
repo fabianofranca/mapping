@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import { tableRows, type TableRow } from '../../model';
+import { getIn, toPath } from '../../model/objectPath';
 import {
   crumbsOf,
   goToLevel,
@@ -203,7 +204,8 @@ export function TableNavigator(props: TableNavigatorProps): JSX.Element | null {
     subTableColumns(level.schema).map((c) => ({
       key: c.key,
       label: c.label,
-      count: (row) => tableRows(row[c.key]).length,
+      // `c.key` is a dotted path for a table inside an object column (`price.tiers`).
+      count: (row) => tableRows(getIn(row, toPath(c.key))).length,
       open: (row) => go(openSubTable(location, index, row._id, c.key)),
     }));
 

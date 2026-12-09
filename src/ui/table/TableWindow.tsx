@@ -213,6 +213,7 @@ export function TableWindow({ panel }: { readonly panel: EditorPanelProps }) {
                       const row = level.rows.find((r) => r._id === rowId);
                       return row ? (
                         <ObjectPane
+                          key={row._id}
                           project={project}
                           annotation={shown.annotation}
                           readOnly={levelReadOnly}

@@ -344,8 +344,13 @@ describe('object columns and the side pane (stage #4557, OB7)', () => {
                     ))}
                   </div>
                 ),
-                aside: (_ctx, rowId) => (
-                  <aside data-testid="aside">{`pane of ${rowId}`}</aside>
+                aside: (ctx, rowId) => (
+                  <aside data-testid="aside">{`pane of ${rowId}: ${ctx.subTables
+                    .map(
+                      (s) =>
+                        `${s.key}=${s.count(itemRows.find((r) => r._id === rowId)!)}`,
+                    )
+                    .join(',')}`}</aside>
                 ),
               }
             : null
@@ -366,13 +371,14 @@ describe('object columns and the side pane (stage #4557, OB7)', () => {
     expect(screen.queryByTestId('aside')).toBeNull();
     cleanup();
     render(<Nav initial={{ ...first, rowId: 'I2' }} />);
-    expect(screen.getByTestId('aside').textContent).toBe('pane of I2');
+    expect(screen.getByTestId('aside').textContent).toBe('pane of I2: price.tiers=0');
   });
 
   it('a row with a table inside its object opens it as the next level, the pane staying on the row', () => {
     const { container } = render(<Nav initial={first} />);
     fireEvent.click(container.querySelector('[data-row-id="I1"]')!);
-    expect(screen.getByTestId('aside').textContent).toBe('pane of I1');
+    // The count of a table inside an object reads the cell through its dotted path.
+    expect(screen.getByTestId('aside').textContent).toBe('pane of I1: price.tiers=1');
     expect(container.querySelector('[data-level="1"]')?.getAttribute('aria-label')).toBe(
       'Table: Tiers',
     );
