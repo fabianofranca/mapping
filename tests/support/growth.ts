@@ -116,7 +116,11 @@ interface ReferenceItem {
 interface GrowthSettings<P extends object> extends MeasureHooks {
   /** The measured operation; always receives a fresh version (`{ ...p }`) so it does not measure the `projectIndex` memo. */
   readonly run: (p: P) => unknown;
-  /** Optional: runs on each fresh version immediately before `run`, outside the timing (e.g. the index, which another case already measures). */
+  /**
+   * Optional: runs on each fresh version before `run`, outside the timing (e.g. the index, which another case already measures). With
+   * k > 1 (see the minimum sample) it runs on the k versions of a sample first and `run` follows on each, so it must only prepare its own
+   * version: a `prepare` that changes state shared by the versions (a scenario to flush, a session to dispose) needs `minSampleMs: 0`.
+   */
   readonly prepare?: (p: P) => unknown;
   readonly n?: number;
   readonly factor?: number;

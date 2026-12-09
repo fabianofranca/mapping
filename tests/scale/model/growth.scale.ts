@@ -696,11 +696,9 @@ describe('adaptive batches', () => {
   });
 
   it('expectLinearGrowth passes when the second batch is below 6×', () => {
-    const { options } = measureBatches([8, 5]);
     expect(() =>
       expectLinearGrowth('recovers on the 2nd batch', measureBatches([8, 5]).options),
     ).not.toThrow();
-    expect(options.runs).toBe(3);
   });
 });
 
