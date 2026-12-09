@@ -44,7 +44,7 @@ export function isPackageFile(file: string): boolean {
 
 /**
  * Does the specialization cite package files? Only then does it need the whole folder. It cites
- * when it is `formatVersion` 4 or higher and has some type with `component`, a text `doc` or
+ * when it is `formatVersion` 4 or higher and has some type with `component`, a text `doc`, `notes` (v38) or
  * `examples`, or `fonts`, `origins`, `icons`, `fileFormats`, a non-empty `patterns` (each entry cites a pattern file; v32) or a text document in `documents` at the root, or some signature sheet (`signature`
  * in `code`, in a `variants` case or in the type's `sources`; v16). `migrations` does not count
  * (it is only the version contract), nor does the object `doc` (`{ repo, path }`, the document
@@ -60,6 +60,7 @@ export function usesPackageFiles(spec: Spec): boolean {
       (type) =>
         type.component !== undefined ||
         typeof type.doc === 'string' ||
+        type.notes !== undefined ||
         (type.examples !== undefined && type.examples.length > 0) ||
         citesSignature(type),
     ),

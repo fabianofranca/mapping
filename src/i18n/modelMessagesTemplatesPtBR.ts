@@ -9,6 +9,23 @@ export const templatePtBR: {
 } = {
   'model.library.notReferenced': 'arquivo não referenciado pela especialização',
   'model.library.emptyDoc': 'documento vazio',
+  'model.library.mdFrontUnclosed': 'linha {line}: o front matter não foi fechado com ---',
+  'model.library.mdFrontKey':
+    'linha {line}: chave de front matter desconhecida "{key}"; use tags, status ou updated',
+  'model.library.mdFrontTags':
+    'linha {line}: no máximo {max} tags de até {length} caracteres',
+  'model.library.mdFrontLength': 'linha {line}: no máximo {length} caracteres',
+  'model.library.mdFrontTagsList':
+    'linha {line}: uma lista de tags não é lida; escreva as tags como tags: [a, b] ou tags: a, b',
+  'model.library.mdCallout':
+    'linha {line}: callout desconhecido "{kind}"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO ou DONT',
+  'model.library.mdCalloutSpace':
+    'linha {line}: ponha um espaço depois de "{kind}"; sem ele a citação aparece como texto simples',
+  'model.library.mdFactsLine':
+    'linha {line}: uma linha de facts precisa de rótulo | valor | dica (a dica é opcional); o bloco aparece como código',
+  'model.library.mdFactsMax':
+    'linha {line}: no máximo {max} facts; o bloco aparece como código',
+  'model.library.mdMore': '… e mais {count}',
   'model.library.fileNotFound': 'arquivo não encontrado: {path}',
   'model.library.notRead': 'o conteúdo do arquivo não foi lido (esperava o texto)',
   'model.library.pluginTooLarge': 'o plugin é maior que {max} bytes ({size} bytes)',
@@ -404,7 +421,8 @@ export const templatePtBR: {
   'model.spec.fileFormatExtensionInvalid':
     'extensão inválida; use [a-z0-9]+ (minúsculas, sem o ponto)',
   'model.spec.fileFormatContractInvalid': 'deve ser 1',
-  'model.spec.fileFormatScopeInvalid': 'escopo inválido; use "project" ou "container"',
+  'model.spec.fileFormatScopeInvalid':
+    'escopo inválido; use "project", "container" ou "marking"',
   'model.spec.containerClassSetsShape':
     'deve ser uma lista de conjuntos de classes de contêiner',
   'model.spec.containerClassListShape': 'deve ser uma lista de classes',

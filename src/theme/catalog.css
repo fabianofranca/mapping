@@ -640,3 +640,208 @@
   width: var(--control-icon);
   height: var(--control-icon);
 }
+
+/* ---- Blocks of the Catalog documents (stage #4355): the markdown read with `catalog` ---- */
+
+/* The front matter row: status badge, tags, date. The tags are plain spans, never the `.chip` filter. */
+.markdown-front {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--t-text-small);
+}
+
+.markdown-status,
+.markdown-tag {
+  padding: var(--space-px) var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+}
+
+.markdown-status {
+  font-weight: 600;
+}
+
+.markdown-status[data-tone='success'] {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+
+.markdown-status[data-tone='warning'] {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+}
+
+.markdown-status[data-tone='danger'] {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+}
+
+.markdown-updated {
+  color: var(--color-text-muted);
+}
+
+/* A callout: a left border and a background by kind, the icon and the label on the first line. */
+.markdown-callout {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-selection);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+}
+
+.markdown-callout > * + * {
+  margin-top: var(--space-2);
+}
+
+.markdown-callout[data-kind='warning'] {
+  background: var(--color-warning-bg);
+  border-left-color: var(--color-warning);
+}
+
+.markdown-callout[data-kind='caution'],
+.markdown-callout[data-kind='dont'] {
+  background: var(--color-danger-bg);
+  border-left-color: var(--color-danger);
+}
+
+.markdown-callout[data-kind='do'] {
+  background: var(--color-success-bg);
+  border-left-color: var(--color-success);
+}
+
+.markdown .markdown-callout-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+}
+
+.markdown-callout-icon {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+.markdown-callout[data-kind='warning'] .markdown-callout-icon {
+  color: var(--color-warning);
+}
+
+.markdown-callout[data-kind='caution'] .markdown-callout-icon,
+.markdown-callout[data-kind='dont'] .markdown-callout-icon {
+  color: var(--color-danger);
+}
+
+.markdown-callout[data-kind='do'] .markdown-callout-icon {
+  color: var(--color-success);
+}
+
+/* Do and don't side by side, at every width the page has (the dialog's 820 px included). */
+.markdown-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* Key numbers: cards of at least `size-catalog-fact`, the value large, the label below, the hint muted. */
+.markdown .markdown-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-catalog-fact), 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.markdown-fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+.markdown-fact-value {
+  font: var(--t-display);
+}
+
+.markdown-fact-hint {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+/* The read-only checklist: no bullet, a box with the control border; nothing to click. */
+.markdown .markdown-task {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.markdown-check {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-icon);
+  height: var(--control-icon);
+  margin-top: var(--space-0-5);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+}
+
+.markdown-check .icon {
+  width: 100%;
+  height: 100%;
+}
+
+.markdown-task-body {
+  min-width: 0;
+}
+
+/* Link cards: bordered cards, each one a whole link. */
+.markdown .markdown-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-catalog-fact), 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.markdown a.markdown-card,
+.markdown span.markdown-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  height: 100%;
+  padding: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+.markdown a.markdown-card:hover {
+  background: var(--color-hover);
+}
+
+.markdown-card-label {
+  font: var(--t-text-heading);
+}
+
+.markdown-card-sub {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}

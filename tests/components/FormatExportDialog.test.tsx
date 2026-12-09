@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
 import { act } from 'preact/test-utils';
 import type { Signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FormatOutcome } from '../../src/model';
+import { MARKING_SCOPE_VERSION, type FormatOutcome, type Project } from '../../src/model';
 import type { ProjectCatalog } from '../../src/store/projectCatalogs';
 import { locale } from '../../src/store/settings';
 
@@ -26,7 +26,7 @@ afterEach(cleanup);
 const format = (
   id: string,
   name: string,
-  scope: 'project' | 'container',
+  scope: 'project' | 'container' | 'marking',
   plugin: string,
   extension = id,
 ) => ({
@@ -45,8 +45,8 @@ function catalogsOf(formats: ReturnType<typeof format>[]): ProjectCatalog[] {
   ] as unknown as ProjectCatalog[];
 }
 
-function setup(catalogs: ProjectCatalog[] | null) {
-  const harness = createHarness(formatProject());
+function setup(catalogs: ProjectCatalog[] | null, project = formatProject()) {
+  const harness = createHarness(project);
   const { catalogs: store } = harness.context.session;
   (store.entries as Signal<readonly ProjectCatalog[] | null>).value = catalogs;
   Reflect.set(store, 'request', vi.fn());
@@ -57,7 +57,7 @@ function setup(catalogs: ProjectCatalog[] | null) {
   const setEntries = (next: ProjectCatalog[]) => {
     (store.entries as Signal<readonly ProjectCatalog[] | null>).value = next;
   };
-  return { onGenerated, view, setEntries };
+  return { onGenerated, view, setEntries, harness };
 }
 
 const exportButton = () => screen.getByRole('button', { name: 'Export' });
@@ -176,5 +176,81 @@ describe('FormatExportDialog', () => {
     expect(
       (screen.getByLabelText('Format') as HTMLSelectElement).selectedOptions[0]?.text,
     ).toBe('Data model › Attributes (.csv)');
+  });
+
+  // Scope `marking` (stage #4555, MX3, decision 12).
+  describe('scope marking', () => {
+    const tree = format('tree', 'Tree', 'marking', 'function generate() {}', 'json');
+    function treeProject(): Project {
+      const base = formatProject();
+      return {
+        ...base,
+        specializations: base.specializations.map((s) =>
+          s.spec === null || s.spec.id !== 'data-model'
+            ? s
+            : {
+                ...s,
+                spec: {
+                  ...s.spec,
+                  formatVersion: MARKING_SCOPE_VERSION,
+                  fileFormats: [
+                    ...(s.spec.fileFormats ?? []),
+                    {
+                      id: 'tree',
+                      name: 'Tree',
+                      extension: 'json',
+                      plugin: 'plugins/tree.js',
+                      contract: 1 as const,
+                      scope: 'marking' as const,
+                    },
+                  ],
+                },
+              },
+        ),
+      };
+    }
+    const openapi = format(
+      'openapi',
+      'OpenAPI',
+      'project',
+      'function generate() {}',
+      'yaml',
+    );
+    const csv = format('csv', 'Attributes', 'container', 'function generate() {}');
+
+    it('with a marking selected: shows its line, no container picker, and exports it', async () => {
+      run.mockResolvedValue({ ok: true, value: 'tree' } satisfies FormatOutcome);
+      const { harness, onGenerated } = setup(catalogsOf([tree]), treeProject());
+      act(() => {
+        harness.context.ui.selection.value = { kind: 'marking', id: 'M2' };
+      });
+      expect(screen.getByText('Marking: Middle')).toBeTruthy();
+      expect(screen.queryByLabelText('Container')).toBeNull();
+      expect((exportButton() as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(exportButton());
+      await waitFor(() => expect(onGenerated).toHaveBeenCalledTimes(1));
+      const file = onGenerated.mock.calls[0]?.[0] as File;
+      expect(file.name).toBe('Middle.json');
+    });
+
+    it('with a container or nothing selected: Export is disabled and the notice shows', () => {
+      const { harness } = setup(catalogsOf([tree]), treeProject());
+      const notice = 'Select one marking on the canvas to export it in this format.';
+      expect(screen.getByText(notice)).toBeTruthy();
+      expect((exportButton() as HTMLButtonElement).disabled).toBe(true);
+      act(() => {
+        harness.context.ui.selection.value = { kind: 'image', id: 'C1' };
+      });
+      expect(screen.getByText(notice)).toBeTruthy();
+      expect((exportButton() as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('switching to a container format brings the container picker back', () => {
+      setup(catalogsOf([tree, csv, openapi]), treeProject());
+      expect(screen.queryByLabelText('Container')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Format'), { target: { value: '1' } });
+      expect(screen.getByLabelText('Container')).toBeTruthy();
+      expect(screen.queryByText(/^Marking:/)).toBeNull();
+    });
   });
 });

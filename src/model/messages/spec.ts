@@ -225,7 +225,7 @@ export const specMessages = {
   'spec.fileFormatExtensionInvalid':
     'invalid extension; use [a-z0-9]+ (lowercase, without the dot)',
   'spec.fileFormatContractInvalid': 'must be 1',
-  'spec.fileFormatScopeInvalid': 'invalid scope; use "project" or "container"',
+  'spec.fileFormatScopeInvalid': 'invalid scope; use "project", "container" or "marking"',
   // Container classes (`containerClasses`, `classes` on a ready-made size, `appliesIn`; formatVersion 21)
   'spec.containerClassSetsShape': 'must be a list of container class sets',
   'spec.containerClassListShape': 'must be a list of classes',

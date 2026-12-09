@@ -295,6 +295,30 @@ describe('buildRestoreProposal: libraries (decision 3)', () => {
     expect(valuesOf(result, 'B1')).toEqual(valuesOf(v2, 'B1'));
   });
 
+  it('a commit whose library copy is at v1, in a project at v5 with no entries before 4: raised through the gap (decision 20)', () => {
+    const v1 = libProject(libSpec(1), [
+      { id: 'B1', type: 'button', values: { label: 'OK', size: 3 } },
+    ]);
+    const v5spec = libSpec(5, undefined, {
+      migrations: [
+        {
+          from: 4,
+          to: 5,
+          steps: [{ op: 'rename-field', type: 'button', from: 'label', to: 'title' }],
+        },
+      ],
+    });
+    const v5 = updateSpecialization(v1, v5spec, { newId: idGen('N') });
+    expect(valuesOf(v5, 'B1').title).toBe('OK');
+    const current = removeMarking(v5, 'M2');
+    const { proposal } = restored(buildRestoreProposal(input(current, v1)));
+    expect(entities(proposal)).toEqual(['marking']);
+    expect(proposal.changes.some((c) => c.entity === 'specialization')).toBe(false);
+    const result = applyAll(current, proposal);
+    expect(result.specializations[0]?.version).toBe(5);
+    expect(valuesOf(result, 'B1')).toEqual(valuesOf(v5, 'B1'));
+  });
+
   it('the commit equal to the current project but for an older library: nothing to restore', () => {
     const { v1, v2 } = libPair();
     expect(buildRestoreProposal(input(v2, v1))).toEqual({ kind: 'empty' });

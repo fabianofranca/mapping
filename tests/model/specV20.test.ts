@@ -169,12 +169,12 @@ describe('formatVersion 20: each error of decision 10, at its exact path', () =>
     ).toEqual([{ path: 'fileFormats[0].contract', message: 'required' }]);
   });
 
-  it('scope: project or container, nothing else', () => {
+  it('scope: project, container or marking, nothing else', () => {
     expect(issuesOf(v20((s) => (fmt(s, 1).scope = 'project')))).toEqual([]);
     expect(issuesOf(v20((s) => (fmt(s).scope = 'layer')))).toEqual([
       {
         path: 'fileFormats[0].scope',
-        message: 'invalid scope; use "project" or "container"',
+        message: 'invalid scope; use "project", "container" or "marking"',
       },
     ]);
   });
