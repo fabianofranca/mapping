@@ -59,7 +59,7 @@ describe('reconcile and a phase that left the delivery', () => {
     const cfg = path.join(dir, 'config', 'queue.json');
     writeJson(cfg, { ...JSON.parse(readFileSync(cfg, 'utf8')), job_board: 'on' });
     const plan =
-      'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=não | streams=A:#1,B:#2 | ' +
+      'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=n\u00e3o | streams=A:#1,B:#2 | ' +
       'fases=A1:#20:high:-,B1:#21:high:-,A2:#22:high:A1,INT:#24:high:A2+B1 | testador=nenhum';
     writeJson(path.join(dir, 'state', 'queue.json'), [
       {
@@ -143,7 +143,7 @@ describe('painel.py stream --out message', () => {
     expect(run(['init', dir]).status).toBe(0);
     expect(run(['start', dir, '--paralelo', '2', '--phase-slots', '3']).status).toBe(0);
     const plan =
-      'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=não | streams=A:#1,B:#2,C:#3 | ' +
+      'dep=nenhuma | nivel=impact: low | toca=src/a.ts | formato=n\u00e3o | streams=A:#1,B:#2,C:#3 | ' +
       'fases=A1:#20:high:-,B1:#21:high:-,C1:#23:high:-,A2:#22:high:A1+C1,INT:#24:high:A2+B1 | testador=nenhum';
     expect(run(['row', dir, '#7', 'title=Delivery', `plan=${plan}`]).status).toBe(0);
     expect(
