@@ -169,3 +169,102 @@ test('A reply that mentions Bruno stores @[email] in comments/<id>.json and draw
     page.locator('.mention-chip', { hasText: 'Bruno Lima' }).first(),
   ).toBeVisible();
 });
+
+// Stage #4149, phase MN6: "Mentions to you". The folder was changed on disk while closed (a mention of Ana in the
+// Summary of the card and a conversation by Bruno that mentions her): opening it lists both, "Mark all as seen" empties
+// New and a later visit opens nothing.
+const SENT = '2026-12-08T09:00:00.000Z';
+
+function changedWhileClosed(): Map<string, string> {
+  const files = mentionsFiles();
+  const saved = JSON.parse(files.get('mapping.json') ?? '') as {
+    annotations: { values?: Record<string, unknown> }[];
+  };
+  const card = saved.annotations[0];
+  if (card === undefined) throw new Error('the fixture has no annotation');
+  card.values = { ...card.values, summary: `Please check @[${ANA_EMAIL}]` };
+  files.set('mapping.json', JSON.stringify(saved, null, 2));
+  const thread = {
+    format: 'mapping-thread',
+    formatVersion: 1,
+    id: 'c1',
+    anchor: { kind: 'marking', id: 'M1' },
+    createdAt: SENT,
+    revision: 1,
+    resolved: null,
+    messages: [
+      {
+        id: 'm1',
+        author: { kind: 'human', name: 'Bruno Lima', email: BRUNO_EMAIL },
+        at: SENT,
+        text: `Can you look, @[${ANA_EMAIL}]?`,
+        proposal: null,
+      },
+    ],
+  };
+  files.set('comments/c1.json', JSON.stringify(thread, null, 2));
+  return files;
+}
+
+async function openChangedFolder(page: Page, first: boolean): Promise<void> {
+  const files = [...changedWhileClosed()].map(([path, data]) => ({
+    path,
+    data: [...Buffer.from(data)],
+  }));
+  await page.addInitScript(
+    ([name, list, seed]) => {
+      Reflect.set(window, 'showDirectoryPicker', async () => {
+        const root = await navigator.storage.getDirectory();
+        const dir = await root.getDirectoryHandle(name, { create: true });
+        if (!seed) return dir;
+        for (const f of list) {
+          const parts = f.path.split('/');
+          let d = dir;
+          for (const part of parts.slice(0, -1))
+            d = await d.getDirectoryHandle(part, { create: true });
+          const h = await d.getFileHandle(parts[parts.length - 1]!, { create: true });
+          const w = await h.createWritable();
+          await w.write(new Uint8Array(f.data));
+          await w.close();
+        }
+        return dir;
+      });
+    },
+    ['mentions-inbox-e2e', files, first] as const,
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: /Open folder/ }).click();
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+}
+
+test('opening a folder changed while closed lists the mention and the message; Mark all as seen silences the next visit', async ({
+  page,
+}) => {
+  await openChangedFolder(page, true);
+  await page
+    .getByRole('dialog', { name: 'Who are you?' })
+    .getByRole('button', { name: /Ana Souza/ })
+    .click();
+
+  const mentions = page.getByRole('dialog', { name: 'Mentions to you' });
+  await expect(mentions).toBeVisible();
+  const fresh = mentions.getByRole('list', { name: 'New' });
+  await expect(fresh.getByRole('listitem')).toHaveCount(2);
+  await expect(fresh.getByText(/Bruno Lima mentioned you in/)).toBeVisible();
+  await expect(fresh.getByText(/^Mentioned in/)).toBeVisible();
+
+  await mentions.getByRole('button', { name: 'Mark all as seen' }).click();
+  await expect(mentions.getByRole('list', { name: 'New' })).toHaveCount(0);
+  await expect(
+    mentions.getByRole('list', { name: 'Earlier' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  await mentions.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(mentions).toBeHidden();
+
+  // Another visit: the device remembers who signs and what was seen, so nothing opens.
+  await page.reload();
+  await page.getByRole('button', { name: /Open folder/ }).click();
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

@@ -165,6 +165,7 @@ export * from './people';
 export * from './peopleDirectory';
 // The mention grammar `@[email]` and the readers that show a person's current name.
 export * from './mentions';
+export * from './mentionInbox';
 // Value of a field in the `from`/`to` form (the Details markers in the review).
 export { annotationField, imageField, markingField } from './proposalValues';
 export * from './specWarnings';

@@ -19,6 +19,7 @@ import { createEditorDerived, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { selectFirstChangedItem } from '../store/historyFirstItem';
+import { createMentionInbox, type MentionInbox } from '../store/mentionInbox';
 import type { ProjectActions } from '../store/project';
 import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
@@ -71,6 +72,8 @@ export interface EditorContextValue {
   readonly stopCanvasFilter: () => void;
   /** Stops handing the project's people to the app's texts (`shownPeople`, when closing the editor). */
   readonly stopShownPeople: () => void;
+  /** "Mentions to you" (stage #4149, MN6): the current person's items and what this device has seen of them. */
+  readonly mentions: MentionInbox;
   /** Stops storing the drawing mode the person sees (`store/viewDrawingMode.ts`). */
   readonly stopViewDrawingMode: () => void;
   /**
@@ -180,6 +183,18 @@ function openHistoryReview(
   return { ...result, missing, start: first ? null : result.start };
 }
 
+/** The mention inbox of an open project, with its memory in this browser (none in a History view: `remember` false). */
+function createSessionMentionInbox(session: ProjectSession, ui: EditorUi): MentionInbox {
+  return createMentionInbox({
+    project: session.store.committed,
+    revision: session.store.revision,
+    threads: session.threads.list,
+    identity: session.who.effective,
+    copyId: session.remember ? (session.storage.copyId ?? null) : null,
+    ui,
+  });
+}
+
 /** Builds the context of an open project. `ui` can be injected (tests). */
 export function createEditorContextValue(
   open: OpenProject,
@@ -233,6 +248,8 @@ export function createEditorContextValue(
     ),
     // The labels, summaries and review rows read the project's people (decision 18 of stage #4149).
     stopShownPeople: bindShownPeople(session.peopleLookup),
+    // The inbox keeps its memory in this browser: a History view (`remember: false`) has none, so no inbox.
+    mentions: createSessionMentionInbox(session, ui),
     // The drawing mode the person sees is restored and stored the same way (stage #4347, decision 12).
     stopViewDrawingMode: attachViewDrawingModePersistence(
       ui,
@@ -275,6 +292,7 @@ export function EditorProvider({
       value.quick.dispose();
       value.stopCanvasFilter();
       value.stopShownPeople();
+      value.mentions.dispose();
       value.stopViewDrawingMode();
     },
     [value],

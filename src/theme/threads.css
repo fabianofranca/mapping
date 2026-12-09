@@ -330,3 +330,16 @@
 .review-return-notice {
   margin: var(--space-2);
 }
+
+/* The Comments window's Mentions button: the count of new items beside its text (stage #4149, MN6). */
+.comments-mentions-count {
+  display: inline-block;
+  min-width: var(--size-avatar-sm);
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  font: var(--t-micro);
+  color: var(--color-accent-text);
+  text-align: center;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
