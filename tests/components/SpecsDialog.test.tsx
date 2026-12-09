@@ -873,6 +873,59 @@ describe('UpdateImpact: library with migrations', () => {
     expect(screen.queryByText('Migration steps')).toBeNull();
   });
 
+  it('a gap between versions: shows the skipped range, and nothing without a gap', () => {
+    const gap = libSpec(5, undefined, {
+      migrations: [
+        {
+          from: 3,
+          to: 4,
+          steps: [{ op: 'rename-field', type: 'button', from: 'label', to: 'title' }],
+        },
+        {
+          from: 4,
+          to: 5,
+          steps: [{ op: 'fill-field', type: 'button', field: 'size', default: 1 }],
+        },
+      ],
+    });
+    const next = {
+      ...gap,
+      layers: gap.layers.map((l) => ({
+        ...l,
+        annotationTypes: l.annotationTypes.map((t) =>
+          t.id === 'button'
+            ? {
+                ...t,
+                fields: t.fields.map((f) =>
+                  f.key === 'label' ? { ...f, key: 'title' } : f,
+                ),
+              }
+            : t,
+        ),
+      })),
+    };
+    const { unmount } = renderImpact(base(), next);
+    expect(
+      screen.getByText(
+        'No migrations between versions 1 → 3: those versions are checked against the applied copy.',
+      ),
+    ).toBeTruthy();
+    unmount();
+    renderImpact(
+      base(),
+      renameLabel(
+        libNext([
+          {
+            from: 1,
+            to: 2,
+            steps: [{ op: 'rename-field', type: 'button', from: 'label', to: 'title' }],
+          },
+        ]),
+      ),
+    );
+    expect(screen.queryByText(/No migrations between versions/)).toBeNull();
+  });
+
   it('with steps: label per operation and counts', () => {
     const next = renameLabel(
       libNext([
