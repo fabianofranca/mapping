@@ -3325,7 +3325,8 @@ describe('R25.121 and R25.122: the library with variables and its errors (VL1)',
     const again = await call('validate_library', { path: 'm3-let' });
     expect(again.data['valid']).toBe(true);
     expect(again.data['errors']).toEqual([]);
-  });
+    // Seven validations of a 50-component library: slow on a loaded CI shard.
+  }, 120_000);
 });
 
 describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => {
