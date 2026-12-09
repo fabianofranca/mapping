@@ -623,22 +623,23 @@ describe('migrationChain', () => {
     expect(migrationChain(spec(3), 3)).toEqual([]);
   });
 
-  it('broken: without migrations, a middle entry missing, or without reaching the new version', () => {
-    expect(migrationChain(spec(2), 1)).toBeUndefined();
+  it('skips versions without entries: a middle entry missing, no migrations, or none reaching the new version', () => {
+    // 1 → 2, then nothing for 2 → 3, then 3 → 4: the gap is skipped (stage #4555)
     expect(
       migrationChain(spec(4, [button()], { migrations: [entry(1, 2), entry(3, 4)] }), 1),
-    ).toBeUndefined();
+    ).toEqual([entry(1, 2), entry(3, 4)]);
+    expect(migrationChain(spec(2), 1)).toEqual([]);
     expect(
       migrationChain(spec(4, [button()], { migrations: [entry(1, 2), entry(2, 3)] }), 1),
-    ).toBeUndefined();
+    ).toEqual([entry(1, 2), entry(2, 3)]);
   });
 
-  it('an applied version greater than the new one, or outside the chain, has no chain', () => {
+  it('an applied version greater than the new one has no chain; one before the first entry skips up to it', () => {
     expect(migrationChain(spec(2, [button()], { migrations: [entry(1, 2)] }), 3)).toBe(
       undefined,
     );
-    expect(migrationChain(spec(3, [button()], { migrations: [entry(2, 3)] }), 1)).toBe(
-      undefined,
+    expect(migrationChain(spec(3, [button()], { migrations: [entry(2, 3)] }), 1)).toEqual(
+      [entry(2, 3)],
     );
   });
 
@@ -960,7 +961,7 @@ describe('migration chain in missingMigrations', () => {
     expect(missingMigrations(v2, next)).toEqual([]);
   });
 
-  it('a broken chain (the middle entry is missing) leaves everything missing', () => {
+  it('a gap in the middle is skipped: the break in the skipped range stays missing, the one a later step covers does not', () => {
     const next: Spec = {
       ...v3,
       version: 4,
@@ -969,26 +970,54 @@ describe('migration chain in missingMigrations', () => {
         { from: 3, to: 4, steps: [removeSize] },
       ],
     };
-    const missing = missingMigrations(v1, next);
-    expect(missing.map((c) => c.code).sort()).toEqual(['removed-field', 'removed-type']);
-    expect(missing).toEqual(diffSpecs(v1, next).filter((c) => c.kind === 'breaking'));
-    for (const change of missing) expect(migrationFor(next, 1, change)).toBeUndefined();
+    // 2 → 3 has no entry, but nothing breaks there: the two breaks are covered
+    expect(missingMigrations(v1, next)).toEqual([]);
+    const [size, badgeChange] = diffSpecs(v1, next).filter((c) => c.kind === 'breaking');
+    expect(migrationFor(next, 1, size as SpecChange)).toEqual(removeSize);
+    expect(migrationFor(next, 1, badgeChange as SpecChange)).toEqual(removeBadge);
+    // the same entries with the `remove-field` step missing: its break is still refused
+    const uncovered: Spec = {
+      ...next,
+      migrations: [{ from: 1, to: 2, steps: [removeBadge] }],
+    };
+    expect(missingMigrations(v1, uncovered).map((c) => c.code)).toEqual([
+      'removed-field',
+    ]);
+    expect(migrationFor(uncovered, 1, size as SpecChange)).toBeUndefined();
   });
 
-  it('an entry whose from is not that of the applied version does not work', () => {
+  it('an entry that starts before the applied version is never taken: its breaks stay missing', () => {
+    // the entry starts at 1, so applied at v2 it straddles the applied version
+    const next: Spec = {
+      ...v3,
+      migrations: [{ from: 1, to: 3, steps: [removeBadge, removeSize] }],
+    };
+    expect(
+      missingMigrations({ ...v1, version: 2 }, next)
+        .map((c) => c.code)
+        .sort(),
+    ).toEqual(['removed-field', 'removed-type']);
+  });
+
+  it('an entry whose from is not that of the applied version is taken after the gap', () => {
     const next: Spec = {
       ...v3,
       migrations: [{ from: 2, to: 3, steps: [removeBadge, removeSize] }],
     };
-    // applied at v1: the chain starts at 1 and does not exist
-    expect(migrationChain(next, 1)).toBeUndefined();
-    expect(
-      missingMigrations(v1, next)
-        .map((c) => c.code)
-        .sort(),
-    ).toEqual(['removed-field', 'removed-type']);
-    // applied at v2: the 2→3 entry works for what it covers
+    // applied at v1: 1 → 2 is skipped (no entry) and the 2 → 3 entry covers both breaks
+    expect(migrationChain(next, 1)).toEqual(next.migrations);
+    expect(missingMigrations(v1, next)).toEqual([]);
+    // applied at v2: the 2 → 3 entry works for what it covers
     expect(missingMigrations({ ...v1, version: 2 }, next)).toEqual([]);
+  });
+
+  it('a break in the skipped range that no later step covers is still refused', () => {
+    // the 2 → 3 entry only covers `badge`; `size` goes away in the skipped 1 → 2 range
+    const next: Spec = {
+      ...v3,
+      migrations: [{ from: 2, to: 3, steps: [removeBadge] }],
+    };
+    expect(missingMigrations(v1, next).map((c) => c.code)).toEqual(['removed-field']);
   });
 
   it('without migrations, every break is missing; without a break, nothing is missing', () => {
@@ -1370,7 +1399,7 @@ describe('migrationFor and missingMigrations: roles', () => {
     }
   });
 
-  it('a broken chain leaves the role break uncovered', () => {
+  it('a gap after the covering entry is skipped: the role break stays covered', () => {
     const next = spec(3, [owner(['a']), badge], {
       formatVersion: 12,
       migrations: [
@@ -1381,10 +1410,27 @@ describe('migrationFor and missingMigrations: roles', () => {
         },
       ],
     });
-    expect(migrationChain(next, 1)).toBeUndefined();
-    const missing = missingMigrations(lost, next);
+    expect(migrationChain(next, 1)).toEqual(next.migrations);
+    expect(missingMigrations(lost, next)).toEqual([]);
+  });
+
+  it('a role break that only an entry before the applied version covers stays uncovered', () => {
+    const next = spec(3, [owner(['a']), badge], {
+      formatVersion: 12,
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-role', type: 'card', role: 'b', mode: 'clear' }],
+        },
+      ],
+    });
+    // applied at v2: the 1 → 2 entry is behind it and never taken
+    const applied = { ...lost, version: 2 };
+    expect(migrationChain(next, 2)).toEqual([]);
+    const missing = missingMigrations(applied, next);
     expect(missing.map((c) => c.code)).toEqual(['removed-role']);
-    expect(migrationFor(next, 1, missing[0] as SpecChange)).toBeUndefined();
+    expect(migrationFor(next, 2, missing[0] as SpecChange)).toBeUndefined();
   });
 
   it('a chain of two entries: each covers a role break', () => {

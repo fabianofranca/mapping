@@ -557,7 +557,8 @@ describe('plan_library_update', () => {
     // Validation with the applied copy as `previous` also refuses the package.
     expect(result.validation.valid).toBe(false);
     expect(result.validation.errors.length).toBeGreaterThan(0);
-    expect(result.hint).toMatch(/declare `migrations`/);
+    expect(result.hint).toMatch(/declare a step for each break in `missingMigrations`/);
+    expect(result.hint).toMatch(/versions without an entry are skipped/);
     expect(result.hint).toMatch(/remove-role or set-role/);
   });
 

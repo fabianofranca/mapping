@@ -6,6 +6,7 @@ import {
   projectIndex,
   type AppliedItem,
   type ComponentCatalog,
+  type FileFormatScope,
   type FormatApplyError,
   type PeopleLookup,
   type FormatFailure,
@@ -15,6 +16,7 @@ import {
   type FormatResultProblemCode,
   type FormatRunner,
   type FormatSlotDrawings,
+  markingExportName,
   type Project,
   type TextMeasurer,
 } from '../model';
@@ -39,7 +41,7 @@ export interface FormatChoice {
   readonly formatId: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
   /** The plugin's text, as the package holds it. */
   readonly plugin: string;
 }
@@ -117,6 +119,8 @@ export type ExportInFormatError =
   | { readonly kind: 'project' }
   /** Scope `container` without a container the project has. */
   | { readonly kind: 'container' }
+  /** Scope `marking` without a marking the project has. */
+  | { readonly kind: 'marking' }
   | { readonly kind: 'plugin'; readonly failure: FormatFailure };
 
 export type ExportInFormatResult =
@@ -134,13 +138,20 @@ function stemOf(file: string | null): string | null {
   return base === undefined || base === '' ? null : base;
 }
 
-/** What the plugin sees: the project (`target` null) or one container; the name of the file comes with it. */
-function targetOf(
-  project: Project,
-  choice: FormatChoice,
-  container: string | null | undefined,
-): { readonly target: string | null; readonly name: string } | null {
-  if (choice.scope !== 'container') return { target: null, name: project.project.name };
+/** What the plugin sees: the project (`target` null), one container or one marking; the name of the file comes with it. */
+interface ExportTarget {
+  readonly target: string | null;
+  readonly marking?: string;
+  readonly name: string;
+}
+
+function markingTarget(project: Project, marking: string | null | undefined) {
+  if (marking === null || marking === undefined) return null;
+  if (!projectIndex(project).markings.has(marking)) return null;
+  return { target: null, marking, name: markingExportName(project, marking) };
+}
+
+function containerTarget(project: Project, container: string | null | undefined) {
   const found = project.containers.find((c) => c.id === container);
   return found === undefined
     ? null
@@ -150,6 +161,17 @@ function targetOf(
       };
 }
 
+function targetOf(
+  project: Project,
+  choice: FormatChoice,
+  container: string | null | undefined,
+  marking: string | null | undefined,
+): ExportTarget | null {
+  if (choice.scope === 'marking') return markingTarget(project, marking);
+  if (choice.scope === 'container') return containerTarget(project, container);
+  return { target: null, name: project.project.name };
+}
+
 /** The projection of the project for the plugin; `null` when it cannot be built (reported). */
 function projectionOf(
   deps: ExportInFormatDeps,
@@ -157,6 +179,7 @@ function projectionOf(
   choice: FormatChoice,
   target: string | null,
   targetOptional = false,
+  marking?: string,
 ): FormatInput | null {
   try {
     const drawings = deps.drawings?.(project);
@@ -165,6 +188,7 @@ function projectionOf(
       // An import may have no container: `parse` then creates the one it reads (decision 12).
       ...(targetOptional ? { targetOptional } : {}),
       ...(target === null ? {} : { target }),
+      ...(marking === undefined ? {} : { marking }),
       ...(drawings === undefined ? {} : { drawings }),
     });
   } catch (error) {
@@ -174,22 +198,24 @@ function projectionOf(
 }
 
 /**
- * Exports the project (scope `project`) or the container `container` (scope `container`, the id)
- * in `choice`'s format: saves, builds the projection, runs `generate` and returns the text as
+ * Exports the project (scope `project`), the container `container` (scope `container`, the id) or the
+ * marking `marking` and its descendants (scope `marking`) in `choice`'s format: saves, builds the projection, runs `generate` and returns the text as
  * `<container or project name>.<extension>`.
  */
 export async function exportInFormat(
   deps: ExportInFormatDeps,
   choice: FormatChoice,
   container?: string | null,
+  marking?: string | null,
 ): Promise<ExportInFormatResult> {
   const saved = await deps.flush();
   if (!saved.ok) return fail({ kind: 'save' });
   const project = deps.project();
   if (project === null) return fail({ kind: 'project' });
-  const found = targetOf(project, choice, container);
-  if (found === null) return fail({ kind: 'container' });
-  const input = projectionOf(deps, project, choice, found.target);
+  const found = targetOf(project, choice, container, marking);
+  if (found === null)
+    return fail({ kind: choice.scope === 'marking' ? 'marking' : 'container' });
+  const input = projectionOf(deps, project, choice, found.target, false, found.marking);
   if (input === null) return fail({ kind: 'project' });
   const outcome = await deps.run(choice.plugin, 'generate', [input]);
   if (!outcome.ok) return fail({ kind: 'plugin', failure: outcome.failure });

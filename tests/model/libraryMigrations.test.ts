@@ -647,7 +647,7 @@ describe('chain', () => {
     expect(out.project.annotations).toHaveLength(1);
   });
 
-  it('cadeia rompida: nada roda', () => {
+  it('a gap before the first entry: the entries after it run (stage #4555)', () => {
     const p = libProject(libSpec(1), [
       { id: 'B1', type: 'button', values: { label: 'OK' } },
     ]);
@@ -661,9 +661,55 @@ describe('chain', () => {
       ],
     });
     const out = run(p, next);
+    expect(out.steps.map((s) => [s.from, s.to, s.step.op])).toEqual([
+      [2, 3, 'rename-field'],
+    ]);
+    expect(valuesOf(out.project, 'B1').title).toBe('OK');
+    expect(out.losses).toEqual([]);
+  });
+
+  it('from v1 across a gap: runs 3 → 4 and 4 → 5 and reports each step', () => {
+    const p = libProject(libSpec(1), [
+      { id: 'B1', type: 'button', values: { label: 'OK' } },
+      { id: 'G1', type: 'badge', values: { text: 'new' } },
+    ]);
+    const next = libSpec(5, undefined, {
+      migrations: [
+        {
+          from: 3,
+          to: 4,
+          steps: [{ op: 'rename-field', type: 'button', from: 'label', to: 'title' }],
+        },
+        {
+          from: 4,
+          to: 5,
+          steps: [{ op: 'remove-type', type: 'badge', mode: 'convert' }],
+        },
+      ],
+    });
+    const out = run(p, next);
+    expect(out.steps.map((s) => [s.from, s.to, s.index, s.step.op])).toEqual([
+      [3, 4, 0, 'rename-field'],
+      [4, 5, 0, 'remove-type'],
+    ]);
+    expect(valuesOf(out.project, 'B1').title).toBe('OK');
+    expect(annotationOf(out.project, 'G1').type).toBeNull();
+  });
+
+  it('an applied version past the new one has no route: nothing runs', () => {
+    const p = libProject(libSpec(1), [{ id: 'B1', type: 'button' }]);
+    const next = libSpec(2, undefined, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [{ op: 'remove-type', type: 'button', mode: 'delete' }],
+        },
+      ],
+    });
+    const out = run(p, next, 3);
     expect(out.project).toBe(p);
     expect(out.steps).toEqual([]);
-    expect(out.losses).toEqual([]);
   });
 
   it('without migrations or at the same version: nothing runs', () => {

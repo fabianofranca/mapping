@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { imageLabel } from '../ui/labels';
+import { imageLabel, markingLabel } from '../ui/labels';
 import { Select } from '../ui/controls';
 import type { FormatChoice } from '../store/formatActions';
 import type { Project, ProjectContainer } from '../model';
@@ -17,6 +17,16 @@ export function selectedContainer(
   if (selected?.kind === 'image') return selected.image.id;
   if (selected?.kind === 'marking') return selected.image?.id ?? null;
   return null;
+}
+
+/** The marking of the primary selection with its label (an arrow or a container is not a marking). */
+export function selectedMarking(
+  project: Project | null,
+  selection: Selection,
+): { readonly id: string; readonly label: string } | null {
+  const selected = resolveSelection(project, selection);
+  if (project === null || selected?.kind !== 'marking') return null;
+  return { id: selected.marking.id, label: markingLabel(project, selected.marking) };
 }
 
 /** The container `id` if the project has it. */

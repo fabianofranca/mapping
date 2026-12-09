@@ -2265,8 +2265,8 @@
           "description": "The plugin contract; only 1."
         },
         "scope": {
-          "enum": ["project", "container"],
-          "description": "What the plugin sees: the whole project (default) or one container."
+          "enum": ["project", "container", "marking"],
+          "description": "What the plugin sees: the whole project (default), one container or one marking and its descendants (\"marking\" needs formatVersion 37)."
         },
         "description": {
           "type": "string",
