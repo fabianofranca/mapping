@@ -18,6 +18,7 @@ import { projectIndex } from './projectIndex';
 import { rowAddress, tableShapeOfField } from './rowAddress';
 import { walkTableTree } from './tableTree';
 import type { Thread, ThreadAnchor } from './thread';
+import type { SpecColumn } from './spec';
 import { typeOfAnnotation } from './specLookup';
 import { annotationTitle } from './typedDisplay';
 import type { Annotation, Project } from './types';
@@ -290,16 +291,40 @@ function hostAnnotations(env: Env, here: ThreadAnchor | null): readonly Annotati
   }
 }
 
-function fieldKeys(env: Env, a: Annotation): readonly string[] {
+/** The dotted key of each inner field of an object, the objects' own inner fields right after them. */
+function* subfieldKeys(fields: readonly SpecColumn[], prefix: string): Iterable<string> {
+  for (const field of fields) {
+    const key = `${prefix}.${field.key}`;
+    yield key;
+    if (field.type === 'object') yield* subfieldKeys(field.fields, key);
+  }
+}
+
+/** The annotation's top-level fields: the type's, or the stored keys without a type. */
+function topFields(env: Env, a: Annotation): readonly SpecColumn[] | readonly string[] {
   const type = typeOfAnnotation(env.ctx.project, a)?.type;
-  if (type) return type.fields.map((f) => f.key);
+  if (type) return type.fields;
   return a.values === null ? [] : Object.keys(a.values);
 }
 
+/** A top-level field and, when it is an object, its subfields: the keys a citation can name. */
+function* fieldKeys(field: SpecColumn | string): Iterable<string> {
+  if (typeof field === 'string') {
+    yield field;
+    return;
+  }
+  yield field.key;
+  if (field.type === 'object') yield* subfieldKeys(field.fields, field.key);
+}
+
 function* typedParts(env: Env, a: Annotation): Iterable<CiteCandidate> {
-  for (const key of fieldKeys(env, a)) {
-    yield candidate(env, { kind: 'field', annotationId: a.id, key }, 'here');
-    // Every row of the field's tree: a nested row is listed right after its own row.
+  for (const field of topFields(env, a)) {
+    for (const key of fieldKeys(field)) {
+      yield candidate(env, { kind: 'field', annotationId: a.id, key }, 'here');
+    }
+    // Every row of the field's tree (a table, or an object that holds tables): a nested row is listed right after its
+    // own row. A subfield below a row is cited as that row.
+    const key = typeof field === 'string' ? field : field.key;
     for (const { row } of walkTableTree(
       a.values?.[key],
       tableShapeOfField(env.ctx.project, a, key),
