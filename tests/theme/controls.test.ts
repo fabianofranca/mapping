@@ -103,6 +103,19 @@ describe('stage 6.4: tooltips, table and Diagnostics', () => {
   });
 });
 
+describe('tool window dividers for a finger (decision 17 of #4733)', () => {
+  const editor = css['editor.css'] ?? '';
+
+  it('both dividers have no touch gestures and a coarse-pointer hit size', () => {
+    for (const cls of ['tool-resizer', 'tool-splitter']) {
+      const rule = new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`).exec(editor)?.[1];
+      expect(rule, cls).toMatch(/touch-action:\s*none/);
+    }
+    const coarse = /@media \(any-pointer: coarse\)\s*\{([\s\S]*?)\n\}/.exec(editor)?.[1];
+    expect(coarse).toMatch(/--size-resize-hit:\s*var\(--size-resize-hit-coarse\)/);
+  });
+});
+
 describe('text field in Details', () => {
   it('the field inside the text editor wrapper takes the column (no intrinsic width)', () => {
     // Without this the <input> keeps ~220 px and goes past the edge of the narrow panel (horizontal bar).
