@@ -106,8 +106,8 @@ function Group({
 
 export function MentionsDialog({ onClose }: { readonly onClose: () => void }) {
   const editor = useEditor();
-  const { mentions, review, store } = editor;
-  const project = review.derived.shownAcrossPages.value ?? store.committed.value;
+  const { mentions, review } = editor;
+  const project = review.derived.shownAcrossPages.value;
   const newItems = mentions.newItems.value;
   const earlier = mentions.earlierItems.value;
   const onGo = (item: MentionItem) => {

@@ -7,6 +7,7 @@ import {
   type Thread,
 } from '../model';
 import type { Identity } from './identity';
+import type { ProjectSession } from './session';
 import { markKeysSeen, seenEntries, syncFound } from './mentionSeen';
 import { lastReadAt, markThreadRead, threadReads } from './threadReads';
 import type { EditorUi } from './ui';
@@ -189,4 +190,19 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
       stopSelection();
     },
   };
+}
+
+/** The mention inbox of an open project, with its memory in this browser (none in a History view: `remember` false). */
+export function createSessionMentionInbox(
+  session: ProjectSession,
+  ui: Pick<EditorUi, 'selection'>,
+): MentionInbox {
+  return createMentionInbox({
+    project: session.store.committed,
+    revision: session.store.revision,
+    threads: session.threads.list,
+    identity: session.who.effective,
+    copyId: session.remember ? (session.storage.copyId ?? null) : null,
+    ui,
+  });
 }

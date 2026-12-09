@@ -19,7 +19,7 @@ import { createEditorDerived, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { selectFirstChangedItem } from '../store/historyFirstItem';
-import { createMentionInbox, type MentionInbox } from '../store/mentionInbox';
+import { createSessionMentionInbox, type MentionInbox } from '../store/mentionInbox';
 import type { ProjectActions } from '../store/project';
 import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
@@ -181,18 +181,6 @@ function openHistoryReview(
     endNoticeOnChange(ui, review, session, notice);
   }
   return { ...result, missing, start: first ? null : result.start };
-}
-
-/** The mention inbox of an open project, with its memory in this browser (none in a History view: `remember` false). */
-function createSessionMentionInbox(session: ProjectSession, ui: EditorUi): MentionInbox {
-  return createMentionInbox({
-    project: session.store.committed,
-    revision: session.store.revision,
-    threads: session.threads.list,
-    identity: session.who.effective,
-    copyId: session.remember ? (session.storage.copyId ?? null) : null,
-    ui,
-  });
 }
 
 /** Builds the context of an open project. `ui` can be injected (tests). */
