@@ -12,10 +12,10 @@ import { between, section } from '../support/textSlice';
 const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-09T10:00:00Z';
 const TIMEOUT = 30_000;
-const NO = 'não';
+const NO = 'n\u00e3o';
 const QUEUE = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
 const CHANGELOG = readFileSync('changelog/integrated-delivery.md', 'utf8');
-const BASE_LINES = 619;
+const BASE_LINES = 620; // `split('\n')` items before stage #4639
 
 let dir = '';
 const run = (...args: string[]): string => {
@@ -57,7 +57,7 @@ beforeAll(() => {
     '#9',
     'title=Merged',
     `plan=${ficha('src/a.ts', 'fases=P1:#12:high:- | ')}`,
-    'status=concluída',
+    'status=conclu\u00edda',
   );
   seen.bring = lineOf(run('merged', dir, '#9'), 'bring main:');
   const plan = spawnSync(
@@ -139,6 +139,8 @@ describe('implementar-fila skill: integrated delivery and merge-back', () => {
       '`mainSync`',
       'tester, fix or retest',
       'Main before a session (merge-back)',
+      'inclu\u00eddas:',
+      'SM<k+1>',
       '`main com #S`',
       'SM<k>=ok',
       'Integrated delivery',
@@ -197,7 +199,7 @@ describe('implementar-fila skill: integrated delivery and merge-back', () => {
     }
   });
 
-  it('adds at most 4 lines and stays under 625', () => {
+  it('adds at most 4 lines (decision 25 of #4639; 3 used) and stays under 625', () => {
     const lines = QUEUE.split('\n').length;
     expect(lines).toBeLessThanOrEqual(BASE_LINES + 4);
     expect(lines).toBeLessThan(625);
