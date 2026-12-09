@@ -27,6 +27,122 @@
   "template": {
     "type": "frame",
     "name": "card",
+    "let": {
+      "ink": {
+        "$switch": "card",
+        "cases": {
+          "light": "#1D2939",
+          "dark": "#F2F4F7",
+          "compact": "#1D2939"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
+      },
+      "key": {
+        "$switch": "card",
+        "cases": {
+          "light": "#475467",
+          "dark": "#C9D1DA",
+          "compact": "#475467"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
+      },
+      "link": {
+        "$switch": "card",
+        "cases": {
+          "light": "#0B5BD3",
+          "dark": "#8AB4FF",
+          "compact": "#0B5BD3"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0A3C8A",
+            "green": "#0B4A1D",
+            "pink": "#7A0E3F",
+            "orange": "#7A3300",
+            "gray": "#1A3F8C"
+          },
+          "default": "#0A3C8A"
+        }
+      },
+      "code": {
+        "$switch": "card",
+        "cases": {
+          "light": "#EEF1F5",
+          "dark": "#333C48",
+          "compact": "#EEF1F5"
+        },
+        "default": "rgba(0, 0, 0, 0.1)"
+      },
+      "chipFill": {
+        "$switch": "card",
+        "cases": {
+          "light": "#F2F4F7",
+          "dark": "#333C48",
+          "compact": "#F2F4F7"
+        },
+        "default": "rgba(0, 0, 0, 0.1)"
+      },
+      "chipInk": {
+        "$switch": "card",
+        "cases": {
+          "light": "#344054",
+          "dark": "#F2F4F7",
+          "compact": "#344054"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
+      },
+      "accent": {
+        "$field": "accent",
+        "default": "#98A2B3"
+      },
+      "compact": {
+        "$eq": ["card", "compact"]
+      },
+      "isCard": {
+        "$or": [
+          {
+            "$eq": ["card", "light"]
+          },
+          {
+            "$eq": ["card", "dark"]
+          },
+          {
+            "$eq": ["card", "compact"]
+          }
+        ]
+      }
+    },
     "layout": {
       "type": "row"
     },
@@ -92,21 +208,10 @@
         "width": 4,
         "height": "fill",
         "fill": {
-          "$field": "accent",
-          "default": "#98A2B3"
+          "$var": "accent"
         },
         "visible": {
-          "$or": [
-            {
-              "$eq": ["card", "light"]
-            },
-            {
-              "$eq": ["card", "dark"]
-            },
-            {
-              "$eq": ["card", "compact"]
-            }
-          ]
+          "$var": "isCard"
         }
       },
       {
@@ -118,7 +223,7 @@
           "gap": 6,
           "padding": {
             "$if": {
-              "$eq": ["card", "compact"]
+              "$var": "compact"
             },
             "then": [8, 12],
             "else": 12
@@ -141,21 +246,21 @@
             "layout": {
               "type": {
                 "$if": {
-                  "$eq": ["card", "compact"]
+                  "$var": "compact"
                 },
                 "then": "row",
                 "else": "column"
               },
               "gap": {
                 "$if": {
-                  "$eq": ["card", "compact"]
+                  "$var": "compact"
                 },
                 "then": 8,
                 "else": 4
               },
               "align": {
                 "$if": {
-                  "$eq": ["card", "compact"]
+                  "$var": "compact"
                 },
                 "then": "center",
                 "else": "start"
@@ -178,13 +283,7 @@
                 },
                 "cornerRadius": 10,
                 "fill": {
-                  "$switch": "card",
-                  "cases": {
-                    "light": "#F2F4F7",
-                    "dark": "#333C48",
-                    "compact": "#F2F4F7"
-                  },
-                  "default": "rgba(0, 0, 0, 0.1)"
+                  "$var": "chipFill"
                 },
                 "width": "hug",
                 "height": "hug",
@@ -195,8 +294,7 @@
                       "$field": "icon"
                     },
                     "color": {
-                      "$field": "accent",
-                      "default": "#98A2B3"
+                      "$var": "accent"
                     },
                     "width": 14,
                     "height": 14,
@@ -210,8 +308,7 @@
                     "width": 8,
                     "height": 8,
                     "fill": {
-                      "$field": "accent",
-                      "default": "#98A2B3"
+                      "$var": "accent"
                     },
                     "visible": {
                       "$not": {
@@ -227,23 +324,7 @@
                       "default": ""
                     },
                     "color": {
-                      "$switch": "card",
-                      "cases": {
-                        "light": "#344054",
-                        "dark": "#F2F4F7",
-                        "compact": "#344054"
-                      },
-                      "default": {
-                        "$switch": "color",
-                        "cases": {
-                          "blue": "#0B2E59",
-                          "green": "#0E3B17",
-                          "pink": "#5A0F2E",
-                          "orange": "#5A2A00",
-                          "gray": "#26282B"
-                        },
-                        "default": "#3B3200"
-                      }
+                      "$var": "chipInk"
                     },
                     "font": {
                       "size": 11,
@@ -262,23 +343,7 @@
                   "$field": "title"
                 },
                 "color": {
-                  "$switch": "card",
-                  "cases": {
-                    "light": "#1D2939",
-                    "dark": "#F2F4F7",
-                    "compact": "#1D2939"
-                  },
-                  "default": {
-                    "$switch": "color",
-                    "cases": {
-                      "blue": "#0B2E59",
-                      "green": "#0E3B17",
-                      "pink": "#5A0F2E",
-                      "orange": "#5A2A00",
-                      "gray": "#26282B"
-                    },
-                    "default": "#3B3200"
-                  }
+                  "$var": "ink"
                 },
                 "width": "fill",
                 "font": {
@@ -287,13 +352,13 @@
                   "lineHeight": 20,
                   "wrap": {
                     "$if": {
-                      "$eq": ["card", "compact"]
+                      "$var": "compact"
                     },
                     "then": "none",
                     "else": "word"
                   },
                   "ellipsis": {
-                    "$eq": ["card", "compact"]
+                    "$var": "compact"
                   }
                 },
                 "visible": {
@@ -307,23 +372,7 @@
             "name": "text",
             "width": "fill",
             "color": {
-              "$switch": "card",
-              "cases": {
-                "light": "#1D2939",
-                "dark": "#F2F4F7",
-                "compact": "#1D2939"
-              },
-              "default": {
-                "$switch": "color",
-                "cases": {
-                  "blue": "#0B2E59",
-                  "green": "#0E3B17",
-                  "pink": "#5A0F2E",
-                  "orange": "#5A2A00",
-                  "gray": "#26282B"
-                },
-                "default": "#3B3200"
-              }
+              "$var": "ink"
             },
             "font": {
               "size": 13,
@@ -338,36 +387,14 @@
                 "code": {
                   "family": "ui-monospace, Menlo, Consolas, monospace",
                   "background": {
-                    "$switch": "card",
-                    "cases": {
-                      "light": "#EEF1F5",
-                      "dark": "#333C48",
-                      "compact": "#EEF1F5"
-                    },
-                    "default": "rgba(0, 0, 0, 0.1)"
+                    "$var": "code"
                   },
                   "radius": 3,
                   "padding": [0, 3]
                 },
                 "link": {
                   "color": {
-                    "$switch": "card",
-                    "cases": {
-                      "light": "#0B5BD3",
-                      "dark": "#8AB4FF",
-                      "compact": "#0B5BD3"
-                    },
-                    "default": {
-                      "$switch": "color",
-                      "cases": {
-                        "blue": "#0A3C8A",
-                        "green": "#0B4A1D",
-                        "pink": "#7A0E3F",
-                        "orange": "#7A3300",
-                        "gray": "#1A3F8C"
-                      },
-                      "default": "#0A3C8A"
-                    }
+                    "$var": "link"
                   },
                   "decoration": "underline"
                 }
@@ -380,7 +407,7 @@
                 },
                 {
                   "$not": {
-                    "$eq": ["card", "compact"]
+                    "$var": "compact"
                   }
                 }
               ]
@@ -403,7 +430,7 @@
                 },
                 {
                   "$not": {
-                    "$eq": ["card", "compact"]
+                    "$var": "compact"
                   }
                 }
               ]
@@ -433,23 +460,7 @@
                         "$field": "key"
                       },
                       "color": {
-                        "$switch": "card",
-                        "cases": {
-                          "light": "#475467",
-                          "dark": "#C9D1DA",
-                          "compact": "#475467"
-                        },
-                        "default": {
-                          "$switch": "color",
-                          "cases": {
-                            "blue": "#0B2E59",
-                            "green": "#0E3B17",
-                            "pink": "#5A0F2E",
-                            "orange": "#5A2A00",
-                            "gray": "#26282B"
-                          },
-                          "default": "#3B3200"
-                        }
+                        "$var": "key"
                       },
                       "font": {
                         "size": 12,
@@ -465,23 +476,7 @@
                         "$field": "value"
                       },
                       "color": {
-                        "$switch": "card",
-                        "cases": {
-                          "light": "#1D2939",
-                          "dark": "#F2F4F7",
-                          "compact": "#1D2939"
-                        },
-                        "default": {
-                          "$switch": "color",
-                          "cases": {
-                            "blue": "#0B2E59",
-                            "green": "#0E3B17",
-                            "pink": "#5A0F2E",
-                            "orange": "#5A2A00",
-                            "gray": "#26282B"
-                          },
-                          "default": "#3B3200"
-                        }
+                        "$var": "ink"
                       },
                       "font": {
                         "size": 12,
@@ -501,23 +496,7 @@
             "name": "text-after",
             "width": "fill",
             "color": {
-              "$switch": "card",
-              "cases": {
-                "light": "#1D2939",
-                "dark": "#F2F4F7",
-                "compact": "#1D2939"
-              },
-              "default": {
-                "$switch": "color",
-                "cases": {
-                  "blue": "#0B2E59",
-                  "green": "#0E3B17",
-                  "pink": "#5A0F2E",
-                  "orange": "#5A2A00",
-                  "gray": "#26282B"
-                },
-                "default": "#3B3200"
-              }
+              "$var": "ink"
             },
             "font": {
               "size": 13,
@@ -532,36 +511,14 @@
                 "code": {
                   "family": "ui-monospace, Menlo, Consolas, monospace",
                   "background": {
-                    "$switch": "card",
-                    "cases": {
-                      "light": "#EEF1F5",
-                      "dark": "#333C48",
-                      "compact": "#EEF1F5"
-                    },
-                    "default": "rgba(0, 0, 0, 0.1)"
+                    "$var": "code"
                   },
                   "radius": 3,
                   "padding": [0, 3]
                 },
                 "link": {
                   "color": {
-                    "$switch": "card",
-                    "cases": {
-                      "light": "#0B5BD3",
-                      "dark": "#8AB4FF",
-                      "compact": "#0B5BD3"
-                    },
-                    "default": {
-                      "$switch": "color",
-                      "cases": {
-                        "blue": "#0A3C8A",
-                        "green": "#0B4A1D",
-                        "pink": "#7A0E3F",
-                        "orange": "#7A3300",
-                        "gray": "#1A3F8C"
-                      },
-                      "default": "#0A3C8A"
-                    }
+                    "$var": "link"
                   },
                   "decoration": "underline"
                 }
@@ -574,7 +531,7 @@
                 },
                 {
                   "$not": {
-                    "$eq": ["card", "compact"]
+                    "$var": "compact"
                   }
                 }
               ]
@@ -597,7 +554,7 @@
                 },
                 {
                   "$not": {
-                    "$eq": ["card", "compact"]
+                    "$var": "compact"
                   }
                 }
               ]
@@ -670,42 +627,10 @@
                           ]
                         },
                         "then": {
-                          "$switch": "card",
-                          "cases": {
-                            "light": "#0B5BD3",
-                            "dark": "#8AB4FF",
-                            "compact": "#0B5BD3"
-                          },
-                          "default": {
-                            "$switch": "color",
-                            "cases": {
-                              "blue": "#0A3C8A",
-                              "green": "#0B4A1D",
-                              "pink": "#7A0E3F",
-                              "orange": "#7A3300",
-                              "gray": "#1A3F8C"
-                            },
-                            "default": "#0A3C8A"
-                          }
+                          "$var": "link"
                         },
                         "else": {
-                          "$switch": "card",
-                          "cases": {
-                            "light": "#475467",
-                            "dark": "#C9D1DA",
-                            "compact": "#475467"
-                          },
-                          "default": {
-                            "$switch": "color",
-                            "cases": {
-                              "blue": "#0B2E59",
-                              "green": "#0E3B17",
-                              "pink": "#5A0F2E",
-                              "orange": "#5A2A00",
-                              "gray": "#26282B"
-                            },
-                            "default": "#3B3200"
-                          }
+                          "$var": "key"
                         }
                       },
                       "width": 14,
@@ -755,42 +680,10 @@
                           ]
                         },
                         "then": {
-                          "$switch": "card",
-                          "cases": {
-                            "light": "#0B5BD3",
-                            "dark": "#8AB4FF",
-                            "compact": "#0B5BD3"
-                          },
-                          "default": {
-                            "$switch": "color",
-                            "cases": {
-                              "blue": "#0A3C8A",
-                              "green": "#0B4A1D",
-                              "pink": "#7A0E3F",
-                              "orange": "#7A3300",
-                              "gray": "#1A3F8C"
-                            },
-                            "default": "#0A3C8A"
-                          }
+                          "$var": "link"
                         },
                         "else": {
-                          "$switch": "card",
-                          "cases": {
-                            "light": "#475467",
-                            "dark": "#C9D1DA",
-                            "compact": "#475467"
-                          },
-                          "default": {
-                            "$switch": "color",
-                            "cases": {
-                              "blue": "#0B2E59",
-                              "green": "#0E3B17",
-                              "pink": "#5A0F2E",
-                              "orange": "#5A2A00",
-                              "gray": "#26282B"
-                            },
-                            "default": "#3B3200"
-                          }
+                          "$var": "key"
                         }
                       },
                       "width": "fill",
