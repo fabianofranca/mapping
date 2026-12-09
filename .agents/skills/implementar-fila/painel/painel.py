@@ -303,6 +303,14 @@ out letter and the call that would leave the delivery with no workstream; it tak
 in `streams=` order, never written by hand; `import` carries it, `reentra` clears it), turns every phase of the out set into the state `out` (`todo`, `open` and `ok` alike; `phase` refuses to move one),
 prints `stream out: #n A (+C: after A2)` and writes one `log` line with the reason. `out` counts as done for `all merged`, a phase's After and the stage guards, and as not merged in `phasesDone` and the README
 (`1/5 (out: A1, A2)`).
+Merge-back between deliveries (decisions 14 to 17 of #4639): `start <folder> --merge-back` records `meta.mergeBack=true` (sticky across later `start` calls; `--file-hold` turns it off; on a queue with started rows, the ones
+with no `mainSeen` and no `mainSync` take the issues already merged as seen). In that mode a shared counted citation holds no candidate in `slots_plan` (a delivery, a stage and a fast track alike; the early start, the
+`(append)` marker, the `pair` verdicts and `check conflicts:` have nothing left to free) and the graph's waves stop splitting on files; `dep=`, `hold`, an incomplete ficha (`toca=?` included), the free slot, the quota
+holds, the schema rule and the exclusive stage hold as before, and the started rows of other queues are compared by the candidate's queue mode. Row fields `mainSeen` (set when the row starts, with the merged issues of every
+registered queue) and `mainSync`, both `#N #M` in issue order, written by `painel.py` only (by hand only empty; `import` carries them, `reentra` clears them): on every write, a merged issue the row does not know yet whose ficha
+shares a counted citation with it (`side_conflict`, markers and verdicts included) goes into `mainSync`, the others into `mainSeen`; a row in `Fechamento` collects nothing. `show` prints `bring main: #E (#S, #T); …` (or `none`) after `pode sincronizar:`;
+`apply`, a lone `row` and `merged` print it when it is not `none`. While `mainSync` is not empty `phases to start:` lists no phase for the row (`all merged` still shows: the closing brings `main` in; and with `--file-hold` the fields are inert, `bring main:` is `none`); `phase '#n' SM<k>=ok` moves `mainSync` into `mainSeen`; `row '#n' stage=Fechamento`
+clears `mainSync` (into `mainSeen`, so it does not come back). Without the flag no field is written, `show` says `bring main: none` and every other behavior is today's.
 `row '#n' wait="quota: until <ISO>" waitChild=<child>` (decisions 14 and 16 of #4470) marks a child paused by the usage limit (`QUOTA_WAIT_PREFIX`): it is not in `atrasadas:` nor in
 `esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <HH:MM>Z)` (several joined by `; `; `(resume now)` once
 `until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
@@ -383,7 +391,7 @@ HOLD_EMPTY_QUEUE = "ordem do dono (só com a fila vazia)"  # becomes exclusive=s
 HOLD_PAUSED = "pausada pelo dono"  # the transition's drain: `import` erases it, `upgrade` leaves it
 IMPORT_STATUS = ["aguardando", "em andamento", "esperando dono", "falhou", "esperando entrega"]
 IMPORT_FIELDS = ["issue", "title", "kind", "plan", "phases", "phasesTotal", "phasesDone", "stage", "step", "pr",
-                 "started", "hold", "cedo", "freed", "streamsOut"]
+                 "started", "hold", "cedo", "freed", "streamsOut", "mainSeen", "mainSync"]
 OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase waiting for the owner in its chat
 QUOTA_WAIT_PREFIX = "quota: until "  # the mark of the `wait` of a child paused by the usage limit (decision 14 of #4470): `quota: until <ISO>`
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
@@ -429,6 +437,10 @@ QUEUE_EMPTY = {
     # The workstreams of a delivery (`streams=`) that left it, letters separated by spaces in `streams=` order; written by `stream --out`, by hand
     # only `streamsOut=` (empty); empty: none left (decision 11 of #4639).
     "streamsOut": "",
+    # Merge-back (decisions 16 and 17 of #4639), written by `painel.py` only while `meta.mergeBack` is on, by hand only empty: `mainSeen` is the merged
+    # issues (`#N #M`, in issue order) the row already knows, `mainSync` the ones merged since that share a counted citation with its ficha, which
+    # the row must bring from `main` before its next session; empty: none.
+    "mainSeen": "", "mainSync": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -551,6 +563,9 @@ class Sessao:
             # The ficha completed phases: the change goes into the publication, even on a `context`, which alone is quiet.
             self.touch("queue")
             self.loud = True
+        if sync_main(self.get("queue"), meta[0], other_queues=other_queues):
+            self.touch("queue")
+            self.loud = True  # the change goes into the publication, even on a quiet write
         prune_pairs(self.get("queue"), meta[0], other_queues=other_queues)
         text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0], other_queues=other_queues)
         meta[0]["vagas"] = text
@@ -783,6 +798,10 @@ def cmd_start(a):
         m["phaseSlots"] = a.phase_slots
     if a.merge_mode is not None:
         m["mergeMode"] = a.merge_mode
+    if a.merge_back or a.file_hold:  # sticky: a later `start` without either flag keeps the mode (decision 14 of #4639)
+        m["mergeBack"] = bool(a.merge_back)
+        if a.merge_back:
+            stamp_started_main_seen(s)
     s.touch("meta")
     s.commit()
 
@@ -833,6 +852,9 @@ def validate_row_pairs(pairs, issue):
         raise Erro("freed is written by painel.py when the stage starts; by hand only `freed=` (empty) is accepted")
     if pairs.get("streamsOut"):
         raise Erro("streamsOut is written by `stream --out`; by hand only `streamsOut=` (empty) is accepted")
+    for k in ("mainSeen", "mainSync"):
+        if pairs.get(k):
+            raise Erro(f"{k} is written by painel.py in merge-back mode; by hand only `{k}=` (empty) is accepted")
     if "phases" in pairs:
         validate_phases(pairs["phases"])
 
@@ -926,6 +948,8 @@ def cmd_row(a):
     check_exclusive_owner_guard(a.dir, pairs)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
+    stamp_main_seen(s, pairs, row)
+    clear_main_sync(pairs, row)
     check_phases_merged(pairs, row)
     check_delivery_wait(pairs, row)
     ended_follows_status(pairs, row)
@@ -967,10 +991,12 @@ def cmd_row(a):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
         print_check_conflicts(s)
         print_phases_to_start(s)
+    if BATCH is None:
+        print_bring_main(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo", "freed", "streamsOut")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo", "freed", "streamsOut", "mainSeen", "mainSync")
 
 
 def cmd_reentra(a):
@@ -1022,6 +1048,8 @@ def cmd_phase(a):
         else:
             parts.append([code, st])
     check_phase_after(row, parts, changes)
+    if any(PHASE_SM.fullmatch(c) and st == "ok" for c, st in changes.items()):
+        settle_main_sync(row)
     row["phases"] = "|".join(c + ":" + st for c, st in parts)
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
     s.touch("queue")
@@ -2360,6 +2388,7 @@ def cmd_merged(a):
     if BATCH is None:
         print_starting(s)
         print_check_conflicts(s)
+        print_bring_main(s)
 
 
 PAIR_FIELDS = ("free", "real", "evidence")
@@ -7986,6 +8015,7 @@ def cmd_apply(a):
         print_starting(BATCH)
         print_check_conflicts(BATCH)
         print_phases_to_start(BATCH)
+        print_bring_main(BATCH)
     finally:
         BATCH = None
 
@@ -8406,10 +8436,31 @@ def pair_key(a, b):
     return f"{lo} {hi}"
 
 
+class Released(dict):
+    """`released_pairs`: `{pair key: free citations}`, plus `files`, whether a shared counted citation holds at all (`False` in merge-back mode)."""
+
+    files = True
+
+
+def merge_back(meta):
+    """Is the queue in merge-back mode (`start --merge-back`, decision 14 of #4639)? A shared counted citation then holds no stage."""
+    return bool(meta.get("mergeBack"))
+
+
 def released_pairs(meta):
     """`{pair key: free citations}` of `meta.conflictPairs` (decision 8 of #4097): what every reader of the stage comparison skips for that pair.
-    Only the pairs with a `free` citation are in it."""
-    return {k: frozenset(e["free"]) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free")}
+    Only the pairs with a `free` citation are in it. In merge-back mode its `files` is `False`: `pair_conflict` finds none."""
+    out = Released((k, frozenset(e["free"])) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free"))
+    out.files = not merge_back(meta)
+    return out
+
+
+def pair_conflict(a, b, released, issue_a, issue_b):
+    """`side_conflict` of two `plan_side`s for the readers of the file hold (`slots_plan`, the graph's waves and blockers): `None` in merge-back mode,
+    where a shared counted citation no longer holds (decision 14 of #4639); `released` is `released_pairs(meta)` of the candidate's queue."""
+    if not released.files:
+        return None
+    return side_conflict(a, b, released.get(pair_key(issue_a, issue_b), ()))
 
 
 def pair_excluded(a, b):
@@ -8592,6 +8643,106 @@ def other_queues_done_merged(other_queues):
             if r["status"] == "concluída":
                 done.add(r["issue"])
     return done, merged
+
+
+# --- merge-back between deliveries (stage #4639, decisions 14 to 17) ---
+
+
+def sorted_issues(issues):
+    """The issues (`#N`) without repeats, in number order."""
+    return sorted(set(issues), key=issue_order)
+
+
+def merged_everywhere(meta, other_queues=None):
+    """The merged issues of this queue and of every registered queue, in number order."""
+    return sorted_issues(set(meta.get("merged", [])) | other_queues_done_merged(other_queues)[1])
+
+
+def main_seen(row):
+    return (row.get("mainSeen") or "").split()
+
+
+def main_sync(row):
+    return (row.get("mainSync") or "").split()
+
+
+def stamp_started_main_seen(s):
+    """`start --merge-back` on a queue with started rows: the ones with no `mainSeen` and no `mainSync` (started before the mode) take the issues
+    already merged as seen, so a row does not collect every old merge as news."""
+    q, meta = s.get("queue"), s.get("meta")[0]
+    seen = merged_everywhere(meta, load_other_queues(s.d))
+    for r in q:
+        if is_started(r) and not r.get("mainSeen") and not r.get("mainSync"):
+            r["mainSeen"] = " ".join(seen)
+            s.touch("queue")
+
+
+def stamp_main_seen(s, pairs, row):
+    """Decision 16 of #4639: a candidate that starts (`status=em andamento`) in merge-back mode gets `mainSeen` = the merged issues of every registered
+    queue; an explicit `mainSeen=` in the same call wins. The same write as `stamp_early_start`."""
+    if pairs.get("status") != "em andamento" or "mainSeen" in pairs:
+        return
+    if row is not None and (row["status"] != "aguardando" or row.get("started")):  # a new row created already started stamps too
+        return
+    meta = s.get("meta")[0]
+    if merge_back(meta):
+        pairs["mainSeen"] = " ".join(merged_everywhere(meta, load_other_queues(s.d)))
+
+
+def clear_main_sync(pairs, row):
+    """Decision 17 of #4639: `stage=Fechamento` clears `mainSync` (the closing brings `main` in); what it held counts as seen, so no write brings it back."""
+    if pairs.get("stage") != "Fechamento" or row is None or not row.get("mainSync"):
+        return
+    pairs["mainSeen"] = " ".join(sorted_issues(main_seen(row) + main_sync(row)))
+    pairs["mainSync"] = ""
+
+
+def settle_main_sync(row):
+    """`phase '#n' SM<k>=ok` (decision 17 of #4639): the sync session brought `main` in, so `mainSync` moves into `mainSeen`."""
+    if row.get("mainSync"):
+        row["mainSeen"] = " ".join(sorted_issues(main_seen(row) + main_sync(row)))
+        row["mainSync"] = ""
+
+
+def sync_main(q, meta, other_queues=None):
+    """Decision 16 of #4639, on every write in merge-back mode: for each started row not yet in its closing, a merged issue of any registered queue it
+    does not know yet goes into `mainSync` when its ficha shares a counted citation with the row's (`side_conflict`, markers and verdicts included),
+    otherwise into `mainSeen`. Returns whether a row changed."""
+    if not merge_back(meta):
+        return False
+    merged = merged_everywhere(meta, other_queues)
+    released = released_pairs(meta)
+    changed = False
+    for r in q:
+        if not is_started(r) or r.get("stage") in ("Fechamento", "Mesclada"):
+            continue
+        known = set(main_seen(r)) | set(main_sync(r)) | {r["issue"]}
+        news = [i for i in merged if i not in known]
+        if not news:
+            continue
+        mine = plan_side(r.get("plan", ""))
+        seen, sync = main_seen(r), main_sync(r)
+        for i in news:
+            other, _ = _find_row_across(q, i, other_queues)
+            hit = other is not None and side_conflict(mine, plan_side(other.get("plan", "")), released.get(pair_key(r["issue"], i), ()))
+            (sync if hit else seen).append(i)
+        r["mainSeen"], r["mainSync"] = " ".join(sorted_issues(seen)), " ".join(sorted_issues(sync))
+        changed = True
+    return changed
+
+
+def bring_main_text(q, meta):
+    """`#E (#S, #T); #F (#U)` of the started rows with a `mainSync`, or `none` (always `none` outside merge-back mode: the fields are inert)."""
+    if not merge_back(meta):
+        return "none"
+    return "; ".join(f"{r['issue']} ({', '.join(main_sync(r))})" for r in sorted(q, key=lambda x: x["order"]) if main_sync(r)) or "none"
+
+
+def print_bring_main(s):
+    """`bring main:` after a write, as `phases to start:`; silent when `none`."""
+    text = bring_main_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("bring main: " + text)
 
 
 def _queue_front_exclusive(oq, all_done, all_merged):
@@ -8784,7 +8935,9 @@ def phases_to_start(q, meta):
             continue
         state = dict(parse_row_phases(r.get("phases")))
         if all(state.get(c) in PHASE_DONE for c in codes):
-            out[r["issue"]] = "all merged"
+            out[r["issue"]] = "all merged"  # the closing brings `main` in, so a `mainSync` does not hide it
+            continue
+        if merge_back(meta) and r.get("mainSync"):  # the row brings `main` in before its next phase (decision 17 of #4639)
             continue
         after = plan_phase_after(r.get("plan") or "")
         todo = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) in PHASE_DONE for a in after.get(c, []))]
@@ -8893,7 +9046,7 @@ def file_conflicts(r, taking, released):
     mine = plan_side(r.get("plan", ""))
     out = []
     for o in taking:
-        c = side_conflict(mine, plan_side(o.get("plan", "")), released.get(pair_key(r["issue"], o["issue"]), ()))
+        c = pair_conflict(mine, plan_side(o.get("plan", "")), released, r["issue"], o["issue"])
         if c:
             out.append((o, c))
     return out
@@ -9077,7 +9230,7 @@ def freed_marks(r, taking, meta):
     mine = plan_side(r.get("plan", ""))
     released = released_pairs(meta)
     out = []
-    for o in sorted(taking, key=lambda x: x["order"]):
+    for o in sorted(taking if released.files else (), key=lambda x: x["order"]):  # merge-back mode holds nothing, so nothing is freed
         other = plan_side(o.get("plan", ""))
         if "?" in mine[0] or "?" in other[0]:  # a `?` still holds: no marker or verdict freed anything against it
             continue
@@ -9175,7 +9328,7 @@ def wave_conflict(a, b, released):
     schema (decision 1 of #2293)."""
     if a[0] or b[0]:
         return False
-    return side_conflict(a[1], b[1], released.get(pair_key(a[2], b[2]), ())) is not None or (a[1][3] and b[1][3])
+    return pair_conflict(a[1], b[1], released, a[2], b[2]) is not None or (a[1][3] and b[1][3])
 
 
 def pack_round(rows, released):
@@ -9229,7 +9382,7 @@ def file_blockers(mine, earlier, released):
     for issue, (skip, side, _), w in earlier:
         if skip and w:
             continue
-        cite = side_conflict(mine[1], side, released.get(pair_key(mine[2], issue), ()))
+        cite = pair_conflict(mine[1], side, released, mine[2], issue)
         if cite:
             files.append((issue, f"arquivo {cite} com {issue}"))
         elif mine[1][3] and side[3]:
@@ -9801,6 +9954,7 @@ def cmd_show(a):
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
     print("esperando merge para testar: " + waiting_delivery_text(q, meta, other_queues=other_queues))
     print("pode sincronizar: " + can_sync_text(q, meta, other_queues=other_queues))
+    print("bring main: " + bring_main_text(q, meta))
     print("últimas do log:")
     for e in lg[-5:]:
         print(f"  {e['at']}  {e['text']}")
@@ -9832,6 +9986,9 @@ def build_parser():
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
     sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS}); a delivery row (`streams=`) opens one per workstream instead, under the queue cap of paralelo x this")
     sp.add_argument("--merge-mode", choices=["auto", "manual"], help="merge mode for this queue (auto or manual)")
+    mode = sp.add_mutually_exclusive_group()
+    mode.add_argument("--merge-back", action="store_true", help="merge-back mode (sticky): a shared counted file no longer holds a stage; `main` is brought into the started rows instead (`bring main:`)")
+    mode.add_argument("--file-hold", action="store_true", help="turns merge-back mode off: a shared counted file holds a stage again")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")
