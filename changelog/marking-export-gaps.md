@@ -2,6 +2,7 @@
 
 ## Adicionado
 
+- Specializations: `scope: "marking"` on a file format (`formatVersion` 37; before it the error is `only allowed with formatVersion 37`, at `fileFormats[i].scope`). The plugin gets the projection of one marking and its descendants, with `target.marking`; the library validator round-trips the example on the first root marking that holds an annotation of the specialization (#4555, MX1).
 - `plan_library_update` reports `skippedVersions` (`[{ from, to }]`, `[]` without a gap), the update dialog shows the skipped versions, and the `spec-missing-migrations` error carries them (stage #4555, MG1).
 
 ## Alterado

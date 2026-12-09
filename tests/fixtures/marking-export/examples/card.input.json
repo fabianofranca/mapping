@@ -1,0 +1,188 @@
+{
+  "contract": 1,
+  "format": {
+    "ref": "marking-export/tree-node",
+    "id": "tree-node",
+    "specId": "marking-export",
+    "name": "Tree of a node",
+    "extension": "json",
+    "scope": "marking"
+  },
+  "specialization": {
+    "format": "mapping-spec",
+    "formatVersion": 37,
+    "id": "marking-export",
+    "name": "Marking export",
+    "version": 1,
+    "layers": [
+      {
+        "id": "ui",
+        "name": "UI",
+        "color": "#3F51B5",
+        "annotationTypes": [
+          {
+            "id": "group",
+            "name": "Group",
+            "fields": [
+              {
+                "key": "title",
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "id": "item",
+            "name": "Item",
+            "fields": [
+              {
+                "key": "label",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "fileFormats": [
+      {
+        "id": "tree-screen",
+        "name": "Tree of a screen",
+        "extension": "json",
+        "plugin": "plugins/tree.js",
+        "contract": 1,
+        "scope": "container",
+        "description": "The markings of one container as a JSON tree: { screen, children }."
+      },
+      {
+        "id": "tree-node",
+        "name": "Tree of a node",
+        "extension": "json",
+        "plugin": "plugins/tree.js",
+        "contract": 1,
+        "scope": "marking",
+        "description": "One marking and its descendants as a JSON tree: { type, name, values, children }.",
+        "examples": [
+          {
+            "name": "card",
+            "input": "examples/card.input.json",
+            "file": "examples/card.tree.json"
+          }
+        ]
+      }
+    ]
+  },
+  "project": {
+    "name": "marking-export"
+  },
+  "target": {
+    "container": "mapping://marking-export/i/c1",
+    "marking": "mapping://marking-export/m/card"
+  },
+  "containers": [
+    {
+      "ref": "mapping://marking-export/i/c1",
+      "code": "c1",
+      "name": "Home",
+      "page": "Page 1",
+      "width": 800,
+      "height": 600,
+      "background": "#FFFFFF",
+      "source": null
+    }
+  ],
+  "markings": [
+    {
+      "ref": "mapping://marking-export/m/card",
+      "code": "card",
+      "container": "mapping://marking-export/i/c1",
+      "parent": null,
+      "rect": {
+        "x": 40,
+        "y": 120,
+        "width": 300,
+        "height": 200
+      },
+      "name": "Card",
+      "slot": null,
+      "anchor": null,
+      "source": null
+    },
+    {
+      "ref": "mapping://marking-export/m/name",
+      "code": "name",
+      "container": "mapping://marking-export/i/c1",
+      "parent": "mapping://marking-export/m/card",
+      "rect": {
+        "x": 60,
+        "y": 140,
+        "width": 200,
+        "height": 40
+      },
+      "name": "Name",
+      "slot": null,
+      "anchor": null,
+      "source": null
+    },
+    {
+      "ref": "mapping://marking-export/m/role",
+      "code": "role",
+      "container": "mapping://marking-export/i/c1",
+      "parent": "mapping://marking-export/m/card",
+      "rect": {
+        "x": 60,
+        "y": 200,
+        "width": 200,
+        "height": 40
+      },
+      "name": "Role",
+      "slot": null,
+      "anchor": null,
+      "source": null
+    }
+  ],
+  "annotations": [
+    {
+      "ref": "mapping://marking-export/a/ac",
+      "code": "ac",
+      "host": "mapping://marking-export/m/card",
+      "type": "group",
+      "layer": "ui",
+      "name": "Profile",
+      "owner": null,
+      "role": null,
+      "values": {
+        "title": "Profile"
+      },
+      "rows": {}
+    },
+    {
+      "ref": "mapping://marking-export/a/an",
+      "code": "an",
+      "host": "mapping://marking-export/m/name",
+      "type": "item",
+      "layer": "ui",
+      "name": "Name",
+      "owner": null,
+      "role": null,
+      "values": {
+        "label": "Name"
+      },
+      "rows": {}
+    },
+    {
+      "ref": "mapping://marking-export/a/ar",
+      "code": "ar",
+      "host": "mapping://marking-export/m/role",
+      "type": "item",
+      "layer": "ui",
+      "name": "Role",
+      "owner": null,
+      "role": null,
+      "values": {
+        "label": "Role"
+      },
+      "rows": {}
+    }
+  ],
+  "arrows": []
+}
