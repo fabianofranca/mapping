@@ -17,6 +17,8 @@
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.
 
+- The `dist/index.html` ceiling rose by 16 KiB, from 3620864 to 3637248, by the budget rule; above the limits, a `bug` for the owner to review.
+
 - The error `spec.tableTooDeep` is now `spec.nestingTooDeep` ("a field nests at most 4 levels of tables and objects; the top-level field is level 1"): the depth cap of nested tables now counts objects too. The MCP server accepts specializations up to `formatVersion` 35.
 
 - Stage in progress (#4557): the native `object` field type with inner `fields`, `visibleWhen`, `default`, `table` and dotted `$field` access. The entries of each phase are added as the phases land.
