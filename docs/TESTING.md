@@ -8513,7 +8513,7 @@ found = []
 def walk(n, d=0):
     if n is None or d > 60: return
     try:
-        if n.get_role_name() in ('push button', 'button'): found.append(n)
+        if 'button' in n.get_role_name(): found.append(n)
         for i in range(n.get_child_count()): walk(n.get_child_at_index(i), d + 1)
     except Exception: pass
 desk = Atspi.get_desktop(0)
