@@ -1,4 +1,4 @@
-# Touch devices: canvas gestures and Palette drag with a finger — [Não lançado] (épico `epic/touch-input`, PR #4747, MCP sem mudança, schema v30 unchanged)
+# Touch devices: canvas gestures and Palette drag with a finger — [Não lançado] (épico `epic/touch-input`, PR #4747, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
