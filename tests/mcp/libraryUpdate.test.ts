@@ -901,7 +901,7 @@ describe('propose_changes with the package folder', () => {
 });
 
 // `builtin` (stage #2081, TX2; renamed in stage #3136, MZ5): the notes library at version 4 or 5
-// (then still the `notas` library) moves to the built-in version 8 of `notes`, with the id change.
+// (then still the `notas` library) moves to the built-in version 9 of `notes`, with the id change.
 describe('builtin: update to the built-in version of the notes library', () => {
   const name = 'projetos/notes-v4';
   let dir: string;
