@@ -63,8 +63,8 @@ const NO_STROKES: ArrowStrokes = {
 };
 
 /** The dashed look (decision 15 of stage #4150): 6 on and 4 off, in screen px. */
-const DASH_ON = 6;
-const DASH_OFF = 4;
+export const DASH_ON = 6;
+export const DASH_OFF = 4;
 
 const dashedCounts = new WeakMap<readonly ArrowShape[], number>();
 
