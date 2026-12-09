@@ -118,7 +118,8 @@ function PersonPicker({ options, chosen, onPick }: PickerProps) {
   useLayoutEffect(() => filter.current?.focus(), []);
   const taken = new Set(chosen.map(normalizeEmail));
   const found = filterPersonOptions(options, term);
-  const offer = typedEmailOffer(options, term);
+  const typed = typedEmailOffer(options, term);
+  const offer = typed !== null && taken.has(normalizeEmail(typed)) ? null : typed;
   const firstFree = found.find((o) => !taken.has(normalizeEmail(o.email)));
   const profiles = found.filter((o) => o.profile);
   const authors = found.filter((o) => !o.profile);

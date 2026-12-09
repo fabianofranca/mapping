@@ -161,6 +161,20 @@ describe('through an operation of this session or from outside', () => {
   });
 });
 
+describe('the seen state while the project is not available', () => {
+  it('keeps the seen marks when the project closes and comes back', async () => {
+    const { inbox, store, ui } = await setup({ note: '@[ana@x.org]' });
+    ui.selection.value = { kind: 'marking', id: 'M1' };
+    expect(inbox.newCount.value).toBe(0);
+    const opened = store.project.peek();
+    store.close();
+    expect(store.project.peek()).toBeNull();
+    store.load(opened!);
+    expect(inbox.newCount.value).toBe(0);
+    inbox.dispose();
+  });
+});
+
 describe('marking seen', () => {
   it('selecting the marking marks the items of its annotations seen', async () => {
     const { inbox, ui } = await setup({ note: '@[ana@x.org]', owner: 'ana@x.org' });

@@ -166,7 +166,8 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
     const p = sources.project.value;
     const revision = sources.revision.value;
     untracked(() => {
-      if (me !== null && copyId !== null) {
+      // Without a project (closed, or not loaded yet) `found` is empty by absence, not by removal: syncing would wipe the marks.
+      if (me !== null && copyId !== null && p !== null) {
         const bySession =
           lastEmail === me && lastProject !== null && p !== lastProject && revision !== 0;
         syncFound(

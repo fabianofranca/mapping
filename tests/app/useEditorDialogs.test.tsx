@@ -136,7 +136,12 @@ describe('useMentionsOpener: "Mentions to you" once per opening (stage #4149, MN
     expect(hook.result.current.current).toEqual({ kind: 'mentions' });
   });
 
-  it('does not open with nothing new, and an item that arrives later does not open it', async () => {
+  it('does not open with nothing new', async () => {
+    const { hook } = await mount({ mention: false });
+    expect(hook.result.current.current).toBeNull();
+  });
+
+  it('keeps its one chance while the inbox is empty and opens when the first item arrives', async () => {
     const { harness, hook } = await mount({ mention: false });
     expect(hook.result.current.current).toBeNull();
     await act(async () => {
@@ -156,6 +161,8 @@ describe('useMentionsOpener: "Mentions to you" once per opening (stage #4149, MN
       );
     });
     expect(harness.context.mentions.newCount.value).toBe(1);
+    expect(hook.result.current.current).toEqual({ kind: 'mentions' });
+    act(() => hook.result.current.close());
     expect(hook.result.current.current).toBeNull();
   });
 

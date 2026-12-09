@@ -104,6 +104,18 @@ describe('PersonField', () => {
     expect(valueOf('owner')).toBe('carla@example.com');
   });
 
+  it('a multiple field does not offer or add by Enter an email already in the value', async () => {
+    const { user, valueOf } = await setupField('watchers', {
+      values: { watchers: ['carla@example.com'] },
+    });
+    await user.click(addButton());
+    const filter = screen.getByRole('textbox', { name: 'Filter people' });
+    await user.type(filter, 'Carla@Example.com');
+    expect(screen.queryByRole('option', { name: /Use carla@example.com/i })).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(valueOf('watchers')).toEqual(['carla@example.com']);
+  });
+
   it('an unknown email shows as a chip with the email', async () => {
     await setupField('watchers', { values: { watchers: ['carla@example.com'] } });
     expect(screen.getByText('carla@example.com')).toBeTruthy();

@@ -1085,7 +1085,6 @@ function checkSuggestions(
 }
 
 /**
-/**
  * `person` and `mentions` (`formatVersion` 39; the version is `checkNoV39Keys`): `multiple` only on a `person`
  * field, `mentions` only on a `string` field, and both only on a top-level field. A `person` takes no `tags`.
  */

@@ -154,7 +154,7 @@ export function useWhoAreYouOpener(
  * Opens "Mentions to you" (stage #4149, MN6, decision 22): once per project opening, at the first moment the current
  * person is known (after "Who are you?" closes with a person) and no other dialog is open, and only when something is
  * new. "Just read for now", a History view (no memory on this device: `mentions.email` is `null`) and a project with
- * nothing new open nothing, and an item that arrives later does not open it again.
+ * nothing new open nothing; items that load after the person is known (thread messages) still open it, once.
  */
 export function useMentionsOpener(
   dialogs: Pick<EditorDialogs, 'current' | 'show'>,
@@ -168,12 +168,13 @@ export function useMentionsOpener(
   const done = useRef({ mentions, shown: false });
   useEffect(() => {
     if (done.current.mentions !== mentions) done.current = { mentions, shown: false };
-    if (done.current.shown || email === null || !free) return;
+    // The chance is spent only when it opens: thread messages load after the person is known, so an empty inbox waits.
+    if (done.current.shown || email === null || !free || count === 0) return;
     done.current.shown = true;
-    if (count > 0) show({ kind: 'mentions' });
+    show({ kind: 'mentions' });
     // `show` is stable per render of the host; the triggers are the values below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mentions, email, free]);
+  }, [mentions, email, free, count]);
 }
 
 export function useEditorDialogs(): EditorDialogs {
