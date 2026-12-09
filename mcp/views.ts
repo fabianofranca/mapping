@@ -108,7 +108,7 @@ function componentInfo(refs: Refs, marking: Marking, withSizeFields = false): Js
   const { minSize } = drawn.component;
   // The axes that read a number field (decision 23 of #3136): resizing is editing that field.
   const sizeFields = withSizeFields
-    ? sizeFieldsOf(refs.project, refs.loaded.catalog, marking.id)
+    ? sizeFieldsOf(refs.project, refs.loaded.catalog, marking.id, refs.loaded.people)
     : {};
   return {
     component: `${drawn.specId}/${drawn.typeId}`,
@@ -802,6 +802,19 @@ function iconPackSummaries(p: Project): Json[] {
   }));
 }
 
+/**
+ * The people an email in a mention or a `person` value can name (stage #4149, MN3): the profiles and the authors who
+ * appear only in conversations (`role: null`), by name, never the photo. `[]` when the load did not read them.
+ */
+function peopleView(loaded: LoadedProject): Json[] {
+  const directory = loaded.peopleDirectory;
+  if (directory === undefined) return [];
+  return [
+    ...directory.profiles.map((p) => ({ name: p.name, email: p.email, role: p.role })),
+    ...directory.authors.map((a) => ({ name: a.name, email: a.email, role: null })),
+  ].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (a.email < b.email ? -1 : 1));
+}
+
 export function projectDetail(refs: Refs, pageQuery?: string): Json {
   const loaded = refs.loaded;
   const p = refs.project;
@@ -890,6 +903,7 @@ export function projectDetail(refs: Refs, pageQuery?: string): Json {
     }),
     platforms,
     ...(platforms.length > 0 ? { codeHint: CODE_HINT } : {}),
+    people: peopleView(loaded),
     platformRepos: p.platformRepos,
     docRepos: projectDocRepos(p).map((r) => ({
       id: r.id,
