@@ -417,11 +417,14 @@ export function selectableMarkings(
   return project.markings.filter((m) => visibility.get(m.id) !== 'hidden');
 }
 
-/** Was the touch at `c` near the previous one (`last`), in screen px? */
-export function isRepeatTap(last: Point | null, c: Point, zoom: number): boolean {
-  return (
-    last !== null && Math.hypot(c.x - last.x, c.y - last.y) * zoom <= TAP_REPEAT_DISTANCE
-  );
+/** Was the touch at `c` near the previous one (`last`), within `distance` screen px? */
+export function isRepeatTap(
+  last: Point | null,
+  c: Point,
+  zoom: number,
+  distance: number = TAP_REPEAT_DISTANCE,
+): boolean {
+  return last !== null && Math.hypot(c.x - last.x, c.y - last.y) * zoom <= distance;
 }
 
 /** Item that a touch can select. */

@@ -1765,12 +1765,17 @@ describe('PointerInput: multiple selection', () => {
       s.cleanup();
     });
 
-    it('a finger touch (not a mouse) or review does not select the content', () => {
+    it('a finger touch selects the content (double tap), the browser dblclick adds nothing, and review does not', () => {
+      vi.useFakeTimers();
       const s = groupSetup();
       s.click(1050, 300, { kind: 'touch' });
       s.click(1050, 300, { kind: 'touch' });
+      const after = ids(s);
+      expect(after).toEqual(expect.arrayContaining(['marking:C']));
+      expect(after.length).toBeGreaterThan(1);
       s.container.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      expect(ids(s)).toEqual(['marking:C']);
+      expect(ids(s)).toEqual(after);
+      vi.useRealTimers();
       const t = groupSetup();
       t.setReviewing(true);
       t.doubleClick(1050, 300);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addImage, canvasPoint, drawMarking, type Point } from './helpers';
+import { addImage, canvasPoint, drawMarking, selectedRect, type Point } from './helpers';
 import { openFolderProject, readFolderMapping } from './projectFolder';
 import { Fingers } from './touch';
 
@@ -84,4 +84,31 @@ test('a finger drag on a selected marking moves it, and Ctrl+Z puts it back', as
   await expect.poll(async () => (await rectOf()).x).toBeGreaterThan(before.x);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await rectOf()).x).toBe(before.x);
+});
+
+test('a tap adds or removes an item once two are selected', async ({ page }) => {
+  const { center, upper, lower } = await twoMarkings(page);
+  // A third marking between the two, so the rectangle below takes the upper and the middle one.
+  await drawMarking(page, center);
+  await page.keyboard.press('Escape');
+  const fingers = await Fingers.attach(page);
+  await fingers.drag(
+    { x: center.x - 100, y: upper.y - 60 },
+    { x: center.x + 100, y: center.y + 60 },
+    700,
+  );
+  await expect(page.getByText('2 items selected').first()).toBeVisible();
+  await fingers.tap(lower); // Adds it.
+  await expect(page.getByText('3 items selected').first()).toBeVisible();
+  await fingers.tap(center); // Removes the middle one.
+  await expect(page.getByText('2 items selected').first()).toBeVisible();
+});
+
+test('a double tap on a marking selects it', async ({ page }) => {
+  const { upper } = await twoMarkings(page);
+  const fingers = await Fingers.attach(page);
+  await fingers.tap(upper);
+  await fingers.tap(upper);
+  // The second tap alone would have gone up to the image: the double tap keeps the marking.
+  await expect.poll(async () => (await selectedRect(page)).width).toBe(120);
 });
