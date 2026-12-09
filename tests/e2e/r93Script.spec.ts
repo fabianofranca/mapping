@@ -473,8 +473,9 @@ test('R93.11 — the row menu moves, copies, comments and removes a row', async 
   await page.getByRole('menuitem', { name: 'Comment' }).click();
   const conversation = page.locator('[data-window="conversation"]');
   await expect(conversation).toBeVisible();
+  // The window names the row (`on <container> › <field> › <row>`; the Cart row is the 4th, so `#4`).
   await expect(conversation.locator('.conversation-anchor')).toHaveText(
-    'on Navigation bar › Items',
+    'on Navigation bar › Items › #4',
   );
   await expect(
     conversation.getByRole('textbox', { name: 'Comment as Cloud Test' }),
