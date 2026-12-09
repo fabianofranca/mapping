@@ -336,6 +336,7 @@ export class PreviewController {
       review: null,
       arrowDraft: null,
       marquee: null,
+      pressRing: null,
       filter: FILTER_ALL,
       pins: NO_PLACEMENTS_FRAME,
       pinSelected: null,
