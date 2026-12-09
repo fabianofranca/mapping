@@ -1,4 +1,4 @@
-# Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537 — 2026-12-09 (épico `epic/arrows-inline-chips`, PR #0, MCP 0.121.0, schema v30 unchanged)
+# Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537 — 2026-12-09 (épico `epic/arrows-inline-chips`, PR #4769, MCP 0.121.0, schema v30 unchanged)
 
 ## Alterado
 
