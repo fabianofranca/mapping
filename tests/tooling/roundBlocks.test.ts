@@ -189,6 +189,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
+    expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
   });
 
   it('every step from R0 to R106 is in exactly one block, and R0 in all of them', () => {
