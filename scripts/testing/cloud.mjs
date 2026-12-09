@@ -602,10 +602,18 @@ export async function cancelDialog(apoioDir, { timeoutMs = DIALOG_TIMEOUT_MS } =
   xdotoolKey(windowId, 'alt+c');
 }
 
+/**
+ * The interpreter of `atspi-allow.py`: `/usr/bin/python3.12` where it exists (older images, where
+ * the PATH `python3` breaks `gi`), otherwise the PATH `python3` (the cloud image only has 3.14).
+ */
+function atspiPython() {
+  return fs.existsSync('/usr/bin/python3.12') ? '/usr/bin/python3.12' : 'python3';
+}
+
 /** One call to `atspi-allow.py`; code 1 ("no allow button") is also a success. */
 async function runAllowPermissionOnce(scriptPath) {
   try {
-    const { stdout } = await execFileAsync('/usr/bin/python3.12', [scriptPath]);
+    const { stdout } = await execFileAsync(atspiPython(), [scriptPath]);
     return stdout.trim();
   } catch (error) {
     if (error.code === 1) return (error.stdout ?? '').trim() || 'no allow button';
