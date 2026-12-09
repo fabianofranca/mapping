@@ -1172,7 +1172,12 @@
         ['ficha', 'ficha incompleta'],
       ];
       const ESTADO_ROTULO = Object.fromEntries(ESTADOS);
-      const FASE_ESTADO = { ok: 'merged', open: 'open', todo: 'not opened yet', out: 'out of the delivery' };
+      const FASE_ESTADO = {
+        ok: 'merged',
+        open: 'open',
+        todo: 'not opened yet',
+        out: 'out of the delivery',
+      };
       const ESPERA_TIPO = {
         dep: 'dependency',
         arquivo: 'shared file',
