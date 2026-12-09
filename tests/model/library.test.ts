@@ -1534,3 +1534,138 @@ describe('validateLibrary: fileFormats (formatVersion 20)', () => {
     ]);
   });
 });
+
+describe('validateLibrary: notes (formatVersion 38, stage #4355)', () => {
+  const NOTES = 'notes/card.md';
+  const SPEC38 = 'notes.spec.json';
+  const spec38 = (): unknown => ({
+    format: 'mapping-spec',
+    formatVersion: 38,
+    id: 'notes',
+    name: 'Notes',
+    version: 1,
+    catalogPage: { sections: ['notes', 'doc'], notesTitle: 'Usage guide' },
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#112233',
+        annotationTypes: [{ id: 'card', name: 'Card', fields: [], notes: NOTES }],
+      },
+    ],
+  });
+  const notesPackage = (text: string | null = '# Usage\n\nUse it once per screen.\n') => {
+    const files: LibraryFile[] = [{ path: SPEC38, text: json(spec38()) }];
+    return text === null ? files : [...files, { path: NOTES, text }];
+  };
+
+  it('a package whose notes file exists is valid, with no unreferenced warning', () => {
+    const report = validate(notesPackage(), { level: 1 });
+    expect(report.errors.map(brief)).toEqual([]);
+    expect(report.warnings.map(brief)).toEqual([]);
+  });
+
+  it('a notes file that is missing is a file not found at the type notes', () => {
+    const report = validate(notesPackage(null), { level: 1 });
+    expect(report.errors.map(brief)).toEqual([
+      ['error', SPEC38, 'layers[0].annotationTypes[0].notes', `file not found: ${NOTES}`],
+    ]);
+  });
+
+  it('an empty notes file is the empty document warning, not an error', () => {
+    const report = validate(notesPackage('  \n'), { level: 1 });
+    expect(report.ok).toBe(true);
+    expect(report.warnings.map(brief)).toEqual([
+      ['warning', NOTES, '', 'empty document'],
+    ]);
+  });
+
+  it('a notes file that no type cites is still an unreferenced file', () => {
+    const files = [
+      {
+        path: SPEC38,
+        text: json({
+          ...(spec38() as object),
+          catalogPage: undefined,
+          layers: [
+            {
+              id: 'ui',
+              name: 'UI',
+              color: '#112233',
+              annotationTypes: [{ id: 'card', name: 'Card', fields: [] }],
+            },
+          ],
+        }),
+      },
+      { path: NOTES, text: '# x' },
+    ];
+    expect(validate(files, { level: 1 }).warnings.map(brief)).toContainEqual([
+      'warning',
+      NOTES,
+      '',
+      'file not referenced by the specialization',
+    ]);
+  });
+});
+
+describe('validateLibrary: malformed Catalog markdown blocks (stage #4355, FN3)', () => {
+  const BAD = "# T\n\n> [!DON'T]\n> body\n";
+  const SPEC_MD = 'md.spec.json';
+  const spec = (): unknown => ({
+    format: 'mapping-spec',
+    formatVersion: 38,
+    id: 'md',
+    name: 'Md',
+    version: 1,
+    documents: [{ id: 'guide', name: 'Guide', doc: 'docs/guide.md' }],
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#112233',
+        annotationTypes: [
+          {
+            id: 'card',
+            name: 'Card',
+            fields: [],
+            doc: 'docs/card.md',
+            notes: 'notes/card.md',
+          },
+        ],
+      },
+    ],
+  });
+  const pkg = (text: string): LibraryFile[] => [
+    { path: SPEC_MD, text: json(spec()) },
+    { path: 'docs/card.md', text },
+    { path: 'notes/card.md', text },
+    { path: 'docs/guide.md', text },
+  ];
+
+  it('doc, notes and a text library document each give one warning at their file; valid stays true', () => {
+    const report = validate(pkg(BAD), { level: 1 });
+    expect(report.ok).toBe(true);
+    expect(report.errors).toEqual([]);
+    const md = report.warnings.filter((w) => w.code === 'library.mdCallout');
+    expect(md.map((w) => [w.file, w.path]).sort()).toEqual([
+      ['docs/card.md', ''],
+      ['docs/guide.md', ''],
+      ['notes/card.md', ''],
+    ]);
+    expect(md[0]?.message).toBe(
+      'line 3: unknown callout "[!DON\'T]"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO or DONT',
+    );
+  });
+
+  it('a well formed package gives no markdown warning', () => {
+    const report = validate(pkg('# T\n\n> [!NOTE]\n> ok\n'), { level: 1 });
+    expect(report.warnings).toEqual([]);
+  });
+
+  it('an empty file is still only the empty document warning', () => {
+    const report = validate(pkg('  \n'), { level: 1 });
+    expect(new Set(report.warnings.map((w) => w.code))).toEqual(
+      new Set(['library.emptyDoc']),
+    );
+  });
+});

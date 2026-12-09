@@ -45,8 +45,11 @@ function show(
 const regionNames = () =>
   screen
     .queryAllByRole('region')
-    .map((r) => r.getAttribute('aria-labelledby')!)
-    .map((id) => document.getElementById(id)!.textContent);
+    .map(
+      (r) =>
+        r.getAttribute('aria-label') ??
+        document.getElementById(r.getAttribute('aria-labelledby')!)!.textContent,
+    );
 
 // The six empty-state texts that left the page (decision 13), in en-US.
 const SIX_TEXTS = [
@@ -68,11 +71,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('with catalogPage', () => {
-  it('Card: Gallery, Document, Properties and Playground, only the notice in the header', () => {
+  it('Card: Gallery, Document, Usage guide, Properties and Playground, only the notice in the header', () => {
     show('card');
     expect(regionNames()).toEqual([
       t('catalog.gallery.title'),
       t('catalog.page.document'),
+      'Usage guide',
       t('catalog.page.properties'),
       t('catalog.playground.title'),
     ]);
@@ -111,8 +115,10 @@ describe('with catalogPage', () => {
 describe('without catalogPage', () => {
   it('Card: the six sections in today’s order, with the id line and the description', () => {
     show('card', true);
+    // `notes` follows `doc` in the default order, and with no `catalogPage` it has no title.
     expect(regionNames()).toEqual([
       t('catalog.page.document'),
+      t('catalog.page.notesLabel'),
       t('catalog.page.properties'),
       t('catalog.page.code'),
       t('catalog.page.sources'),

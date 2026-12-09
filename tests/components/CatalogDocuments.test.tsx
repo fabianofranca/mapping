@@ -30,6 +30,12 @@ const DOCS: readonly CatalogDocument[] = [
     docExternal: null,
   },
   {
+    id: 'guide',
+    name: 'Guide',
+    docText: '---\nstatus: beta\ntags: [a]\n---\n\n> [!TIP]\n> Start here.',
+    docExternal: null,
+  },
+  {
     id: 'motion',
     name: 'Motion guide',
     docText: null,
@@ -76,7 +82,7 @@ describe('Documents group', () => {
       within(group)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Getting started', 'Motion guide']);
+    ).toEqual(['Getting started', 'Guide', 'Motion guide']);
     const firstLayer = base.layers[0];
     const layerSection = within(list()).getByRole('region', { name: firstLayer?.name });
     expect(
@@ -122,6 +128,20 @@ describe('document page', () => {
     expect(screen.getByRole('article', { name: 'Button' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: 'Getting started' })).toBeNull();
     expect(docButton('Getting started').getAttribute('aria-current')).toBeNull();
+  });
+
+  it('a library document shows the front matter row and its callout', async () => {
+    const { user } = view(DOCS);
+    await user.click(docButton('Guide'));
+    const page = screen.getByRole('article', { name: 'Guide' });
+    const row = page.querySelector('.markdown-front') as HTMLElement;
+    expect(row.textContent).toContain('beta');
+    expect(
+      row.getAttribute('data-tone') ?? row.children[0]?.getAttribute('data-tone'),
+    ).toBe('warning');
+    const tip = within(page).getByRole('note');
+    expect(tip.getAttribute('data-kind')).toBe('tip');
+    expect(tip.textContent).toContain('Start here.');
   });
 
   it('an external document shows the link to the file', async () => {
