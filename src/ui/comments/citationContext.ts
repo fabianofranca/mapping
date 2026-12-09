@@ -10,6 +10,7 @@ import {
   type Project,
   type Thread,
 } from '../../model';
+import { shownPeople } from '../../store/peopleLookup';
 import { useEditor } from '../EditorContext';
 
 // The citations context for the interface (Comments stage, CM5): the project in view, all the
@@ -21,7 +22,9 @@ export interface CitationUiContext extends CitationContext {
   readonly projectName: string;
 }
 
-const subjectOf = (thread: Thread): string => threadSubject(thread);
+// Read while a chip draws, so a renamed person redraws it.
+const subjectOf = (thread: Thread): string =>
+  threadSubject(thread, undefined, shownPeople.value);
 
 /** The citations context of `project`: the one place that decides what a `mapping://` reference is read against. */
 export function buildCitationContext(

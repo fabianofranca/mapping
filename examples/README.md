@@ -18,7 +18,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `libraries/notes/`
 
-**What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not.
+**What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not. The note's title, text and text after accept mentions: typing `@` opens the project's people (library version 9).
 
 **How to open.** It ships with the app and is applied by itself to every new project. To see the design and the documentation without a project: **Open library** on the home screen and pick the folder. With a project open: **Catalog** (`Ctrl+Shift+9`), **Components** tab, **Notes** library; in the **Palette** tab, **Add**.
 

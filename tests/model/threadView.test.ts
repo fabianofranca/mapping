@@ -349,3 +349,23 @@ describe('resolveAnchor: a row of a nested table', () => {
     expect(resolved).toMatchObject({ missing: 'row' });
   });
 });
+
+// Stage #4149, MN5, decision 19: the subject reads a mention as `@Name` through an optional lookup.
+describe('threadSubject: mentions', () => {
+  const people = new Map([['ana@example.com', 'Ana Souza']]);
+  const withText = (text: string) =>
+    sampleThread({ messages: [message('m1', T0, HUMAN, text)] });
+
+  it('writes @Name with the lookup', () => {
+    expect(
+      threadSubject(withText('@[ana@example.com] can you check?'), undefined, people),
+    ).toBe('@Ana Souza can you check?');
+  });
+
+  it('writes @email for a person the lookup does not know, and without a lookup', () => {
+    expect(threadSubject(withText('@[bruno@example.com] hi'), undefined, people)).toBe(
+      '@bruno@example.com hi',
+    );
+    expect(threadSubject(withText('@[ana@example.com] hi'))).toBe('@ana@example.com hi');
+  });
+});

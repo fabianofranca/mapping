@@ -75,6 +75,7 @@ const TYPE_LABEL = {
   enum: 'catalog.page.type.enum',
   color: 'catalog.page.type.color',
   icon: 'catalog.page.type.icon',
+  person: 'catalog.page.type.person',
   table: 'catalog.page.type.table',
   object: 'catalog.page.type.object',
   ref: 'catalog.page.type.ref',

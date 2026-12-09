@@ -1,8 +1,11 @@
 import { act, cleanup, renderHook } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
-import { useEditorDialogs } from '../../src/app/useEditorDialogs';
+import { useEditorDialogs, useMentionsOpener } from '../../src/app/useEditorDialogs';
+import { clearIdentity, setIdentity } from '../../src/store/identity';
+import { ANA, BRUNO, project as mentionProject } from '../support/mentionProject';
+import { sampleThread } from '../model/threadFixtures';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { createHarness, type Harness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
@@ -95,5 +98,103 @@ describe('useEditorDialogs: Settings at a section (stage #4378, decision 32)', (
     act(() => hook.result.current.close());
     act(() => hook.result.current.show({ kind: 'settings' }));
     expect(hook.result.current.current).toEqual({ kind: 'settings' });
+  });
+});
+
+describe('useMentionsOpener: "Mentions to you" once per opening (stage #4149, MN6, decision 22)', () => {
+  let copy = 0;
+  beforeEach(() => {
+    localStorage.clear();
+    clearIdentity();
+  });
+
+  async function mount(
+    options: { readonly person?: boolean; readonly mention?: boolean } = {},
+  ) {
+    if (options.person !== false) setIdentity('Ana', ANA);
+    const harness: Harness = createHarness(
+      mentionProject(options.mention === false ? {} : { note: '@[ana@x.org]' }),
+      false,
+      { copyId: `opener-${++copy}` },
+    );
+    const wrapper = ({ children }: { children?: ComponentChildren }) => (
+      <EditorContext.Provider value={harness.context}>{children}</EditorContext.Provider>
+    );
+    const hook = renderHook(
+      () => {
+        const dialogs = useEditorDialogs();
+        useMentionsOpener(dialogs);
+        return dialogs;
+      },
+      { wrapper },
+    );
+    return { harness, hook };
+  }
+
+  it('opens when the current person has something new', async () => {
+    const { hook } = await mount();
+    expect(hook.result.current.current).toEqual({ kind: 'mentions' });
+  });
+
+  it('does not open with nothing new', async () => {
+    const { hook } = await mount({ mention: false });
+    expect(hook.result.current.current).toBeNull();
+  });
+
+  it('keeps its one chance while the inbox is empty and opens when the first item arrives', async () => {
+    const { harness, hook } = await mount({ mention: false });
+    expect(hook.result.current.current).toBeNull();
+    await act(async () => {
+      await harness.context.session.threads.create(
+        sampleThread({
+          id: 'T1',
+          messages: [
+            {
+              id: 'm1',
+              author: BRUNO,
+              at: '2026-12-04T09:00:00.000Z',
+              text: 'hi @[ana@x.org]',
+              proposal: null,
+            },
+          ],
+        }),
+      );
+    });
+    expect(harness.context.mentions.newCount.value).toBe(1);
+    expect(hook.result.current.current).toEqual({ kind: 'mentions' });
+    act(() => hook.result.current.close());
+    expect(hook.result.current.current).toBeNull();
+  });
+
+  it('does not open without a current person ("Just read for now")', async () => {
+    const { harness, hook } = await mount({ person: false });
+    expect(harness.context.mentions.email.value).toBeNull();
+    expect(hook.result.current.current).toBeNull();
+  });
+
+  it('opens once the person is known, and not twice in one opening', async () => {
+    const { hook } = await mount({ person: false });
+    expect(hook.result.current.current).toBeNull();
+    act(() => {
+      setIdentity('Ana', ANA);
+    });
+    expect(hook.result.current.current).toEqual({ kind: 'mentions' });
+    act(() => hook.result.current.close());
+    act(() => {
+      setIdentity('Ana', ANA);
+    });
+    expect(hook.result.current.current).toBeNull();
+  });
+
+  it('waits while another dialog is open and opens when it closes', async () => {
+    const { harness, hook } = await mount({ person: false });
+    act(() => hook.result.current.show({ kind: 'help' }));
+    act(() => {
+      setIdentity('Ana', ANA);
+    });
+    expect(harness.context.mentions.newCount.value).toBe(1);
+    expect(hook.result.current.current).toMatchObject({ kind: 'help' });
+    act(() => hook.result.current.close());
+    expect(hook.result.current.current).toEqual({ kind: 'mentions' });
   });
 });

@@ -86,6 +86,8 @@ export const specMessages = {
   'spec.optionsRepeated': 'repeated options',
   'spec.optionsOnlyEnum': 'only allowed in an enum',
   'spec.onlyStringField': 'only allowed in a string field or column',
+  // `formatVersion` 39
+  'spec.onlyPersonField': 'only allowed in a person field',
   'spec.notTypeField': '"{key}" is not a field of the type',
   'spec.linkedRefNotColumn': '"{key}" is not a column of the table',
   'spec.linkedRefNotRefField': '"{key}" must be a ref field',

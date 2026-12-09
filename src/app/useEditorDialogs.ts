@@ -36,6 +36,8 @@ export type EditorDialog =
   | { readonly kind: 'settings'; readonly section?: 'shared' }
   /** "Who are you?" (stage #4146): the project has people and nobody is signed, or someone asked to switch. */
   | { readonly kind: 'whoAreYou' }
+  /** "Mentions to you" (stage #4149, MN6): once per project opening when there is something new, and from the Comments window. */
+  | { readonly kind: 'mentions' }
   /** The People dialog (PE5, decision 16). */
   | { readonly kind: 'people' }
   /** One profile: `personId` edits it, `null` creates the signed-in person's (PE5, decision 15). */
@@ -146,6 +148,33 @@ export function useWhoAreYouOpener(
     // `show` is stable per render of the host; the triggers are the values below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who, due, free, asked]);
+}
+
+/**
+ * Opens "Mentions to you" (stage #4149, MN6, decision 22): once per project opening, at the first moment the current
+ * person is known (after "Who are you?" closes with a person) and no other dialog is open, and only when something is
+ * new. "Just read for now", a History view (no memory on this device: `mentions.email` is `null`) and a project with
+ * nothing new open nothing; items that load after the person is known (thread messages) still open it, once.
+ */
+export function useMentionsOpener(
+  dialogs: Pick<EditorDialogs, 'current' | 'show'>,
+): void {
+  const { mentions } = useEditor();
+  const { current, show } = dialogs;
+  const email = mentions.email.value;
+  const count = mentions.newCount.value;
+  const free = current === null;
+  // The editor is not remounted when another project opens: the flag belongs to the project's inbox.
+  const done = useRef({ mentions, shown: false });
+  useEffect(() => {
+    if (done.current.mentions !== mentions) done.current = { mentions, shown: false };
+    // The chance is spent only when it opens: thread messages load after the person is known, so an empty inbox waits.
+    if (done.current.shown || email === null || !free || count === 0) return;
+    done.current.shown = true;
+    show({ kind: 'mentions' });
+    // `show` is stable per render of the host; the triggers are the values below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mentions, email, free, count]);
 }
 
 export function useEditorDialogs(): EditorDialogs {

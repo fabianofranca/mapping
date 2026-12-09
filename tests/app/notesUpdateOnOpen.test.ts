@@ -21,7 +21,7 @@ import { emptyProject } from '../model/fixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
 
 // Stage #3136, MZ5 (decisions 21 and 28): a writable project whose notes copy is the old `notas`
-// library opens with `notes` 9: the size of each Frame, Bracket, Line, Note and fixed Text goes into
+// library opens with `notes` 10: the size of each Frame, Bracket, Line, Note and fixed Text goes into
 // its new fields, nothing is laid out, and the first save writes `specs/notes/` and removes `specs/notas/`.
 // The old data keeps the Portuguese ids (tests/model/fixtures/notas-v7.spec.json is frozen).
 
@@ -117,7 +117,7 @@ const valuesOf = (p: Project, id: string) =>
 const rectOf = (p: Project, id: string) => p.markings.find((m) => m.id === id)?.rect;
 
 describe('update on open', () => {
-  it('a writable project with notas 7 opens with notes 9, sizes in the fields, nothing moved', async () => {
+  it('a writable project with notas 7 opens with notes 10, sizes in the fields, nothing moved', async () => {
     const before = oldProject();
     const root = folderOf(before);
     pickDirectory.mockResolvedValue(root);
@@ -125,7 +125,7 @@ describe('update on open', () => {
     const { session, project } = await opened();
 
     const entry = project.specializations.find((s) => s.id === 'notes');
-    expect(entry?.version).toBe(9);
+    expect(entry?.version).toBe(10);
     expect(project.specializations.some((s) => s.id === 'notas')).toBe(false);
     expect(project.layers.map((l) => l.spec?.specId)).toContain('notes');
     expect(project.layers.map((l) => l.spec?.specId)).not.toContain('notas');
@@ -156,7 +156,7 @@ describe('update on open', () => {
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
     expect(saved.project.specializations.map((s) => [s.id, s.version, s.file])).toEqual([
-      ['notes', 9, 'specs/notes/notes.spec.json'],
+      ['notes', 10, 'specs/notes/notes.spec.json'],
     ]);
   });
 

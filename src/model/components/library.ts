@@ -69,7 +69,16 @@ export interface LoadedFont {
 }
 
 export type FieldType =
-  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref' | 'object';
+  | 'string'
+  | 'number'
+  | 'date'
+  | 'enum'
+  | 'color'
+  | 'icon'
+  | 'person'
+  | 'table'
+  | 'ref'
+  | 'object';
 
 export interface FieldDef {
   readonly key: string;

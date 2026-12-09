@@ -83,6 +83,10 @@ The icon set has `bolt`, `flag`, `star`, `question`, `alert`, `check`, `bookmark
 - The height does not grow on its own with the rows: if the note exceeds the box, the drawing is clipped and the marking gets the pending item that the component does not fit. Enlarge the marking (drag its handles, or type **Width** and **Height**).
 - Updating from version 8 is additive: the notes keep every value and the sticky look (the sticky table now draws dotted leaders between key and value, and a value that looks like a number, a quoted text, `true`/`false` or a `{variable}` is colored).
 
+## Mentions
+
+The **Title**, the **Text** and the **Text after** accept mentions: typing `@` opens the project's people, and the drawing shows `@Name`. The mention follows the person's current name.
+
 ## Migration from the Table
 
 Version 5 and earlier had a separate **Table** type. Updating the library turns every table into a yellow note with the same title and rows.

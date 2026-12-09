@@ -175,6 +175,7 @@ async function drawRegion(
       project: refs.project,
       catalog: refs.loaded.catalog,
       fonts: refs.loaded.fonts,
+      people: refs.loaded.people,
       images: drawingImageResolver(roots, refs.loaded),
     },
     container.id,

@@ -27,6 +27,9 @@ export const versionMessages = {
   // The design section (`specWarnings`, `formatVersion` 29)
   'versions.designUnknownRule': 'the design guide has no rule "{id}"',
   'versions.designUnknownParam': 'the rule "{id}" has no parameter "{name}"',
+  // `formatVersion` 39
+  'versions.mentionsCompletion':
+    'the @ of this field opens the people list; the completion rule that matches @ is not offered',
   // New field
   'versions.fieldNew': 'the field "{key}" of the type "{typeId}" is new',
   'versions.columnNew':

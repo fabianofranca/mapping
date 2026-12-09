@@ -308,6 +308,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-cv-pin-glyph': '12px',
   'size-cv-pin-glyph-gap': '2px',
   'size-cv-pin-char': '7px',
+  /** Ring around a marking that mentions or assigns the current person (screen px, stage #4149): its width. */
+  'size-cv-mention-ring': '3px',
   /** "Came from <name>" badge on the canvas (screen px): height, side padding, gap to the root corner (and, below a small root, `gap-below`), band of the container name that the badge avoids and estimated width per letter. */
   'size-cv-arrival-height': '20px',
   'size-cv-arrival-pad': '8px',

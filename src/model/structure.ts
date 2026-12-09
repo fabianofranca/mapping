@@ -25,6 +25,7 @@ import {
 import { canEditMarkingGeometry, requireUnlocked } from './locks';
 import { checkArrowsStayOnPage } from './markings';
 import { materializedIds, natureChanges, natureOf } from './nature';
+import type { PeopleLookup } from './mentions';
 import { markingOf, projectIndex } from './projectIndex';
 import { withoutSlot } from './settleStructure';
 import type { Marking, Project, Rect } from './types';
@@ -224,9 +225,13 @@ function withMinSizes(
   p: Project,
   catalog: ComponentCatalog,
   options: SettleOptions,
+  people?: PeopleLookup,
 ): SettleOptions {
   if (options.minSizeOf !== undefined) return options;
-  return { ...options, minSizeOf: (id) => componentMinSize(p, catalog, id) };
+  return {
+    ...options,
+    minSizeOf: (id) => componentMinSize(p, catalog, id, undefined, people),
+  };
 }
 
 /** What a target asks for, checked: the parent, the slot to store, and whether the marking moves. */
@@ -245,6 +250,7 @@ function planParent(
   marking: Marking,
   target: ParentTarget | null,
   rect: Rect | undefined,
+  people?: PeopleLookup,
 ): ParentPlan {
   const parent = target === null ? null : markingOf(p, target.parentId);
   if (parent !== null) checkParent(p, marking, parent);
@@ -252,7 +258,12 @@ function planParent(
   const place =
     rect === undefined
       ? undefined
-      : checkedRect(p, parent ?? marking, rect, componentMinSize(p, catalog, marking.id));
+      : checkedRect(
+          p,
+          parent ?? marking,
+          rect,
+          componentMinSize(p, catalog, marking.id, undefined, people),
+        );
   const space = parent !== null && otherSpace(marking, parent);
   return {
     parent,
@@ -273,9 +284,10 @@ function effectiveSlots(
   measure: TextMeasurer,
   target: ParentTarget | null,
   slot: string | undefined,
+  people?: PeopleLookup,
 ): SlotOf {
   if (target === null || slot === undefined) return (m) => m.slot;
-  const drawn = slotAssignment(p, catalog, measure, target.parentId);
+  const drawn = slotAssignment(p, catalog, measure, target.parentId, people);
   return (m) => m.slot ?? drawn.get(m.id);
 }
 
@@ -321,13 +333,15 @@ export function setMarkingParent(
   markingId: string,
   target: ParentTarget | null,
   options: SetParentOptions = {},
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const marking = requireChoosable(p, markingId);
-  const plan = planParent(p, catalog, marking, target, options.rect);
+  const plan = planParent(p, catalog, marking, target, options.rect, people);
   if (plan.moves) requireUnlocked(canEditMarkingGeometry(p, markingId));
-  const settleOptions = withMinSizes(p, catalog, options);
+  const settleOptions = withMinSizes(p, catalog, options, people);
   const base = movedInto(p, marking, plan, settleOptions);
-  const slotOf = effectiveSlots(p, catalog, measure, target, plan.slot);
+  const slotOf = effectiveSlots(p, catalog, measure, target, plan.slot, people);
   const markings = structured(base.markings, marking, target, plan.slot, slotOf);
   if (!plan.moves && sameStructure(marking, p.markings, markings)) return p;
   return settleFrom(p, { ...base, markings }, settleOptions);

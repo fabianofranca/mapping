@@ -45,6 +45,16 @@ const EXCEPTIONS: Record<string, string> = {
     'the schema declares the column with the shape of the field, but appearance is only valid on a top-level field (a column refuses it)',
   'spec:layers[].annotationTypes[].accessibility.parts[].touchTarget':
     'a part has no touch target: the key is accepted by the shape only to be rejected at its exact path',
+  'spec:layers[].annotationTypes[].fields[].type=person':
+    'no distributed library has a person to name yet; covered by tests/fixtures/people-mentions and tests/model/specPerson.test.ts (stage #4149, decision 26)',
+  'spec:layers[].annotationTypes[].fields[].multiple':
+    'a list of people is only meaningful on a person field, which no distributed library declares yet; covered by tests/fixtures/people-mentions (stage #4149, decision 26)',
+  'spec:layers[].annotationTypes[].fields[].columns[].type=person':
+    'the schema declares the column with the shape of the field, but person is only valid on a top-level field (a column refuses it with spec.topLevelOnly)',
+  'spec:layers[].annotationTypes[].fields[].columns[].multiple':
+    'the schema declares the column with the shape of the field, but multiple belongs to a person field, which is top-level only (a column refuses it)',
+  'spec:layers[].annotationTypes[].fields[].columns[].mentions':
+    'the schema declares the column with the shape of the field, but mentions is only valid on a top-level string field (a column refuses it)',
   'spec:fonts[].style':
     'an example requires a font file in the package (without it the validator warns); owner decision (2026-11-01): the font is fixed in the mobile client, not in SDUI',
   'spec:fonts[].style=italic':

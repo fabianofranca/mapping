@@ -1054,6 +1054,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 30 adds usage on the annotation type: when to use it (when), when not (whenNot), the other names people ask for it by (aliases), its emphasis (emphasis) and the types it is confused with (related), section "What the type applies to". It is kept as written and is outside the version contract, and a type without it is never an error or a warning. Versions 1 to 29 are still accepted unchanged; only a specialization that declares it needs 30, and an app or MCP from before 30 reads it as a newer version and does not apply it.',
           'formatVersion 36 adds arrows on the annotation type: { line?: "solid" | "dashed", end?: "arrow" | "dot" | "none" } says how the arrows that leave or reach a marking of the type are drawn (a dashed body, a dot at the end or no head; section "Floating type"). Earlier versions are still accepted unchanged; only a specialization that declares arrows needs 36 (before it the error is only allowed with formatVersion 36, at the type path). It is drawing only: outside the version contract.',
           'formatVersion 38 adds the free section of the Catalog’s component page: notes on a type (a package .md), the notes id in catalogPage.sections and catalogPage.notesTitle (see Library: the package). Versions 1 to 37 are still accepted unchanged; only a specialization that declares one of them needs 38 (before it the error is only allowed with formatVersion 38, at that key), and the three are outside the version contract.',
+          'formatVersion 39 adds the person field type and mentions: a top-level field of type "person" holds a person’s email address (a list of distinct emails with multiple: true), and a top-level string field may declare mentions: true so its text can carry mentions of people, written @[email]. Versions 1 to 38 are still accepted unchanged; only a specialization that declares one of them needs 39, and each key in an earlier version is the error only allowed with formatVersion 39, at the key. A new optional person field is additive; turning a field into person, or changing multiple, is a breaking field-type change; mentions is outside the version contract.',
           'formatVersion 37 adds the marking scope of a file format: scope "marking" on a fileFormats entry (next to project and container) makes the format export one marking and its descendants. The plugin gets format.scope "marking" and target { container, marking } (the ref of the marking and of its container; container is null for a marking on the canvas), and the input lists only that marking, its descendants, the annotations they hold and the arrows that start inside the subtree; the marking itself has parent null. Versions 1 to 36 are still accepted unchanged; before 37 scope "marking" is the error only allowed with formatVersion 37, at fileFormats[i].scope.',
           'formatVersion 35 adds the object field: type "object" with fields holds a nested object of inner fields (a composite or polymorphic property), at the top level, inside another object and as a table column, under one cap of 4 levels shared with tables (the top-level field is level 1). Versions 1 to 34 are still accepted unchanged; before 35 the error is only allowed with formatVersion 35, at its type. A fifth level is the error a field nests at most 4 levels of tables and objects; the top-level field is level 1.',
           'formatVersion 34 adds nested tables: a column of a table field may itself be type "table" (a list of row objects, with its own non-empty columns, unique keys, and rowLabel and tags as on a top-level table), up to 4 levels (the top-level table is level 1). Versions 1 to 33 are still accepted unchanged; before 34 the error is only allowed with formatVersion 34, at the column type. A fifth level is the error a table nests at most 4 levels; the top-level table is level 1.',
@@ -1080,7 +1081,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 38), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), nested tables (from version 34), object fields (from version 35), the marking scope of a file format (from version 37), notes on a type and notesTitle in catalogPage (from version 38), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 39), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), usage on a type (from version 30), styles on a type and appearance on a field (from version 31), patterns (from version 32), catalogPage (from version 33), nested tables (from version 34), object fields (from version 35), the marking scope of a file format (from version 37), notes on a type and notesTitle in catalogPage (from version 38), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -1170,7 +1171,7 @@ const enUS: readonly HelpSection[] = [
           { term: 'label', text: 'Display label (may have accents). Defaults to key.' },
           {
             term: 'type',
-            text: 'Required: string, number, date, enum, table, object (from formatVersion 35) or ref.',
+            text: 'Required: string, number, date, enum, person (from formatVersion 39), table, object (from formatVersion 35) or ref.',
           },
           {
             term: 'required',
@@ -1181,6 +1182,14 @@ const enUS: readonly HelpSection[] = [
             text: 'Initial value, valid for the type. Does not exist for table or ref.',
           },
           { term: 'options', text: 'enum only: non-empty list of unique strings.' },
+          {
+            term: 'mentions',
+            text: 'string only, top-level fields only. From formatVersion 39. true or false (default false): the text can carry mentions of people, written @[email]. On a table column, another field type or an earlier version it is an error. Outside the version contract.',
+          },
+          {
+            term: 'multiple',
+            text: 'person only. From formatVersion 39. true: the value is a list of distinct emails instead of one email. Changing it between versions is a breaking field-type change.',
+          },
           {
             term: 'columns',
             text: 'table only: simple fields (string, number, date or enum) and, from formatVersion 7 on, ref (with accepts, like a ref field; the cell is a reference and draws no arrow). From formatVersion 34 a column may itself be a table, up to 4 levels.',
@@ -1248,6 +1257,10 @@ const enUS: readonly HelpSection[] = [
           {
             term: 'icon',
             text: 'From formatVersion 31. The name of an icon of the library’s set, or <pack>:<name> for a project pack. Its default can only be a library name; also valid as a table column type. A name that exists nowhere draws the placeholder with the unknown icon warning.',
+          },
+          {
+            term: 'person',
+            text: 'From formatVersion 39. A person’s email address: something@something, with no space, no second @ and no bracket, stored as written and compared normalized. With multiple: true, a list of such emails with no two equal after normalizing. Empty is null, "" or []. The address does not have to be among the project’s people. Top-level fields only; no default, suggestions, completion, linkedRef, mentions or tags.',
           },
           {
             term: 'enum',
@@ -2132,7 +2145,8 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 38), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 39), id, name and version required; version an integer ≥ 1;',
+          'person and mentions need formatVersion 39 (below it, only allowed with formatVersion 39, at the key); person is top-level only and takes no default, suggestions, completion, linkedRef, mentions or tags; multiple only on person; mentions only on a top-level string field; a mentions field whose completion rule matches @ gets the warning mentions-completion;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
           'every type with requiresOwner: true appears in the allowedChildren of some type (in formatVersion 11, in the resolved set of children of some owner: by id, by whole layer or by group);',
@@ -2246,6 +2260,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 30 acrescenta usage no tipo de anotação: quando usá-lo (when), quando não (whenNot), os outros nomes pelos quais as pessoas o pedem (aliases), o seu destaque (emphasis) e os tipos com que ele é confundido (related), seção "Onde o tipo se aplica". Fica como escrito e fora do contrato de versões, e um tipo sem ele nunca é erro nem aviso. As versões 1 a 29 continuam aceitas sem mudança; só a especialização que o declara precisa da 30, e um app ou MCP anterior à 30 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 36 acrescenta arrows no tipo de anotação: { line?: "solid" | "dashed", end?: "arrow" | "dot" | "none" } diz como são desenhadas as setas que saem de uma marcação do tipo ou chegam a ela (corpo tracejado, um ponto na ponta ou sem ponta; seção "Tipo flutuante"). As versões anteriores continuam aceitas sem mudança; só uma especialização que declara arrows precisa da 36 (antes dela o erro é só é permitido com formatVersion 36, no caminho do tipo). É só desenho: fica fora do contrato de versão.',
           'A formatVersion 38 acrescenta a seção livre da página do componente no Catálogo: notes em um tipo (um .md do pacote), o id notes em catalogPage.sections e catalogPage.notesTitle (veja Biblioteca: o pacote). As versões 1 a 37 continuam aceitas sem mudança; só uma especialização que declara um deles precisa da 38 (antes dela o erro é só é permitido com formatVersion 38, nessa chave), e os três ficam fora do contrato de versões.',
+          'A formatVersion 39 acrescenta o tipo de campo person e mentions: um campo de primeiro nível de type "person" guarda o e-mail de uma pessoa (uma lista de e-mails distintos com multiple: true), e um campo string de primeiro nível pode declarar mentions: true para que o texto cite pessoas, escrito @[email]. As versões 1 a 38 continuam aceitas sem mudança; só quem declara um dos dois precisa da 39, e cada chave numa versão anterior é o erro only allowed with formatVersion 39, na chave. Um campo person opcional novo é aditivo; transformar um campo em person, ou mudar multiple, é uma quebra field-type; mentions fica fora do contrato de versão.',
           'A formatVersion 37 acrescenta o escopo marking de um formato de arquivo: scope "marking" numa entrada de fileFormats (ao lado de project e container) faz o formato exportar uma marcação e as suas descendentes. O plugin recebe format.scope "marking" e target { container, marking } (a ref da própria marcação e a do seu container; container é null para uma marcação no canvas), e a entrada lista só essa marcação, as descendentes, as anotações que elas guardam e as setas que partem de dentro da subárvore; a própria marcação tem parent null. As versões 1 a 36 continuam aceitas sem mudança; antes da 37 scope "marking" é o erro só é permitido com formatVersion 37, em fileFormats[i].scope.',
           'A formatVersion 35 acrescenta o campo object: type "object" com fields guarda um objeto aninhado de campos internos (uma propriedade composta ou polimórfica), no primeiro nível, dentro de outro object e como coluna de table, sob um limite de 4 níveis compartilhado com as tabelas (o campo de primeiro nível é o nível 1). As versões 1 a 34 continuam aceitas sem mudança; antes da 35 o erro é só é permitido com formatVersion 35, no seu type. Um quinto nível é o erro a field nests at most 4 levels of tables and objects; the top-level field is level 1.',
           'A formatVersion 34 acrescenta tabelas aninhadas: uma coluna de um campo table pode ser ela mesma type "table" (uma lista de objetos de linha, com columns próprias não vazias, chaves únicas, e rowLabel e tags como numa tabela de primeiro nível), até 4 níveis (a tabela de primeiro nível é o nível 1). As versões 1 a 33 continuam aceitas sem mudança; antes da 34 o erro é só é permitido com formatVersion 34, no tipo da coluna. Um quinto nível é o erro a table nests at most 4 levels; the top-level table is level 1.',
@@ -2272,7 +2287,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 38), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), tabelas aninhadas (a partir da versão 34), campos object (a partir da versão 35), o escopo marking de um formato de arquivo (a partir da versão 37), notes em um tipo e notesTitle em catalogPage (a partir da versão 38), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 39), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), usage em um tipo (a partir da versão 30), styles em um tipo e appearance em um campo (a partir da versão 31), patterns (a partir da versão 32), catalogPage (a partir da versão 33), tabelas aninhadas (a partir da versão 34), campos object (a partir da versão 35), o escopo marking de um formato de arquivo (a partir da versão 37), notes em um tipo e notesTitle em catalogPage (a partir da versão 38), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -2359,7 +2374,7 @@ const ptBR: readonly HelpSection[] = [
           { term: 'label', text: 'Rótulo exibido (pode ter acentos). Padrão: a key.' },
           {
             term: 'type',
-            text: 'Obrigatório: string, number, date, enum, table, object (a partir da formatVersion 35) ou ref.',
+            text: 'Obrigatório: string, number, date, enum, person (a partir da formatVersion 39), table, object (a partir da formatVersion 35) ou ref.',
           },
           {
             term: 'required',
@@ -2370,6 +2385,14 @@ const ptBR: readonly HelpSection[] = [
             text: 'Valor inicial, válido para o tipo. Não existe para table nem ref.',
           },
           { term: 'options', text: 'Só enum: lista não vazia de strings únicas.' },
+          {
+            term: 'mentions',
+            text: 'Só string, só campos de primeiro nível. A partir da formatVersion 39. true ou false (padrão false): o texto pode citar pessoas, escrito @[email]. Em coluna de table, em outro tipo de campo ou numa versão anterior é erro. Fora do contrato de versão.',
+          },
+          {
+            term: 'multiple',
+            text: 'Só person. A partir da formatVersion 39. true: o valor é uma lista de e-mails distintos em vez de um e-mail. Mudá-lo entre versões é uma quebra field-type.',
+          },
           {
             term: 'columns',
             text: 'Só table: campos simples (string, number, date ou enum) e, a partir da formatVersion 7, ref (com accepts, como um campo ref; a célula é uma referência e não desenha seta). A partir da formatVersion 34 uma coluna pode ser ela mesma uma table, até 4 níveis.',
@@ -2437,6 +2460,10 @@ const ptBR: readonly HelpSection[] = [
           {
             term: 'icon',
             text: 'A partir da formatVersion 31. O nome de um ícone do conjunto da biblioteca, ou <pacote>:<nome> para um pacote do projeto. O seu default só pode ser um nome da biblioteca; vale também como tipo de coluna de table. Um nome que não existe em lugar nenhum desenha o marcador com o aviso de ícone desconhecido.',
+          },
+          {
+            term: 'person',
+            text: 'A partir da formatVersion 39. O e-mail de uma pessoa: algo@algo, sem espaço, sem segundo @ e sem colchete, guardado como foi escrito e comparado normalizado. Com multiple: true, uma lista de e-mails sem dois iguais depois de normalizar. Vazio é null, "" ou []. O endereço não precisa estar entre as pessoas do projeto. Só campos de primeiro nível; sem default, suggestions, completion, linkedRef, mentions nem tags.',
           },
           {
             term: 'enum',
@@ -3321,7 +3348,8 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 38), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 39), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'person e mentions exigem formatVersion 39 (abaixo dela, only allowed with formatVersion 39, na chave); person é só de primeiro nível e não aceita default, suggestions, completion, linkedRef, mentions nem tags; multiple só em person; mentions só em campo string de primeiro nível; um campo mentions cuja regra de completion casa @ recebe o aviso mentions-completion;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',
           'todo tipo com requiresOwner: true aparece no allowedChildren de algum tipo (na formatVersion 11, no conjunto resolvido dos filhos de algum dono: por id, por camada inteira ou por grupo);',

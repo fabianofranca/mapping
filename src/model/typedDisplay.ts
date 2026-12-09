@@ -360,7 +360,7 @@ export function typedDisplayLines(
       }
       continue;
     }
-    if (value === undefined || isEmptyValue(value)) {
+    if (value === undefined || isEmptyValue(value, field)) {
       if (field.required) {
         lines.push({ kind: 'value', key, label, text: texts.empty, alert: true });
       }

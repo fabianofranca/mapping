@@ -9,8 +9,19 @@ import { CanvasController } from './CanvasController';
  */
 export function CanvasHost() {
   const editor = useEditor();
-  const { store, actions, display, ui, derived, canvas, view, review, quick, session } =
-    editor;
+  const {
+    store,
+    actions,
+    display,
+    ui,
+    derived,
+    canvas,
+    view,
+    review,
+    quick,
+    session,
+    mentions,
+  } = editor;
   const { perspective, page } = session;
   const ref = useRef<HTMLDivElement>(null);
   // The click on a drawing's link reads the editor at that moment: the controller is not recreated for it.
@@ -36,6 +47,8 @@ export function CanvasHost() {
       packageImages: session.components.images,
       // The profiles and their photos: the pins of a conversation opened by a person with a photo show it.
       people: session.people,
+      // The rings of the markings that mention or assign the current person, until seen.
+      mentions,
       // A link of the selected marking's drawing (stage #4150, RN4): a new tab, or the item it points to.
       onLink: (href) => openDrawingLink(editorRef.current, href),
     });
@@ -57,6 +70,7 @@ export function CanvasHost() {
     perspective,
     page,
     session,
+    mentions,
   ]);
 
   return <div ref={ref} class="canvas-host" />;

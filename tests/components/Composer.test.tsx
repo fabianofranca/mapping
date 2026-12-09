@@ -71,9 +71,14 @@ describe('Composer › the @', () => {
       </EditorContext.Provider>,
     );
     typeIn(screen.getByRole('textbox'), '@');
-    expect(document.querySelector('.cite-picker-group')?.textContent).toBe(
-      t('citation.group.here'),
+    // The thread's author is in the people directory, so the People group comes first, then the anchor's group.
+    const groups = [...document.querySelectorAll('.cite-picker-group')].map(
+      (g) => g.textContent,
     );
+    expect(groups.slice(0, 2)).toEqual([
+      t('citation.group.people'),
+      t('citation.group.here'),
+    ]);
     expect(screen.queryByRole('option', { name: /Own thread/ })).toBeNull();
   });
 });

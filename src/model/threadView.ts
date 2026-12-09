@@ -1,3 +1,4 @@
+import { mentionDisplay, type PeopleLookup } from './mentions';
 import { projectIndex, type ProjectIndex } from './projectIndex';
 import {
   compareThreadMessages,
@@ -223,6 +224,8 @@ export function awaiting(thread: Thread): ThreadAwaiting | null {
 /** Maximum length of the subject, ellipsis included. */
 export const SUBJECT_MAX = 80;
 
+const NO_PEOPLE: PeopleLookup = new Map();
+
 /** Replaces the label of a markdown link (the live chip belongs to the citations phase). */
 export type SubjectLabelResolver = (label: string, url: string) => string;
 
@@ -267,7 +270,11 @@ function stripEmphasis(line: string): string {
     .replace(EM_UNDERSCORE_RE, '$1$3');
 }
 
-function plainLine(line: string, resolveLabel?: SubjectLabelResolver): string {
+function plainLine(
+  line: string,
+  resolveLabel?: SubjectLabelResolver,
+  people: PeopleLookup = NO_PEOPLE,
+): string {
   if (FENCE_RE.test(line)) return '';
   const body = line.trim().replace(LINE_PREFIX_RE, '');
   const live: string[] = [];
@@ -275,7 +282,7 @@ function plainLine(line: string, resolveLabel?: SubjectLabelResolver): string {
     UNESCAPE_RE,
     (_all, ch: string) => String.fromCharCode(ESCAPED_BASE + ch.charCodeAt(0)),
   );
-  return stripEmphasis(protectedText)
+  return mentionDisplay(stripEmphasis(protectedText), people)
     .replace(ESCAPED_RE, (ch) => String.fromCharCode(ch.charCodeAt(0) - ESCAPED_BASE))
     .replace(LIVE_RE, (_all, index: string) => live[Number(index)] ?? '')
     .trim();
@@ -284,16 +291,18 @@ function plainLine(line: string, resolveLabel?: SubjectLabelResolver): string {
 /**
  * The thread's subject: the first line with text of the first message, without the markdown
  * markup (heading, list, quote, emphasis, code, link → label), with up to `SUBJECT_MAX`
- * characters (the ellipsis `…` counts toward the total). `resolveLabel` replaces the links' label.
+ * characters (the ellipsis `…` counts toward the total). `resolveLabel` replaces the links' label; a mention
+ * `@[email]` reads `@Name` through `people` (stage #4149, MN5; `@email` for someone it does not know).
  */
 export function threadSubject(
   thread: Thread,
   resolveLabel?: SubjectLabelResolver,
+  people?: PeopleLookup,
 ): string {
   const first = firstThreadMessage(thread);
   if (!first) return '';
   for (const line of first.text.split(/\r?\n/)) {
-    const plain = plainLine(line, resolveLabel);
+    const plain = plainLine(line, resolveLabel, people);
     if (plain !== '') return clip(plain);
   }
   return '';

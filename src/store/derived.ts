@@ -2,6 +2,7 @@ import { computed, signal, untracked, type ReadonlySignal } from '@preact/signal
 import { t } from '../i18n';
 import {
   EMPTY_CATALOG,
+  type PeopleLookup,
   NO_DRAWINGS,
   accessibilityAudit,
   buildAuditRows,
@@ -280,6 +281,11 @@ export interface ComponentSources {
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images of the applied libraries (absent = every package image is the placeholder). */
   readonly images?: PackageImages;
+  /**
+   * The people's names the drawings and the layout use (`session.peopleLookup`, stage #4149): a mention draws `@Name`
+   * and a `person` field its names. Absent = nobody is known, so the emails show.
+   */
+  readonly people?: ReadonlySignal<PeopleLookup>;
 }
 
 const NO_SIZE_DIFFERS: ReadonlyMap<string, string> = new Map();
@@ -612,6 +618,31 @@ function pageIssues(
  * already comes clipped
  * by it (`review.derived.shownProject`); here it decides the hidden layers.
  */
+/**
+ * What the List's "Mentions me" and "I'm responsible" filters read of the mention inbox (stage #4149, MN7, decision
+ * 23): the annotations with a `text` or an `assigned` item of the current person.
+ */
+export interface MentionFilters {
+  readonly textAnnotations: ReadonlySignal<ReadonlySet<string>>;
+  readonly assignedAnnotations: ReadonlySignal<ReadonlySet<string>>;
+}
+
+const NO_ANNOTATION_IDS: ReadonlySet<string> = new Set();
+const NO_MENTION_FILTERS: MentionFilters = {
+  textAnnotations: signal(NO_ANNOTATION_IDS),
+  assignedAnnotations: signal(NO_ANNOTATION_IDS),
+};
+
+/** The ids every given set holds; `null` filters (off) do not count, and with none the result is `undefined` (no filter). */
+function intersectOnly(
+  sets: readonly (ReadonlySet<string> | null)[],
+): ReadonlySet<string> | undefined {
+  const on = sets.filter((set): set is ReadonlySet<string> => set !== null);
+  const [first, ...rest] = on;
+  if (first === undefined) return undefined;
+  return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
+}
+
 export function createEditorDerived(
   store: ProjectStore,
   ui: EditorUi,
@@ -619,6 +650,7 @@ export function createEditorDerived(
   components: ComponentSources = NO_COMPONENTS,
   threadSources: ThreadSources = NO_THREAD_SOURCES,
   perspective: ReadonlySignal<Perspective | null> = NO_PERSPECTIVE,
+  mentions: MentionFilters = NO_MENTION_FILTERS,
 ): EditorDerived {
   const project = shown;
 
@@ -638,6 +670,8 @@ export function createEditorDerived(
         memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
         components.fontsEpoch.value,
         t('annotation.untitled'),
+        undefined,
+        components.people?.value,
       );
     };
   const drawings = drawingsWith(drawingCache);
@@ -703,6 +737,7 @@ export function createEditorDerived(
       catalog,
       memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
       layoutCache,
+      components.people?.value,
     );
     const same =
       next.size === lastDiffers.size &&
@@ -893,9 +928,11 @@ export function createEditorDerived(
     if (!p) return [];
     return buildListing(p, p.layers, {
       showEmpty: ui.listShowEmpty.value,
-      onlyAnnotations: ui.listIncompleteOnly.value
-        ? new Set(issues.value.keys())
-        : undefined,
+      onlyAnnotations: intersectOnly([
+        ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
+        ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
+        ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
+      ]),
     });
   });
 
@@ -977,7 +1014,12 @@ export function createEditorDerived(
     if (!p || all.size === 0) return NO_RESIZE_AXES;
     const next = new Map<string, ResizeAxes>();
     for (const id of all.keys()) {
-      const fields = sizeFieldsOf(p, components.catalog.value, id);
+      const fields = sizeFieldsOf(
+        p,
+        components.catalog.value,
+        id,
+        components.people?.value,
+      );
       next.set(id, {
         width: fields.width !== undefined,
         height: fields.height !== undefined,
@@ -1835,6 +1877,9 @@ export function createReviewDerived(
         raw.project,
         (components.layoutCatalog ?? components.catalog).value,
         memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+        true,
+        undefined,
+        components.people?.value,
       ).project;
       return laid === raw.project ? raw : { ...raw, project: laid };
     },
@@ -1901,6 +1946,7 @@ export function createReviewDerived(
       ? (sources.components.layoutCatalog ?? sources.components.catalog).value
       : null,
     sources.components?.fontsEpoch.value,
+    sources.components?.people?.value,
     textMeasurer.value,
   ]);
   let sharedFull: { inputs: readonly unknown[]; project: Project | null } | null = null;
@@ -1922,6 +1968,9 @@ export function createReviewDerived(
           full,
           (components.layoutCatalog ?? components.catalog).value,
           memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+          true,
+          undefined,
+          components.people?.value,
         ).project
       : full;
   });

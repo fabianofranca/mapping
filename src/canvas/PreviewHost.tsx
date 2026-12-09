@@ -43,6 +43,8 @@ export function PreviewHost(props: {
       memoizedTextMeasurer(textMeasurer.peek(), epoch),
       epoch,
       t('annotation.untitled'),
+      undefined,
+      components.people?.peek(),
     );
   };
 
@@ -66,6 +68,7 @@ export function PreviewHost(props: {
     const stop = effect(() => {
       void components.catalog.value;
       void components.fontsEpoch.value;
+      void components.people?.value;
       void locale.value;
       if (first) {
         first = false;

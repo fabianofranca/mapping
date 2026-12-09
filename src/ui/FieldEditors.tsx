@@ -25,6 +25,9 @@ import {
 } from './suggestions';
 import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
+import { MentionBox } from './MentionBox';
+import { takesMentions } from './people/personOptions';
+import { useMentions } from './people/usePeople';
 
 // Shared pieces of the typed fields: the editor of a simple value (field or table cell)
 // and the list of incoming references.
@@ -96,6 +99,8 @@ interface MultilineProps {
   /** Fixed suggestions (with the `linkedRef` targets in front) and completion rules of the field: the list below the area. */
   readonly suggestions?: readonly SuggestionInput[];
   readonly completion?: SpecCompletion;
+  /** The field takes mentions (`mentions: true`): `@` opens the people list and the unfocused text shows chips. */
+  readonly mentions?: boolean;
   /** Signals that Enter saved (the parent handles the focus if the editor switches). */
   readonly onEnterCommit?: () => void;
 }
@@ -121,9 +126,11 @@ function MultilineEditor({
   swallowBreak = false,
   suggestions,
   completion,
+  mentions,
   onCommit,
   onEnterCommit,
 }: MultilineProps) {
+  const mention = useMentions(mentions === true);
   // Draft + the project value it was typed over: if the project changed from outside
   // (undo, reload) or nothing was edited, the field shows the project's current value.
   const [draft, setDraft] = useState<{ base: string; text: string } | null>(
@@ -150,31 +157,34 @@ function MultilineEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <TextArea
-      id={id}
-      aria-label={label}
-      aria-required={required}
-      rows={MULTILINE_ROWS}
-      disabled={readOnly}
-      invalid={invalid}
-      value={current}
-      base={initial}
-      suggestions={suggestions}
-      completion={completion}
-      onInput={(text) => setDraft({ base: initial, text })}
-      onCommit={(text, chosen) => {
-        // Leaving without editing does not save (nor the old value over a new one); a `linkedRef` pick does.
-        if (text !== initial || chosen !== undefined) onCommit(text, chosen);
-      }}
-      onKeyDown={(e, takePick) => {
-        if (e.key !== 'Enter' || e.shiftKey || e.isComposing || readOnly) return;
-        if (e.currentTarget.value.includes('\n')) return;
-        e.preventDefault();
-        onEnterCommit?.();
-        onCommit(e.currentTarget.value, takePick());
-      }}
-      textAreaRef={area}
-    />
+    <MentionBox text={initial} enabled={mention.enabled}>
+      <TextArea
+        id={id}
+        aria-label={label}
+        aria-required={required}
+        rows={MULTILINE_ROWS}
+        disabled={readOnly}
+        invalid={invalid}
+        value={current}
+        base={initial}
+        suggestions={suggestions}
+        completion={completion}
+        mentions={mention.items}
+        onInput={(text) => setDraft({ base: initial, text })}
+        onCommit={(text, chosen) => {
+          // Leaving without editing does not save (nor the old value over a new one); a `linkedRef` pick does.
+          if (text !== initial || chosen !== undefined) onCommit(text, chosen);
+        }}
+        onKeyDown={(e, takePick) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.isComposing || readOnly) return;
+          if (e.currentTarget.value.includes('\n')) return;
+          e.preventDefault();
+          onEnterCommit?.();
+          onCommit(e.currentTarget.value, takePick());
+        }}
+        textAreaRef={area}
+      />
+    </MentionBox>
   );
 }
 
@@ -264,6 +274,7 @@ export function StringEditor(props: SimpleEditorProps) {
         onEnterCommit={() => {
           refocus.current = true;
         }}
+        mentions={takesMentions(field)}
         {...stringLists(field, props.linked)}
         onCommit={(typed, chosen) => {
           // The line break at the end (a stray Enter) is not part of the text: remove it, so that
@@ -337,6 +348,7 @@ export function SimpleEditor({
   iconSet,
   iconPacks,
 }: SimpleEditorProps) {
+  const mention = useMentions(takesMentions(field));
   const [error, setError] = useState<string | null>(null);
   const report = (result: ActionResult) => {
     setError(result.ok ? null : t('typed.invalidValue'));
@@ -353,30 +365,33 @@ export function SimpleEditor({
   switch (field.type) {
     case 'string':
       editor = (
-        <TextField
-          id={id}
-          size="sm"
-          invalid={bad}
-          title={fullTitle}
-          aria-label={label}
-          aria-required={required}
-          disabled={readOnly}
-          value={text}
-          suggestions={
-            linked
-              ? mergeLinkedItems(linked.items, field.suggestions ?? [])
-              : field.suggestions
-          }
-          completion={field.completion}
-          onCommit={(next, chosen) => {
-            const value = next === '' ? null : next;
-            return report(
-              linked && chosen?.id !== undefined
-                ? linked.onSetLinked(value, chosen.id)
-                : onSet(value),
-            );
-          }}
-        />
+        <MentionBox text={text} enabled={mention.enabled}>
+          <TextField
+            id={id}
+            size="sm"
+            invalid={bad}
+            title={fullTitle}
+            aria-label={label}
+            aria-required={required}
+            disabled={readOnly}
+            value={text}
+            suggestions={
+              linked
+                ? mergeLinkedItems(linked.items, field.suggestions ?? [])
+                : field.suggestions
+            }
+            completion={field.completion}
+            mentions={mention.items}
+            onCommit={(next, chosen) => {
+              const value = next === '' ? null : next;
+              return report(
+                linked && chosen?.id !== undefined
+                  ? linked.onSetLinked(value, chosen.id)
+                  : onSet(value),
+              );
+            }}
+          />
+        </MentionBox>
       );
       break;
     case 'number':

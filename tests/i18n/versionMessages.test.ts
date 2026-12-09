@@ -129,7 +129,33 @@ function warningSpecs(): { spec: Spec; ignored: Ignored }[] {
       [{ id: 't', name: 'T', fields: [] }],
     ),
   );
-  return [legacy, platforms, ignored, v11, grouped, labelled, labelledCase, designed];
+  const mentioned = parsed(
+    spec({ formatVersion: 39 }, [
+      {
+        id: 't',
+        name: 'T',
+        fields: [
+          {
+            key: 'k',
+            type: 'string',
+            mentions: true,
+            completion: { rules: [{ after: '@(\\w*)', items: ['a'] }] },
+          },
+        ],
+      },
+    ]),
+  );
+  return [
+    legacy,
+    platforms,
+    ignored,
+    v11,
+    grouped,
+    labelled,
+    labelledCase,
+    designed,
+    mentioned,
+  ];
 }
 
 const PORTUGUESE = /[ãõçáéíóúâêô]/i;
@@ -249,6 +275,7 @@ describe('specialization version messages (MB3)', () => {
       'versions.labelWithoutRoleCase',
       'versions.designUnknownRule',
       'versions.designUnknownParam',
+      'versions.mentionsCompletion',
     ]) {
       expect(codes, code).toContain(code);
     }

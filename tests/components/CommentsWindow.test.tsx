@@ -597,3 +597,52 @@ describe('Comments window › people faces (stage #4146, PE6)', () => {
     expect(within(rowOf('ta')).getByText('AS')).toBeTruthy();
   });
 });
+
+// The Mentions button (stage #4149, MN6, decision 22): the count of new items, opening "Mentions to you".
+describe('Comments window: the Mentions button', () => {
+  let copy = 0;
+  const MENTIONING = sampleThread({
+    id: 'tm',
+    anchor: { kind: 'marking', id: 'M1' },
+    messages: [message('m1', T0, OTHER, 'Look @[marina@exemplo.com]')],
+  });
+
+  async function mountHeader() {
+    const harness = createHarness(sampleProject(), false, {
+      copyId: `mentions-${++copy}`,
+    });
+    await harness.context.session.threads.create(MENTIONING);
+    renderLive(harness, () => (
+      <EditorContext.Provider value={harness.context}>
+        <CommentsHeaderActions />
+      </EditorContext.Provider>
+    ));
+    return harness;
+  }
+
+  it('shows the count of new items and opens the dialog', async () => {
+    const user = userEvent.setup();
+    await mountHeader();
+    const button = screen.getByRole('button', {
+      name: t('mentions.buttonCount', { count: 1 }),
+    });
+    expect(button.textContent).toContain('1');
+    await user.click(button);
+    expect(screen.getByRole('heading', { name: t('mentions.title') })).toBeTruthy();
+  });
+
+  it('shows the button with no count once everything was seen', async () => {
+    const harness = await mountHeader();
+    act(() => harness.context.mentions.markAllSeen());
+    const button = screen.getByRole('button', { name: t('mentions.button') });
+    expect(button.textContent).toBe(t('mentions.button'));
+  });
+
+  it('is hidden without a current person', async () => {
+    clearIdentity();
+    await mountHeader();
+    expect(
+      screen.queryByRole('button', { name: new RegExp(t('mentions.button')) }),
+    ).toBeNull();
+  });
+});

@@ -14,6 +14,8 @@ import {
   type ComponentCatalog,
   type DeserializeError,
   type DeserializeResult,
+  type PeopleDirectory,
+  type PeopleLookup,
   type Project,
   type Spec,
   type SpecFont,
@@ -31,6 +33,7 @@ import {
 } from './image/packageImages';
 import { createFontBook, type FontBook } from './image/textMeasurer';
 import { Roots, resolveProjectFile } from './paths';
+import { loadDrawingPeople } from './people';
 
 /** How many folder levels discovery walks below each root. */
 const MAX_DEPTH = 16;
@@ -68,6 +71,14 @@ export interface LoadedProject {
    * libraries (files in `specs/<id>/`). Absent = only the built-in one.
    */
   readonly fonts?: FontBook;
+  /**
+   * The people's names the drawing reads (stage #4149, MN3): normalized email → current name, over the
+   * project's profiles (own or shared) and the authors of its conversations. Read where the project is
+   * loaded to draw (with the fonts); absent = nobody is known and a mention draws its email.
+   */
+  readonly people?: PeopleLookup;
+  /** The directory behind `people` (`get_project.people`), read with it. */
+  readonly peopleDirectory?: PeopleDirectory;
   /**
    * Content key of what the drawing depends on (revision, applied specializations, component texts and
    * fonts), built on load: `mcp/drawings.ts` memoizes the instantiation by it. Absent = no memo
@@ -510,6 +521,7 @@ async function drawingKeyOf(
   dir: string,
   project: Project,
   contentHash: string,
+  peopleKey: string,
 ): Promise<string> {
   const specs = project.specializations.map((s) => `${s.id}@${s.version}`);
   const components = await componentHashes(roots, dir, project);
@@ -520,6 +532,7 @@ async function drawingKeyOf(
     specs.join(','),
     components.join(','),
     fonts.join(','),
+    sha1(peopleKey),
   ].join('|');
 }
 
@@ -751,21 +764,41 @@ export async function loadProject(
       ? EMPTY_CATALOG
       : await loadCatalogFrom(reader, result.project);
   // A snapshot from another reader (a commit) has no fonts and no drawing key: nothing is memoized by revision.
-  const withFonts = options.fonts !== false && options.reader === undefined;
-  const drawingKey = withFonts
-    ? await drawingKeyOf(roots, location.dir, result.project, contentHash)
-    : undefined;
-  if (drawingKey !== undefined) keyedProjects.set(result.project, drawingKey);
+  const drawing =
+    options.fonts !== false && options.reader === undefined
+      ? await drawingParts(roots, location, result.project, contentHash)
+      : {};
   return {
-    ...(drawingKey === undefined ? {} : { drawingKey }),
     location,
     project: result.project,
     readOnly: result.readOnly,
     migratedFrom: result.migratedFrom,
     specWarnings: result.specWarnings,
     catalog,
-    ...(withFonts
-      ? { fonts: await loadFontBook(roots, location.dir, result.project) }
-      : {}),
+    ...drawing,
+  };
+}
+
+/** What a project that is loaded to draw carries: the drawing key, the fonts and the people's names (stage #4149, MN3). */
+async function drawingParts(
+  roots: Roots,
+  location: ProjectLocation,
+  project: Project,
+  contentHash: string,
+): Promise<Pick<LoadedProject, 'drawingKey' | 'fonts' | 'people' | 'peopleDirectory'>> {
+  const people = await loadDrawingPeople(roots, location);
+  const drawingKey = await drawingKeyOf(
+    roots,
+    location.dir,
+    project,
+    contentHash,
+    people.key,
+  );
+  keyedProjects.set(project, drawingKey);
+  return {
+    drawingKey,
+    fonts: await loadFontBook(roots, location.dir, project),
+    people: people.lookup,
+    peopleDirectory: people.directory,
   };
 }

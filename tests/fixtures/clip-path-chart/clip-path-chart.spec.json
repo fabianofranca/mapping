@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 38,
+  "formatVersion": 39,
   "id": "clip-path-chart",
   "name": "Clip path chart",
   "version": 1,

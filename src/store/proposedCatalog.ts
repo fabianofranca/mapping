@@ -51,6 +51,8 @@ export interface ProposedComponentsDeps {
   readonly read: (path: string) => Promise<Blob | null>;
   /** Default: `createFontRegistry()`. */
   readonly fonts?: FontRegistry;
+  /** The people's names the drawings use (`session.peopleLookup`): handed on as `ComponentSources.people`. */
+  readonly people?: ComponentSources['people'];
 }
 
 /** Package of a specialization that the proposal creates or updates and that is not yet applied. */
@@ -246,6 +248,7 @@ export function createProposedComponents(
     fontsEpoch,
     // The applied libraries' images: a proposal's own package images show once it is applied.
     images: base.images,
+    ...(deps.people === undefined ? {} : { people: deps.people }),
     whenIdle,
     dispose() {
       disposed = true;

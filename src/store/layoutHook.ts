@@ -1,5 +1,6 @@
 import type { ComponentCatalog } from '../model/componentCatalog';
 import type { Project } from '../model/types';
+import type { PeopleLookup } from '../model/mentions';
 import type { TextMeasurer } from '../model/components/instantiate';
 import { layoutAfterOperation } from '../model/materializedLayout';
 import type { ProjectLayout } from './history';
@@ -14,10 +15,19 @@ export interface LayoutHookDeps {
   readonly catalog: (after: Project) => ComponentCatalog;
   /** The text measurer the drawings use (read at the time of use). */
   readonly measure: () => TextMeasurer;
+  /** The people's names the drawings use (`session.peopleLookup`, read at the time of use); none = the emails. */
+  readonly people?: () => PeopleLookup | undefined;
 }
 
 export function createLayoutHook(deps: LayoutHookDeps): ProjectLayout {
   return (before, after, { settle }) =>
-    layoutAfterOperation(before, after, deps.catalog(after), deps.measure(), settle)
-      .project;
+    layoutAfterOperation(
+      before,
+      after,
+      deps.catalog(after),
+      deps.measure(),
+      settle,
+      undefined,
+      deps.people?.(),
+    ).project;
 }

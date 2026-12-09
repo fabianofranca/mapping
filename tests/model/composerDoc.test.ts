@@ -270,3 +270,67 @@ describe('pasteToParts', () => {
     expect(pasteToParts(md, resolves)).toEqual([chip('Live button', url('m/m2'))]);
   });
 });
+
+// Stage #4149, MN5, decision 19: a mention is a composer part written `@[email]`.
+const mention = (email: string): ComposerPart => ({ type: 'mention', email });
+
+describe('mentions in the composer document', () => {
+  it('composerToMarkdown writes a mention part as @[email], with the email as stored', () => {
+    expect(
+      composerToMarkdown([text('Hi '), mention('ana@example.com'), text(' please')]),
+    ).toBe('Hi @[ana@example.com] please');
+  });
+
+  it('markdownToComposer reads @[email] back as a mention part (round trip)', () => {
+    const source = 'Hi @[ana@example.com] and @[Bruno@Example.com]\nnext';
+    const parts = markdownToComposer(source);
+    expect(parts).toEqual([
+      text('Hi '),
+      mention('ana@example.com'),
+      text(' and '),
+      mention('Bruno@Example.com'),
+      text('\nnext'),
+    ]);
+    expect(composerToMarkdown(parts)).toBe(source);
+  });
+
+  it('keeps a mention in code, a glued one and an invalid one as text', () => {
+    for (const source of [
+      '`@[ana@example.com]`',
+      '```\n@[ana@example.com]\n```',
+      'x@[ana@example.com]',
+      '@[not-an-email]',
+    ]) {
+      expect(markdownToComposer(source)).toEqual([text(source)]);
+    }
+  });
+
+  it('a mention next to a citation chip round-trips', () => {
+    const source = `[Button](${url('m/m2')}) @[ana@example.com]`;
+    const parts = markdownToComposer(source);
+    expect(parts.map((p) => p.type)).toEqual(['chip', 'text', 'mention']);
+    expect(composerToMarkdown(parts)).toBe(source);
+  });
+
+  it('normalizeDoc keeps mentions and merges the texts around them', () => {
+    const m = mention('ana@example.com');
+    expect(normalizeDoc([text('a'), text('b'), m, text(''), text('c')])).toEqual([
+      text('ab'),
+      m,
+      text('c'),
+    ]);
+  });
+
+  it('pasting @[email] becomes a mention part, in a text with a citation too', () => {
+    expect(pasteToParts('ask @[ana@example.com] now', () => null)).toEqual([
+      text('ask '),
+      mention('ana@example.com'),
+      text(' now'),
+    ]);
+    const parts = pasteToParts(`@[ana@example.com] ${url('m/m1')}`, () => ({
+      label: 'Door',
+      url: url('m/m1'),
+    }));
+    expect(parts.map((p) => p.type)).toEqual(['mention', 'text', 'chip']);
+  });
+});

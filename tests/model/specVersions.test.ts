@@ -536,6 +536,53 @@ describe('diffSpecs: breaks', () => {
     ]);
   });
 
+  it('person field: switching `multiple` or becoming person is a field-type; `mentions` is outside the contract', () => {
+    const withPerson = (field: SpecField): Spec =>
+      spec(2, [withFields((f) => [f[0]!, f[1]!, f[2]!, f[3]!, field]), badge]);
+    const base = spec(1, [
+      withFields((f) => [...f, { key: 'owner', type: 'person' }]),
+      badge,
+    ]);
+    // `multiple` toggled in either direction
+    const toList = diffSpecs(
+      base,
+      withPerson({ key: 'owner', type: 'person', multiple: true }),
+    );
+    expect(toList.map((c) => [c.kind, c.code, c.fieldKey])).toEqual([
+      ['breaking', 'field-type', 'owner'],
+    ]);
+    expect(withoutMessageCode(toList[0]!).message).toBe(
+      'the field "owner" of the type "button" changed type ("person" to "person (multiple)"); declare a "fill-field" step in migrations',
+    );
+    const toSingle = diffSpecs(
+      spec(1, [
+        withFields((f) => [...f, { key: 'owner', type: 'person', multiple: true }]),
+        badge,
+      ]),
+      withPerson({ key: 'owner', type: 'person' }),
+    );
+    expect(codes(toSingle)).toEqual(['breaking:field-type']);
+    // string -> person
+    const fromString = diffSpecs(
+      spec(1, [withFields((f) => [...f, { key: 'owner', type: 'string' }]), badge]),
+      withPerson({ key: 'owner', type: 'person' }),
+    );
+    expect(codes(fromString)).toEqual(['breaking:field-type']);
+    // `mentions` on a string field changes nothing
+    const plainText = spec(1, [
+      withFields((f) => [...f, { key: 'note', type: 'string' }]),
+      badge,
+    ]);
+    const withMentions = spec(2, [
+      withFields((f) => [...f, { key: 'note', type: 'string', mentions: true }]),
+      badge,
+    ]);
+    expect(diffSpecs(plainText, withMentions)).toEqual([]);
+    // a new optional person field is additive
+    const added = diffSpecs(v1, withPerson({ key: 'owner', type: 'person' }));
+    expect(codes(added)).toEqual(['additive:added-field']);
+  });
+
   it('the list follows the order of the new file and then that of the previous one', () => {
     const next = spec(2, [
       withFields((f) => [

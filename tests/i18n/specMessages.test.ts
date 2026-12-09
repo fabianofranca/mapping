@@ -455,6 +455,13 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       ])
     ),
   ],
+  [
+    'spec.onlyPersonField',
+    (s) => (
+      (s.formatVersion = 39),
+      (type(s).fields = [{ key: 'p', type: 'string', multiple: true }])
+    ),
+  ],
   ['spec.optionsRequired', (s) => (type(s).fields = [{ key: 'e', type: 'enum' }])],
   [
     'spec.optionsBlank',
