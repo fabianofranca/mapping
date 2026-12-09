@@ -15,6 +15,8 @@
 
 - Objects in the Table window (stage #4557, phase OB7): an `object` column of a table shows its one-line summary in the grid (read-only); selecting a row opens a side pane beside the grid with the row's object columns, one section each with the Details rules (a `visibleWhen` hides fields behind a "<n> hidden fields · Show" line, a pending subfield marks the field and the section), every edit one undo entry; a table inside an object opens as the next level of the window (the path reads `price › tiers`); a pending subfield's link opens the window on its row with the pane open at the subfield, even from a collapsed section. A row of the Details summary with a pending subfield shows the pending icon.
 
+- The `composite-props` example and test script R111 (stage #4557, phase OB8): the reference library `examples/libraries/composite-props/` (specialization `formatVersion` 35) with **Avatar** (a polymorphic `variant` object drawn by a `$switch` on `variant.kind`, and a `form` object whose tagged `fieldName` is a `ref` target) and **Product list** (a `price` object column and `filters`, an object that holds a table), the 18th reference library; the generator `scripts/testing/composite-props-project.mjs`; and R111, "Object fields" (16 steps and a visual pass), that runs the validator gates, the inner values, `plan_changes`, `render_marking`, the review and Details, the subfield address, the `ref` picker, the Table window, a library update that renames an inner field and the code hints. The library validator no longer warns that a renamed inner field "did not exist in version 1".
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.
