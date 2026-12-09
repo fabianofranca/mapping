@@ -742,12 +742,12 @@ describe('round-guide.mjs: base, index and excerpts (#1232, GL1)', () => {
     it('goes over 25,000 characters: cuts at the last whole line and says how to continue', async () => {
       const { guideExcerpt } = await load();
       const guide = await guideOf(['all']);
-      const out = guideExcerpt(guide, ['R25.1-R25.66']);
+      const out = guideExcerpt(guide, ['R25.1-R25.135']);
       expect(out.length).toBeLessThanOrEqual(25000);
       const lines = out.split('\n');
       const last = lines[lines.length - 1] as string;
       const match =
-        /^… cut at 25,000 characters: continue with cloud\.mjs passo (R25\.\w+)-R25\.66$/.exec(
+        /^… cut at 25,000 characters: continue with cloud\.mjs passo (R25\.\w+)-R25\.135$/.exec(
           last,
         );
       expect(match).not.toBeNull();
