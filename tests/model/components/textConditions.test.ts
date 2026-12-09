@@ -186,8 +186,8 @@ describe('validation of the text conditions', () => {
       component(textNode({ visible: kind(field('v'), 'date') })),
     ) as string[];
     expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatch(
-      /^template\.children\[0\]\.visible\.\$valueKind\[1\]: expected one of /,
+    expect(issues[0]).toBe(
+      'template.children[0].visible.$valueKind[1]: expected one of: quoted, number, boolean, variable, text',
     );
     expect(
       validateComponent(component(textNode({ visible: kind(field('v'), field('k')) }))),

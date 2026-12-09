@@ -179,7 +179,8 @@ const CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
-  ...TEXT_CONDITION_OPS,
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 /** Operators that only exist in a condition (`$field` is ambiguous and stays an expression). */
@@ -190,7 +191,8 @@ const DIRECT_CONDITION_OPS: readonly string[] = [
   '$and',
   '$or',
   '$direction',
-  ...TEXT_CONDITION_OPS,
+  '$startsWith',
+  '$valueKind',
   ...COMPARISON_OPS,
 ];
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
