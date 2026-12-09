@@ -928,14 +928,6 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       (type(s).decorative = true)
     ),
   ],
-  [
-    'spec.arrowOnlyNoArrows',
-    (s) => (
-      (s.formatVersion = 36),
-      (type(s).appliesTo = ['arrow']),
-      (type(s).arrows = { line: 'dashed' })
-    ),
-  ],
   ['spec.arrowsShape', (s) => ((s.formatVersion = 36), (type(s).arrows = 'x'))],
   ['spec.arrowsEmpty', (s) => ((s.formatVersion = 36), (type(s).arrows = {}))],
   [
@@ -947,8 +939,32 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) => ((s.formatVersion = 36), (type(s).arrows = { line: 'wavy' })),
   ],
   [
-    'spec.arrowsEndInvalid',
+    'spec.arrowsMarkerInvalid',
     (s) => ((s.formatVersion = 36), (type(s).arrows = { end: 'x' })),
+  ],
+  [
+    'spec.arrowsColorInvalid',
+    (s) => ((s.formatVersion = 40), (type(s).arrows = { color: 'red' })),
+  ],
+  [
+    'spec.arrowsVariantsShape',
+    (s) => ((s.formatVersion = 40), (type(s).arrows = { variants: 'x' })),
+  ],
+  [
+    'spec.variantsNoCases',
+    (s) => (
+      (s.formatVersion = 40),
+      (type(s).fields = [{ key: 'k', label: 'K', type: 'enum', options: ['a'] }]),
+      (type(s).arrows = { variants: { field: 'k', cases: {} } })
+    ),
+  ],
+  [
+    'spec.arrowsCaseEmpty',
+    (s) => (
+      (s.formatVersion = 40),
+      (type(s).fields = [{ key: 'k', label: 'K', type: 'enum', options: ['a'] }]),
+      (type(s).arrows = { variants: { field: 'k', cases: { a: {} } } })
+    ),
   ],
   ['spec.labelFieldNotString', (s) => (type(s).labelField = 'zz')],
   ['spec.onlyFormat', (s) => ((s.formatVersion = 14), (type(s).structural = true))],
