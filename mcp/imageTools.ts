@@ -286,6 +286,7 @@ export async function markingImage(
         project: refs.project,
         catalog: refs.loaded.catalog,
         fonts: refs.loaded.fonts,
+        people: refs.loaded.people,
         images: drawingImageResolver(roots, refs.loaded),
       },
       image.id,

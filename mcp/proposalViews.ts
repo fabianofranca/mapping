@@ -374,7 +374,7 @@ export function noteView(p: Proposal, note: ProposalNote, labels: ProposalLabels
  * view shows it (stage #3136, decision 10): the trees the changes touch, with the components of the loaded project.
  */
 export function proposedProject(
-  loaded: Pick<LoadedProject, 'project' | 'catalog' | 'fonts'>,
+  loaded: Pick<LoadedProject, 'project' | 'catalog' | 'fonts' | 'people'>,
   p: Proposal,
 ): Project {
   const patched = patchProject(loaded.project, p.changes, {
@@ -386,6 +386,9 @@ export function proposedProject(
     patched,
     loaded.catalog,
     measurerFor(loaded.fonts ?? builtinFontBook()),
+    true,
+    undefined,
+    loaded.people,
   ).project;
 }
 

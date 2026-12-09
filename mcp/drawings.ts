@@ -34,7 +34,15 @@ const unkeyed = new WeakMap<LoadedProject, Entry>();
 
 function instantiate(loaded: LoadedProject): ComponentDrawings {
   const fonts = loaded.fonts ?? builtinFontBook();
-  return createDrawingCache()(loaded.project, loaded.catalog, measurerFor(fonts), 0);
+  return createDrawingCache()(
+    loaded.project,
+    loaded.catalog,
+    measurerFor(fonts),
+    0,
+    undefined,
+    undefined,
+    loaded.people,
+  );
 }
 
 function entryOf(loaded: LoadedProject): Entry {
@@ -75,6 +83,8 @@ export function projectSizeDifferences(
     loaded.project,
     loaded.catalog,
     measurerFor(loaded.fonts ?? builtinFontBook()),
+    undefined,
+    loaded.people,
   );
   return entry.sizeDiffers;
 }

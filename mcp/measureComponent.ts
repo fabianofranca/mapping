@@ -103,6 +103,7 @@ function measured(
         size: sizeOf(args.size),
       },
       recorder.measure,
+      loaded.people,
     );
     return { result, approximate: anyApproximate(fonts, recorder.families) };
   } catch (error) {
