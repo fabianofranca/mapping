@@ -13,4 +13,5 @@
 
 - Ceiling of `dist/index.html` went up 16 KiB, from 3604480 to 3620864 bytes, by the budget rule; above the limits, bug #4683 for the owner to review.
 - Ceiling of `dist/index.html` went up 32 KiB, from 3620864 to 3653632 bytes, by the budget rule (the notes library at version 9 is embedded in the build); above the limits, bug #4690 for the owner to review.
+- Ceiling of `dist/index.html` went up 48 KiB, from 3686400 to 3735552 bytes, by the budget rule (the merge of `main` into the epic); above the limits, bug #4726 for the owner to review.
 - Stage in progress (#4150): The rich note — notes library version 9 with a kind chip, formatted text, links, card looks, the note's table and a dashed arrow. The entries of each phase are added as the phases land.
