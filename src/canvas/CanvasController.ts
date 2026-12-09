@@ -42,6 +42,7 @@ import {
   formatQuickReview,
   formatSelection,
 } from './hostAttributes';
+import { linkUnder, selectedLinkCount } from './input/links';
 import { quickBoxCss, quickGhost } from './quickGhost';
 import { removedGhostOf } from './removedGhost';
 import { composingAnchor, selectedThreadId } from '../store/threadUi';
@@ -179,6 +180,12 @@ export interface CanvasControllerOptions {
    * opener's face on a pin. Without it (or without a photo), the pin shows the initials.
    */
   readonly people?: PinPeople | null;
+  /**
+   * Opens the address of a drawing's link (stage #4150, RN4, decision 12) when the person clicks it on the selected
+   * marking: a new tab for an external address, the item a `mapping://` reference points to (the toast otherwise).
+   * Without it a link box is still drawn and the cursor still changes, but nothing opens.
+   */
+  readonly onLink?: (href: string) => void;
 }
 
 /** What the canvas reads of the session's people store: the profiles and their photo bytes. */
@@ -273,6 +280,7 @@ export class CanvasController {
   private readonly remoteImages: RemoteImageSource;
   private readonly packageImages: PackageImages | null;
   private readonly people: PinPeople | null;
+  private readonly onLink: ((href: string) => void) | null;
   /** Bumped when a face bitmap becomes ready or goes away: the pins are placed again. */
   private readonly avatarRevision = signal(0);
   /** The decoded photos of the pin faces: one per photo, closed on change and on `destroy`. */
@@ -779,6 +787,7 @@ export class CanvasController {
   private readyImages = 0;
   private drawnComponents = 0;
   private drawnArrows = 0;
+  private drawnDashed = 0;
   private countedProject: Project | null = null;
   private canvasMarkingCount = 0;
   /** What `publishHostAttributes` last wrote on the host, by attribute (`null`: absent); the DOM is never read back. */
@@ -803,6 +812,7 @@ export class CanvasController {
     this.remoteImages = options.remoteImages ?? sharedRemoteImageSource();
     this.packageImages = optional.packageImages;
     this.people = optional.people;
+    this.onLink = options.onLink ?? null;
 
     // The drawings measure text with Konva (the layout matches what is painted) and redraw themselves
     // when the measurer changes; the model and the store never import Konva.
@@ -916,6 +926,14 @@ export class CanvasController {
       containerTitles: () => this.images.titleRects(),
       removedHits: () => this.removedHits.peek(),
       openPageId: () => this.page?.id.value,
+      linkAt: (c) =>
+        linkUnder(
+          this.hitProject.peek(),
+          this.drawings.peek(),
+          this.selectedItems.peek(),
+          c,
+        ),
+      openLink: (href) => this.onLink?.(href),
     });
 
     this.cleanups.push(
@@ -1449,6 +1467,14 @@ export class CanvasController {
       ['components', String(this.drawnComponents)],
       ['canvasMarkings', String(canvasMarkings)],
       ['arrows', String(this.drawnArrows)],
+      ['arrowsDashed', String(this.drawnDashed)],
+      // The link boxes of the selected marking's drawing (stage #4150, RN4); 0 without a single selected marking.
+      [
+        'drawingLinks',
+        String(
+          selectedLinkCount(frame.project, frame.drawings, this.selectedItems.peek()),
+        ),
+      ],
       ['drawnMarkings', String(this.markings.shown)],
       ['componentImages', String(componentImages)],
       ['pins', String(pins)],
@@ -1508,11 +1534,12 @@ export class CanvasController {
     this.arrows.setDragged(on ? set.arrows : null, groups.arrows);
   }
 
-  /** Marks the layers the arrows touched and stores how many are painted (`data-arrows`). */
+  /** Marks the layers the arrows touched and stores how many are painted and how many are dashed (`data-arrows`, `data-arrows-dashed`). */
   private updateArrows(changes: ArrowChanges): void {
     this.mark(this.layers.markings, changes.main);
     this.mark(this.layers.overlay, changes.drag);
     this.drawnArrows = this.arrows.painted;
+    this.drawnDashed = this.arrows.dashed;
   }
 
   /** Dirties the layer if the renderer touched any of its nodes. */

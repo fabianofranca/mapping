@@ -5,7 +5,7 @@
  *
  * - The viewer is created and destroyed by `useEffect([])`: in `<StrictMode>` React mounts,
  *   unmounts and mounts again, and each cycle creates and discards its own viewer without leaking.
- * - The callbacks (`onHover`, `onClick`, `onWarnings`, `onSource`) are read through a ref:
+ * - The callbacks (`onHover`, `onClick`, `onLink`, `onWarnings`, `onSource`) are read through a ref:
  *   passing a new function on every render does NOT recreate the viewer.
  * - `library`/`screen`/`source`/`sourceSystem`/`drawingMode`/`direction`/`classes` → `update` (`source`,
  *   the external JSON, wins over `screen` and is translated by the specialization's origin;
@@ -45,6 +45,8 @@ export interface MappingViewerProps {
   readonly hover?: string | undefined;
   readonly onHover?: ViewerOptions['onHover'];
   readonly onClick?: ViewerOptions['onClick'];
+  /** A click on a link of an instance (`action: { open }`): the address; `onClick` is still called. */
+  readonly onLink?: ViewerOptions['onLink'];
   readonly onWarnings?: ViewerOptions['onWarnings'];
   /** Default `true`; `false` = the canvas is image-only (selection and hover only through props). */
   readonly interactive?: boolean;
@@ -121,6 +123,7 @@ export function MappingViewer(props: MappingViewerProps): JSX.Element {
       allowOrigin: (origin) => latest.current.allowOrigin?.(origin) === true,
       onHover: (id) => latest.current.onHover?.(id),
       onClick: (id, point) => latest.current.onClick?.(id, point),
+      onLink: (href) => latest.current.onLink?.(href),
       onWarnings: (warnings) => latest.current.onWarnings?.(warnings),
       onSource: (result) => latest.current.onSource?.(result),
     });

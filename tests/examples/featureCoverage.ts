@@ -331,6 +331,8 @@ export const CONDITION_OPS = [
   '$and',
   '$or',
   '$direction',
+  '$startsWith',
+  '$valueKind',
 ] as const;
 export const ROOT_KEYS = [
   'format',
@@ -359,6 +361,7 @@ export const BASE_KEYS = [
   'blendMode',
   'ignorePadding',
   'overlay',
+  'action',
   'width',
   'height',
   'anchors',
@@ -480,6 +483,7 @@ const RUN_KEYS = [
   'padding',
   'icon',
   'baselineShift',
+  'markdown',
 ] as const;
 const ENUM_VALUES = {
   'layout.type': ['none', 'row', 'column'],

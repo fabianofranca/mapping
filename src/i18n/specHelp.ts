@@ -348,6 +348,14 @@ const DECORATIVE_EXCERPT = `{
   ]
 }`;
 
+/** Excerpt of a v36 specialization: the arrow look of a type (`arrows`). */
+const ARROWS_EXCERPT = `{
+  "id": "note",
+  "name": "Note",
+  "floating": true,
+  "arrows": { "line": "dashed", "end": "dot" }
+}`;
+
 /** Excerpt of a v7 specialization: the type applied to the arrow (`appliesTo`). */
 const APPLIES_TO_EXCERPT = `{
   "id": "deep-link",
@@ -1044,6 +1052,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 28 adds completion on a string field or column: rules that pick the suggestion list from the text before the cursor, with a pattern (a safe subset of regular expressions) whose last capture group is the typed prefix, an items list or a map of lists, and an insert template (section "Text suggestions"). It never restricts the value. Versions 1 to 27 are still accepted unchanged; only a specialization that declares completion needs 28, and the key is outside the version contract.',
           'formatVersion 29 adds the design section at the root (the library’s design rules: spacing scale and screen margin, typography roles, primary actions and rules, own or changing a generic one with a reason) and topics on a library document (the design topics it covers), section "Library: the package". Both are kept as written and are outside the version contract. Versions 1 to 28 are still accepted unchanged; only a specialization that declares them needs 29, and an app or MCP from before 29 reads it as a newer version and does not apply it.',
           'formatVersion 30 adds usage on the annotation type: when to use it (when), when not (whenNot), the other names people ask for it by (aliases), its emphasis (emphasis) and the types it is confused with (related), section "What the type applies to". It is kept as written and is outside the version contract, and a type without it is never an error or a warning. Versions 1 to 29 are still accepted unchanged; only a specialization that declares it needs 30, and an app or MCP from before 30 reads it as a newer version and does not apply it.',
+          'formatVersion 36 adds arrows on the annotation type: { line?: "solid" | "dashed", end?: "arrow" | "dot" | "none" } says how the arrows that leave or reach a marking of the type are drawn (a dashed body, a dot at the end or no head; section "Floating type"). Earlier versions are still accepted unchanged; only a specialization that declares arrows needs 36 (before it the error is only allowed with formatVersion 36, at the type path). It is drawing only: outside the version contract.',
           'formatVersion 38 adds the free section of the Catalog’s component page: notes on a type (a package .md), the notes id in catalogPage.sections and catalogPage.notesTitle (see Library: the package). Versions 1 to 37 are still accepted unchanged; only a specialization that declares one of them needs 38 (before it the error is only allowed with formatVersion 38, at that key), and the three are outside the version contract.',
           'formatVersion 37 adds the marking scope of a file format: scope "marking" on a fileFormats entry (next to project and container) makes the format export one marking and its descendants. The plugin gets format.scope "marking" and target { container, marking } (the ref of the marking and of its container; container is null for a marking on the canvas), and the input lists only that marking, its descendants, the annotations they hold and the arrows that start inside the subtree; the marking itself has parent null. Versions 1 to 36 are still accepted unchanged; before 37 scope "marking" is the error only allowed with formatVersion 37, at fileFormats[i].scope.',
           'formatVersion 35 adds the object field: type "object" with fields holds a nested object of inner fields (a composite or polymorphic property), at the top level, inside another object and as a table column, under one cap of 4 levels shared with tables (the top-level field is level 1). Versions 1 to 34 are still accepted unchanged; before 35 the error is only allowed with formatVersion 35, at its type. A fifth level is the error a field nests at most 4 levels of tables and objects; the top-level field is level 1.',
@@ -1131,6 +1140,10 @@ const enUS: readonly HelpSection[] = [
           {
             term: 'fieldGroups',
             text: 'Optional (formatVersion 26). Named groups that fold the type’s fields in the Details panel: [{ id, name, description?, visibleWhen? }], id [a-z0-9-]+ and unique in the type.',
+          },
+          {
+            term: 'arrows',
+            text: 'Optional (formatVersion 36). { line?, end? }: how the arrows that touch the type’s markings are drawn (section "Floating type").',
           },
           {
             term: 'decorative',
@@ -1615,6 +1628,20 @@ const enUS: readonly HelpSection[] = [
           {
             term: 'floating',
             text: 'Boolean, optional; defaults to false. From formatVersion 7 on only: in an earlier version the error is only allowed with formatVersion 7, at the type path.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        text: 'formatVersion 36 lets an annotation type say how the arrows that touch its markings are drawn, with arrows on the type: line is solid (today’s look) or dashed, end is arrow (today’s look), dot or none; a missing key keeps today’s value, and at least one key is needed. The look of an arrow is the arrows of the type of the first annotation, in project order, of its from marking that declares it; otherwise the same for its to marking; otherwise today’s look. Dashed draws 6 screen pixels on and 4 off; dot draws a filled circle of the head’s on-screen size at the to end; none draws no head. It is an error on an arrow-only type (an arrow-only type cannot have arrows) and below formatVersion 36 (only allowed with formatVersion 36, at the key). It is drawing only, outside the version contract.',
+      },
+      { kind: 'code', code: ARROWS_EXCERPT },
+      {
+        kind: 'terms',
+        items: [
+          {
+            term: 'arrows',
+            text: 'Optional (formatVersion 36). Object with line ("solid" or "dashed") and/or end ("arrow", "dot" or "none"), at least one key and no other. Not on an arrow-only type.',
           },
         ],
       },
@@ -2126,6 +2153,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 11, children by layer and group: version 11 only (before it the error is only allowed with formatVersion 11, at the exact path); each allowedChildren item is a type id or a strict { layer, groups } clause (any other property is an error, and so is an empty groups); errors: a layer that is not a layer of the specialization or is the owner’s own before formatVersion 13 (children must be in another layer) and a group that does not exist in the clause’s layer; requiresOwner is checked against the resolved set; layer groups with a non-empty id unique in the layer and a non-empty name; type groups non-empty, without repetition and only from its own layer; warnings: 20 ids or more in text in the same allowedChildren and a group no type uses;',
           'formatVersion 23, named values in tokens: axes, aliases, composites, per-axis values and the $value wrapper only in version 23 (before it tokens.axes is only allowed with formatVersion 23 and modes stays required); modes and axes together are use modes or axes, not both; the axis, alias, composite and wrapper rules and their messages are in "Design tokens";',
           'formatVersion 23, { "$tokens": "<group>" } in suggestions: version 23 only (before it the error is only allowed with formatVersion 23, at the item path); only on a string field or column; no token in group "x" and the token "<name>" of group "x" is not fixed text; the list that results from the expansion follows the rules of suggestions (up to 200);',
+          'formatVersion 36, arrows on the type: version 36 only (before it the error is only allowed with formatVersion 36, at the path of arrows, even for an empty object); an object with at least one key and only line and end (any other key is unknown key, at the key); line is solid or dashed and end is arrow, dot or none, each error at its own path; on an arrow-only type it is an error at the path of arrows;',
           'formatVersion 25, decorative on the type: version 25 only (before it the error is only allowed with formatVersion 25, at the type path); a boolean; true together with floating: true, with structural: true or on an arrow-only type is an error, at the path of decorative;',
           'formatVersion 26, except in a slot’s accepts clause: version 26 only (before it the error is only allowed with formatVersion 26, at the except path of the clause); a non-empty list of unique type ids, each one a type that the clause covers (its layer and, with groups, one of its groups), otherwise the type "<id>" is not covered by this clause, at except[e]; allowedChildren and accepts.annotations still refuse except as an unknown property;',
           'formatVersion 26, fieldGroups, group and visibleWhen: version 26 only (before it the error is only allowed with formatVersion 26, at the path of the key); group and visibleWhen only on a top-level field (on a table column the error is only valid on a field, not on a table column); a fieldGroups id is [a-z0-9-]+ and unique, a group that no field cites is the field group "<id>" has no field, and a group that is not declared is the field group "<id>" is not declared in fieldGroups; a visibleWhen is a non-empty object whose keys are top-level enum, string or number fields of the type (the field "<key>" does not exist in the type, or visibleWhen only cites enum, string or number fields), never the field itself and, in a group, never a field of that group; required: true on a field with visibleWhen or in a group with visibleWhen is a required field cannot be hidden: remove required or visibleWhen;',
@@ -2216,6 +2244,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 28 acrescenta completion em campo ou coluna string: regras que escolhem a lista de sugestões pelo texto antes do cursor, com um padrão (um subconjunto seguro de expressões regulares) cujo último grupo de captura é o prefixo digitado, uma lista items ou um mapa de listas e um modelo insert (seção "Sugestões de texto"). Ele nunca restringe o valor. As versões 1 a 27 continuam aceitas sem mudança; só a especialização que declara completion precisa da 28, e a chave fica fora do contrato de versões.',
           'A formatVersion 29 acrescenta a seção design na raiz (as regras de design da biblioteca: escala de espaçamento e margem da tela, papéis de tipografia, ações primárias e regras, próprias ou que mudam uma regra genérica com um motivo) e topics em um documento da biblioteca (os tópicos de design que ele cobre), seção "Biblioteca: o pacote". As duas ficam como escritas e fora do contrato de versões. As versões 1 a 28 continuam aceitas sem mudança; só a especialização que as declara precisa da 29, e um app ou MCP anterior à 29 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 30 acrescenta usage no tipo de anotação: quando usá-lo (when), quando não (whenNot), os outros nomes pelos quais as pessoas o pedem (aliases), o seu destaque (emphasis) e os tipos com que ele é confundido (related), seção "Onde o tipo se aplica". Fica como escrito e fora do contrato de versões, e um tipo sem ele nunca é erro nem aviso. As versões 1 a 29 continuam aceitas sem mudança; só a especialização que o declara precisa da 30, e um app ou MCP anterior à 30 a lê como uma versão mais nova e não a aplica.',
+          'A formatVersion 36 acrescenta arrows no tipo de anotação: { line?: "solid" | "dashed", end?: "arrow" | "dot" | "none" } diz como são desenhadas as setas que saem de uma marcação do tipo ou chegam a ela (corpo tracejado, um ponto na ponta ou sem ponta; seção "Tipo flutuante"). As versões anteriores continuam aceitas sem mudança; só uma especialização que declara arrows precisa da 36 (antes dela o erro é só é permitido com formatVersion 36, no caminho do tipo). É só desenho: fica fora do contrato de versão.',
           'A formatVersion 38 acrescenta a seção livre da página do componente no Catálogo: notes em um tipo (um .md do pacote), o id notes em catalogPage.sections e catalogPage.notesTitle (veja Biblioteca: o pacote). As versões 1 a 37 continuam aceitas sem mudança; só uma especialização que declara um deles precisa da 38 (antes dela o erro é só é permitido com formatVersion 38, nessa chave), e os três ficam fora do contrato de versões.',
           'A formatVersion 37 acrescenta o escopo marking de um formato de arquivo: scope "marking" numa entrada de fileFormats (ao lado de project e container) faz o formato exportar uma marcação e as suas descendentes. O plugin recebe format.scope "marking" e target { container, marking } (a ref da própria marcação e a do seu container; container é null para uma marcação no canvas), e a entrada lista só essa marcação, as descendentes, as anotações que elas guardam e as setas que partem de dentro da subárvore; a própria marcação tem parent null. As versões 1 a 36 continuam aceitas sem mudança; antes da 37 scope "marking" é o erro só é permitido com formatVersion 37, em fileFormats[i].scope.',
           'A formatVersion 35 acrescenta o campo object: type "object" com fields guarda um objeto aninhado de campos internos (uma propriedade composta ou polimórfica), no primeiro nível, dentro de outro object e como coluna de table, sob um limite de 4 níveis compartilhado com as tabelas (o campo de primeiro nível é o nível 1). As versões 1 a 34 continuam aceitas sem mudança; antes da 35 o erro é só é permitido com formatVersion 35, no seu type. Um quinto nível é o erro a field nests at most 4 levels of tables and objects; the top-level field is level 1.',
@@ -2300,6 +2329,10 @@ const ptBR: readonly HelpSection[] = [
           {
             term: 'fieldGroups',
             text: 'Opcional (formatVersion 26). Grupos nomeados que dobram os campos do tipo no painel de Detalhes: [{ id, name, description?, visibleWhen? }], id [a-z0-9-]+ e único no tipo.',
+          },
+          {
+            term: 'arrows',
+            text: 'Opcional (formatVersion 36). { line?, end? }: como são desenhadas as setas que tocam as marcações do tipo (seção "Tipo flutuante").',
           },
           {
             term: 'decorative',
@@ -2784,6 +2817,20 @@ const ptBR: readonly HelpSection[] = [
           {
             term: 'floating',
             text: 'Booleano, opcional; o padrão é false. Só a partir da formatVersion 7: numa versão anterior o erro é só é permitido com formatVersion 7, no caminho do tipo.',
+          },
+        ],
+      },
+      {
+        kind: 'p',
+        text: 'A formatVersion 36 deixa um tipo de anotação dizer como são desenhadas as setas que tocam suas marcações, com arrows no tipo: line é solid (o visual de hoje) ou dashed, end é arrow (o visual de hoje), dot ou none; uma chave ausente mantém o valor de hoje, e é preciso ao menos uma chave. O visual de uma seta é o arrows do tipo da primeira anotação, na ordem do projeto, da marcação from dela que o declara; senão o mesmo para a marcação to; senão o visual de hoje. Dashed desenha 6 pixels de tela cheios e 4 vazios; dot desenha um círculo cheio do tamanho da ponta na tela na extremidade to; none não desenha ponta. É erro em um tipo só de seta (an arrow-only type cannot have arrows) e abaixo da formatVersion 36 (só é permitido com formatVersion 36, na chave). É só desenho, fora do contrato de versão.',
+      },
+      { kind: 'code', code: inPtBR(ARROWS_EXCERPT) },
+      {
+        kind: 'terms',
+        items: [
+          {
+            term: 'arrows',
+            text: 'Opcional (formatVersion 36). Objeto com line ("solid" ou "dashed") e/ou end ("arrow", "dot" ou "none"), ao menos uma chave e nenhuma outra. Não em um tipo só de seta.',
           },
         ],
       },
@@ -3295,6 +3342,7 @@ const ptBR: readonly HelpSection[] = [
           'formatVersion 11, filhos por camada e grupo: só na versão 11 (antes dela o erro é só é permitido com formatVersion 11, no caminho exato); cada item de allowedChildren é um id de tipo ou uma cláusula { layer, groups } estrita (outra propriedade é erro, e groups vazio também); erros: layer que não é camada da especialização ou é a do próprio dono antes da formatVersion 13 (filhos devem estar em outra camada) e grupo inexistente na camada da cláusula; requiresOwner conferido no conjunto resolvido; groups da camada com id não vazio e único na camada e name não vazio; groups do tipo não vazio, sem repetição e só da própria camada; avisos: 20 ids ou mais em texto no mesmo allowedChildren e grupo que nenhum tipo usa;',
           'formatVersion 23, valores com nome em tokens: axes, aliases, compostos, valores por eixo e o envoltório $value só na versão 23 (antes dela tokens.axes é only allowed with formatVersion 23 e modes continua obrigatório); modes e axes juntos são use modes or axes, not both; as regras de eixo, alias, composto e envoltório e as mensagens estão em "Tokens de design";',
           'formatVersion 23, { "$tokens": "<grupo>" } em suggestions: só na versão 23 (antes dela o erro é only allowed with formatVersion 23, no caminho do item); só em campo ou coluna string; no token in group "x" e the token "<name>" of group "x" is not fixed text; a lista que resulta da expansão segue as regras de suggestions (até 200);',
+          'formatVersion 36, arrows no tipo: só na versão 36 (antes dela o erro é só é permitido com formatVersion 36, no caminho de arrows, mesmo para um objeto vazio); um objeto com ao menos uma chave e só line e end (qualquer outra chave é unknown key, na chave); line é solid ou dashed e end é arrow, dot ou none, cada erro no próprio caminho; em um tipo só de seta é erro, no caminho de arrows;',
           'formatVersion 25, decorative no tipo: só na versão 25 (antes dela o erro é só é permitido com formatVersion 25, no caminho do tipo); um booleano; true junto com floating: true, com structural: true ou em um tipo só de seta é erro, no caminho de decorative;',
           'formatVersion 26, except na cláusula do accepts de um slot: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho except da cláusula); uma lista não vazia de ids de tipo sem repetição, cada um um tipo que a cláusula cobre (a camada dela e, com groups, um dos seus grupos), senão o tipo "<id>" não é coberto por esta cláusula, em except[e]; allowedChildren e accepts.annotations continuam recusando except como propriedade desconhecida;',
           'formatVersion 26, fieldGroups, group e visibleWhen: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho da chave); group e visibleWhen só em um campo do tipo (em coluna de table o erro é só é válido em um campo, não em uma coluna de table); o id de fieldGroups é [a-z0-9-]+ e único, um grupo que nenhum campo cita é o grupo de campos "<id>" não tem campo, e um grupo não declarado é o grupo de campos "<id>" não está declarado em fieldGroups; visibleWhen é um objeto não vazio cujas chaves são campos enum, string ou number do tipo (o campo "<key>" não existe no tipo, ou visibleWhen só cita campos enum, string ou number), nunca o próprio campo e, em um grupo, nunca um campo desse grupo; required: true em um campo com visibleWhen ou em um grupo com visibleWhen é um campo obrigatório não pode ficar oculto: tire required ou visibleWhen;',

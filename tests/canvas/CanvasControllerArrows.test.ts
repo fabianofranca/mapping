@@ -9,6 +9,7 @@ import { createDisplayImages } from '../../src/store/displayImages';
 import { createEditorUi, selectItems, setEditing } from '../../src/store/ui';
 import { changeOf, propose } from '../model/proposalFixtures';
 import { arrowProject, withArrow } from '../model/arrowFixtures';
+import { withLook, withLooksSpec } from '../model/arrowLookFixtures';
 import { sampleProject } from '../model/fixtures';
 import { openHarness } from '../store/proposalHarness';
 import { editorFor, installFakeCanvas, setFilter, setOnlyScreens } from './harness';
@@ -62,6 +63,25 @@ describe('CanvasController: arrows', () => {
     expect(r2.ok).toBe(true);
     flush();
     expect(container.dataset.arrows).toBe('2');
+    controller.destroy();
+  });
+
+  it('publishes how many painted arrows are dashed in `data-arrows-dashed` (stage #4150, RN3)', () => {
+    const plain = setup();
+    expect(plain.container.dataset.arrowsDashed).toBe('0');
+    plain.controller.destroy();
+    const looked = withArrow(
+      withLook(withLooksSpec(arrowProject()), 'a1', 'both'),
+      'r2',
+      'a3',
+      'b2',
+    );
+    const { container, controller, ui } = setup(looked);
+    expect(container.dataset.arrows).toBe('2');
+    expect(container.dataset.arrowsDashed).toBe('1');
+    setFilter(ui, { arrows: false });
+    flush();
+    expect(container.dataset.arrowsDashed).toBe('0');
     controller.destroy();
   });
 

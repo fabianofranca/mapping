@@ -98,7 +98,13 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import { BLEND_MODES, IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
+import {
+  BLEND_MODES,
+  IMAGE_FITS_V4,
+  STROKE_SIDES,
+  isMarkdownItem,
+  isRunsTable,
+} from './componentFormat';
 import { clipBoxOf } from './clipBox';
 import { arcPath } from './arc';
 import { clampGrayscale, grayscaleNode } from './grayscale';
@@ -162,6 +168,7 @@ import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
 import { polylineGeometry, type PolylinePoint } from './polyline';
+import { linkBoxesOf, linkOf, type LinkBox } from './nodeAction';
 import { columnsOf, expandRepeats, rowsOf } from './repeat';
 import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
@@ -493,6 +500,11 @@ export interface Instantiated {
    * empty.
    */
   readonly overflowWarnings?: readonly string[];
+  /**
+   * The link boxes of the drawing (`action: { open }`, RN4 of #4150), in the root's space and in component units, in
+   * tree order: one per visible node with a live address (a `repeat` row each), none for a hidden node. Absent = no link.
+   */
+  readonly links?: readonly LinkBox[];
 }
 
 // ---------------------------------------------------------------------------------------
@@ -874,16 +886,20 @@ function createEngine(
     component: expanded,
     values: expandedValues,
     messages: expansionMessages,
-  } = expandRepeats(source, {
-    ...sourceValues,
-    [DIRECTION_FIELD]: rootDirection,
-    ...anchorFieldValues(options.anchor),
-    ...containerFieldValues(options.container),
-    ...styleFieldValues(options.style),
-    ...providedFields(options.provided),
-    [sizeKey('width')]: instanceSize.width,
-    [sizeKey('height')]: instanceSize.height,
-  });
+  } = expandRepeats(
+    source,
+    {
+      ...sourceValues,
+      [DIRECTION_FIELD]: rootDirection,
+      ...anchorFieldValues(options.anchor),
+      ...containerFieldValues(options.container),
+      ...styleFieldValues(options.style),
+      ...providedFields(options.provided),
+      [sizeKey('width')]: instanceSize.width,
+      [sizeKey('height')]: instanceSize.height,
+    },
+    tokens,
+  );
   // Each node's effective direction goes into the template (and the `$direction` condition becomes a literal).
   const directed = resolveDirections(expanded.template, rootDirection);
   const component =
@@ -1315,7 +1331,8 @@ function createEngine(
   ): { scene: SceneTextRun[]; runs: RichRun[] } => {
     // `expandRepeats` already replaced every runs table with the rows' runs: it never gets here.
     const resolved = (node.runs ?? []).map((run, i) => {
-      if (isRunsTable(run)) throw new Error('runs table not expanded');
+      if (isRunsTable(run) || isMarkdownItem(run))
+        throw new Error('runs item not expanded');
       return resolveRun(run, node, font, i, ownerId);
     });
     const scene = resolved.map((r) => r.scene);
@@ -4093,6 +4110,17 @@ function createEngine(
       : {};
 
   /**
+   * `href` on the scene node (`action: { open }`, RN4 of #4150): the evaluated address when it is a live link; an empty
+   * value is no link and no warning, any other text is no link with `invalid value in action.open`.
+   */
+  const actionOf = (node: TemplateNode): { href?: string } => {
+    if (node.action === undefined) return {};
+    const { href, invalid } = linkOf(ev<unknown>(node.action.open as Expr<unknown>, ''));
+    if (invalid !== undefined) invalidValue('action.open', invalid);
+    return href === undefined ? {} : { href };
+  };
+
+  /**
    * The evaluated `blendMode`; with no value, an empty one or `normal` the node has none; a value outside the 16
    * (from an expression) is `normal` with a warning.
    */
@@ -4176,6 +4204,7 @@ function createEngine(
     ...scaleOf(node),
     ...blendModeOf(node),
     ...overlayOf(node),
+    ...actionOf(node),
     width: w,
     height: h,
     fills: fillsOf(node.fill, w, h),
@@ -4825,6 +4854,7 @@ function createEngine(
       ...(scale === 1 ? {} : { scale }),
       ...innerBlendOf(node, root),
       ...overlayOf(node),
+      ...actionOf(node),
     };
   };
 
@@ -5077,9 +5107,11 @@ export function instantiate(
   const provides = engine.provides();
   const messages = engine.messages();
   const firstBaseline = engine.rootBaseline(box);
+  const links = linkBoxesOf(root);
   return {
     root,
     ...(firstBaseline === undefined ? {} : { firstBaseline }),
+    ...(links.length === 0 ? {} : { links }),
     ...(provides === undefined ? {} : { provides }),
     warnings: textsOf(messages),
     messages,

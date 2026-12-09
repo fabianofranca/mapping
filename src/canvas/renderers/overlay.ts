@@ -41,6 +41,7 @@ import {
   placementOfSpace,
 } from '../markingGeometry';
 import type { Point } from '../viewport';
+import { DASH_OFF, DASH_ON } from './arrows';
 import { LockBadge } from './lockBadge';
 import { OUT_DASH as REVIEW_OUT_DASH } from './review';
 import type { HeaderLookup } from './markings';
@@ -714,9 +715,14 @@ export class OverlayRenderer {
         points: flatPoints(shape.path),
         stroke: color,
         strokeWidth: tokens.arrow.widthSelected / zoom,
+        // The highlight keeps the declared look: a dashed body stays dashed (same screen-px counts).
+        dash: shape.look.line === 'dashed' ? [DASH_ON / zoom, DASH_OFF / zoom] : [],
+        // Butt caps on a dashed body: a round cap at the selected width would eat the gaps.
+        lineCap: shape.look.line === 'dashed' ? 'butt' : 'round',
       });
       node.head.setAttrs({
-        visible: true,
+        // Only an `arrow` end gets the triangle: a dot or no head must not turn into a head on selection.
+        visible: shape.look.end === 'arrow',
         points: headPoints(tip, headDirection(shape.path), tokens.arrow.head / zoom),
         fill: color,
         stroke: color,

@@ -121,10 +121,6 @@ const MISSING_TODAY: string[] = [
   'component:node.polyline.y',
   'component:node.polyline.yMax',
   'component:node.polyline.yMin',
-  // The `$join` expression (component formatVersion 4, stage #3436, CL5; decision 16): no example package adopts it in
-  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
-  // tests/model/components/join*.test.ts, tests/model/joinLibrary.test.ts and tests/fixtures/clip-path-chart/.
-  'component:expr.$join',
   // `clipPath` on a frame (component formatVersion 4, stage #3436, CL1; decision 16): no example package adopts it in
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/clipPath*.test.ts, tests/canvas/components/renderSceneClipPath.test.ts and, from CL2, by
@@ -171,13 +167,9 @@ const MISSING_TODAY: string[] = [
   // either (each one needs its `examples/README.md` section, held by #1905); #2951 brings a real one. Covered by
   // tests/model/specFieldDisplay.test.ts and tests/model/fieldDisplay.test.ts and, for the app, by
   // tests/fixtures/field-display/ and script R52. The field `visibleWhen` has its example since the notes
-  // library 8 (`fixedWidth` of the Text, stage #3136).
-  'spec:layers[].annotationTypes[].fieldGroups',
-  'spec:layers[].annotationTypes[].fieldGroups[].description',
-  'spec:layers[].annotationTypes[].fieldGroups[].id',
-  'spec:layers[].annotationTypes[].fieldGroups[].name',
+  // library 8 (`fixedWidth` of the Text, stage #3136); the groups and the field `group` have theirs since the notes
+  // library 9 (the "Look" group of the Note, stage #4150, RN5).
   'spec:layers[].annotationTypes[].fieldGroups[].visibleWhen',
-  'spec:layers[].annotationTypes[].fields[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].visibleWhen',
   // `$tokens` in a table column's `suggestions` (formatVersion 23, stage #1900, NV1): `examples/libraries/analytics`
@@ -240,7 +232,6 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/textWrap.test.ts, tests/e2e/textMetrics.spec.ts and by script R25.
   // Rich text of component v4 (stage #747, CF4): the distributed libraries do not migrate; covered
   // by tests/model/components/richText.test.ts, tests/e2e/ and by script R25.
-  'component:node.text.runs',
   // Row wrap (stage #898, MC4): `repeat` with `wrap` is not adopted by any distributed
   // library (Material 3 uses `layout.wrap` in the flow-row in MC6); covered by
   // tests/model/components/wrapLayout.test.ts and by script R25.
@@ -268,7 +259,6 @@ const MISSING_TODAY: string[] = [
   // the notes and Kotlin libraries declare no `accessibility`). Covered by tests/model/specTouchSpacing.test.ts.
   'spec:accessibility.touchTarget.spacing',
   'spec:layers[].annotationTypes[].accessibility.touchTarget.spacing',
-  'component:node.weight',
   'component:node.repeat.lineGap',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
@@ -298,14 +288,13 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/tokenNamedParse.test.ts, tokenNamedEngine.test.ts, tests/model/projectTokens.test.ts
   // and tests/mcp/tokenNamed.test.ts.
   'component:expr.$tokenNamed',
-  // The text operations (stage #3288, TX1 and TX2): no example package adopts them, because each package needs its
+  // The text operations (stage #3288, TX1 and TX2; `$length` and `$slice` are adopted by the note's table since #4150, RN6):
+  // the others have no example package, because each package needs its
   // `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/textOps.test.ts,
   // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
-  'component:expr.$length',
   'component:expr.$charAt',
-  'component:expr.$slice',
   'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',

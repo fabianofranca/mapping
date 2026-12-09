@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { openDrawingLink } from '../ui/drawingLinks';
 import { useEditor } from '../ui/EditorContext';
 import { CanvasController } from './CanvasController';
 
@@ -7,10 +8,14 @@ import { CanvasController } from './CanvasController';
  * (commands such as "fit"). The only component that knows Konva.
  */
 export function CanvasHost() {
+  const editor = useEditor();
   const { store, actions, display, ui, derived, canvas, view, review, quick, session } =
-    useEditor();
+    editor;
   const { perspective, page } = session;
   const ref = useRef<HTMLDivElement>(null);
+  // The click on a drawing's link reads the editor at that moment: the controller is not recreated for it.
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
 
   // The controller lives while the project is open.
   useEffect(() => {
@@ -31,6 +36,8 @@ export function CanvasHost() {
       packageImages: session.components.images,
       // The profiles and their photos: the pins of a conversation opened by a person with a photo show it.
       people: session.people,
+      // A link of the selected marking's drawing (stage #4150, RN4): a new tab, or the item it points to.
+      onLink: (href) => openDrawingLink(editorRef.current, href),
     });
     canvas.current = controller;
     return () => {

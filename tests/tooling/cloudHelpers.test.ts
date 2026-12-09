@@ -3403,3 +3403,16 @@ describe('Chrome detection and the pt-BR locale (stage #3524, TP1)', () => {
     expect(pickAutocompletePopup([main, dialog], geometryOf, dialog.id)).toBeNull();
   });
 });
+
+describe('allowPermission on the cloud image (CL1 of #4150, finding TOOL)', () => {
+  it('cloud.mjs does not run a fixed /usr/bin/python3.12 (the cloud image only has another python3)', () => {
+    const calls = read(CLOUD_MJS).match(/execFileAsync\(\s*['"][^'"]*python[^'"]*['"]/g);
+    expect(calls).toBeNull();
+  });
+
+  it('atspi-allow.py accepts the `push button` and the `button` AT-SPI roles', () => {
+    const code = codeLines(read(ATSPI_ALLOW));
+    expect(code).toMatch(/'push button'/);
+    expect(code).toMatch(/'button'/);
+  });
+});

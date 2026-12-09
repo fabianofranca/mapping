@@ -3,11 +3,14 @@
 // tested in `tests/canvas/arrowGeometry.test.ts`. Everything in canvas units; touch distances
 // come in screen px and are divided by the zoom.
 import {
+  DEFAULT_ARROW_LOOK,
+  arrowLook,
   arrowRoute,
   fromCanvasPoint,
   projectIndex,
   type Arrow,
   type ArrowEnd,
+  type ArrowLook,
   type ArrowPoint,
   type ArrowRoute,
   type ArrowSide,
@@ -49,6 +52,8 @@ export interface ArrowShape {
   readonly label: Point;
   /** Stroke box (without the thickness or the head). */
   readonly bounds: Rect;
+  /** How the arrow is drawn: the type of an end can declare a dashed body and a dot or no head (`arrowLook`). */
+  readonly look: ArrowLook;
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +172,11 @@ function boundsOf(path: readonly Point[]): Rect {
 }
 
 /** Builds the arrow drawing from the route (`arrowRoute`). */
-export function shapeOf(arrow: Arrow, route: ArrowRoute): ArrowShape {
+export function shapeOf(
+  arrow: Arrow,
+  route: ArrowRoute,
+  look: ArrowLook = DEFAULT_ARROW_LOOK,
+): ArrowShape {
   const points = route.points;
   let path: readonly Point[] = points;
   let mids: readonly Point[];
@@ -181,7 +190,15 @@ export function shapeOf(arrow: Arrow, route: ArrowRoute): ArrowShape {
       return { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2 };
     });
   }
-  return { arrow, route, path, mids, label: pathMidpoint(path), bounds: boundsOf(path) };
+  return {
+    arrow,
+    route,
+    path,
+    mids,
+    label: pathMidpoint(path),
+    bounds: boundsOf(path),
+    look,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -192,6 +209,7 @@ interface ShapeEntry {
   readonly to: Marking;
   readonly fromContainer: ProjectContainer | undefined;
   readonly toContainer: ProjectContainer | undefined;
+  readonly look: ArrowLook;
   readonly shape: ArrowShape | null;
 }
 
@@ -211,19 +229,22 @@ export function arrowShape(project: Project, arrow: Arrow): ArrowShape | null {
     from.containerId === null ? undefined : index.containers.get(from.containerId);
   const toContainer =
     to.containerId === null ? undefined : index.containers.get(to.containerId);
+  // The look is interned (one object per look): the shape is kept while it is the same.
+  const look = arrowLook(project, arrow);
   const cached = shapeCache.get(arrow);
   if (
     cached &&
     cached.from === from &&
     cached.to === to &&
     cached.fromContainer === fromContainer &&
-    cached.toContainer === toContainer
+    cached.toContainer === toContainer &&
+    cached.look === look
   ) {
     return cached.shape;
   }
   const route = arrowRoute(project, arrow);
-  const shape = route ? shapeOf(arrow, route) : null;
-  shapeCache.set(arrow, { from, to, fromContainer, toContainer, shape });
+  const shape = route ? shapeOf(arrow, route, look) : null;
+  shapeCache.set(arrow, { from, to, fromContainer, toContainer, look, shape });
   return shape;
 }
 
@@ -567,14 +588,20 @@ export function flatPoints(path: readonly Point[]): number[] {
   return flat;
 }
 
-/** What is drawn of all arrows at a zoom: the strokes (minus the end the head covers) and the heads. */
+/** What is drawn of all arrows at a zoom: the strokes (minus the end the head covers), the heads and the dots. */
 export interface ArrowStrokes {
-  /** Flat list `[x0, y0, x1, y1, …]` of each arrow's stroke, minus the head stretch. */
+  /** Flat list `[x0, y0, x1, y1, …]` of each solid arrow's stroke, minus the head stretch. */
   readonly bodies: readonly (readonly number[])[];
   /** The same for `elbow` arrows, which the drawing paints with sharp corners (square join). */
   readonly corners: readonly (readonly number[])[];
-  /** Triangle of each head, flat list of three points. */
+  /** The strokes of the dashed arrows (`look.line` `dashed`), painted in their own pass. */
+  readonly dashedBodies: readonly (readonly number[])[];
+  /** The same for the dashed `elbow` arrows. */
+  readonly dashedCorners: readonly (readonly number[])[];
+  /** Triangle of each head, flat list of three points (only the arrows whose `look.end` is `arrow`). */
   readonly heads: readonly (readonly number[])[];
+  /** `[x, y, radius]` of each dot (`look.end` `dot`): its edge on the arrow's tip, painted in its own pass. */
+  readonly dots: readonly (readonly number[])[];
 }
 
 /** Fraction of the head length that the stroke leaves out (the head covers it). */
@@ -595,9 +622,59 @@ export function thinPath(path: readonly Point[], spacing: number): Point[] {
   return out;
 }
 
+/** How much of the stroke's end the end drawing covers: the head's overlap, the dot's radius, nothing. */
+function coveredEnd(end: ArrowLook['end'], length: number): number {
+  if (length <= 0 || end === 'none') return 0;
+  return end === 'dot' ? length / 2 : length * HEAD_OVERLAP;
+}
+
+/** Where each kind of drawing goes: the solid or the dashed lists of bodies and corners. */
+interface StrokeLists {
+  readonly bodies: number[][];
+  readonly corners: number[][];
+  readonly dashedBodies: number[][];
+  readonly dashedCorners: number[][];
+  readonly heads: number[][];
+  readonly dots: number[][];
+}
+
+/** Adds one arrow's drawing to the lists. */
+function addShape(
+  lists: StrokeLists,
+  shape: ArrowShape,
+  zoom: number,
+  length: number,
+): void {
+  const tip = shape.path[shape.path.length - 1];
+  if (!tip) return;
+  const { line, end } = shape.look;
+  // No head (`headPx` 0: the short arrow, only the stroke): the stroke goes to the end, no triangle or dot.
+  const covered = coveredEnd(end, length);
+  const trimmed = covered > 0 ? trimPathEnd(shape.path, covered) : shape.path;
+  const elbow = shape.arrow.style === 'elbow';
+  // The corner is not thinned: dropping a point near another would eat a short section's bend.
+  const flat = flatPoints(elbow ? trimmed : thinPath(trimmed, DRAW_SPACING / zoom));
+  const dashed = line === 'dashed';
+  (elbow
+    ? dashed
+      ? lists.dashedCorners
+      : lists.corners
+    : dashed
+      ? lists.dashedBodies
+      : lists.bodies
+  ).push(flat);
+  if (length <= 0) return;
+  const dir = headDirection(shape.path);
+  if (end === 'arrow') lists.heads.push(headPoints(tip, dir, length));
+  else if (end === 'dot') {
+    const radius = length / 2;
+    lists.dots.push([tip.x - dir.x * radius, tip.y - dir.y * radius, radius]);
+  }
+}
+
 /**
  * The drawing of the arrows at `zoom`, with a head of `headPx` screen px: its length in canvas units
- * is `headPx / zoom`. It only depends on the shapes and the zoom (pan does not recompute).
+ * is `headPx / zoom` (the dot's diameter too). It only depends on the shapes and the zoom (pan does not recompute).
  */
 export function arrowStrokes(
   shapes: readonly ArrowShape[],
@@ -605,21 +682,14 @@ export function arrowStrokes(
   headPx: number,
 ): ArrowStrokes {
   const length = headPx / zoom;
-  const bodies: number[][] = [];
-  const corners: number[][] = [];
-  const heads: number[][] = [];
-  for (const shape of shapes) {
-    const tip = shape.path[shape.path.length - 1];
-    if (!tip) continue;
-    // No head (`headPx` 0: the short arrow, only the stroke): the stroke goes to the end, no triangle.
-    const trimmed =
-      length > 0 ? trimPathEnd(shape.path, length * HEAD_OVERLAP) : shape.path;
-    // The corner is not thinned: dropping a point near another would eat a short section's bend.
-    const flat = flatPoints(
-      shape.arrow.style === 'elbow' ? trimmed : thinPath(trimmed, DRAW_SPACING / zoom),
-    );
-    (shape.arrow.style === 'elbow' ? corners : bodies).push(flat);
-    if (length > 0) heads.push(headPoints(tip, headDirection(shape.path), length));
-  }
-  return { bodies, corners, heads };
+  const lists: StrokeLists = {
+    bodies: [],
+    corners: [],
+    dashedBodies: [],
+    dashedCorners: [],
+    heads: [],
+    dots: [],
+  };
+  for (const shape of shapes) addShape(lists, shape, zoom, length);
+  return lists;
 }
