@@ -122,6 +122,7 @@ import {
   linesKey,
   linesNodeName,
   providedKey,
+  readPath,
   referencedFields,
   sizeKey,
   toNumber,
@@ -4274,7 +4275,7 @@ function createEngine(
 
   /** The points of a `polyline`, one per row; a row with no number in `x` or `y` is a gap (`undefined`). */
   const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] => {
-    const rows = rowsOf(values[node.field]);
+    const rows = rowsOf(readPath(values, node.field));
     const columns = polylineColumns(node, rows);
     const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
       toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));

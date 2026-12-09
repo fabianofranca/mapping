@@ -419,6 +419,13 @@ interface DeclaredColumn {
   readonly columns?: readonly DeclaredColumn[];
 }
 
+/** An inner field of an `object` as the spec or the library declares it. */
+interface DeclaredField extends DeclaredColumn {
+  readonly required?: boolean;
+  readonly default?: unknown;
+  readonly fields?: readonly DeclaredField[];
+}
+
 /** The columns of a `table` as a `component` node needs them: the `enum` options and, for a `table` column, its own columns. */
 function resolvedColumns(columns: readonly DeclaredColumn[]): ResolvedComponentColumn[] {
   return columns.map((column) => ({
@@ -441,6 +448,7 @@ export function resolvedFields(
     readonly default?: unknown;
     readonly options?: readonly string[];
     readonly columns?: readonly DeclaredColumn[];
+    readonly fields?: readonly DeclaredField[];
   }[],
 ): ResolvedComponentField[] {
   return fields.map((field) => ({
@@ -455,6 +463,9 @@ export function resolvedFields(
       : {}),
     ...(field.type === 'table' && field.columns !== undefined
       ? { columns: resolvedColumns(field.columns) }
+      : {}),
+    ...(field.type === 'object' && field.fields !== undefined
+      ? { fields: resolvedFields(field.fields) }
       : {}),
   }));
 }

@@ -48,14 +48,28 @@ export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
  * rows (`formatVersion` 34 of the specialization: the inner `repeat` and a `component` node read it).
  */
 export interface FieldRow {
-  readonly [column: string]: string | number | null | undefined | readonly FieldRow[];
+  readonly [column: string]: FieldValue;
+}
+
+/**
+ * The value of an `object` field (`formatVersion` 35 of the specialization): its inner fields by key, each one text,
+ * number, empty, a list of rows (an inner `table`) or another object. `{ "$field": "variant.category" }` walks it.
+ */
+export interface FieldObject {
+  readonly [key: string]: FieldValue;
 }
 
 /**
  * Field value as the annotation saves it: text, number or empty (enum and date are text). A
  * `table` field arrives as the list of rows, which only the `repeat` node reads.
  */
-export type FieldValue = string | number | null | undefined | readonly FieldRow[];
+export type FieldValue =
+  | string
+  | number
+  | null
+  | undefined
+  | readonly FieldRow[]
+  | FieldObject;
 
 /** Values of the instance's fields, by the field's `key`. */
 export type FieldValues = Readonly<Record<string, FieldValue>>;
@@ -1265,7 +1279,7 @@ export interface ComponentFile {
 export interface ResolvedComponentField {
   readonly key: string;
   readonly type:
-    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
+    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref' | 'object';
   readonly required: boolean;
   /** The field's `default`: what the inner drawing gets when the node's `values` does not give it. */
   readonly default?: FieldValue;
@@ -1273,6 +1287,8 @@ export interface ResolvedComponentField {
   readonly options?: readonly string[];
   /** The columns of a `table` field (a `repeat` template's `id` may cite an `enum` column, which shadows the field). */
   readonly columns?: readonly ResolvedComponentColumn[];
+  /** The inner fields of an `object` field (formatVersion 35): a dotted `$field` walks them, an `enum` there resolves an `id`. */
+  readonly fields?: readonly ResolvedComponentField[];
 }
 
 /** A column of a `table` field, as an `id` expression needs it: its key and, for an `enum`, its options. */
