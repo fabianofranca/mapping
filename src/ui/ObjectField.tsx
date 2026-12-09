@@ -44,6 +44,65 @@ function isInside(issueKey: string, key: string): boolean {
   return issueKey === key || issueKey.startsWith(`${key}.`);
 }
 
+/** The collapse key of an object's section: the specialization, the type and the field's path. */
+function sectionOf(resolved: ReturnType<typeof typeOfAnnotation>, key: string) {
+  return {
+    kind: 'fieldGroup',
+    id: `${resolved?.spec.id ?? ''}/${resolved?.type.id ?? ''}/object:${key}`,
+  } as const;
+}
+
+/** Whether a pending item sits at the object or below it (an unknown field is not pending). */
+function hasPendingInside(issues: ReturnType<typeof useIssuesOf>, key: string): boolean {
+  return issues.some(
+    (i) => i.key !== undefined && isInside(i.key, key) && i.code !== 'unknown-field',
+  );
+}
+
+/** The inner fields to list: the shown ones, plus a hidden one that carries a review mark or text of its own. */
+function useVisibleInner(
+  field: ObjectFieldDef,
+  path: readonly string[],
+  project: FieldContext['project'],
+  annotation: FieldContext['annotation'],
+): { readonly visible: readonly SpecField[]; readonly hidden: number } {
+  const ext = useDetailsExtension();
+  const resolved = typeOfAnnotation(project, annotation);
+  // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
+  const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
+  const shown = (inner: SpecField) =>
+    resolved != null && shownAt(resolved.type, [...path, inner.key], values);
+  const keep = (inner: SpecField) => {
+    const at = `values.${pathText([...path, inner.key])}`;
+    return (
+      hasContent(ext?.mark(annotation.id, at)) ||
+      hasContent(ext?.below(annotation.id, at))
+    );
+  };
+  const visible = field.fields.filter((inner) => shown(inner) || keep(inner));
+  return { visible, hidden: field.fields.length - visible.length };
+}
+
+/** The ⋯ menu of the section (none in the review: its label column belongs to the change marker). */
+function ObjectMenu({
+  annotationId,
+  fieldKey,
+  label,
+}: {
+  readonly annotationId: string;
+  readonly fieldKey: string;
+  readonly label: string;
+}) {
+  const citeItems = useCiteMenuItems();
+  const target = { kind: 'field', annotationId, key: fieldKey } as const;
+  return (
+    <ActionMenu
+      label={t('cite.fieldActions', { name: label })}
+      items={citeItems(target, target)}
+    />
+  );
+}
+
 export function ObjectField({
   field,
   path,
@@ -53,7 +112,6 @@ export function ObjectField({
 }: ObjectFieldProps) {
   const { ui } = useEditor();
   const ext = useDetailsExtension();
-  const citeItems = useCiteMenuItems();
   const issues = useIssuesOf(annotation.id);
   // "Show" lists every hidden subfield of the section until the selection changes (local state, per annotation).
   const [showAllFor, setShowAllFor] = useState<string | null>(null);
@@ -61,47 +119,21 @@ export function ObjectField({
   const resolved = typeOfAnnotation(project, annotation);
   const key = pathText(path);
   const label = fieldLabel(field);
-  const section = {
-    kind: 'fieldGroup',
-    id: `${resolved?.spec.id ?? ''}/${resolved?.type.id ?? ''}/object:${key}`,
-  } as const;
-  const collapsed = isSectionCollapsed(ui, section);
-  // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
-  const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
-  const shown = (inner: SpecField) =>
-    resolved != null && shownAt(resolved.type, [...path, inner.key], values);
-  // A hidden subfield still shows with a review mark or text of its own, as at the top level.
-  const keep = (inner: SpecField) => {
-    const at = `values.${pathText([...path, inner.key])}`;
-    return (
-      hasContent(ext?.mark(annotation.id, at)) ||
-      hasContent(ext?.below(annotation.id, at))
-    );
-  };
-  const visible = field.fields.filter((inner) => shown(inner) || keep(inner));
-  const hidden = field.fields.length - visible.length;
+  const section = sectionOf(resolved, key);
+  const { visible, hidden } = useVisibleInner(field, path, project, annotation);
   const listed = showAll ? field.fields : visible;
-  const pending = issues.some(
-    (i) => i.key !== undefined && isInside(i.key, key) && i.code !== 'unknown-field',
-  );
+  const pending = hasPendingInside(issues, key);
   return (
     <FieldGroup
       name={label}
       description={field.description}
-      collapsed={collapsed}
+      collapsed={isSectionCollapsed(ui, section)}
       onToggle={() => toggleSection(ui, section)}
       object={{ nested: path.length > 1, fieldKey: key }}
       pending={pending ? t('typed.object.pending') : null}
       menu={
-        // In the review the label column belongs to the change marker: no menu (as for the other fields).
         ext ? undefined : (
-          <ActionMenu
-            label={t('cite.fieldActions', { name: label })}
-            items={citeItems(
-              { kind: 'field', annotationId: annotation.id, key },
-              { kind: 'field', annotationId: annotation.id, key },
-            )}
-          />
+          <ObjectMenu annotationId={annotation.id} fieldKey={key} label={label} />
         )
       }
       mark={ext?.mark(annotation.id, `values.${key}`)}

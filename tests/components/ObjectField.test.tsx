@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFieldValue } from '../../src/model';
 import { locale } from '../../src/store/settings';
+import { focusedPropertyTarget } from '../../src/app/itemClipboard';
 import { sectionKey } from '../../src/store/ui';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { objectProject } from '../model/objectFixtures';
@@ -176,5 +177,17 @@ describe('object section in Details', () => {
       harness.ui.focusAnnotation.value = 'A';
     });
     expect(screen.getByLabelText('label')).toBeTruthy();
+  });
+
+  it('Ctrl+C on a focused subfield targets its dotted key; on a section header, the object', () => {
+    setup();
+    screen.getByLabelText('label').focus();
+    expect(focusedPropertyTarget()).toMatchObject({
+      kind: 'field',
+      annotationId: 'A',
+      key: 'variant.label',
+    });
+    screen.getByRole('button', { name: 'Show or hide variant' }).focus();
+    expect(focusedPropertyTarget()).toMatchObject({ kind: 'field', key: 'variant' });
   });
 });

@@ -30,6 +30,52 @@ interface FieldGroupProps {
   readonly mark?: ComponentChildren;
 }
 
+type ObjectLook = NonNullable<FieldGroupProps['object']>;
+
+const headClass = (object: ObjectLook | undefined) =>
+  classes(
+    'field-group-head',
+    object && 'field-group-object',
+    object?.nested && 'field-group-nested',
+  );
+
+const bodyClass = (object: ObjectLook | undefined) =>
+  classes('field-group-body', object?.nested && 'field-group-nested');
+
+/** The toggle of a group: the chevron and its name. */
+function GroupToggle({
+  name,
+  collapsed,
+  bodyId,
+  onToggle,
+}: Pick<FieldGroupProps, 'name' | 'collapsed' | 'onToggle'> & {
+  readonly bodyId: string;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      class="field-group-toggle"
+      aria-expanded={!collapsed}
+      aria-controls={collapsed ? undefined : bodyId}
+      aria-label={t('typed.fieldGroup.toggle', { name })}
+      onClick={onToggle}
+    >
+      <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} />
+      <span class="field-group-name">{name}</span>
+    </Button>
+  );
+}
+
+/** The warning on a section header that holds a pending item (the reason is its name). */
+function PendingMark({ reason }: { readonly reason: string }) {
+  return (
+    <span class="field-group-pending" role="img" aria-label={reason} title={reason}>
+      <Icon name="warning" />
+    </span>
+  );
+}
+
 /** The subheading row and, while open, the group's rows (`display: contents`, so the grid holds). */
 export function FieldGroup({
   name,
@@ -46,40 +92,23 @@ export function FieldGroup({
   return (
     <>
       <div
-        class={classes(
-          'field-group-head',
-          object && 'field-group-object',
-          object?.nested && 'field-group-nested',
-        )}
+        class={headClass(object)}
         data-focus={object?.fieldKey}
         data-field={object?.fieldKey}
       >
-        <Button
-          variant="ghost"
-          size="sm"
-          class="field-group-toggle"
-          aria-expanded={!collapsed}
-          aria-controls={collapsed ? undefined : bodyId}
-          aria-label={t('typed.fieldGroup.toggle', { name })}
-          onClick={onToggle}
-        >
-          <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} />
-          <span class="field-group-name">{name}</span>
-        </Button>
+        <GroupToggle
+          name={name}
+          collapsed={collapsed}
+          bodyId={bodyId}
+          onToggle={onToggle}
+        />
         {description !== undefined && <HelpTip name={name} text={description} />}
-        {pending != null && (
-          <span class="field-group-pending" role="img" aria-label={pending} title={pending}>
-            <Icon name="warning" />
-          </span>
-        )}
+        {pending != null && <PendingMark reason={pending} />}
         {menu}
         {mark}
       </div>
       {!collapsed && (
-        <div
-          id={bodyId}
-          class={classes('field-group-body', object?.nested && 'field-group-nested')}
-        >
+        <div id={bodyId} class={bodyClass(object)}>
           {children}
         </div>
       )}

@@ -82,7 +82,9 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
       ? []
       : [
           ...(group === undefined ? [] : [`${base}/${group}`]),
-          ...path.slice(0, -1).map((_, i) => `${base}/object:${pathText(path.slice(0, i + 1))}`),
+          ...path
+            .slice(0, -1)
+            .map((_, i) => `${base}/object:${pathText(path.slice(0, i + 1))}`),
         ];
   const sectionsKey = sectionIds.join('\n');
   useEffect(() => {
