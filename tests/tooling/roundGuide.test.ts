@@ -692,7 +692,8 @@ describe('round-guide.mjs: base, index and excerpts (#1232, GL1)', () => {
       const steps = out.split('\n').filter((l) => l.startsWith('Steps ('));
       expect(steps).toHaveLength(9);
       const sum = steps.reduce((n, l) => n + Number(/^Steps \((\d+)\)/.exec(l)?.[1]), 0);
-      expect(sum).toBe(85);
+      // 85 rows, 3 of them marked automated (R12.2, R12.3, R12.40) and left out of the excerpt.
+      expect(sum).toBe(82);
       expect(out).not.toMatch(/^\| R12\.\d/m);
     });
 
@@ -1074,7 +1075,6 @@ describe('round-guide.mjs --faixas (#1639, TC1, decision 3)', () => {
     const batches = planFaixas(GUIDE, ['R12', 'R0', 'R2']);
     expect(batches.map((l) => l.token.split('.')[0])).toEqual([
       'R2',
-      'R12',
       'R12',
       'R12',
       'R12',
