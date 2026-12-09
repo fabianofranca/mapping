@@ -111,7 +111,8 @@ const REF_OBJECT_KEYS = new Set(['annotation', 'entry', 'key', 'row']);
 /**
  * The codes of the items the projection names without listing them: the end of an arrow, the
  * anchor target, the owner or a `ref` value may point at an item that holds no annotation of the
- * format, so it is not in `markings` (it is still a reference the plugin was handed).
+ * format, so it is not in `markings` (it is still a reference the plugin was handed). `target` is
+ * one too: the marking of scope `marking` may hold nothing of the format.
  */
 function mentionedCodes(input: FormatInput): Record<'m' | 'i' | 'a', Set<string>> {
   const found = { m: new Set<string>(), i: new Set<string>(), a: new Set<string>() };
@@ -130,7 +131,7 @@ function mentionedCodes(input: FormatInput): Record<'m' | 'i' | 'a', Set<string>
     else if (Array.isArray(value)) value.forEach((v) => visit(v, depth + 1));
     else if (isRecord(value)) Object.values(value).forEach((v) => visit(v, depth + 1));
   };
-  visit([input.markings, input.annotations, input.arrows], 0);
+  visit([input.target, input.markings, input.annotations, input.arrows], 0);
   return found;
 }
 
