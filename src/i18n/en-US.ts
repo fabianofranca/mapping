@@ -892,7 +892,6 @@ export const enUS = {
   'mentions.assigned': 'You were assigned in {where}',
   'mentions.message': '{name} mentioned you in {where}',
   'mentions.markAll': 'Mark all as seen',
-  'mentions.go': 'Go to {where}',
   'person.add': 'Add person',
   'person.remove': 'Remove {name}',
   'person.use': 'Use {email}',

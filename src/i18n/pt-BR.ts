@@ -896,7 +896,6 @@ export const ptBR: Dictionary = {
   'mentions.assigned': 'Atribuído a você em {where}',
   'mentions.message': '{name} mencionou você em {where}',
   'mentions.markAll': 'Marcar tudo como visto',
-  'mentions.go': 'Ir para {where}',
   'person.add': 'Adicionar pessoa',
   'person.remove': 'Remover {name}',
   'person.use': 'Usar {email}',

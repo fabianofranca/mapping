@@ -110,6 +110,25 @@ describe('per person and per copy', () => {
   });
 });
 
+describe('over the limit', () => {
+  it('does not rewrite on every sync and keeps what was marked seen', async () => {
+    const m = await load();
+    const found = Array.from({ length: m.MAX_KEYS + 5 }, (_, i) => ({
+      key: `t:A${i}:note`,
+      bySession: false,
+    }));
+    m.syncFound('c', 'ana@x.org', found, T1);
+    m.markKeysSeen('c', 'ana@x.org', ['t:A1004:note'], T2);
+    const written = localStorage.getItem(KEY);
+    m.syncFound('c', 'ana@x.org', found, T3);
+    expect(localStorage.getItem(KEY)).toBe(written);
+    expect(m.seenEntries('c', 'ana@x.org')['t:A1004:note']).toEqual({
+      first: T1,
+      seen: T2,
+    });
+  });
+});
+
 describe('the blob on the device', () => {
   it.each([
     ['corrupted text', '{ not json'],

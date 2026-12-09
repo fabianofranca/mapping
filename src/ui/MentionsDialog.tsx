@@ -65,12 +65,7 @@ function Row({
   const where = whereOf(editor, project, item);
   return (
     <li>
-      <Button
-        variant="ghost"
-        class="mention-row"
-        aria-label={t('mentions.go', { where: sentenceOf(item, where) })}
-        onClick={() => onGo(item)}
-      >
+      <Button variant="ghost" class="mention-row" onClick={() => onGo(item)}>
         {item.author !== null ? (
           <AuthorAvatar author={item.author} size="sm" />
         ) : (

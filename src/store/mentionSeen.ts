@@ -109,13 +109,16 @@ export function syncFound(
   now: string,
 ): void {
   const known = seenEntries(copyId, email);
-  const present = new Set(found.map((f) => f.key));
-  const added = found.filter((f) => !(f.key in known));
+  // Beyond the limit the oldest are not remembered at all (the same ones every time), so a resync never re-adds what
+  // `update` would drop again.
+  const kept = found.slice(-MAX_KEYS);
+  const present = new Set(kept.map((f) => f.key));
+  const added = kept.filter((f) => !(f.key in known));
   const dropped = Object.keys(known).filter((key) => !present.has(key));
   if (added.length === 0 && dropped.length === 0) return;
   update(copyId, email, (entries) => {
     const next: Record<string, SeenEntry> = {};
-    for (const f of found) {
+    for (const f of kept) {
       next[f.key] = entries[f.key] ?? {
         first: now,
         seen: f.bySession ? now : null,

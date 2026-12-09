@@ -106,7 +106,7 @@ describe('a click on a row', () => {
   it('goes to the marking of a field item, marks it seen and closes', async () => {
     const { harness, onClose } = await mount();
     const row = screen.getByRole('button', {
-      name: t('mentions.go', { where: sentence('assigned', 'owner', harness) }),
+      name: new RegExp(`^${sentence('assigned', 'owner', harness)}`),
     });
     fireEvent.click(row);
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
