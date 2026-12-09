@@ -453,6 +453,25 @@ describe('painel.py merge-back across queues (DL3)', () => {
     expect(lineOf(ok('show', dirA), 'bring main:')).toBe('bring main: #201 (#101)');
   });
 
+  it('start --merge-back on a queue already in the mode does not mark a pending merged issue as seen', () => {
+    ok('start', dirA, '--merge-back');
+    add(
+      'default',
+      'fabianofranca',
+      dirA,
+      '#201',
+      SPEC,
+      'status=em andamento',
+      `started=${NOW}`,
+      'stage=Fases',
+    );
+    add(keyB, 'maria', dirB, '#101', SPEC, 'status=conclu\u00edda');
+    ok('merged', dirB, '#101');
+    ok('start', dirA, '--merge-back'); // a successor coordinator repeats the call
+    expect(rowOf('#201', dirA).mainSync).toBe('#101');
+    expect(rowOf('#201', dirA).mainSeen ?? '').not.toContain('#101');
+  });
+
   function addRow2(folder: string, issue: string, toca: string) {
     reserve('default', 'fabianofranca', issue);
     ok('row', folder, issue, `title=Stage ${issue}`, `plan=${ficha(toca)}`);

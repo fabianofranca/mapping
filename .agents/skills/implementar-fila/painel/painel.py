@@ -799,8 +799,9 @@ def cmd_start(a):
     if a.merge_mode is not None:
         m["mergeMode"] = a.merge_mode
     if a.merge_back or a.file_hold:  # sticky: a later `start` without either flag keeps the mode (decision 14 of #4639)
+        was_on = merge_back(m)
         m["mergeBack"] = bool(a.merge_back)
-        if a.merge_back:
+        if a.merge_back and not was_on:  # only when the mode turns on: a repeated call must not mark a pending merge as seen
             stamp_started_main_seen(s)
     s.touch("meta")
     s.commit()
@@ -1032,7 +1033,7 @@ def cmd_phase(a):
     issue = norm_issue(a.issue)
     row = find_row(q, issue)
     if row is None:
-        raise Erro(f"{issue} não está na fila")
+        raise Erro(f"{issue} is not in the queue")
     changes = parse_pairs(a.pairs)
     for v in changes.values():
         validate_choice("estado de fase", v, ["ok", "open"])
@@ -1095,7 +1096,7 @@ def cmd_stream(a):
     issue = norm_issue(a.issue)
     row = find_row(s.get("queue"), issue)
     if row is None:
-        raise Erro(f"{issue} não está na fila")
+        raise Erro(f"{issue} is not in the queue")
     plan = row.get("plan") or ""
     streams = plan_streams(plan)
     if streams is None:
@@ -1119,7 +1120,7 @@ def cmd_stream(a):
     row["streamsOut"] = " ".join(now_out)
     row["phases"] = "|".join(f"{c}:{'out' if stream_of(c, now_out) else st}" for c, st in parse_row_phases(row["phases"]))
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
-    text = stream_out_text(issue, letter, leaving)
+    text = stream_out_text(issue, letter, {x: c for x, c in leaving.items() if x == letter or x not in already})  # the ones already out are not news
     s.get("log").append({"at": now(), "text": f"{text}; reason: {reason}"})
     s.touch("queue")
     s.touch("log")
