@@ -534,9 +534,9 @@ export const templatePtBR: {
   'model.spec.migrationToGreater': 'deve ser maior que "from" ({from})',
   'model.spec.migrationToMax': 'não pode passar de "version" ({version})',
   'model.spec.migrationColumnNotEnum': '"{key}" deve ser uma coluna enum da tabela',
-  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabela',
+  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabelas e objetos',
   'model.spec.fieldRefEmptyPart':
-    '"{ref}" tem uma parte vazia; use "campo" ou um caminho de tabela como "tabela.coluna"',
+    '"{ref}" tem uma parte vazia; use "campo" ou um caminho pontuado como "tabela.coluna" ou "objeto.campo"',
   'model.spec.roleNotOfType': '"{role}" não é um papel do tipo "{typeId}"',
   'model.spec.roleStillExists':
     'papel "{role}" ainda existe no tipo "{typeId}" nesta versão',
@@ -544,7 +544,16 @@ export const templatePtBR: {
   'model.spec.typeNoRoles': 'o tipo "{typeId}" não tem papéis (childRoles) nesta versão',
   'model.spec.typeStillExists': 'tipo "{typeId}" ainda existe nesta versão',
   'model.spec.notFieldOfType': '"{key}" não é um campo do tipo "{typeId}"',
-  'model.spec.notTableOfType': '"{key}" não é uma tabela do tipo "{typeId}"',
+  'model.spec.notContainerOfType':
+    '"{key}" não é nem uma tabela nem um objeto do tipo "{typeId}"',
+  'model.spec.notFieldOfObject':
+    '"{key}" não é um campo do objeto "{object}" do tipo "{typeId}"',
+  'model.spec.fieldStillExistsInObject':
+    'campo "{field}" ainda existe no objeto "{object}" do tipo "{typeId}" nesta versão',
+  'model.spec.renameFieldAcross':
+    '"rename-field" mantém o campo no seu próprio objeto ou tabela: "{from}" e "{to}" devem ter o mesmo caminho até o último ponto',
+  'model.spec.copyFieldObject':
+    'um campo "object" não pode ser copiado; copie seus campos internos ("object.field")',
   'model.spec.notColumnOfTable':
     '"{key}" não é uma coluna da tabela "{table}" do tipo "{typeId}"',
   'model.spec.fieldStillExists':

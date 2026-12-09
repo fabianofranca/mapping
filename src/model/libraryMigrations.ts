@@ -1,4 +1,5 @@
 import { annotationWithLinked } from './links';
+import { getIn, setIn } from './objectPath';
 import { isRecord, parseRefValue } from './refs';
 import type {
   CopyFieldWhen,
@@ -32,18 +33,20 @@ import type { Annotation, JsonValue, Project, Style, TypedValues } from './types
 //   the type by the annotation's CURRENT `typeId` at that point (after the earlier renames). A broken
 //   chain (or without `migrations`): nothing runs. Only the annotations of `next.id` are touched.
 // - A step that finds nothing is a no-op: it stays in the report, with zeros.
-// - A step's field key is `key` (top level) or the path `table.column` (`table.column.subcolumn…` for a nested
-//   `table` column, decision 19 of #4119); on a column the step applies to each row of that level. `rename-field` between different shapes (field × column, or
-//   different tables) has no way to move the value: the `from` ones are deleted (`removed-field`).
+// - A step's field key is `key` (top level) or a dotted path through tables and objects (`table.column`,
+//   `variant.category`, `items.price.amount`; decisions 19 of #4119 and 22 of #4557). The walk follows the stored
+//   values: a part holding a list is a table (the step applies to each row, and a loss carries that row's `_id`), a
+//   part holding an object is entered as it is. `rename-field` between different holders (another object or table)
+//   has no way to move the value: the `from` ones are deleted (`removed-field`).
 // - A loss is a NON-empty value that the step deleted or overwrote (empty: `isEmptyValue`, and a table
 //   without rows). `map-values` and `fill-field` prefer the pending item to the loss: a value outside the options
 //   stays as it is (`unknown-option`); only what is worth NOTHING in the field's type (`invalid-value`)
 //   is replaced by the `default` of `fill-field`, and that is a loss.
-// - `rename-field` of a top-level field rewrites the references (`ref`) of the whole project
-//   (of any specialization) that point to the field or to a row of its table, in the
-//   annotations of the renamed type: the format of the value is what identifies a `ref`, without depending
-//   on the specialization (the applied one is still the old one). It applies to the `ref` field and to the cell
-//   of a table `ref` column. `refs` counts the rewrites.
+// - `rename-field` rewrites the references (`ref`) of the whole project (of any specialization) that point to the
+//   field (by its dotted `key`, or by a path that starts with it: the subfields of a renamed object) or to a row of
+//   its table, in the annotations of the renamed type: the format of the value is what identifies a `ref`, without
+//   depending on the specialization (the applied one is still the old one). It applies to the `ref` field, to the
+//   cell of a table `ref` column and to a `ref` inside an object, at any depth. `refs` counts the rewrites.
 // - `remove-type` with `delete` deletes the annotation and the ones linked to it (`annotationWithLinked`),
 //   including those of other types and free ones. Each deleted annotation generates a `removed-type` loss,
 //   with its `typeId` (`''` if free). `annotations` counts only those of the step's type;
@@ -65,7 +68,7 @@ import type { Annotation, JsonValue, Project, Style, TypedValues } from './types
 //     one, free or of another specialization) receives the role. Whoever already has a role is not touched;
 //     it never generates a loss.
 //   - Invariant: a non-null `parentRole` requires a non-null `parentAnnotationId`.
-// - `copy-field` copies `from` into `to` (both top-level, or both columns of the same table, row by row) only
+// - `copy-field` copies `from` into `to` (both in the same holder, row by row inside a table) only
 //   where `to` is empty (`isEmptyValue`) and `from` is not, on the annotations of `type` that match `when`
 //   (every key a top-level field: text exactly, a number by value, a list matches any one). `from` keeps its
 //   value and a filled `to` stays. It never generates a loss; a copied value that is not valid in `to`
@@ -160,59 +163,67 @@ function sameJson(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
 }
 
 /**
- * Where a step's field lives: at the top level or in a table column. `tables` is the path of tables down to the
- * column's own table (`['variations', 'options']` for `variations.options.state`; one entry for `table.column`).
+ * Where a step's field lives: `parents` are the keys of the tables and objects down to the field's own holder (empty
+ * at the top level; `['variations', 'options']` for `variations.options.state`, `['variant']` for `variant.category`),
+ * `key` the field's own.
  */
-type Target =
-  | { readonly kind: 'field'; readonly key: string }
-  | {
-      readonly kind: 'column';
-      readonly tables: readonly string[];
-      readonly column: string;
-    };
+interface Target {
+  readonly parents: readonly string[];
+  readonly key: string;
+}
 
 function parseTarget(ref: string): Target {
   const parts = ref.split('.');
-  if (parts.length === 1) return { kind: 'field', key: ref };
-  return { kind: 'column', tables: parts.slice(0, -1), column: parts.at(-1) ?? '' };
+  return { parents: parts.slice(0, -1), key: parts.at(-1) ?? '' };
 }
 
 /** Text of the field in the losses: the `key` or the dotted path (`variations.options.state`). */
-const targetName = (t: Target): string =>
-  t.kind === 'field' ? t.key : [...t.tables, t.column].join('.');
+const targetName = (t: Target): string => [...t.parents, t.key].join('.');
 
-/** Two column targets live in the same table (the same path up to the last dot). */
-const sameTable = (a: Target, b: Target): boolean =>
-  a.kind === 'column' && b.kind === 'column' && a.tables.join('.') === b.tables.join('.');
+/** Two targets live in the same holder (the same path up to the last dot; both at the top level counts). */
+const sameHolder = (a: Target, b: Target): boolean =>
+  a.parents.join('.') === b.parents.join('.');
 
 /**
- * Applies `change` to every row of the table that `tables` names, however deep (each level walks all the rows of
- * its parent). `change` gets the row and its own `_id`; a row it leaves as it was does not count.
+ * Applies `change` to the record that holds the field, wherever it is: `parents` walks the values (a list is a table:
+ * every row is entered; an object is entered as it is; anything else ends the walk). `change` gets the record and the
+ * `_id` of the innermost row it is in (undefined at the top level and in a row without a text `_id`); a record it
+ * leaves as it was does not count.
  */
-function inRows(
+function inContainers(
   record: TypedValues | { readonly [key: string]: JsonValue },
-  tables: readonly string[],
+  parents: readonly string[],
   change: (
-    row: { readonly [key: string]: JsonValue },
+    holder: { readonly [key: string]: JsonValue },
     rowId: string | undefined,
   ) => CellsResult,
+  rowId?: string,
 ): CellsResult {
-  const [head, ...rest] = tables;
-  if (head === undefined) return { values: record, changed: 0 };
-  const rows = record[head];
-  if (!Array.isArray(rows)) return { values: record, changed: 0 };
-  let changed = 0;
-  const next = rows.map((row): JsonValue => {
-    if (!isRecord(row)) return row;
-    const rowId = typeof row._id === 'string' ? row._id : undefined;
-    const result = rest.length === 0 ? change(row, rowId) : inRows(row, rest, change);
-    if (result.changed === 0) return row;
-    changed += result.changed;
-    return result.values as JsonValue;
-  });
-  return changed === 0
-    ? { values: record, changed }
-    : { values: { ...record, [head]: next }, changed };
+  const [head, ...rest] = parents;
+  if (head === undefined) return change(record, rowId);
+  const value = record[head];
+  if (Array.isArray(value)) {
+    let changed = 0;
+    const next = value.map((row): JsonValue => {
+      if (!isRecord(row)) return row;
+      const id = typeof row._id === 'string' ? row._id : undefined;
+      const result = inContainers(row, rest, change, id);
+      if (result.changed === 0) return row;
+      changed += result.changed;
+      return result.values as JsonValue;
+    });
+    return changed === 0
+      ? { values: record, changed }
+      : { values: { ...record, [head]: next }, changed };
+  }
+  if (!isRecord(value)) return { values: record, changed: 0 };
+  const result = inContainers(value, rest, change, rowId);
+  return result.changed === 0
+    ? { values: record, changed: 0 }
+    : {
+        values: { ...record, [head]: result.values as JsonValue },
+        changed: result.changed,
+      };
 }
 
 /** What to do with a value: nothing (`undefined`), replace or delete the key. */
@@ -224,22 +235,18 @@ interface CellsResult {
 }
 
 /**
- * Applies `edit` to the field's value (top level) or to each cell of the column (one per row
- * of the table; rows without a text `_id` enter with an undefined `rowId` and items that are not an object
- * stay as they are). `drop` only counts if the key existed.
+ * Applies `edit` to the field's value (top level), to its value in an object or to each cell of the column (one per
+ * row of the table; rows without a text `_id` enter with an undefined `rowId` and items that are not an object stay as
+ * they are). `drop` only counts if the key existed.
  */
 function editCells(
   values: TypedValues,
   target: Target,
   edit: (value: JsonValue | undefined, rowId: string | undefined) => Edit,
 ): CellsResult {
-  if (target.kind === 'field') {
-    const result = applyEdit(values, target.key, edit(values[target.key], undefined));
-    return result ?? { values, changed: 0 };
-  }
-  return inRows(values, target.tables, (row, rowId) => {
-    const result = applyEdit(row, target.column, edit(row[target.column], rowId));
-    return result ?? { values: row, changed: 0 };
+  return inContainers(values, target.parents, (holder, rowId) => {
+    const result = applyEdit(holder, target.key, edit(holder[target.key], rowId));
+    return result ?? { values: holder, changed: 0 };
   });
 }
 
@@ -330,7 +337,10 @@ function removeType(
   };
 }
 
-/** The reference with the `key` swapped, if it points to a field or row of `ids` with `from`. */
+/**
+ * The reference with the `key` swapped, if it points to a field or row of `ids` with `from` (or with a path below
+ * `from`: a subfield of a renamed object).
+ */
 function rewrittenRef(
   value: JsonValue | undefined,
   ids: ReadonlySet<string>,
@@ -338,76 +348,68 @@ function rewrittenRef(
   to: string,
 ): JsonValue | null {
   const ref = parseRefValue(value);
-  if (!ref || !('key' in ref) || ref.key !== from || !ids.has(ref.annotationId)) {
-    return null;
-  }
-  return { ...ref, key: to };
+  if (!ref || !('key' in ref) || !ids.has(ref.annotationId)) return null;
+  if (ref.key === from) return { ...ref, key: to };
+  return ref.key.startsWith(`${from}.`)
+    ? { ...ref, key: `${to}${ref.key.slice(from.length)}` }
+    : null;
 }
 
-/** The rows of a table with the references of their cells rewritten, at every level of nesting. */
-function rewriteRows(
-  rows: readonly JsonValue[],
+/** A value with the references inside it rewritten (a reference itself, the rows of a table, an object). */
+function rewriteIn(
+  value: JsonValue,
   ids: ReadonlySet<string>,
   from: string,
   to: string,
-): { rows: readonly JsonValue[]; refs: number } | null {
-  let refs = 0;
-  let changedRows = false;
-  const next = rows.map((row): JsonValue => {
-    if (!isRecord(row)) return row;
-    let newRow: { [key: string]: JsonValue } | null = null;
-    for (const [column, cell] of Object.entries(row)) {
-      if (column === '_id') continue;
-      const rewritten = rewrittenRef(cell, ids, from, to);
-      if (rewritten) {
-        newRow ??= { ...row };
-        newRow[column] = rewritten;
-        refs++;
-        continue;
-      }
-      // A nested table: the rows of the level below.
-      const inner = Array.isArray(cell) ? rewriteRows(cell, ids, from, to) : null;
-      if (inner) {
-        newRow ??= { ...row };
-        newRow[column] = inner.rows as JsonValue;
-        refs += inner.refs;
-      }
-    }
-    if (!newRow) return row;
-    changedRows = true;
-    return newRow;
-  });
-  return changedRows ? { rows: next, refs } : null;
+): { value: JsonValue; refs: number } | null {
+  const ref = rewrittenRef(value, ids, from, to);
+  if (ref) return { value: ref, refs: 1 };
+  if (Array.isArray(value)) {
+    let refs = 0;
+    const next = value.map((item): JsonValue => {
+      const inner = rewriteIn(item, ids, from, to);
+      if (!inner) return item;
+      refs += inner.refs;
+      return inner.value;
+    });
+    return refs === 0 ? null : { value: next, refs };
+  }
+  if (!isRecord(value)) return null;
+  const inner = rewriteRecord(value, ids, from, to);
+  return inner.refs === 0 ? null : { value: inner.values, refs: inner.refs };
 }
 
 /**
- * Rewrites the `key` of the field and row references that point to `ids`: those of the
- * `ref` fields and those of the cells of `ref` columns of the tables, at every level of nesting.
+ * Rewrites the `key` of the field and row references that point to `ids`: those of the `ref` fields, of the
+ * cells of `ref` columns of the tables and of the `ref` inside objects, at every level of nesting.
  */
-function rewriteRefs(
+function rewriteRecord(
+  values: { readonly [key: string]: JsonValue },
+  ids: ReadonlySet<string>,
+  from: string,
+  to: string,
+): { values: { [key: string]: JsonValue }; refs: number } {
+  let refs = 0;
+  let next: { [key: string]: JsonValue } | null = null;
+  for (const [key, value] of Object.entries(values)) {
+    const inner = rewriteIn(value, ids, from, to);
+    if (!inner) continue;
+    next ??= { ...values };
+    next[key] = inner.value;
+    refs += inner.refs;
+  }
+  return { values: next ?? { ...values }, refs };
+}
+
+const rewriteRefs = (
   values: TypedValues,
   ids: ReadonlySet<string>,
   from: string,
   to: string,
-): { values: TypedValues; refs: number } {
-  let refs = 0;
-  let next: { [key: string]: JsonValue } | null = null;
-  for (const [key, value] of Object.entries(values)) {
-    const rewritten = rewrittenRef(value, ids, from, to);
-    if (rewritten) {
-      next ??= { ...values };
-      next[key] = rewritten;
-      refs++;
-      continue;
-    }
-    const inner = Array.isArray(value) ? rewriteRows(value, ids, from, to) : null;
-    if (!inner) continue;
-    next ??= { ...values };
-    next[key] = inner.rows as JsonValue;
-    refs += inner.refs;
-  }
-  return { values: next ?? values, refs };
-}
+): { values: TypedValues; refs: number } => {
+  const result = rewriteRecord(values, ids, from, to);
+  return result.refs === 0 ? { values, refs: 0 } : result;
+};
 
 function renameField(
   p: Project,
@@ -418,13 +420,10 @@ function renameField(
   if (step.from === step.to) return { project: p, counts: NO_COUNTS };
   const from = parseTarget(step.from);
   const to = parseTarget(step.to);
-  const topLevel = from.kind === 'field' && to.kind === 'field';
-  const inSameTable = sameTable(from, to);
+  const inSameHolder = sameHolder(from, to);
   // The ids of the type's annotations, before any rewrite, to find the references.
   const ids = new Set(
-    topLevel
-      ? p.annotations.filter((a) => isOfType(a, specId, step.type)).map((a) => a.id)
-      : [],
+    p.annotations.filter((a) => isOfType(a, specId, step.type)).map((a) => a.id),
   );
   const losses: MigrationLoss[] = [];
   let annotations = 0;
@@ -435,8 +434,8 @@ function renameField(
     if (a.values && isOfType(a, specId, step.type)) {
       const base = lossBase(a, step.type);
       let result: CellsResult;
-      if (topLevel || inSameTable) {
-        // Reads the destination of the same row (or of the top level) so as not to lose what is there.
+      if (inSameHolder) {
+        // Reads the destination of the same row, object or top level so as not to lose what is there.
         result = renameInPlace(a.values, from, to, (loss) =>
           losses.push({ ...base, ...loss }),
         );
@@ -477,7 +476,7 @@ function renameField(
 type LossPart = Pick<MigrationLoss, 'reason' | 'field' | 'rowId' | 'value'>;
 
 /**
- * Renames the key at the top level or, in the same table, in each row. An empty `from` value
+ * Renames the key at the top level or, in the same object or table, in each object or row. An empty `from` value
  * does not overwrite a filled destination (the destination stays and `from` goes out without a loss);
  * a filled destination different from a filled `from` is overwritten, with a loss.
  */
@@ -487,8 +486,8 @@ function renameInPlace(
   to: Target,
   loss: (part: LossPart) => void,
 ): CellsResult {
-  const toKey = to.kind === 'field' ? to.key : to.column;
-  const fromKey = from.kind === 'field' ? from.key : from.column;
+  const toKey = to.key;
+  const fromKey = from.key;
   const rename = (
     record: { readonly [key: string]: JsonValue },
     rowId: string | undefined,
@@ -507,13 +506,9 @@ function renameInPlace(
     }
     return { ...rest, [toKey]: moved as JsonValue };
   };
-  if (from.kind === 'field') {
-    const next = rename(values, undefined);
-    return next ? { values: next, changed: 1 } : { values, changed: 0 };
-  }
-  return inRows(values, from.tables, (row, rowId) => {
-    const next = rename(row, rowId);
-    return next ? { values: next, changed: 1 } : { values: row, changed: 0 };
+  return inContainers(values, from.parents, (holder, rowId) => {
+    const next = rename(holder, rowId);
+    return next ? { values: next, changed: 1 } : { values: holder, changed: 0 };
   });
 }
 
@@ -557,7 +552,20 @@ function mapValues(
   );
 }
 
-/** The column or simple field `target` of the type in the new version, if it exists and is simple. */
+/** The field or column at `path` below `fields`, through tables and objects; `null` when a step does not exist. */
+function memberAt(
+  fields: readonly SpecColumn[],
+  path: readonly string[],
+): SpecColumn | null {
+  const [key, ...rest] = path;
+  const found = fields.find((f) => f.key === key);
+  if (!found) return null;
+  if (rest.length === 0) return found;
+  if (found.type === 'table') return memberAt(found.columns, rest);
+  return found.type === 'object' ? memberAt(found.fields, rest) : null;
+}
+
+/** The simple field or column `target` of the type in the new version, if it exists and is simple. */
 function simpleFieldIn(
   next: Spec,
   typeId: string,
@@ -565,31 +573,13 @@ function simpleFieldIn(
 ): SpecSimpleColumn | null {
   const type = findTypeInSpec(next, typeId)?.type;
   if (!type) return null;
-  if (target.kind === 'field') {
-    const field = type.fields.find((f) => f.key === target.key);
-    // OB4: an `object` field has no simple value; migrations on it come later.
-    return field &&
-      field.type !== 'table' &&
-      field.type !== 'ref' &&
-      field.type !== 'object'
-      ? field
-      : null;
-  }
-  const [top = '', ...nested] = target.tables;
-  let table = type.fields.find((f) => f.key === top);
-  for (const name of nested) {
-    const inner: SpecColumn | undefined =
-      table?.type === 'table' ? table.columns.find((c) => c.key === name) : undefined;
-    table = inner?.type === 'table' ? inner : undefined;
-  }
-  if (table?.type !== 'table') return null;
-  const column = table.columns.find((c) => c.key === target.column);
-  // A `table` or `ref` column holds no simple value: a step on it has no simple field to check.
-  return column &&
-    column.type !== 'ref' &&
-    column.type !== 'table' &&
-    column.type !== 'object'
-    ? column
+  const found = memberAt(type.fields, [...target.parents, target.key]);
+  // A `table`, `ref` or `object` holds no simple value: a step on it has no simple field to check.
+  return found &&
+    found.type !== 'ref' &&
+    found.type !== 'table' &&
+    found.type !== 'object'
+    ? found
     : null;
 }
 
@@ -641,28 +631,28 @@ function matchesWhen(values: TypedValues, when: CopyFieldWhen | undefined): bool
   });
 }
 
-/** Copies `from` into `to` inside `record` when `to` is empty and `from` is not; `null` if nothing changes. */
-function copyInto(
-  record: { readonly [key: string]: JsonValue },
-  from: string,
-  to: string,
-): { readonly [key: string]: JsonValue } | null {
-  const source = record[from];
-  if (isEmptyValue(source) || !isEmptyValue(record[to])) return null;
-  return { ...record, [to]: source as JsonValue };
-}
-
 function copyCells(values: TypedValues, from: Target, to: Target): CellsResult {
-  if (from.kind === 'field' && to.kind === 'field') {
-    const next = copyInto(values, from.key, to.key);
-    return next ? { values: next, changed: 1 } : { values, changed: 0 };
+  // The check keeps `copy-field` to two fields in the same row scope, so every table of both paths is in their
+  // common prefix: the walk branches over the rows there, and below it there are only objects.
+  let common = 0;
+  while (
+    common < from.parents.length &&
+    common < to.parents.length &&
+    from.parents[common] === to.parents[common]
+  ) {
+    common++;
   }
-  if (from.kind !== 'column' || to.kind !== 'column') return { values, changed: 0 };
-  // The check keeps `copy-field` to two columns of one table; a mismatch that got here copies nothing.
-  if (!sameTable(from, to)) return { values, changed: 0 };
-  return inRows(values, from.tables, (row) => {
-    const next = copyInto(row, from.column, to.column);
-    return next ? { values: next, changed: 1 } : { values: row, changed: 0 };
+  const fromPath = [...from.parents.slice(common), from.key];
+  const toPath = [...to.parents.slice(common), to.key];
+  return inContainers(values, from.parents.slice(0, common), (holder) => {
+    const source = getIn(holder, fromPath);
+    if (isEmptyValue(source) || !isEmptyValue(getIn(holder, toPath))) {
+      return { values: holder, changed: 0 };
+    }
+    return {
+      values: setIn(holder, toPath, source as JsonValue) as TypedValues,
+      changed: 1,
+    };
   });
 }
 

@@ -111,6 +111,15 @@ function tableOf(s: Raw): void {
   ];
 }
 
+/** Type `t` gains the object `ob` with string field `c` (`formatVersion` 35). */
+function objectOf(s: Raw): void {
+  s.formatVersion = 35;
+  type(s).fields = [
+    { key: 'k', type: 'string' },
+    { key: 'ob', type: 'object', fields: [{ key: 'c', type: 'string' }] },
+  ];
+}
+
 /** Type `t` gains `allowedChildren` and role `r1`. */
 function withRoles(s: Raw): void {
   type(s).allowedChildren = ['u'];
@@ -1128,8 +1137,26 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     steps({ op: 'rename-field', type: 't', from: 'old', to: 'zz' }),
   ],
   [
-    'spec.notTableOfType',
+    'spec.notContainerOfType',
     steps({ op: 'fill-field', type: 't', field: 'k.c', default: 'x' }),
+  ],
+  [
+    'spec.notFieldOfObject',
+    (s) => (
+      objectOf(s),
+      steps({ op: 'fill-field', type: 't', field: 'ob.zz', default: 'x' })(s)
+    ),
+  ],
+  [
+    'spec.fieldStillExistsInObject',
+    (s) => (objectOf(s), steps({ op: 'remove-field', type: 't', field: 'ob.c' })(s)),
+  ],
+  [
+    'spec.renameFieldAcross',
+    (s) => (
+      objectOf(s),
+      steps({ op: 'rename-field', type: 't', from: 'k', to: 'ob.c' })(s)
+    ),
   ],
   [
     'spec.notColumnOfTable',
@@ -1193,6 +1220,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       tableOf(s),
       steps({ op: 'copy-field', type: 't', from: 'k', to: 'tb' })(s)
     ),
+  ],
+  [
+    'spec.copyFieldObject',
+    (s) => (objectOf(s), steps({ op: 'copy-field', type: 't', from: 'k', to: 'ob' })(s)),
   ],
   // Allowed children, groups, document repositories and owner
   ['spec.layerNotFound', (s) => (type(s).allowedChildren = [{ layer: 'zz' }])],

@@ -6,6 +6,8 @@
 
 - Object values in the project (stage #4557, phase OB2): an annotation stores an `object` field as a nested object; the defaults, writes (`setFieldValue` with a dotted path), the row operations through objects, `_id` uniqueness, references to a tagged subfield (dotted `FieldRef` key), pending items per subfield (a required subfield is pending only while it is shown), the one-line display, type styles, `get_code_hints` arguments, the free version and the proposal comparison all read it.
 
+- Migrations, the version contract and `sources` with object paths (stage #4557, phase OB4): a migration step's key is a dotted path through objects and tables (`variant.category`, `items.price.amount`, `filters.chips.label`, up to the 4-level cap); `rename-field`, `remove-field`, `add-field`, `fill-field`, `map-values` and `copy-field` apply to an inner field, row by row inside a table with the `_id` kept, and `rename-field` of a subfield (or of its object) rewrites the `ref` values that point to it. The checks name a part that is neither an object nor a table, a `rename-field` across objects and a `copy-field` across row scopes; the version contract compares inner fields by path (a change to or from `object` is a type change), and `plan_library_update` and the update dialog name each lost value by its path (and by the `rowId` inside a table). `find_types_by_source` returns the inner fields with their `sources` and `get_component` shows each field's `sources`, with the inner fields nested under the object.
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.

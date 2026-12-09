@@ -294,9 +294,9 @@ export const specMessages = {
   'spec.migrationToGreater': 'must be greater than "from" ({from})',
   'spec.migrationToMax': 'cannot exceed "version" ({version})',
   'spec.migrationColumnNotEnum': '"{key}" must be an enum column of the table',
-  'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} table levels',
+  'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} levels of tables and objects',
   'spec.fieldRefEmptyPart':
-    '"{ref}" has an empty part; use "field" or a dotted table path such as "table.column"',
+    '"{ref}" has an empty part; use "field" or a dotted path such as "table.column" or "object.field"',
   'spec.roleNotOfType': '"{role}" is not a role of the type "{typeId}"',
   'spec.roleStillExists':
     'role "{role}" still exists in the type "{typeId}" in this version',
@@ -304,7 +304,16 @@ export const specMessages = {
   'spec.typeNoRoles': 'the type "{typeId}" has no roles (childRoles) in this version',
   'spec.typeStillExists': 'type "{typeId}" still exists in this version',
   'spec.notFieldOfType': '"{key}" is not a field of the type "{typeId}"',
-  'spec.notTableOfType': '"{key}" is not a table of the type "{typeId}"',
+  'spec.notContainerOfType':
+    '"{key}" is neither a table nor an object of the type "{typeId}"',
+  'spec.notFieldOfObject':
+    '"{key}" is not a field of the object "{object}" of the type "{typeId}"',
+  'spec.fieldStillExistsInObject':
+    'field "{field}" still exists in the object "{object}" of the type "{typeId}" in this version',
+  'spec.renameFieldAcross':
+    '"rename-field" keeps the field in its own object or table: "{from}" and "{to}" must share the path up to the last dot',
+  'spec.copyFieldObject':
+    'an "object" field cannot be copied; copy its inner fields ("object.field")',
   'spec.notColumnOfTable':
     '"{key}" is not a column of the table "{table}" of the type "{typeId}"',
   'spec.fieldStillExists':

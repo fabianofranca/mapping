@@ -230,18 +230,25 @@ function sharedOptionSets(fields: readonly SpecField[]): Map<string, string> {
   return shared;
 }
 
-function fieldView(
-  field: SpecField | SpecColumn,
-  shared: ReadonlyMap<string, string>,
-  sets: Record<string, string[]>,
-): Json {
-  const base: Json = {
+/** What every field view carries: the key, the label, the type, the description and where it comes from in a source. */
+function baseView(field: SpecField | SpecColumn): Json {
+  return {
     key: field.key,
     label: field.label ?? field.key,
     type: field.type,
     required: field.required === true,
     ...(field.description === undefined ? {} : { description: field.description }),
+    // Where the value comes from in each source system; an inner field's `path` is relative to its object's.
+    ...((field.sources ?? []).length === 0 ? {} : { sources: field.sources }),
   };
+}
+
+function fieldView(
+  field: SpecField | SpecColumn,
+  shared: ReadonlyMap<string, string>,
+  sets: Record<string, string[]>,
+): Json {
+  const base = baseView(field);
   if (field.type === 'enum') {
     const holder = shared.get(JSON.stringify(field.options));
     if (holder === undefined) base.options = field.options;
