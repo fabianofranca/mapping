@@ -230,18 +230,29 @@ function sharedOptionSets(fields: readonly SpecField[]): Map<string, string> {
   return shared;
 }
 
-function fieldView(
-  field: SpecField | SpecColumn,
-  shared: ReadonlyMap<string, string>,
-  sets: Record<string, string[]>,
-): Json {
-  const base: Json = {
+/** What every field view carries: the key, the label, the type, the description and where it comes from in a source. */
+function baseView(field: SpecField | SpecColumn, nested: boolean): Json {
+  return {
     key: field.key,
     label: field.label ?? field.key,
     type: field.type,
     required: field.required === true,
     ...(field.description === undefined ? {} : { description: field.description }),
+    // The inner fields of objects and tables carry their `sources` (an inner field's `path` is relative to its
+    // object's); a top-level field outside an object keeps the shorter answer it always had.
+    ...(!(nested || field.type === 'object') || (field.sources ?? []).length === 0
+      ? {}
+      : { sources: field.sources }),
   };
+}
+
+function fieldView(
+  field: SpecField | SpecColumn,
+  shared: ReadonlyMap<string, string>,
+  sets: Record<string, string[]>,
+  nested = false,
+): Json {
+  const base = baseView(field, nested);
   if (field.type === 'enum') {
     const holder = shared.get(JSON.stringify(field.options));
     if (holder === undefined) base.options = field.options;
@@ -252,10 +263,10 @@ function fieldView(
     }
     if (field.default !== undefined) base.default = field.default;
   } else if (field.type === 'table') {
-    base.columns = field.columns.map((c) => fieldView(c, shared, sets));
+    base.columns = field.columns.map((c) => fieldView(c, shared, sets, true));
   } else if (field.type === 'object') {
     // `formatVersion` 35: the inner fields nest under the object, as a table's columns do under it.
-    base.fields = field.fields.map((f) => fieldView(f, shared, sets));
+    base.fields = field.fields.map((f) => fieldView(f, shared, sets, true));
   } else if (field.type === 'ref') {
     base.accepts = field.accepts;
   } else if (field.default !== undefined) {
