@@ -1,0 +1,53 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 37,
+  "id": "marking-export",
+  "name": "Marking export",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#3F51B5",
+      "annotationTypes": [
+        {
+          "id": "group",
+          "name": "Group",
+          "fields": [{ "key": "title", "type": "string" }]
+        },
+        {
+          "id": "item",
+          "name": "Item",
+          "fields": [{ "key": "label", "type": "string" }]
+        }
+      ]
+    }
+  ],
+  "fileFormats": [
+    {
+      "id": "tree-screen",
+      "name": "Tree of a screen",
+      "extension": "json",
+      "plugin": "plugins/tree.js",
+      "contract": 1,
+      "scope": "container",
+      "description": "The markings of one container as a JSON tree: { screen, children }."
+    },
+    {
+      "id": "tree-node",
+      "name": "Tree of a node",
+      "extension": "json",
+      "plugin": "plugins/tree.js",
+      "contract": 1,
+      "scope": "marking",
+      "description": "One marking and its descendants as a JSON tree: { type, name, values, children }.",
+      "examples": [
+        {
+          "name": "card",
+          "input": "examples/card.input.json",
+          "file": "examples/card.tree.json"
+        }
+      ]
+    }
+  ]
+}

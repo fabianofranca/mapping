@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_CATALOG,
+  MARKING_SCOPE_VERSION,
   applySpecialization,
   approximateMeasurer,
   parseSpec,
@@ -20,7 +21,7 @@ import {
 } from '../../src/store/formatActions';
 import { NOW, emptyProject } from '../model/fixtures';
 import { viewOf } from './perspectiveHarness';
-import { formatProject } from '../model/formatFixtures';
+import { formatProject, FORMAT_SPEC_ID } from '../model/formatFixtures';
 
 // The Import action (stage #2035, AF4, decisions 4 and 12): the checked result of a preview is applied to
 // the current project through one store action, which is one undo entry, never runs the plugin again,
@@ -298,5 +299,67 @@ describe('import and re-import with a real plugin', () => {
     });
     expect(second.preview.updated.annotations).toBe(2);
     expect(project(store)).toBe(imported);
+  });
+});
+
+// Scope `marking` (stage #4555, MX3, decision 13): Import asks for no target; `parse` gets `target: null`.
+describe('previewImport, scope marking', () => {
+  it('runs parse with target null, even when a container is passed', async () => {
+    const base = formatProject();
+    const project: Project = {
+      ...base,
+      specializations: base.specializations.map((s) =>
+        s.spec === null || s.spec.id !== FORMAT_SPEC_ID
+          ? s
+          : {
+              ...s,
+              spec: {
+                ...s.spec,
+                formatVersion: MARKING_SCOPE_VERSION,
+                fileFormats: [
+                  ...(s.spec.fileFormats ?? []),
+                  {
+                    id: 'tree',
+                    name: 'Tree',
+                    extension: 'json',
+                    plugin: 'plugins/tree.js',
+                    contract: 1 as const,
+                    scope: 'marking' as const,
+                  },
+                ],
+              },
+            },
+      ),
+    };
+    const run = vi.fn(async (): Promise<FormatOutcome> => ({
+      ok: true,
+      value: { operations: [] },
+    }));
+    const choice: FormatChoice = {
+      ref: 'data-model/tree',
+      specId: FORMAT_SPEC_ID,
+      specName: 'Data model',
+      formatId: 'tree',
+      name: 'Tree',
+      extension: 'json',
+      scope: 'marking',
+      plugin: 'function parse() {}',
+    };
+    const file = { name: 't.json', size: 2, text: async () => '{}' };
+    const outcome = await previewImport(
+      {
+        flush: async () => ({ ok: true }),
+        project: () => project,
+        run,
+        catalog: () => EMPTY_CATALOG,
+        measure: () => approximateMeasurer,
+      },
+      choice,
+      file,
+      'C1',
+    );
+    if (!outcome.ok) throw new Error('expected a preview');
+    expect(outcome.preview.input.target).toBeNull();
+    expect(outcome.preview.input.format.scope).toBe('marking');
   });
 });

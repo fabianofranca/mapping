@@ -131,8 +131,8 @@ const rules = (...entries: Json[]) => design((d) => (d.rules = entries));
 
 describe('the version', () => {
   it('is 30, the last of the accepted list', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(36);
-    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(36);
+    expect(SPEC_FORMAT_VERSION).toBe(37);
+    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(37);
   });
 
   it('accepts the complete section at version 29', () => {

@@ -27,10 +27,11 @@ import type { Annotation, JsonValue, Project, Style, TypedValues } from './types
 // specialization remains the old one.
 //
 // Rules:
-// - The chain is `migrationChain(next, from)`: the `migrations` entries linked by `from → to`,
-//   and the steps of each one in order. Each step operates on the result of the previous one, and identifies
-//   the type by the annotation's CURRENT `typeId` at that point (after the earlier renames). A broken
-//   chain (or without `migrations`): nothing runs. Only the annotations of `next.id` are touched.
+// - The chain is `migrationChain(next, from)`: the `migrations` entries of the route from `from`
+//   (versions without an entry are skipped, #4555), and the steps of each one in order. Each step
+//   operates on the result of the previous one, and identifies the type by the annotation's CURRENT
+//   `typeId` at that point (after the earlier renames). No route (`from` past `next.version`) or
+//   no entry after `from`: nothing runs. Only the annotations of `next.id` are touched.
 // - A step that finds nothing is a no-op: it stays in the report, with zeros.
 // - A step's field key is `key` (top level) or the path `table.column` (`table.column.subcolumn…` for a nested
 //   `table` column, decision 19 of #4119); on a column the step applies to each row of that level. `rename-field` between different shapes (field × column, or

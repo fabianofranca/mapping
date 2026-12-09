@@ -1,10 +1,11 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 26,
+  "formatVersion": 36,
   "id": "notes",
   "name": "Notes",
-  "version": 8,
-  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them.",
+  "version": 9,
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, and a dashed arrow with a dot for the arrows that leave the note.",
+  "icons": "icons.json",
   "layers": [
     {
       "id": "notes",
@@ -14,7 +15,7 @@
         {
           "id": "note",
           "name": "Note",
-          "description": "Loose comment on the canvas (this screen is for X, a business rule, the properties of an event). It can carry a title, a text, a table of key and value rows and a text after the rows; each part is drawn only when filled. It belongs to no screen: it sits on top of everything and neither carries nor is carried by what is underneath. The relation to a screen or an element is an arrow.",
+          "description": "Loose comment on the canvas (this screen is for X, a business rule, the properties of an event). It can carry a kind chip (when the annotation has a style), a title, a formatted text, a table of key and value rows, a text after the rows and links that open; each part is drawn only when filled. It comes in four looks: sticky note, light card, dark card and compact. It belongs to no screen: it sits on top of everything and neither carries nor is carried by what is underneath. The relation to a screen or an element is an arrow, drawn dashed with a dot.",
           "labelField": "title",
           "floating": true,
           "component": "components/note.json",
@@ -30,7 +31,7 @@
               "key": "text",
               "label": "Text",
               "type": "string",
-              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines: Shift+Enter breaks the line (Enter confirms while the field is a single line; in the multi-line area, Enter also inserts a line). Can be left empty."
+              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty."
             },
             {
               "key": "rows",
@@ -57,14 +58,58 @@
               "key": "textAfter",
               "label": "Text after",
               "type": "string",
-              "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines. Can be left empty."
+              "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines and the same markdown as the text. Can be left empty."
+            },
+            {
+              "key": "links",
+              "label": "Links",
+              "type": "table",
+              "description": "One row per link, drawn under the text, one line each, in the link color with an icon (mapping for a mapping:// address, link for any other). Clicking the line on a selected note opens the address: an external page in a new tab, a mapping:// reference by going to the item.",
+              "columns": [
+                {
+                  "key": "label",
+                  "label": "Label",
+                  "type": "string",
+                  "description": "The text shown for the link. Empty shows the address."
+                },
+                {
+                  "key": "address",
+                  "label": "Address",
+                  "type": "string",
+                  "required": true,
+                  "description": "An absolute http:// or https:// address, or a mapping:// reference. Any other text draws as plain text and does not open."
+                }
+              ]
+            },
+            {
+              "key": "card",
+              "label": "Card",
+              "type": "enum",
+              "options": ["sticky", "light", "dark", "compact"],
+              "group": "look",
+              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky."
             },
             {
               "key": "color",
               "label": "Color",
               "type": "enum",
               "options": ["yellow", "blue", "green", "pink", "orange", "gray"],
-              "description": "Color of the sticky note: the fill and the text color go together. Empty draws yellow."
+              "description": "Color of the sticky note: the fill and the text color go together. Only the sticky look reads it. Empty draws yellow.",
+              "group": "look"
+            },
+            {
+              "key": "accent",
+              "label": "Accent",
+              "type": "color",
+              "group": "look",
+              "description": "The color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray."
+            },
+            {
+              "key": "icon",
+              "label": "Icon",
+              "type": "icon",
+              "group": "look",
+              "description": "The icon drawn in the kind chip before the style's name. Empty draws a dot. The chip shows only when the annotation has a style."
             },
             {
               "key": "width",
@@ -86,6 +131,39 @@
                 "title": "Limit",
                 "text": "Only sign up with an approved limit."
               }
+            },
+            {
+              "name": "Event with links",
+              "values": {
+                "title": "sign_up",
+                "text": "Fired when the person finishes the **sign-up**; sends `user_id`.",
+                "rows": [
+                  {
+                    "key": "plan",
+                    "value": "free"
+                  }
+                ],
+                "links": [
+                  {
+                    "label": "Event spec",
+                    "address": "https://example.com/events/sign_up"
+                  }
+                ],
+                "card": "light",
+                "width": 280,
+                "height": 220
+              }
+            }
+          ],
+          "arrows": {
+            "line": "dashed",
+            "end": "dot"
+          },
+          "fieldGroups": [
+            {
+              "id": "look",
+              "name": "Look",
+              "description": "How the card is drawn: its look, the sticky color, the accent and the chip icon."
             }
           ]
         },
@@ -347,7 +425,7 @@
   "migrations": [
     {
       "from": 1,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -370,7 +448,7 @@
     },
     {
       "from": 2,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -416,7 +494,7 @@
     },
     {
       "from": 3,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -462,7 +540,7 @@
     },
     {
       "from": 4,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -508,7 +586,7 @@
     },
     {
       "from": 5,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -597,7 +675,7 @@
     },
     {
       "from": 6,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",
@@ -705,7 +783,7 @@
     },
     {
       "from": 7,
-      "to": 8,
+      "to": 9,
       "steps": [
         {
           "op": "rename-type",

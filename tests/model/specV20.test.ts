@@ -83,7 +83,7 @@ const fmt = (s: Json, i = 0): Json => s.fileFormats[i];
 
 describe('formatVersion 20: version and shape', () => {
   it('20 is no longer the current version, but still an accepted one', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(36);
+    expect(SPEC_FORMAT_VERSION).toBe(37);
     expect(SPEC_FORMAT_VERSIONS).toContain(20);
     expect(SPEC_FORMAT_VERSIONS).toContain(19);
     expect(FORMAT_PLUGIN_CONTRACT).toBe(1);
@@ -169,12 +169,12 @@ describe('formatVersion 20: each error of decision 10, at its exact path', () =>
     ).toEqual([{ path: 'fileFormats[0].contract', message: 'required' }]);
   });
 
-  it('scope: project or container, nothing else', () => {
+  it('scope: project, container or marking, nothing else', () => {
     expect(issuesOf(v20((s) => (fmt(s, 1).scope = 'project')))).toEqual([]);
     expect(issuesOf(v20((s) => (fmt(s).scope = 'layer')))).toEqual([
       {
         path: 'fileFormats[0].scope',
-        message: 'invalid scope; use "project" or "container"',
+        message: 'invalid scope; use "project", "container" or "marking"',
       },
     ]);
   });

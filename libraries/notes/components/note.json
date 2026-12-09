@@ -3,21 +3,27 @@
   "formatVersion": 4,
   "id": "note",
   "name": "Note",
-  "description": "Sticky note in one of six colors (yellow by default) with an optional bold title, a text, rows of key and value and a text after the rows; each part is hidden while it is empty.",
+  "description": "Note card in four looks: the sticky note in one of six colors (yellow by default), a light card, a dark card or a compact one-line card. It draws an optional kind chip (the name and icon of the annotation's style), a bold title, a formatted text, rows of key and value, a text after the rows and link rows that open; each part is hidden while it is empty.",
   "size": {
     "width": 240,
     "height": 120
   },
   "minSize": {
     "width": 160,
-    "height": 96
+    "height": 40
   },
   "sizing": {
     "width": {
       "$field": "width"
     },
     "height": {
-      "$field": "height"
+      "$if": {
+        "$eq": ["card", "compact"]
+      },
+      "then": 40,
+      "else": {
+        "$field": "height"
+      }
     }
   },
   "preview": {
@@ -26,177 +32,681 @@
   },
   "template": {
     "type": "frame",
-    "name": "post-it",
-    "layout": {
-      "type": "column",
-      "gap": 6,
-      "padding": 12
-    },
-    "cornerRadius": 2,
-    "fill": {
-      "$switch": "color",
-      "cases": {
-        "blue": "#D6E8FF",
-        "green": "#D7F5DC",
-        "pink": "#FFD9E8",
-        "orange": "#FFE0C2",
-        "gray": "#E9EAEC"
+    "name": "card",
+    "let": {
+      "ink": {
+        "$switch": "card",
+        "cases": {
+          "light": "#1D2939",
+          "dark": "#F2F4F7",
+          "compact": "#1D2939"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
       },
-      "default": "#FFF1A8"
+      "key": {
+        "$switch": "card",
+        "cases": {
+          "light": "#475467",
+          "dark": "#C9D1DA",
+          "compact": "#475467"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
+      },
+      "link": {
+        "$switch": "card",
+        "cases": {
+          "light": "#0B5BD3",
+          "dark": "#8AB4FF",
+          "compact": "#0B5BD3"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0A3C8A",
+            "green": "#0B4A1D",
+            "pink": "#7A0E3F",
+            "orange": "#7A3300",
+            "gray": "#1A3F8C"
+          },
+          "default": "#0A3C8A"
+        }
+      },
+      "code": {
+        "$switch": "card",
+        "cases": {
+          "light": "#EEF1F5",
+          "dark": "#333C48",
+          "compact": "#EEF1F5"
+        },
+        "default": "rgba(0, 0, 0, 0.1)"
+      },
+      "chipFill": {
+        "$switch": "card",
+        "cases": {
+          "light": "#F2F4F7",
+          "dark": "#333C48",
+          "compact": "#F2F4F7"
+        },
+        "default": "rgba(0, 0, 0, 0.1)"
+      },
+      "chipInk": {
+        "$switch": "card",
+        "cases": {
+          "light": "#344054",
+          "dark": "#F2F4F7",
+          "compact": "#344054"
+        },
+        "default": {
+          "$switch": "color",
+          "cases": {
+            "blue": "#0B2E59",
+            "green": "#0E3B17",
+            "pink": "#5A0F2E",
+            "orange": "#5A2A00",
+            "gray": "#26282B"
+          },
+          "default": "#3B3200"
+        }
+      },
+      "accent": {
+        "$field": "accent",
+        "default": "#98A2B3"
+      },
+      "compact": {
+        "$eq": ["card", "compact"]
+      },
+      "isCard": {
+        "$or": [
+          {
+            "$eq": ["card", "light"]
+          },
+          {
+            "$eq": ["card", "dark"]
+          },
+          {
+            "$eq": ["card", "compact"]
+          }
+        ]
+      }
+    },
+    "layout": {
+      "type": "row"
+    },
+    "cornerRadius": {
+      "$switch": "card",
+      "cases": {
+        "light": 8,
+        "dark": 8,
+        "compact": 8
+      },
+      "default": 2
+    },
+    "fill": {
+      "$switch": "card",
+      "cases": {
+        "light": "#FFFFFF",
+        "dark": "#20262E",
+        "compact": "#FFFFFF"
+      },
+      "default": {
+        "$switch": "color",
+        "cases": {
+          "blue": "#D6E8FF",
+          "green": "#D7F5DC",
+          "pink": "#FFD9E8",
+          "orange": "#FFE0C2",
+          "gray": "#E9EAEC"
+        },
+        "default": "#FFF1A8"
+      }
+    },
+    "stroke": {
+      "color": {
+        "$switch": "card",
+        "cases": {
+          "light": "#D0D5DD",
+          "dark": "#3C4550",
+          "compact": "#D0D5DD"
+        },
+        "default": "transparent"
+      },
+      "width": 1,
+      "align": "inside"
     },
     "shadow": {
-      "color": "rgba(0, 0, 0, 0.25)",
+      "color": {
+        "$switch": "card",
+        "cases": {
+          "light": "rgba(0, 0, 0, 0)",
+          "dark": "rgba(0, 0, 0, 0)",
+          "compact": "rgba(0, 0, 0, 0)"
+        },
+        "default": "rgba(0, 0, 0, 0.25)"
+      },
       "x": 0,
       "y": 2,
       "blur": 6
     },
     "children": [
       {
-        "type": "text",
-        "name": "title",
-        "text": {
-          "$field": "title"
-        },
-        "font": {
-          "size": 14,
-          "weight": 700,
-          "lineHeight": 20
-        },
-        "color": {
-          "$switch": "color",
-          "cases": {
-            "blue": "#0B2E59",
-            "green": "#0E3B17",
-            "pink": "#5A0F2E",
-            "orange": "#5A2A00",
-            "gray": "#26282B"
-          },
-          "default": "#3B3200"
+        "type": "rect",
+        "name": "stripe",
+        "width": 4,
+        "height": "fill",
+        "fill": {
+          "$var": "accent"
         },
         "visible": {
-          "$has": "title"
-        },
-        "width": "fill"
-      },
-      {
-        "type": "text",
-        "name": "text",
-        "text": {
-          "$field": "text"
-        },
-        "font": {
-          "size": 13,
-          "weight": 400,
-          "lineHeight": 18
-        },
-        "color": {
-          "$switch": "color",
-          "cases": {
-            "blue": "#0B2E59",
-            "green": "#0E3B17",
-            "pink": "#5A0F2E",
-            "orange": "#5A2A00",
-            "gray": "#26282B"
-          },
-          "default": "#3B3200"
-        },
-        "visible": {
-          "$has": "text"
-        },
-        "width": "fill"
-      },
-      {
-        "type": "repeat",
-        "name": "rows",
-        "field": "rows",
-        "direction": "column",
-        "gap": 4,
-        "template": {
-          "type": "frame",
-          "name": "row",
-          "layout": {
-            "type": "row",
-            "gap": 12
-          },
-          "children": [
-            {
-              "type": "text",
-              "name": "key",
-              "text": {
-                "$field": "key"
-              },
-              "font": {
-                "size": 12,
-                "weight": 600,
-                "lineHeight": 16
-              },
-              "color": {
-                "$switch": "color",
-                "cases": {
-                  "blue": "#0B2E59",
-                  "green": "#0E3B17",
-                  "pink": "#5A0F2E",
-                  "orange": "#5A2A00",
-                  "gray": "#26282B"
-                },
-                "default": "#3B3200"
-              },
-              "width": "hug"
-            },
-            {
-              "type": "text",
-              "name": "value",
-              "text": {
-                "$field": "value"
-              },
-              "font": {
-                "size": 12,
-                "weight": 400,
-                "lineHeight": 16,
-                "align": "right"
-              },
-              "color": {
-                "$switch": "color",
-                "cases": {
-                  "blue": "#0B2E59",
-                  "green": "#0E3B17",
-                  "pink": "#5A0F2E",
-                  "orange": "#5A2A00",
-                  "gray": "#26282B"
-                },
-                "default": "#3B3200"
-              },
-              "width": "fill"
-            }
-          ]
+          "$var": "isCard"
         }
       },
       {
-        "type": "text",
-        "name": "text-after",
-        "text": {
-          "$field": "textAfter"
+        "type": "frame",
+        "name": "content",
+        "width": "fill",
+        "layout": {
+          "type": "column",
+          "gap": 6,
+          "padding": {
+            "$if": {
+              "$var": "compact"
+            },
+            "then": [8, 12],
+            "else": 12
+          }
         },
-        "font": {
-          "size": 13,
-          "weight": 400,
-          "lineHeight": 18
-        },
-        "color": {
-          "$switch": "color",
-          "cases": {
-            "blue": "#0B2E59",
-            "green": "#0E3B17",
-            "pink": "#5A0F2E",
-            "orange": "#5A2A00",
-            "gray": "#26282B"
+        "children": [
+          {
+            "type": "frame",
+            "name": "head",
+            "visible": {
+              "$or": [
+                {
+                  "$has": "$style.name"
+                },
+                {
+                  "$has": "title"
+                }
+              ]
+            },
+            "layout": {
+              "type": {
+                "$if": {
+                  "$var": "compact"
+                },
+                "then": "row",
+                "else": "column"
+              },
+              "gap": {
+                "$if": {
+                  "$var": "compact"
+                },
+                "then": 8,
+                "else": 4
+              },
+              "align": {
+                "$if": {
+                  "$var": "compact"
+                },
+                "then": "center",
+                "else": "start"
+              }
+            },
+            "width": "fill",
+            "height": "hug",
+            "children": [
+              {
+                "type": "frame",
+                "name": "chip",
+                "visible": {
+                  "$has": "$style.name"
+                },
+                "layout": {
+                  "type": "row",
+                  "gap": 6,
+                  "align": "center",
+                  "padding": [2, 8]
+                },
+                "cornerRadius": 10,
+                "fill": {
+                  "$var": "chipFill"
+                },
+                "width": "hug",
+                "height": "hug",
+                "children": [
+                  {
+                    "type": "icon",
+                    "name": {
+                      "$field": "icon"
+                    },
+                    "color": {
+                      "$var": "accent"
+                    },
+                    "width": 14,
+                    "height": 14,
+                    "visible": {
+                      "$has": "icon"
+                    }
+                  },
+                  {
+                    "type": "ellipse",
+                    "name": "chip-dot",
+                    "width": 8,
+                    "height": 8,
+                    "fill": {
+                      "$var": "accent"
+                    },
+                    "visible": {
+                      "$not": {
+                        "$has": "icon"
+                      }
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "name": "chip-name",
+                    "text": {
+                      "$field": "$style.name",
+                      "default": ""
+                    },
+                    "color": {
+                      "$var": "chipInk"
+                    },
+                    "font": {
+                      "size": 11,
+                      "weight": 600,
+                      "lineHeight": 14,
+                      "wrap": "none"
+                    },
+                    "width": "hug"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "name": "title",
+                "text": {
+                  "$field": "title"
+                },
+                "color": {
+                  "$var": "ink"
+                },
+                "width": "fill",
+                "font": {
+                  "size": 14,
+                  "weight": 700,
+                  "lineHeight": 20,
+                  "wrap": {
+                    "$if": {
+                      "$var": "compact"
+                    },
+                    "then": "none",
+                    "else": "word"
+                  },
+                  "ellipsis": {
+                    "$var": "compact"
+                  }
+                },
+                "visible": {
+                  "$has": "title"
+                }
+              }
+            ]
           },
-          "default": "#3B3200"
-        },
-        "visible": {
-          "$has": "textAfter"
-        },
-        "width": "fill"
+          {
+            "type": "text",
+            "name": "text",
+            "width": "fill",
+            "color": {
+              "$var": "ink"
+            },
+            "font": {
+              "size": 13,
+              "weight": 400,
+              "lineHeight": 18
+            },
+            "runs": [
+              {
+                "markdown": {
+                  "$field": "text"
+                },
+                "code": {
+                  "family": "ui-monospace, Menlo, Consolas, monospace",
+                  "background": {
+                    "$var": "code"
+                  },
+                  "radius": 3,
+                  "padding": [0, 3]
+                },
+                "link": {
+                  "color": {
+                    "$var": "link"
+                  },
+                  "decoration": "underline"
+                }
+              }
+            ],
+            "visible": {
+              "$and": [
+                {
+                  "$has": "text"
+                },
+                {
+                  "$not": {
+                    "$var": "compact"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "frame",
+            "name": "table",
+            "width": "fill",
+            "height": "hug",
+            "visible": {
+              "$and": [
+                {
+                  "$gt": [
+                    {
+                      "$rows": "rows"
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$not": {
+                    "$var": "compact"
+                  }
+                }
+              ]
+            },
+            "layout": {
+              "type": "column"
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "name": "rows",
+                "field": "rows",
+                "direction": "column",
+                "gap": 4,
+                "template": {
+                  "type": "frame",
+                  "name": "row",
+                  "layout": {
+                    "type": "row",
+                    "gap": 12
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "key",
+                      "text": {
+                        "$field": "key"
+                      },
+                      "color": {
+                        "$var": "key"
+                      },
+                      "font": {
+                        "size": 12,
+                        "weight": 600,
+                        "lineHeight": 16
+                      },
+                      "width": "hug"
+                    },
+                    {
+                      "type": "text",
+                      "name": "value",
+                      "text": {
+                        "$field": "value"
+                      },
+                      "color": {
+                        "$var": "ink"
+                      },
+                      "font": {
+                        "size": 12,
+                        "weight": 400,
+                        "lineHeight": 16,
+                        "align": "right"
+                      },
+                      "width": "fill"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "name": "text-after",
+            "width": "fill",
+            "color": {
+              "$var": "ink"
+            },
+            "font": {
+              "size": 13,
+              "weight": 400,
+              "lineHeight": 18
+            },
+            "runs": [
+              {
+                "markdown": {
+                  "$field": "textAfter"
+                },
+                "code": {
+                  "family": "ui-monospace, Menlo, Consolas, monospace",
+                  "background": {
+                    "$var": "code"
+                  },
+                  "radius": 3,
+                  "padding": [0, 3]
+                },
+                "link": {
+                  "color": {
+                    "$var": "link"
+                  },
+                  "decoration": "underline"
+                }
+              }
+            ],
+            "visible": {
+              "$and": [
+                {
+                  "$has": "textAfter"
+                },
+                {
+                  "$not": {
+                    "$var": "compact"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "frame",
+            "name": "links",
+            "width": "fill",
+            "height": "hug",
+            "visible": {
+              "$and": [
+                {
+                  "$gt": [
+                    {
+                      "$rows": "links"
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$not": {
+                    "$var": "compact"
+                  }
+                }
+              ]
+            },
+            "layout": {
+              "type": "column"
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "name": "links",
+                "field": "links",
+                "direction": "column",
+                "gap": 4,
+                "template": {
+                  "type": "frame",
+                  "name": "link-row",
+                  "action": {
+                    "open": {
+                      "$field": "address"
+                    }
+                  },
+                  "layout": {
+                    "type": "row",
+                    "gap": 6,
+                    "align": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": {
+                        "$if": {
+                          "$startsWith": [
+                            {
+                              "$field": "address"
+                            },
+                            "mapping://"
+                          ]
+                        },
+                        "then": "mapping",
+                        "else": "link"
+                      },
+                      "color": {
+                        "$if": {
+                          "$or": [
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "https://"
+                              ]
+                            },
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "http://"
+                              ]
+                            },
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "mapping://"
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$var": "link"
+                        },
+                        "else": {
+                          "$var": "key"
+                        }
+                      },
+                      "width": 14,
+                      "height": 14
+                    },
+                    {
+                      "type": "text",
+                      "name": "link-label",
+                      "text": {
+                        "$if": {
+                          "$has": "label"
+                        },
+                        "then": {
+                          "$field": "label"
+                        },
+                        "else": {
+                          "$field": "address"
+                        }
+                      },
+                      "color": {
+                        "$if": {
+                          "$or": [
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "https://"
+                              ]
+                            },
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "http://"
+                              ]
+                            },
+                            {
+                              "$startsWith": [
+                                {
+                                  "$field": "address"
+                                },
+                                "mapping://"
+                              ]
+                            }
+                          ]
+                        },
+                        "then": {
+                          "$var": "link"
+                        },
+                        "else": {
+                          "$var": "key"
+                        }
+                      },
+                      "width": "fill",
+                      "font": {
+                        "size": 12,
+                        "weight": 400,
+                        "lineHeight": 16,
+                        "wrap": "none",
+                        "ellipsis": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       }
     ]
   }

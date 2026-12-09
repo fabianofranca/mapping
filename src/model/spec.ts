@@ -107,7 +107,7 @@ function onlyUpTo(version: number): SpecMsg {
 /** The first `formatVersion` where `sources` are plain data and `origins` is refused. */
 const PLAIN_SOURCES_VERSION = 22;
 
-// Specialization format (`formatVersion` 1 to 36), see docs/SPEC-FORMAT.md. Version 2 adds
+// Specialization format (`formatVersion` 1 to 37), see docs/SPEC-FORMAT.md. Version 2 adds
 // `platforms` and `code`; version 1 is 2 without platforms and without `code`; version 3 is 2 plus
 // `sources` (external origins on types and fields, including `table` columns); version 4 is 3
 // plus the library: the package (the specialization's folder) with `component`, `doc` and
@@ -191,6 +191,8 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 36 is 34 plus `arrows` on the type (stage #4150: the look of every arrow that leaves or reaches a marking
 // of the type, `{ line?, end? }`), outside the version contract (drawing only; see `specArrows.ts`); 35 belongs to
 // another stage in flight and is provisional here (the epic closing renumbers if the number is taken).
+// version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
+// descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -203,11 +205,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 36;
+export const SPEC_FORMAT_VERSION = 37;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 

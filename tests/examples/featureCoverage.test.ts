@@ -87,10 +87,6 @@ const MISSING_TODAY: string[] = [
   // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
   // tests/model/specUsage.test.ts and script R81.
   'spec:layers[].annotationTypes[].usage',
-  // `arrows` on a type (formatVersion 36, stage #4150, RN3; decision 29): no distributed library or example adopts it in
-  // this stage (RN5 makes them adopt it and removes this entry). Covered by tests/model/specArrows.test.ts and
-  // tests/model/arrowLook.test.ts.
-  'spec:layers[].annotationTypes[].arrows',
   // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
   // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by
@@ -172,13 +168,9 @@ const MISSING_TODAY: string[] = [
   // either (each one needs its `examples/README.md` section, held by #1905); #2951 brings a real one. Covered by
   // tests/model/specFieldDisplay.test.ts and tests/model/fieldDisplay.test.ts and, for the app, by
   // tests/fixtures/field-display/ and script R52. The field `visibleWhen` has its example since the notes
-  // library 8 (`fixedWidth` of the Text, stage #3136).
-  'spec:layers[].annotationTypes[].fieldGroups',
-  'spec:layers[].annotationTypes[].fieldGroups[].description',
-  'spec:layers[].annotationTypes[].fieldGroups[].id',
-  'spec:layers[].annotationTypes[].fieldGroups[].name',
+  // library 8 (`fixedWidth` of the Text, stage #3136); the groups and the field `group` have theirs since the notes
+  // library 9 (the "Look" group of the Note, stage #4150, RN5).
   'spec:layers[].annotationTypes[].fieldGroups[].visibleWhen',
-  'spec:layers[].annotationTypes[].fields[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].visibleWhen',
   // `$tokens` in a table column's `suggestions` (formatVersion 23, stage #1900, NV1): `examples/libraries/analytics`
@@ -241,7 +233,6 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/textWrap.test.ts, tests/e2e/textMetrics.spec.ts and by script R25.
   // Rich text of component v4 (stage #747, CF4): the distributed libraries do not migrate; covered
   // by tests/model/components/richText.test.ts, tests/e2e/ and by script R25.
-  'component:node.text.runs',
   // Row wrap (stage #898, MC4): `repeat` with `wrap` is not adopted by any distributed
   // library (Material 3 uses `layout.wrap` in the flow-row in MC6); covered by
   // tests/model/components/wrapLayout.test.ts and by script R25.
@@ -290,16 +281,9 @@ const MISSING_TODAY: string[] = [
   'component:font.fitSizes',
   'component:run.icon',
   'component:run.baselineShift',
-  // The rich note (stage #4150, RN1): the `markdown` run item. The notes library adopts it in RN5; until then it is covered
-  // by tests/model/components/markdownRuns.test.ts, tests/mcp/markdownRunsRender.test.ts and the schema test.
-  'component:run.markdown',
-  // The text conditions (stage #4150, RN2): the notes library adopts them in RN5 and RN6; until then they are covered by
-  // tests/model/components/textConditions.test.ts and the schema test.
-  'component:cond.$startsWith',
+  // The text conditions (stage #4150, RN2): the notes library adopted `$startsWith` in RN5 (the mapping:// links) and adopts
+  // `$valueKind` in RN6; until then it is covered by tests/model/components/textConditions.test.ts and the schema test.
   'component:cond.$valueKind',
-  // The links of the rich note (stage #4150, RN4): the `action` node key. The notes library adopts it in RN5; until then it is
-  // covered by tests/model/components/nodeAction.test.ts, the canvas and viewer link tests and the schema test.
-  'component:node.action',
   // Tokens (formatVersion 15, stage #747, CF5): the `tokens` root already has an example in the Material 3 library
   // (stage #833, M1); `$token` in the components of the other libraries does not yet. Covered by
   // tests/model/specTokens.test.ts, tests/model/components/tokens.test.ts, libraryTokens.test.ts and
