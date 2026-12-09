@@ -153,12 +153,12 @@ function TypedBody({
   const ctx = { project: fieldProject, annotation, readOnly, onGoToAnnotation };
   const { type } = resolved;
   // A hidden field still shows with a pending item of its own (a `table` field also with one on
-  // a row, #3086), a review mark or text below it.
+  // a row, #3086; an `object` field also with one on a subfield), a review mark or text below it.
   const keep = new Set(
     type.fields
       .filter(
         (f) =>
-          issues.some((i) => i.key === f.key) ||
+          issues.some((i) => i.key === f.key || i.key?.startsWith(`${f.key}.`)) ||
           hasContent(ext?.mark(annotation.id, `values.${f.key}`)) ||
           hasContent(ext?.below(annotation.id, `values.${f.key}`)),
       )

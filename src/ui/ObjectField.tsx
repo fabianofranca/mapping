@@ -6,6 +6,7 @@ import {
   resolvedPlain,
   tableRows,
   typeOfAnnotation,
+  type JsonValue,
   type SpecField,
 } from '../model';
 import { getIn, pathText } from '../model/objectPath';
@@ -59,7 +60,7 @@ function hasPendingInside(issues: ReturnType<typeof useIssuesOf>, key: string): 
   );
 }
 
-/** The inner fields to list: the shown ones, plus a hidden one that carries a review mark or text of its own. */
+/** The inner fields to list: the shown ones, plus a hidden one with a pending item, a review mark or text of its own. */
 function useVisibleInner(
   field: ObjectFieldDef,
   path: readonly string[],
@@ -67,14 +68,17 @@ function useVisibleInner(
   annotation: FieldContext['annotation'],
 ): { readonly visible: readonly SpecField[]; readonly hidden: number } {
   const ext = useDetailsExtension();
+  const issues = useIssuesOf(annotation.id);
   const resolved = typeOfAnnotation(project, annotation);
   // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
   const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
   const shown = (inner: SpecField) =>
     resolved != null && shownAt(resolved.type, [...path, inner.key], values);
   const keep = (inner: SpecField) => {
-    const at = `values.${pathText([...path, inner.key])}`;
+    const innerKey = pathText([...path, inner.key]);
+    const at = `values.${innerKey}`;
     return (
+      issues.some((i) => i.key === innerKey || i.key?.startsWith(`${innerKey}.`)) ||
       hasContent(ext?.mark(annotation.id, at)) ||
       hasContent(ext?.below(annotation.id, at))
     );
@@ -177,7 +181,12 @@ function rowName(
 export function InnerTableSummary({ field, path, project, annotation }: InnerTableProps) {
   const issues = useIssuesOf(annotation.id);
   const key = pathText(path);
-  const rows = tableRows(getIn(annotation.values?.[path[0] ?? ''], path.slice(1)));
+  // The meaning of the top value (the style's where the object follows it), as the sibling fields read it.
+  const resolved = typeOfAnnotation(project, annotation);
+  const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
+  const rows = tableRows(
+    getIn(values[path[0] ?? ''] as JsonValue | undefined, path.slice(1)),
+  );
   const reasons = issues
     .filter((i) => i.key === key && i.rowId !== undefined)
     .map((i) => issueMessage(project, annotation, i));

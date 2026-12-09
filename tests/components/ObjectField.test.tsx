@@ -5,7 +5,7 @@
 import { act, cleanup, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setFieldValue } from '../../src/model';
+import { setFieldValue, type Project } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { focusedPropertyTarget } from '../../src/app/itemClipboard';
 import { sectionKey } from '../../src/store/ui';
@@ -189,5 +189,50 @@ describe('object section in Details', () => {
     });
     screen.getByRole('button', { name: 'Show or hide variant' }).focus();
     expect(focusedPropertyTarget()).toMatchObject({ kind: 'field', key: 'variant' });
+  });
+
+  /** The project with raw values on `A` (a value the model refuses to write, as an external edit leaves it). */
+  function withValues(project: Project, values: Record<string, unknown>): Project {
+    return {
+      ...project,
+      annotations: project.annotations.map((a) =>
+        a.id === 'A'
+          ? { ...a, values: { ...a.values, ...values } as typeof a.values }
+          : a,
+      ),
+    };
+  }
+
+  function renderRaw(project: Project) {
+    const harness = createHarness(project);
+    renderLive(harness, (p) => (
+      <AnnotationEditor
+        project={p}
+        annotation={annotationOf(p, 'A')}
+        onGoToAnnotation={() => undefined}
+        readOnly={false}
+      />
+    ));
+  }
+
+  it('a hidden top-level object stays listed while a subfield inside it is pending (review finding)', () => {
+    const base = objectProject((raw) => {
+      const fields = raw.layers[0].annotationTypes[0].fields;
+      fields.find((f: { key: string }) => f.key === 'meta').visibleWhen = {
+        title: 'show',
+      };
+    });
+    // `meta.deep` is not an object (an invalid value is pending even while hidden); `title` is empty, so the
+    // condition hides `meta`.
+    renderRaw(withValues(base, { meta: { owner: null, deep: 'x' } }));
+    expect(screen.getByRole('button', { name: 'Show or hide meta' })).toBeTruthy();
+  });
+
+  it('a hidden subfield with a pending item of its own stays listed (review finding)', () => {
+    // `label` only shows for `initial`; its invalid value (a number) is pending while `kind` is `photo`.
+    renderRaw(
+      withValues(objectProject(), { variant: { kind: 'photo', label: 5, url: 'u' } }),
+    );
+    expect(screen.getByLabelText('label')).toBeTruthy();
   });
 });
