@@ -2,4 +2,4 @@
 
 ## Pendências
 
-None yet.
+- **Export in a format dialog (MX3, #4555):** a `marking` format replaces the container picker with a read-only line, "Marking: <label>" (`muted` paragraph), and, with no marking selected, a `notice` paragraph ("Select one marking on the canvas to export it in this format.") with Export disabled. Existing classes and controls only; no new token.
