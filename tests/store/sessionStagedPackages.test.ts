@@ -97,6 +97,7 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     expect(onDisk.sort()).toEqual(
       [
         SPEC_FILE,
+        `${DIR}/icons.json`,
         ...['bracket', 'line', 'frame', 'note', 'text'].flatMap((id) => [
           `${DIR}/components/${id}.json`,
           `${DIR}/docs/${id}.md`,
@@ -156,7 +157,7 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     session = opened.session;
     session.actions.renameProject('Renamed');
     await session.flush();
-    expect((await opened.storage.listSpecDir(DIR)).length).toBe(11);
+    expect((await opened.storage.listSpecDir(DIR)).length).toBe(12);
 
     expect(session.actions.removeSpecialization('notes', 'convert').ok).toBe(true);
     await settle();
@@ -170,7 +171,7 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     session.store.undo();
     await vi.advanceTimersByTimeAsync(300);
     await settle();
-    expect((await opened.storage.listSpecDir(DIR)).length).toBe(11);
+    expect((await opened.storage.listSpecDir(DIR)).length).toBe(12);
   });
 
   it('removing before the first write leaves neither folder nor specialization on disk', async () => {

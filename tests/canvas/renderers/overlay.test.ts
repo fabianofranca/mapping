@@ -6,6 +6,7 @@ import { OverlayRenderer } from '../../../src/canvas/renderers/overlay';
 import { visibleArrowShapes } from '../../../src/canvas/arrowGeometry';
 import type { Placement } from '../../../src/model';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
+import { withLook, withLooksSpec } from '../../model/arrowLookFixtures';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
 beforeAll(installFakeCanvas);
@@ -980,6 +981,31 @@ describe('OverlayRenderer: arrows', () => {
     expect(overlay.selectionOutline.visible()).toBe(false);
     expect([...overlay.handles.values()].every((h) => !h.visible())).toBe(true);
     expect(overlay.linkHandle.visible()).toBe(false);
+  });
+
+  it('selected arrow keeps its declared look: a dashed body stays dashed; a dot or no head gets no triangle', () => {
+    const selected = { selection: { kind: 'arrow', id: 'r1' } } as const;
+    const lookOf = (typeId: string) => {
+      const { overlay, render, visible } = arrowSetup(
+        withLook(withLooksSpec(arrowProject()), 'a1', typeId),
+      );
+      render(selected);
+      const [h] = overlay.arrowHighlightNodes().filter((n) => n.line.visible());
+      return {
+        dash: h?.line.dash(),
+        cap: h?.line.lineCap(),
+        head: visible(overlay.arrowHighlightNodes().map((n) => n.head)),
+      };
+    };
+    expect(lookOf('dash').dash).toEqual([6, 4]);
+    expect(lookOf('dash').head).toHaveLength(1);
+    // Butt caps on the dashed body: a round cap at the selected width would close the gaps.
+    expect(lookOf('dash').cap).toBe('butt');
+    expect(lookOf('plain').cap).toBe('round');
+    expect(lookOf('dot').dash).toEqual([]);
+    expect(lookOf('dot').head).toHaveLength(0);
+    expect(lookOf('bare').head).toHaveLength(0);
+    expect(lookOf('plain').head).toHaveLength(1);
   });
 
   it('handles and highlight at screen size: they divide by the zoom', () => {

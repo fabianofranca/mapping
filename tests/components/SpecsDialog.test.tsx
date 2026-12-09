@@ -1421,7 +1421,7 @@ describe('model messages in the app language (MB3)', () => {
   });
 });
 
-// Update to the built-in version (stage #2081, TX2): the notes library at version 4 (then `notas`) moves to 8.
+// Update to the built-in version (stage #2081, TX2): the notes library at version 4 (then `notas`) moves to 9.
 describe('SpecsDialog: update to the built-in version', () => {
   const v4Text = readFileSync(
     join(process.cwd(), 'tests', 'model', 'fixtures', 'notas-v4.spec.json'),
@@ -1432,7 +1432,7 @@ describe('SpecsDialog: update to the built-in version', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
     return applySpecialization(emptyProject(), parsed.spec, { newId: () => 'LN' });
   };
-  const BUTTON = 'Update to the built-in version (v8)';
+  const BUTTON = 'Update to the built-in version (v9)';
   const setupBundled = (project: Project, readOnly = false) => {
     const harness: Harness = createHarness(project, readOnly);
     const view = renderLive(harness, (p) => (
@@ -1450,12 +1450,12 @@ describe('SpecsDialog: update to the built-in version', () => {
     const { harness, user } = setupBundled(v4Project());
     await user.click(screen.getByRole('button', { name: BUTTON }));
     const dialog = await dialogTitled('Package "Notes"', 30_000);
-    expect(within(dialog).getByText('From version 4 to 8.')).toBeTruthy();
+    expect(within(dialog).getByText('From version 4 to 9.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Update' }));
-    await screen.findByText(/updated to version 8/);
+    await screen.findByText(/updated to version 9/);
     const entry = harness.project().specializations[0];
     expect(entry?.id).toBe('notes');
-    expect(entry?.version).toBe(8);
+    expect(entry?.version).toBe(9);
     expect(
       entry?.spec?.layers.flatMap((l) => l.annotationTypes.map((x) => x.id)),
     ).toContain('text');
@@ -1463,7 +1463,7 @@ describe('SpecsDialog: update to the built-in version', () => {
     expect(harness.project().specializations[0]?.version).toBe(4);
   }, 120_000);
 
-  it('at v8 and on another specialization the button does not exist', () => {
+  it('at v9 and on another specialization the button does not exist', () => {
     const applied = applyBundledLibrary(emptyProject(), NOTES_LIBRARY).project;
     setupBundled(applied);
     expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();

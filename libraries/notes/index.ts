@@ -11,6 +11,7 @@ import lineDoc from './docs/line.md?raw';
 import frameDoc from './docs/frame.md?raw';
 import noteDoc from './docs/note.md?raw';
 import textDoc from './docs/text.md?raw';
+import notesIcons from './icons.json?raw';
 import notesSpec from './notes.spec.json?raw';
 
 /** Identifier of the specialization (`notes.spec.json`). */
@@ -21,6 +22,7 @@ export const NOTES_SPEC_FILE = 'notes.spec.json';
 /** The package files: path relative to the package folder → text. */
 export const NOTES_FILES: ReadonlyMap<string, string> = new Map([
   [NOTES_SPEC_FILE, notesSpec],
+  ['icons.json', notesIcons],
   ['components/note.json', noteComponent],
   ['docs/note.md', noteDoc],
   ['components/text.json', textComponent],
