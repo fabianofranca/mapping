@@ -1,4 +1,5 @@
-import { useMemo } from 'preact/hooks';
+import { computed, type ReadonlySignal } from '@preact/signals';
+import type { ProjectSession } from '../../store/session';
 import { peopleDirectory, type PeopleDirectory } from '../../model';
 import { useOptionalEditor } from '../EditorContext';
 import {
@@ -41,32 +42,39 @@ const EMPTY: PeopleView = {
   mentionItems: [],
 };
 
+const views = new WeakMap<object, ReadonlySignal<PeopleView>>();
+
+/** The view of a session's people, built once per session and rebuilt only when a profile, a conversation or a photo changes. */
+function viewOf(session: ProjectSession): ReadonlySignal<PeopleView> {
+  let view = views.get(session);
+  if (!view) {
+    view = computed(() => {
+      const directory = peopleDirectory(
+        session.people.list.value,
+        session.threads.list.value,
+      );
+      // Reading the photo URLs here subscribes to them: the photos load after the profiles.
+      const photoUrlOf = (person: { id: string }) => session.people.photoUrl(person.id);
+      const options = personOptions(directory, photoUrlOf);
+      return {
+        directory,
+        options,
+        faceOf: (email: string) => personFace(directory, email, photoUrlOf),
+        mentionItems: mentionItems(options),
+      };
+    });
+    views.set(session, view);
+  }
+  return view;
+}
+
 /**
- * The people of the open project. Reading `session.people.list` and `session.threads.list` here subscribes the
- * component, so a profile created or renamed redraws the lists and chips.
+ * The people of the open project: one shared view per session, so an editor that never lists people costs nothing.
+ * Reading it subscribes the component, so a profile created or renamed redraws the lists and chips.
  */
 export function usePeople(): PeopleView {
-  const editor = useOptionalEditor();
-  const session = editor?.session;
-  const profiles = session?.people.list.value;
-  const threads = session?.threads.list.value;
-  // The photos load after the profiles: reading their URLs here subscribes to them, and a new one rebuilds the view.
-  const photos = (profiles ?? [])
-    .map((person) => session?.people.photoUrl(person.id) ?? '')
-    .join('|');
-  return useMemo(() => {
-    if (!session || !profiles || !threads) return EMPTY;
-    const directory = peopleDirectory(profiles, threads);
-    const photoUrlOf = (person: { id: string }) => session.people.photoUrl(person.id);
-    const options = personOptions(directory, photoUrlOf);
-    return {
-      directory,
-      options,
-      faceOf: (email: string) => personFace(directory, email, photoUrlOf),
-      mentionItems: mentionItems(options),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, profiles, threads, photos]);
+  const session = useOptionalEditor()?.session;
+  return session ? viewOf(session).value : EMPTY;
 }
 
 /** What a text editor needs for a field that may take mentions: whether it does, and the people for its `@` list. */
@@ -79,6 +87,7 @@ export interface MentionSupport {
 const NO_MENTIONS: MentionSupport = { enabled: false, items: undefined };
 
 export function useMentions(enabled: boolean): MentionSupport {
-  const people = usePeople();
-  return enabled ? { enabled, items: people.mentionItems } : NO_MENTIONS;
+  const session = useOptionalEditor()?.session;
+  if (!enabled || !session) return NO_MENTIONS;
+  return { enabled, items: viewOf(session).value.mentionItems };
 }

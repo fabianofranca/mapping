@@ -255,6 +255,7 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 | `src/ui/StatusBar.tsx` | "Tentar novamente" of the write error | text link in the message (`.link`) |
 | `src/ui/StatusBar.tsx` | new proposals, notices and open conversations | status bar segment (`.status-item-button`) |
 | `src/ui/ReferencedBy.tsx` | each origin of "Referenciada por" | text link (`.link-button`) |
+| `src/ui/PersonField.tsx` | person rows and "Use <email>" row of the picker | list option (`role="option"`) |
 | `src/ui/PerspectivePicker.tsx` | list row | list option (`role="option"`) |
 | `src/ui/PerspectivePicker.tsx` | perspective trigger | select look (`.menu-trigger`) |
 | `src/ui/ZoomField.tsx` | zoom field | shows the value and goes back to 100% |

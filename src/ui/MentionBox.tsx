@@ -26,6 +26,8 @@ export function MentionBox({ text, enabled, children }: MentionBoxProps) {
       onFocusIn={() => setFocused(true)}
       onFocusOut={(e) => {
         const next = e.relatedTarget;
+        // Focus that leaves with the window (no target, the editor still the active element) is not an edit ending.
+        if (next === null && e.currentTarget.contains(document.activeElement)) return;
         if (!(next instanceof Node) || !e.currentTarget.contains(next)) setFocused(false);
       }}
     >

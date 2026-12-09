@@ -131,18 +131,17 @@ function PersonPicker({ options, chosen, onPick }: PickerProps) {
     />
   );
   return (
-    <div
-      class="person-picker-body"
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' || e.isComposing) return;
-        const email = firstFree?.email ?? offer;
-        if (email === null || email === undefined) return;
-        e.preventDefault();
-        onPick(email);
-      }}
-    >
+    <div class="person-picker-body">
       <TextField
         size="sm"
+        // Enter in the filter picks the first match; on a row it activates that row (the button's own click).
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          const email = firstFree?.email ?? offer;
+          if (email === null || email === undefined) return;
+          e.preventDefault();
+          onPick(email);
+        }}
         aria-label={t('person.filter')}
         value={term}
         onInput={(e) => setTerm(e.currentTarget.value)}
@@ -150,6 +149,7 @@ function PersonPicker({ options, chosen, onPick }: PickerProps) {
       />
       <div role="listbox" aria-label={t('person.picker')} class="person-list">
         {offer !== null && (
+          /* Exception to Button: list option (role="option") (docs/DESIGN-SYSTEM.md, "Loose buttons") */
           <button
             type="button"
             role="option"

@@ -125,4 +125,19 @@ describe('PersonField', () => {
     const group = screen.getByRole('group', { name: 'Watchers' });
     expect(within(group).getByText('Ana Souza')).toBeTruthy();
   });
+
+  it('Enter on a focused row picks that row, not the first match', async () => {
+    const { user, valueOf } = await setupField('owner');
+    await user.click(addButton());
+    optionNamed(/Bruno/)!.focus();
+    await user.keyboard('{Enter}');
+    expect(valueOf('owner')).toBe('bruno@example.com');
+  });
+
+  it('Enter in the filter picks the first match', async () => {
+    const { user, valueOf } = await setupField('owner');
+    await user.click(addButton());
+    await user.type(screen.getByRole('textbox', { name: 'Filter people' }), 'bru{Enter}');
+    expect(valueOf('owner')).toBe('bruno@example.com');
+  });
 });
