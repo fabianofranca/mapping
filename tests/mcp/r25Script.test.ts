@@ -2960,3 +2960,524 @@ describe('R25.134 to R25.135: a fill label in a hug frame (HC5)', () => {
   });
 });
 // AT7-END g6
+
+// AT7-BEGIN g2b
+// R25.75, R25.77, R25.79, R25.81 and R25.89 (stage #4525, phase AT7, group g2b): the libraries `m3-rot`, `m3-sombras`
+// and `m3-just` and their PNGs through the MCP, in the project the app step leaves (`Screens` of 340 x 160 and the Card
+// at (20, 20), 300 x 120).
+
+/** The project `name` the app step leaves: the library applied, `Screens` and the Card added, accepted. */
+async function g2bBuild(
+  name: string,
+  spec: string,
+): Promise<{ dir: string; screensRef: string }> {
+  expect((await call('create_project', { path: name, name })).isError).toBe(false);
+  const dir = join(root, name);
+  const proposed = await propose(connection, name, [
+    { op: 'apply_specialization', file: spec },
+    {
+      op: 'add_container',
+      name: 'Screens',
+      width: 340,
+      height: 160,
+      background: '#FFFFFF',
+    },
+    {
+      op: 'create_marking',
+      container: 'Screens',
+      rect: { x: 20, y: 20, width: 300, height: 120 },
+      annotation: { type: 'material3-compose/card' },
+    },
+  ]);
+  expect(proposed.valid).toBe(true);
+  acceptAllAndApply(dir, proposed.proposal.id);
+  cpSync(join(dir, 'proposals', proposed.proposal.id, 'specs'), join(dir, 'specs'), {
+    recursive: true,
+    force: false,
+  });
+  const project = await g2bProject(name);
+  const screens = (project['containers'] as Doc[]).find((c) => c['name'] === 'Screens')!;
+  return { dir, screensRef: screens['ref'] as string };
+}
+
+/** `get_project`: one `material3-compose/card` marking at (20, 20), 300 x 120, in the container `Screens`. */
+async function g2bProject(name: string): Promise<Doc> {
+  const reply = await call('get_project', { project: name });
+  expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+  return reply.data;
+}
+
+function g2bCheckDisk(dir: string): void {
+  const project = readProject(dir);
+  expect(project.markings).toHaveLength(1);
+  expect(project.markings[0]!.rect).toEqual({ x: 20, y: 20, width: 300, height: 120 });
+  expect(project.annotations).toHaveLength(1);
+  expect(project.annotations[0]!.markingId).toBe(project.markings[0]!.id);
+  expect(project.annotations[0]!.type).toMatchObject({ typeId: 'card' });
+}
+
+async function g2bRender(project: string, ref: string): Promise<Raster> {
+  const reply = await call('render_container', { project, ref, zoom: 1 });
+  expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+  const png = await decodeReply(reply);
+  expect([png.width, png.height]).toEqual([340, 160]);
+  return png;
+}
+
+const g2bAt = (png: Raster, u: number, v: number): string => probe(png, 20, 1, u, v).hex;
+
+const g2bBox = (
+  png: Raster,
+  hex: string,
+  options: { fuzz?: number; area?: number } = {},
+) => {
+  const ink = g1Ink(png, hex, options);
+  expect(ink, `ink of ${hex}`).not.toBeNull();
+  return ink!;
+};
+
+function g2bWithin(value: number, expected: number, tolerance: number): void {
+  expect(Math.abs(value - expected), `${value} vs ${expected}`).toBeLessThanOrEqual(
+    tolerance,
+  );
+}
+
+describe('R25.75 to R25.77: the rotated rectangle (EX3)', () => {
+  let dir = '';
+  let screensRef = '';
+
+  it('R25.75 — the library with $size and rotation validates', async () => {
+    const lib = buildR25Library(root, 'm3-rot');
+    const { data, errors } = await validate('m3-rot');
+    expect(data['valid']).toBe(true);
+    expect(errors).toEqual([]);
+    expect(data['warnings']).toEqual([]);
+    const text = readFileSync(join(lib, 'components', 'card.json'), 'utf8');
+    expect(text).toContain('$size');
+    expect(text).toContain('$mul');
+    expect(text).toContain('"rotation": 45');
+    ({ dir, screensRef } = await g2bBuild('fiel-rot', 'm3-rot'));
+  }, 120_000);
+
+  it('R25.77 — the bar and the rotated box in the MCPs PNG', async () => {
+    const before = snapshot(dir);
+    const project = await g2bProject('fiel-rot');
+    expect(project['containers']).toHaveLength(1);
+    g2bCheckDisk(dir);
+    const png = await g2bRender('fiel-rot', screensRef);
+    expect(g2bAt(png, 100, 25)).toBe('1976D2');
+    expect(g2bAt(png, 172, 25)).toBe('FFFFFF');
+    expect(g2bAt(png, 230, 70)).toBe('D32F2F');
+    expect(g2bAt(png, 244, 84)).toBe('D32F2F');
+    expect(g2bAt(png, 201, 61)).toBe('FFFFFF');
+    const bar = g2bBox(png, '#1976D2');
+    g2bWithin(bar.width, 150, 1);
+    g2bWithin(bar.height, 10, 1);
+    g2bWithin(bar.x, 40, 1);
+    g2bWithin(bar.y, 40, 1);
+    const red = g2bBox(png, '#D32F2F', { fuzz: 15 });
+    expect(red.width).toBeGreaterThanOrEqual(56);
+    expect(red.width).toBeLessThanOrEqual(59);
+    expect(red.height).toBeGreaterThanOrEqual(56);
+    expect(red.height).toBeLessThanOrEqual(59);
+    expect(snapshot(dir)).toEqual(before);
+  });
+});
+
+describe('R25.79 and R25.81: the shadows list and stroke.gap (MF2)', () => {
+  let dir = '';
+  let screensRef = '';
+
+  it('R25.79 — the library with the shadows in a list validates', async () => {
+    buildR25Library(root, 'm3-sombras');
+    const { data, errors } = await validate('m3-sombras');
+    expect(data['valid']).toBe(true);
+    expect(errors).toEqual([]);
+    expect(data['warnings']).toEqual([]);
+    ({ dir, screensRef } = await g2bBuild('fiel-sombras', 'm3-sombras'));
+  }, 120_000);
+
+  it('R25.81 — the shadows and the gap in the MCPs PNG', async () => {
+    const before = snapshot(dir);
+    const project = await g2bProject('fiel-sombras');
+    expect(project['containers']).toHaveLength(1);
+    g2bCheckDisk(dir);
+    const png = await g2bRender('fiel-sombras', screensRef);
+    expect(g2bAt(png, 35, 40)).toBe('FFFFFF');
+    expect(g2bAt(png, 36, 40)).toBe('1976D2');
+    expect(g2bAt(png, 70, 62)).toBe('1976D2');
+    expect(g2bAt(png, 70, 40)).toBe('FFEB3B');
+    const dark = probe(png, 20, 1, 70, 66);
+    expect([dark.r, dark.b]).toEqual([dark.g, dark.g]);
+    expect(dark.g).toBeLessThan(80);
+    const light = probe(png, 20, 1, 70, 72);
+    expect([light.r, light.b]).toEqual([light.g, light.g]);
+    expect(light.g).toBeGreaterThanOrEqual(0xf0);
+    expect(g2bAt(png, 70, 76)).toBe('FFFFFF');
+    expect(g2bAt(png, 164, 31)).toBe('D32F2F');
+    expect(g2bAt(png, 166, 31)).toBe('FFFFFF');
+    expect(g2bAt(png, 168, 31)).toBe('FFFFFF');
+    expect(g2bAt(png, 250, 31)).toBe('D32F2F');
+    expect(g2bAt(png, 150, 30)).toBe('FFFFFF');
+    expect(g2bAt(png, 150, 60)).toBe('D32F2F');
+    expect(g2bAt(png, 269, 89)).toBe('FFFFFF');
+    const blue = g2bBox(png, '#1976D2');
+    g2bWithin(blue.width, 68, 1);
+    g2bWithin(blue.height, 48, 1);
+    g2bWithin(blue.x, 56, 1);
+    g2bWithin(blue.y, 36, 1);
+    const red = g2bBox(png, '#D32F2F');
+    g2bWithin(red.width, 120, 1);
+    g2bWithin(red.height, 60, 1);
+    g2bWithin(red.x, 170, 1);
+    g2bWithin(red.y, 50, 1);
+    expect(snapshot(dir)).toEqual(before);
+  });
+});
+
+describe('R25.89: the composite color and the paragraph (MF5)', () => {
+  it('R25.89 — the composite color and the paragraph in the MCPs PNG', async () => {
+    buildR25Library(root, 'm3-just');
+    const { dir, screensRef } = await g2bBuild('fiel-just', 'm3-just');
+    const before = snapshot(dir);
+    const project = await g2bProject('fiel-just');
+    expect(project['containers']).toHaveLength(1);
+    g2bCheckDisk(dir);
+    const png = await g2bRender('fiel-just', screensRef);
+    const veil = probe(png, 20, 1, 230, 40);
+    expect(veil.hex).toBe('B3A7D1');
+    expect(veil.a).toBe(255);
+    const translucent = probe(png, 20, 1, 230, 70);
+    for (const [k, want] of [0x34, 0x28, 0x52].entries())
+      g2bWithin([translucent.r, translucent.g, translucent.b][k]!, want, 2);
+    const red = g2bBox(png, '#D32F2F', { area: 1 });
+    g2bWithin(red.height, 40, 2);
+    expect(red.width).toBeGreaterThanOrEqual(117);
+    expect(red.width).toBeLessThanOrEqual(121);
+    expect(snapshot(dir)).toEqual(before);
+  }, 120_000);
+});
+// AT7-END g2b
+
+// AT7-BEGIN g3b
+describe('g3b: MC2 top app bar heights through the MCP (the fiel project)', () => {
+  it('R25.96 — the top app bar heights in the MCP PNG, equal to the app', async () => {
+    buildR25Library(root, 'm3-fiel');
+    expect(
+      (await call('create_project', { path: 'fiel-g3b', name: 'fiel-g3b' })).isError,
+    ).toBe(false);
+    const dir = join(root, 'fiel-g3b');
+    const bar = (x: number, style: string) => ({
+      op: 'create_marking',
+      container: 'Lines',
+      rect: { x, y: 0, width: 140, height: 100 },
+      annotation: { type: 'material3-compose/top-app-bar', values: { style } },
+    });
+    const proposed = await propose(connection, 'fiel-g3b', [
+      { op: 'apply_specialization', file: 'm3-fiel' },
+      {
+        op: 'add_container',
+        name: 'Lines',
+        width: 440,
+        height: 100,
+        background: '#FFFFFF',
+      },
+      bar(0, 'small'),
+      bar(150, 'center'),
+      bar(300, 'medium'),
+    ]);
+    acceptAllAndApply(dir, proposed.proposal.id);
+    cpSync(join(dir, 'proposals', proposed.proposal.id, 'specs'), join(dir, 'specs'), {
+      recursive: true,
+      force: false,
+    });
+    const project = await call('get_project', { project: 'fiel-g3b' });
+    const lines = (project.data['containers'] as Doc[]).find(
+      (c) => c['name'] === 'Lines',
+    )!;
+    const hash = hashOf(join(dir, 'mapping.json'));
+    const revision = readJson(join(dir, 'mapping.json'))['revision'];
+    const reply = await call('render_container', {
+      project: 'fiel-g3b',
+      ref: lines['ref'],
+      zoom: 1,
+    });
+    expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+    const png = await decodeReply(reply);
+    // The app (R25.95) measures 48, 68 and 88 units for 1, 2 and 3 lines.
+    const app = [48, 68, 88];
+    [0, 150, 300].forEach((u, i) => {
+      const box = g3Ink(png, g3Crop(1, u, 0, 140, 100), '#B71C1C', 20, 4);
+      expect(box, `red box at ${u}`).not.toBeNull();
+      const h = box!.height / 1;
+      expect(h).toBeGreaterThanOrEqual(app[i]! - 1);
+      expect(h).toBeLessThanOrEqual(app[i]! + 1);
+      expect(Math.abs(h - app[i]!)).toBeLessThanOrEqual(1);
+    });
+    // Disk: mapping.json does not change by rendering.
+    expect(hashOf(join(dir, 'mapping.json'))).toBe(hash);
+    expect(readJson(join(dir, 'mapping.json'))['revision']).toBe(revision);
+    const markings = readJson(join(dir, 'mapping.json'))['markings'] as Doc[];
+    expect(markings).toHaveLength(3);
+  }, 120_000);
+});
+// AT7-END g3b
+
+// AT7-BEGIN g6b
+// R25.121, R25.122, R25.131 and R25.133 (stage #4525, phase AT7, group g6b): the whole Expected of the VL1
+// build and error steps and of the `hug` chip library, on the MCP surface.
+
+const g6bRead = (dir: string, file: string): Doc =>
+  readJson(join(dir, 'components', file));
+
+/** The component files of a library by name, to prove the other ones stay as `m3-tokens` has them. */
+const g6bOthers = (dir: string, except: string): Record<string, string> =>
+  Object.fromEntries(
+    readdirSync(join(dir, 'components'))
+      .filter((f) => f !== except)
+      .map((f) => [f, readFileSync(join(dir, 'components', f), 'utf8')]),
+  );
+
+describe('R25.121 and R25.122: the library with variables and its errors (VL1)', () => {
+  it('R25.121 — build and validate the library with variables', async () => {
+    const tokens = buildR25Library(root, 'm3-tokens');
+    const dir = buildR25Library(root, 'm3-let');
+    const reply = await call('validate_library', { path: 'm3-let' });
+    expect(reply.isError, JSON.stringify(reply.data)).toBe(false);
+    // Response: valid, no error, no warning, level 3 (the `light` and `dark` modes)
+    expect(reply.data['valid']).toBe(true);
+    expect(reply.data['errors']).toEqual([]);
+    expect(reply.data['warnings']).toEqual([]);
+    expect(reply.data['summary']).toMatchObject({ level: 3, types: 50, components: 50 });
+    const spec = readJson(join(dir, 'material3-compose.spec.json'));
+    expect(spec['tokens'].modes).toEqual(['light', 'dark']);
+    // get_component brings the file as it is
+    const got = await call('get_component', {
+      path: 'm3-let',
+      type: 'card',
+      include: ['component'],
+    });
+    expect(got.isError, JSON.stringify(got.data)).toBe(false);
+    const component = got.data['component'] as Doc;
+    const template = component['template'] as Doc;
+    expect(Object.keys(template['let'])).toEqual(['gap', 'tone', 'dot', 'half']);
+    const text = JSON.stringify(component);
+    for (const name of ['gap', 'dot', 'half', 'tone', 'side'])
+      expect(text).toContain(`{"$var":"${name}"}`);
+    expect(text).not.toContain('"#FF9800"}'); // the value is not substituted at read time
+    // Disk
+    const card = g6bRead(dir, 'card.json');
+    expect(card['formatVersion']).toBe(4);
+    expect(Object.keys(card['template'].let)).toEqual(['gap', 'tone', 'dot', 'half']);
+    expect(card['template'].children[1].let).toEqual({ tone: '#2E7D32' });
+    expect(card['template'].children[0].children[0].template.let).toEqual({ side: 20 });
+    expect(Object.keys(card['template'].let)).toContain('tone');
+    expect(g6bOthers(dir, 'card.json')).toEqual(g6bOthers(tokens, 'card.json'));
+    expect(Object.keys(g6bOthers(dir, 'card.json'))).toHaveLength(49);
+  });
+
+  it('R25.122 — the variable errors, with name and path', async () => {
+    buildR25Library(root, 'm3-let');
+    const letDir = join(root, 'm3-let');
+    const before = snapshot(letDir);
+    const cases = {
+      undefined: [['template.children[0].children[0].gap', 'undefined variable: space']],
+      cycle: [['template.let.a', 'variable cycle: a → b → a']],
+      type: [
+        ['template.children[0].children[0].gap.$var(gap).$mul[0]', 'must be a number'],
+      ],
+      name: [['template.let.Gap', 'expected a variable name ([a-z][a-zA-Z0-9]*)']],
+    } as const;
+    for (const [kind, expected] of Object.entries(cases)) {
+      buildR25Library(root, `m3-let-${kind}` as 'm3-let-undefined');
+      const reply = await call('validate_library', { path: `m3-let-${kind}` });
+      expect(reply.isError, kind).toBe(false);
+      expect(reply.data['valid'], kind).toBe(false);
+      expect(reply.data['errors'], kind).toEqual(
+        expected.map(([path, message]) => ({
+          file: 'components/card.json',
+          path,
+          message,
+          severity: 'error',
+        })),
+      );
+    }
+    // v3: every error is the formatVersion one, 16 in total, with the listed paths
+    buildR25Library(root, 'm3-let-v3');
+    const v3 = await call('validate_library', { path: 'm3-let-v3' });
+    expect(v3.data['valid']).toBe(false);
+    const errors = v3.data['errors'] as Issue[];
+    expect(errors).toHaveLength(16);
+    for (const e of errors) {
+      expect(e.message).toBe('only allowed with formatVersion 4');
+      expect(e.file).toBe('components/card.json');
+    }
+    const paths = errors.map((e) => e.path);
+    for (const path of [
+      'template.let',
+      'template.children[0].children[0].template.let',
+      'template.children[1].let',
+      'template.children[0].children[0].gap',
+    ])
+      expect(paths).toContain(path);
+    // m3-let does not change, and is still valid
+    expect(snapshot(letDir)).toEqual(before);
+    const again = await call('validate_library', { path: 'm3-let' });
+    expect(again.data['valid']).toBe(true);
+    expect(again.data['errors']).toEqual([]);
+  });
+});
+
+describe('R25.131 and R25.133: the chip hug library and the MCP numbers', () => {
+  const HUG_WARNING = {
+    file: 'material3-compose.spec.json',
+    path: 'layers[2].annotationTypes[7].fields[4]',
+    severity: 'warning',
+  };
+
+  it('R25.131 — build and validate m3-hug and m3-hug2', async () => {
+    const tokens = buildR25Library(root, 'm3-tokens');
+    const dir = buildR25Library(root, 'm3-hug');
+    buildR25Library(root, 'm3-hug2');
+    for (const id of ['m3-hug', 'm3-hug2']) {
+      const reply = await call('validate_library', { path: id });
+      expect(reply.isError, id).toBe(false);
+      expect(reply.data['valid'], id).toBe(true);
+      expect(reply.data['errors'], id).toEqual([]);
+      expect(reply.data['summary'], id).toMatchObject({ types: 50, components: 50 });
+      const warnings = reply.data['warnings'] as Issue[];
+      expect(warnings, id).toHaveLength(1);
+      expect(warnings[0], id).toMatchObject(HUG_WARNING);
+      expect(warnings[0]!.message).toContain('"interaction"');
+      expect(warnings[0]!.message).toContain('not used by the drawing');
+      expect(JSON.stringify(reply.data), id).not.toMatch(/fill inside hug/);
+    }
+    const got = await call('get_component', {
+      path: 'm3-hug',
+      type: 'chip',
+      include: ['component'],
+    });
+    expect(got.isError, JSON.stringify(got.data)).toBe(false);
+    const component = got.data['component'] as Doc;
+    expect(component['formatVersion']).toBe(4);
+    expect(component['sizing']).toEqual({ width: 'hug' });
+    expect(component['minSize']).toEqual({ width: 96, height: 40 });
+    const template = component['template'] as Doc;
+    expect(template['minWidth']).toBe(96);
+    expect(template['maxWidth']).toBe(136);
+    expect(template['layout'].type).toBe('row');
+    const labels = (template['children'] as Doc[]).filter((c) => c['type'] === 'text');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]!['width']).toBe('fill');
+    // Disk
+    const chip = g6bRead(dir, 'chip.json');
+    expect(chip['formatVersion']).toBe(4);
+    expect(chip['sizing']).toEqual({ width: 'hug' });
+    expect(chip['template'].children.find((c: Doc) => c['type'] === 'text').width).toBe(
+      'fill',
+    );
+    expect(g6bOthers(dir, 'chip.json')).toEqual(g6bOthers(tokens, 'chip.json'));
+    expect(Object.keys(g6bOthers(dir, 'chip.json'))).toHaveLength(49);
+  });
+
+  it('R25.133 — fit_marking and the creation without rect, the same numbers in the MCP', async () => {
+    buildR25Library(root, 'm3-hug');
+    const labels = ['Ok', 'Settings', 'a'.repeat(40)];
+    const names = ['Short', 'Medium', 'Long'];
+    // the fiel-hug project as the app leaves it after R25.132, built through a proposal
+    const built = await g6Build('fiel-hug-g6b', 'm3-hug', [
+      {
+        op: 'add_container',
+        name: 'Hug',
+        width: 400,
+        height: 200,
+        background: '#FFFFFF',
+      },
+      ...labels.map((label, i) => ({
+        op: 'create_marking',
+        container: 'Hug',
+        name: names[i],
+        annotation: { type: 'material3-compose/chip', values: { label } },
+      })),
+    ]);
+    const listed0 = await call('list_markings', { project: 'fiel-hug-g6b' });
+    const placed = readProject(built.dir).markings;
+    const moved = await propose(
+      connection,
+      'fiel-hug-g6b',
+      placed.map((m) => ({
+        op: 'update_marking',
+        marking: (listed0.data['markings'] as Doc[]).find((x) => x['name'] === m.name)![
+          'ref'
+        ],
+        rect: {
+          x: 20,
+          y: 10 + 50 * names.indexOf(m.name ?? ''),
+          width: m.rect.width,
+          height: 40,
+        },
+      })),
+    );
+    acceptAllAndApply(built.dir, moved.proposal.id);
+    expect(placed).toHaveLength(3);
+    const rects = names.map(
+      (n) => readProject(built.dir).markings.find((m) => m.name === n)!.rect,
+    );
+    expect(rects.map((r) => [r.x, r.y, r.width, r.height])).toEqual([
+      [20, 10, 96, 40],
+      [20, 60, 108, 40],
+      [20, 110, 136, 40],
+    ]);
+
+    const listed = await call('list_markings', { project: 'fiel-hug-g6b' });
+    const ref = (name: string) =>
+      (listed.data['markings'] as Doc[]).find((m) => m['name'] === name)![
+        'ref'
+      ] as string;
+    const before = snapshot(built.dir);
+    const revisionBefore = readProject(built.dir).revision;
+    const operations = [
+      ...names.map((n) => ({ op: 'fit_marking', marking: ref(n) })),
+      ...labels.map((label, i) => ({
+        op: 'create_marking',
+        container: 'Hug',
+        name: ['New short', 'New medium', 'New long'][i],
+        annotation: { type: 'material3-compose/chip', values: { label } },
+      })),
+    ];
+    const plan = await call('plan_changes', { project: 'fiel-hug-g6b', operations });
+    expect(plan.isError, JSON.stringify(plan.data)).toBe(false);
+    expect(plan.data['valid']).toBe(true);
+    expect(plan.data['errors'] ?? []).toEqual([]);
+    expect(plan.data['revision']).toBe(revisionBefore);
+    const summary = plan.data['summary'] as string[];
+    const fits = summary.filter((l) =>
+      /already the size of its materialization|Fit the marking/.test(l),
+    );
+    expect(fits).toHaveLength(3);
+    const fit = (name: string) => fits.find((l) => l.includes(`"Hug › ${name}"`))!;
+    expect(fit('Short')).toContain(
+      'is already the size of its materialization (96×40 px at (20, 10)): nothing changes',
+    );
+    expect(fit('Long')).toContain(
+      'is already the size of its materialization (136×40 px at (20, 110)): nothing changes',
+    );
+    expect(fit('Medium')).toMatch(
+      /is already the size of its materialization \(108×40 px at \(20, 60\)\): nothing changes|to its materialization: 108×40 px at \(20, 60\) → (105|106|107|109|110|111)×40 px/,
+    );
+    const created = summary.filter((l) => l.includes('initial size of the component'));
+    expect(created).toHaveLength(3);
+    expect(created.map((l) => /(\d+×\d+)/.exec(l)?.[1])).toEqual([
+      '96×40',
+      '108×40',
+      '136×40',
+    ]);
+    created.forEach((line, i) =>
+      expect(line).toContain(['New short', 'New medium', 'New long'][i]!),
+    );
+    // Disk: a plan writes nothing
+    expect(snapshot(built.dir)).toEqual(before);
+    expect(readProject(built.dir).revision).toBe(revisionBefore);
+  });
+});
+// AT7-END g6b
