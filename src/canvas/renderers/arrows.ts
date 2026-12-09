@@ -588,6 +588,9 @@ export class ArrowRenderer {
       painter.setAttr('lineWidth', (2 * HALO_WIDTH) / zoom);
       painter.fill();
       painter.stroke();
+      // The halos of the arrow look too (dashed bodies, dots), before any stroke: a halo never covers another arrow.
+      paintDashedHalo(painter, strokes, tokens, zoom);
+      paintDotsPass(painter, strokes.dots, tokens, zoom, 'halo');
     }
     // Stroke (of the whole and the short ones) and head in the arrow's color.
     const merged = caches.merge.get(strokes, slim);
@@ -599,8 +602,8 @@ export class ArrowRenderer {
       painter.fill();
     }
     // The two extra passes of the arrow look (decision 15): the dashed bodies and the dots.
-    paintDashed(painter, strokes, merged, tokens, zoom);
-    paintDots(painter, strokes.dots, tokens, zoom);
+    paintDashedLine(painter, merged, tokens, zoom);
+    paintDotsPass(painter, strokes.dots, tokens, zoom, 'fill');
   }
 
   /** Keeps the painted arrows; the still ones keep the array if none changed. */
@@ -809,49 +812,68 @@ function strokeBodies(
   painter.setAttr('lineJoin', 'round');
 }
 
-/**
- * The dashed pass: the halo and the stroke of the dashed bodies, 6 on and 4 off in screen px, with butt caps (a
- * round cap would eat the gaps). The halo is the full arrows' only, as in the solid pass.
- */
-function paintDashed(
+/** The dashed bodies in screen px, 6 on and 4 off, with butt caps (a round cap would eat the gaps). */
+function strokeDashed(
   painter: ArrowPainter,
-  full: ArrowStrokes,
-  merged: ArrowStrokes,
-  tokens: CanvasTokens,
+  bodies: Pick<ArrowStrokes, 'bodies' | 'corners'>,
+  color: string,
+  width: number,
   zoom: number,
 ): void {
-  if (merged.dashedBodies.length === 0 && merged.dashedCorners.length === 0) return;
-  const { arrow: style } = tokens;
+  if (bodies.bodies.length === 0 && bodies.corners.length === 0) return;
   painter.setAttr('lineCap', 'butt');
   painter.setLineDash([DASH_ON / zoom, DASH_OFF / zoom]);
-  const halo = { bodies: full.dashedBodies, corners: full.dashedCorners };
-  strokeBodies(painter, halo, tokens.halo, (style.width + 2 * HALO_WIDTH) / zoom);
-  const line = { bodies: merged.dashedBodies, corners: merged.dashedCorners };
-  strokeBodies(painter, line, style.stroke, style.width / zoom);
+  strokeBodies(painter, bodies, color, width);
   painter.setLineDash([]);
   painter.setAttr('lineCap', 'round');
 }
 
-/** The dots pass: a filled circle at each dot end, with a halo ring, as the head has. */
-function paintDots(
+/** The halo of the dashed bodies (the full arrows' only, as in the solid pass), in the halo pass. */
+function paintDashedHalo(
+  painter: ArrowPainter,
+  full: ArrowStrokes,
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  const bodies = { bodies: full.dashedBodies, corners: full.dashedCorners };
+  strokeDashed(
+    painter,
+    bodies,
+    tokens.halo,
+    (tokens.arrow.width + 2 * HALO_WIDTH) / zoom,
+    zoom,
+  );
+}
+
+/** The stroke of the dashed bodies (the whole and the short ones), in the stroke pass. */
+function paintDashedLine(
+  painter: ArrowPainter,
+  merged: ArrowStrokes,
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  const bodies = { bodies: merged.dashedBodies, corners: merged.dashedCorners };
+  strokeDashed(painter, bodies, tokens.arrow.stroke, tokens.arrow.width / zoom, zoom);
+}
+
+/** The dots: a circle at each dot end, the halo ring in the halo pass and the filled one in the stroke pass. */
+function paintDotsPass(
   painter: ArrowPainter,
   dots: readonly (readonly number[])[],
   tokens: CanvasTokens,
   zoom: number,
+  pass: 'halo' | 'fill',
 ): void {
   if (dots.length === 0) return;
-  const circles = (grow: number, color: string) => {
-    painter.beginPath();
-    for (const [x, y, r] of dots) {
-      const radius = (r as number) + grow;
-      painter.moveTo((x as number) + radius, y as number);
-      painter.arc(x as number, y as number, radius, 0, 2 * Math.PI);
-    }
-    painter.setAttr('fillStyle', color);
-    painter.fill();
-  };
-  circles(HALO_WIDTH / zoom, tokens.halo);
-  circles(0, tokens.arrow.stroke);
+  painter.beginPath();
+  const grow = pass === 'halo' ? HALO_WIDTH / zoom : 0;
+  for (const [x, y, r] of dots) {
+    const radius = (r as number) + grow;
+    painter.moveTo((x as number) + radius, y as number);
+    painter.arc(x as number, y as number, radius, 0, 2 * Math.PI);
+  }
+  painter.setAttr('fillStyle', pass === 'halo' ? tokens.halo : tokens.arrow.stroke);
+  painter.fill();
 }
 
 /** Adds the flat list of points to the path (`closed` closes the head's triangle). */

@@ -993,11 +993,15 @@ describe('OverlayRenderer: arrows', () => {
       const [h] = overlay.arrowHighlightNodes().filter((n) => n.line.visible());
       return {
         dash: h?.line.dash(),
+        cap: h?.line.lineCap(),
         head: visible(overlay.arrowHighlightNodes().map((n) => n.head)),
       };
     };
     expect(lookOf('dash').dash).toEqual([6, 4]);
     expect(lookOf('dash').head).toHaveLength(1);
+    // Butt caps on the dashed body: a round cap at the selected width would close the gaps.
+    expect(lookOf('dash').cap).toBe('butt');
+    expect(lookOf('plain').cap).toBe('round');
     expect(lookOf('dot').dash).toEqual([]);
     expect(lookOf('dot').head).toHaveLength(0);
     expect(lookOf('bare').head).toHaveLength(0);

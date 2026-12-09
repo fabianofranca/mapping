@@ -717,6 +717,8 @@ export class OverlayRenderer {
         strokeWidth: tokens.arrow.widthSelected / zoom,
         // The highlight keeps the declared look: a dashed body stays dashed (same screen-px counts).
         dash: shape.look.line === 'dashed' ? [DASH_ON / zoom, DASH_OFF / zoom] : [],
+        // Butt caps on a dashed body: a round cap at the selected width would eat the gaps.
+        lineCap: shape.look.line === 'dashed' ? 'butt' : 'round',
       });
       node.head.setAttrs({
         // Only an `arrow` end gets the triangle: a dot or no head must not turn into a head on selection.
