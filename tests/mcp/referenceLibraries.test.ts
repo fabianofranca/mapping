@@ -363,7 +363,8 @@ describe('get_reference_file (decision 10)', () => {
   });
 
   it('reads the notes library through NOTES_FILES', () => {
-    const answer = page({ id: 'notes', path: 'components/note.json' });
+    // The note component is longer than the default page (400 lines): ask for the largest page.
+    const answer = page({ id: 'notes', path: 'components/note.json', limit: 2000 });
     expect(answer.text).toBe(
       readFileSync('libraries/notes/components/note.json', 'utf8'),
     );
