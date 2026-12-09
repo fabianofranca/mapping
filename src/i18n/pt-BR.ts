@@ -953,6 +953,8 @@ export const ptBR: Dictionary = {
   'citation.group.annotation': 'Anotações',
   'citation.group.layer': 'Camadas',
   'citation.group.thread': 'Conversas',
+  'citation.group.people': 'Pessoas',
+  'citation.mentionLabel': '{name}, menção',
   'thread.citedIn': 'Citada em',
   'comments.filter.citesSelection': 'Citam a seleção',
   'comments.filter.citesSelectionHint':

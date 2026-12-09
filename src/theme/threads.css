@@ -211,6 +211,20 @@
   cursor: default;
 }
 
+/* Mentions (stage #4149, MN5): the person's chip in the composer editor (drawn with MN4's `.mention-chip`), a
+   single block like a citation, and in a message beside the text. */
+.mention-editor-chip {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  user-select: all;
+  cursor: default;
+}
+
+.thread-message-body .mention-chip {
+  vertical-align: baseline;
+}
+
 .citation-editor {
   overflow-y: auto;
   overflow-wrap: anywhere;

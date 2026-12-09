@@ -19,6 +19,12 @@ export interface ChipSpec {
   readonly title?: string;
 }
 
+/** What an editor mention chip carries (stage #4149, MN5): the email it stores and its accessible name. */
+export interface MentionSpec {
+  readonly email: string;
+  readonly ariaLabel: string;
+}
+
 /** A DOM point (node and offset), like those of a `Range`. */
 export interface Point {
   readonly node: Node;
@@ -30,6 +36,7 @@ export type Direction = 'back' | 'forward';
 const TEXT_NODE = 3;
 const BASE_CLASS = 'citation-chip citation-chip-editor';
 const BROKEN_CLASS = ' citation-chip-broken';
+const MENTION_CLASS = 'mention-editor-chip';
 
 const isText = (node: Node | null | undefined): node is Text =>
   node?.nodeType === TEXT_NODE;
@@ -39,12 +46,26 @@ const isFill = (node: Node | null | undefined): boolean =>
   isBreak(node) && node.hasAttribute(FILL_ATTR);
 
 /** The `<span>` of a citation (non-editable, with the URL in `data-url`). */
-export function isChip(node: Node | null | undefined): node is HTMLElement {
+export function isCitationChip(node: Node | null | undefined): node is HTMLElement {
   return (
     node?.nodeType === 1 &&
     node.nodeName === 'SPAN' &&
     (node as HTMLElement).dataset.url !== undefined
   );
+}
+
+/** The `<span>` of a mention (non-editable, with the email in `data-mention`). */
+export function isMentionChip(node: Node | null | undefined): node is HTMLElement {
+  return (
+    node?.nodeType === 1 &&
+    node.nodeName === 'SPAN' &&
+    (node as HTMLElement).dataset.mention !== undefined
+  );
+}
+
+/** Any chip of the editor, a citation or a mention: what the cursor crosses and Backspace removes whole. */
+export function isChip(node: Node | null | undefined): node is HTMLElement {
+  return isCitationChip(node) || isMentionChip(node);
 }
 
 function applySpec(chip: HTMLElement, spec: ChipSpec): void {
@@ -77,6 +98,31 @@ export function updateChip(chip: HTMLElement, spec: ChipSpec): boolean {
   return !same;
 }
 
+/**
+ * The `<span>` of a mention: the attributes only. Its content (photo and name) is drawn by the editor
+ * (`MentionChip`) and redrawn when the person's name changes.
+ */
+export function createMention(doc: Document, spec: MentionSpec): HTMLSpanElement {
+  const chip = doc.createElement('span');
+  chip.setAttribute('contenteditable', 'false');
+  chip.setAttribute('role', 'img');
+  chip.className = MENTION_CLASS;
+  updateMention(chip, spec);
+  return chip;
+}
+
+/** Updates the mention's attributes; returns whether anything changed. */
+export function updateMention(chip: HTMLElement, spec: MentionSpec): boolean {
+  const same =
+    chip.dataset.mention === spec.email &&
+    chip.getAttribute('aria-label') === spec.ariaLabel;
+  if (!same) {
+    chip.dataset.mention = spec.email;
+    chip.setAttribute('aria-label', spec.ariaLabel);
+  }
+  return !same;
+}
+
 // ------------------------------------------------------------------ DOM → document
 
 const BLOCKS = new Set(['DIV', 'P']);
@@ -89,7 +135,9 @@ function endsWithBreak(out: ComposerPart[]): boolean {
 function readLeaf(node: Node, out: ComposerPart[]): boolean {
   if (isText(node)) {
     out.push({ type: 'text', text: node.data.replaceAll('\u00a0', ' ') });
-  } else if (isChip(node)) {
+  } else if (isMentionChip(node)) {
+    out.push({ type: 'mention', email: node.dataset.mention ?? '' });
+  } else if (isCitationChip(node)) {
     out.push({
       type: 'chip',
       label: node.dataset.label ?? '',
@@ -152,11 +200,14 @@ export function renderParts(
   root: HTMLElement,
   parts: readonly ComposerPart[],
   specOf: (chip: Extract<ComposerPart, { type: 'chip' }>) => ChipSpec,
+  mentionOf: (email: string) => MentionSpec = (email) => ({ email, ariaLabel: email }),
 ): void {
   while (root.firstChild) root.removeChild(root.firstChild);
   const doc = root.ownerDocument;
   for (const part of parts) {
     if (part.type === 'chip') root.append(createChip(doc, specOf(part)));
+    else if (part.type === 'mention')
+      root.append(createMention(doc, mentionOf(part.email)));
     else root.append(...textNodes(doc, part.text));
   }
   syncFill(root);

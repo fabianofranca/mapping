@@ -1,3 +1,4 @@
+import { mentionDisplay, type PeopleLookup } from './mentions';
 import { projectIndex } from './projectIndex';
 import type { Thread, ThreadAnchor } from './thread';
 import { userKey } from './threadUsers';
@@ -27,6 +28,11 @@ export interface ThreadFilter {
   readonly user?: string;
   /** All the words, ignoring case and accents, in the text of the messages. */
   readonly text?: string;
+  /**
+   * The people's current names (stage #4149, MN5): a mention `@[email]` is searched as the `@Name` the message
+   * shows. Without it, as `@email`.
+   */
+  readonly people?: PeopleLookup;
   readonly selection?: ThreadSelectionFilter;
 }
 
@@ -45,9 +51,17 @@ function matchesStatus(thread: Thread, status: ThreadStatusFilter): boolean {
   }
 }
 
-function matchesText(thread: Thread, words: readonly string[]): boolean {
+const NO_PEOPLE: PeopleLookup = new Map();
+
+function matchesText(
+  thread: Thread,
+  words: readonly string[],
+  people: PeopleLookup,
+): boolean {
   if (words.length === 0) return true;
-  const haystack = fold(thread.messages.map((m) => m.text).join('\n'));
+  const haystack = fold(
+    thread.messages.map((m) => mentionDisplay(m.text, people)).join('\n'),
+  );
   return words.every((w) => haystack.includes(w));
 }
 
@@ -105,7 +119,7 @@ export function filterThreads(
       matchesStatus(t, filter.status) &&
       (filter.user === undefined ||
         t.messages.some((m) => userKey(m.author) === filter.user)) &&
-      matchesText(t, words) &&
+      matchesText(t, words, filter.people ?? NO_PEOPLE) &&
       (inSelection === null || inSelection(t)),
   );
 }

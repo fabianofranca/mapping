@@ -2,6 +2,7 @@ import { Fragment, type ComponentChild, type VNode } from 'preact';
 import { useId, useMemo, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
+  extractMentions,
   inlinesToText,
   isLibraryLink,
   parseCatalogMarkdown,
@@ -16,6 +17,8 @@ import {
   type MarkdownListItem,
 } from '../../model';
 import { Icon, type IconName } from '../icons';
+import { MentionChip } from '../MentionChip';
+import { usePeople, type PeopleView } from '../people/usePeople';
 
 export interface MarkdownProps {
   readonly text: string;
@@ -28,6 +31,11 @@ export interface MarkdownProps {
   readonly renderMapping?: (href: string, label: string) => ComponentChild | null;
   /** A simple line break becomes `<br/>` (thread messages); default: becomes a space. */
   readonly lineBreaks?: boolean;
+  /**
+   * A mention `@[email]` in the text (not in code) is drawn as the person's chip with the current name (stage #4149,
+   * MN5; the thread messages). Without it, the text stays as written.
+   */
+  readonly mentions?: boolean;
   /**
    * A Catalog document (the type's document, the free section, a library document): reads with
    * `parseCatalogMarkdown` and draws the front matter row, callouts, do and don't pairs, key numbers,
@@ -42,6 +50,24 @@ interface Ctx {
   readonly ids: ReadonlySet<string>;
   readonly onLink?: (href: string) => void;
   readonly renderMapping?: (href: string, label: string) => ComponentChild | null;
+  /** The project's people when mentions are drawn as chips; `undefined` leaves the text as written. */
+  readonly people?: PeopleView;
+}
+
+/** A text node with its mentions as chips: `Hi @[ana@example.com]` reads "Hi (Ana)". */
+function renderText(text: string, people: PeopleView | undefined): ComponentChild {
+  if (people === undefined) return text;
+  const found = extractMentions(text);
+  if (found.length === 0) return text;
+  const parts: ComponentChild[] = [];
+  let at = 0;
+  for (const mention of found) {
+    if (mention.start > at) parts.push(text.slice(at, mention.start));
+    parts.push(<MentionChip key={mention.start} person={people.faceOf(mention.email)} />);
+    at = mention.end;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
 }
 
 function collectIds(blocks: readonly CatalogBlock[]): Set<string> {
@@ -114,7 +140,7 @@ function renderInlines(nodes: readonly MarkdownInline[], ctx: Ctx): ComponentChi
   return nodes.map((n, i): ComponentChild => {
     switch (n.type) {
       case 'text':
-        return n.text;
+        return renderText(n.text, ctx.people);
       case 'code':
         return <code key={i}>{n.text}</code>;
       case 'strong':
@@ -379,9 +405,11 @@ export function Markdown({
   onLink,
   renderMapping,
   lineBreaks,
+  mentions,
   catalog,
 }: MarkdownProps): VNode {
   const uid = useId();
+  const people = usePeople();
   const { front, blocks } = useMemo(
     () =>
       catalog === true
@@ -397,7 +425,14 @@ export function Markdown({
   );
   const ids = useMemo(() => collectIds(blocks), [blocks]);
   const root = useRef<HTMLDivElement>(null);
-  const ctx: Ctx = { prefix: `md-${uid}-`, root, ids, onLink, renderMapping };
+  const ctx: Ctx = {
+    prefix: `md-${uid}-`,
+    root,
+    ids,
+    onLink,
+    renderMapping,
+    ...(mentions === true ? { people } : {}),
+  };
   return (
     <div class="markdown" ref={root}>
       {front !== null && renderFront(front)}
