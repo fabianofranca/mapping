@@ -1,4 +1,4 @@
-# Tester workflow name — [Não lançado] (épico `epic/tester-workflow-name`)
+# Tester workflow name — 2026-12-09 (épico `epic/tester-workflow-name`)
 
 ## Pendências
 

@@ -1,4 +1,4 @@
-# Tester workflow name — [Não lançado] (épico `epic/tester-workflow-name`, MCP unchanged, schema v30 unchanged)
+# Tester workflow name — 2026-12-09 (épico `epic/tester-workflow-name`, PR #4741, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
