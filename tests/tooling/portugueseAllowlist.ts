@@ -1624,6 +1624,16 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
+    term: 'Entrega integrada (Recomendado)',
+    source: '.agents/skills/detalhar-backlog/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
+    term: 'Etapas separadas',
+    source: '.agents/skills/detalhar-backlog/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
     term: 'Começar nesta ordem (Recomendado)',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'owner-chat',
