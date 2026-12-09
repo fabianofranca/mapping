@@ -901,7 +901,7 @@ describe('propose_changes with the package folder', () => {
 });
 
 // `builtin` (stage #2081, TX2; renamed in stage #3136, MZ5): the notes library at version 4 or 5
-// (then still the `notas` library) moves to the built-in version 8 of `notes`, with the id change.
+// (then still the `notas` library) moves to the built-in version 9 of `notes`, with the id change.
 describe('builtin: update to the built-in version of the notes library', () => {
   const name = 'projetos/notes-v4';
   let dir: string;
@@ -969,7 +969,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
     downgradeToV4();
   });
 
-  it('plan_library_update with builtin: update from 4 to 8, not additive, builtin in the response', async () => {
+  it('plan_library_update with builtin: update from 4 to 9, not additive, builtin in the response', async () => {
     const plan = ok(
       await mcp.call<Plan & { builtin?: string; path?: string }>('plan_library_update', {
         project: name,
@@ -979,7 +979,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(plan.decision).toBe('update');
     expect(plan.specId).toBe('notes');
     expect(plan.from).toBe(4);
-    expect(plan.to).toBe(8);
+    expect(plan.to).toBe(9);
     expect(plan.additive).toBe(false);
     expect(plan.builtin).toBe('notes');
     expect(plan.path).toBeUndefined();
@@ -1008,12 +1008,12 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(byOld.decision).toBe('update');
     expect(byOld.specId).toBe('notes');
     expect(byOld.from).toBe(4);
-    expect(byOld.to).toBe(8);
+    expect(byOld.to).toBe(9);
     expect(byOld.steps).toEqual(byNew.steps);
     expect(byOld.validation).toEqual(byNew.validation);
   });
 
-  it('plan_library_update with builtin on a v5 project: from 5 to 8, not additive, lists the rename steps', async () => {
+  it('plan_library_update with builtin on a v5 project: from 5 to 9, not additive, lists the rename steps', async () => {
     const v5 = 'projetos/notes-v5';
     ok(await mcp.call('create_project', { path: v5, name: 'Notes v5' }));
     const previous = dir;
@@ -1029,7 +1029,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(plan.decision).toBe('update');
     expect(plan.specId).toBe('notes');
     expect(plan.from).toBe(5);
-    expect(plan.to).toBe(8);
+    expect(plan.to).toBe(9);
     expect(plan.additive).toBe(false);
     expect(plan.validation.valid).toBe(true);
     expect(plan.missingMigrations ?? []).toEqual([]);
@@ -1059,7 +1059,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
       },
     ]);
     expect(result.proposed, JSON.stringify(result)).toBe(true);
-    expect(result.summary[0]).toMatch(/Update the specialization "notes" to v8/);
+    expect(result.summary[0]).toMatch(/Update the specialization "notes" to v9/);
     expect(result.files.packages).toEqual([
       expect.objectContaining({ files: 11 }) as unknown,
     ]);
@@ -1076,11 +1076,11 @@ describe('builtin: update to the built-in version of the notes library', () => {
     const applied = applyAccepted(readProject(dir), readProposal(dir, id), NOW);
     if (!applied.ok) throw new Error(JSON.stringify(applied.issues));
     expect(applied.project.specializations.find((s) => s.id === 'notes')?.version).toBe(
-      8,
+      9,
     );
     expect(applied.project.specializations.some((s) => s.id === 'notas')).toBe(false);
     expect(applied.packages).toHaveLength(1);
-    expect(applied.packages[0]).toMatchObject({ specId: 'notes', version: 8 });
+    expect(applied.packages[0]).toMatchObject({ specId: 'notes', version: 9 });
     expect(applied.project.specializations.find((s) => s.id === 'notes')?.file).toBe(
       'specs/notes/notes.spec.json',
     );

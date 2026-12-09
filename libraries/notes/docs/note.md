@@ -20,6 +20,10 @@ The parts are drawn in this order: title, text, rows, text after. A part with no
 - The relation of the note to a screen or an element is an **arrow**, not a field: pull an arrow from the note (or from the element) to the marking of the button, the field or the screen. The data stays in the note; whoever reads the mapping reaches it through the arrows that leave the element. A table of data goes beside the screen it describes and is linked to it by an arrow.
 - The height does not grow on its own with the rows: if the note exceeds the box, the drawing is clipped and the marking gets the pending item that the component does not fit. Enlarge the marking (drag its handles, or type **Width** and **Height**).
 
+## Mentions
+
+The **Title**, the **Text** and the **Text after** accept mentions: typing `@` opens the project's people, and the drawing shows `@Name`. The mention follows the person's current name.
+
 ## Migration from the Table
 
 Version 5 and earlier had a separate **Table** type. Updating the library turns every table into a yellow note with the same title and rows.
