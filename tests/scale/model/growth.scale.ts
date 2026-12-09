@@ -550,8 +550,12 @@ describe('calibrated ratio', () => {
     });
   }
 
-  it('is exported empty: CP1 ships no calibration', () => {
-    expect(Object.keys(GROWTH_REFERENCE_RATIOS)).toEqual([]);
+  it('is exported with a base for each n the scale cases use (CP2, from CI)', () => {
+    expect(Object.keys(GROWTH_REFERENCE_RATIOS).map(Number)).toEqual([
+      20, 250, 1250, 2500,
+    ]);
+    for (const base of Object.values(GROWTH_REFERENCE_RATIOS))
+      expect(base).toBeGreaterThan(1);
   });
 
   it('with no base the divisor is 1', () => {

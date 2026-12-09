@@ -45,10 +45,18 @@ export const GROWTH_N = 1250;
 export const GROWTH_FACTOR = 4;
 
 /**
- * The reference load's 4n/n ratio on an idle runner, by the case's n (the base of the divisor). Empty: no calibration yet, so every
- * divisor is 1. The calibration phase of stage #4724 fills it from the CI logs.
+ * The reference load's 4n/n ratio on the CI runner, by the case's n (the base of the divisor; stage #4724, decision 9). Source: per job,
+ * the median of the reference ratios that the `test:scale` cases printed at that n; the base is the highest per-job median among the
+ * 5 completed `build` jobs of PR #4755 on 2026-12-09 that ran `test:scale` with both bases unset (jobs 148505071625, 148516712758,
+ * 148523636679, 148531422818, 148539726536), rounded up to 0.05: n = 20 4.42 → 4.45, n = 250 4.97 → 5, n = 1,250 7.79 → 7.8,
+ * n = 2,500 9.66 → 9.7. A later recalibration repeats this rule on new CI data. An n with no entry has divisor 1.
  */
-export const GROWTH_REFERENCE_RATIOS: Readonly<Record<number, number>> = {};
+export const GROWTH_REFERENCE_RATIOS: Readonly<Record<number, number>> = {
+  20: 4.45,
+  250: 5,
+  1250: 7.8,
+  2500: 9.7,
+};
 
 /** Largest divisor of the calibrated ratio. */
 const DIVISOR_MAX = 1.5;
