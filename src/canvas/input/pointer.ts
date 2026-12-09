@@ -88,6 +88,7 @@ import {
   type IntentContext,
   type RemovedHit,
 } from './intents';
+import { TOUCH_ARROW_TOLERANCE } from './touch';
 
 export interface PointerInputOptions {
   readonly container: HTMLElement;
@@ -338,7 +339,7 @@ export class PointerInput {
     return this.o.ui.editing.peek();
   }
 
-  private context(rectSelect = false): IntentContext {
+  private context(rectSelect = false, touch = false): IntentContext {
     const { ui, derived } = this.o;
     const project = this.project();
     return {
@@ -354,6 +355,7 @@ export class PointerInput {
       zoom: this.o.viewport.scale,
       spaceDown: this.o.spaceDown(),
       rectSelect,
+      touch,
       perspectiveOpen: this.o.perspectiveOpen?.() ?? false,
     };
   }
@@ -366,12 +368,16 @@ export class PointerInput {
 
   /** The arrows and the zoom for the touch chain (`hitChain`). */
   private arrowHit(project: Project | null): ArrowHit {
-    return { shapes: this.arrowShapes(project), zoom: this.o.viewport.scale };
+    const shapes = this.arrowShapes(project);
+    const { scale: zoom } = this.o.viewport;
+    return this.lastPointerType === 'touch'
+      ? { shapes, zoom, tolerance: TOUCH_ARROW_TOLERANCE }
+      : { shapes, zoom };
   }
 
   /** Intent of a drag starting at `p` (screen); `rectSelect`: Shift pressed with the mouse. */
-  private intentAt(p: Point, rectSelect = false): Intent {
-    return intentAt(this.context(rectSelect), this.o.viewport.toCanvas(p));
+  private intentAt(p: Point, rectSelect = false, touch = false): Intent {
+    return intentAt(this.context(rectSelect, touch), this.o.viewport.toCanvas(p));
   }
 
   /** Mouse Shift+drag (left button) outside review makes the selection rectangle. */
@@ -390,15 +396,9 @@ export class PointerInput {
     // The pin wins over the marking below, and the Comment click does not start a gesture:
     // dragging pans.
     if (this.o.ui.commentArm.peek() !== null || this.pinUnder(p)) return { kind: 'pan' };
-    const intent = this.intentAt(p, this.wantsRectSelect(e));
-    // On a touch screen, dragging over an item (free or locked) pans, like scrolling the
-    // page; handles (resize) and Draw mode stay direct, and the mouse does not change.
-    const dragsItem =
-      intent.kind === 'locked' ||
-      intent.kind === 'move-marking' ||
-      intent.kind === 'move-image' ||
-      intent.kind === 'move-items';
-    return e.pointerType === 'touch' && dragsItem ? { kind: 'pan' } : intent;
+    // A finger moves the selected item and pans anywhere else (decisions 1 and 8 of #4733);
+    // the mouse and the pen keep their behavior (decision 9).
+    return this.intentAt(p, this.wantsRectSelect(e), e.pointerType === 'touch');
   }
 
   private onPointerDown(e: PointerEvent): void {

@@ -52,6 +52,11 @@ import {
   nextInChain,
 } from '../markingGeometry';
 import type { Point } from '../viewport';
+import {
+  TOUCH_ARROW_TOLERANCE,
+  TOUCH_HANDLE_MIN_RADIUS,
+  TOUCH_HANDLE_RADIUS,
+} from './touch';
 
 export { ABSORB_TOLERANCE } from '../containment';
 
@@ -156,6 +161,11 @@ export interface IntentContext {
    * (tips, waypoints, segments; stage #2798, decision 15) continue.
    */
   readonly perspectiveOpen?: boolean;
+  /**
+   * The press is a finger's (decisions 8, 10 and 11 of #4733): the selected item moves from any
+   * point inside it (no `grabTopmost`), a locked one pans, and the handles have the finger's reach.
+   */
+  readonly touch?: boolean;
 }
 
 /**
@@ -168,9 +178,24 @@ export interface IntentContext {
  * in Draw mode stays with the space bar, the middle button and the wheel.
  */
 export function intentAt(ctx: IntentContext, c: Point): Intent {
-  const intent = grabTopmost(ctx, c, baseIntentAt(ctx, c));
+  const intent = ctx.touch
+    ? touchIntent(baseIntentAt(ctx, c))
+    : grabTopmost(ctx, c, baseIntentAt(ctx, c));
   const swap = ctx.rectSelect && ctx.project && !ctx.spaceDown;
   return swap && (intent.kind === 'pan' || intent.kind === 'draw') ? RECT_SELECT : intent;
+}
+
+/** With a finger, the selected item's own intent applies; a locked one pans (decision 11). */
+function touchIntent(intent: Intent): Intent {
+  return intent.kind === 'locked' ? PAN : intent;
+}
+
+/** Marking handle radius (canvas units) for a marking whose smaller side is `minSide` screen px. */
+function markingHandleRadius(ctx: IntentContext, minSide: number): number {
+  const radius = ctx.touch
+    ? handleHitRadius(minSide, TOUCH_HANDLE_RADIUS, TOUCH_HANDLE_MIN_RADIUS)
+    : handleHitRadius(minSide);
+  return radius / ctx.zoom;
 }
 
 /**
@@ -279,10 +304,10 @@ function baseIntentAt(ctx: IntentContext, c: Point): Intent {
     const rect = markingCanvasRect(selected.space.placement, selected.marking.rect);
     // The link handle sits outside the rectangle and also applies when locked: creating the arrow does not change the
     // marking.
-    if (isOnLinkHandle(rect, c, zoom)) {
+    if (isOnLinkHandle(rect, c, zoom, ctx.touch ? TOUCH_HANDLE_RADIUS : undefined)) {
       return { kind: 'arrow-link', markingId: selected.marking.id };
     }
-    const radius = handleHitRadius(Math.min(rect.width, rect.height) * zoom) / zoom;
+    const radius = markingHandleRadius(ctx, Math.min(rect.width, rect.height) * zoom);
     const markingId = selected.marking.id;
     // Locked (it or an ancestor): no handles and no moving. Locked descendants do not
     // count: moving the parent takes them along.
@@ -330,7 +355,7 @@ function multiIntentAt(ctx: IntentContext, project: Project, c: Point): Intent {
   }
   if (selected?.kind === 'marking') {
     const rect = markingCanvasRect(selected.space.placement, selected.marking.rect);
-    const radius = handleHitRadius(Math.min(rect.width, rect.height) * zoom) / zoom;
+    const radius = markingHandleRadius(ctx, Math.min(rect.width, rect.height) * zoom);
     const markingId = selected.marking.id;
     const handle = canEditMarkingGeometry(project, markingId)
       ? markingHandleAt(ctx, markingId, rect, c, radius)
@@ -377,7 +402,9 @@ function arrowIntentAt(
   if (!canEditArrow(project, arrowId)) {
     return arrowsAt([shape], c, ctx.zoom).length > 0 ? LOCKED : null;
   }
-  const handle = arrowHandleAt(shape, c, ctx.zoom);
+  const handle = ctx.touch
+    ? arrowHandleAt(shape, c, ctx.zoom, TOUCH_HANDLE_RADIUS, TOUCH_ARROW_TOLERANCE)
+    : arrowHandleAt(shape, c, ctx.zoom);
   // Every handle works in a perspective too (stage #2798, decision 15): the route goes to its own layout.
   return handle ? { kind: 'arrow-handle', arrowId, handle } : null;
 }
@@ -404,6 +431,8 @@ export type HitItem = NonNullable<Selection>;
 export interface ArrowHit {
   readonly shapes: readonly ArrowShape[];
   readonly zoom: number;
+  /** Screen px from the stroke that still catch the arrow; the mouse's default when absent. */
+  readonly tolerance?: number;
 }
 
 /**
@@ -442,7 +471,7 @@ export function hitChain(
   for (const m of floatingAt(markings, c)) add({ kind: 'marking', id: m.id });
   // The arrows stay above the markings and the containers, and below the floating ones.
   if (arrows) {
-    for (const shape of arrowsAt(arrows.shapes, c, arrows.zoom)) {
+    for (const shape of arrowsAt(arrows.shapes, c, arrows.zoom, arrows.tolerance)) {
       add({ kind: 'arrow', id: shape.arrow.id });
     }
   }
