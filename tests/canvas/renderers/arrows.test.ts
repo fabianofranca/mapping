@@ -4,6 +4,7 @@ import { arrowStrokes, visibleArrowShapes } from '../../../src/canvas/arrowGeome
 import { ArrowRenderer, type ArrowPainter } from '../../../src/canvas/renderers/arrows';
 import { setArrowName, setArrowStyle, type Project } from '../../../src/model';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
+import { withLook, withLooksSpec } from '../../model/arrowLookFixtures';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
 beforeAll(installFakeCanvas);
@@ -22,6 +23,8 @@ function recorder() {
     stroke: () => calls.push(['stroke']),
     fill: () => calls.push(['fill']),
     setAttr: (attr, value) => calls.push(['set', attr, value]),
+    setLineDash: (segments) => calls.push(['setLineDash', [...segments]]),
+    arc: (x, y, radius) => calls.push(['arc', x, y, radius]),
   };
   return { calls, painter };
 }
@@ -215,5 +218,59 @@ describe('ArrowRenderer: label', () => {
     render();
     expect(renderer.label('r1')?.group).toBe(group);
     expect(group?.x()).toBe(x);
+  });
+});
+
+describe('ArrowRenderer: the look of the arrows (stage #4150, RN3)', () => {
+  const looked = () => withLook(withLooksSpec(arrowProject()), 'a1', 'both');
+
+  it('an arrow with the default look paints no dash and no dot (the passes stay the same)', () => {
+    const { render, paint, renderer } = setup();
+    render();
+    const calls = paint();
+    expect(calls.some((c) => c[0] === 'setLineDash' || c[0] === 'arc')).toBe(false);
+    expect(attr(calls, 'lineCap')).toEqual(['round']);
+    expect(renderer.dashed).toBe(0);
+  });
+
+  it('a dashed arrow draws 6 on and 4 off in screen px, dividing by the zoom, with butt caps', () => {
+    const { render, paint, renderer } = setup(
+      withLook(withLooksSpec(arrowProject()), 'a1', 'dash'),
+    );
+    render({ viewport: { x: 0, y: 0, scale: 2 } });
+    const calls = paint();
+    const dashes = calls.filter((c) => c[0] === 'setLineDash').map((c) => c[1]);
+    expect(dashes).toEqual([[3, 2], []]);
+    // The dashed pass: butt caps, then the round ones again.
+    expect(attr(calls, 'lineCap')).toEqual(['round', 'butt', 'round']);
+    expect(renderer.dashed).toBe(1);
+    // The halo and the stroke of the dashed body are inside the dashed section, in the two colors.
+    const open = calls.findIndex((c) => c[0] === 'setLineDash');
+    const close = calls.findIndex((c, i) => i > open && c[0] === 'setLineDash');
+    const inside = calls.slice(open, close);
+    expect(attr(inside, 'strokeStyle')).toEqual([TOKENS.halo, TOKENS.arrow.stroke]);
+  });
+
+  it('a dot end paints a halo circle and a filled one, both at the head size', () => {
+    const { render, paint } = setup(withLook(withLooksSpec(arrowProject()), 'a1', 'dot'));
+    render();
+    const calls = paint();
+    const arcs = calls.filter((c) => c[0] === 'arc');
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0]?.[3]).toBeGreaterThan(arcs[1]?.[3] as number); // the halo is bigger.
+    expect(arcs[1]?.[3]).toBeCloseTo(TOKENS.arrow.head / 2, 6);
+    expect(calls.filter((c) => c[0] === 'closePath')).toHaveLength(0); // no triangle.
+    expect(attr(calls, 'fillStyle').slice(-2)).toEqual([
+      TOKENS.halo,
+      TOKENS.arrow.stroke,
+    ]);
+  });
+
+  it('counts the dashed arrows painted, in the drag group too', () => {
+    const p = withArrow(looked(), 'r2', 'a3', 'b2');
+    const { render, renderer } = setup(p);
+    render();
+    expect(renderer.dashed).toBe(1);
+    expect(renderer.painted).toBe(2);
   });
 });
