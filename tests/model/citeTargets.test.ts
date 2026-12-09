@@ -14,6 +14,7 @@ import {
   type Thread,
   type ThreadAnchor,
 } from '../../src/model';
+import { nestedWorld } from './nestedFixtures';
 import { build } from './refColumnFixtures';
 import { message, sampleThread } from './threadFixtures';
 
@@ -372,5 +373,58 @@ describe('citeCandidates', () => {
         target: c.target,
       });
     }
+  });
+});
+
+// A nested row is cited by its address: each code among the rows of its own table (stage #4119, decision 15).
+describe('nested rows as citation targets', () => {
+  const ctx = ctxOf(nestedWorld(), []);
+  const row = (rowId: string): CitationTarget => ({
+    kind: 'row',
+    annotationId: 'P',
+    key: 'variations',
+    rowId,
+  });
+
+  it.each([
+    ['V1', 'a/p/f/variations/r/v1'],
+    ['O1', 'a/p/f/variations/r/v1/f/options/r/o1'],
+    ['O3', 'a/p/f/variations/r/v2/f/options/r/o3'],
+    ['X1', 'a/p/f/variations/r/v1/f/options/r/o1/f/extras/r/x1'],
+  ])('builds the URL of row %s and it resolves to the same target', (rowId, path) => {
+    const url = urlOf(ctx, row(rowId));
+    expect(url).toBe(`mapping://My%20project/${path}`);
+    expect(resolveCitation(ctx, parseAnyRef(url!)!.ref)).toEqual({
+      found: true,
+      target: row(rowId),
+    });
+  });
+
+  it('a row that is not in the field tree has no URL', () => {
+    expect(urlOf(ctx, row('GONE'))).toBeNull();
+  });
+
+  it('the label of a nested row carries the rows above it', () => {
+    expect(citationLabel(ctx, row('O2'), UNNAMED)).toBe('Color › White');
+    expect(citationLabel(ctx, row('X1'), UNNAMED)).toBe('Color › Black › #1');
+  });
+
+  it('the here group lists the nested rows, each right after its own row', () => {
+    const here = citeCandidates(ctx, '', { kind: 'annotation', id: 'P' }, OPTIONS).filter(
+      (c) => c.group === 'here',
+    );
+    expect(here.map((c) => c.label)).toEqual([
+      'variations',
+      'Color',
+      'Color › Black',
+      'Color › Black › #1',
+      'Color › White',
+      'Size',
+      'Size › #1',
+      'groups',
+    ]);
+    expect(here.filter((c) => c.target.kind === 'row').map((c) => c.target)).toEqual(
+      ['V1', 'O1', 'X1', 'O2', 'V2', 'O3'].map(row),
+    );
   });
 });

@@ -6,6 +6,8 @@ import {
   type ThreadAnchor,
   type ThreadMessage,
 } from './thread';
+import { tableShapeOfField } from './rowAddress';
+import { findTableRow } from './tableTree';
 import { normalizeEmail } from './threadUsers';
 import type { Annotation, Project } from './types';
 
@@ -92,12 +94,15 @@ function resolveItem(idx: ProjectIndex, a: ItemAnchor): AnchorResolution {
   return found(a, { kind: a.kind, id: a.id });
 }
 
-function hasRow(annotation: Annotation, key: string, rowId: string): boolean {
-  const rows = annotation.values?.[key];
-  if (!Array.isArray(rows)) return false;
-  return rows.some(
-    (r) => typeof r === 'object' && r !== null && !Array.isArray(r) && r._id === rowId,
-  );
+/** The row is in the field's tree, at any level (a nested row's `_id` is unique in the whole tree). */
+function hasRow(
+  project: Project,
+  annotation: Annotation,
+  key: string,
+  rowId: string,
+): boolean {
+  const table = tableShapeOfField(project, annotation, key);
+  return findTableRow(annotation.values?.[key], table, rowId) !== null;
 }
 
 function resolvePoint(
@@ -128,7 +133,8 @@ function resolvePart(
   if (a.kind === 'entry' && !idx.entries.get(annotation.id)?.has(a.entryId)) {
     return orphan(a, 'entry');
   }
-  if (a.kind === 'row' && !hasRow(annotation, a.key, a.rowId)) return orphan(a, 'row');
+  if (a.kind === 'row' && !hasRow(project, annotation, a.key, a.rowId))
+    return orphan(a, 'row');
   return found(a, ownerHost(idx, annotation.markingId));
 }
 

@@ -15,6 +15,7 @@ import { imageCanvasRect, rectsOverlap } from '../../src/model/geometry';
 import { r, raw, structureProject } from '../support/structureFixtures';
 import { sampleProject } from './fixtures';
 import { libProject, libSpec } from './libraryMigrationFixtures';
+import { nestedProject } from './nestedFixtures';
 
 function codes(p: Project) {
   return validateProject(p).map((i) => `${i.code}:${i.id}`);
@@ -835,6 +836,15 @@ describe('type styles and icon packs', () => {
     ).toEqual([]);
   });
 
+  it('style-row-id: a stray list of plain values in a cell is not a list of rows', () => {
+    const rows = (value: JsonValue) =>
+      withStyles([style('S1', 'A', { values: { rows: value } })]);
+    expect(issues(rows([{ _id: 'r1', tags: ['a', 'b'] }]))).toEqual([]);
+    expect(issues(rows([{ _id: 'r1', sub: [{ _id: 'r1' }] }]))).toEqual([
+      'style:style-row-id:S1',
+    ]);
+  });
+
   it('style-row-id: a row without a text _id or repeating one; the key is the otherId', () => {
     const rows = (value: JsonValue) =>
       withStyles([style('S1', 'A', { values: { rows: value } })]);
@@ -917,5 +927,50 @@ describe('type styles and icon packs', () => {
     expect(packs(pack('a', { name: 'Icons' }), pack('b', { name: 'ICONS' }))).toEqual([
       'icon-pack:icon-pack-duplicate-name:b',
     ]);
+  });
+});
+
+describe('duplicate-row-id over the tree of a field (stage #4119, NT2)', () => {
+  const withRows = (variations: JsonValue): Project => {
+    const p = nestedProject();
+    return {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'P' ? { ...a, values: { ...a.values, variations } } : a,
+      ),
+    };
+  };
+  const duplicates = (p: Project) =>
+    validateProject(p)
+      .filter((i) => i.code === 'duplicate-row-id')
+      .map((i) => `${i.id}:${i.otherId}`);
+
+  it("is valid when every _id of the tree differs, including a nested row's from a top-level one", () => {
+    const p = withRows([
+      { _id: 'A', options: [{ _id: 'B', extras: [{ _id: 'C' }] }, { _id: 'D' }] },
+      { _id: 'E', options: [{ _id: 'F' }] },
+    ]);
+    expect(duplicates(p)).toEqual([]);
+  });
+
+  it("a nested row that repeats a top-level, a sibling's, or a deeper row is reported once per repeat", () => {
+    const p = withRows([
+      {
+        _id: 'A',
+        options: [{ _id: 'A' }, { _id: 'B', extras: [{ _id: 'B' }, { _id: 'A' }] }],
+      },
+    ]);
+    expect(duplicates(p)).toEqual(['P:A', 'P:B', 'P:A']);
+  });
+
+  it('is not tied to the spec: a nested list in a field of a type that is gone is walked too', () => {
+    const p = withRows([{ _id: 'A', options: [{ _id: 'A' }] }]);
+    const gone: Project = {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'P' ? { ...a, type: { specId: 'gone', typeId: 'gone' } } : a,
+      ),
+    };
+    expect(duplicates(gone)).toEqual(['P:A']);
   });
 });

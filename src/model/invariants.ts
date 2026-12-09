@@ -10,7 +10,7 @@ import {
 import { isValidDensity } from './density';
 import { materializedIds } from './nature';
 import { sameSpace } from './spaces';
-import { tableRows } from './refs';
+import { visitTableTree } from './tableTree';
 import { validateStyles } from './styleInvariants';
 import type { Arrow, Entry, Marking, Perspective, Project, Rect } from './types';
 
@@ -531,11 +531,12 @@ export function validateProject(p: Project): InvariantIssue[] {
       entryIds.add(e.id);
     }
     for (const value of Object.values(a.values ?? {})) {
+      // `_id` is unique in the whole tree of the field: a nested row is read by its shape, as the type may be gone.
       const rowIds = new Set<string>();
-      for (const row of tableRows(value)) {
+      visitTableTree(value, null, ({ row }) => {
         if (rowIds.has(row._id)) annotation('duplicate-row-id', a, row._id);
         rowIds.add(row._id);
-      }
+      });
     }
   }
 

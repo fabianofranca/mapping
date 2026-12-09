@@ -59,6 +59,7 @@ import {
   type WholeObject,
 } from './tokens';
 import { isRecord } from '../isRecord';
+import { TABLE_MAX_DEPTH } from '../tableDepth';
 import { expandVariables, variableSyntaxPaths } from './variables';
 import type { ModelMessageTemplateCode } from '../messages';
 import { componentCodeForText } from '../messages/textLookup';
@@ -2249,7 +2250,7 @@ function checkRepeatLayout(value: Rec, path: string, out: Ctx): void {
     add(out, join(path, 'layout.type'), 'repeat.layout: use row, column or grid');
 }
 
-/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `repeat` or `slot`). */
+/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `slot` or `polyline`; a `repeat` nests from version 4). */
 function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
@@ -2295,8 +2296,9 @@ function runsTablesInRepeat(node: unknown, path: string, found: string[] = []): 
 }
 
 /**
- * The `repeat`s, `slot`s and `polyline`s in a row's template, without entering the `template` of a nested
- * `repeat`: its own `checkRepeat` already reports what is inside (only once).
+ * The `slot`s and `polyline`s in a row's template, without entering the `template` of a nested
+ * `repeat`: its own `checkRepeat` already reports what is inside (only once). A nested `repeat` is valid
+ * from formatVersion 4 (`nestedRepeatIssues`).
  */
 function forbiddenInRepeat(
   node: unknown,
@@ -2304,13 +2306,40 @@ function forbiddenInRepeat(
   found: { path: string; type: string }[] = [],
 ): { path: string; type: string }[] {
   if (!isRecord(node)) return found;
-  if (node.type === 'repeat' || node.type === 'slot' || node.type === 'polyline')
+  if (node.type === 'slot' || node.type === 'polyline')
     found.push({ path: join(path, 'type'), type: node.type });
   if (node.type !== 'repeat' && Array.isArray(node.children))
     node.children.forEach((child: unknown, i) =>
       forbiddenInRepeat(child, `${join(path, 'children')}[${i}]`, found),
     );
   return found;
+}
+
+/**
+ * A `repeat` inside a `repeat`'s `template`: valid from formatVersion 4, up to `TABLE_MAX_DEPTH` levels (the
+ * outermost `repeat` is level 1). Before 4 it keeps the original refusal; the fifth level is
+ * `repeat nests at most 4 levels` at that `repeat`'s path (its content is reported by the `repeat`'s own check).
+ */
+function nestedRepeatIssues(version: unknown, template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const v4 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
+  const walk = (node: unknown, at: string, depth: number): void => {
+    if (!isRecord(node)) return;
+    const level = node.type === 'repeat' ? depth + 1 : depth;
+    if (node.type === 'repeat' && depth > 0) {
+      if (!v4) addIssue(out, join(at, 'type'), 'repeat is not allowed inside a repeat');
+      else if (level === TABLE_MAX_DEPTH + 1)
+        addIssue(out, at, `repeat nests at most ${TABLE_MAX_DEPTH} levels`);
+    }
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) =>
+        walk(c, `${join(at, 'children')}[${i}]`, level),
+      );
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'), level);
+    if (node.type === 'slot') walk(node.fallback, join(at, 'fallback'), level);
+  };
+  walk(template, 'template', 0);
+  return out;
 }
 
 /** The error for every key, node or expression that only exists in formatVersion 4. */
@@ -3395,7 +3424,8 @@ function collectIssues(
     if (!isRecord(input.preview)) add(out, 'preview', 'expected an object');
     else
       for (const [key, v] of Object.entries(input.preview)) {
-        if (Array.isArray(v)) checkPreviewRows(v, join('preview', key), out);
+        if (Array.isArray(v))
+          checkPreviewRows(v, join('preview', key), out, previewDepth(version));
         else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
           add(
             out,
@@ -3442,6 +3472,7 @@ function collectIssues(
     issues.push(...keyExpressionVersionIssues(version, template));
     issues.push(...gradientVersionIssues(version, template));
     issues.push(...noneAlignVersionIssues(version, template));
+    issues.push(...nestedRepeatIssues(version, template));
     issues.push(...tokenVersionIssues(version, template));
     issues.push(...paddingSpacingVersionIssues(version, template));
     issues.push(...negativeGapVersionIssues(version, template));
@@ -3594,13 +3625,24 @@ function slotBoxIssues(template: unknown, slots: readonly RawSlot[]): ComponentI
   return out;
 }
 
-/** Rows of a `table` field's `preview`: objects with text, number or null values. */
-function checkPreviewRows(rows: unknown[], path: string, out: Ctx): void {
+/** How many levels of nested rows a `preview` row may carry: none before formatVersion 4, `TABLE_MAX_DEPTH` from it. */
+function previewDepth(version: unknown): number {
+  const v4 = typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY;
+  return v4 ? TABLE_MAX_DEPTH : 1;
+}
+
+/**
+ * Rows of a `table` field's `preview`: objects with text, number or null values; from formatVersion 4 a cell may be
+ * the list of the rows of a nested table (`depth` is how many levels the rows may still go down, the rows themselves included).
+ */
+function checkPreviewRows(rows: unknown[], path: string, out: Ctx, depth: number): void {
   rows.forEach((row, i) => {
     const at = `${path}[${i}]`;
     if (!isRecord(row)) return add(out, at, 'expected an object (a row)');
     for (const [column, v] of Object.entries(row)) {
-      if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
+      if (Array.isArray(v) && depth > 1)
+        checkPreviewRows(v, join(at, column), out, depth - 1);
+      else if (v !== null && typeof v !== 'string' && !isFiniteNumber(v))
         add(out, join(at, column), 'expected text, a number or null');
     }
   });

@@ -6,8 +6,10 @@ import {
   goToLevel,
   levelsOf,
   openSubTable,
+  locationOfRow,
   schemaOfField,
   selectRow,
+  tableAtDepth,
   tabsOf,
   visibleLevels,
   type TableLocation,
@@ -114,6 +116,83 @@ describe('schemaOfField', () => {
         { key: 'kind', label: 'kind' },
       ],
     });
+  });
+});
+
+describe('schemaOfField with nested columns (formatVersion 34)', () => {
+  type TableField = Extract<SpecField, { type: 'table' }>;
+  const field: TableField = {
+    key: 'variations',
+    label: 'Variations',
+    type: 'table',
+    rowLabel: 'section',
+    columns: [
+      { key: 'section', type: 'string' },
+      {
+        key: 'options',
+        label: 'Options',
+        type: 'table',
+        rowLabel: 'value',
+        columns: [
+          { key: 'value', type: 'string' },
+          { key: 'extras', type: 'table', columns: [{ key: 'note', type: 'string' }] },
+        ],
+      },
+    ],
+  };
+
+  it('fills ColumnSchema.table from a nested column, at every level', () => {
+    const schema = schemaOfField(field);
+    expect(schema.columns[0]).toEqual({ key: 'section', label: 'section' });
+    const options = schema.columns[1]?.table;
+    expect(options).toMatchObject({
+      key: 'options',
+      label: 'Options',
+      rowLabel: 'value',
+    });
+    expect(options?.columns[1]?.table).toMatchObject({
+      key: 'extras',
+      columns: [{ key: 'note', label: 'note' }],
+    });
+  });
+
+  it('tableAtDepth follows the steps down to the nested column, null past a stale step', () => {
+    const steps = [
+      { rowId: 'V1', column: 'options' },
+      { rowId: 'O1', column: 'extras' },
+    ];
+    expect(tableAtDepth(field, steps, 0)).toBe(field);
+    expect(tableAtDepth(field, steps, 1)?.key).toBe('options');
+    expect(tableAtDepth(field, steps, 2)?.key).toBe('extras');
+    expect(tableAtDepth(field, [{ rowId: 'V1', column: 'section' }], 1)).toBeNull();
+    expect(tableAtDepth(field, [{ rowId: 'V1', column: 'gone' }], 1)).toBeNull();
+  });
+
+  it('locationOfRow gives the rows above a nested row as steps and selects the row', () => {
+    const value = [
+      {
+        _id: 'V1',
+        section: 'Color',
+        options: [{ _id: 'O1', value: 'Black', extras: [{ _id: 'X1', note: 'gift' }] }],
+      },
+    ];
+    expect(locationOfRow('P', 'variations', field, value, 'V1')).toEqual({
+      annotationId: 'P',
+      fieldKey: 'variations',
+      steps: [],
+      rowId: 'V1',
+    });
+    expect(locationOfRow('P', 'variations', field, value, 'X1')).toEqual({
+      annotationId: 'P',
+      fieldKey: 'variations',
+      steps: [
+        { rowId: 'V1', column: 'options' },
+        { rowId: 'O1', column: 'extras' },
+      ],
+      rowId: 'X1',
+    });
+    // A row that is gone: level 1 with the row selected (the clamp cuts it).
+    expect(locationOfRow('P', 'variations', field, value, 'ZZ').steps).toEqual([]);
   });
 });
 

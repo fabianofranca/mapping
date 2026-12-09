@@ -78,6 +78,8 @@ export const specMessages = {
   // Fields and columns
   'spec.columnTypeNotAllowed':
     '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
+  // A table that would be level 5 (`TABLE_MAX_DEPTH` is 4; the top-level table is level 1), `formatVersion` 34
+  'spec.tableTooDeep': 'a table nests at most 4 levels; the top-level table is level 1',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
@@ -221,7 +223,7 @@ export const specMessages = {
   'spec.fileFormatExtensionInvalid':
     'invalid extension; use [a-z0-9]+ (lowercase, without the dot)',
   'spec.fileFormatContractInvalid': 'must be 1',
-  'spec.fileFormatScopeInvalid': 'invalid scope; use "project" or "container"',
+  'spec.fileFormatScopeInvalid': 'invalid scope; use "project", "container" or "marking"',
   // Container classes (`containerClasses`, `classes` on a ready-made size, `appliesIn`; formatVersion 21)
   'spec.containerClassSetsShape': 'must be a list of container class sets',
   'spec.containerClassListShape': 'must be a list of classes',
@@ -277,8 +279,9 @@ export const specMessages = {
   'spec.migrationToGreater': 'must be greater than "from" ({from})',
   'spec.migrationToMax': 'cannot exceed "version" ({version})',
   'spec.migrationColumnNotEnum': '"{key}" must be an enum column of the table',
-  'spec.fieldRefManyDots': '"{ref}" has more than one dot; use "field" or "table.column"',
-  'spec.fieldRefEmptyPart': '"{ref}" has an empty part; use "field" or "table.column"',
+  'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} table levels',
+  'spec.fieldRefEmptyPart':
+    '"{ref}" has an empty part; use "field" or a dotted table path such as "table.column"',
   'spec.roleNotOfType': '"{role}" is not a role of the type "{typeId}"',
   'spec.roleStillExists':
     'role "{role}" still exists in the type "{typeId}" in this version',

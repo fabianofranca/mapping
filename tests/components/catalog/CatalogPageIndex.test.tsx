@@ -17,11 +17,11 @@ const catalog = buildCatalog(
 let counter = 0;
 const rasterize = vi.fn(() => `data:image/png;base64,fake${counter++}`);
 
-function open(extra: Partial<Catalog> = {}) {
+function open(extra: Partial<Catalog> = {}, base: Catalog = catalog) {
   const user = userEvent.setup();
   render(
     <CatalogView
-      catalog={{ ...catalog, ...extra }}
+      catalog={{ ...base, ...extra }}
       specId="catalog-page"
       version={1}
       layout="list"
@@ -66,9 +66,35 @@ describe('On this page', () => {
     ).toEqual([
       t('catalog.gallery.title'),
       t('catalog.page.document'),
+      'Usage guide',
       t('catalog.page.properties'),
       t('catalog.playground.title'),
     ]);
+  });
+
+  it('lists the free section only when it has a title (stage #4355, decision 18)', async () => {
+    const untitled = buildCatalog(
+      catalogPageFiles(false, (spec) => {
+        delete (spec.catalogPage as Record<string, unknown>).notesTitle;
+      }).map((f) => ({ path: f.path, text: f.text })),
+      { proofs: false },
+    );
+    const user = open({}, untitled);
+    await user.click(entry('Card'));
+    await user.click(maximize());
+    const labels = within(indexNav()!)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(labels).toEqual([
+      t('catalog.gallery.title'),
+      t('catalog.page.document'),
+      t('catalog.page.properties'),
+      t('catalog.playground.title'),
+    ]);
+    // The section itself is still on the page, reachable by scrolling.
+    expect(
+      screen.getByRole('region', { name: t('catalog.page.notesLabel') }),
+    ).toBeTruthy();
   });
 
   it('clicking an entry moves focus to the section heading', async () => {

@@ -88,8 +88,8 @@ function expectIssue(spec: Json, path: string, message: string): void {
 }
 
 describe('formatVersion 19: the version number', () => {
-  it('33 is the current version and 19 is still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(N + 14);
+  it('38 is the current version and 19 is still accepted', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(N + 19);
     expect(SPEC_FORMAT_VERSIONS).toContain(N);
   });
 });
@@ -219,6 +219,36 @@ describe('copy-field: level 1 (one file)', () => {
       mixed,
     );
     expectIssue(withSteps([copy({ from: 'rows.a', to: 'other.a' })]), `${S0}.to`, mixed);
+  });
+
+  it('nested columns (formatVersion 34): the same table up to the last dot, never across levels', () => {
+    const mixed =
+      '"from" and "to" must both be fields, or both columns of the same table';
+    const nested = (edit?: (spec: Json) => void) => (steps: Json[]) =>
+      withSteps(steps, 34, (spec) => {
+        const type = spec.layers[0].annotationTypes[0];
+        type.fields
+          .find((f: Json) => f.key === 'rows')
+          .columns.push({
+            key: 'sub',
+            type: 'table',
+            columns: [
+              { key: 'x', type: 'string' },
+              { key: 'y', type: 'string' },
+            ],
+          });
+        edit?.(spec);
+      });
+    const build = nested();
+    const ok = parseSpec(build([copy({ from: 'rows.sub.x', to: 'rows.sub.y' })]));
+    expect(ok.ok, ok.ok ? '' : ok.errors.join('\n')).toBe(true);
+    expectIssue(build([copy({ from: 'rows.a', to: 'rows.sub.y' })]), `${S0}.to`, mixed);
+    expectIssue(build([copy({ from: 'rows.sub.x', to: 'rows.b' })]), `${S0}.to`, mixed);
+    expectIssue(
+      build([copy({ from: 'rows.sub.x', to: 'rows.sub.nope' })]),
+      `${S0}.to`,
+      '"rows.sub.nope" is not a column of the table "rows.sub" of the type "chip"',
+    );
   });
 
   it('a table field on either side', () => {

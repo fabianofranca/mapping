@@ -3,6 +3,7 @@ import {
   ModelError,
   approximateMeasurer,
   createDrawingCache,
+  addTableRow,
   addTypedAnnotation,
   applySpecialization,
   codeBlueprint,
@@ -12,12 +13,14 @@ import {
   removeSpecialization,
   setFieldValue,
   setPlatformRepo,
+  setTableCell,
   type BlueprintAnnotation,
   type BlueprintNode,
   type Project,
   type Signature,
 } from '../../src/model';
 import { addChip, addStyle, chipProject, chipSpec } from './styleFixtures';
+import { nestedProject } from './nestedFixtures';
 import { ANDROID_REPO, codeProject, idGen, layerOf, withSpecRepo } from './specFixtures';
 import { a11yMcpLibrary, a11yMcpProject, withAndroid } from '../mcp/a11yProject';
 import { slotsLibrary, slotsProject } from '../mcp/slotsProject';
@@ -688,5 +691,31 @@ describe('codeBlueprint with type styles', () => {
     const a = build(true);
     expect(a.params.find((x) => x.key === 'weight')?.value).toBe(9);
     expect(a.values.weight).toBe(9);
+  });
+});
+
+describe('a nested table argument (stage #4119, NT2, decision 28)', () => {
+  it('is a nested list: each row an object without `_id`, a nested cell a list of its rows', () => {
+    let p = nestedProject((raw) => {
+      raw.platforms = [{ id: 'android', name: 'Android' }];
+      raw.layers[0].annotationTypes[0].code = {
+        android: { symbol: 'com.app.Picker', params: { variations: 'variations' } },
+      };
+    });
+    p = addTableRow(p, 'P', 'variations', 'O1', { rowId: 'V1', column: 'options' });
+    p = setTableCell(p, 'P', 'variations', 'O1', 'value', 'Black');
+    p = setTableCell(p, 'P', 'variations', 'O1', 'state', 'selected');
+    p = addTableRow(p, 'P', 'variations', 'X1', { rowId: 'O1', column: 'extras' });
+    p = setTableCell(p, 'P', 'variations', 'X1', 'note', 'dark');
+    const { root } = codeBlueprint(p, 'M1', 'android');
+    const annotation = nodeOf(root, 'M1').annotations[0];
+    expect(annotation?.values.variations).toEqual([
+      {
+        section: 'Color',
+        options: [{ value: 'Black', state: 'selected', extras: [{ note: 'dark' }] }],
+      },
+      { section: 'Size', options: [] },
+    ]);
+    expect(JSON.stringify(annotation?.params)).not.toContain('_id');
   });
 });

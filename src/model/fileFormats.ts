@@ -1,3 +1,4 @@
+import type { FileFormatScope } from './fileFormatScope';
 import { FORMAT_PLUGIN_CONTRACT } from './formatPlugin';
 import { isRecord } from './isRecord';
 import { isValidCodePath } from './codeLocations';
@@ -14,9 +15,11 @@ import type { z } from 'zod';
 
 /** First `formatVersion` of `fileFormats`. */
 export const FILE_FORMATS_VERSION = 20;
+/** First `formatVersion` that accepts `scope: "marking"` (stage #4555, decision 1). */
+export const MARKING_SCOPE_VERSION = 37;
 // The contract and the limits (`FORMAT_PLUGIN_CONTRACT`, `MAX_PLUGIN_BYTES`) live in `formatPlugin.ts`.
 
-export type FileFormatScope = 'project' | 'container';
+export type { FileFormatScope };
 
 /** An example of a format: a text in the format; `input` (a `.json` projection) feeds `generate`. */
 export interface SpecFileFormatExample {
@@ -36,7 +39,7 @@ export interface SpecFileFormat {
   /** Package path of the plugin, ending in `.js`. */
   plugin: string;
   contract: typeof FORMAT_PLUGIN_CONTRACT;
-  /** What the plugin sees: the whole project (default) or one container. */
+  /** What the plugin sees: the whole project (default), one container or one marking and its descendants. */
   scope?: FileFormatScope;
   description?: string;
   examples?: SpecFileFormatExample[];
@@ -145,10 +148,25 @@ function checkPatterns(
   }
 }
 
-/** `contract` (required, only 1) and `scope` (`project` or `container`). */
+/** `scope` (`project`, `container`, or `marking` from `MARKING_SCOPE_VERSION`). */
+function checkScope(scope: unknown, path: Path, formatVersion: number, add: Add): void {
+  if (scope === undefined || scope === 'project' || scope === 'container') return;
+  if (scope !== 'marking') {
+    return add([...path, 'scope'], specMsg('spec.fileFormatScopeInvalid'));
+  }
+  if (formatVersion < MARKING_SCOPE_VERSION) {
+    add(
+      [...path, 'scope'],
+      specMsg('spec.onlyFormat', { version: String(MARKING_SCOPE_VERSION) }),
+    );
+  }
+}
+
+/** `contract` (required, only 1) and `scope`. */
 function checkValues(
   entry: { readonly [key: string]: unknown },
   path: Path,
+  formatVersion: number,
   add: Add,
 ): void {
   const { contract, scope } = entry;
@@ -156,12 +174,16 @@ function checkValues(
   else if (contract !== FORMAT_PLUGIN_CONTRACT) {
     add([...path, 'contract'], specMsg('spec.fileFormatContractInvalid'));
   }
-  if (scope !== undefined && scope !== 'project' && scope !== 'container') {
-    add([...path, 'scope'], specMsg('spec.fileFormatScopeInvalid'));
-  }
+  checkScope(scope, path, formatVersion, add);
 }
 
-function checkFormat(entry: unknown, path: Path, ids: Set<string>, add: Add): void {
+function checkFormat(
+  entry: unknown,
+  path: Path,
+  ids: Set<string>,
+  formatVersion: number,
+  add: Add,
+): void {
   if (!isRecord(entry)) return add(path, specMsg('spec.mustBeObject'));
   checkUnknownKeys(entry, FORMAT_KEYS, path, add);
   checkText(entry.id, [...path, 'id'], add, true);
@@ -172,7 +194,7 @@ function checkFormat(entry: unknown, path: Path, ids: Set<string>, add: Add): vo
     ext: '.js',
   });
   checkPatterns(entry, path, add);
-  checkValues(entry, path, add);
+  checkValues(entry, path, formatVersion, add);
   checkText(entry.description, [...path, 'description'], add, false);
   checkExamples(entry.examples, [...path, 'examples'], add);
   if (typeof entry.id === 'string' && entry.id !== '') {
@@ -204,6 +226,6 @@ export function checkFileFormats(
   }
   const ids = new Set<string>();
   spec.fileFormats.forEach((entry: unknown, i) =>
-    checkFormat(entry, ['fileFormats', i], ids, add),
+    checkFormat(entry, ['fileFormats', i], ids, spec.formatVersion, add),
   );
 }

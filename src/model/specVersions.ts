@@ -37,7 +37,7 @@ import { templateMessage, type ModelMessageTemplateCode } from './messages';
 // `table` columns count as fields of the type: a removed column, one with a changed `type`, one
 // that became required or a new one already required is a break, with the same code as fields. The
 // `path` points to the column (`layers[0].annotationTypes[1].fields[2].columns[0]`) and the
-// `fieldKey` has the format `table.column`; a migration step covers the column by citing the same
+// `fieldKey` has the format `table.column` (`table.column.subcolumn` for a nested column); a migration step covers the column by citing the same
 // `table.column` in `field`/`from`.
 //
 // Order of the `diffSpecs` list (fixed, the tests depend on it):
@@ -108,7 +108,7 @@ interface Where {
   readonly typeId: string;
   /** Path of the field list (`...annotationTypes[1].fields`) or of the columns (`...columns`). */
   readonly listPath: string;
-  /** Key of the `table` when the list is the columns one. */
+  /** Key of the `table` when the list is the columns one; the dotted path (`variations.options`) for a nested table. */
   readonly tableKey?: string;
 }
 
@@ -210,7 +210,7 @@ function forwardFields(
       forwardFields(
         old.columns,
         field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: field.key },
+        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: base.fieldKey },
         out,
       );
     }
@@ -264,7 +264,7 @@ function goneFields(
       goneFields(
         old.columns,
         field.columns,
-        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: old.key },
+        { typeId: w.typeId, listPath: `${path}.columns`, tableKey: fieldKey },
         out,
       );
     }
@@ -468,30 +468,85 @@ export function diffSpecs(previous: Spec, next: Spec): SpecChange[] {
   return out;
 }
 
-/**
- * The migration chain from `from` to `next.version`: the entries linked by `from → to`, in
- * order. `[]` when `from` is already the new version; `undefined` if the chain is broken (an
- * entry for a version is missing, or the last goes past `next.version`) or there are no `migrations`.
- * It does not trust that `to > from`: an entry that does not advance breaks the chain, instead of looping.
- */
-export function migrationChain(next: Spec, from: number): SpecMigration[] | undefined {
-  if (from === next.version) return [];
-  if (from > next.version) return undefined;
+/** A run of versions with no `migrations` entry: `from` (applied or last step's `to`) up to `to`. */
+export interface SkippedVersions {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The entries to run, in order, and the runs of versions skipped between them. */
+export interface MigrationRoute {
+  readonly chain: SpecMigration[];
+  readonly skipped: SkippedVersions[];
+}
+
+/** The entries of `next` by `from`; with a repeated `from`, the first one stays. */
+function entriesByFrom(next: Spec): Map<number, SpecMigration> {
   const byFrom = new Map<number, SpecMigration>();
   for (const migration of next.migrations ?? []) {
     if (!byFrom.has(migration.from)) byFrom.set(migration.from, migration);
   }
-  const chain: SpecMigration[] = [];
+  return byFrom;
+}
+
+/**
+ * The entry the walk takes from `at`: the one with `from === at`, otherwise the one with the
+ * smallest `from` past `at` and before `version`. `byFrom` keeps the first entry of a repeated `from`.
+ */
+function entryFrom(
+  byFrom: ReadonlyMap<number, SpecMigration>,
+  at: number,
+  version: number,
+): SpecMigration | undefined {
+  let found: SpecMigration | undefined;
+  for (const migration of byFrom.values()) {
+    if (migration.from < at || migration.from >= version) continue;
+    if (found === undefined || migration.from < found.from) found = migration;
+  }
+  return found;
+}
+
+/**
+ * The route from `from` to `next.version` (decision 15 of #4555): at each version, the entry
+ * that starts there is taken; with none, the walk skips ahead to the entry with the smallest
+ * `from` past it (or to the new version when none is left), and the skipped run is listed.
+ * Whether the skipped versions break anything is not decided here: `missingMigrations` checks the
+ * applied copy against the new version.
+ *
+ * - An entry whose `from` is before the version the walk is at (one that straddles the applied
+ *   version) is never taken; with a repeated `from`, the first one wins.
+ * - `[]` and nothing skipped when `from` is already the new version.
+ * - `undefined` when `from` is past the new version, or a taken entry does not advance (`to <= from`)
+ *   or passes `next.version`: it does not loop.
+ */
+export function migrationRoute(next: Spec, from: number): MigrationRoute | undefined {
+  if (from === next.version) return { chain: [], skipped: [] };
+  if (from > next.version) return undefined;
+  const byFrom = entriesByFrom(next);
+  const route: MigrationRoute = { chain: [], skipped: [] };
   let at = from;
   while (at < next.version) {
-    const migration = byFrom.get(at);
-    if (migration === undefined || migration.to <= at || migration.to > next.version) {
-      return undefined;
+    const migration = entryFrom(byFrom, at, next.version);
+    if (migration === undefined) {
+      route.skipped.push({ from: at, to: next.version });
+      break;
     }
-    chain.push(migration);
+    if (migration.to <= migration.from || migration.to > next.version) return undefined;
+    if (migration.from > at) route.skipped.push({ from: at, to: migration.from });
+    route.chain.push(migration);
     at = migration.to;
   }
-  return chain;
+  return route;
+}
+
+/**
+ * The migration chain from `from` to `next.version`: the entries of `migrationRoute`, in order.
+ * Versions without an entry are skipped (a missing entry no longer breaks the chain), so it is `[]`
+ * when `from` is already the new version or there are no `migrations`; `undefined` only when the
+ * route is (`from` past the new version, or an entry that does not advance or goes past it).
+ */
+export function migrationChain(next: Spec, from: number): SpecMigration[] | undefined {
+  return migrationRoute(next, from)?.chain;
 }
 
 /** `true` if `step` covers the break `change` (the table in `migrationFor`). */
@@ -539,7 +594,8 @@ function coversRole(step: SpecMigrationStep, change: SpecChange): boolean {
 }
 
 /**
- * The declared step (in the chain from `from` to `next.version`) that covers the break, if any.
+ * The declared step (in the route from `from` to `next.version`, skipping versions without
+ * entries) that covers the break, if any.
  *
  * | break                        | step that covers it                                            |
  * | ---------------------------- | -------------------------------------------------------------- |
@@ -554,7 +610,7 @@ function coversRole(step: SpecMigrationStep, change: SpecChange): boolean {
  * also has its `field-type`, `field-required` and `removed-option` breaks covered by the step
  * that took it away (it cleared the old values).
  *
- * Additive change or broken chain: `undefined`.
+ * Additive change or no route: `undefined`.
  */
 export function migrationFor(
   next: Spec,
@@ -612,10 +668,10 @@ function clearedIn(
 }
 
 /**
- * The breaks of `diffSpecs(previous, next)` with no step covering them in the chain from
- * `previous.version` to `next.version` (empty list = the contract is fulfilled). Broken chain:
- * all the breaks are missing.
-
+ * The breaks of `diffSpecs(previous, next)` with no step covering them in the route from
+ * `previous.version` to `next.version` (empty list = the contract is fulfilled). The versions the
+ * route skips are proved here, against the applied copy: a break they brought that no later step
+ * covers is missing. No route (`previous.version` past `next.version`): all the breaks are missing.
  */
 export function missingMigrations(previous: Spec, next: Spec): SpecChange[] {
   const chain = migrationChain(next, previous.version) ?? [];

@@ -39,8 +39,6 @@ const EXCEPTIONS: Record<string, string> = {
     'key of the removed codeRef type; rejected in the other types',
   'spec:layers[].annotationTypes[].fields[].columns[].type=codeRef':
     'type removed in stage 9; the parser accepts it only to ignore it and warn',
-  'spec:layers[].annotationTypes[].fields[].columns[].type=table':
-    'the schema declares the column with the shape of the field, but a column of a column does not exist',
   'spec:layers[].annotationTypes[].fields[].columns[].codeOnly':
     'the schema declares the column with the shape of the field, but codeOnly is only valid on a top-level field (a column refuses it)',
   'spec:layers[].annotationTypes[].fields[].columns[].appearance':
@@ -85,6 +83,9 @@ const MISSING_TODAY: string[] = [
   // `catalogPage` at the root (formatVersion 33, stage #4351, CP2; decision 11): no distributed library or example adopts
   // it in this stage. Covered by tests/fixtures/catalog-page/ (CP3), tests/model/catalogPage.test.ts and script R102.
   'spec:catalogPage',
+  // `notes` on a type (formatVersion 38, stage #4355, FN1; decision 23): no distributed library or example adopts it in
+  // this stage. Covered by tests/fixtures/catalog-page/, tests/model/specNotes.test.ts and tests/mcp/getComponentNotes.test.ts.
+  'spec:layers[].annotationTypes[].notes',
   // `usage` on a type (formatVersion 30, stage #3588, FC1; decision 24): no distributed library or example adopts it in
   // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
   // tests/model/specUsage.test.ts and script R81.

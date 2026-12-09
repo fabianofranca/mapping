@@ -2,7 +2,7 @@ import { fold } from './fold';
 import type { InvariantCode, InvariantEntity, InvariantIssue } from './invariants';
 import { isRecord } from './isRecord';
 import { findSpecType } from './specLookup';
-import { iconPackFile } from './styleInvariants';
+import { iconPackFile, isRowList } from './styleInvariants';
 import type { RepairAction, RepairRecord } from './repair';
 import type { Annotation, JsonValue, Project, ProjectIconPack, Style } from './types';
 
@@ -61,17 +61,35 @@ function numbered(name: string, taken: ReadonlySet<string>): string {
 }
 
 /** The rows of a style value with a unique text `_id` each (a missing or repeated one gets a new id). */
-function fixedRows(rows: readonly JsonValue[], newId: () => string): JsonValue[] {
-  const seen = new Set<string>();
+function fixedRows(
+  rows: readonly JsonValue[],
+  newId: () => string,
+  seen: Set<string> = new Set(),
+): JsonValue[] {
   const result: JsonValue[] = [];
   for (const row of rows) {
     if (!isRecord(row)) continue;
     const own = typeof row._id === 'string' && row._id !== '' && !seen.has(row._id);
     const id = own ? (row._id as string) : newId();
     seen.add(id);
-    result.push({ ...row, _id: id });
+    result.push(fixedRow(row, id, newId, seen));
   }
   return result;
+}
+
+/** A row with its `_id` and, in every nested list of rows, ids unique in the whole tree (`seen` is shared). */
+function fixedRow(
+  row: { readonly [key: string]: JsonValue },
+  id: string,
+  newId: () => string,
+  seen: Set<string>,
+): JsonValue {
+  const cells: Record<string, JsonValue> = {};
+  for (const [column, cell] of Object.entries(row)) {
+    cells[column] =
+      column !== '_id' && isRowList(cell) ? fixedRows(cell, newId, seen) : cell;
+  }
+  return { ...cells, _id: id };
 }
 
 /** The values of a style without the `ref` fields' keys, and with sound table rows. */

@@ -12,6 +12,7 @@ import {
   type ThreadAnchor,
 } from '../../src/model';
 import { AGENT, HUMAN, T0, T1, T2, T3, message, sampleThread } from './threadFixtures';
+import { nestedWorld } from './nestedFixtures';
 import { viewProject } from './threadViewFixtures';
 
 const p = viewProject();
@@ -324,5 +325,27 @@ describe('messagePlainText (Last message column)', () => {
 
   it('empty text gives empty', () => {
     expect(messagePlainText('  \n ')).toBe('');
+  });
+});
+
+describe('resolveAnchor: a row of a nested table', () => {
+  const project = nestedWorld();
+  const row = (rowId: string): ThreadAnchor => ({
+    kind: 'row',
+    annotationId: 'P',
+    key: 'variations',
+    rowId,
+  });
+
+  it('finds a row at any level of the field tree, on the marking that holds the annotation', () => {
+    for (const rowId of ['V1', 'O1', 'X1']) {
+      expect(resolveAnchor(project, row(rowId)).orphan).toBe(false);
+    }
+  });
+
+  it('a row that is not in the tree is an orphan row', () => {
+    const resolved = resolveAnchor(project, row('GONE'));
+    expect(resolved.orphan).toBe(true);
+    expect(resolved).toMatchObject({ missing: 'row' });
   });
 });

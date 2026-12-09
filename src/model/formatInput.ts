@@ -1,6 +1,7 @@
 import { containerBackgroundColor } from './containerBackground';
 import { fail } from './errors';
 import type { SpecFileFormat } from './fileFormats';
+import type { FileFormatScope } from './fileFormatScope';
 import {
   FORMAT_PLUGIN_CONTRACT,
   type FormatInput,
@@ -11,6 +12,7 @@ import {
   type FormatInputMarking,
   type FormatInputRow,
   type FormatInputSlot,
+  type FormatInputTarget,
 } from './formatPlugin';
 import {
   formatRef,
@@ -20,7 +22,8 @@ import {
   type ItemKind,
 } from './itemRef';
 import { projectIndex } from './projectIndex';
-import { formatAnyRef } from './refGrammar';
+import { formatAnyRef, type RowPathStep } from './refGrammar';
+import { rowAddress, rowCodesOf, tableShapeOfField } from './rowAddress';
 import { parseRefValue, tableRows } from './refs';
 import { findSpecType } from './specLookup';
 import { resolvedPlain, resolvedValues } from './styleResolve';
@@ -34,6 +37,7 @@ import type {
   Project,
   ProjectContainer,
   RefValue,
+  TableRow,
 } from './types';
 
 // The projection a format plugin receives (stage #1923, decision 13): a stable, versioned view of
@@ -56,11 +60,17 @@ export type FormatSlotDrawings = ReadonlyMap<
 export interface FormatInputOptions {
   /** Name of the project's folder: the project segment of every reference. */
   readonly projectName: string;
-  /** Scope `container`: id of the container the call is about. Scope `project` ignores it. */
+  /** Scope `container`: id of the container the call is about. Scopes `project` and `marking` ignore it. */
   readonly target?: string;
   /**
-   * Scope `container` without a `target`: the projection is the whole project's, with `target` null
-   * (a `parse` that creates the container it reads, as the SDUI screen does). `generate` never asks.
+   * Scope `marking` (`formatVersion` 37): id of the marking the call is about; the projection is that marking and
+   * its descendants. Scopes `project` and `container` ignore it.
+   */
+  readonly marking?: string;
+  /**
+   * Scope `container` without a `target`, or scope `marking` without a `marking`: the projection is the whole
+   * project's, with `target` null (a `parse` that creates what it reads, as the SDUI screen does). `generate`
+   * never asks.
    */
   readonly targetOptional?: boolean;
   readonly drawings?: FormatSlotDrawings;
@@ -92,6 +102,114 @@ function requireTarget(project: Project, target: string | undefined): string {
     : fail('not-found', `container ${target}`);
 }
 
+/** The marking of the scope `marking` call: required and existing (an arrow is not one). */
+function requireMarking(project: Project, marking: string | undefined): Marking {
+  if (marking === undefined) {
+    return fail('invalid-value', 'the format has scope marking: it needs a marking');
+  }
+  return (
+    projectIndex(project).markings.get(marking) ?? fail('not-found', `marking ${marking}`)
+  );
+}
+
+/** The marking and all its descendants (ids), walked iteratively and bounded by the number of markings. */
+function subtreeOf(project: Project, root: string): ReadonlySet<string> {
+  const { children, markings } = projectIndex(project);
+  const found = new Set<string>([root]);
+  const queue = [root];
+  for (let at = 0; at < queue.length && found.size <= markings.size; at++) {
+    for (const child of children.get(queue[at]!) ?? []) {
+      if (found.has(child.id)) continue;
+      found.add(child.id);
+      queue.push(child.id);
+    }
+  }
+  return found;
+}
+
+/** Does the host (a marking, or an arrow that lives where it starts) belong to the subtree? */
+function hostInSubtree(
+  project: Project,
+  subtree: ReadonlySet<string>,
+  host: string,
+): boolean {
+  if (subtree.has(host)) return true;
+  const arrow = projectIndex(project).arrows.get(host);
+  return arrow !== undefined && subtree.has(arrow.from);
+}
+
+/** What a call sees: its annotations, the containers it lists (`null`: those of its markings) and its target. */
+interface Selection {
+  readonly annotations: readonly Annotation[];
+  readonly containers: ReadonlySet<string | null> | null;
+  readonly target:
+    | { readonly container: string; readonly marking?: undefined }
+    | { readonly container: string | null; readonly marking: string }
+    | null;
+}
+
+function containerSelection(
+  project: Project,
+  specId: string,
+  options: FormatInputOptions,
+): Selection {
+  const needsTarget = options.target !== undefined || options.targetOptional !== true;
+  const container = needsTarget ? requireTarget(project, options.target) : null;
+  return {
+    annotations: includedAnnotations(project, specId, container),
+    containers: container === null ? null : new Set([container]),
+    target: container === null ? null : { container },
+  };
+}
+
+function markingSelection(
+  project: Project,
+  specId: string,
+  options: FormatInputOptions,
+): Selection {
+  const optional = options.marking === undefined && options.targetOptional === true;
+  if (optional)
+    return {
+      annotations: includedAnnotations(project, specId, null),
+      containers: null,
+      target: null,
+    };
+  const root = requireMarking(project, options.marking);
+  const subtree = subtreeOf(project, root.id);
+  return {
+    annotations: project.annotations.filter(
+      (a) => a.type?.specId === specId && hostInSubtree(project, subtree, a.markingId),
+    ),
+    containers: new Set([root.containerId]),
+    target: { container: root.containerId, marking: root.id },
+  };
+}
+
+/** The annotations, containers and target of the call, by the format's scope. */
+function selectionOf(
+  project: Project,
+  specId: string,
+  scope: FileFormatScope,
+  options: FormatInputOptions,
+): Selection {
+  if (scope === 'container') return containerSelection(project, specId, options);
+  if (scope === 'marking') return markingSelection(project, specId, options);
+  return {
+    annotations: includedAnnotations(project, specId, null),
+    containers: null,
+    target: null,
+  };
+}
+
+/** The `target` of the projection, with the references of the ids a call was made on. */
+function targetOf(ctx: Context, target: Selection['target']): FormatInputTarget | null {
+  if (target === null) return null;
+  const container = target.container === null ? null : refOf(ctx, 'i', target.container);
+  return target.marking === undefined
+    ? { container: container! }
+    : { container, marking: refOf(ctx, 'm', target.marking) };
+}
+
 /** The context of one projection: the project, how it names itself and the ids that enter. */
 interface Context {
   readonly project: Project;
@@ -99,23 +217,6 @@ interface Context {
   readonly drawings: FormatSlotDrawings | undefined;
   /** Ids of the markings and arrows that hold an included annotation. */
   readonly hosts: ReadonlySet<string>;
-  /** Row codes of each table (`<annotation id>\0<key>`), computed once: a `ref` cell may cite any row. */
-  readonly rowCodes: Map<string, ReadonlyMap<string, string>>;
-}
-
-/** The code of each row of the annotation's table `key`, among that table's rows. */
-function rowCodesOf(
-  ctx: Context,
-  annotation: Annotation,
-  key: string,
-): ReadonlyMap<string, string> {
-  const cacheKey = `${annotation.id}\0${key}`;
-  let codes = ctx.rowCodes.get(cacheKey);
-  if (codes === undefined) {
-    codes = shortCodesFor(tableRows(resolvedOf(ctx, annotation)[key]).map((r) => r._id));
-    ctx.rowCodes.set(cacheKey, codes);
-  }
-  return codes;
 }
 
 /** The meaning of the annotation's fields (a linked field that follows a style carries the style's value). */
@@ -162,12 +263,15 @@ function includedAnnotations(
 
 // ----------------------------------------------------------------------- references in values
 
-/** A row of `owner`'s table `key`, by the code it has among the table's rows. */
+/** A row of `owner`'s table `key` (at any level), by the address its codes give. */
 function rowRefText(ctx: Context, ref: Extract<RefValue, { rowId: string }>): string {
   const owner = projectIndex(ctx.project).annotations.get(ref.annotationId)!;
-  const codes = rowCodesOf(ctx, owner, ref.key);
-  const row = codes.get(ref.rowId) ?? normalizeId(ref.rowId).slice(0, 8);
   const annotation = shortCode(ctx.project, 'a', owner.id);
+  const table = tableShapeOfField(ctx.project, owner, ref.key);
+  const address = rowAddress(owner, annotation, ref.key, table, ref.rowId);
+  if (address) return formatAnyRef(ctx.name, address);
+  const codes = rowCodesOf(resolvedOf(ctx, owner)[ref.key]);
+  const row = codes.get(ref.rowId) ?? normalizeId(ref.rowId).slice(0, 8);
   return formatAnyRef(ctx.name, { type: 'row', annotation, key: ref.key, row });
 }
 
@@ -202,6 +306,78 @@ function cellValue(
   return column.type === 'ref' ? refValueText(ctx, value) : (value ?? null);
 }
 
+/** What a table's rows share: the annotation's code, the field's key and whether the rows come from a style. */
+interface TableSite {
+  readonly code: string;
+  readonly key: string;
+  readonly fromStyle: boolean;
+}
+
+/** The address of a row, read top-down: its code among the field's rows and the levels below it. */
+interface RowWhere {
+  readonly row: string;
+  readonly path: readonly RowPathStep[];
+}
+
+/**
+ * The rows of one table (the field's own, or a nested `table` cell), each with its address and its values. The address
+ * is built top-down from the codes among each table's rows, so a row costs the size of its own table, not the field's.
+ */
+function tableRowsAt(
+  ctx: Context,
+  site: TableSite,
+  columns: readonly SpecColumn[],
+  list: JsonValue | undefined,
+  parent: { readonly at: RowWhere; readonly column: string } | null,
+): FormatInputRow[] {
+  const codes = rowCodesOf(list);
+  return tableRows(list).map((row) => {
+    const code = codes.get(row._id) ?? normalizeId(row._id).slice(0, 8);
+    const at: RowWhere =
+      parent === null
+        ? { row: code, path: [] }
+        : {
+            row: parent.at.row,
+            path: [...parent.at.path, { column: parent.column, row: code }],
+          };
+    return rowAt(ctx, site, columns, row, at);
+  });
+}
+
+/** One row of a table at any level: its address and its values, a nested `table` cell as a list of such rows. */
+function rowAt(
+  ctx: Context,
+  site: TableSite,
+  columns: readonly SpecColumn[],
+  row: TableRow,
+  at: RowWhere,
+): FormatInputRow {
+  return {
+    // A row of a style is the style's, shared by every annotation that follows it: no reference can find it.
+    ref: site.fromStyle
+      ? null
+      : formatAnyRef(ctx.name, {
+          type: 'row',
+          annotation: site.code,
+          key: site.key,
+          row: at.row,
+          ...(at.path.length > 0 ? { path: at.path } : {}),
+        }),
+    values: Object.fromEntries(
+      columns.map((c) => [
+        c.key,
+        c.type === 'table'
+          ? // FormatInputRow is plain JSON: the interface just has no index signature.
+            (tableRowsAt(ctx, site, c.columns, row[c.key], {
+              at,
+              column: c.key,
+            }) as unknown as JsonValue)
+          : cellValue(ctx, c, row[c.key]),
+      ]),
+    ),
+  };
+}
+
 /** Whether the table's rows come from the annotation's style: they are not stored in the annotation. */
 function rowsFromStyle(ctx: Context, annotation: Annotation, key: string): boolean {
   const type = annotation.type
@@ -218,24 +394,18 @@ function rowsOf(
   annotation: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
-  const rows = tableRows(resolvedOf(ctx, annotation)[field.key]);
-  const codes = rowCodesOf(ctx, annotation, field.key);
-  const code = shortCode(ctx.project, 'a', annotation.id);
-  // A row of the style is the style's, shared by every annotation that follows it: no reference can find it.
-  const fromStyle = rowsFromStyle(ctx, annotation, field.key);
-  return rows.map((row) => ({
-    ref: fromStyle
-      ? null
-      : formatAnyRef(ctx.name, {
-          type: 'row',
-          annotation: code,
-          key: field.key,
-          row: codes.get(row._id) ?? normalizeId(row._id).slice(0, 8),
-        }),
-    values: Object.fromEntries(
-      field.columns.map((c) => [c.key, cellValue(ctx, c, row[c.key])]),
-    ),
-  }));
+  const site: TableSite = {
+    code: shortCode(ctx.project, 'a', annotation.id),
+    key: field.key,
+    fromStyle: rowsFromStyle(ctx, annotation, field.key),
+  };
+  return tableRowsAt(
+    ctx,
+    site,
+    field.columns,
+    resolvedOf(ctx, annotation)[field.key],
+    null,
+  );
 }
 
 // ----------------------------------------------------------------------------- the items
@@ -349,8 +519,10 @@ function containerOf(ctx: Context, container: ProjectContainer): FormatInputCont
  * The projection of `project` for the format `formatCite` (`<specId>/<formatId>`): the typed
  * annotations of the format's own specialization (the others and the free layers are left out), the
  * markings and arrows that hold them and the containers of those markings. With scope `container`
- * only the target container and what it holds. Fails with `not-found` for a format or a container
- * the project does not have and with `invalid-value` for scope `container` without a target (unless `targetOptional`).
+ * only the target container and what it holds; with scope `marking` only the target marking, its descendants and the
+ * arrows that start in them. Fails with `not-found` for a format, a container or a marking the project does not
+ * have and with `invalid-value` for scope `container` without a target or scope `marking` without a marking
+ * (unless `targetOptional`).
  */
 export function buildFormatInput(
   project: Project,
@@ -359,23 +531,18 @@ export function buildFormatInput(
 ): FormatInput {
   const { spec, format } = findFileFormat(project, formatCite);
   const scope = format.scope ?? 'project';
-  const needsTarget =
-    scope === 'container' &&
-    (options.target !== undefined || options.targetOptional !== true);
-  const target = needsTarget ? requireTarget(project, options.target) : null;
-  const annotations = includedAnnotations(project, spec.id, target);
+  const selection = selectionOf(project, spec.id, scope, options);
+  const { annotations } = selection;
   const hosts = new Set(annotations.map((a) => a.markingId));
   const ctx: Context = {
     project,
     name: options.projectName,
     drawings: options.drawings,
     hosts,
-    rowCodes: new Map(),
   };
   const markings = project.markings.filter((m) => hosts.has(m.id));
-  const containerIds = new Set(
-    target === null ? markings.map((m) => m.containerId) : [target],
-  );
+  const containerIds =
+    selection.containers ?? new Set<string | null>(markings.map((m) => m.containerId));
   return {
     contract: FORMAT_PLUGIN_CONTRACT,
     format: {
@@ -388,7 +555,7 @@ export function buildFormatInput(
     },
     specialization: spec,
     project: { name: options.projectName },
-    target: target === null ? null : { container: refOf(ctx, 'i', target) },
+    target: targetOf(ctx, selection.target),
     containers: project.containers
       .filter((c) => containerIds.has(c.id))
       .map((c) => containerOf(ctx, c)),
@@ -396,4 +563,23 @@ export function buildFormatInput(
     annotations: annotations.map((a) => annotationOf(ctx, a)),
     arrows: project.arrows.filter((r) => hosts.has(r.id)).map((r) => arrowOf(ctx, r)),
   };
+}
+
+/**
+ * The name of the file a `marking` export writes (without the extension): the first that exists of the marking's
+ * trimmed `name`, the `name` of its first typed annotation (in project order), that annotation's type `name` and the
+ * marking's short code. The MCP and the app sanitize it before adding the extension.
+ */
+export function markingExportName(project: Project, markingId: string): string {
+  const typed = project.annotations.find((a) => a.markingId === markingId && a.type);
+  const candidates = [
+    projectIndex(project).markings.get(markingId)?.name,
+    typed?.name,
+    typed?.type ? findSpecType(project, typed.type)?.type.name : undefined,
+  ];
+  for (const candidate of candidates) {
+    const text = candidate?.trim();
+    if (text) return text;
+  }
+  return shortCode(project, 'm', markingId);
 }

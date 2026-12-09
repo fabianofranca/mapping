@@ -165,7 +165,13 @@ interface FieldLike {
 
 function checkColumns(columns: readonly unknown[], path: Path, env: TokenEnv): void {
   columns.forEach((column, ci) => {
-    if (!isObject(column) || column.type !== 'string') return;
+    if (!isObject(column)) return;
+    // A nested table (`formatVersion` 34): its columns are read the same way, at every level.
+    if (column.type === 'table' && Array.isArray(column.columns)) {
+      checkColumns(column.columns, [...path, 'columns', ci], env);
+      return;
+    }
+    if (column.type !== 'string') return;
     if (Array.isArray(column.suggestions)) {
       checkTokenList(column.suggestions, [...path, 'columns', ci, 'suggestions'], env);
     }

@@ -6,7 +6,7 @@ import {
   getBacklinks,
   parseRefValue,
   projectIndex,
-  refLabel,
+  refPathLabel,
   resolveRef,
   resolvedValues,
   typeOfAnnotation,
@@ -196,7 +196,7 @@ function RefField({
   const text = !hasValue
     ? t('ref.choosePlaceholder')
     : ref && target
-      ? refLabel(project, ref, labelTexts())
+      ? refPathLabel(project, ref, labelTexts())
       : t('ref.broken');
   const layer = target
     ? projectIndex(project).layers.get(target.annotation.layerId)

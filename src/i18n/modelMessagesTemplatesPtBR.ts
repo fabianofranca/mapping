@@ -9,6 +9,23 @@ export const templatePtBR: {
 } = {
   'model.library.notReferenced': 'arquivo não referenciado pela especialização',
   'model.library.emptyDoc': 'documento vazio',
+  'model.library.mdFrontUnclosed': 'linha {line}: o front matter não foi fechado com ---',
+  'model.library.mdFrontKey':
+    'linha {line}: chave de front matter desconhecida "{key}"; use tags, status ou updated',
+  'model.library.mdFrontTags':
+    'linha {line}: no máximo {max} tags de até {length} caracteres',
+  'model.library.mdFrontLength': 'linha {line}: no máximo {length} caracteres',
+  'model.library.mdFrontTagsList':
+    'linha {line}: uma lista de tags não é lida; escreva as tags como tags: [a, b] ou tags: a, b',
+  'model.library.mdCallout':
+    'linha {line}: callout desconhecido "{kind}"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO ou DONT',
+  'model.library.mdCalloutSpace':
+    'linha {line}: ponha um espaço depois de "{kind}"; sem ele a citação aparece como texto simples',
+  'model.library.mdFactsLine':
+    'linha {line}: uma linha de facts precisa de rótulo | valor | dica (a dica é opcional); o bloco aparece como código',
+  'model.library.mdFactsMax':
+    'linha {line}: no máximo {max} facts; o bloco aparece como código',
+  'model.library.mdMore': '… e mais {count}',
   'model.library.fileNotFound': 'arquivo não encontrado: {path}',
   'model.library.notRead': 'o conteúdo do arquivo não foi lido (esperava o texto)',
   'model.library.pluginTooLarge': 'o plugin é maior que {max} bytes ({size} bytes)',
@@ -257,6 +274,8 @@ export const templatePtBR: {
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
+  'model.spec.tableTooDeep':
+    'uma tabela aninha no máximo 4 níveis; a tabela do nível mais externo é o nível 1',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',
@@ -401,7 +420,8 @@ export const templatePtBR: {
   'model.spec.fileFormatExtensionInvalid':
     'extensão inválida; use [a-z0-9]+ (minúsculas, sem o ponto)',
   'model.spec.fileFormatContractInvalid': 'deve ser 1',
-  'model.spec.fileFormatScopeInvalid': 'escopo inválido; use "project" ou "container"',
+  'model.spec.fileFormatScopeInvalid':
+    'escopo inválido; use "project", "container" ou "marking"',
   'model.spec.containerClassSetsShape':
     'deve ser uma lista de conjuntos de classes de contêiner',
   'model.spec.containerClassListShape': 'deve ser uma lista de classes',
@@ -519,10 +539,9 @@ export const templatePtBR: {
   'model.spec.migrationToGreater': 'deve ser maior que "from" ({from})',
   'model.spec.migrationToMax': 'não pode passar de "version" ({version})',
   'model.spec.migrationColumnNotEnum': '"{key}" deve ser uma coluna enum da tabela',
-  'model.spec.fieldRefManyDots':
-    '"{ref}" tem mais de um ponto; use "campo" ou "tabela.coluna"',
+  'model.spec.fieldRefTooDeep': '"{ref}" passa de {max} níveis de tabela',
   'model.spec.fieldRefEmptyPart':
-    '"{ref}" tem uma parte vazia; use "campo" ou "tabela.coluna"',
+    '"{ref}" tem uma parte vazia; use "campo" ou um caminho de tabela como "tabela.coluna"',
   'model.spec.roleNotOfType': '"{role}" não é um papel do tipo "{typeId}"',
   'model.spec.roleStillExists':
     'papel "{role}" ainda existe no tipo "{typeId}" nesta versão',
@@ -971,6 +990,8 @@ export const templatePtBR: {
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',
   'model.engine.repeatLimited': 'repeat limitado a {limit} linhas: {name}',
+  'model.engine.repeatTotalLimited':
+    'repeats limitados a {limit} linhas no total: {name}',
   'model.engine.typeNoComponent': '{path}: tipo sem componente: {typeId}',
   'model.engine.childrenIgnored': '{path}: filhos ignorados (componente sem slot)',
   'model.engine.fillInHugUsing': '{path}: fill dentro de hug: usando hug',

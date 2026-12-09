@@ -50,8 +50,10 @@ import { describe, expect, it } from 'vitest';
 // SF4 of #4378 raised it by 1,000 (303,000 -> 304,000): the `data-shared-status` line of appendix A (358 characters, in the base every block reads) took block 2, the roomiest, from 302,984 to 303,342.
 // SF7 of #4378 raised it by 8,000 (304,000 -> 312,000): the new script R106 (18 steps, about 18.5 thousand characters) fits no block of 304,000; block 7, the roomiest (293,256), measures 311,762 with it.
 // SM of #4378 (merge of main into the epic of #4378, at the closing) kept the ceiling at 312,000: R102 (from main, 16 steps) and R106 (from the epic, 18 steps) together took block 7 to 325,534; R102 went to block 5 (310,009) and R106 stayed in block 7 (311,886).
-// AT1 of #4525 raised it by 2,000 (312,000 -> 314,000): the bullet of the `**Automated:**` mark (1.1 thousand characters in the introduction of section 8, in every guide) took block 7 to 313,019.
-const MAX_BLOCK_GUIDE_CHARS = 314_000;
+// Closing of #4119 (merge of main into the epic of #4119) raised it by 14,000 (312,000 -> 326,000): R94 (17 steps, about 26,800 characters, from the epic) and R102 (16 steps) together took block 5 to 336,746; R94 went to block 4, the roomiest (298,227), which measures 324,964 with it, and block 5 went back to 310,009.
+// Closing of #4355 (merge of main into the epic of #4355): R110 (from main) stayed in block 6, which measures 331,086 with R105 and exceeds 326,000; R105 (17 steps, from the epic) went to block 1, which measures 316,000 with it and keeps its base under the base ceiling (blocks 2 and 3 pass 50,000 with it).
+// AT1 of #4525 (before the merge of main) had raised it by 2,000 (312,000 -> 314,000) for the bullet of the `**Automated:**` mark (1.1 thousand characters in the introduction of section 8, in every guide); the merge of main (326,000) holds it.
+const MAX_BLOCK_GUIDE_CHARS = 326_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -77,7 +79,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R106), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R110), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -170,7 +172,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R106 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R110 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -195,10 +197,13 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
+    expect(steps.filter((s) => s.startsWith('R110.'))).toHaveLength(16);
+    expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
   });
 
-  it('every step from R0 to R106 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R110 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

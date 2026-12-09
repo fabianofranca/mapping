@@ -131,6 +131,10 @@ export function requireValid(report: LibraryReport): readonly LibraryIssue[] {
 // ---------------------------------------------------------------------------
 // Update: the contract before proposing
 
+/** What to do about a refused update (`spec-missing-migrations`), in the error and the plan. */
+const REFUSAL_HINT =
+  'declare a step for each listed break in an entry of `migrations` that starts at the applied version or later (versions without an entry are skipped and checked against the applied copy), validate with validate_library (previous = the applied copy) and check with plan_library_update';
+
 /**
  * Checks what `updateSpecialization` would require and returns the impact: the specialization must
  * be applied, the version must grow, and a break without a migration (v4 with the applied copy
@@ -159,11 +163,16 @@ export function checkUpdate(p: Project, spec: Spec): SpecUpdateImpact {
         from: applied.version,
         to: spec.version,
         missingMigrations: missingView(impact.missingMigrations),
-        hint: `declare in \`migrations\` an entry with \`from: ${applied.version}\` and \`to: ${spec.version}\` with a step for each listed break, validate with validate_library (previous = the applied copy) and check with plan_library_update`,
+        skippedVersions: skippedView(impact.skipped),
+        hint: REFUSAL_HINT,
       },
     );
   }
   return impact;
+}
+
+function skippedView(skipped: SpecUpdateImpact['skipped']): Json[] {
+  return skipped.map((s) => ({ from: s.from, to: s.to }));
 }
 
 function missingView(changes: readonly SpecChange[]): Json[] {
@@ -323,6 +332,7 @@ function updateView(refs: Refs, impact: SpecUpdateImpact): Json {
     comparable: impact.comparable,
     missingMigrations: missingView(impact.missingMigrations),
     missingMigrationsTotal: impact.missingMigrations.length,
+    skippedVersions: skippedView(impact.skipped),
     changes: limited(impact.changes).map(changeView),
     changesTotal: impact.changes.length,
     steps: stepViews(refs, impact),
@@ -387,7 +397,7 @@ function updateHint(impact: SpecUpdateImpact, valid: boolean, via: string): stri
   }
   if (impact.refused) {
     steps.push(
-      `declare \`migrations\` for each break in \`missingMigrations\` (one step per break: rename-type, remove-type, rename-field, remove-field, map-values, fill-field, rename-role, remove-role or set-role) and run plan_library_update again; update_specialization is refused while any is missing`,
+      `declare a step for each break in \`missingMigrations\` (one step per break: rename-type, remove-type, rename-field, remove-field, map-values, fill-field, rename-role, remove-role or set-role) in an entry of \`migrations\` that starts at the applied version or later (versions without an entry are skipped and checked against the applied copy: \`skippedVersions\`) and run plan_library_update again; update_specialization is refused while any is missing`,
     );
   } else if (impact.additive) {
     steps.push(additiveHint(impact, via));

@@ -15,7 +15,8 @@ import {
   type ImportFile,
   type ImportInFormatDeps,
 } from '../../src/store/formatActions';
-import { formatProject } from '../model/formatFixtures';
+import { formatProject, FORMAT_SPEC_ID } from '../model/formatFixtures';
+import { MARKING_SCOPE_VERSION, type Project } from '../../src/model';
 
 // Export in a format (stage #2035, AF3, decisions 7 and 11): the pending changes are saved before
 // the plugin runs (and a save that fails stops it), the projection is the project's or the
@@ -483,6 +484,71 @@ describe('previewImport', () => {
       file('x'),
     );
     expect(result).toEqual({ ok: false, error: { kind: 'project' } });
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+// Scope `marking` (stage #4555, MX3, decision 12): the projection is one marking's subtree and the
+// file is named by `markingExportName`.
+describe('exportInFormat, scope marking', () => {
+  const tree: FormatChoice = {
+    ...openapi,
+    ref: 'data-model/tree',
+    formatId: 'tree',
+    name: 'Tree',
+    extension: 'json',
+    scope: 'marking',
+  };
+  function withTree(): Project {
+    const base = formatProject();
+    return {
+      ...base,
+      specializations: base.specializations.map((s) =>
+        s.spec === null || s.spec.id !== FORMAT_SPEC_ID
+          ? s
+          : {
+              ...s,
+              spec: {
+                ...s.spec,
+                formatVersion: MARKING_SCOPE_VERSION,
+                fileFormats: [
+                  ...(s.spec.fileFormats ?? []),
+                  {
+                    id: 'tree',
+                    name: 'Tree',
+                    extension: 'json',
+                    plugin: 'plugins/tree.js',
+                    contract: 1 as const,
+                    scope: 'marking' as const,
+                  },
+                ],
+              },
+            },
+      ),
+    };
+  }
+
+  it('exports the subtree of the marking and names the file by markingExportName', async () => {
+    const { deps, run } = setup();
+    const result = await exportInFormat(
+      { ...deps, project: () => withTree() },
+      tree,
+      null,
+      'M2',
+    );
+    if (!result.ok) throw new Error('expected a file');
+    expect(result.file.name).toBe('Middle.json');
+    const input = inputOf(run);
+    expect(input.target).toMatchObject({ marking: expect.stringMatching(/\/m\/m2$/) });
+    expect(input.markings.length).toBeGreaterThan(0);
+  });
+
+  it('a marking the project no longer has gives { kind: marking } and no run', async () => {
+    const { deps, run } = setup();
+    const gone = { ...deps, project: () => withTree() };
+    const expected = { ok: false, error: { kind: 'marking' } };
+    expect(await exportInFormat(gone, tree, null, 'nope')).toEqual(expected);
+    expect(await exportInFormat(gone, tree)).toEqual(expected);
     expect(run).not.toHaveBeenCalled();
   });
 });

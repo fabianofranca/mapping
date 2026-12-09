@@ -25,12 +25,13 @@ import {
   resolveCitation,
   shortCode,
   shortCodesFor,
-  tableRows,
+  findTableRow,
   threadShortCodes,
   threadSubject,
   type Annotation,
   type CitationContext,
   type CitationTarget,
+  type RowAnyRef,
   type PeopleDirectory,
   type Project,
   type Thread,
@@ -38,6 +39,7 @@ import {
   type ThreadAuthor,
   type ThreadMessage,
 } from '../src/model';
+import { rowAddress, tableShapeOfField } from '../src/model/rowAddress';
 import { ToolError } from './errors';
 import { loadProjectPeople } from './people';
 import { findPage, pageOfItemView, pageView } from './pages';
@@ -85,7 +87,7 @@ const THREAD_REF_ACCEPTED = [
 ];
 const ANCHOR_ACCEPTED = [
   'mapping://project/m/3f2a9c1e (marking or arrow), …/i/… (container), …/a/… (annotation), …/l/… (layer)',
-  'mapping://project/a/3f2a9c1e/f/<field> (field), …/a/3f2a9c1e/e/<code> (pair), …/a/3f2a9c1e/f/<field>/r/<code> (row)',
+  'mapping://project/a/3f2a9c1e/f/<field> (field), …/a/3f2a9c1e/e/<code> (pair), …/a/3f2a9c1e/f/<field>/r/<code> (row; a nested row repeats /f/<column>/r/<code> per level, at most 4 rows)',
   '{ point: { container: "mapping://project/i/3f2a9c1e" | null, x, y, page? } } (loose point, in container pixels; null = canvas, where `page` (id or name) is needed when the project has several pages)',
 ];
 
@@ -253,10 +255,28 @@ export function partRefOf(name: string, project: Project, target: PartTarget): s
     const entry = codes.get(target.entryId) ?? normalizeId(target.entryId).slice(0, 8);
     return formatAnyRef(name, { type: 'entry', annotation, entry });
   }
-  const rows = tableRows(owner?.values?.[target.key]).map((r) => r._id);
-  const row =
-    shortCodesFor(rows).get(target.rowId) ?? normalizeId(target.rowId).slice(0, 8);
-  return formatAnyRef(name, { type: 'row', annotation, key: target.key, row });
+  return formatAnyRef(name, rowPartRef(project, owner, annotation, target));
+}
+
+/** The row's address at any level; a row that is gone keeps its own short code. */
+function rowPartRef(
+  project: Project,
+  owner: Annotation | undefined,
+  annotation: string,
+  target: Extract<PartTarget, { kind: 'row' }>,
+): RowAnyRef {
+  const table = owner ? tableShapeOfField(project, owner, target.key) : null;
+  const address = owner
+    ? rowAddress(owner, annotation, target.key, table, target.rowId)
+    : null;
+  return (
+    address ?? {
+      type: 'row',
+      annotation,
+      key: target.key,
+      row: normalizeId(target.rowId).slice(0, 8),
+    }
+  );
 }
 
 /** The readable part of the target (current name), or `null` without a name. */
@@ -1209,24 +1229,30 @@ function fieldView(item: ResolvedItem, annotation: Annotation, base: SubBase): J
 
 function rowView(item: ResolvedItem, annotation: Annotation, base: SubBase): Json {
   const sub = item.sub as Extract<NonNullable<ResolvedItem['sub']>, { type: 'row' }>;
-  const code = normalizeId(sub.row);
-  const rows = tableRows(annotation.values?.[sub.key]);
-  const index = rows.findIndex((r) => normalizeId(r._id).startsWith(code));
-  const row = rows[index];
+  const { refs } = item;
+  const ctx = { project: refs.project, threads: [], proposals: [] };
+  const resolution = resolveCitation(ctx, sub);
+  const rowId =
+    resolution.found && resolution.target.kind === 'row' ? resolution.target.rowId : '';
+  const found = findTableRow(
+    annotation.values?.[sub.key],
+    tableShapeOfField(refs.project, annotation, sub.key),
+    rowId,
+  );
   const target: PartTarget = {
     kind: 'row',
     annotationId: annotation.id,
     key: sub.key,
-    rowId: row?._id ?? '',
+    rowId,
   };
   return {
     kind: 'row',
-    ref: partRefOf(item.refs.projectName, item.refs.project, target),
+    ref: partRefOf(refs.projectName, refs.project, target),
     ...base,
     key: sub.key,
-    rowId: row?._id,
-    index,
-    value: row ?? null,
+    rowId: found?.row._id,
+    index: found?.index ?? -1,
+    value: found?.row ?? null,
   };
 }
 

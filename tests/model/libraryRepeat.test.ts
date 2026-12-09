@@ -268,6 +268,26 @@ describe('validateLibrary: $rows, $index and repeat by count (format 4)', () => 
     ]);
   });
 
+  it('$rows inside a repeat over a column that is not a table is an error, as the engine reads the column (closing of #4119)', () => {
+    // The column `key` of `lines` shadows any type field of that name: the engine reads the row's text and counts no rows.
+    const report = validate(
+      v4([
+        {
+          type: 'repeat',
+          field: 'lines',
+          template: {
+            type: 'frame',
+            layout: { type: 'row' },
+            children: [{ ...text('key'), text: { $rows: 'key' } }],
+          },
+        },
+      ]),
+    );
+    expect(report.errors.map((e) => e.message)).toContain(
+      '$rows counts the rows of "key", which is a string field of the type "grid", not a table',
+    );
+  });
+
   it('$rows over a missing field is an undeclared field error', () => {
     const report = validate(v4([{ ...text('x'), text: { $rows: 'nothing' } }]));
     expect(report.errors.map((e) => e.message)).toContain(

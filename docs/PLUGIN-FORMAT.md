@@ -43,13 +43,13 @@ interface FormatInput {
     specId: string;
     name: string;
     extension: string;
-    scope: 'project' | 'container';
+    scope: 'project' | 'container' | 'marking';
   };
   /** The format's specialization, as the project's copy stores it (`docs/SPEC-FORMAT.md`). */
   specialization: Specialization;
   project: { name: string };
-  /** Scope `container`: the container the call is about. `null` with scope `project`, and with scope `container` when `import_format` is called without `container` (`parse` creates the container it reads). */
-  target: { container: string } | null;
+  /** Scope `container`: the container the call is about. Scope `marking` (from `formatVersion` 37): the marking the call is about and its container (`null` for a marking on the canvas). `null` with scope `project`, with scope `container` when `import_format` is called without `container` (`parse` creates the container it reads) and with scope `marking` when nothing is targeted (`parse`, and the example run of the validator). */
+  target: { container: string } | { container: string | null; marking: string } | null;
   containers: {
     ref: string;
     code: string;
@@ -100,13 +100,31 @@ interface FormatInput {
 
 What enters:
 
-- `format` says which format the call is about (`ref` is `<specId>/<formatId>`), `project` carries the project's name, and `target` is the container of a scope `container` call.
+- `format` says which format the call is about (`ref` is `<specId>/<formatId>`), `project` carries the project's name, and `target` is the container of a scope `container` call or, in a scope `marking` call, the marking and its container.
+- **Scope `marking`** (`formatVersion` 37): the input is the projection of one marking and its **descendants**: the markings of the subtree (the target has `parent` `null`; a descendant keeps its `parent` link, so the plugin can rebuild the tree; like any marking, the target is listed only when it holds an annotation of the format: otherwise find it by `target.marking`, it is not in `markings`, and the listed descendants whose parent is not listed come with `parent` `null`), the annotations of the format that they hold and the arrows that **start** inside the subtree (with their annotations). `containers` lists only the target's container (it is empty for a marking on the canvas). What lies outside the subtree is left out, but it is still a valid reference when an item of the subtree mentions it.
 - **Only the typed annotations of the format's own specialization.** The annotations of other specializations and those of free layers are left out, and so is every marking, arrow and container that holds none of them. The `specialization` key carries the types, fields and layers the plugin reads.
 - `annotations` are those typed annotations; `markings` and `arrows` are the items that hold one of them; `containers` are the containers of those markings. An annotation on an arrow has the arrow as its `host`.
 - `parent` is the nearest included ancestor (or `null`): a marking that is not in the input is skipped. `slot` is the slot of its mother the marking sits in, as `get_marking` reports it (`null` outside a slot, or in a slot without an `id`).
 - Scope `project`: the whole project. Scope `container`: only the `target` container and what it holds.
 - **References** are `mapping://<project>/<letter>/<code>`, as in the MCP (`m` marking or arrow, `i` container, `a` annotation; a row is `…/a/<code>/f/<field>/r/<code>`). `code` is the last segment. Everything that names another item is a reference: `container`, `parent`, `host`, `owner`, `from`, `to` and `anchor.to`.
 - `values` holds the fields that are not tables, by `key`. A `ref` field holds the target's **reference** (or `null` when empty). `rows` holds each `table` field as a list of `{ ref, values }`; a `ref` column holds a reference too. The `values` and `rows` are the **resolved** ones: a linked field that an annotation stores empty and that follows a type style carries the style's value (an override keeps its own). The values stored in `mapping.json` stay as they are.
+
+- **Nested tables.** A specialization of `formatVersion` 34 may declare a `table` column. Its cell, in a row's `values`, is a list of `{ ref, values }`: the shape of `rows` entries, to any depth, `[]` when empty. `ref` is the **nested** row's address, `…/f/<field>/r/<row>/f/<column>/r/<row>` (up to four row segments), and a `ref` cell that points at a nested row prints that same address. Rows that come from a type style have `ref: null` at every level. A `parse` result writes nested rows in `values` exactly as the MCP batch does (see [the result of `parse`](#the-result-of-parse)). The `contract` stays 1. For example:
+
+  ```json
+  {
+    "ref": "mapping://shop/a/p/f/variations/r/v1",
+    "values": {
+      "section": "Color",
+      "options": [
+        {
+          "ref": "mapping://shop/a/p/f/variations/r/v1/f/options/r/o1",
+          "values": { "value": "Black" }
+        }
+      ]
+    }
+  }
+  ```
 
 - **Writing a reference back.** The projection hands a `ref` field as a reference text, but the operations take the MCP form of a `ref` value: an object. Wrap the reference: `{ "annotation": "mapping://shop/a/3f2a9c1e" }` for the whole annotation, `{ "annotation": …, "key": "attributes" }` for a field and `{ "annotation": …, "key": "attributes", "row": "<row code>" }` for a row (`/f/<field>` and `/r/<code>` of the text are the `key` and the `row`). `null` clears the value. A row created in the same operation is cited by its alias (`"row": "$row"`, the row has `_as`).
 - **What a plugin can cite.** The items of the input and the items the input mentions (the end of an arrow, an anchor target, an owner or a `ref` value may point at an item that holds nothing of the format, so it is not listed but is a valid reference). A container that holds nothing of the format is not in a scope `project` input: to write into an existing container, use scope `container` (the target is always there); otherwise `add_container` creates a new one.
@@ -136,10 +154,25 @@ Each operation has the keys of the MCP operation of the same name (their meaning
 
 There is **no** `delete_*`, no `add_image` and no layer or specialization operation: a plugin never deletes anything. Any of them is refused, with the path of the operation.
 
+**Nested rows in a result.** A nested `table` cell in `values` is a list of rows, as in the MCP batch: `_id` keeps an existing row of the same field tree, `_as` gives a row at any level an alias (a later operation cites it as `row: "$name"` in a `ref` value), and an `_id` that is not in the field's tree, or that repeats, is refused by the batch with `invalid-value` at the cell's path. `{ annotation, key, row }` takes `row` by id or alias at any level and by index only at the top level.
+
+```json
+{
+  "op": "create_annotation",
+  "marking": "m1",
+  "type": "picker",
+  "values": {
+    "variations": [
+      { "section": "Color:", "options": [{ "value": "Black", "_as": "$black" }] }
+    ]
+  }
+}
+```
+
 Rules the core checks (`checkFormatResult`):
 
 - **Shape:** the result is an object with `operations` (a list) and, optionally, `warnings` (a list of texts); another key is refused. A non-object, or a `Promise` (or any object with a `then`), is refused.
-- **Aliases** (`as`, `annotationAs` and the `_as` of a table row in `values`) start with `$`, have letters, numbers, `_` or `-`, and are **local** to the import. An operation may cite an alias only after the operation that creates it (and never its own).
+- **Aliases** (`as`, `annotationAs` and the `_as` of a table row in `values`, a nested row at any level included) start with `$`, have letters, numbers, `_` or `-`, and are **local** to the import. An operation may cite an alias only after the operation that creates it (and never its own).
 - **References:** an operation cites the input's references and codes (`mapping://<project>/m/<code>`, `m/<code>` or just the `code`) and the aliases created before it. A reference that is neither in the input nor mentioned by it is refused.
 - **A marking without `rect`** exists only for a type with a component (the MCP rule): for a type without one, the plugin computes the `rect`.
 - The checked operations then go through the usual batch: the settle of the hierarchy, slots, roles and the other rules of the model apply as in any proposal, and a refusal comes as the batch's usual error at `operations[i].result[j]`.
@@ -203,4 +236,4 @@ The MCP codes of a call (no error brings the server down):
 
 ## Examples
 
-A format may carry `examples` (`{ name, file }`, a text in the format) that the library validator runs: with both functions, **round trip** (`parse` on an empty project, then `generate`, must give the example text back, line endings normalized and one final newline ignored); with only `parse`, the operations must apply without error; with only `generate`, `{ name, input, file }`, where `input` is a `.json` projection in the package and `generate(input)` must equal `file`.
+A format may carry `examples` (`{ name, file }`, a text in the format) that the library validator runs: with both functions, **round trip** (`parse` on an empty project, then `generate`, must give the example text back, line endings normalized and one final newline ignored); with only `parse`, the operations must apply without error; with only `generate`, `{ name, input, file }`, where `input` is a `.json` projection in the package and `generate(input)` must equal `file`. With scope `marking`, the round trip runs `parse` with no target and then `generate` on the first marking with no parent that holds an annotation of the specialization: the example file is the text of that marking and its descendants only (a `parse` that creates none is `plugin-output-invalid: parse created no marking to generate from`).

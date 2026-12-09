@@ -142,3 +142,29 @@ describe('refTargetText', () => {
     expect(refTargetText(p, { annotationId: 'AF', entryId: 'E9' })).toBeNull();
   });
 });
+
+describe('setTableCells at a nested level (stage #4119, NT4)', () => {
+  it('writes the cells of a nested row, checked against its own columns, and refuses a `table` cell', async () => {
+    const { nestedWorld } = await import('./nestedFixtures');
+    const p = setTableCells(nestedWorld(), 'P', 'variations', 'O1', {
+      value: 'Jet',
+      state: 'selected',
+    });
+    const rows = p.annotations.find((a) => a.id === 'P')!.values!.variations as {
+      options: { _id: string; value: string; state: string }[];
+    }[];
+    expect(rows[0]!.options[0]).toMatchObject({
+      _id: 'O1',
+      value: 'Jet',
+      state: 'selected',
+    });
+    expectCode(
+      () => setTableCells(nestedWorld(), 'P', 'variations', 'O1', { state: 'nope' }),
+      'unknown-option',
+    );
+    expectCode(
+      () => setTableCells(nestedWorld(), 'P', 'variations', 'O1', { extras: [] }),
+      'invalid-value',
+    );
+  });
+});

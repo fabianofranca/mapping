@@ -11,7 +11,7 @@ import { resolveCode, type CaseSheets } from './codeVariants';
 import { fail } from './errors';
 import { projectIndex } from './projectIndex';
 import { instanceLabel, parseRefValue, refLabel, resolveRef, tableRows } from './refs';
-import type { SpecCode, SpecField } from './spec';
+import type { SpecCode, SpecColumn, SpecField } from './spec';
 import type { Signature } from './signatures/types';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
 import { resolvedPlain } from './styleResolve';
@@ -154,6 +154,26 @@ function refText(p: Project, value: JsonValue | undefined): JsonValue {
   return ref && resolveRef(p, ref) ? refLabel(p, ref) : null;
 }
 
+/** The rows of a table in the blueprint: each an object by column key, a nested table a list of its own rows. */
+function tableMapping(
+  p: Project,
+  columns: readonly SpecColumn[],
+  value: JsonValue | undefined,
+): JsonValue[] {
+  return tableRows(value).map((row) =>
+    Object.fromEntries(
+      columns.map((c) => [
+        c.key,
+        c.type === 'ref'
+          ? refText(p, row[c.key])
+          : c.type === 'table'
+            ? tableMapping(p, c.columns, row[c.key])
+            : (row[c.key] ?? null),
+      ]),
+    ),
+  );
+}
+
 /** Value of the field in the blueprint: `ref` by the label, `table` without `_id`, empty `null`. */
 function mappingValue(
   p: Project,
@@ -165,14 +185,7 @@ function mappingValue(
     case 'ref':
       return refText(p, value);
     case 'table':
-      return tableRows(value).map((row) =>
-        Object.fromEntries(
-          field.columns.map((c) => [
-            c.key,
-            c.type === 'ref' ? refText(p, row[c.key]) : (row[c.key] ?? null),
-          ]),
-        ),
-      );
+      return tableMapping(p, field.columns, value);
     default:
       return value;
   }

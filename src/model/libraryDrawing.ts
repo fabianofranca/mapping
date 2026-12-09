@@ -541,22 +541,51 @@ const imagePathOf = (value: unknown): string | undefined =>
     ? value.trim()
     : undefined;
 
-/** The texts a field value offers to an image `src` bound to `ref`: its own, or a column of the table's rows. */
+/** A record of the case's values (the values themselves, or a row) and where it sits. */
+interface ValueScope {
+  readonly record: Readonly<Record<string, unknown>>;
+  readonly path: string;
+}
+
+/**
+ * The rows the `repeat`s around an image read, one level per table: the rows of `values[table]` and, at each
+ * deeper level, the table of each row above (a column) or, when the row has none, the type's own table.
+ */
+function rowsAlong(
+  values: Readonly<Record<string, unknown>>,
+  tables: readonly string[],
+  prefix: string,
+): ValueScope[] {
+  let level: ValueScope[] = [{ record: values, path: prefix }];
+  for (const table of tables) {
+    const next: ValueScope[] = [];
+    for (const scope of level) {
+      const own = scope.record[table];
+      const rows = Array.isArray(own) ? own : values[table];
+      if (!Array.isArray(rows)) continue;
+      rows.forEach((row: unknown, index) => {
+        if (isRecord(row))
+          next.push({ record: row, path: `${scope.path}.${table}[${index}]` });
+      });
+    }
+    level = next;
+  }
+  return level;
+}
+
+/** The texts a field value offers to an image `src` bound to `ref`: its own, or a column of the rows of the tables around it. */
 function imageValueTexts(
   values: Readonly<Record<string, unknown>>,
-  ref: { readonly key: string; readonly table: string | undefined },
+  ref: { readonly key: string; readonly tables: readonly string[] },
   prefix: string,
 ): { path: string; text: string }[] {
   const out: { path: string; text: string }[] = [];
   const own = imagePathOf(values[ref.key]);
   if (own !== undefined) out.push({ path: `${prefix}.${ref.key}`, text: own });
-  const rows = ref.table === undefined ? undefined : values[ref.table];
-  if (Array.isArray(rows)) {
-    rows.forEach((row: unknown, index) => {
-      const text = isRecord(row) ? imagePathOf(row[ref.key]) : undefined;
-      if (text !== undefined)
-        out.push({ path: `${prefix}.${ref.table}[${index}].${ref.key}`, text });
-    });
+  if (ref.tables.length === 0) return out;
+  for (const row of rowsAlong(values, ref.tables, prefix)) {
+    const text = imagePathOf(row.record[ref.key]);
+    if (text !== undefined) out.push({ path: `${row.path}.${ref.key}`, text });
   }
   return out;
 }

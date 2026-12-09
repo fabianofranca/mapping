@@ -13,35 +13,36 @@ export const MAX_IMAGE_SIDE = 2048;
 /** The distinct cited images of a package over this many bytes in all is an error. */
 export const MAX_IMAGES_TOTAL_BYTES = 8 * 1024 * 1024;
 
-/** An `image` node of a template: its path, its raw `src` and the `repeat` that wraps it. */
+/** An `image` node of a template: its path, its raw `src` and the `repeat`s that wrap it (outermost first). */
 export interface ImageNodeRef {
   readonly path: string;
   readonly src: unknown;
-  readonly repeat: Record<string, unknown> | undefined;
+  readonly repeats: readonly Record<string, unknown>[];
 }
 
 /**
- * Every `image` node of the template's JSON, with the node path and the `repeat` that wraps it
- * (`undefined` outside a `repeat`).
+ * Every `image` node of the template's JSON, with the node path and the `repeat`s that wrap it (outermost first;
+ * none outside a `repeat`).
  */
 export function imageNodes(
   node: unknown,
   path: string,
-  repeat: Record<string, unknown> | undefined,
+  repeats: readonly Record<string, unknown>[],
   out: ImageNodeRef[] = [],
 ): ImageNodeRef[] {
   if (Array.isArray(node)) {
-    node.forEach((item, i) => imageNodes(item, `${path}[${i}]`, repeat, out));
+    node.forEach((item, i) => imageNodes(item, `${path}[${i}]`, repeats, out));
     return out;
   }
   if (!isRecord(node)) return out;
   if (node.type === 'image') {
-    out.push({ path, src: node.src, repeat });
+    out.push({ path, src: node.src, repeats });
     return out;
   }
   for (const [key, value] of Object.entries(node)) {
     // `repeat`: the `template` reads columns of the row; the nodes inside have the `repeat` as context.
-    const inner = node.type === 'repeat' && key === 'template' ? node : repeat;
+    const inner =
+      node.type === 'repeat' && key === 'template' ? [...repeats, node] : repeats;
     imageNodes(value, `${path}.${key}`, inner, out);
   }
   return out;
@@ -81,7 +82,7 @@ export interface CitedImage {
  */
 export function citedImages(template: unknown): CitedImage[] {
   const out: CitedImage[] = [];
-  for (const node of imageNodes(template, 'template', undefined)) {
+  for (const node of imageNodes(template, 'template', [])) {
     const at = `${node.path}.src`;
     const literals =
       typeof node.src === 'string'
@@ -100,20 +101,20 @@ export function citedImages(template: unknown): CitedImage[] {
 /** What a template reads as image text: a type field or a column of the `repeat`'s table. */
 export interface ImageFieldRef {
   readonly key: string;
-  /** The `table` field of the wrapping `repeat` (`undefined` outside a `repeat`). */
-  readonly table: string | undefined;
+  /** The `table` of the wrapping `repeat`s, outermost first (empty outside a `repeat`). */
+  readonly tables: readonly string[];
 }
 
 /** The `image` nodes bound to a field (`src: { "$field": k }`). */
 export function imageFieldRefs(template: unknown): ImageFieldRef[] {
   const out: ImageFieldRef[] = [];
-  for (const node of imageNodes(template, 'template', undefined)) {
+  for (const node of imageNodes(template, 'template', [])) {
     const src = node.src;
     if (!isRecord(src) || typeof src.$field !== 'string') continue;
-    out.push({
-      key: src.$field,
-      table: typeof node.repeat?.field === 'string' ? node.repeat.field : undefined,
-    });
+    const tables = node.repeats.flatMap((repeat) =>
+      typeof repeat.field === 'string' ? [repeat.field] : [],
+    );
+    out.push({ key: src.$field, tables });
   }
   return out;
 }

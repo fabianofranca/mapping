@@ -163,6 +163,91 @@ describe('reference grammar: field, pair and row', () => {
   });
 });
 
+describe('reference grammar: nested row (stage #4119, decision 15)', () => {
+  const nested: AnyRef = {
+    type: 'row',
+    annotation: 'abc123',
+    key: 'variations',
+    row: 'aaaa1111',
+    path: [{ column: 'options', row: 'bbbb2222' }],
+  };
+
+  it('formats and reads a row at level 2', () => {
+    const url = formatAnyRef('proj', nested);
+    expect(url).toBe(
+      'mapping://proj/a/abc123/f/variations/r/aaaa1111/f/options/r/bbbb2222',
+    );
+    expect(parseAnyRef(url)).toEqual({ project: 'proj', ref: nested });
+  });
+
+  it('a level-1 row stays byte for byte as it was, with no path', () => {
+    const flat: AnyRef = { type: 'row', annotation: 'abc123', key: 'k', row: 'r1' };
+    expect(formatAnyRef('proj', flat)).toBe('mapping://proj/a/abc123/f/k/r/r1');
+    const parsed = parseAnyRef('mapping://proj/a/abc123/f/k/r/r1');
+    expect(parsed?.ref).toEqual(flat);
+    expect(parsed?.ref).not.toHaveProperty('path');
+  });
+
+  it('encodes the columns and reads them back', () => {
+    const ref: AnyRef = {
+      type: 'row',
+      annotation: 'abc123',
+      key: 'a b',
+      row: 'r1',
+      path: [{ column: 'c/d', row: 'r2' }],
+    };
+    const url = formatAnyRef('proj', ref);
+    expect(url).toBe('mapping://proj/a/abc123/f/a%20b/r/r1/f/c%2Fd/r/r2');
+    expect(parseAnyRef(url)?.ref).toEqual(ref);
+  });
+
+  it('reads every level up to the cap (4 rows) and the short form', () => {
+    const url = 'a/abc/f/k/r/r1/f/c2/r/r2/f/c3/r/r3/f/c4/r/r4';
+    expect(parseAnyRef(url)).toEqual({
+      project: null,
+      ref: {
+        type: 'row',
+        annotation: 'abc',
+        key: 'k',
+        row: 'r1',
+        path: [
+          { column: 'c2', row: 'r2' },
+          { column: 'c3', row: 'r3' },
+          { column: 'c4', row: 'r4' },
+        ],
+      },
+    });
+  });
+
+  it('a path deeper than the cap does not parse', () => {
+    expect(
+      parseAnyRef('a/abc/f/k/r/r1/f/c2/r/r2/f/c3/r/r3/f/c4/r/r4/f/c5/r/r5'),
+    ).toBeNull();
+  });
+
+  it.each([
+    'a/abc/f/k/r/r1/f/c2', // a column with no row
+    'a/abc/f/k/r/r1/f/c2/r', // empty row
+    'a/abc/f/k/r/r1/f/c2/r/',
+    'a/abc/f/k/r/r1/f//r/r2', // empty column
+    'a/abc/f/k/r/r1/e/c2/r/r2', // `e` is not a column step
+    'a/abc/f/k/r/r1/r/r2', // a row with no column
+    'a/abc/f/k/r/r1/f/c2/r/r2/extra',
+    'a/abc/f/k/r/r1/f/a%ZZ/r/r2', // invalid %
+    'a/abc/f/k/r/r1/f/c2/x/r2',
+    'a/abc/f/k/r/r1/f/c 2/r/r2',
+    'a/abc/e/x/f/c2/r/r2', // a pair has no rows
+  ])('does not parse %s', (text) => {
+    expect(parseAnyRef(text)).toBeNull();
+  });
+
+  it('formatSubRef and formatAnyRef give the same text', () => {
+    expect(formatSubRef('p', nested as Extract<AnyRef, { type: 'row' }>)).toBe(
+      formatAnyRef('p', nested),
+    );
+  });
+});
+
 describe('reference grammar: strict reading', () => {
   const invalid = [
     '',

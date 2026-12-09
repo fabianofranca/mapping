@@ -1,7 +1,7 @@
 import { checkSimpleValue, isEmptyValue } from './fieldValues';
 import { isRecord } from './isRecord';
 import { memoByProject, projectIndex } from './projectIndex';
-import type { SpecAnnotationType, SpecField } from './spec';
+import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { findSpecType } from './specLookup';
 import { isLinkedField } from './specStyles';
 import type { Annotation, JsonValue, Project, Style, TypedValues } from './types';
@@ -33,18 +33,29 @@ export function emptyOf(field: SpecField): JsonValue {
   return field.type === 'table' ? [] : null;
 }
 
+/** A cell of a style's row that its column accepts (a `ref` cell never; a nested table's rows, at every level). */
+function validCell(column: SpecColumn, cell: JsonValue): boolean {
+  if (column.type === 'ref') return false;
+  if (column.type === 'table') return validRows(column, cell);
+  return checkSimpleValue(column, cell) === null;
+}
+
+/** An empty cell of a style's row: no value, or no rows in a `table` column (`[]` in a simple column is not empty). */
+function emptyCell(column: SpecColumn, cell: JsonValue | undefined): boolean {
+  return column.type === 'table' ? isEmptyStored(cell) : isEmptyValue(cell);
+}
+
 /** A `table` value whose every row is an object with a text `_id` and whose cells are valid (a `ref` cell stays empty). */
 function validRows(
-  field: Extract<SpecField, { type: 'table' }>,
+  table: { readonly columns: readonly SpecColumn[] },
   value: JsonValue,
 ): boolean {
   if (!Array.isArray(value)) return false;
   return value.every((row) => {
     if (!isRecord(row) || typeof row._id !== 'string') return false;
-    return field.columns.every((column) => {
+    return table.columns.every((column) => {
       const cell = row[column.key];
-      if (cell === undefined || isEmptyValue(cell)) return true;
-      return column.type !== 'ref' && checkSimpleValue(column, cell) === null;
+      return cell === undefined || emptyCell(column, cell) || validCell(column, cell);
     });
   });
 }
@@ -176,10 +187,16 @@ export function styleState(p: Project, style: Style): StyleState {
   return { orphan: false, invalidValues: invalid };
 }
 
-/** A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s. */
+/** A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s, at every level. */
 export function cloneStyleValue(value: JsonValue, newId: () => string): JsonValue {
   if (!Array.isArray(value)) return value;
-  return value.map((row) => (isRecord(row) ? { ...row, _id: newId() } : row));
+  return value.map((row) => {
+    if (!isRecord(row)) return row;
+    const copy: Record<string, JsonValue> = { ...row, _id: newId() };
+    for (const [key, cell] of Object.entries(row))
+      if (key !== '_id') copy[key] = cloneStyleValue(cell, newId);
+    return copy;
+  });
 }
 
 /**
