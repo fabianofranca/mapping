@@ -3,6 +3,8 @@ import { withContainer } from './components/container';
 import { componentSlots, slotKey } from './components/slots';
 import { markingComponent, type ComponentCatalog } from './componentCatalog';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { componentForDrawing } from './drawingMode';
 import { projectIndex } from './projectIndex';
 import type { Project } from './types';
@@ -28,6 +30,8 @@ export function slotFlows(
   p: Project,
   catalog: ComponentCatalog,
   markingId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ReadonlyMap<string, SlotFlow> {
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
@@ -40,7 +44,7 @@ export function slotFlows(
     mc.annotation,
   );
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
     drawn.container,
   );
   return new Map(

@@ -4,6 +4,7 @@
 
 - Specialization `formatVersion` 39 (provisional number; the closing renumbers it): a top-level field of `type: "person"` holds a person's email address (a list of distinct emails with `multiple: true`), and a top-level `string` field may declare `mentions: true` so its text can carry mentions written `@[email]`. A new optional `person` field is additive; turning a field into `person`, or changing `multiple`, is a breaking `field-type` change. `validate_specialization`, `validate_library` and the examples check the value as an email, and the new warning `mentions-completion` appears when a `mentions` field also has a `completion` rule that matches `@`. The panel, the free copy, `get_code_hints`, the migrations, the MCP batch and a format plugin's input read the value as stored (a list shows as `a@x.org, b@x.org`).
 - The mention grammar `@[email]` in `src/model/mentions.ts` (pure): extraction, formatting and the display name of a mention.
+- People in the drawing: on the canvas, in the Proposed view and in the previews, a `mentions` field draws each mention as `@Name` and a `person` field draws its names (the email for someone who is not in the project's people), and the layout of a `hug` component follows that text. The embeddable viewer and the MCP still draw the email.
 
 ## Alterado
 

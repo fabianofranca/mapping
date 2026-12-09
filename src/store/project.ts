@@ -44,6 +44,8 @@ export interface ActionDeps {
   readonly components?: () => ComponentCatalog;
   /** Current text measurer (default: `textMeasurer`'s, which the canvas swaps for the real one). */
   readonly measure?: () => TextMeasurer;
+  /** The people's names the drawings use (`session.peopleLookup`, read at the time of use); none = the emails. */
+  readonly people?: () => model.PeopleLookup | undefined;
   /**
    * The open perspective (`null` = Main; without this function, always Main). With one
    * open, the canvas calls the actions with view coordinates and they become what actually changes
@@ -176,12 +178,13 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     return pageId === undefined ? {} : { pageId };
   };
   const measure = deps.measure ?? (() => textMeasurer.peek());
+  const people = (): model.PeopleLookup | undefined => deps.people?.();
   /**
    * The nature-change options of the annotation and specialization operations (stage #3087, decision 7): with the
    * catalog and the measurer a marking that becomes materialized stores the slot the geometry gives it.
    */
   const natureOptions = (): model.NatureOptions => ({
-    slotOf: model.slotReader(catalog(), measure()),
+    slotOf: model.slotReader(catalog(), measure(), people()),
   });
   /**
    * Did the new component land in free space (decision 5 of #1891)? Only automatic placement counts:
@@ -220,6 +223,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         ...(args.drawings === undefined ? {} : { drawings: args.drawings }),
       },
       measure(),
+      people(),
     );
   };
   /** A perspectiva aberta em `p` (`null` = a Principal). */
@@ -249,7 +253,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   };
   /** Component minimum of each marking of `p`: applies when converting the `rect` to another space. */
   const minSizeOf = (p: Project) => (id: string) =>
-    model.componentMinSize(p, catalog(), id);
+    model.componentMinSize(p, catalog(), id, undefined, people());
   /**
    * Settle options of the geometry operations that are not a gesture preview. `before` is the
    * earlier project (the one from the start of the gesture): perspectives reconcile with the
@@ -266,7 +270,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
    * space change.
    */
   const rectOptions = (p: Project, markingId: string): model.RectOptions => {
-    const minSize = model.componentMinSize(p, catalog(), markingId);
+    const minSize = model.componentMinSize(p, catalog(), markingId, undefined, people());
     const options: model.RectOptions =
       minSize === null
         ? { minSizeOf: minSizeOf(p) }
@@ -291,7 +295,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     options: model.RectOptions,
   ): Project =>
     model.markingComponent(p, catalog(), markingId) !== null
-      ? model.resizeByField(p, catalog(), markingId, rect, options)
+      ? model.resizeByField(p, catalog(), markingId, rect, options, people())
       : model.setMarkingRect(p, markingId, rect, options);
   /**
    * The resize of `setMarkingRect` in Main: by field when the store lays out (the layout would put a stored size back,
@@ -322,6 +326,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       markingId,
       { ...marking.rect, [field]: value },
       options,
+      people(),
     );
   };
   /**
@@ -348,6 +353,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       markingId,
       null,
       options,
+      people(),
     );
     const moved = model.moveMarking(
       loose,
@@ -358,7 +364,15 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     );
     return parent === null
       ? moved
-      : model.setMarkingParent(moved, catalog(), measure(), markingId, parent, options);
+      : model.setMarkingParent(
+          moved,
+          catalog(),
+          measure(),
+          markingId,
+          parent,
+          options,
+          people(),
+        );
   };
   /**
    * The store the actions write to: with the layout hook installed, `apply` runs each operation with the settle deferred past the layout
@@ -421,12 +435,22 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       components,
       measure(),
       false,
+      undefined,
+      people(),
     ).project;
     // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
     // container): that one is decided by the settle first, as an operation always did.
     if (slidBack(base, raw, laid)) {
       const settled = op(base, last);
-      return model.layoutAfterOperation(base, settled, components, measure()).project;
+      return model.layoutAfterOperation(
+        base,
+        settled,
+        components,
+        measure(),
+        true,
+        undefined,
+        people(),
+      ).project;
     }
     // `base` is settled (the committed project or the gesture's start): the settle is clipped to what changed.
     return model.settleFrom(base, laid, settleOptions(base));
@@ -724,7 +748,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
           ...options,
           ...settleOptions(p),
           // The replacement stores a density that follows the new width: the minimum is read at it.
-          minSizeAt: (id, density) => model.componentMinSize(p, catalog(), id, density),
+          minSizeAt: (id, density) =>
+            model.componentMinSize(p, catalog(), id, density, people()),
         }),
       ),
     /** In a perspective, deleting a root is refused (`principal-only`). */
@@ -892,6 +917,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             markingId,
             target,
             settleOptions(p),
+            people(),
           ),
         ),
       ),
@@ -1252,6 +1278,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             ...(defaults === undefined ? {} : { anchorDefaults: defaults }),
           },
           measure(),
+          people(),
         );
         free = bornInFreeSpace(p, next, markingId, anchorTo, args);
         return style === undefined
@@ -1279,6 +1306,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             markingIds,
             measure(),
             settleOptions(p),
+            people(),
           );
           warnings = fitted.warnings;
           return fitted.project;
@@ -1384,6 +1412,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         input,
         catalog: catalog(),
         measure: measure(),
+        people: people(),
         page: deps.page?.(),
       });
       if (!outcome.ok)

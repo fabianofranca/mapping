@@ -1,4 +1,5 @@
 import { arrangeMarking, plainNoneOffsets, type NoneOffsets } from './componentArrange';
+import type { PeopleLookup } from './mentions';
 import {
   componentMinSize,
   markingComponent,
@@ -57,6 +58,8 @@ export function* layoutTreeSteps(
   measure: TextMeasurer,
   roots: readonly string[] = treeRoots(p),
   options?: SettleOptions & { readonly noneOffsets?: NoneOffsets },
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutSteps {
   let project = p;
   const warnings = new Map<string, ModelMessage>();
@@ -64,7 +67,7 @@ export function* layoutTreeSteps(
   for (const root of roots) {
     // An earlier tree's layout (a followed anchor) may have changed what the root is: read it again.
     if (treeRootOf(project, root) !== root) continue;
-    const laid = arrangeMarking(project, catalog, root, measure, arrangeOptions);
+    const laid = arrangeMarking(project, catalog, root, measure, arrangeOptions, people);
     project = laid.project;
     for (const warning of laid.warnings) warnings.set(warning.text, warning);
     yield { project };
@@ -87,8 +90,10 @@ export function layoutTrees(
   measure: TextMeasurer,
   roots: readonly string[] = treeRoots(p),
   options?: SettleOptions & { readonly noneOffsets?: NoneOffsets },
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutResult {
-  return drain(layoutTreeSteps(p, catalog, measure, roots, options));
+  return drain(layoutTreeSteps(p, catalog, measure, roots, options, people));
 }
 
 /**
@@ -103,16 +108,25 @@ export function* layoutChangedSteps(
   measure: TextMeasurer,
   options?: SettleOptions,
   beforeCatalog?: ComponentCatalog,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutSteps {
   const roots = [
     ...layoutDelta(before, after, { before: beforeCatalog, after: catalog }),
   ];
   if (roots.length === 0) return { project: after, warnings: [] };
-  const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
-  return yield* layoutTreeSteps(after, catalog, measure, roots, {
-    ...options,
-    noneOffsets,
-  });
+  const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots, people);
+  return yield* layoutTreeSteps(
+    after,
+    catalog,
+    measure,
+    roots,
+    {
+      ...options,
+      noneOffsets,
+    },
+    people,
+  );
 }
 
 /**
@@ -130,9 +144,11 @@ export function layoutChanged(
   measure: TextMeasurer,
   options?: SettleOptions,
   beforeCatalog?: ComponentCatalog,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutResult {
   return drain(
-    layoutChangedSteps(before, after, catalog, measure, options, beforeCatalog),
+    layoutChangedSteps(before, after, catalog, measure, options, beforeCatalog, people),
   );
 }
 
@@ -142,8 +158,14 @@ function operationOptions(
   after: Project,
   catalog: ComponentCatalog,
   settle: boolean,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): SettleOptions {
-  return { settle, before, minSizeOf: (id) => componentMinSize(after, catalog, id) };
+  return {
+    settle,
+    before,
+    minSizeOf: (id) => componentMinSize(after, catalog, id, undefined, people),
+  };
 }
 
 /**
@@ -157,6 +179,8 @@ export function* layoutAfterOperationSteps(
   measure: TextMeasurer,
   settle = true,
   beforeCatalog?: ComponentCatalog,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutSteps {
   if (catalog.size === 0) return { project: after, warnings: [] };
   return yield* layoutChangedSteps(
@@ -164,8 +188,9 @@ export function* layoutAfterOperationSteps(
     after,
     catalog,
     measure,
-    operationOptions(before, after, catalog, settle),
+    operationOptions(before, after, catalog, settle, people),
     beforeCatalog,
+    people,
   );
 }
 
@@ -182,16 +207,32 @@ export function* layoutAllAfterOperationSteps(
   measure: TextMeasurer,
   settle = true,
   beforeMeasure: TextMeasurer = measure,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutSteps {
   if (catalog.size === 0) return { project: after, warnings: [] };
   const roots = treeRoots(after);
   if (roots.length === 0) return { project: after, warnings: [] };
   // The slots of `before` are drawn with the measurer `before` was laid out with, not the new one.
-  const noneOffsets = plainNoneOffsets(before, after, catalog, beforeMeasure, roots);
-  return yield* layoutTreeSteps(after, catalog, measure, roots, {
-    ...operationOptions(before, after, catalog, settle),
-    noneOffsets,
-  });
+  const noneOffsets = plainNoneOffsets(
+    before,
+    after,
+    catalog,
+    beforeMeasure,
+    roots,
+    people,
+  );
+  return yield* layoutTreeSteps(
+    after,
+    catalog,
+    measure,
+    roots,
+    {
+      ...operationOptions(before, after, catalog, settle, people),
+      noneOffsets,
+    },
+    people,
+  );
 }
 
 /**
@@ -207,9 +248,19 @@ export function layoutAfterOperation(
   measure: TextMeasurer,
   settle = true,
   beforeCatalog?: ComponentCatalog,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutResult {
   return drain(
-    layoutAfterOperationSteps(before, after, catalog, measure, settle, beforeCatalog),
+    layoutAfterOperationSteps(
+      before,
+      after,
+      catalog,
+      measure,
+      settle,
+      beforeCatalog,
+      people,
+    ),
   );
 }
 
@@ -225,6 +276,8 @@ export function fitToMaterialization(
   markingIds: string | readonly string[],
   measure: TextMeasurer,
   options?: SettleOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): LayoutResult {
   const roots = new Set<string>();
   for (const markingId of typeof markingIds === 'string' ? [markingIds] : markingIds) {
@@ -235,7 +288,7 @@ export function fitToMaterialization(
       fail('not-fittable', markingId);
     roots.add(root);
   }
-  return layoutTrees(p, catalog, measure, [...roots], options);
+  return layoutTrees(p, catalog, measure, [...roots], options, people);
 }
 
 /** The most an image pixel of gap a stored size may have from the layout (the measurers' gap with a library font). */
@@ -250,11 +303,13 @@ export { TEXT_SIZE_SHARE };
 /**
  * Memo of `sizeDifferences` per tree (decision 20), keyed by the tree's inputs by identity (the markings, annotations,
  * specializations and containers it reads), like the drawing cache: an edit lays out only the trees it changed.
- * It starts over when the catalog or the measurer is another.
+ * It starts over when the catalog, the measurer or the names are another.
  */
 export interface LayoutCache {
   catalog: ComponentCatalog | null;
   measure: TextMeasurer | null;
+  /** The names the layout read (compared by identity, like the measurer). */
+  people: PeopleLookup | undefined;
   readonly trees: Map<string, TreeEntry>;
 }
 
@@ -265,7 +320,7 @@ interface TreeEntry {
 }
 
 export function createLayoutCache(): LayoutCache {
-  return { catalog: null, measure: null, trees: new Map() };
+  return { catalog: null, measure: null, people: undefined, trees: new Map() };
 }
 
 const NO_DIFFERENCES: ReadonlyMap<string, string> = new Map();
@@ -328,8 +383,17 @@ function differingMembers(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   root: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ReadonlyMap<string, string> {
-  const laid = layoutTrees(p, catalog, measure, [root], { settle: false }).project;
+  const laid = layoutTrees(
+    p,
+    catalog,
+    measure,
+    [root],
+    { settle: false },
+    people,
+  ).project;
   if (laid === p) return NO_DIFFERENCES;
   const [was, wanted] = [projectIndex(p).markings, projectIndex(laid).markings];
   const found = new Map<string, string>();
@@ -338,7 +402,8 @@ function differingMembers(
     if (stored === undefined || target === undefined) continue;
     // Within 1 px nothing differs on any axis: only a gap past it reads the sizing for the `hug` tolerance.
     if (!sizeGap(stored.rect, target.rect, null)) continue;
-    if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id))) continue;
+    if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id, people)))
+      continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
   }
@@ -350,11 +415,14 @@ function prepareCache(
   cache: LayoutCache,
   catalog: ComponentCatalog,
   measure: TextMeasurer,
+  people: PeopleLookup | undefined,
 ): void {
-  if (cache.catalog === catalog && cache.measure === measure) return;
+  if (cache.catalog === catalog && cache.measure === measure && cache.people === people)
+    return;
   cache.trees.clear();
   cache.catalog = catalog;
   cache.measure = measure;
+  cache.people = people;
 }
 
 /** The memo entry of the tree: the cached one while its inputs are the same objects, else laid out again. */
@@ -364,11 +432,15 @@ function treeEntry(
   measure: TextMeasurer,
   cache: LayoutCache,
   root: string,
+  people: PeopleLookup | undefined,
 ): TreeEntry {
   const inputs = treeInputs(p, root);
   const cached = cache.trees.get(root);
   if (cached !== undefined && sameInputs(cached.inputs, inputs)) return cached;
-  const entry = { inputs, differing: differingMembers(p, catalog, measure, root) };
+  const entry = {
+    inputs,
+    differing: differingMembers(p, catalog, measure, root, people),
+  };
   cache.trees.set(root, entry);
   return entry;
 }
@@ -386,14 +458,17 @@ export function sizeDifferences(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   cache: LayoutCache = createLayoutCache(),
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ReadonlyMap<string, string> {
   if (catalog.size === 0) return NO_DIFFERENCES;
-  prepareCache(cache, catalog, measure);
+  prepareCache(cache, catalog, measure, people);
   const seen = new Set<string>();
   const found = new Map<string, string>();
   for (const root of treeRoots(p)) {
     seen.add(root);
-    for (const [id, annotation] of treeEntry(p, catalog, measure, cache, root).differing)
+    for (const [id, annotation] of treeEntry(p, catalog, measure, cache, root, people)
+      .differing)
       found.set(id, annotation);
   }
   for (const root of cache.trees.keys()) if (!seen.has(root)) cache.trees.delete(root);

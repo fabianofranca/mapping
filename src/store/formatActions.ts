@@ -7,6 +7,7 @@ import {
   type AppliedItem,
   type ComponentCatalog,
   type FormatApplyError,
+  type PeopleLookup,
   type FormatFailure,
   type FormatInput,
   type FormatFunction,
@@ -227,6 +228,8 @@ export interface ImportInFormatDeps extends ExportInFormatDeps {
   /** The component catalog and the text measurer the applier draws the new markings with. */
   readonly catalog: () => ComponentCatalog;
   readonly measure: () => TextMeasurer;
+  /** The people's names the layout of the new markings measures (`session.peopleLookup`); none = the emails. */
+  readonly people?: () => PeopleLookup | undefined;
   /** The open page: the containers the result creates without naming a page land on it. */
   readonly page?: () => string | undefined;
   /** The open "Only me" perspective (`null` = Main): what the import creates lands in Main, so it is refused. */
@@ -404,6 +407,7 @@ async function previewOf(
     input,
     catalog: deps.catalog(),
     measure: deps.measure(),
+    people: deps.people?.(),
     page: deps.page?.(),
   });
   if (!outcome.ok) {
