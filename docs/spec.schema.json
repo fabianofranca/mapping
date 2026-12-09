@@ -949,7 +949,7 @@
             },
             "mentions": {
               "type": "boolean",
-              "description": "formatVersion 39: the field's text can carry @-mentions of people (a mention is the email address in angle brackets after an @, written by the editor). On a top-level string field only; on a table column, another field type or an earlier version it is an error (checked by the app validator). Outside the version contract."
+              "description": "formatVersion 39: the field's text can carry @-mentions of people (a mention is the email address in square brackets after an @, as @[email], written by the editor). On a top-level string field only; on a table column, another field type or an earlier version it is an error (checked by the app validator). Outside the version contract."
             }
           }
         },

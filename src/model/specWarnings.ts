@@ -115,6 +115,8 @@ function manyChildIdsWarnings(spec: Spec): SpecWarning[] {
 
 /** The texts a `mentions` trigger (`@` at the start or after a space) opens the people list on. */
 const MENTION_PROBES: readonly { text: string; reach: number }[] = [
+  { text: '@', reach: 0 },
+  { text: ' @', reach: 1 },
   { text: '@a', reach: 0 },
   { text: ' @a', reach: 1 },
 ];

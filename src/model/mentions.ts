@@ -10,10 +10,13 @@ import { normalizeEmail } from './threadUsers';
 
 /**
  * One mention: `@[<email>]` at the start of the text or after whitespace (a space or a line break), the
- * email being `something@something` with no space, no second `@` and no bracket. Global: use it through
- * `matchAll` or `replace`, which never leave a `lastIndex` behind.
+ * email being `something@something` with no space, no second `@` and no bracket. Inside a mention the email also
+ * holds no `*` or backtick and does not start or end with `_` (next to the bracket or the `@`), because the
+ * markdown reader of a conversation message would take them for emphasis or code and split the mention in two
+ * text nodes; a `person` value has no such limit. Global: use it through `matchAll` or `replace`, which never
+ * leave a `lastIndex` behind.
  */
-export const MENTION_RE = /(?<![^\s])@\[([^\s@[\]]+@[^\s@[\]]+)\]/g;
+export const MENTION_RE = /(?<![^\s])@\[((?!_)[^\s@[\]*`]+(?<!_)@[^\s@[\]*`]+(?<!_))\]/g;
 
 /** A mention found in a text. */
 export interface Mention {

@@ -120,6 +120,32 @@ describe('extractMessageMentions', () => {
   });
 });
 
+describe('mentions that markdown could split', () => {
+  it('does not read an email with * or a backtick as a mention (both readers agree)', () => {
+    for (const text of [
+      'hi @[a*b@x.org] and @[c*d@x.org]',
+      'hi @[a`b@x.org] and @[c`d@x.org]',
+    ]) {
+      expect(extractMentions(text)).toEqual([]);
+      expect(extractMessageMentions(text)).toEqual([]);
+    }
+  });
+
+  it('does not read an email that starts or ends with _ next to the bracket or the @', () => {
+    for (const text of ['@[_a@x.org] and @[b_@x.org]', '@[a@x.org_] _x']) {
+      expect(extractMentions(text)).toEqual([]);
+      expect(extractMessageMentions(text)).toEqual([]);
+    }
+  });
+
+  it('keeps an underscore inside the email, in both readers', () => {
+    const text = 'ask @[john_doe@x.org] and @[a_b_c@my_host.org]';
+    const emails = ['john_doe@x.org', 'a_b_c@my_host.org'];
+    expect(extractMentions(text).map((m) => m.email)).toEqual(emails);
+    expect(extractMessageMentions(text)).toEqual(emails);
+  });
+});
+
 describe('mentionDisplay', () => {
   it('shows @Name for a person in the lookup, whatever the email case', () => {
     expect(mentionDisplay('hi @[Ana@Example.COM]!', LOOKUP)).toBe('hi @Ana!');

@@ -302,6 +302,12 @@ describe('the mentions and completion warning', () => {
     expect(warnings('\\s@(\\w*)')).toHaveLength(1);
   });
 
+  it('warns for a rule that only waits for the @ itself', () => {
+    expect(warnings('@()')).toHaveLength(1);
+    expect(warnings('\\s@()')).toHaveLength(1);
+    expect(warnings('(?:^|\\s)@()')).toHaveLength(1);
+  });
+
   it('does not warn for a rule that never matches @', () => {
     expect(warnings('<(\\w*)')).toEqual([]);
     expect(warnings('(\\w+)')).toEqual([]);
