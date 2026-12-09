@@ -197,7 +197,7 @@ const PLAIN_SOURCES_VERSION = 22;
 // `NESTING_MAX_DEPTH` levels; inside an object `visibleWhen` reads the siblings of the same object), which takes
 // part in the version contract (the comparison by path comes with the stage's migrations phase);
 // version 36 is 35 plus `arrows` on the type (stage #4150: the look of every arrow that leaves or reaches a marking
-// of the type, `{ line?, end? }`), outside the version contract (drawing only; see `specArrows.ts`); the number is provisional until the closing.
+// of the type, `{ line?, end? }`), outside the version contract (drawing only; see `specArrows.ts`).
 // version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
 // descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
