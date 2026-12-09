@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addTableRow,
   backlinks,
   citationTargetKey,
   citedTargets,
@@ -14,6 +15,7 @@ import {
   renameAnnotation,
   renameMarking,
   resolveCitation,
+  setTableCell,
   type AnyRef,
   type CitationContext,
   type CitationTarget,
@@ -21,6 +23,7 @@ import {
   type Thread,
 } from '../../src/model';
 import { nestedWorld } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
 import { build } from './refColumnFixtures';
 import { message, sampleThread, T0 } from './threadFixtures';
 
@@ -621,5 +624,157 @@ describe('nested row citations', () => {
 
   it('has the same key as any row target and the annotation id for the filter', () => {
     expect(citationTargetKey(row('O1'))).toBe('row\u0000P\u0000variations\u0000O1');
+  });
+});
+
+// A subfield of an object is a `field` target whose key is the dotted path; a subfield below a row is its row; a table
+// inside an object (or inside a row's object) has rows that are ordinary `row` targets (stage #4557, OB3, decision 17).
+describe('object field citations', () => {
+  const world = (): Project => {
+    let p = objectProject((raw) => {
+      const avatar = raw.layers[0].annotationTypes[0];
+      avatar.fields[1].label = 'Variant';
+      avatar.fields[1].fields[1].label = 'Category';
+    });
+    p = addTableRow(p, 'A', 'filters.chips', 'C1');
+    p = setTableCell(p, 'A', 'filters', 'C1', 'label', 'Primary');
+    p = addTableRow(p, 'L', 'items', 'R1');
+    p = setTableCell(p, 'L', 'items', 'R1', 'name', 'Basic');
+    p = setTableCell(p, 'L', 'items', 'R1', 'price.amount', 5);
+    p = addTableRow(p, 'L', 'items', 'T1', { rowId: 'R1', column: 'price.tiers' });
+    return p;
+  };
+  const ctx = ctxOf(world(), []);
+  const resolve = (path: string) => resolveCitation(ctx, refOf(path));
+  const field = (key: string): CitationTarget => ({
+    kind: 'field',
+    annotationId: 'A',
+    key,
+  });
+  const row = (annotationId: string, key: string, rowId: string): CitationTarget => ({
+    kind: 'row',
+    annotationId,
+    key,
+    rowId,
+  });
+  const missing = { found: false, reason: 'missing' };
+
+  it('resolves a subfield to a field target with the dotted key, at every object level', () => {
+    expect(resolve('a/a/f/variant/f/category')).toEqual({
+      found: true,
+      target: field('variant.category'),
+    });
+    expect(resolve('a/a/f/meta/f/deep/f/note')).toEqual({
+      found: true,
+      target: field('meta.deep.note'),
+    });
+    expect(resolve('a/a/f/variant')).toEqual({ found: true, target: field('variant') });
+  });
+
+  it('a path that names no field, or goes through a field that is not an object, is missing', () => {
+    for (const path of [
+      'a/a/f/variant/f/nope',
+      'a/a/f/title/f/x',
+      'a/a/f/variant/f/kind/f/x',
+      'a/a/f/nope/f/x',
+      'a/a/f/filters/f/chips/f/label', // a table is not an object: its columns are cells
+    ]) {
+      expect(resolve(path), path).toEqual(missing);
+    }
+  });
+
+  it('without a type the stored value decides', () => {
+    const typeless: Project = {
+      ...world(),
+      annotations: world().annotations.map((a) =>
+        a.id === 'A' ? { ...a, type: null, values: { variant: { category: 'a' } } } : a,
+      ),
+    };
+    const free = ctxOf(typeless, []);
+    expect(resolveCitation(free, refOf('a/a/f/variant/f/category')).found).toBe(true);
+    expect(resolveCitation(free, refOf('a/a/f/variant/f/other'))).toEqual(missing);
+  });
+
+  it('a row of a table inside an object is a row target keyed by the top-level field', () => {
+    expect(resolve('a/a/f/filters/f/chips/r/c1')).toEqual({
+      found: true,
+      target: row('A', 'filters', 'C1'),
+    });
+    for (const path of [
+      'a/a/f/filters/r/c1', // the object is not a table
+      'a/a/f/filters/f/mode/r/c1',
+      'a/a/f/filters/f/nope/r/c1',
+      'a/a/f/filters/f/chips/r/zz',
+    ]) {
+      expect(resolve(path), path).toEqual(missing);
+    }
+  });
+
+  it('a nested table reached through the object column of a row', () => {
+    expect(resolve('a/l/f/items/r/r1/f/price/f/tiers/r/t1')).toEqual({
+      found: true,
+      target: row('L', 'items', 'T1'),
+    });
+    for (const path of [
+      'a/l/f/items/r/r1/f/tiers/r/t1', // `tiers` is inside `price`
+      'a/l/f/items/r/r1/f/price/f/amount/r/t1',
+      'a/l/f/items/r/r1/f/price/f/nope/r/t1',
+      'a/l/f/items/r/r1/f/price/r/t1',
+    ]) {
+      expect(resolve(path), path).toEqual(missing);
+    }
+  });
+
+  it('a cell below a row resolves to the row, when the path exists', () => {
+    const r1 = { found: true, target: row('L', 'items', 'R1') };
+    expect(resolve('a/l/f/items/r/r1/f/name')).toEqual(r1);
+    expect(resolve('a/l/f/items/r/r1/f/price')).toEqual(r1);
+    expect(resolve('a/l/f/items/r/r1/f/price/f/amount')).toEqual(r1);
+    expect(resolve('a/l/f/items/r/r1/f/price/f/tiers')).toEqual(r1);
+    expect(resolve('a/l/f/items/r/r1/f/price/f/tiers/r/t1/f/from')).toEqual({
+      found: true,
+      target: row('L', 'items', 'T1'),
+    });
+    for (const path of [
+      'a/l/f/items/r/r1/f/nope',
+      'a/l/f/items/r/r1/f/price/f/nope',
+      'a/l/f/items/r/r1/f/name/f/x',
+      'a/l/f/items/r/r1/f/price/f/tiers/r/t1/f/nope',
+    ]) {
+      expect(resolve(path), path).toEqual(missing);
+    }
+  });
+
+  it('a cell of a row of a table inside an object', () => {
+    expect(resolve('a/a/f/filters/f/chips/r/c1/f/color')).toEqual({
+      found: true,
+      target: row('A', 'filters', 'C1'),
+    });
+    expect(resolve('a/a/f/filters/f/chips/r/c1/f/nope')).toEqual(missing);
+  });
+
+  it('labels a subfield with every level, and a row as before', () => {
+    const label = (target: CitationTarget) =>
+      liveLabel(ctx, { found: true, target }, 'old');
+    expect(label(field('variant.category'))).toEqual({
+      label: 'Variant › Category',
+      broken: false,
+    });
+    expect(label(field('meta.deep.note'))).toEqual({
+      label: 'meta › deep › note',
+      broken: false,
+    });
+    expect(label(field('variant'))).toEqual({ label: 'Variant', broken: false });
+    expect(label(row('A', 'filters', 'C1'))).toEqual({
+      label: 'Primary',
+      broken: false,
+    });
+    expect(label(field('variant.nope'))).toEqual({ label: 'old', broken: true });
+  });
+
+  it('the target key of a subfield carries the dotted key', () => {
+    expect(citationTargetKey(field('variant.category'))).toBe(
+      'field\u0000A\u0000variant.category',
+    );
   });
 });

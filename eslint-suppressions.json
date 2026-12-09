@@ -309,11 +309,6 @@
       "count": 1
     }
   },
-  "src/model/libraryMigrations.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/model/libraryPackage.ts": {
     "complexity": {
       "count": 1
@@ -411,7 +406,7 @@
   },
   "src/model/spec.ts": {
     "complexity": {
-      "count": 7
+      "count": 6
     }
   },
   "src/model/specVersions.ts": {

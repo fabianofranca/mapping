@@ -346,3 +346,176 @@ describe('placedTypeNotices', () => {
     expect(placedTypeNotices({ id: 't', name: 'T', fields: [] } as never)).toEqual([]);
   });
 });
+
+describe('notices on inner fields of an object (formatVersion 35)', () => {
+  const objectType = (): SpecAnnotationType =>
+    ({
+      id: 'avatar',
+      name: 'Avatar',
+      fields: [
+        {
+          key: 'variant',
+          type: 'object',
+          notices: [n('pending', 'variant')],
+          fields: [
+            { key: 'kind', type: 'string', notices: [n('removed', 'kind')] },
+            {
+              key: 'form',
+              type: 'object',
+              fields: [
+                { key: 'name', type: 'string', notices: [n('deprecated', 'name')] },
+              ],
+            },
+          ],
+        },
+        {
+          key: 'filters',
+          type: 'object',
+          fields: [
+            {
+              key: 'chips',
+              type: 'table',
+              columns: [
+                { key: 'label', type: 'string', notices: [n('diverges', 'label')] },
+                {
+                  key: 'price',
+                  type: 'object',
+                  notices: [n('pending', 'price')],
+                  fields: [
+                    { key: 'amount', type: 'number', notices: [n('removed', 'amount')] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          key: 'items',
+          type: 'table',
+          columns: [
+            {
+              key: 'price',
+              type: 'object',
+              fields: [
+                { key: 'currency', type: 'string', notices: [n('pending', 'currency')] },
+              ],
+            },
+          ],
+        },
+      ],
+    }) as unknown as SpecAnnotationType;
+
+  it('placedTypeNotices reaches the inner fields: dotted key, depth first', () => {
+    expect(
+      placedTypeNotices(objectType()).map((p) => [
+        p.scope,
+        p.key,
+        p.column,
+        p.notice.message,
+      ]),
+    ).toEqual([
+      ['field', 'variant', undefined, 'variant'],
+      ['field', 'variant.kind', undefined, 'kind'],
+      ['field', 'variant.form.name', undefined, 'name'],
+      ['column', 'filters.chips', 'label', 'label'],
+      ['column', 'filters.chips', 'price', 'price'],
+      ['column', 'filters.chips', 'price.amount', 'amount'],
+      ['column', 'items', 'price.currency', 'currency'],
+    ]);
+  });
+
+  it('typeNotices lists them in the same order', () => {
+    expect(typeNotices(objectType()).map((x) => x.message)).toEqual([
+      'variant',
+      'kind',
+      'name',
+      'label',
+      'price',
+      'amount',
+      'currency',
+    ]);
+  });
+
+  /** A project with one annotation `A1` of the type, its stored values given. */
+  function withValues(values: Record<string, unknown>): Project {
+    const spec = parseSpec({
+      format: 'mapping-spec',
+      formatVersion: 35,
+      id: 'lib',
+      name: 'Lib',
+      version: 1,
+      layers: [
+        { id: 'ui', name: 'UI', color: '#1E88E5', annotationTypes: [objectType()] },
+      ],
+    });
+    if (!spec.ok) throw new Error(spec.errors.join('\n'));
+    let p = applySpecialization(emptyProject(), spec.spec, { newId: idGen('LS') });
+    p = addContainer(p, { id: 'I1', file: 'images/a.png', width: 100, height: 100 });
+    p = createMarking(p, {
+      id: 'MA',
+      containerId: 'I1',
+      rect: { x: 0, y: 0, width: 50, height: 50 },
+      name: 'A',
+    });
+    p = addTypedAnnotation(p, {
+      id: 'A1',
+      markingId: 'MA',
+      layerId: layerOf(p, 'lib', 'ui'),
+      type: { specId: 'lib', typeId: 'avatar' },
+    });
+    return {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.id === 'A1'
+          ? { ...a, values: { ...a.values, ...values } as typeof a.values }
+          : a,
+      ),
+    };
+  }
+
+  const affected = (p: Project, message: string): readonly string[] | undefined =>
+    noticeUsage(p).find((u) => u.notice.message === message)?.annotationIds;
+
+  it('an inner field notice affects the annotation with a value at that path', () => {
+    const none = withValues({ variant: { kind: '' } });
+    expect(affected(none, 'kind')).toEqual([]);
+    const some = withValues({ variant: { kind: 'photo', form: { name: 'x' } } });
+    expect(affected(some, 'kind')).toEqual(['A1']);
+    expect(affected(some, 'name')).toEqual(['A1']);
+    expect(affected(withValues({ variant: { kind: 'photo' } }), 'name')).toEqual([]);
+  });
+
+  it('a notice on the object itself follows the object value', () => {
+    expect(affected(withValues({ variant: { kind: 'a' } }), 'variant')).toEqual(['A1']);
+    expect(affected(withValues({ variant: null }), 'variant')).toEqual([]);
+  });
+
+  it('an object whose inner values are all empty (the defaults) is not a value', () => {
+    expect(
+      affected(withValues({ variant: { kind: null, form: { name: '' } } }), 'variant'),
+    ).toEqual([]);
+    const emptyCell = withValues({
+      filters: { chips: [{ _id: 'r1', label: 'a', price: { amount: null } }] },
+    });
+    expect(affected(emptyCell, 'price')).toEqual([]);
+    expect(affected(emptyCell, 'label')).toEqual(['A1']);
+  });
+
+  it('a column notice walks rows and objects', () => {
+    const rows = {
+      filters: { chips: [{ _id: 'r1', label: 'a', price: { amount: 3 } }] },
+      items: [{ _id: 'r2', price: { currency: 'EUR' } }],
+    };
+    const p = withValues(rows);
+    expect(affected(p, 'label')).toEqual(['A1']);
+    expect(affected(p, 'amount')).toEqual(['A1']);
+    expect(affected(p, 'price')).toEqual(['A1']);
+    expect(affected(p, 'currency')).toEqual(['A1']);
+    const empty = withValues({
+      filters: { chips: [{ _id: 'r1', price: {} }] },
+      items: [{ _id: 'r2', price: { currency: '' } }],
+    });
+    expect(affected(empty, 'amount')).toEqual([]);
+    expect(affected(empty, 'currency')).toEqual([]);
+  });
+});

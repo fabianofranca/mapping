@@ -137,7 +137,7 @@ describe('resolve of a nested row', () => {
     const deep = `${rowAt('V1', 'options', 'O1', 'extras', 'X1')}/f/a/r/${codeOf(id('X1'))}/f/b/r/${codeOf(id('X1'))}`;
     for (const bad of [
       deep,
-      `${rowAt('V1')}/f/options`,
+      `${rowAt('V1')}/f/options/r`, // an empty row code
       `${rowAt('V1')}/x/options/r/abc`,
     ]) {
       expect(errorCode(await call('resolve', { ref: bad })), bad).toBe('invalid-ref');

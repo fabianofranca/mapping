@@ -283,6 +283,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-table-col-max': '640px',
   'size-table-col-hit': '16px',
   'size-table-canvas-peek': '160px',
+  /** Width of the Table window's side pane for a row's object columns (stage #4557, OB7). */
+  'size-table-aside': '280px',
   /** Longest the value of the main bar's Drawing button grows up to 1199 px wide, before it is cut with an ellipsis (stage #4347). */
   'size-drawing-view-value-max': '88px',
   'size-stripe': '40px',

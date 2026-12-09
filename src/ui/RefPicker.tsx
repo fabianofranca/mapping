@@ -11,11 +11,13 @@ import {
   refPathLabel,
   typeOfAnnotation,
   type Annotation,
+  type JsonValue,
   type Project,
   type RefTarget,
   type SpecField,
   type SpecRefColumn,
 } from '../model';
+import { getIn, toPath } from '../model/objectPath';
 import { IconButton, Tabs, type TabItem } from './controls';
 import { inputAttrs } from './controls/nativeAttrs';
 import { useFocusOrigin, useModal, type FocusReturn } from './focus';
@@ -36,6 +38,23 @@ export type RefFieldDef = Extract<SpecField, { type: 'ref' }> | SpecRefColumn;
 export interface RefCellTarget {
   readonly tableKey: string;
   readonly rowId: string;
+}
+
+/**
+ * The value the picker opens on: the `ref` field's (a dotted key walks the objects it sits in) or, with a `cell`, the
+ * column's in the row, also through the object columns of the row (`price.link`).
+ */
+export function currentRefValue(
+  annotation: Pick<Annotation, 'values'>,
+  field: Pick<RefFieldDef, 'key'>,
+  cell?: RefCellTarget,
+): JsonValue | undefined {
+  const path = toPath(field.key);
+  if (cell) {
+    const row = findTableRow(annotation.values?.[cell.tableKey], null, cell.rowId)?.row;
+    return getIn(row, path);
+  }
+  return getIn(annotation.values?.[path[0] ?? field.key], path.slice(1));
 }
 
 /** Filter tab: all, an accepted label, an accepted annotation type or only the free tuples. */
@@ -231,9 +250,7 @@ export function RefPicker({
     ...target,
     label: refPathLabel(project, target.ref, labelTexts()),
   }));
-  const currentValue = cell
-    ? findTableRow(annotation.values?.[cell.tableKey], null, cell.rowId)?.row[field.key]
-    : annotation.values?.[field.key];
+  const currentValue = currentRefValue(annotation, field, cell);
   const current = parseRefValue(currentValue);
   const isCurrent = (target: RefTarget) =>
     current !== null && JSON.stringify(current) === JSON.stringify(target.ref);

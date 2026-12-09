@@ -92,19 +92,47 @@ function checkedRows(
     };
     for (const column of table.columns) {
       const cell = row[column.key];
-      if (cell === undefined || isEmptyStored(cell)) continue;
-      const at = `${path}.${column.key}`;
-      if (column.type === 'ref') fail('style-ref-field', at);
-      if (column.type === 'table') {
-        cells[column.key] = checkedRows(column, cell, newId, at);
-        continue;
-      }
-      const problem = checkSimpleValue(column, cell);
-      if (problem) fail(problem, at);
-      cells[column.key] = cell;
+      if (cell === undefined || isEmptyStored(cell, column)) continue;
+      cells[column.key] = checkedField(column, cell, newId, `${path}.${column.key}`);
     }
     return cells;
   });
+}
+
+/**
+ * An object value for a style (one value, decision 15): a record whose keys the object declares and whose inner values
+ * its fields accept; an empty inner value is dropped, a table inside keeps rows with an `_id`.
+ */
+function checkedObject(
+  object: { readonly fields: readonly SpecColumn[] },
+  value: JsonValue,
+  newId: () => string,
+  path: string,
+): JsonValue {
+  if (!isRecord(value)) return fail('invalid-value', path);
+  const result: Record<string, JsonValue> = {};
+  for (const [key, inner] of Object.entries(value)) {
+    const at = `${path}.${key}`;
+    const field = object.fields.find((f) => f.key === key) ?? fail('unknown-field', at);
+    if (isEmptyStored(inner, field)) continue;
+    result[key] = checkedField(field, inner, newId, at);
+  }
+  return result;
+}
+
+/** One non-empty value of a style, checked against its field or column; `at` is the dotted name used in the errors. */
+function checkedField(
+  field: SpecColumn,
+  value: JsonValue,
+  newId: () => string,
+  at: string,
+): JsonValue {
+  if (field.type === 'ref') return fail('style-ref-field', at);
+  if (field.type === 'object') return checkedObject(field, value, newId, at);
+  if (field.type === 'table') return checkedRows(field, value, newId, at);
+  const problem = checkSimpleValue(field, value);
+  if (problem) fail(problem, at);
+  return value;
 }
 
 /** One value of a style, checked against its field. */
@@ -113,11 +141,7 @@ function checkedValue(
   value: JsonValue,
   newId: () => string,
 ): JsonValue {
-  if (field.type === 'ref') return fail('style-ref-field', field.key);
-  if (field.type === 'table') return checkedRows(field, value, newId);
-  const problem = checkSimpleValue(field, value);
-  if (problem) fail(problem, field.key);
-  return value;
+  return checkedField(field, value, newId, field.key);
 }
 
 /**
@@ -133,7 +157,7 @@ function checkedValues(
   for (const [key, value] of Object.entries(values)) {
     const field = fieldOf(type, key) ?? fail('unknown-field', key);
     if (field.type === 'ref') fail('style-ref-field', key);
-    if (isEmptyStored(value)) continue;
+    if (isEmptyStored(value, field)) continue;
     result[key] = checkedValue(field, value, newId);
   }
   return result;
@@ -197,7 +221,7 @@ function clearUnchosen(a: Annotation, fields: readonly SpecField[]): Annotation 
   for (const field of fields) {
     const stored = values[field.key];
     if (
-      isEmptyStored(stored) ||
+      isEmptyStored(stored, field) ||
       sameFieldValue(field, stored, defaultFieldValue(field))
     ) {
       values[field.key] = emptyOf(field);

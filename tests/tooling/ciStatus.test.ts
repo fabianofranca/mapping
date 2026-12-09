@@ -279,20 +279,100 @@ describe('CI_JOBS', () => {
     const start = lines.findIndex((l) => l === 'jobs:');
     expect(start).toBeGreaterThan(-1);
     const names: string[] = [];
+    const matrices = new Map<string, number[]>();
+    let current = '';
     for (let i = start + 1; i < lines.length; i++) {
       const line = lines[i]!;
       if (/^\S/.test(line) && !line.startsWith('#')) break;
       const m = line.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
-      if (m) names.push(m[1]!);
+      if (m) {
+        current = m[1]!;
+        names.push(current);
+      }
+      const shard = line.match(/^\s+shard: \[([\d, ]+)\]/);
+      if (shard) matrices.set(current, shard[1]!.match(/\d+/g)!.map(Number));
     }
-    const shard = lines.find((l) => /^\s+shard: \[[\d, ]+\]/.test(l));
-    const shards = shard!.match(/\d+/g)!.map(Number);
+    expect([...matrices.keys()].sort()).toEqual(['e2e-shard', 'test']);
     const expected = names.flatMap((n) =>
-      n === 'test' ? shards.map((s) => `test (${s})`) : [n],
+      matrices.has(n) ? matrices.get(n)!.map((s) => `${n} (${s})`) : [n],
     );
     expect(expected.length).toBeGreaterThan(5);
     for (const name of expected) expect(jobs, name).toContain(name);
     for (const name of jobs) expect(expected, name).toContain(name);
+  });
+
+  it('names the two e2e shards', () => {
+    expect(jobs).toContain('e2e-shard (1)');
+    expect(jobs).toContain('e2e-shard (2)');
+  });
+});
+
+describe('e2e shards (stage #4525)', () => {
+  const SHARDS = [ok('e2e-shard (1)'), ok('e2e-shard (2)')];
+
+  it('green: check and the e2e aggregator at success with both shards at success', () => {
+    expect(stateOf([...GREEN, ...SHARDS]).ci).toBe('green');
+  });
+
+  it.each(['failure', 'cancelled', 'timed_out'])(
+    'a shard at %s makes the run red, even with the aggregator green',
+    (conclusion) => {
+      const s = stateOf([
+        ...GREEN,
+        ok('e2e-shard (1)'),
+        run('e2e-shard (2)', conclusion),
+      ]);
+      expect(s.ci).toBe('red');
+      expect(s.failed).toEqual(['e2e-shard (2)']);
+    },
+  );
+
+  it('a failing shard turns the aggregator red too, and both are reported in order', () => {
+    const s = stateOf([
+      ok('check'),
+      run('e2e-shard (1)', 'failure'),
+      ok('e2e-shard (2)'),
+      run('e2e', 'failure'),
+    ]);
+    expect(s.ci).toBe('red');
+    expect(s.failed).toEqual(['e2e-shard (1)', 'e2e']);
+  });
+
+  it('a pending shard keeps the run `running` even with check and e2e at success', () => {
+    const s = stateOf([...GREEN, ok('e2e-shard (1)'), run('e2e-shard (2)', null)]);
+    expect(s.ci).toBe('running');
+    expect(s.pending).toEqual(['e2e-shard (2)']);
+  });
+
+  it('a queued shard is pending; the shards come before the aggregator in the lists', () => {
+    const s = stateOf([
+      ok('check'),
+      run('e2e-shard (1)', null, 'queued'),
+      run('e2e-shard (2)', null, 'queued'),
+    ]);
+    expect(s.ci).toBe('running');
+    expect(s.pending).toEqual(['e2e-shard (1)', 'e2e-shard (2)', 'e2e']);
+  });
+
+  it('only the most recent run of a shard counts', () => {
+    const s = stateOf([
+      ...GREEN,
+      run('e2e-shard (1)', 'failure', undefined, 1000),
+      run('e2e-shard (1)', 'success', undefined, 1001),
+      ok('e2e-shard (2)'),
+    ]);
+    expect(s.ci).toBe('green');
+  });
+
+  it('the CLI exits 1 for a red shard and 3 for a running one', () => {
+    const red = cliRuns([...GREEN, run('e2e-shard (1)', 'failure')]);
+    expect(red.code).toBe(1);
+    expect(red.out).toBe('ci=red sha=abcdef0 failed=e2e-shard (1) pending=none\n');
+    const running = cliRuns([...GREEN, run('e2e-shard (2)', null)]);
+    expect(running.code).toBe(3);
+    expect(running.out).toBe(
+      'ci=running sha=abcdef0 failed=none pending=e2e-shard (2)\n',
+    );
   });
 });
 

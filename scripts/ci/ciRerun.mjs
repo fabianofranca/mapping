@@ -17,6 +17,8 @@ import { pathToFileURL } from 'node:url';
 const AGGREGATOR = 'check';
 const COVERAGE = 'coverage';
 const TEST_PREFIX = 'test (';
+const E2E_AGGREGATOR = 'e2e';
+const E2E_SHARD_PREFIX = 'e2e-shard (';
 
 /** Blocks of the top-level jobs: `[name, text]` in file order. */
 function jobBlocks(yaml) {
@@ -62,15 +64,18 @@ export function expectedJobs(yaml) {
 /**
  * `expected`: expected names; `jobs`: `[{ name, conclusion }]` of the run.
  * Abandoned = expected but missing. Legitimate failure = present job that did not end in
- * `success`/`skipped`, except the `check` aggregator and `coverage` when some `test (n)` is missing.
+ * `success`/`skipped`, except the `check` aggregator, `coverage` when some `test (n)` is missing and the
+ * `e2e` aggregator when some `e2e-shard (n)` is missing.
  */
 export function decideRerun({ expected, jobs }) {
   const seen = new Map(jobs.map((job) => [job.name, job.conclusion]));
   const abandoned = expected.filter((name) => !seen.has(name));
   const testAbandoned = abandoned.some((name) => name.startsWith(TEST_PREFIX));
+  const shardAbandoned = abandoned.some((name) => name.startsWith(E2E_SHARD_PREFIX));
   const legit = expected.filter((name) => {
     if (!seen.has(name) || name === AGGREGATOR) return false;
     if (name === COVERAGE && testAbandoned) return false;
+    if (name === E2E_AGGREGATOR && shardAbandoned) return false;
     const conclusion = seen.get(name);
     return conclusion !== 'success' && conclusion !== 'skipped';
   });

@@ -109,3 +109,9 @@ export const DetailsExtensionContext = createContext<DetailsExtension | null>(nu
 export function useDetailsExtension(): DetailsExtension | null {
   return useContext(DetailsExtensionContext);
 }
+
+/** What an extension answered counts only when it draws something: not `''`, `[]` or `false`. */
+export function hasContent(c: unknown): boolean {
+  if (c === undefined || c === null || c === false || c === '') return false;
+  return !(Array.isArray(c) && c.length === 0);
+}

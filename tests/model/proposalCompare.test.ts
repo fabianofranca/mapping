@@ -15,6 +15,7 @@ import {
 import { changeOf, propose } from './proposalFixtures';
 import { cadastroProject, layerOf } from './specFixtures';
 import { nestedProject } from './nestedFixtures';
+import { objectProject } from './objectFixtures';
 
 // Comparison between proposals (finding 15 of the 2026-10-11 report): creations without `source`
 // (annotations and markings without a source) recreated in the new proposal with other ids. The MCP generates
@@ -329,5 +330,43 @@ describe('nested rows generated in a proposal (stage #4119, NT2, decision 27)', 
     expect(compareProposals(a, b).get(changeOf(a, 'annotation', 'XQ').id)).toBe(
       'different',
     );
+  });
+});
+
+describe('objects generated in a proposal (stage #4557, OB2, decision 29)', () => {
+  // An avatar created in the proposal, with a chip row in the table inside `filters` and a nested object value: the
+  // row `_id` is generated, the object is compared by path.
+  const build = (prefix: string, label: string, note = 'n') => {
+    const base = objectProject();
+    let p = addTypedAnnotation(base, {
+      id: `${prefix}Q`,
+      markingId: 'M1',
+      layerId: layerOf(base, 'objects', 'ui'),
+      type: { specId: 'objects', typeId: 'avatar' },
+      name: 'Avatar',
+    });
+    p = addTableRow(p, `${prefix}Q`, 'filters.chips', `${prefix}C`);
+    p = setTableCell(p, `${prefix}Q`, 'filters', `${prefix}C`, 'label', label);
+    p = setFieldValue(p, `${prefix}Q`, ['meta', 'deep', 'note'], note);
+    return { base, after: p };
+  };
+
+  it('the same object under other generated row ids is the same change', () => {
+    const first = build('X', 'Primary');
+    const second = build('Z', 'Primary');
+    const a = propose(first.base, first.after);
+    const b = propose(second.base, second.after, { id: 'P2' });
+    expect([...compareProposals(a, b).values()]).toEqual(['same']);
+  });
+
+  it('another value inside the table of an object, or inside a nested object, is a different change', () => {
+    const first = build('X', 'Primary');
+    const a = propose(first.base, first.after);
+    for (const second of [build('Z', 'Other'), build('Z', 'Primary', 'other')]) {
+      const b = propose(second.base, second.after, { id: 'P2' });
+      expect(compareProposals(a, b).get(changeOf(a, 'annotation', 'XQ').id)).toBe(
+        'different',
+      );
+    }
   });
 });

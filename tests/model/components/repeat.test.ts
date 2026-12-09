@@ -254,6 +254,23 @@ describe('parseComponent: repeat', () => {
   });
 });
 
+describe('the preview of an object field (OB5)', () => {
+  it('accepts a plain object, with inner tables as rows and nested objects, and checks each leaf', () => {
+    const preview = {
+      title: 'T',
+      variant: { label: 'A', size: 3, empty: null, deep: { note: 'n' }, chips: ROWS },
+      table: [{ name: 'a', price: { amount: 3, tiers: [{ from: 1 }] } }],
+    };
+    expect(parseComponent(raw({ preview }, {}, 4)).ok).toBe(true);
+    expect(
+      errorsOf(raw({ preview: { variant: { deep: { bad: true } } } }, {}, 4)),
+    ).toContain('preview.variant.deep.bad: expected text, a number or null');
+    expect(errorsOf(raw({ preview: { variant: { chips: ['x'] } } }, {}, 4))).toContain(
+      'preview.variant.chips[0]: expected an object (a row)',
+    );
+  });
+});
+
 describe('cited fields', () => {
   it('collectFieldKeys counts the table field of the repeat and the expressions of the node itself, not those of the template', () => {
     const c = component({}, { visible: { $has: 'show' }, gap: { $field: 'space' } });

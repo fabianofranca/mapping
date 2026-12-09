@@ -31,6 +31,7 @@ import {
 } from './tokens';
 import type { ContainerClassSet } from './container';
 import { isRecord } from '../isRecord';
+import { fieldDefaults } from '../fieldDefaults';
 
 import { isImagePath } from './imagePath';
 
@@ -68,7 +69,7 @@ export interface LoadedFont {
 }
 
 export type FieldType =
-  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref';
+  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref' | 'object';
 
 export interface FieldDef {
   readonly key: string;
@@ -77,6 +78,8 @@ export interface FieldDef {
   readonly required: boolean;
   readonly options?: readonly string[];
   readonly default?: FieldValue;
+  /** The inner fields of an `object` field. */
+  readonly fields?: readonly FieldDef[];
   readonly description?: string;
   /** Origins of the field (`sources`); in an executable origin the `path` is the path inside `props`. */
   readonly sources: readonly FieldSource[];
@@ -195,6 +198,19 @@ export interface LoadLibraryOptions {
 
 const outsideLibrary = (ref: string): string => `path outside the library: ${ref}`;
 
+/** The inner fields of an `object` field. */
+function readInnerFields(
+  raw: unknown,
+  path: string,
+  problems: string[],
+  systems: ReadonlySet<string>,
+): FieldDef[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return list
+    .map((f, fi) => readField(f, `${path}.fields[${fi}]`, problems, systems))
+    .filter((f): f is FieldDef => f !== undefined);
+}
+
 function readField(
   raw: unknown,
   path: string,
@@ -245,6 +261,10 @@ function readField(
     required: raw.required === true,
     options,
     default: typeof def === 'string' || typeof def === 'number' ? def : undefined,
+    fields:
+      type === 'object'
+        ? readInnerFields(raw.fields, path, problems, systems)
+        : undefined,
     description: typeof raw.description === 'string' ? raw.description : undefined,
     sources,
   };
@@ -674,9 +694,10 @@ function readImages(files: readonly TextFile[]): Map<string, Uint8Array> {
 /** Initial values of a new instance: the component's `preview`, otherwise the field's `default`. */
 export function initialValues(type: TypeDef): Record<string, FieldValue> {
   const values: Record<string, FieldValue> = {};
+  const defaults = fieldDefaults(type.fields);
   for (const field of type.fields) {
     const preview = type.component?.preview?.[field.key];
-    values[field.key] = preview !== undefined ? preview : (field.default ?? null);
+    values[field.key] = preview !== undefined ? preview : (defaults[field.key] ?? null);
   }
   return values;
 }

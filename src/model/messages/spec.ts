@@ -78,8 +78,9 @@ export const specMessages = {
   // Fields and columns
   'spec.columnTypeNotAllowed':
     '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
-  // A table that would be level 5 (`TABLE_MAX_DEPTH` is 4; the top-level table is level 1), `formatVersion` 34
-  'spec.tableTooDeep': 'a table nests at most 4 levels; the top-level table is level 1',
+  // A table or object that would be level 5 (`NESTING_MAX_DEPTH` is 4; the top-level field is level 1)
+  'spec.nestingTooDeep':
+    'a field nests at most 4 levels of tables and objects; the top-level field is level 1',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
@@ -99,6 +100,17 @@ export const specMessages = {
   'spec.columnNoTags': 'columns have no tags; use "tags" on the table',
   'spec.keyRepeated': 'key "{key}" repeated',
   'spec.columnsRequired': 'required and not empty in a table',
+  // The `object` field (`formatVersion` 35)
+  'spec.objectFieldsRequired': 'required and not empty in an object',
+  'spec.objectKeyNotAllowed':
+    '"{key}" is not allowed in an object; declare it on its inner fields',
+  'spec.onlyObject': 'only allowed in an object',
+  'spec.topLevelFieldOnly': 'only valid on a top-level field',
+  'spec.visibleWhenUnknownSibling':
+    'the field "{key}" is not a sibling in the same object',
+  'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
+  'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
+  'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
   'spec.rowLabelRequired': 'required in a table with tags',
   'spec.rowLabelNotStringColumn': '"{key}" must be a string column of the table',
   // Instantiation code (`code`)
@@ -110,7 +122,7 @@ export const specMessages = {
   'spec.variantsEmptyCase': 'empty case: declare symbol, path, params, values or notes',
   // Examples
   'spec.exampleValueShape':
-    'must be text, a number or null (or a list of rows, in a table field)',
+    'must be text, a number or null (or a list of rows in a table field, or an object in an object field)',
   'spec.exampleNameRepeated': 'name "{name}" repeated',
   'spec.exampleBothModes':
     'use "values" or "system" with "file", not both modes together',
@@ -123,6 +135,9 @@ export const specMessages = {
   'spec.exampleRowNotObject': 'must be an object (column → value)',
   'spec.exampleNotColumn': '"{key}" is not a column of "{field}"',
   'spec.exampleRefCell': 'a "ref" column takes no value in an example',
+  'spec.exampleObjectNeedsObject':
+    'an "object" field takes only an object (field → value)',
+  'spec.exampleNotInnerField': '"{key}" is not a field of "{field}"',
   // Where it applies
   'spec.appliesToEmpty': 'cannot be empty; use "marking", "arrow" or both',
   'spec.repeatedValues': 'repeated values',
@@ -204,10 +219,11 @@ export const specMessages = {
     'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
-  'spec.copyFieldWhenKind': 'a "table" or "ref" field cannot be tested in "when"',
+  'spec.copyFieldWhenKind':
+    'a "table", "object" or "ref" field cannot be tested in "when"',
   'spec.copyFieldSame': '"from" and "to" cannot be the same field',
   'spec.copyFieldMixed':
-    '"from" and "to" must both be fields, or both columns of the same table',
+    '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
   'spec.copyFieldTable':
     'a "table" field cannot be copied; use a column ("table.column")',
   'spec.formatInvalid': 'must be "{format}"',
@@ -280,9 +296,9 @@ export const specMessages = {
   'spec.migrationToGreater': 'must be greater than "from" ({from})',
   'spec.migrationToMax': 'cannot exceed "version" ({version})',
   'spec.migrationColumnNotEnum': '"{key}" must be an enum column of the table',
-  'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} table levels',
+  'spec.fieldRefTooDeep': '"{ref}" is deeper than {max} levels of tables and objects',
   'spec.fieldRefEmptyPart':
-    '"{ref}" has an empty part; use "field" or a dotted table path such as "table.column"',
+    '"{ref}" has an empty part; use "field" or a dotted path such as "table.column" or "object.field"',
   'spec.roleNotOfType': '"{role}" is not a role of the type "{typeId}"',
   'spec.roleStillExists':
     'role "{role}" still exists in the type "{typeId}" in this version',
@@ -290,7 +306,16 @@ export const specMessages = {
   'spec.typeNoRoles': 'the type "{typeId}" has no roles (childRoles) in this version',
   'spec.typeStillExists': 'type "{typeId}" still exists in this version',
   'spec.notFieldOfType': '"{key}" is not a field of the type "{typeId}"',
-  'spec.notTableOfType': '"{key}" is not a table of the type "{typeId}"',
+  'spec.notContainerOfType':
+    '"{key}" is neither a table nor an object of the type "{typeId}"',
+  'spec.notFieldOfObject':
+    '"{key}" is not a field of the object "{object}" of the type "{typeId}"',
+  'spec.fieldStillExistsInObject':
+    'field "{field}" still exists in the object "{object}" of the type "{typeId}" in this version',
+  'spec.renameFieldAcross':
+    '"rename-field" keeps the field in its own object or table: "{from}" and "{to}" must share the path up to the last dot',
+  'spec.copyFieldObject':
+    'an "object" field cannot be copied; copy its inner fields ("object.field")',
   'spec.notColumnOfTable':
     '"{key}" is not a column of the table "{table}" of the type "{typeId}"',
   'spec.fieldStillExists':
