@@ -1419,8 +1419,15 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
             natureOptions(),
           ),
       ),
-    setFieldValue: (annotationId: string, key: string, value: JsonValue) =>
-      store.apply((p) => model.setFieldValue(p, annotationId, key, value)),
+    /**
+     * One field's value, one undo entry (decision 26 of #4557). `path` is a key or, through objects, a list of keys
+     * (`['variant', 'url']`) or its dotted text (`variant.url`); a top-level key behaves as it always did.
+     */
+    setFieldValue: (
+      annotationId: string,
+      path: string | readonly string[],
+      value: JsonValue,
+    ) => store.apply((p) => model.setFieldValue(p, annotationId, path, value)),
     setFieldValues: (annotationId: string, values: Readonly<Record<string, JsonValue>>) =>
       store.apply((p) => model.setFieldValues(p, annotationId, values)),
     /** Adds a row to the field's own table, or, with `parent`, to a nested table of the field's tree (one undo entry). */

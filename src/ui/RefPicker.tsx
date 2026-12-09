@@ -16,6 +16,7 @@ import {
   type SpecField,
   type SpecRefColumn,
 } from '../model';
+import { getIn, toPath } from '../model/objectPath';
 import { IconButton, Tabs, type TabItem } from './controls';
 import { inputAttrs } from './controls/nativeAttrs';
 import { useFocusOrigin, useModal, type FocusReturn } from './focus';
@@ -214,6 +215,8 @@ export function RefPicker({
   const input = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const listId = useId();
+  // A `ref` inside an object is read by its dotted path.
+  const path = toPath(field.key);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const found = cell
@@ -233,7 +236,7 @@ export function RefPicker({
   }));
   const currentValue = cell
     ? findTableRow(annotation.values?.[cell.tableKey], null, cell.rowId)?.row[field.key]
-    : annotation.values?.[field.key];
+    : getIn(annotation.values?.[path[0] ?? field.key], path.slice(1));
   const current = parseRefValue(currentValue);
   const isCurrent = (target: RefTarget) =>
     current !== null && JSON.stringify(current) === JSON.stringify(target.ref);
