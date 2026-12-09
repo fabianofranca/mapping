@@ -13,5 +13,6 @@
 ## Alterado
 
 - `dist/index.html` ceiling raised by 32 KiB in total over `main`, to 3,653,632 (3,568 KiB), by the budget rule (the person field, the `@` list and the chips of MN4; `main` brought in by SM1 at 3,620,864); above the limits, `bug` #4696 for the owner to review
+- `dist/index.html` ceiling raised by 32 KiB, from 3,670,016 to 3,702,784 (3,616 KiB), by the budget rule (the mention inbox and "Mentions to you" of MN6; `main` brought in at 3,670,016); above the limits, `bug` #4723 for the owner to review
 - Stage in progress (#4149): Mention people: `@` in note and conversation text, a `person` field type and "Mentions to you" on opening the project. The entries of each phase are added as the phases land.
 - The notes library is version 9 (specialization `formatVersion` 39, provisional): the note's title, text and text after turn `mentions` on, so `@` opens the project's people in every project after the automatic update on opening. The example project, the guide and the test scripts name version 9; the migrations keep their steps and now end at version 9.
