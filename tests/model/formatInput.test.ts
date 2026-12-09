@@ -525,6 +525,15 @@ describe('buildFormatInput: object values (stage #4557, OB3)', () => {
     expect(filters.chips.map((r) => r.values)).toEqual([{ label: 'red', color: null }]);
   });
 
+  it('gives a row of a table inside an object its own address', () => {
+    const p = objects();
+    const avatar = input().annotations.find((x) => x.ref === a(codeOf(p, 'A')))!;
+    const chips = (avatar.values.filters as { chips: { ref: string | null }[] }).chips;
+    expect(chips[0]!.ref).toMatch(
+      new RegExp(`^mapping://shop/a/${codeOf(p, 'A')}/f/filters/f/chips/r/`),
+    );
+  });
+
   it('carries an object cell of a row, with its `ref` as text and its sub-table as rows', () => {
     const p = objects();
     const list = input().annotations.find((x) => x.ref === a(codeOf(p, 'L')))!;

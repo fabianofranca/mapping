@@ -187,9 +187,12 @@ function innerValue(
   ctx: Context,
   field: SpecColumn,
   value: JsonValue | undefined,
+  site: TableSite,
 ): JsonValue {
-  if (field.type === 'table') return plainRows(ctx, field, value) as unknown as JsonValue;
-  return cellValue(ctx, field, value);
+  if (field.type === 'table') {
+    return plainRows(ctx, field, value, site) as unknown as JsonValue;
+  }
+  return cellValue(ctx, field, value, site);
 }
 
 /** An object as nested values: each declared subfield (a missing one as `null`), then the keys it does not declare. */
@@ -197,10 +200,11 @@ function objectValue(
   ctx: Context,
   fields: readonly SpecColumn[],
   value: Readonly<Record<string, JsonValue>>,
+  site: TableSite,
 ): JsonValue {
   const declared = fields.map((f): [string, JsonValue] => [
     f.key,
-    innerValue(ctx, f, value[f.key]),
+    innerValue(ctx, f, value[f.key], site),
   ]);
   const known = new Set(fields.map((f) => f.key));
   const rest = Object.entries(value).filter(([key]) => !known.has(key));
@@ -208,36 +212,47 @@ function objectValue(
 }
 
 /**
- * The rows of a table inside an object, each with its values (a `ref` as text, a nested table as rows). A row of a
- * table in an object has no reference of its own yet (`ref` is `null`).
+ * The rows of a table inside an object, each with its address (`null` for a row of a style or one the address cannot
+ * reach) and its values (a `ref` as text, a nested table as rows).
  */
 function plainRows(
   ctx: Context,
   table: SpecTableColumn,
   list: JsonValue | undefined,
+  site: TableSite,
 ): FormatInputRow[] {
   return tableRows(list).map((row) => ({
-    ref: null,
+    ref: objectRowRef(ctx, site, row),
     values: Object.fromEntries(
-      table.columns.map((c) => [c.key, innerValue(ctx, c, row[c.key])]),
+      table.columns.map((c) => [c.key, innerValue(ctx, c, row[c.key], site)]),
     ),
   }));
+}
+
+/** The address of a row that sits below an object, by the annotation's stored tree; `null` for a style's row. */
+function objectRowRef(ctx: Context, site: TableSite, row: TableRow): string | null {
+  if (site.fromStyle) return null;
+  const table = tableShapeOfField(ctx.project, site.annotation, site.key);
+  const address = rowAddress(site.annotation, site.code, site.key, table, row._id);
+  return address ? formatAnyRef(ctx.name, address) : null;
 }
 
 function cellValue(
   ctx: Context,
   column: SpecColumn,
   value: JsonValue | undefined,
+  site: TableSite | null,
 ): JsonValue {
   if (column.type === 'ref') return refValueText(ctx, value);
-  if (column.type === 'object' && isRecord(value)) {
-    return objectValue(ctx, column.fields, value);
+  if (column.type === 'object' && isRecord(value) && site !== null) {
+    return objectValue(ctx, column.fields, value, site);
   }
   return value ?? null;
 }
 
 /** What a table's rows share: the annotation's code, the field's key and whether the rows come from a style. */
 interface TableSite {
+  readonly annotation: Annotation;
   readonly code: string;
   readonly key: string;
   readonly fromStyle: boolean;
@@ -302,7 +317,7 @@ function rowAt(
               at,
               column: c.key,
             }) as unknown as JsonValue)
-          : cellValue(ctx, c, row[c.key]),
+          : cellValue(ctx, c, row[c.key], site),
       ]),
     ),
   };
@@ -319,16 +334,21 @@ function rowsFromStyle(ctx: Context, annotation: Annotation, key: string): boole
   );
 }
 
+function siteOf(ctx: Context, annotation: Annotation, key: string): TableSite {
+  return {
+    annotation,
+    code: shortCode(ctx.project, 'a', annotation.id),
+    key,
+    fromStyle: rowsFromStyle(ctx, annotation, key),
+  };
+}
+
 function rowsOf(
   ctx: Context,
   annotation: Annotation,
   field: Extract<SpecField, { type: 'table' }>,
 ): FormatInputRow[] {
-  const site: TableSite = {
-    code: shortCode(ctx.project, 'a', annotation.id),
-    key: field.key,
-    fromStyle: rowsFromStyle(ctx, annotation, field.key),
-  };
+  const site = siteOf(ctx, annotation, field.key);
   return tableRowsAt(
     ctx,
     site,
@@ -353,7 +373,10 @@ function fieldsOf(
   const resolved = resolvedOf(ctx, annotation);
   for (const field of fields) {
     if (field.type === 'table') rows[field.key] = rowsOf(ctx, annotation, field);
-    else values[field.key] = cellValue(ctx, field, resolved[field.key]);
+    else {
+      const site = field.type === 'object' ? siteOf(ctx, annotation, field.key) : null;
+      values[field.key] = cellValue(ctx, field, resolved[field.key], site);
+    }
   }
   return { values, rows };
 }

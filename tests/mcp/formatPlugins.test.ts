@@ -663,7 +663,14 @@ describe('object values in the plugin input and result (stage #4557, OB3)', () =
       {
         owner: null,
         deep: { n: 'x' },
-        chips: [{ ref: null, values: { n: 'one' } }],
+        chips: [
+          {
+            ref: expect.stringMatching(
+              /^mapping:\/\/object-export\/a\/[0-9a-f]+\/f\/meta\/f\/chips\/r\//,
+            ),
+            values: { n: 'one' },
+          },
+        ],
       },
     ]);
   });
