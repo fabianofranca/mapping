@@ -4,6 +4,8 @@ import {
   type ComponentCatalog,
 } from './componentCatalog';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { componentForDrawing, measuringAnchor } from './drawingMode';
 import { isPlainNone, resolveSlotLayout } from './components/arrange';
 import { componentSlots, slotKey } from './components/slots';
@@ -43,6 +45,8 @@ function ceilingUnits(
   catalog: ComponentCatalog,
   markingId: string,
   axis: SizingAxis,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): number {
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
@@ -55,7 +59,13 @@ function ceilingUnits(
     mc.specId,
     mc.annotation,
   );
-  const { values } = drawingValues(p, mc.annotation, mc.type);
+  const { values } = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   return resolveWeightLimits(mc.component, values, axis, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
     direction: drawn.direction,
@@ -99,6 +109,8 @@ function resizedAxis(
   axis: SizingAxis,
   density: number,
   floorPixels: number,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): AxisResult {
   const start = START[axis];
   const farEdge = marking.rect[start] + marking.rect[axis];
@@ -106,7 +118,7 @@ function resizedAxis(
     rect[axis],
     density,
     floorPixels,
-    ceilingUnits(p, catalog, marking.id, axis),
+    ceilingUnits(p, catalog, marking.id, axis, people),
   );
   const size = Math.max(MIN_STORED_MARKING_SIZE, unitsToPixels(units, density));
   const fromFarEdge =
@@ -196,19 +208,30 @@ export function resizeByField(
   markingId: string,
   rect: Rect,
   options?: RectOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const marking = projectIndex(p).markings.get(markingId) ?? fail('not-found', markingId);
-  const fields = sizeFieldsOf(p, catalog, markingId);
+  const fields = sizeFieldsOf(p, catalog, markingId, people);
   const asked = AXES.filter(
     (axis) => fields[axis] !== undefined && rect[axis] !== marking.rect[axis],
   );
   if (asked.length === 0) return p;
   if (!canEditMarkingGeometry(p, markingId)) fail('locked', markingId);
-  const floor = componentMinSize(p, catalog, markingId) ?? MIN_STORED;
+  const floor = componentMinSize(p, catalog, markingId, undefined, people) ?? MIN_STORED;
   const density = effectiveDensity(p, marking.containerId);
   const next: AxisResults = {};
   for (const axis of asked)
-    next[axis] = resizedAxis(p, catalog, marking, rect, axis, density, floor[axis]);
+    next[axis] = resizedAxis(
+      p,
+      catalog,
+      marking,
+      rect,
+      axis,
+      density,
+      floor[axis],
+      people,
+    );
   const written = writeFields(p, catalog, markingId, fields, next);
   const wanted = insideBounds(written, markingId, rectAfter(marking, next), floor);
   if (wanted === null) return written;
@@ -228,6 +251,8 @@ export function placedByLayout(
   p: Project,
   catalog: ComponentCatalog,
   markingId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): boolean {
   const marking = projectIndex(p).markings.get(markingId);
   if (marking === undefined || marking.parentId === null) return false;
@@ -241,7 +266,13 @@ export function placedByLayout(
         ? slots[0]
         : undefined;
   if (slot === undefined) return false;
-  const { values } = drawingValues(p, parent.annotation, parent.type);
+  const { values } = drawingValues(
+    p,
+    parent.annotation,
+    parent.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   const layout = resolveSlotLayout(slot, values, parent.component.formatVersion);
   return !isPlainNone(layout);
 }

@@ -1,6 +1,8 @@
 import type { SpecComponents } from './componentCatalog';
 import { createDrawingCache, type ComponentDrawing } from './componentDrawings';
 import { drawingValues, type DrawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { resolveBackground } from './containerBackground';
 import { specContainerClasses } from './containerClasses';
 import { effectiveDensity } from './density';
@@ -231,6 +233,8 @@ export function instancesOf(
   own: readonly Marking[],
   drawings: ReadonlyMap<string, ComponentDrawing>,
   density: number,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Drawn {
   const ids = instanceIds(own);
   const index = projectIndex(project);
@@ -240,7 +244,13 @@ export function instancesOf(
     const annotation = index.annotations.get(drawing.annotationId);
     const type = annotation?.type == null ? null : findSpecType(project, annotation.type);
     if (annotation === undefined || type === null) return [];
-    const values = drawingValues(project, annotation, type.type);
+    const values = drawingValues(
+      project,
+      annotation,
+      type.type,
+      DEFAULT_LABEL_TEXTS,
+      people,
+    );
     warnings.push(...values.warnings.map((w) => w.text));
     const parent = componentParent(project, marking, drawings);
     const slot = slotOf(
@@ -298,6 +308,8 @@ function screensOf(
   project: Project,
   drawings: ReadonlyMap<string, ComponentDrawing>,
   specId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { readonly screens: Screen[]; readonly warnings: string[] } {
   const screens: Screen[] = [];
   const warnings: string[] = [];
@@ -306,7 +318,7 @@ function screensOf(
     const own = byContainer.get(container.id);
     if (own === undefined) continue;
     const density = effectiveDensity(project, container.id);
-    const drawn = instancesOf(project, own, drawings, density);
+    const drawn = instancesOf(project, own, drawings, density, people);
     screens.push(
       screenOf(project, container, screens.length + 1, drawn, density, specId),
     );
@@ -321,6 +333,8 @@ async function build(
   library: Library,
   text: string,
   options: FormatScreenOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Promise<FormatScreenResult> {
   const found = findFormat(library, options.format);
   if (isFailure(found)) return found;
@@ -356,8 +370,16 @@ async function build(
     applied.catalog,
     options.measure,
     0,
+    undefined,
+    undefined,
+    people,
   );
-  const { screens, warnings } = screensOf(applied.project, drawings, library.specId);
+  const { screens, warnings } = screensOf(
+    applied.project,
+    drawings,
+    library.specId,
+    people,
+  );
   if (screens.length === 0) {
     return failed(
       'nothing-to-draw',
@@ -376,9 +398,11 @@ export async function formatScreens(
   library: Library,
   text: string,
   options: FormatScreenOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Promise<FormatScreenResult> {
   try {
-    return await build(library, text, options);
+    return await build(library, text, options, people);
   } catch (error) {
     return failed('plugin-failed', messageOf(error));
   }
