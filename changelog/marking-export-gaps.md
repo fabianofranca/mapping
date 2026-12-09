@@ -4,6 +4,7 @@
 
 - Specializations: `scope: "marking"` on a file format (`formatVersion` 37; before it the error is `only allowed with formatVersion 37`, at `fileFormats[i].scope`). The plugin gets the projection of one marking and its descendants, with `target.marking`; the library validator round-trips the example on the first root marking that holds an annotation of the specialization (#4555, MX1).
 - `plan_library_update` reports `skippedVersions` (`[{ from, to }]`, `[]` without a gap), the update dialog shows the skipped versions, and the `spec-missing-migrations` error carries them (stage #4555, MG1).
+- App: Export in a format with a `marking` format shows a read-only "Marking: <label>" line for the selected marking (no container picker), disables Export with a notice when no marking is selected, and names the file by the marking's name; the Catalog's File formats page names the scope "One marking and its descendants" (stage #4555, MX3).
 
 ## Alterado
 
