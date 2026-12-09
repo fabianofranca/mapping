@@ -17,6 +17,10 @@
 
 - The `composite-props` example and test script R111 (stage #4557, phase OB8): the reference library `examples/libraries/composite-props/` (specialization `formatVersion` 35) with **Avatar** (a polymorphic `variant` object drawn by a `$switch` on `variant.kind`, and a `form` object whose tagged `fieldName` is a `ref` target) and **Product list** (a `price` object column and `filters`, an object that holds a table), the 18th reference library; the generator `scripts/testing/composite-props-project.mjs`; and R111, "Object fields" (16 steps and a visual pass), that runs the validator gates, the inner values, `plan_changes`, `render_marking`, the review and Details, the subfield address, the `ref` picker, the Table window, a library update that renames an inner field and the code hints. The library validator no longer warns that a renamed inner field "did not exist in version 1".
 
+## Corrigido
+
+- A pending subfield of an `object` field is named by its own label (`Image — required and empty`) in the Details banner, the Notices line and the **Incomplete** window, instead of its dotted path (`variant.url`); the `docs/TESTING.md` steps R52.7 to R52.11, R93.10, R94.1, R94.9, R111.11 and R111.14 now state their dependencies, the focus to take out of the field before `Ctrl+Z`, the review's **Show all fields** button, the reference-library count and the revision read at the start (stage #4557, fix CL1).
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose by 16 KiB, from 3604480 to 3620864, by the budget rule.
