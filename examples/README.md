@@ -213,6 +213,21 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **Scripts.** R94 in `docs/TESTING.md` ("Nested tables").
 
+### `examples/libraries/composite-props/`
+
+**What it is.** The example of the **object fields** stage (#4557): two types (a layer `props`), specialization `formatVersion` 35 and components at `formatVersion` 4. **Avatar** (`avatar`): `variant` is a polymorphic object (`kind` is `initial`, `photo` or `icon`; `category` and `label` show for `initial`, `url` is required while `photo`, `icon` shows for `icon`), drawn with a `$switch` on `variant.kind` and the dotted `$field`s `variant.label`, `variant.url` (an `image`) and `variant.icon` (an `icon`); `form` is an object (`formId`, `fieldName`) whose `fieldName` carries `tags`, so the `linkedTo` `ref` lists it. **Product list** (`product-list`): `items` is a table whose `price` column is an object (`amount`, `currency`) and `filters` is an object that holds a table (`chips`), drawn by a `repeat` on `items` (reading `price.amount`) and a `repeat` on `filters.chips`. Each type has examples and a preview with values at every level.
+
+**How to open.** **Specializations** › **Apply folder…** and pick the folder; mark an Avatar and a Product list and open Details. With the MCP server, apply the folder to a project and call `render_marking`, or read it with `list_reference_libraries` (`id` `composite-props`) and `get_reference_file`.
+
+**What you can see.**
+
+- Details shows `variant` as a collapsible section: the inner fields follow `kind`, a hidden one keeps its value, and `url` is a pending item while `kind` is `photo` and it is empty. Switching `kind` back and forth loses nothing.
+- In the Table window the `price` cell shows a one-line summary and, with the row selected, a side pane edits the object; `filters` › `chips` opens as a level of the table.
+- A subfield is cited with an address that repeats `/f/` per level (`…/a/<code>/f/variant/f/url`), and the `linkedTo` picker lists the `form.fieldName` of each avatar.
+- The package validates with no error and no warning, and each example draws with no `engine.*` warning (`tests/examples/compositePropsLibrary.test.ts`).
+
+**Scripts.** R111 in `docs/TESTING.md` ("Object fields").
+
 ### `examples/libraries/type-styles/`
 
 **What it is.** The example of the **type styles** stage (#4147): one type, **Tag** (`tag`, a pill that hugs its content, 28 high), with the fields `label` (`string`), `variant` (`enum`, `solid` or `outline`), `color` (`color`), `icon` (`icon`), `notes` (`string`, `appearance: true`) and `legend` (a `table` with a `color` and an `icon` column). The icon set (`icons/icons.json`) has `dot`, `check` and `bell`. The type has two example `styles` (**Success** and **Warning**) and its document has a "Styles" section that explains them. The specialization is `formatVersion` 31.

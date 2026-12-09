@@ -3,6 +3,7 @@
 // at every level of objects and tables, `repeat`, `image` and the `component` node accept paths, and the drawing proof
 // draws `preview`, `examples` and the defaults with objects.
 import { describe, expect, it } from 'vitest';
+import { parseSpec } from '../../src/model';
 import { validateLibrary, type LibraryIssue } from '../../src/model/library';
 import { initialValues, loadLibrary } from '../../src/model/components/library';
 import { defaultValues } from '../../src/model/libraryDrawing';
@@ -474,5 +475,52 @@ describe('review findings (OB5)', () => {
       load(component([text('title')], { preview: { variant: { label: 'P' } } })),
     );
     expect(previewed.variant).toEqual({ label: 'P' });
+  });
+});
+
+describe('a migration that cites an inner field of an object', () => {
+  const previous = (() => {
+    const parsed = parseSpec(structuredClone(spec()));
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    return parsed.spec;
+  })();
+  const next = (from: string): Raw => {
+    const raw = structuredClone(spec());
+    raw.version = 2;
+    raw.layers[0].annotationTypes[0].fields[1].fields[1].key = 'link';
+    raw.migrations = [
+      {
+        from: 1,
+        to: 2,
+        steps: [{ op: 'rename-field', type: 'obj', from, to: 'variant.link' }],
+      },
+    ];
+    return raw;
+  };
+  const run = (raw: Raw) =>
+    validateLibrary({
+      specPath: SPEC_PATH,
+      previous,
+      files: [
+        { path: SPEC_PATH, text: JSON.stringify(raw) },
+        { path: 'components/obj.json', text: JSON.stringify(component([text('title')])) },
+        { path: 'components/inner.json', text: JSON.stringify(innerComponent()) },
+      ],
+    });
+  const notInVersion = (raw: Raw) =>
+    run(raw)
+      .warnings.filter((w) => w.message.includes('did not exist in version'))
+      .map((w) => w.message);
+
+  it('a dotted path that existed in the previous version is not warned about', () => {
+    expect(notInVersion(next('variant.url'))).toEqual([]);
+    expect(notInVersion(next('variant.inner.deep'))).toEqual([]);
+    expect(notInVersion(next('variant.chips.name'))).toEqual([]);
+  });
+
+  it('a dotted path that did not exist is warned about, naming the path', () => {
+    expect(notInVersion(next('variant.nope'))).toEqual([
+      'the field "variant.nope" of the type "obj" did not exist in version 1',
+    ]);
   });
 });

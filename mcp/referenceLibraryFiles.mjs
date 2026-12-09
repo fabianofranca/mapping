@@ -110,6 +110,14 @@ export const REFERENCE_LIBRARIES = [
     installable: false,
   },
   {
+    id: 'composite-props',
+    kind: 'example',
+    source: 'examples/libraries/composite-props',
+    shows:
+      'Object fields: an avatar with a polymorphic variant (a switch on variant.kind drawing an initial, an image or an icon) and a tagged form field, and a product list whose price column is an object and whose filters object holds a table.',
+    installable: false,
+  },
+  {
     id: 'sdui-backend',
     kind: 'example',
     source: 'examples/libraries/sdui-backend',
