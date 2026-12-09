@@ -12,7 +12,7 @@ const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-08T10:00:00Z';
 const EXPIRES = '2026-12-09T10:00:00Z';
 const TIMEOUT = 30_000;
-const NO = 'não';
+const NO = 'n\u00e3o';
 const SPEC = 'src/model/spec.ts';
 
 let dir = '';
@@ -63,7 +63,7 @@ function addRow(issue: string, toca: string, ...extra: string[]) {
   ok('row', dir, issue, `title=Stage ${issue}`, `plan=${ficha(toca)}`, ...extra);
 }
 
-/** A stage that already reached `main`: a `concluída` row with its ficha, recorded by `merged`. */
+/** A stage that already reached `main`: a `conclu\u00edda` row with its ficha, recorded by `merged`. */
 function mergeStage(issue: string, toca: string, folder = dir): string {
   ok(
     'row',
@@ -71,7 +71,7 @@ function mergeStage(issue: string, toca: string, folder = dir): string {
     issue,
     `title=Merged ${issue}`,
     `plan=${ficha(toca)}`,
-    'status=concluída',
+    'status=conclu\u00edda',
   );
   return ok('merged', folder, issue);
 }
@@ -110,13 +110,13 @@ describe('painel.py start --merge-back (DL3)', () => {
 });
 
 describe('painel.py slots in merge-back mode (DL3)', () => {
-  it('without the flag a shared counted citation still holds the second stage (today’s behavior)', () => {
+  it('without the flag a shared counted citation still holds the second stage (today\u2019s behavior)', () => {
     ok('start', dir, '--paralelo', '3');
     addRow('#1', SPEC);
     addRow('#2', SPEC);
     const show = ok('show', dir);
     expect(lineOf(show, 'vagas:')).toContain(`#2 arquivo ${SPEC} com #1`);
-    expect(lineOf(show, 'começar agora:')).toBe('começar agora: #1');
+    expect(lineOf(show, 'come\u00e7ar agora:')).toBe('come\u00e7ar agora: #1');
   });
 
   it('with the flag two stages sharing src/model/spec.ts both start', () => {
@@ -124,7 +124,7 @@ describe('painel.py slots in merge-back mode (DL3)', () => {
     addRow('#1', SPEC);
     addRow('#2', SPEC);
     const show = ok('show', dir);
-    expect(lineOf(show, 'começar agora:')).toBe('começar agora: #1 #2');
+    expect(lineOf(show, 'come\u00e7ar agora:')).toBe('come\u00e7ar agora: #1 #2');
     expect(lineOf(show, 'vagas:')).not.toContain('arquivo');
     expect(lineOf(show, 'check conflicts:')).toBe('check conflicts: none');
   });
@@ -143,7 +143,7 @@ describe('painel.py slots in merge-back mode (DL3)', () => {
     const show = ok('show', dir);
     const vagas = lineOf(show, 'vagas:');
     expect(vagas).not.toContain('arquivo');
-    expect(lineOf(show, 'começar agora:')).toBe('começar agora: #3 #4');
+    expect(lineOf(show, 'come\u00e7ar agora:')).toBe('come\u00e7ar agora: #3 #4');
   });
 
   it('still holds for dep, hold, an incomplete ficha (toca=? included) and the schema', () => {
@@ -169,7 +169,7 @@ describe('painel.py slots in merge-back mode (DL3)', () => {
     expect(vagas).toContain('#2 dep');
     expect(vagas).toContain('#3 ordem do dono');
     expect(vagas).toContain('#4 ficha incompleta');
-    expect(vagas).toContain('#5 começa');
+    expect(vagas).toContain('#5 come\u00e7a');
     ok('row', dir, '#1', `plan=${ficha(SPEC, { schema: 'sim' })}`);
     expect(lineOf(ok('show', dir), 'vagas:')).toContain('#5 schema com #1');
   });
@@ -180,7 +180,9 @@ describe('painel.py slots in merge-back mode (DL3)', () => {
     ok('row', dir, '#2', 'title=Excl', `plan=${ficha('src/b.ts')}`, 'exclusive=sim');
     const vagas = lineOf(ok('show', dir), 'vagas:');
     expect(vagas).toContain('#2 exclusiva');
-    expect(lineOf(ok('show', dir), 'começar agora:')).toBe('começar agora: nenhuma');
+    expect(lineOf(ok('show', dir), 'come\u00e7ar agora:')).toBe(
+      'come\u00e7ar agora: nenhuma',
+    );
   });
 
   it('the graph waves stop splitting on a shared file', () => {
@@ -302,6 +304,44 @@ describe('painel.py mainSeen, mainSync and bring main: (DL3)', () => {
     expect(lineOf(ok('show', dir), 'bring main:')).toBe('bring main: none');
   });
 
+  it('all merged is still reported for a row with mainSync (the closing brings main in)', () => {
+    ok('start', dir, '--paralelo', '3', '--merge-back');
+    begin('#1', SPEC);
+    mergeStage('#9', SPEC);
+    ok('phase', dir, '#1', 'P1=ok');
+    expect(lineOf(ok('show', dir), 'phases to start:')).toBe(
+      'phases to start: #1 all merged',
+    );
+  });
+
+  it('--file-hold makes mainSync inert: phases start again and bring main: is none', () => {
+    ok('start', dir, '--paralelo', '3', '--merge-back');
+    begin('#1', SPEC);
+    mergeStage('#9', SPEC);
+    expect(lineOf(ok('show', dir), 'phases to start:')).toBe('phases to start: none');
+    ok('start', dir, '--file-hold');
+    const show = ok('show', dir);
+    expect(lineOf(show, 'phases to start:')).toBe('phases to start: #1 P1');
+    expect(lineOf(show, 'bring main:')).toBe('bring main: none');
+  });
+
+  it('a row created already started takes the merged issues as seen', () => {
+    ok('start', dir, '--paralelo', '3', '--merge-back');
+    mergeStage('#8', SPEC);
+    ok(
+      'row',
+      dir,
+      '#20',
+      'title=Direct',
+      `plan=${ficha(SPEC)}`,
+      'status=em andamento',
+      `started=${NOW}`,
+      'stage=Fases',
+    );
+    expect(rowOf('#20').mainSeen).toBe('#8');
+    expect(rowOf('#20').mainSync).toBe('');
+  });
+
   it('mainSeen and mainSync are written by painel.py: by hand only empty', () => {
     ok('start', dir, '--paralelo', '3', '--merge-back');
     begin('#1', SPEC);
@@ -374,7 +414,9 @@ describe('painel.py merge-back across queues (DL3)', () => {
       `#201 arquivo ${SPEC} com #101 (queue maria)`,
     );
     ok('start', dirA, '--merge-back');
-    expect(lineOf(ok('show', dirA), 'começar agora:')).toBe('começar agora: #201');
+    expect(lineOf(ok('show', dirA), 'come\u00e7ar agora:')).toBe(
+      'come\u00e7ar agora: #201',
+    );
     // queue B stays in file-hold mode: its candidate still waits for A's started row
     ok('row', dirB, '#101', 'status=conclu\u00edda');
     add(
@@ -403,7 +445,7 @@ describe('painel.py merge-back across queues (DL3)', () => {
       `started=${NOW}`,
       'stage=Fases',
     );
-    add(keyB, 'maria', dirB, '#101', SPEC, 'status=concluída');
+    add(keyB, 'maria', dirB, '#101', SPEC, 'status=conclu\u00edda');
     ok('merged', dirB, '#101');
     expect(rowOf('#201', dirA).mainSync ?? '').toBe('');
     addRow2(dirA, '#202', 'src/other.ts'); // the next write of queue A reads the merged issues of every queue

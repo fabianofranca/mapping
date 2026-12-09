@@ -309,7 +309,7 @@ with no `mainSeen` and no `mainSync` take the issues already merged as seen). In
 holds, the schema rule and the exclusive stage hold as before, and the started rows of other queues are compared by the candidate's queue mode. Row fields `mainSeen` (set when the row starts, with the merged issues of every
 registered queue) and `mainSync`, both `#N #M` in issue order, written by `painel.py` only (by hand only empty; `import` carries them, `reentra` clears them): on every write, a merged issue the row does not know yet whose ficha
 shares a counted citation with it (`side_conflict`, markers and verdicts included) goes into `mainSync`, the others into `mainSeen`; a row in `Fechamento` collects nothing. `show` prints `bring main: #E (#S, #T); …` (or `none`) after `pode sincronizar:`;
-`apply`, a lone `row` and `merged` print it when it is not `none`. While `mainSync` is not empty `phases to start:` lists nothing for the row; `phase '#n' SM<k>=ok` moves `mainSync` into `mainSeen`; `row '#n' stage=Fechamento`
+`apply`, a lone `row` and `merged` print it when it is not `none`. While `mainSync` is not empty `phases to start:` lists no phase for the row (`all merged` still shows: the closing brings `main` in; and with `--file-hold` the fields are inert, `bring main:` is `none`); `phase '#n' SM<k>=ok` moves `mainSync` into `mainSeen`; `row '#n' stage=Fechamento`
 clears `mainSync` (into `mainSeen`, so it does not come back). Without the flag no field is written, `show` says `bring main: none` and every other behavior is today's.
 `row '#n' wait="quota: until <ISO>" waitChild=<child>` (decisions 14 and 16 of #4470) marks a child paused by the usage limit (`QUOTA_WAIT_PREFIX`): it is not in `atrasadas:` nor in
 `esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <HH:MM>Z)` (several joined by `; `; `(resume now)` once
@@ -8682,7 +8682,7 @@ def stamp_main_seen(s, pairs, row):
     queue; an explicit `mainSeen=` in the same call wins. The same write as `stamp_early_start`."""
     if pairs.get("status") != "em andamento" or "mainSeen" in pairs:
         return
-    if row is None or row["status"] != "aguardando" or row.get("started"):
+    if row is not None and (row["status"] != "aguardando" or row.get("started")):  # a new row created already started stamps too
         return
     meta = s.get("meta")[0]
     if merge_back(meta):
@@ -8731,14 +8731,16 @@ def sync_main(q, meta, other_queues=None):
     return changed
 
 
-def bring_main_text(q):
-    """`#E (#S, #T); #F (#U)` of the started rows with a `mainSync`, or `none`."""
+def bring_main_text(q, meta):
+    """`#E (#S, #T); #F (#U)` of the started rows with a `mainSync`, or `none` (always `none` outside merge-back mode: the fields are inert)."""
+    if not merge_back(meta):
+        return "none"
     return "; ".join(f"{r['issue']} ({', '.join(main_sync(r))})" for r in sorted(q, key=lambda x: x["order"]) if main_sync(r)) or "none"
 
 
 def print_bring_main(s):
     """`bring main:` after a write, as `phases to start:`; silent when `none`."""
-    text = bring_main_text(s.get("queue"))
+    text = bring_main_text(s.get("queue"), s.get("meta")[0])
     if text != "none":
         print("bring main: " + text)
 
@@ -8929,12 +8931,13 @@ def phases_to_start(q, meta):
         codes = plan_phase_codes(r.get("plan") or "")
         open_now = row_open_phases(r)
         if (r.get("status") != "em andamento" or r.get("stage") != "Fases" or r.get("kind") == "via-rapida" or not codes
-                or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)
-                or r.get("mainSync")):  # the row brings `main` in first (decision 17 of #4639)
+                or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
             continue
         state = dict(parse_row_phases(r.get("phases")))
         if all(state.get(c) in PHASE_DONE for c in codes):
-            out[r["issue"]] = "all merged"
+            out[r["issue"]] = "all merged"  # the closing brings `main` in, so a `mainSync` does not hide it
+            continue
+        if merge_back(meta) and r.get("mainSync"):  # the row brings `main` in before its next phase (decision 17 of #4639)
             continue
         after = plan_phase_after(r.get("plan") or "")
         todo = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) in PHASE_DONE for a in after.get(c, []))]
@@ -9951,7 +9954,7 @@ def cmd_show(a):
     print("merge pedido ao dono: " + ("; ".join(merge_ask_text(r) for r in merge_ask_rows(q)) or "nenhum"))
     print("esperando merge para testar: " + waiting_delivery_text(q, meta, other_queues=other_queues))
     print("pode sincronizar: " + can_sync_text(q, meta, other_queues=other_queues))
-    print("bring main: " + bring_main_text(q))
+    print("bring main: " + bring_main_text(q, meta))
     print("últimas do log:")
     for e in lg[-5:]:
         print(f"  {e['at']}  {e['text']}")
