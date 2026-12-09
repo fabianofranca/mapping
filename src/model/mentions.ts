@@ -1,7 +1,8 @@
 import { parseMarkdown, type MarkdownBlock, type MarkdownInline } from './markdown';
 import { isEmailAddress } from './personValue';
 import type { PeopleDirectory } from './peopleDirectory';
-import { normalizeEmail } from './threadUsers';
+import { personColorFor, type PersonColor } from './people';
+import { nameInitials, normalizeEmail } from './threadUsers';
 
 // The mention grammar (stage #4149, decision 7): `@[<email>]` calls a person by email, in the text of a
 // `mentions` field and in a conversation message. The stored text keeps the email (the key of #4146's
@@ -98,12 +99,84 @@ export function extractMessageMentions(markdown: string): string[] {
   return out;
 }
 
+/**
+ * What a mention chip draws for one email (stage #4537, decision 3). The columns of the reserved `$mentionFaces`
+ * values, all text: `person` and `photo` are empty without a profile or a photo.
+ */
+export interface MentionFace {
+  /** Normalized email. */
+  readonly email: string;
+  readonly name: string;
+  readonly initials: string;
+  readonly color: PersonColor;
+  /** The profile id, or empty. */
+  readonly person: string;
+  /** The profile's photo file name (in `people/`), or empty. */
+  readonly photo: string;
+}
+
+// The faces of each lookup: `peopleLookupOf` fills them with the directory's, and `mentionFaceOf` derives and keeps the
+// rest, so the same lookup always answers the same face objects. A lookup nobody references is collected with them.
+const FACES = new WeakMap<PeopleLookup, Map<string, MentionFace>>();
+
+function facesOf(people: PeopleLookup): Map<string, MentionFace> {
+  let faces = FACES.get(people);
+  if (faces === undefined) {
+    faces = new Map();
+    FACES.set(people, faces);
+  }
+  return faces;
+}
+
+/** The face of a name with no profile: the initials of the name and the color derived from the email. */
+function derivedFace(email: string, name: string): MentionFace {
+  return {
+    email,
+    name,
+    initials: nameInitials(name),
+    color: personColorFor(email),
+    person: '',
+    photo: '',
+  };
+}
+
+/**
+ * The face of `email` (compared normalized). A profile gives its current name, initials, color, id and photo; a
+ * conversation author without a profile, the stored name and the derived color; an email the lookup lacks, the email
+ * as its name; a hand-built lookup (a plain map of email to name), the derived face with that name.
+ */
+export function mentionFaceOf(people: PeopleLookup, email: string): MentionFace {
+  const key = normalizeEmail(email);
+  const faces = facesOf(people);
+  let face = faces.get(key);
+  if (face === undefined) {
+    face = derivedFace(key, people.get(key) ?? key);
+    faces.set(key, face);
+  }
+  return face;
+}
+
 /** The lookup of the project's people: every profile and every author who appears only in conversations. */
 export function peopleLookupOf(directory: PeopleDirectory): PeopleLookup {
   const lookup = new Map<string, string>();
-  for (const author of directory.authors) lookup.set(author.email, author.name);
+  const faces = new Map<string, MentionFace>();
+  for (const author of directory.authors) {
+    lookup.set(author.email, author.name);
+    faces.set(author.email, derivedFace(author.email, author.name));
+  }
   // A profile answers its email over a conversation author's stored name (`byEmail` holds the winners).
-  for (const [email, profile] of directory.byEmail) lookup.set(email, profile.name);
+  for (const [email, profile] of directory.byEmail) {
+    lookup.set(email, profile.name);
+    faces.set(email, {
+      email,
+      name: profile.name,
+      initials: nameInitials(profile.name),
+      color: profile.color,
+      person: profile.id,
+      photo: profile.photo ?? '',
+    });
+  }
+  FACES.set(lookup, faces);
   return lookup;
 }
 
