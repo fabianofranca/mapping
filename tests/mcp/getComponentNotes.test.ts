@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MAX_DOC_BYTES } from '../../mcp/docFiles';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
@@ -41,6 +42,8 @@ function specOf(formatVersion: number): Json {
             notes: 'notes/ghost.md',
           },
           { id: 'plain', name: 'Plain', fields: [] },
+          { id: 'only', name: 'Only notes', fields: [], notes: 'notes/only.md' },
+          { id: 'huge', name: 'Huge notes', fields: [], notes: 'notes/huge.md' },
         ],
       },
     ],
@@ -58,6 +61,8 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'docs', 'shared.md'), '# Shared\n');
   writeFileSync(join(dir, 'notes.spec.json'), JSON.stringify(specOf(38)));
   writeFileSync(join(dir, 'notes', 'card.md'), NOTES_TEXT);
+  writeFileSync(join(dir, 'notes', 'only.md'), NOTES_TEXT);
+  writeFileSync(join(dir, 'notes', 'huge.md'), 'x'.repeat(MAX_DOC_BYTES + 1));
   mcp = await connect([root]);
 });
 
@@ -84,6 +89,23 @@ describe('get_component and notes', () => {
     expect(String(got.hint)).toContain(
       "the type's notes file is missing from the package; run validate_library",
     );
+  });
+
+  it('a type with only notes (no component, no doc) has no "fields only" hint', async () => {
+    const got = await component('only');
+    expect(got.notes).toBe(NOTES_TEXT);
+    expect(got.hint).toBeUndefined();
+  });
+
+  it('notes over the document size limit are not read, with the flag and a hint', async () => {
+    const got = await component('huge');
+    expect(got.notesPath).toBe('notes/huge.md');
+    expect(got.notes).toBeNull();
+    expect(got.notesTooLarge).toBe(true);
+    expect(String(got.hint)).toContain(
+      `the notes file notes/huge.md exceeds ${MAX_DOC_BYTES} bytes and was not read; open the file in the package`,
+    );
+    expect(String(got.hint)).not.toContain('missing');
   });
 
   it('a type without notes returns neither key', async () => {

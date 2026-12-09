@@ -15,8 +15,12 @@ export const templatePtBR: {
   'model.library.mdFrontTags':
     'linha {line}: no máximo {max} tags de até {length} caracteres',
   'model.library.mdFrontLength': 'linha {line}: no máximo {length} caracteres',
+  'model.library.mdFrontTagsList':
+    'linha {line}: uma lista de tags não é lida; escreva as tags como tags: [a, b] ou tags: a, b',
   'model.library.mdCallout':
     'linha {line}: callout desconhecido "{kind}"; use NOTE, TIP, IMPORTANT, WARNING, CAUTION, DO ou DONT',
+  'model.library.mdCalloutSpace':
+    'linha {line}: ponha um espaço depois de "{kind}"; sem ele a citação aparece como texto simples',
   'model.library.mdFactsLine':
     'linha {line}: uma linha de facts precisa de rótulo | valor | dica (a dica é opcional); o bloco aparece como código',
   'model.library.mdFactsMax':

@@ -6,6 +6,8 @@ import {
   FRONT_MATTER_MAX_LENGTH,
   FRONT_MATTER_MAX_LINES,
   FRONT_MATTER_MAX_TAGS,
+  FRONT_PAIR,
+  looksLikeFrontMatter,
   splitFactsCells,
 } from './catalogMarkdown';
 
@@ -24,7 +26,9 @@ export interface CatalogLintWarning {
     | 'library.mdFrontKey'
     | 'library.mdFrontTags'
     | 'library.mdFrontLength'
+    | 'library.mdFrontTagsList'
     | 'library.mdCallout'
+    | 'library.mdCalloutSpace'
     | 'library.mdFactsLine'
     | 'library.mdFactsMax'
     | 'library.mdMore';
@@ -42,7 +46,6 @@ type Warn = (
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
 const QUOTE = /^ {0,3}>[ \t]?(.*)$/;
-const FRONT_PAIR = /^([^:\s][^:]*):(.*)$/;
 const CALLOUT_ANY = /^\[!([^\]]*)\]/;
 
 // ------------------------------------------------------------------------ front matter
@@ -73,12 +76,22 @@ function lintTags(value: string, line: number, warn: Warn): void {
   }
 }
 
-function lintFrontLine(text: string, line: number, warn: Warn): void {
+/** A YAML list item (`  - a`): the reader does not read it as a value of the key above. */
+const YAML_ITEM = /^\s*-(\s|$)/;
+
+function lintFrontLine(
+  text: string,
+  next: string | undefined,
+  line: number,
+  warn: Warn,
+): void {
   const pair = FRONT_PAIR.exec(text);
   if (!pair) return;
   const key = (pair[1] as string).trim();
   const value = (pair[2] as string).trim();
-  if (key === 'tags') lintTags(value, line, warn);
+  if (key === 'tags' && value === '' && next !== undefined && YAML_ITEM.test(next)) {
+    warn(line, 'library.mdFrontTagsList');
+  } else if (key === 'tags') lintTags(value, line, warn);
   else if (key === 'status' || key === 'updated') {
     if (value.length > FRONT_MATTER_MAX_LENGTH) {
       warn(line, 'library.mdFrontLength', { length: FRONT_MATTER_MAX_LENGTH });
@@ -100,7 +113,15 @@ function lintFront(lines: readonly string[], warn: Warn): number {
     warn(1, 'library.mdFrontUnclosed');
     return 0;
   }
-  for (let i = 1; i < close; i++) lintFrontLine(lines[i] as string, i + 1, warn);
+  if (!looksLikeFrontMatter(lines.slice(1, close))) return 0;
+  for (let i = 1; i < close; i++) {
+    lintFrontLine(
+      lines[i] as string,
+      i + 1 < close ? lines[i + 1] : undefined,
+      i + 1,
+      warn,
+    );
+  }
   return close + 1;
 }
 
@@ -149,7 +170,14 @@ function lintCallout(first: string, line: number, warn: Warn): void {
   const marker = CALLOUT_ANY.exec(first);
   if (!marker) return;
   const word = marker[1] as string;
-  if ((CALLOUT_KINDS as readonly string[]).includes(word.toLowerCase())) return;
+  if ((CALLOUT_KINDS as readonly string[]).includes(word.toLowerCase())) {
+    // The reader counts the marker only at the end of the paragraph or before a space.
+    const after = first.slice(marker[0].length);
+    if (after !== '' && !/^\s/.test(after)) {
+      warn(line, 'library.mdCalloutSpace', { kind: `[!${word}]` });
+    }
+    return;
+  }
   warn(line, 'library.mdCallout', {
     kind: `[!${word}]`,
     kinds: CALLOUT_KINDS.map((k) => k.toUpperCase()).join(', '),

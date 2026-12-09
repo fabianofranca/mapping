@@ -102,10 +102,28 @@ interface FrontSplit {
   readonly rest: string;
 }
 
+/** A `key: value` line of the front matter. */
+export const FRONT_PAIR = /^([^:\s][^:]*):(.*)$/;
+
+/**
+ * Whether the lines between two `---` markers are front matter: at least one is a `key: value`
+ * line, or all are blank. Anything else (`---`, a paragraph, `---`) is a thematic break around
+ * text and stays in the body. Shared with the lint so the two never disagree.
+ */
+export function looksLikeFrontMatter(lines: readonly string[]): boolean {
+  let blank = true;
+  for (const line of lines) {
+    if (FRONT_PAIR.test(line)) return true;
+    if (line.trim() !== '') blank = false;
+  }
+  return blank;
+}
+
 /**
  * The lines between the markers and the text after the closing one, or `null` when there is
- * no front matter: the first line is not exactly `---`, or no other line that is exactly
- * `---` comes within the next `FRONT_MATTER_MAX_LINES` lines. Reads only those lines.
+ * no front matter: the first line is not exactly `---`, no other line that is exactly `---`
+ * comes within the next `FRONT_MATTER_MAX_LINES` lines, or the lines between them hold text but
+ * no `key: value` line. Reads only those lines.
  */
 function frontMatterLines(text: string): { lines: string[]; rest: string } | null {
   if (!text.startsWith('---\n')) return null;
@@ -114,7 +132,10 @@ function frontMatterLines(text: string): { lines: string[]; rest: string } | nul
   for (let n = 1; n <= FRONT_MATTER_MAX_LINES; n++) {
     const nl = text.indexOf('\n', pos);
     const line = text.slice(pos, nl < 0 ? text.length : nl);
-    if (line === '---') return { lines, rest: nl < 0 ? '' : text.slice(nl + 1) };
+    if (line === '---') {
+      if (!looksLikeFrontMatter(lines)) return null;
+      return { lines, rest: nl < 0 ? '' : text.slice(nl + 1) };
+    }
     if (nl < 0) return null;
     lines.push(line);
     pos = nl + 1;
@@ -143,8 +164,6 @@ function readTags(value: string): string[] {
 function readText(value: string): string | null {
   return fitsLength(value) ? value : null;
 }
-
-const FRONT_PAIR = /^([^:\s][^:]*):(.*)$/;
 
 function readFront(lines: readonly string[]): CatalogFrontMatter | null {
   let tags: string[] = [];

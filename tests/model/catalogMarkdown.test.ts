@@ -138,6 +138,14 @@ describe('front matter', () => {
     );
   });
 
+  it('keeps a paragraph between two --- lines: it is no front matter without a key: value line', () => {
+    const text = '---\nImportant intro paragraph\n---\nRest';
+    const r = parseCatalogMarkdown(text);
+    expect(r.front).toBeNull();
+    expect(r.blocks).toEqual(parseMarkdown(text));
+    expect(textOf(r.blocks as MarkdownBlock[])).toContain('Important intro paragraph');
+  });
+
   it('shows every value as plain text, never markdown', () => {
     const f = frontOf('---\nstatus: **beta**\ntags: [a](https://x.y)\n---\nx');
     expect(f?.status).toBe('**beta**');

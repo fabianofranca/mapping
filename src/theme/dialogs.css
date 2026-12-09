@@ -358,7 +358,7 @@
 }
 
 /* Zero margins at the lowest specificity (`:where`), before the gap rule: they must not undo it. */
-:where(.markdown) :is(p, ul, ol) {
+:where(.markdown) :is(p, ul, ol, pre, blockquote) {
   margin: 0;
 }
 
@@ -367,7 +367,6 @@
 }
 
 .markdown blockquote {
-  margin: 0;
   padding-left: var(--space-2);
   border-left: 2px solid var(--color-border-control);
   color: var(--color-text-muted);
@@ -420,7 +419,6 @@
 }
 
 .markdown pre {
-  margin: 0;
   padding: var(--space-3);
   overflow-x: auto;
   border: 1px solid var(--color-border);

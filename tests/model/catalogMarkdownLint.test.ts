@@ -74,6 +74,44 @@ describe('lintCatalogMarkdown: the rows of decision 14', () => {
     expect(at('> intro\n> [!BOGUS]\n')).toEqual([]);
   });
 
+  it('a marker glued to the text warns, mirroring the reader (it renders a plain quote)', () => {
+    for (const text of [
+      '> [!WARNING]Do not use this.',
+      '> [!note]**bold** text',
+      '> [!TIP]\\\n> x',
+    ]) {
+      expect(at(text), text).toEqual([[1, 'library.mdCalloutSpace']]);
+      expect(parseCatalogMarkdown(text).blocks[0]?.type, text).toBe('quote');
+    }
+    const [w] = lintCatalogMarkdown('x\n\n> [!WARNING]Do not');
+    expect(w).toEqual({
+      line: 3,
+      code: 'library.mdCalloutSpace',
+      params: { kind: '[!WARNING]' },
+    });
+    // A marker alone on its line, or followed by a space, is a callout and warns nothing.
+    for (const text of [
+      '> [!WARNING]',
+      '> [!WARNING]\n> text',
+      '> [!WARNING] text',
+      '> [!WARNING]\t text',
+    ]) {
+      expect(at(text), text).toEqual([]);
+      expect(parseCatalogMarkdown(text).blocks[0]?.type, text).toBe('callout');
+    }
+  });
+
+  it('a YAML-style tags list warns: the reader drops it and wants [a, b]', () => {
+    const text = '---\ntags:\n  - a\n  - b\nstatus: beta\n---\nx';
+    expect(lintCatalogMarkdown(text)).toEqual([
+      { line: 2, code: 'library.mdFrontTagsList', params: {} },
+    ]);
+    expect(parseCatalogMarkdown(text).front?.tags).toEqual([]);
+    expect(at('---\ntags:\n- a\n---\nx')).toEqual([[2, 'library.mdFrontTagsList']]);
+    expect(at('---\ntags: [a, b]\nstatus: beta\n---\nx')).toEqual([]);
+    expect(at('---\ntags:\nstatus: beta\n---\nx')).toEqual([]);
+  });
+
   it('a facts line with 1 or 4 cells, or an empty label or value', () => {
     const text = '```facts\nonly\nA | 1\n | v\nl | \na | b | c | d\nok | 2 | hint\n```';
     expect(at(text)).toEqual([
@@ -98,6 +136,11 @@ describe('lintCatalogMarkdown: what is not a block', () => {
   it('a [!NOTE] inside a fenced md block gives nothing', () => {
     expect(at('```md\n> [!BOGUS]\n---\nfoo: bar\n```\n')).toEqual([]);
     expect(at('~~~\n> [!BOGUS]\n~~~\n')).toEqual([]);
+  });
+
+  it('two --- lines around a paragraph are no front matter and warn nothing', () => {
+    expect(at('---\nImportant intro paragraph\n---\nRest')).toEqual([]);
+    expect(at('---\n> [!BOGUS]\n---\n')).toEqual([[2, 'library.mdCallout']]);
   });
 
   it('a ---x first line is no front matter', () => {

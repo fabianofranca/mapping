@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // CL1 (#4678), finding 2 of the tester of #4355: the blocks of a Catalog document (paragraphs,
-// lists, tables...) must keep the `--space-3` gap between consecutive blocks; `.markdown p` and
-// `.markdown ul, .markdown ol` (more specific than `.markdown > * + *`) used to zero it.
+// lists, tables, code blocks, quotes...) must keep the `--space-3` gap between consecutive
+// blocks; `.markdown p`, `.markdown ul, .markdown ol`, `.markdown pre` and
+// `.markdown blockquote` (more specific than `.markdown > * + *`) used to zero it.
 
 const css = readFileSync('src/theme/dialogs.css', 'utf8');
 
@@ -20,6 +21,10 @@ beforeEach(() => {
     <p id="lead">See also:</p>
     <ul id="links"><li>x</li></ul>
     <div id="div">block</div>
+    <pre id="pre"><code>code</code></pre>
+    <blockquote id="quote"><p id="inner">quoted</p></blockquote>
+    <p id="after">after the quote</p>
+    <pre id="pre2"><code>again</code></pre>
   </div>`;
 });
 
@@ -33,7 +38,7 @@ const marginTop = (id: string): string =>
 
 describe('gap between the blocks of a Markdown document', () => {
   it('consecutive blocks have the space-3 gap, paragraphs and lists included', () => {
-    for (const id of ['list', 'lead', 'links', 'div']) {
+    for (const id of ['list', 'lead', 'links', 'div', 'pre', 'quote', 'after', 'pre2']) {
       expect(marginTop(id), id).toBe('var(--space-3)');
     }
   });
@@ -42,5 +47,6 @@ describe('gap between the blocks of a Markdown document', () => {
     expect(marginTop('first')).not.toBe('var(--space-3)');
     expect(marginTop('row1')).not.toBe('var(--space-3)');
     expect(marginTop('row2')).not.toBe('var(--space-3)');
+    expect(marginTop('inner')).not.toBe('var(--space-3)');
   });
 });
