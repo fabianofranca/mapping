@@ -776,7 +776,11 @@ function checkCopyWhen(step: CopyFieldStep, state: TypeState, env: StepEnv): voi
     const field = state.fields.get(key);
     if (!field) {
       env.add(['when', key], specMsg('spec.notFieldOfType', { key, typeId: step.type }));
-    } else if (field.type === 'table' || field.type === 'ref') {
+    } else if (
+      field.type === 'table' ||
+      field.type === 'object' ||
+      field.type === 'ref'
+    ) {
       env.add(['when', key], specMsg('spec.copyFieldWhenKind'));
     } else if (field.type === 'enum') {
       const list = typeof value === 'object' ? value : [value];

@@ -839,7 +839,7 @@ describe('migrations: a nested column path (decision 19)', () => {
     expectIssue(
       copy('variations.section', 'variations.options.value'),
       `${M0}.steps[0].to`,
-      '"from" and "to" must both be fields, or both columns of the same table',
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
     );
   });
 
@@ -1141,12 +1141,12 @@ describe('migrations: a path through objects (decision 22)', () => {
     expectIssue(
       copy('title', 'items.name'),
       `${M0}.steps[0].to`,
-      '"from" and "to" must both be fields, or both columns of the same table',
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
     );
     expectIssue(
       copy('items.price.old', 'filters.chips.label'),
       `${M0}.steps[0].to`,
-      '"from" and "to" must both be fields, or both columns of the same table',
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
     );
   });
 
@@ -1213,5 +1213,21 @@ describe('migrations: a path through objects (decision 22)', () => {
     ];
     const result = parseSpec(spec);
     expect(result.ok, result.ok ? '' : result.errors.join('\n')).toBe(true);
+  });
+
+  it('copy-field: an object field cannot be tested in when', () => {
+    expectIssue(
+      objectBase([
+        {
+          op: 'copy-field',
+          type: 'avatar',
+          from: 'title',
+          to: 'variant.group',
+          when: { variant: 'x' },
+        },
+      ]),
+      `${M0}.steps[0].when.variant`,
+      'a "table", "object" or "ref" field cannot be tested in "when"',
+    );
   });
 });

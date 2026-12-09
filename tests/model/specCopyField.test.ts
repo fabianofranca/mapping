@@ -207,7 +207,7 @@ describe('copy-field: level 1 (one file)', () => {
 
   it('both are fields, or both are columns of the same table', () => {
     const mixed =
-      '"from" and "to" must both be fields, or both columns of the same table';
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
     expectIssue(
       withSteps([copy({ from: 'leadingIcon', to: 'rows.a' })]),
       `${S0}.to`,
@@ -223,7 +223,7 @@ describe('copy-field: level 1 (one file)', () => {
 
   it('nested columns (formatVersion 34): the same table up to the last dot, never across levels', () => {
     const mixed =
-      '"from" and "to" must both be fields, or both columns of the same table';
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
     const nested = (edit?: (spec: Json) => void) => (steps: Json[]) =>
       withSteps(steps, 34, (spec) => {
         const type = spec.layers[0].annotationTypes[0];
@@ -253,7 +253,7 @@ describe('copy-field: level 1 (one file)', () => {
 
   it('objects (formatVersion 35): inner fields of any objects when no table is on either path, the same table otherwise', () => {
     const mixed =
-      '"from" and "to" must both be fields, or both columns of the same table';
+      '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table';
     const build = (steps: Json[]) =>
       withSteps(steps, 35, (spec) => {
         const type = spec.layers[0].annotationTypes[0];
@@ -330,7 +330,7 @@ describe('copy-field: level 1 (one file)', () => {
     expectIssue(
       withSteps([copy({ when: { rows: 'x' } })]),
       `${S0}.when.rows`,
-      'a "table" or "ref" field cannot be tested in "when"',
+      'a "table", "object" or "ref" field cannot be tested in "when"',
     );
   });
 

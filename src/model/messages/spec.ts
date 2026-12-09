@@ -218,10 +218,11 @@ export const specMessages = {
     'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
-  'spec.copyFieldWhenKind': 'a "table" or "ref" field cannot be tested in "when"',
+  'spec.copyFieldWhenKind':
+    'a "table", "object" or "ref" field cannot be tested in "when"',
   'spec.copyFieldSame': '"from" and "to" cannot be the same field',
   'spec.copyFieldMixed':
-    '"from" and "to" must both be fields, or both columns of the same table',
+    '"from" and "to" must be in the same row scope: neither inside a table, or both inside the same table',
   'spec.copyFieldTable':
     'a "table" field cannot be copied; use a column ("table.column")',
   'spec.formatInvalid': 'must be "{format}"',

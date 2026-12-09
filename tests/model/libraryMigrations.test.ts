@@ -2158,6 +2158,37 @@ describe('steps on inner fields of objects (stage #4557, OB4; decision 22)', () 
     expect(out.steps[0]).toMatchObject({ values: 1, refs: 1 });
   });
 
+  it('a rename-field across holders moves nothing and leaves the refs as they were', () => {
+    const p = setRaw(base(), 'A2', {
+      link: { annotationId: 'A', key: 'form.fieldName' },
+    });
+    // The check refuses this step in a file; the runner is given one anyway and must not invent a move
+    const next: Spec = {
+      ...objectSpec(),
+      version: 2,
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          steps: [
+            {
+              op: 'rename-field',
+              type: 'avatar',
+              from: 'form.fieldName',
+              to: 'meta.owner',
+            },
+          ],
+        },
+      ],
+    };
+    const out = run(p, next);
+    expect(valuesOf(out.project, 'A2').link).toEqual({
+      annotationId: 'A',
+      key: 'form.fieldName',
+    });
+    expect(out.steps[0]).toMatchObject({ refs: 0 });
+  });
+
   it('a top-level path and a table path behave as before', () => {
     const next = objectNext(
       [{ op: 'rename-field', type: 'avatar', from: 'title', to: 'headline' }],

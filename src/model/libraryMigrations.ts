@@ -422,8 +422,11 @@ function renameField(
   const to = parseTarget(step.to);
   const inSameHolder = sameHolder(from, to);
   // The ids of the type's annotations, before any rewrite, to find the references.
+  // Only a field that stays in its holder moves its values, so only then do the references follow it.
   const ids = new Set(
-    p.annotations.filter((a) => isOfType(a, specId, step.type)).map((a) => a.id),
+    inSameHolder
+      ? p.annotations.filter((a) => isOfType(a, specId, step.type)).map((a) => a.id)
+      : [],
   );
   const losses: MigrationLoss[] = [];
   let annotations = 0;
