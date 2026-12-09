@@ -948,6 +948,8 @@ export const enUS = {
   'citation.group.annotation': 'Annotations',
   'citation.group.layer': 'Layers',
   'citation.group.thread': 'Conversations',
+  'citation.group.people': 'People',
+  'citation.mentionLabel': '{name}, mention',
   // CM5-D: Cited in, selection filter and proposal in the conversation
   'thread.citedIn': 'Cited in',
   'comments.filter.citesSelection': 'Citing selection',

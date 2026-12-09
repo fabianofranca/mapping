@@ -1,13 +1,17 @@
 import { formatCitation } from './citations';
+import { formatMention, isEmailAddress, MENTION_RE } from './mentions';
 import { parseAnyRef, type ParsedAnyRef } from './refGrammar';
 
 // Conversation composer document (Comments stage, decision 30): text and chips. A chip is
-// the citation `[label](mapping://…)` drawn as a pill; the saved text is plain markdown.
+// the citation `[label](mapping://…)` drawn as a pill, a mention (stage #4149, MN5) is `@[email]` drawn as a
+// person's chip; the saved text is plain markdown.
 // Here, the pure conversions between the document and the markdown, and pasting. All without DOM.
 
 export type ComposerPart =
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'chip'; readonly label: string; readonly url: string };
+  | { readonly type: 'chip'; readonly label: string; readonly url: string }
+  /** A person called by email (`@[email]`); the editor draws the current name. */
+  | { readonly type: 'mention'; readonly email: string };
 
 export type ComposerDoc = readonly ComposerPart[];
 
@@ -18,7 +22,7 @@ const DEFAULT_EMPTY_LABEL = '·';
 export function normalizeDoc(doc: ComposerDoc): ComposerPart[] {
   const out: ComposerPart[] = [];
   for (const part of doc) {
-    if (part.type === 'chip') {
+    if (part.type !== 'text') {
       out.push(part);
       continue;
     }
@@ -40,11 +44,11 @@ export function composerToMarkdown(
   emptyLabel: string = DEFAULT_EMPTY_LABEL,
 ): string {
   return doc
-    .map((part) =>
-      part.type === 'text'
-        ? part.text
-        : formatCitation(part.label === '' ? emptyLabel : part.label, part.url),
-    )
+    .map((part) => {
+      if (part.type === 'text') return part.text;
+      if (part.type === 'mention') return formatMention(part.email);
+      return formatCitation(part.label === '' ? emptyLabel : part.label, part.url);
+    })
     .join('');
 }
 
@@ -60,7 +64,9 @@ const LINK_AT = new RegExp(LINK_SOURCE, 'y');
 
 /** Raw `mapping://` URL: runs up to a space, parenthesis, bracket, quote or greater/less-than sign. */
 const RAW_SOURCE = String.raw`mapping:\/\/[^\s()<>\[\]"]+`;
-const PASTE_SCAN = new RegExp(`${LINK_SOURCE}|${RAW_SOURCE}`, 'g');
+const MENTION_AT = new RegExp(MENTION_RE.source, 'y');
+// Group 3 is the mention's email (the link holds groups 1 and 2).
+const PASTE_SCAN = new RegExp(`${LINK_SOURCE}|${RAW_SOURCE}|${MENTION_RE.source}`, 'g');
 
 /** Sentence punctuation and emphasis/code markers that pasting may have left stuck at the end. */
 const TRAILING_PUNCTUATION = /[.,;:!?*_`~]+$/;
@@ -80,6 +86,15 @@ function linkAt(text: string, index: number): LinkMatch | null {
   const m = LINK_AT.exec(text);
   if (!m) return null;
   return { end: index + m[0].length, label: unescapeLabel(m[1]!), url: m[2]! };
+}
+
+/** The mention at the exact position (`@[email]` at the start or after a space), or `null`. */
+function mentionAt(text: string, index: number): { end: number; email: string } | null {
+  MENTION_AT.lastIndex = index;
+  const m = MENTION_AT.exec(text);
+  const email = m?.[1];
+  if (!m || email === undefined || !isEmailAddress(email)) return null;
+  return { end: index + m[0].length, email };
 }
 
 /** End of the literal span that starts at `index` (a backslash escape or code), or `index`. */
@@ -116,6 +131,17 @@ export function markdownToComposer(text: string): ComposerPart[] {
       );
       plain = '';
       index = link.end;
+      continue;
+    }
+    const mention =
+      literal === index && text[index] === '@' ? mentionAt(text, index) : null;
+    if (mention) {
+      parts.push(
+        { type: 'text', text: plain },
+        { type: 'mention', email: mention.email },
+      );
+      plain = '';
+      index = mention.end;
       continue;
     }
     const next = literal > index ? literal : index + 1;
@@ -158,22 +184,38 @@ function chipPart(chip: PastedChip): ComposerPart {
   return { type: 'chip', label: chip.label, url: chip.url };
 }
 
+/** What one match of `PASTE_SCAN` becomes: the part and the length of the match it consumed, or `null` (stays text). */
+function pastedPart(
+  match: RegExpMatchArray,
+  resolves: PasteResolver,
+): { part: ComposerPart; length: number } | null {
+  const email = match[3];
+  if (email !== undefined) {
+    return isEmailAddress(email)
+      ? { part: { type: 'mention', email }, length: match[0].length }
+      : null;
+  }
+  const url = match[2] ?? match[0];
+  const resolved = match[2] === undefined ? resolveRaw(url, resolves) : null;
+  const chip = match[2] === undefined ? resolved?.chip : resolveUrl(url, resolves);
+  if (!chip) return null;
+  return { part: chipPart(chip), length: match[0].length - (resolved?.rest.length ?? 0) };
+}
+
 /**
  * Pasting enters as plain text (decision 30). Each raw `mapping://…` URL, or markdown link
  * `[x](mapping://…)` pasted whole, that the grammar reads AND that `resolves` recognizes becomes a
- * chip with the live label from `resolves`; one that does not resolve stays text, as it came.
+ * chip with the live label from `resolves`; one that does not resolve stays text, as it came. A mention
+ * `@[email]` becomes a mention part (stage #4149, MN5).
  */
 export function pasteToParts(pasted: string, resolves: PasteResolver): ComposerPart[] {
   const parts: ComposerPart[] = [];
   let cursor = 0;
   for (const match of pasted.matchAll(PASTE_SCAN)) {
-    const start = match.index;
-    const url = match[2] ?? match[0];
-    const resolved = match[2] === undefined ? resolveRaw(url, resolves) : null;
-    const chip = match[2] === undefined ? resolved?.chip : resolveUrl(url, resolves);
-    if (!chip) continue;
-    parts.push({ type: 'text', text: pasted.slice(cursor, start) }, chipPart(chip));
-    cursor = start + match[0].length - (resolved?.rest.length ?? 0);
+    const found = pastedPart(match, resolves);
+    if (!found) continue;
+    parts.push({ type: 'text', text: pasted.slice(cursor, match.index) }, found.part);
+    cursor = match.index + found.length;
   }
   parts.push({ type: 'text', text: pasted.slice(cursor) });
   return normalizeDoc(parts);

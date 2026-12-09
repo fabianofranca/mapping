@@ -1,9 +1,13 @@
-import { cleanup, render, within } from '@testing-library/preact';
+import { act, cleanup, render, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
+import { EditorContext } from '../../src/ui/EditorContext';
 import { Markdown } from '../../src/ui/markdown/Markdown';
+import { sampleProject } from '../model/fixtures';
+import { createHarness } from './harness';
+import { ANA, addProfile } from './peopleFieldSetup';
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -348,5 +352,61 @@ describe('Markdown › catalog', () => {
     expect(container.querySelector('pre code[data-lang="facts"]')).toBeTruthy();
     expect(container.textContent).toContain('[x] done');
     expect(container.querySelector('hr, [role="note"]')).toBeNull();
+  });
+});
+
+// Stage #4149, MN5, decision 19: a conversation message draws `@[email]` outside code as the person's chip.
+describe('Markdown › mentions', () => {
+  async function drawn(text: string, rename?: string) {
+    const h = createHarness(sampleProject());
+    const ana = await addProfile(h, ANA);
+    const view = render(
+      <EditorContext.Provider value={h.context}>
+        <Markdown text={text} lineBreaks mentions />
+      </EditorContext.Provider>,
+    );
+    if (rename !== undefined) {
+      await act(async () => {
+        await h.context.session.people.update(ana.id, { name: rename });
+      });
+    }
+    return view.container;
+  }
+
+  it('draws the chip with the current name', async () => {
+    const container = await drawn('Hi @[ana@example.com], **please** look');
+    const chip = container.querySelector('.mention-chip');
+    expect(chip?.querySelector('.mention-chip-name')?.textContent).toBe('Ana Souza');
+    expect(container.textContent).not.toContain('@[');
+    expect(container.querySelector('strong')?.textContent).toBe('please');
+  });
+
+  it('a renamed profile changes the chip', async () => {
+    const container = await drawn('Hi @[ana@example.com]', 'Ana Maria');
+    expect(container.querySelector('.mention-chip-name')?.textContent).toBe('Ana Maria');
+  });
+
+  it('an unknown email draws a chip with the email', async () => {
+    const container = await drawn('cc @[zed@example.com]');
+    expect(container.querySelector('.mention-chip-name')?.textContent).toBe(
+      'zed@example.com',
+    );
+  });
+
+  it('inside inline code and in a code block it is text', async () => {
+    const container = await drawn(
+      'use `@[ana@example.com]` here\n\n```\n@[ana@example.com]\n```',
+    );
+    expect(container.querySelector('.mention-chip')).toBeNull();
+    expect(container.querySelector('code')?.textContent).toBe('@[ana@example.com]');
+    expect(container.querySelector('pre code')?.textContent).toContain(
+      '@[ana@example.com]',
+    );
+  });
+
+  it('without the prop (a Catalog document) the text stays as written', () => {
+    const { container } = render(<Markdown text="@[ana@example.com]" />);
+    expect(container.querySelector('.mention-chip')).toBeNull();
+    expect(container.textContent).toBe('@[ana@example.com]');
   });
 });

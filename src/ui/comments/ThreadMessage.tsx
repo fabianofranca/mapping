@@ -35,7 +35,12 @@ export function ThreadMessage({
         {message.proposal !== null && (
           <ProposalCard proposalId={message.proposal} threadId={threadId} />
         )}
-        <Markdown text={message.text} lineBreaks renderMapping={renderCitation} />
+        <Markdown
+          text={message.text}
+          lineBreaks
+          mentions
+          renderMapping={renderCitation}
+        />
       </div>
     </li>
   );

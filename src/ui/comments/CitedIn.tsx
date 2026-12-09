@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { citationUrl, threadSubject, type Thread } from '../../model';
+import { shownPeople } from '../../store/peopleLookup';
 import { useEditor } from '../EditorContext';
 import { CitationChip } from './CitationChip';
 import { useCitationContext } from './citationContext';
@@ -20,7 +21,13 @@ export function CitedIn({ thread }: { readonly thread: Thread }) {
       ? citationUrl(ctx.projectName, ctx.project, ctx.threads, { kind: 'thread', id })
       : null;
     return other && url !== null
-      ? [<CitationChip key={id} url={url} label={threadSubject(other)} />]
+      ? [
+          <CitationChip
+            key={id}
+            url={url}
+            label={threadSubject(other, undefined, shownPeople.value)}
+          />,
+        ]
       : [];
   });
   if (chips.length === 0) return null;

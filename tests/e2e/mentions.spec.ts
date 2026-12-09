@@ -124,3 +124,48 @@ test('Owner picks a person; Summary mentions Ana; the canvas draws @Name and map
     })
     .toMatchObject({ summary: `Ping @[${ANA_EMAIL}] `, owner: BRUNO_EMAIL });
 });
+
+test('A reply that mentions Bruno stores @[email] in comments/<id>.json and draws the chip', async ({
+  page,
+}) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
+  const box = await page.locator('.canvas-area canvas').first().boundingBox();
+  if (!box) throw new Error('canvas has no box');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const composer = page.getByRole('textbox', { name: /Comment as Ana Souza/ });
+  await expect(composer).toBeVisible();
+  await composer.focus();
+
+  // `@` and `bru` open the people list; Enter swaps the term for a chip with Bruno's name.
+  await composer.pressSequentially('Please check @bru');
+  await expect(page.getByRole('option', { name: /Bruno Lima/ })).toBeVisible();
+  await composer.press('Enter');
+  await expect(composer.locator('.mention-editor-chip')).toContainText('Bruno Lima');
+  await composer.pressSequentially('thanks');
+  await composer.press('Control+Enter');
+
+  // The file keeps the email, never the name.
+  await expect
+    .poll(async () => {
+      const texts = await page.evaluate(async (folder) => {
+        const root = await navigator.storage.getDirectory();
+        const dir = await root.getDirectoryHandle(folder);
+        const comments = await dir.getDirectoryHandle('comments').catch(() => null);
+        const out: string[] = [];
+        if (!comments) return out;
+        for await (const [name, handle] of comments.entries()) {
+          if (handle.kind !== 'file' || !name.endsWith('.json')) continue;
+          out.push(await (await (handle as FileSystemFileHandle).getFile()).text());
+        }
+        return out;
+      }, FOLDER);
+      return texts.join('\n');
+    })
+    .toContain(`Please check @[${BRUNO_EMAIL}] thanks`);
+
+  // The sent message draws the chip with the current name.
+  await expect(
+    page.locator('.mention-chip', { hasText: 'Bruno Lima' }).first(),
+  ).toBeVisible();
+});

@@ -2,6 +2,7 @@ import { t } from '../../i18n';
 import { citationUrl, threadSubject } from '../../model';
 import { CitationChip } from '../comments/CitationChip';
 import { useCitationContext } from '../comments/citationContext';
+import { shownPeople } from '../../store/peopleLookup';
 import { useEditor } from '../EditorContext';
 
 /**
@@ -23,7 +24,10 @@ export function ProposalThreadLink({ proposalId }: { readonly proposalId: string
   return (
     <span class="proposal-row-thread" data-proposal-thread="">
       <span class="muted">{t('proposals.fromThread')}</span>
-      <CitationChip url={url} label={threadSubject(thread)} />
+      <CitationChip
+        url={url}
+        label={threadSubject(thread, undefined, shownPeople.value)}
+      />
     </span>
   );
 }

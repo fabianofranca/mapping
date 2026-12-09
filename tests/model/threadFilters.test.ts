@@ -136,3 +136,27 @@ describe('filterThreads: cites the selection (decision 34)', () => {
     expect(only).toEqual([]);
   });
 });
+
+// Stage #4149, MN5, decision 19: the text filter matches the `@Name` a mention shows.
+describe('filterThreads: mentions', () => {
+  const mentioned = sampleThread({
+    id: 'mn',
+    messages: [message('m1', T0, HUMAN, '@[a1@example.com] can you check?')],
+  });
+  const people = new Map([['a1@example.com', 'Ana Souza']]);
+
+  it('finds the conversation by the name in the lookup, not by the stored email', () => {
+    const found = (text: string, lookup?: ReadonlyMap<string, string>) =>
+      ids(
+        filterThreads([mentioned], p, {
+          status: 'all',
+          text,
+          ...(lookup === undefined ? {} : { people: lookup }),
+        }),
+      );
+    expect(found('ana', people)).toEqual(['mn']);
+    expect(found('ana souza', people)).toEqual(['mn']);
+    expect(found('Souza', undefined)).toEqual([]);
+    expect(found('a1@example', undefined)).toEqual(['mn']);
+  });
+});
