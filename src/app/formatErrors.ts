@@ -42,6 +42,8 @@ export function exportErrorText(error: ExportInFormatError): string {
       return t('format.error.project');
     case 'container':
       return t('format.error.container');
+    case 'marking':
+      return t('format.error.marking');
     case 'plugin':
       return formatFailureText(error.failure);
   }

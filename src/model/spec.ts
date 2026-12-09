@@ -110,7 +110,7 @@ function onlyUpTo(version: number): SpecMsg {
 /** The first `formatVersion` where `sources` are plain data and `origins` is refused. */
 const PLAIN_SOURCES_VERSION = 22;
 
-// Specialization format (`formatVersion` 1 to 34), see docs/SPEC-FORMAT.md. Version 2 adds
+// Specialization format (`formatVersion` 1 to 37), see docs/SPEC-FORMAT.md. Version 2 adds
 // `platforms` and `code`; version 1 is 2 without platforms and without `code`; version 3 is 2 plus
 // `sources` (external origins on types and fields, including `table` columns); version 4 is 3
 // plus the library: the package (the specialization's folder) with `component`, `doc` and
@@ -191,6 +191,8 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 34 is 33 plus the nested `table` column (stage #4119: a `table` column inside a `table`'s `columns`,
 // a list of row objects, up to `TABLE_MAX_DEPTH` levels; the top-level table is level 1), which takes part in
 // the version contract (the comparison by path comes with the stage's migrations phase);
+// version 37 adds `scope: "marking"` to a file format (stage #4555: the plugin receives one marking and its
+// descendants, `fileFormats` stays outside the version contract; the number is provisional until the closing).
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
 // component page of the Catalog), the `notes` section id and `catalogPage.notesTitle`, all kept as written
 // and outside the version contract too (see `catalogPage.ts`).

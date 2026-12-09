@@ -43,13 +43,13 @@ interface FormatInput {
     specId: string;
     name: string;
     extension: string;
-    scope: 'project' | 'container';
+    scope: 'project' | 'container' | 'marking';
   };
   /** The format's specialization, as the project's copy stores it (`docs/SPEC-FORMAT.md`). */
   specialization: Specialization;
   project: { name: string };
-  /** Scope `container`: the container the call is about. `null` with scope `project`, and with scope `container` when `import_format` is called without `container` (`parse` creates the container it reads). */
-  target: { container: string } | null;
+  /** Scope `container`: the container the call is about. Scope `marking` (from `formatVersion` 37): the marking the call is about and its container (`null` for a marking on the canvas). `null` with scope `project`, with scope `container` when `import_format` is called without `container` (`parse` creates the container it reads) and with scope `marking` when nothing is targeted (`parse`, and the example run of the validator). */
+  target: { container: string } | { container: string | null; marking: string } | null;
   containers: {
     ref: string;
     code: string;
@@ -100,7 +100,8 @@ interface FormatInput {
 
 What enters:
 
-- `format` says which format the call is about (`ref` is `<specId>/<formatId>`), `project` carries the project's name, and `target` is the container of a scope `container` call.
+- `format` says which format the call is about (`ref` is `<specId>/<formatId>`), `project` carries the project's name, and `target` is the container of a scope `container` call or, in a scope `marking` call, the marking and its container.
+- **Scope `marking`** (`formatVersion` 37): the input is the projection of one marking and its **descendants**: the markings of the subtree (the target has `parent` `null`; a descendant keeps its `parent` link, so the plugin can rebuild the tree; like any marking, the target is listed only when it holds an annotation of the format: otherwise find it by `target.marking`, it is not in `markings`, and the listed descendants whose parent is not listed come with `parent` `null`), the annotations of the format that they hold and the arrows that **start** inside the subtree (with their annotations). `containers` lists only the target's container (it is empty for a marking on the canvas). What lies outside the subtree is left out, but it is still a valid reference when an item of the subtree mentions it.
 - **Only the typed annotations of the format's own specialization.** The annotations of other specializations and those of free layers are left out, and so is every marking, arrow and container that holds none of them. The `specialization` key carries the types, fields and layers the plugin reads.
 - `annotations` are those typed annotations; `markings` and `arrows` are the items that hold one of them; `containers` are the containers of those markings. An annotation on an arrow has the arrow as its `host`.
 - `parent` is the nearest included ancestor (or `null`): a marking that is not in the input is skipped. `slot` is the slot of its mother the marking sits in, as `get_marking` reports it (`null` outside a slot, or in a slot without an `id`).
@@ -235,4 +236,4 @@ The MCP codes of a call (no error brings the server down):
 
 ## Examples
 
-A format may carry `examples` (`{ name, file }`, a text in the format) that the library validator runs: with both functions, **round trip** (`parse` on an empty project, then `generate`, must give the example text back, line endings normalized and one final newline ignored); with only `parse`, the operations must apply without error; with only `generate`, `{ name, input, file }`, where `input` is a `.json` projection in the package and `generate(input)` must equal `file`.
+A format may carry `examples` (`{ name, file }`, a text in the format) that the library validator runs: with both functions, **round trip** (`parse` on an empty project, then `generate`, must give the example text back, line endings normalized and one final newline ignored); with only `parse`, the operations must apply without error; with only `generate`, `{ name, input, file }`, where `input` is a `.json` projection in the package and `generate(input)` must equal `file`. With scope `marking`, the round trip runs `parse` with no target and then `generate` on the first marking with no parent that holds an annotation of the specialization: the example file is the text of that marking and its descendants only (a `parse` that creates none is `plugin-output-invalid: parse created no marking to generate from`).

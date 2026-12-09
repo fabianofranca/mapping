@@ -21,6 +21,7 @@ import {
   MODE_AXIS,
   type TokenSelection,
 } from './components/tokens';
+import type { FileFormatScope } from './fileFormatScope';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {
@@ -184,7 +185,7 @@ export interface CatalogFormat {
   readonly id: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
   readonly description?: string;
   /** Package path of the plugin. */
   readonly plugin: string;
