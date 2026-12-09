@@ -10,6 +10,10 @@ import { addSpecIssue, specMsg } from './specIssueCode';
 
 /** First `formatVersion` of `catalogPage`. */
 export const CATALOG_PAGE_VERSION = 33;
+/** First `formatVersion` of the free section: `notes` on a type, the `notes` section id and `notesTitle` (stage #4355). */
+export const CATALOG_NOTES_VERSION = 38;
+/** The longest `notesTitle`, in characters after trimming. */
+export const CATALOG_NOTES_TITLE_MAX = 40;
 
 /**
  * The section ids of the component page, in the default order, each with the first `formatVersion`
@@ -17,6 +21,7 @@ export const CATALOG_PAGE_VERSION = 33;
  */
 export const CATALOG_SECTIONS = [
   { id: 'doc', since: 33 },
+  { id: 'notes', since: CATALOG_NOTES_VERSION },
   { id: 'props', since: 33 },
   { id: 'code', since: 33 },
   { id: 'sources', since: 33 },
@@ -33,18 +38,29 @@ export type CatalogHeaderPart = (typeof CATALOG_HEADER_PARTS)[number];
 export interface SpecCatalogPage {
   sections?: CatalogSectionId[];
   header?: CatalogHeaderPart[];
+  /** Title of the free section (`formatVersion` 38 only); without it the section shows no heading. */
+  notesTitle?: string;
 }
 
 /** What the page renders: the shown sections in page order and the header flags. */
 export interface CatalogPageLayout {
   readonly sections: readonly CatalogSectionId[];
   readonly header: Readonly<Record<CatalogHeaderPart, boolean>>;
+  /** The trimmed `catalogPage.notesTitle`, or `null` (the free section then shows no heading). */
+  readonly notesTitle: string | null;
 }
 
 /** The part of a Catalog entry that decides whether a section is empty. */
 export type CatalogPageEntry = Pick<
   CatalogEntry,
-  'component' | 'docText' | 'docExternal' | 'fields' | 'code' | 'sources' | 'examples'
+  | 'component'
+  | 'docText'
+  | 'notesText'
+  | 'docExternal'
+  | 'fields'
+  | 'code'
+  | 'sources'
+  | 'examples'
 >;
 
 type Path = (string | number)[];
@@ -54,7 +70,7 @@ const isObject = (value: unknown): value is Obj =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const ROOT: Path = ['catalogPage'];
-const KEYS = new Set(['sections', 'header']);
+const KEYS = new Set(['sections', 'header', 'notesTitle']);
 const SECTION_IDS = CATALOG_SECTIONS.map((s) => s.id);
 
 /** The specialization as `checkCatalogPage` reads it. */
@@ -78,9 +94,11 @@ const SECTION_LIST: ListKind = {
 const HEADER_LIST: ListKind = { key: 'header', known: CATALOG_HEADER_PARTS };
 
 /** The message of an item that is not in the table. */
-function unknownItem(kind: ListKind, id: string) {
-  const list = kind.known.slice(0, -1).join(', ');
-  const last = kind.known.at(-1) ?? '';
+function unknownItem(kind: ListKind, id: string, version: number) {
+  // The ids the version accepts, so a file below a later gate sees the list as it was.
+  const known = kind.known.filter((k) => (kind.since?.get(k) ?? 0) <= version);
+  const list = known.slice(0, -1).join(', ');
+  const last = known.at(-1) ?? '';
   return kind.key === 'sections'
     ? specMsg('spec.catalogSectionInvalid', { id, list, last })
     : specMsg('spec.catalogHeaderPartInvalid', { id, list, last });
@@ -98,7 +116,8 @@ function checkItem(
   if (typeof item !== 'string') {
     return addSpecIssue(ctx, path, specMsg('spec.mustBeText'));
   }
-  if (!kind.known.includes(item)) return addSpecIssue(ctx, path, unknownItem(kind, item));
+  if (!kind.known.includes(item))
+    return addSpecIssue(ctx, path, unknownItem(kind, item, version));
   const since = kind.since?.get(item);
   if (since !== undefined && version < since) {
     return addSpecIssue(
@@ -137,6 +156,29 @@ function checkList(
   value.forEach((item, i) => checkItem(ctx, kind, item, [...path, i], version, seen));
 }
 
+/** Checks `catalogPage.notesTitle`: the version gate, then text of 1 to 40 characters after trimming. */
+function checkNotesTitle(value: unknown, version: number, ctx: z.RefinementCtx): void {
+  const path: Path = [...ROOT, 'notesTitle'];
+  if (version < CATALOG_NOTES_VERSION) {
+    return addSpecIssue(
+      ctx,
+      path,
+      specMsg('spec.onlyFormat', { version: String(CATALOG_NOTES_VERSION) }),
+    );
+  }
+  if (typeof value !== 'string')
+    return addSpecIssue(ctx, path, specMsg('spec.mustBeText'));
+  const length = [...value.trim()].length;
+  if (length === 0) return addSpecIssue(ctx, path, specMsg('spec.notEmpty'));
+  if (length > CATALOG_NOTES_TITLE_MAX) {
+    addSpecIssue(
+      ctx,
+      path,
+      specMsg('spec.designTextMax', { max: String(CATALOG_NOTES_TITLE_MAX) }),
+    );
+  }
+}
+
 /** Checks the root key `catalogPage`: the version, the shape and each list item. */
 export function checkCatalogPage(spec: CatalogPageHost, ctx: z.RefinementCtx): void {
   const value = spec.catalogPage;
@@ -162,6 +204,9 @@ export function checkCatalogPage(spec: CatalogPageHost, ctx: z.RefinementCtx): v
   if (value.header !== undefined) {
     checkList(ctx, HEADER_LIST, value.header, spec.formatVersion);
   }
+  if (value.notesTitle !== undefined) {
+    checkNotesTitle(value.notesTitle, spec.formatVersion, ctx);
+  }
 }
 
 // ---- the layout ---------------------------------------------------------------------------------
@@ -170,6 +215,8 @@ export function checkCatalogPage(spec: CatalogPageHost, ctx: z.RefinementCtx): v
 const EMPTY: Readonly<Record<CatalogSectionId, (entry: CatalogPageEntry) => boolean>> = {
   // A document in an external repository is never empty: its own states stay as they are.
   doc: (e) => e.docText === null && e.docExternal === null,
+  // The free section is a package `.md` only: a missing file (`null`) or a blank one is empty.
+  notes: (e) => e.notesText === null || e.notesText.trim() === '',
   props: (e) => e.fields.length === 0,
   code: (e) => e.code.length === 0,
   sources: (e) => e.sources.length === 0,
@@ -179,7 +226,7 @@ const EMPTY: Readonly<Record<CatalogSectionId, (entry: CatalogPageEntry) => bool
 
 /**
  * What the component page of the Catalog renders for a type: the sections of `catalogPage.sections` (or
- * the six in the default order) minus the empty ones, and which header parts show. The page renders
+ * the seven in the default order) minus the empty ones, and which header parts show. The page renders
  * only what this function says.
  */
 export function catalogPageLayout(
@@ -191,6 +238,7 @@ export function catalogPageLayout(
   const parts = page?.header;
   return {
     sections: listed.filter((id) => !EMPTY[id](entry)),
+    notesTitle: page?.notesTitle?.trim() || null,
     header: {
       id: parts === undefined || parts.includes('id'),
       description: parts === undefined || parts.includes('description'),
