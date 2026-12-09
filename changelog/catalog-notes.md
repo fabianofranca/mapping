@@ -8,4 +8,5 @@
 ## Alterado
 
 - A Catalog document with `> [!NOTE]` or a ` ```facts ` block now shows it as a block instead of a quote or a code block (FN4, #4398).
+- Teto do `dist/index.html` subiu 16 KiB, de 3604480 para 3620864, pela regra do orçamento; acima dos limites, `bug` para o dono revisar.
 - Stage in progress (#4355): the Catalog free section (`notes` on a type with an optional title), visual blocks in every Catalog document, and `validate_library` warnings. The entries of each phase are added as the phases land.
