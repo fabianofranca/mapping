@@ -1330,6 +1330,33 @@ function createEngine(
     return { scene: { ...scene, icon }, inline: { width, height: size } };
   };
 
+  /** A mention chip run (stage #4537): the name in a pill with the avatar's box ahead of it. */
+  const resolveMentionRun = (
+    run: TextRunText,
+    face: MentionRunFace,
+    node: TextTemplate,
+    font: MeasureFont,
+  ): ResolvedRun => {
+    const fontSize = Math.max(0, num(run.size, font.size));
+    const color = str(run.color, str(node.color, '#000000'));
+    const chip = mentionChip(face, num(run.weight, font.weight), fontSize, color, font);
+    const shift = baselineShiftOf(run.baselineShift, fontSize);
+    const scene: SceneTextRun = {
+      text: typeof run.text === 'string' ? run.text : evaluateText(run.text, values, ''),
+      fontFamily: str(run.family, font.family, familyContext),
+      fontSize,
+      fontWeight: chip.weight,
+      italic: bool(run.italic, font.italic),
+      color,
+      ...(shift === 0 ? {} : { baselineShift: shift }),
+      background: chip.background,
+      radius: chip.radius,
+      padding: chip.padding,
+      avatar: chip.avatar,
+    };
+    return { scene, trail: chip.trail };
+  };
+
   /** The resolved style of a run: what it declares over the node's `font` and `color`. */
   const resolveRun = (
     run: TextRunTemplate,
@@ -1339,39 +1366,34 @@ function createEngine(
     ownerId: string,
   ): ResolvedRun => {
     if (run.icon !== undefined) return resolveIconRun(run, node, font, index, ownerId);
+    if (run.mention !== undefined) return resolveMentionRun(run, run.mention, node, font);
     const decoration = oneOf(
       run.decoration ?? node.font?.decoration,
       ['none', 'underline', 'line-through'],
       'none',
     );
+    const background = str(run.background, 'none');
     const fontSize = Math.max(0, num(run.size, font.size));
-    const color = str(run.color, str(node.color, '#000000'));
-    const chip =
-      run.mention === undefined
-        ? undefined
-        : mentionChip(run.mention, num(run.weight, font.weight), fontSize, color, font);
-    const background = chip?.background ?? str(run.background, 'none');
     const shift = baselineShiftOf(run.baselineShift, fontSize);
     const scene: SceneTextRun = {
       // A literal text counts as is, even whitespace only (the gap between runs); an empty field's falls back.
       text: typeof run.text === 'string' ? run.text : evaluateText(run.text, values, ''),
       fontFamily: str(run.family, font.family, familyContext),
       fontSize,
-      fontWeight: chip?.weight ?? num(run.weight, font.weight),
+      fontWeight: num(run.weight, font.weight),
       italic: bool(run.italic, font.italic),
-      color,
+      color: str(run.color, str(node.color, '#000000')),
       ...decorationOf(decoration, run.decorationStyle ?? node.font?.decorationStyle),
       ...(shift === 0 ? {} : { baselineShift: shift }),
       ...(isNone(background)
         ? {}
         : {
             background,
-            radius: chip?.radius ?? Math.max(0, num(run.radius, 0)),
-            padding: chip?.padding ?? runPadding(run),
+            radius: Math.max(0, num(run.radius, 0)),
+            padding: runPadding(run),
           }),
-      ...(chip ? { avatar: chip.avatar } : {}),
     };
-    return { scene, ...(chip ? { trail: chip.trail } : {}) };
+    return { scene };
   };
 
   /** The node's runs, in the scene's form and the layout's (the same list, index by index). */

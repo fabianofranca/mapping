@@ -283,11 +283,8 @@ function mentionSource(
   expr: unknown,
   scope: Readonly<Record<string, FieldValue>>,
 ): { text: string; faces: MentionFaces } | undefined {
-  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return undefined;
-  const keys = Object.keys(expr);
-  const key = (expr as Record<string, unknown>)['$field'];
-  if (keys.length !== 1 || typeof key !== 'string') return undefined;
-  const text = scope[`${MENTION_TEXT_PREFIX}${key}`];
+  const key = onlyFieldKey(expr);
+  const text = key === undefined ? undefined : scope[`${MENTION_TEXT_PREFIX}${key}`];
   if (typeof text !== 'string') return undefined;
   const faces = new Map<string, MentionFace>();
   const rows = scope[MENTION_FACES_FIELD];
@@ -296,6 +293,13 @@ function mentionSource(
     if (typeof face?.email === 'string') faces.set(normalizeEmail(face.email), face);
   }
   return { text, faces };
+}
+
+/** The key of `{ "$field": <key> }` with nothing else in the object. */
+function onlyFieldKey(expr: unknown): string | undefined {
+  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return undefined;
+  const key = (expr as Record<string, unknown>)['$field'];
+  return Object.keys(expr).length === 1 && typeof key === 'string' ? key : undefined;
 }
 
 /**
