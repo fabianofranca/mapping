@@ -1567,6 +1567,8 @@ describe('review labels with 200 removed and 200 created names in view', () => {
       };
       // Stage #4724: 3 warm-up rounds, then 3 batches of 15; the lowest median per metric counts, against the calibrated limit.
       const runner = measureRunner();
+      // No gc per round here (decision 8 asked for one; dropped on CI evidence): with a collection right before the pan frame the pan
+      // took 22 to 24 ms on a slow runner (job 148497601914) and 5 to 8 ms without it in 5 other jobs, the same CPU model included.
       const result = measureRounds(round, {
         warmup: 3,
         samples: 15,

@@ -119,10 +119,13 @@ export function runnerReferenceLoad(): number {
 }
 
 /**
- * The median of `runnerReferenceLoad` on the idle CI runner, the base of the factor (stage #4724, decision 9). `null` until the
- * calibration: no base, factor 1.
+ * The base of the runner factor: the median of `runnerReferenceLoad` on the CI runner (stage #4724, decision 9). Source: the
+ * highest per-job `runner` value of the `[perf]` lines among 6 completed `build` jobs of PR #4755 on 2026-12-09 (runs 48358323694
+ * and 48360305836; jobs 148497601914, 148505071625, 148516712758, 148523636679, 148531422818, 148539726536), all with both bases
+ * unset: 4.288 ms (job 148497601914, AMD EPYC 9V74), rounded up to 0.01 ms. 3 of the 6 jobs were of the slow class (nested case at
+ * 4 ms or more). A later recalibration repeats this rule on new CI data. `null` means no base, factor 1.
  */
-export const RUNNER_REFERENCE_MS: number | null = null;
+export const RUNNER_REFERENCE_MS: number | null = 4.29;
 
 /** Largest factor of the runner calibration. */
 const RUNNER_FACTOR_MAX = 2;
