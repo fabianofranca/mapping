@@ -228,6 +228,7 @@ interface Overlays {
   readonly review: Frame['review'];
   readonly arrowDraft: Frame['arrowDraft'];
   readonly marquee: Frame['marquee'];
+  readonly pressRing: Frame['pressRing'];
   readonly pins: Frame['pins'];
   readonly pinSelected: Frame['pinSelected'];
   readonly draftPin: Frame['draftPin'];
@@ -723,6 +724,7 @@ export class CanvasController {
     review: this.reviewCanvas.value,
     arrowDraft: this.state.arrowDraft.value,
     marquee: this.state.marquee.value,
+    pressRing: this.state.pressRing.value,
     pins: this.pinPlaces.value,
     pinSelected: selectedThreadId(this.ui),
     draftPin: this.draftPin.value,
@@ -766,6 +768,7 @@ export class CanvasController {
       arrows: this.arrowShapes.value,
       arrowDraft: over.arrowDraft,
       marquee: over.marquee,
+      pressRing: over.pressRing,
       filter: this.filterFrame.value,
       pins: over.pins,
       pinSelected: over.pinSelected,
@@ -1207,11 +1210,25 @@ export class CanvasController {
       this.cursorPoint = null;
       this.requestCursor();
     };
+    // A finger has no hover: its press shows the same feedback (padlock, border) while it is down.
+    const onPress = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      this.updateHover(this.hitProject.peek(), this.canvasPointAt(e.clientX, e.clientY));
+    };
+    const onRelease = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') this.updateHover(this.hitProject.peek(), null);
+    };
     container.addEventListener('pointermove', onMove);
     container.addEventListener('pointerleave', onLeave);
+    container.addEventListener('pointerdown', onPress);
+    container.addEventListener('pointerup', onRelease);
+    container.addEventListener('pointercancel', onRelease);
     return () => {
       container.removeEventListener('pointermove', onMove);
       container.removeEventListener('pointerleave', onLeave);
+      container.removeEventListener('pointerdown', onPress);
+      container.removeEventListener('pointerup', onRelease);
+      container.removeEventListener('pointercancel', onRelease);
     };
   }
 

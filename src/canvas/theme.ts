@@ -121,6 +121,8 @@ export interface CanvasTokens {
     readonly glyphGap: number;
     readonly charWidth: number;
   };
+  /** Ring of a recognized long press: `color-accent` and the finger target `size-touch` (screen px). */
+  readonly pressRing: { readonly color: string; readonly size: number };
   /** Arrival badge (`size-cv-arrival-*`, screen px): height, padding, gaps, name strip, width per letter. */
   readonly arrival: {
     readonly height: number;
@@ -224,6 +226,7 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
       glyphGap: number(read, '--size-cv-pin-glyph-gap'),
       charWidth: number(read, '--size-cv-pin-char'),
     },
+    pressRing: { color: read('--color-accent'), size: number(read, '--size-touch') },
     arrival: {
       height: number(read, '--size-cv-arrival-height'),
       pad: number(read, '--size-cv-arrival-pad'),

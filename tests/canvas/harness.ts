@@ -36,6 +36,7 @@ export { fakeContext, installFakeCanvas } from './fakeCanvas';
 
 /** Test values distinct from one another, so the assertions know which token a color came from. */
 export const TOKENS: CanvasTokens = {
+  pressRing: { color: '#1a63cc', size: 44 },
   line: '#fefefe',
   halo: 'rgba(1, 2, 3, 0.7)',
   select: '#0057b8',
@@ -223,6 +224,7 @@ export function frameOf(editor: Editor, overrides: Partial<Frame> = {}): Frame {
     arrows: visibleArrowShapes(store.project.peek(), derived.markingVisibility.peek()),
     arrowDraft: null,
     marquee: null,
+    pressRing: null,
     pins: [],
     pinSelected: null,
     draftPin: null,

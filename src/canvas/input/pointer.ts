@@ -88,7 +88,8 @@ import {
   type IntentContext,
   type RemovedHit,
 } from './intents';
-import { TOUCH_ARROW_TOLERANCE } from './touch';
+import { LongPress } from './longPress';
+import { TOUCH_ARROW_TOLERANCE, TOUCH_DRAG_THRESHOLD } from './touch';
 
 export interface PointerInputOptions {
   readonly container: HTMLElement;
@@ -151,6 +152,14 @@ const MOVE_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'arrow-route',
 ]);
 
+/** Intents of a handle: a held press on one keeps its drag (it does not become the rectangle). */
+const HANDLE_INTENTS: ReadonlySet<Intent['kind']> = new Set([
+  'resize-marking',
+  'resize-image',
+  'arrow-link',
+  'arrow-handle',
+]);
+
 /** Arrow gestures that pull a line to a marking: the cursor is the aim one. */
 const AIM_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'arrow-link',
@@ -202,6 +211,9 @@ export class PointerInput {
    * the first touch selected, that is, the selection from before the second.
    */
   private selectionBeforeTap: Selection = null;
+
+  /** The long-press timer of the touch press in progress (decision 12 of #4733). */
+  private readonly longPress = new LongPress(() => this.onHold());
 
   constructor(options: PointerInputOptions) {
     this.o = options;
@@ -269,6 +281,7 @@ export class PointerInput {
 
   /** Undoes a half-done store gesture. */
   destroy(): void {
+    this.longPress.disarm();
     if (isStoreGesture(this.gesture)) this.o.actions.cancelGesture();
   }
 
@@ -414,6 +427,8 @@ export class PointerInput {
     }
 
     if (this.pointers.size >= 2) {
+      this.longPress.disarm();
+      this.o.state.pressRing.value = null;
       this.cancelInteraction();
       this.lastTap = null; // The pinch restarts the click cycle.
       this.gesture = { kind: 'pinch' };
@@ -430,11 +445,59 @@ export class PointerInput {
       button: e.button,
       intent,
     };
+    const touch = e.pointerType === 'touch';
     this.gestureState = stepGesture(IDLE, {
       type: 'down',
       point: p,
       direct: dragModeOf(intent),
+      threshold: touch ? TOUCH_DRAG_THRESHOLD : undefined,
     }).state;
+    if (touch && e.button === 0 && this.holdAllowed(p)) this.longPress.arm(p);
+  }
+
+  /** A long press counts outside review, with no pin under the finger and with Comment not armed. */
+  private holdAllowed(p: Point): boolean {
+    if (this.o.reviewing?.() ?? false) return false;
+    return this.o.ui.commentArm.peek() === null && !this.pinUnder(p);
+  }
+
+  /** The timer fired: the press becomes a held one (decision 12 of #4733). */
+  private onHold(): void {
+    const g = this.gesture;
+    if (g?.kind !== 'pending') return;
+    const handle = HANDLE_INTENTS.has(g.intent.kind);
+    const mode = handle ? dragModeOf(g.intent) : 'select';
+    const next = stepGesture(this.gestureState, { type: 'hold', mode });
+    if (next.state.phase !== 'held') return;
+    this.gestureState = next.state;
+    if (!handle) g.intent = { kind: 'select-rect' };
+    this.o.state.pressRing.value = this.o.viewport.toCanvas(g.start);
+  }
+
+  /** The finger of a held press went up without moving: the context menu opens at it. */
+  private openHeldMenu(e: PointerEvent): void {
+    const { ui, viewport } = this.o;
+    const at = viewport.toCanvas(viewport.screenPoint(e));
+    ui.canvasMenu.value = null;
+    const picked = tapSelection(
+      this.project(),
+      ui.selection.peek(),
+      this.o.derived.markingVisibility.peek(),
+      at,
+      false,
+      this.arrowHit(this.project()),
+      this.o.containerTitles?.(),
+    );
+    if (picked && !isItemSelected(peekSelectedItems(ui), picked))
+      ui.selection.value = picked;
+    const menu = canvasMenuAt(
+      this.project(),
+      picked,
+      at,
+      { x: e.clientX, y: e.clientY },
+      this.o.openPageId?.(),
+    );
+    if (menu) ui.canvasMenu.value = menu;
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -463,9 +526,11 @@ export class PointerInput {
 
     switch (g.kind) {
       case 'pending': {
+        this.longPress.move(p);
         const step = stepGesture(this.gestureState, { type: 'move', point: p });
         this.gestureState = step.state;
         if (step.effect.kind === 'start-drag') {
+          this.o.state.pressRing.value = null;
           this.lastTap = null; // Stopped being a click: the next click restarts the cycle.
           this.gesture = this.startDrag(g.pointerId, g.start, g.intent);
           this.onPointerMove(e);
@@ -852,8 +917,11 @@ export class PointerInput {
     if (g.pointerId !== e.pointerId) return;
     const { actions } = this.o;
     this.gesture = null;
+    this.longPress.disarm();
+    this.o.state.pressRing.value = null;
     const step = stepGesture(this.gestureState, { type: cancelled ? 'cancel' : 'up' });
     this.gestureState = step.state;
+    if (step.effect.kind === 'menu') this.openHeldMenu(e);
     if (g.kind === 'pending' && step.effect.kind === 'tap') {
       // The short middle-button click is just the start of a pan: it neither selects nor places the
       // pin.
