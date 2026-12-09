@@ -48,8 +48,8 @@ import { projectNamedLookup } from '../../src/model/projectTokens';
 import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
-/** The `formatVersion` of the bundled notes library: it declares `visibleWhen` (26) and nothing newer, so it stays at 26 while the current version moves on. */
-const NOTES_FORMAT_VERSION = 26;
+/** The `formatVersion` of the bundled notes library: it declares the icon library (36) and nothing newer, so it stays at 36 while the current version moves on. */
+const NOTES_FORMAT_VERSION = 36;
 
 const ROOT = join(__dirname, '../../libraries/notes');
 
@@ -84,6 +84,7 @@ const PACKAGE_FILES = [
   'docs/line.md',
   'docs/note.md',
   'docs/text.md',
+  'icons.json',
 ];
 
 const project = () =>
@@ -135,14 +136,18 @@ describe('package libraries/notes', () => {
     });
   });
 
-  it('the note fields, in order: title, text, rows, textAfter, color, width, height; none required', () => {
+  it('the note fields, in order: title, text, rows, textAfter, links, card, color, accent, icon, width, height; none required', () => {
     const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
     expect(type.fields.map((f) => f.key)).toEqual([
       'title',
       'text',
       'rows',
       'textAfter',
+      'links',
+      'card',
       'color',
+      'accent',
+      'icon',
       'width',
       'height',
     ]);
@@ -192,7 +197,7 @@ describe('applyBundledLibrary', () => {
     expect(applied.project.specializations).toEqual([
       expect.objectContaining({
         id: 'notes',
-        version: 8,
+        version: 9,
         file: 'specs/notes/notes.spec.json',
       }),
     ]);
@@ -247,7 +252,7 @@ function notesV2(): Spec {
   return parsed.spec;
 }
 
-describe('update of the notes library from version 1 to 8', () => {
+describe('update of the notes library from version 1 to 9', () => {
   function withV1(): Project {
     let p = applySpecialization(project(), notesV1(), { newId: () => 'LN' });
     p = createMarking(p, {
@@ -287,7 +292,7 @@ describe('update of the notes library from version 1 to 8', () => {
   it('updates: the version goes up and the note moves to the English ids with its text', () => {
     const p = withV1();
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 8 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 9 });
     expect(next.layers.map((l) => l.id)).toEqual(p.layers.map((l) => l.id));
     const note = next.annotations.find((a) => a.id === 'AN1')!;
     expect(note.type).toEqual({ specId: NOTES_ID, typeId: 'note' });
@@ -315,7 +320,17 @@ describe('Note type', () => {
   const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
 
   // As the app hands the values: every field present, empty ones null.
-  const empty = { title: null, text: null, rows: null, textAfter: null, color: null };
+  const empty = {
+    title: null,
+    text: null,
+    rows: null,
+    textAfter: null,
+    links: null,
+    card: null,
+    color: null,
+    accent: null,
+    icon: null,
+  };
   const draw = (values: Record<string, unknown>) =>
     instantiate(component, { ...empty, ...values } as never, NOTE_BOX, {
       measure: approximateMeasurer,
@@ -550,7 +565,7 @@ describe('Catalog with the Note', () => {
 // The Text type: plain text, a non-floating type with a component.
 
 describe('Text type: the specialization', () => {
-  it('the package lists the 11 files of the folder', () => {
+  it('the package lists the 12 files of the folder', () => {
     expect([...NOTES_FILES.keys()].sort()).toEqual(
       ['notes.spec.json', ...PACKAGE_FILES].sort(),
     );
@@ -951,7 +966,7 @@ describe('Decorative notes types: the specialization', () => {
   const layerTypes = () => notesV2().layers[0]!.annotationTypes;
   const typeOf = (id: string) => layerTypes().find((t) => t.id === id);
 
-  it('the package lists the 11 files of the folder and validates with no error and no warning', () => {
+  it('the package lists the 12 files of the folder and validates with no error and no warning', () => {
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
@@ -963,9 +978,9 @@ describe('Decorative notes types: the specialization', () => {
     }
   });
 
-  it('is version 8 at formatVersion 26 (the notes library does not follow the current one), with the three types after the text', () => {
+  it('is version 9 at formatVersion 36 (the notes library does not follow the current one), with the three types after the text', () => {
     const spec = notesV2();
-    expect(spec.version).toBe(8);
+    expect(spec.version).toBe(9);
     expect(spec.formatVersion).toBe(NOTES_FORMAT_VERSION);
     expect(layerTypes().map((t) => t.id)).toEqual([
       'note',
@@ -1059,7 +1074,7 @@ describe('Decorative notes types: the specialization', () => {
     expect(impact.losses).toEqual([]);
     expect(impact.pending).toEqual([]);
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 8 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 9 });
     const text = next.annotations.find((a) => a.id === 'AT1')!;
     expect(text.type).toEqual({ specId: NOTES_ID, typeId: 'text' });
     expect(text.values).toMatchObject({ text: 'Label' });
@@ -1307,9 +1322,9 @@ const PORTUGUESE_IDS = [
 ];
 
 describe('English ids of the notes library', () => {
-  it('the package validates at formatVersion 26', () => {
+  it('the package validates at formatVersion 36', () => {
     const spec = notesV2();
-    expect(spec).toMatchObject({ id: 'notes', version: 8, formatVersion: 26 });
+    expect(spec).toMatchObject({ id: 'notes', version: 9, formatVersion: 36 });
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
@@ -1353,9 +1368,9 @@ describe('English ids of the notes library', () => {
     }
   });
 
-  it('declares one migration from each earlier version 1..7 to 8', () => {
+  it('declares one migration from each earlier version 1..7 to 9 (8 to 9 is additive)', () => {
     expect(notesV2().migrations?.map((m) => [m.from, m.to])).toEqual(
-      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 8]),
+      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 9]),
     );
   });
 });

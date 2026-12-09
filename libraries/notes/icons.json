@@ -1,0 +1,293 @@
+{
+  "format": "mapping-icons",
+  "formatVersion": 1,
+  "viewBox": [
+    24,
+    24
+  ],
+  "icons": {
+    "link": {
+      "paths": [
+        {
+          "d": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "mapping": {
+      "paths": [
+        {
+          "d": "M6 6h12v12H6z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M3 3h3v3H3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M18 3h3v3h-3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M3 18h3v3H3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M18 18h3v3h-3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "info": {
+      "paths": [
+        {
+          "d": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 11v5",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 8h.01",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "bolt": {
+      "paths": [
+        {
+          "d": "M13 3L6 13h5l-1 8l7-10h-5z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "flag": {
+      "paths": [
+        {
+          "d": "M6 21V4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M6 5h11l-2 4l2 4H6",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "star": {
+      "paths": [
+        {
+          "d": "M12 3.5l2.6 5.3l5.9.9l-4.3 4.1l1 5.8L12 16.8L6.8 19.6l1-5.8L3.5 9.7l5.9-.9z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "question": {
+      "paths": [
+        {
+          "d": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 17h.01",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "alert": {
+      "paths": [
+        {
+          "d": "M12 4l9 16H3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 10v4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 17h.01",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "check": {
+      "paths": [
+        {
+          "d": "M5 12.5l4.5 4.5L19 7",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "bookmark": {
+      "paths": [
+        {
+          "d": "M7 4h10v16l-5-4l-5 4z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "lightbulb": {
+      "paths": [
+        {
+          "d": "M9 18h6",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M10 21h4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "chart": {
+      "paths": [
+        {
+          "d": "M4 20V4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M4 20h16",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M8 16v-4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 16V8",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M16 16v-6",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "code": {
+      "paths": [
+        {
+          "d": "M8 8l-4 4l4 4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M16 8l4 4l-4 4",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M13.5 6l-3 12",
+          "stroke": true,
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    }
+  }
+}
