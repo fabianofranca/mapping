@@ -23,9 +23,15 @@ export interface ResolvedValue {
 /** The meaning of every field of a typed annotation, by field key, in the type's order. */
 export type ResolvedValues = Readonly<Record<string, ResolvedValue>>;
 
-/** Empty for a style: `null`, absent, `''`, or a table without rows. */
-export function isEmptyStored(value: JsonValue | undefined): boolean {
-  return isEmptyValue(value) || (Array.isArray(value) && value.length === 0);
+/**
+ * Empty for a style: `null`, absent, `''`, a table without rows, or (given its `object` field) an object whose inner
+ * values are all empty.
+ */
+export function isEmptyStored(
+  value: JsonValue | undefined,
+  field?: Parameters<typeof isEmptyValue>[1],
+): boolean {
+  return isEmptyValue(value, field) || (Array.isArray(value) && value.length === 0);
 }
 
 /** The empty value a field stores when it follows a style (or has nothing): `[]` for a table, `null` otherwise. */
@@ -33,17 +39,29 @@ export function emptyOf(field: SpecField): JsonValue {
   return field.type === 'table' ? [] : null;
 }
 
-/** A cell of a style's row that its column accepts (a `ref` cell never; a nested table's rows, at every level). */
+/** A cell of a style's row that its column accepts (a `ref` cell never; a nested table's rows, an object, at every level). */
 function validCell(column: SpecColumn, cell: JsonValue): boolean {
   if (column.type === 'ref') return false;
-  if (column.type === 'object') return false; // OB2: object cells in styles
+  if (column.type === 'object') return validObject(column, cell);
   if (column.type === 'table') return validRows(column, cell);
   return checkSimpleValue(column, cell) === null;
 }
 
 /** An empty cell of a style's row: no value, or no rows in a `table` column (`[]` in a simple column is not empty). */
 function emptyCell(column: SpecColumn, cell: JsonValue | undefined): boolean {
-  return column.type === 'table' ? isEmptyStored(cell) : isEmptyValue(cell);
+  return column.type === 'table' ? isEmptyStored(cell) : isEmptyValue(cell, column);
+}
+
+/** An object value of a style: a record whose keys are declared and whose values each inner field accepts (no `ref`). */
+function validObject(
+  object: { readonly fields: readonly SpecColumn[] },
+  value: JsonValue,
+): boolean {
+  if (!isRecord(value)) return false;
+  return Object.entries(value).every(([key, inner]) => {
+    const field = object.fields.find((f) => f.key === key);
+    return field !== undefined && (emptyCell(field, inner) || validCell(field, inner));
+  });
 }
 
 /** A `table` value whose every row is an object with a text `_id` and whose cells are valid (a `ref` cell stays empty). */
@@ -67,7 +85,7 @@ function validRows(
  */
 export function styleValueValid(field: SpecField, value: JsonValue): boolean {
   if (field.type === 'ref') return false;
-  if (field.type === 'object') return false; // OB2: object values in styles
+  if (field.type === 'object') return validObject(field, value);
   if (field.type === 'table') return validRows(field, value);
   return checkSimpleValue(field, value) === null;
 }
@@ -75,7 +93,7 @@ export function styleValueValid(field: SpecField, value: JsonValue): boolean {
 /** The style's value for the field when it sets one that the field still accepts; otherwise `undefined`. */
 export function styleSetValue(style: Style, field: SpecField): JsonValue | undefined {
   const value = style.values[field.key];
-  if (value === undefined || isEmptyStored(value)) return undefined;
+  if (value === undefined || isEmptyStored(value, field)) return undefined;
   return styleValueValid(field, value) ? value : undefined;
 }
 
@@ -100,7 +118,7 @@ function resolveField(
   stored: JsonValue | undefined,
   style: Style | undefined,
 ): ResolvedValue {
-  if (!isEmptyStored(stored)) return { value: stored ?? null, from: 'marking' };
+  if (!isEmptyStored(stored, field)) return { value: stored ?? null, from: 'marking' };
   const fromStyle = style === undefined ? undefined : styleLinkedValue(style, field);
   if (fromStyle !== undefined) return { value: fromStyle, from: 'style' };
   return { value: stored ?? null, from: 'marking' };
@@ -163,7 +181,8 @@ export function styleOverrides(
   return resolvedType.fields
     .filter(
       (field) =>
-        styleLinkedValue(style, field) !== undefined && !isEmptyStored(stored[field.key]),
+        styleLinkedValue(style, field) !== undefined &&
+        !isEmptyStored(stored[field.key], field),
     )
     .map((field) => field.key);
 }
@@ -182,15 +201,23 @@ export function styleState(p: Project, style: Style): StyleState {
   if (resolved === null) return { orphan: true, invalidValues: [] };
   const invalid: string[] = [];
   for (const [key, value] of Object.entries(style.values)) {
-    if (isEmptyStored(value)) continue;
     const field = resolved.type.fields.find((f) => f.key === key);
+    if (isEmptyStored(value, field)) continue;
     if (field === undefined || !styleValueValid(field, value)) invalid.push(key);
   }
   return { orphan: false, invalidValues: invalid };
 }
 
-/** A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s, at every level. */
+/**
+ * A copy of a style's value that is safe to store in an annotation: a table's rows get new `_id`s, at every level,
+ * including the tables inside an object.
+ */
 export function cloneStyleValue(value: JsonValue, newId: () => string): JsonValue {
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [key, cloneStyleValue(inner, newId)]),
+    );
+  }
   if (!Array.isArray(value)) return value;
   return value.map((row) => {
     if (!isRecord(row)) return row;
@@ -219,7 +246,7 @@ export function valuesWithStyle(
     const set = styleSetValue(style, field);
     if (set === undefined) continue;
     if (isLinkedField(field)) next[field.key] = emptyOf(field);
-    else if (!onlyEmpty || isEmptyStored(values[field.key])) {
+    else if (!onlyEmpty || isEmptyStored(values[field.key], field)) {
       next[field.key] = cloneStyleValue(set, newId);
     }
   }
@@ -239,7 +266,7 @@ export function valuesDetached(
   const next: Record<string, JsonValue> = { ...values };
   for (const field of type.fields) {
     const set = styleLinkedValue(style, field);
-    if (set !== undefined && isEmptyStored(values[field.key])) {
+    if (set !== undefined && isEmptyStored(values[field.key], field)) {
       next[field.key] = cloneStyleValue(set, newId);
     }
   }
