@@ -13,6 +13,7 @@ import { approximateMeasurer } from '../../src/model/components/instantiate';
 import { SAMPLE_FILES, SAMPLE_SCREEN } from '../../viewer/samples/samples';
 import settings from '../../viewer/samples/settings.sdui.json';
 import { M3_FILES, M3_SCREEN } from '../../viewer/samples/samplesMaterial3';
+import { linkedLibrary, linkedScreen } from '../support/linkedViewerLibrary';
 import {
   MappingViewer,
   type MappingViewerProps,
@@ -244,6 +245,40 @@ describe('<MappingViewer/>', () => {
     await render({ library, screen: SAMPLE_SCREEN, onClick, interactive: false });
     expect(stageOf(div)).toBe(stage);
     expect(stage.listening()).toBe(false);
+  });
+
+  it('onLink is read through a ref and gets the address of a click on a link', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    await mount({
+      library: linkedLibrary,
+      screen: linkedScreen('https://a.example'),
+      onLink: first,
+    });
+    const div = viewerDiv();
+    const stage = stageOf(div);
+    await render({
+      library: linkedLibrary,
+      screen: linkedScreen('https://a.example'),
+      onLink: second,
+    });
+    expect(stageOf(div)).toBe(stage);
+    const target = stage
+      .findOne<Konva.Group>((n: Konva.Node) => n.getAttr('instanceId') === 'i-link')
+      ?.findOne('.hit');
+    // The link box is at (60, 65) to (100, 85) on the screen; the stage maps it with its own offset and scale.
+    await act(async () => {
+      stage.fire('click', {
+        target,
+        evt: new MouseEvent('click', {
+          button: 0,
+          clientX: stage.x() + 80 * stage.scaleX(),
+          clientY: stage.y() + 75 * stage.scaleX(),
+        }),
+      });
+    });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledExactlyOnceWith('https://a.example');
   });
 
   it('fontsVersion redoes the drawing without recreating the stage', async () => {

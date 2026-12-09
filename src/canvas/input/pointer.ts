@@ -116,6 +116,13 @@ export interface PointerInputOptions {
   readonly pinAt?: (c: Point) => PinPlace | null;
   /** The open page: a canvas point comment is created on it (stage #883, PG4). */
   readonly openPageId?: () => string | undefined;
+  /**
+   * The address of the drawing's link under the canvas point, only on the single selected marking (stage #4150, RN4,
+   * decision 12; `linkUnder`); `null` if none. The cursor is a pointer over it and a click without a drag opens it.
+   */
+  readonly linkAt?: (c: Point) => string | null;
+  /** Opens a link (`linkAt`'s address): a new tab, or the item a `mapping://` reference points to. */
+  readonly openLink?: (href: string) => void;
 }
 
 /**
@@ -259,8 +266,31 @@ export class PointerInput {
     else if (g?.kind === 'draw' || (g && AIM_GESTURES.has(g.kind))) cursor = 'crosshair';
     else if (g?.kind === 'blocked') cursor = 'not-allowed';
     else if (this.o.spaceDown()) cursor = 'grab';
-    else cursor = this.commentCursor(p) ?? (p ? cursorFor(this.intentAt(p)) : '');
+    else cursor = this.commentCursor(p) ?? this.linkCursor(p) ?? this.intentCursor(p);
     this.o.container.style.cursor = cursor;
+  }
+
+  /** The cursor of the intent under `p` (screen); empty without a point. */
+  private intentCursor(p: Point | null): string {
+    return p ? cursorFor(this.intentAt(p)) : '';
+  }
+
+  /**
+   * The link under `p` (screen): the address when the pointer rests on a link of the selected marking and not on
+   * one of its handles (a handle keeps its own click and cursor); `null` otherwise.
+   */
+  private linkUnder(p: Point): string | null {
+    if (this.o.linkAt === undefined || this.o.spaceDown()) return null;
+    if (this.o.reviewing?.() ?? false) return null;
+    // Only the Navigate tool: Draw (in Edit) draws on the drawing instead.
+    if (this.drawAllowed() && this.o.ui.mode.peek() !== 'navigate') return null;
+    if (KEEPS_SELECTION.has(this.intentAt(p).kind)) return null;
+    return this.o.linkAt(this.o.viewport.toCanvas(p));
+  }
+
+  /** `pointer` over a link, `null` elsewhere. */
+  private linkCursor(p: Point | null): string | null {
+    return p !== null && this.linkUnder(p) !== null ? 'pointer' : null;
   }
 
   /** In View (`!ui.editing`), review or a read-only project every press pans: the pointer only selects, pans and zooms. */
@@ -959,6 +989,14 @@ export class PointerInput {
     const c = viewport.toCanvas(p);
     this.selectionBeforeTap = ui.selection.peek();
     if (this.tapComment(c)) return;
+    // A link of the selected marking opens and leaves the selection as it is (the first click on an unselected
+    // marking has no link yet, so it selects as before); Shift is the multi-select click.
+    const href = shift ? null : this.linkUnder(p);
+    if (href !== null) {
+      this.lastTap = null;
+      this.o.openLink?.(href);
+      return;
+    }
     // A click on a handle (link, of the selected arrow, or resize) does not change the selection: the
     // double click on a waypoint removes it, and the first click must not take the arrow out of
     // the selection. With Shift the click belongs to multi-select, even over a handle.

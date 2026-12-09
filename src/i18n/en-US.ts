@@ -929,6 +929,7 @@ export const enUS = {
   'citation.unnamed': '(unnamed)',
   'citation.missing': 'The cited item no longer exists',
   'citation.chipLabel': '{name}, citation',
+  'drawingLink.elsewhere': 'This link points to an item that is not in this project.',
   'citation.picker': 'Items to cite',
   'citation.group.here': 'On this item',
   'citation.group.marking': 'Markings',

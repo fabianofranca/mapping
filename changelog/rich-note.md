@@ -4,6 +4,7 @@
 
 - `arrows` on an annotation type, in the new specialization `formatVersion`: the look of the arrows that touch its markings (`line` solid or dashed, `end` arrow, dot or none), read from the first annotation of the arrow's `from` marking whose type declares it, else the `to` marking's; drawing only, outside the version contract, and the project schema is unchanged.
 - The `markdown` item in a component's `runs` (#4197): `{ "markdown": <text expression>, "strong"?, "em"?, "code"?, "link"? }` turns restricted markdown into runs (bold, italic, code, link labels, list lines) where the item stands, in the canvas, the MCP image and the measurement alike; component `formatVersion` stays 4.
+- The `action: { "open": <text> }` node key (#4200): a node that is a link, live for an absolute `http(s)://` address or a `mapping://` reference. On the app canvas it opens only on the selected marking (a click without a drag; a drag still moves it), an external link in a new tab and a `mapping://` reference by going to the item; the viewer gains `onLink(href)`. The MCP draws as before. Component `formatVersion` stays 4.
 
 ## Alterado
 

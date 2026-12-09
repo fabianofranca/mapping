@@ -934,6 +934,7 @@ export const ptBR: Dictionary = {
   'citation.unnamed': '(sem nome)',
   'citation.missing': 'O item citado não existe mais',
   'citation.chipLabel': '{name}, citação',
+  'drawingLink.elsewhere': 'Este link aponta para um item que não está neste projeto.',
   'citation.picker': 'Itens para citar',
   'citation.group.here': 'Neste item',
   'citation.group.marking': 'Marcações',

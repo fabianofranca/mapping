@@ -33,6 +33,7 @@ import { MAX_TRACKS, parseTrack } from './gridLayout';
 import { isPackageImagePath } from './imagePath';
 import { isValidFontFamily } from './fontFamily';
 import { isFormatColor } from './tokens';
+import { isLiveLink } from './nodeAction';
 import {
   ANCHOR_FIELDS,
   COMPARISON_OPS,
@@ -216,6 +217,7 @@ const BASE_KEYS = [
   'filter',
   'blendMode',
   'overlay',
+  'action',
   'width',
   'height',
   'minWidth',
@@ -242,7 +244,7 @@ const INTENDED_VALUES = ['intended'] as const;
 const POSITION_VALUES = ['absolute'] as const;
 
 /** Base keys a `repeat` does not have: the drawing belongs to each row's `template`. */
-const REPEAT_REJECTED_BASE_KEYS = ['overflow'];
+const REPEAT_REJECTED_BASE_KEYS = ['overflow', 'action'];
 
 /** Base keys a `polyline` does not have: it has no corners. */
 const POLYLINE_REJECTED_BASE_KEYS = ['cornerRadius'];
@@ -1853,6 +1855,7 @@ function checkNode(
   checkBlendMode(value, path, out);
   checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
+  checkAction(value, path, out);
   checkBackdropBlur(value, path, out);
   checkNodeSizes(value, path, type, out);
   checkSpanWeight(value, path, type, parent, out);
@@ -2063,6 +2066,27 @@ function checkIgnorePadding(value: Rec, path: string, out: Ctx): void {
   }
 }
 
+/**
+ * `action` (v4, RN4 of #4150): `{ open: <text expression> }` with only `open`. A literal `open` must be empty (no link) or a
+ * live address (`http(s)://` or `mapping://`); an expression is checked when the instance is drawn (warning).
+ */
+function checkAction(value: Rec, path: string, out: Ctx): void {
+  if (!('action' in value)) return;
+  const at = join(path, 'action');
+  const action = value.action;
+  if (!isRecord(action)) return add(out, at, 'expected an object with `open`');
+  checkKeys(action, ['open'], at, out);
+  if (!('open' in action)) return add(out, join(at, 'open'), 'required field');
+  checkExpr(action.open, join(at, 'open'), checkOpenAddress, out);
+}
+
+/** The literal `action.open`: text that is empty or a live link. */
+const checkOpenAddress: Check = (v, p, out) => {
+  if (typeof v !== 'string') return add(out, p, 'expected text');
+  if (v !== '' && !isLiveLink(v))
+    add(out, p, 'not a link: expected an absolute http(s):// address or mapping://');
+};
+
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
 function checkOverlay(value: Rec, path: string, out: Ctx): void {
   if ('overlay' in value && typeof value.overlay !== 'boolean')
@@ -2139,6 +2163,7 @@ function checkComponentBase(
   checkBlendMode(value, path, out);
   checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
+  checkAction(value, path, out);
   checkNodeSizes(value, path, 'component', out);
   checkSpanWeight(value, path, 'component', parent, out);
   if ('anchors' in value) checkAnchors(value.anchors, join(path, 'anchors'), out);
@@ -2431,6 +2456,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['blendMode'],
   ['ignorePadding'],
   ['overlay'],
+  ['action'],
   ['backdropBlur'],
   ['clipPath'],
   ['startAngle'],

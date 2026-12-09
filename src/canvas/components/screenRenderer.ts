@@ -27,6 +27,7 @@ import { slotsOfScene } from '../../model/components/arrange';
 import { componentSlots, slotForPlacement, slotKey } from '../../model/components/slots';
 import { type Box, intersectClips } from '../../model/components/box';
 import type { Direction, FieldValues } from '../../model/components/componentFormat';
+import type { LinkBox } from '../../model/components/nodeAction';
 import type { FrameNode } from '../../model/components/scene';
 import {
   type InstanceContainer,
@@ -144,9 +145,33 @@ interface Mounted {
   childClips: ReadonlyMap<string, Box | undefined>;
   /** The slots (by `slotKey`) that hold children of the screen: their default content is not drawn. */
   filled: ReadonlySet<string>;
+  /** The link boxes of the last drawing (`action: { open }`), on the screen (the instance's box added). */
+  links: readonly LinkBox[];
 }
 
 const NO_SLOTS: ReadonlySet<string> = new Set();
+const NO_LINKS: readonly LinkBox[] = [];
+
+/** The instance's link boxes (its own space) on the screen: the instance's position added. */
+function linksOnScreen(
+  links: readonly LinkBox[] | undefined,
+  origin: Box,
+): readonly LinkBox[] {
+  if (links === undefined) return NO_LINKS;
+  return links.map(({ box, href }) => ({
+    box: { ...box, x: box.x + origin.x, y: box.y + origin.y },
+    href,
+  }));
+}
+
+function containsPoint(box: Box, point: { x: number; y: number }): boolean {
+  return (
+    point.x >= box.x &&
+    point.x <= box.x + box.width &&
+    point.y >= box.y &&
+    point.y <= box.y + box.height
+  );
+}
 
 /** `filledSlots` for `instantiate`, only when some slot holds children. */
 function filledOption(filled: ReadonlySet<string>): {
@@ -366,6 +391,7 @@ export class ScreenRenderer {
       slotClips: new Map(),
       childClips: new Map(),
       filled: NO_SLOTS,
+      links: NO_LINKS,
     };
     this.group.add(node);
     this.mounted.set(instance.id, entry);
@@ -422,6 +448,21 @@ export class ScreenRenderer {
       const id: unknown = node.getAttr('instanceId');
       if (typeof id === 'string' && this.mounted.get(id)?.node === node) return id;
       node = node.getParent();
+    }
+    return undefined;
+  }
+
+  /**
+   * The address of the link under a screen point (`action: { open }`): the topmost instance under it, and in it the box
+   * drawn last. `undefined` when the point is on no link; a link box of an instance below one that covers the point
+   * is not reachable.
+   */
+  linkAt(point: { x: number; y: number }): string | undefined {
+    const id = this.instanceAt(point);
+    const links = id === undefined ? undefined : this.mounted.get(id)?.links;
+    for (let i = (links?.length ?? 0) - 1; links !== undefined && i >= 0; i -= 1) {
+      const link = links[i];
+      if (link !== undefined && containsPoint(link.box, point)) return link.href;
     }
     return undefined;
   }
@@ -574,6 +615,7 @@ export class ScreenRenderer {
     entry.provided = provided;
     entry.offers = undefined;
     entry.slotClips = new Map();
+    entry.links = NO_LINKS;
     node.destroyChildren();
     const overlayZ = entry.overlay?.zIndex();
     entry.overlay?.destroy();
@@ -597,6 +639,7 @@ export class ScreenRenderer {
       ...filledOption(entry.filled),
     });
     entry.offers = result.provides;
+    entry.links = linksOnScreen(result.links, instance.box);
     entry.slotClips = slotClipsOf(result.root, instance.box);
     const rendered = renderScene(
       { root: result.root, warnings: [] },

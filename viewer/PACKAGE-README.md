@@ -40,6 +40,16 @@ viewer.dispose(); // when unmounting
 
 The container must have a size; the framing redoes itself when it changes.
 
+**Links.** A component node with `"action": { "open": … }` is a link. A click on it calls `onLink(href)` (an absolute `http(s)://` address or a `mapping://` reference) and `onClick` is still called. The viewer never navigates by itself: without `onLink` nothing opens, and the host decides what to do (`window.open(href, '_blank', 'noopener,noreferrer')`, or resolve the reference).
+
+```ts
+createViewer(el, {
+  library,
+  screen,
+  onLink: (href) => window.open(href, '_blank', 'noopener,noreferrer'),
+});
+```
+
 ## React
 
 ```tsx

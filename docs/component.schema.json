@@ -264,6 +264,17 @@
     "lit_decorationStyle": {
       "enum": ["solid", "dotted", "dashed"]
     },
+    "nodeAction": {
+      "description": "formatVersion 4: makes the node a link (RN4 of #4150). Only `open`: a text expression read at the instance. It is live when it is an absolute http(s):// address or a mapping:// reference; an empty value is no link and no warning, any other text is no link with the warning `invalid value in action.open`, and a literal that is not a link is refused by parseComponent. Opens from the app canvas (the selected marking) and the viewer (`onLink`); the layout, the measurement and the drawing do not change. Not valid on a repeat. In a lower formatVersion, parseComponent refuses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["open"],
+      "properties": {
+        "open": {
+          "$ref": "#/$defs/expr_string"
+        }
+      }
+    },
     "expr_number": {
       "description": "Literal or expression ($field, $if, $switch, $concat, $token).",
       "anyOf": [
@@ -3285,6 +3296,9 @@
         "overlay": {
           "type": "boolean"
         },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
+        },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
@@ -3423,6 +3437,9 @@
         "overlay": {
           "type": "boolean"
         },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
+        },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
@@ -3529,6 +3546,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
@@ -3649,6 +3669,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
@@ -3796,6 +3819,9 @@
         "overlay": {
           "type": "boolean"
         },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
+        },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
@@ -3917,6 +3943,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
@@ -4063,6 +4092,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
@@ -4223,6 +4255,9 @@
         "overlay": {
           "type": "boolean"
         },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
+        },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
@@ -4341,6 +4376,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
@@ -6550,6 +6588,9 @@
         },
         "overlay": {
           "type": "boolean"
+        },
+        "action": {
+          "$ref": "#/$defs/nodeAction"
         },
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",

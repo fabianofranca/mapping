@@ -133,6 +133,12 @@ export interface ViewerOptions {
   readonly onHover?: (id: string | undefined) => void;
   /** Click (primary button) on an instance or on the background (`undefined`); x,y in screen px. */
   readonly onClick?: (id: string | undefined, event: { x: number; y: number }) => void;
+  /**
+   * A click on a link of an instance (a node with `action: { open }`, component `formatVersion` 4): the address, an
+   * absolute `http(s)://` one or a `mapping://` reference. `onClick` is still called. Without it nothing opens: the
+   * viewer never navigates by itself, the host decides (open a tab, resolve the reference).
+   */
+  readonly onLink?: (href: string) => void;
   /** Instantiation warnings per instance, on each update that redrew something. */
   readonly onWarnings?: (byInstance: InstanceWarnings) => void;
   readonly measure?: TextMeasurer;
@@ -537,6 +543,8 @@ export function createViewer(
         ? clientToScreen({ x: e.evt.clientX, y: e.evt.clientY })
         : { x: 0, y: 0 };
     options.onClick?.(renderer.instanceIdOf(e.target), point);
+    const href = renderer.linkAt(point);
+    if (href !== undefined) options.onLink?.(href);
   });
 
   let observer: ResizeObserver | undefined;
