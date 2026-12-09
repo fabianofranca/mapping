@@ -1,5 +1,6 @@
 import {
   buildFormatInput,
+  markingExportName,
   checkFormatResult,
   formatResultProblemText,
   projectIndex,
@@ -15,7 +16,7 @@ import { resolvePathChecked } from '../src/model/components/library';
 import { projectDrawings } from './drawings';
 import { ToolError } from './errors';
 import { Refs } from './items';
-import { findContainer } from './markingList';
+import { findContainer, findMarking } from './markingList';
 import { pluginToolError, runPlugin, type PluginFunction } from './pluginRunner';
 import { findProject, loadProject, readText, type LoadedProject } from './projects';
 import { listFileFormats } from './views';
@@ -145,17 +146,24 @@ function hasComponents(spec: Spec): boolean {
   );
 }
 
-/** The projection of the project for the format; `container` is the target container's id (scope `container`). */
+/** The call's target: the container (scope `container`) or the marking (scope `marking`) the projection is about. */
+export interface FormatTarget {
+  readonly container?: string | undefined;
+  readonly marking?: string | undefined;
+}
+
+/** The projection of the project for the format; `target` names the container or the marking the call is about. */
 export function formatProjection(
   loaded: LoadedProject,
   found: FoundFormat,
-  container?: string,
+  target: FormatTarget = {},
   targetOptional = false,
 ): FormatInput {
   return buildFormatInput(loaded.project, found.ref, {
     projectName: loaded.location.name,
     ...(targetOptional ? { targetOptional } : {}),
-    ...(container === undefined ? {} : { target: container }),
+    ...(target.container === undefined ? {} : { target: target.container }),
+    ...(target.marking === undefined ? {} : { marking: target.marking }),
     ...(hasComponents(found.spec) ? { drawings: projectDrawings(loaded) } : {}),
   });
 }
@@ -171,40 +179,81 @@ export interface ExportFormatArgs {
   readonly project: string;
   readonly format: string;
   readonly container?: string | undefined;
+  readonly marking?: string | undefined;
 }
 
-/** `export_format`: the text the format's plugin generates for the project or one container. */
+/** What `export_format` resolved: the projection's target, the file name base and the notes about ignored arguments. */
+interface ExportTarget {
+  readonly target: FormatTarget;
+  readonly base: string | null;
+  readonly warnings: string[];
+}
+
+function scopeArgumentError(found: FoundFormat, scope: string, what: string): ToolError {
+  return new ToolError(
+    'invalid-arguments',
+    `${found.ref} has scope ${scope}: pass \`${scope}\` (${what})`,
+    { format: found.ref, scope },
+  );
+}
+
+/** The ignored argument's warning: the one the scope does not use. */
+function ignoredWarnings(found: FoundFormat, scope: string, args: ExportFormatArgs) {
+  const warnings: string[] = [];
+  if (scope !== 'container' && args.container !== undefined) {
+    warnings.push(
+      scope === 'marking'
+        ? `\`container\` was ignored: ${found.ref} has scope marking`
+        : `\`container\` was ignored: ${found.ref} has scope project and exports the whole project`,
+    );
+  }
+  if (scope !== 'marking' && args.marking !== undefined) {
+    warnings.push(`\`marking\` was ignored: ${found.ref} has scope ${scope}`);
+  }
+  return warnings;
+}
+
+function exportTarget(
+  loaded: LoadedProject,
+  found: FoundFormat,
+  args: ExportFormatArgs,
+): ExportTarget {
+  const scope = found.format.scope ?? 'project';
+  const warnings = ignoredWarnings(found, scope, args);
+  const refs = new Refs(loaded);
+  if (scope === 'container') {
+    if (args.container === undefined) {
+      throw scopeArgumentError(found, scope, 'a container reference, code or name');
+    }
+    const container = findContainer(refs, args.container);
+    return { target: { container: container.id }, base: container.name, warnings };
+  }
+  if (scope === 'marking') {
+    if (args.marking === undefined) {
+      throw scopeArgumentError(found, scope, 'a marking reference, code or name');
+    }
+    const marking = findMarking(refs, args.marking);
+    return {
+      target: { marking: marking.id },
+      base: markingExportName(loaded.project, marking.id),
+      warnings,
+    };
+  }
+  return { target: {}, base: null, warnings };
+}
+
+/** `export_format`: the text the format's plugin generates for the project, one container or one marking. */
 export async function exportFormat(roots: Roots, args: ExportFormatArgs): Promise<Json> {
   const location = await findProject(roots, args.project);
   const loaded = await loadProject(roots, location);
   const found = findFileFormat(loaded.project, args.format);
-  const scope = found.format.scope ?? 'project';
-  const warnings: string[] = [];
-  let containerId: string | undefined;
-  let containerName: string | null = null;
-  if (scope === 'container') {
-    if (args.container === undefined) {
-      throw new ToolError(
-        'invalid-arguments',
-        `${found.ref} has scope container: pass \`container\` (a container reference, code or name)`,
-        { format: found.ref, scope },
-      );
-    }
-    const container = findContainer(new Refs(loaded), args.container);
-    containerId = container.id;
-    containerName = container.name;
-  } else if (args.container !== undefined) {
-    warnings.push(
-      `\`container\` was ignored: ${found.ref} has scope project and exports the whole project`,
-    );
-  }
-  const input = formatProjection(loaded, found, containerId);
+  const { target, base, warnings } = exportTarget(loaded, found, args);
+  const input = formatProjection(loaded, found, target);
   const text = await generateFormat(
     found,
     input,
     projectPluginReader(roots, location.dir),
   );
-  const base = scope === 'container' ? containerName : null;
   return {
     text,
     fileName: `${fileNameBase(base ?? loaded.project.project.name)}.${found.format.extension}`,

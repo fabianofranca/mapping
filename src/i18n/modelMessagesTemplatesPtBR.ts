@@ -403,7 +403,8 @@ export const templatePtBR: {
   'model.spec.fileFormatExtensionInvalid':
     'extensão inválida; use [a-z0-9]+ (minúsculas, sem o ponto)',
   'model.spec.fileFormatContractInvalid': 'deve ser 1',
-  'model.spec.fileFormatScopeInvalid': 'escopo inválido; use "project" ou "container"',
+  'model.spec.fileFormatScopeInvalid':
+    'escopo inválido; use "project", "container" ou "marking"',
   'model.spec.containerClassSetsShape':
     'deve ser uma lista de conjuntos de classes de contêiner',
   'model.spec.containerClassListShape': 'deve ser uma lista de classes',

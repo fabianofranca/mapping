@@ -20,7 +20,7 @@ const at = 'layers[1].annotationTypes[1].allowedChildren[0]';
 
 describe("formatVersion 13: the owner's own layer", () => {
   it('the current version is 30 and 13 is in the list', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(34);
+    expect(SPEC_FORMAT_VERSION).toBe(37);
     expect(SPEC_FORMAT_VERSIONS).toContain(13);
   });
 

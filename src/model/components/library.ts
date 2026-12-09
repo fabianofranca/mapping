@@ -20,6 +20,7 @@ import {
   parsePath,
   parseTypeSources,
 } from './origin';
+import type { FileFormatScope } from '../fileFormatScope';
 import { parseIconsFile, type IconSet } from './icons';
 import { parseComponent } from './parseComponent';
 import {
@@ -102,7 +103,7 @@ export interface LibraryFileFormat {
   readonly id: string;
   readonly name: string;
   readonly extension: string;
-  readonly scope: 'project' | 'container';
+  readonly scope: FileFormatScope;
   /** Path of the plugin resolved in the package (relative to the root). */
   readonly plugin: string;
   /**
@@ -477,7 +478,7 @@ function readFileFormat(
     id,
     name: typeof name === 'string' ? name : id,
     extension: typeof extension === 'string' ? extension : '',
-    scope: scope === 'container' ? 'container' : 'project',
+    scope: scope === 'container' || scope === 'marking' ? scope : 'project',
     plugin: path,
     pluginText: textOf(files, path),
   };

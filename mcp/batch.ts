@@ -151,6 +151,7 @@ import {
   wrapItems,
   type ItemRef,
 } from '../src/model';
+import type { FileFormatScope } from '../src/model';
 import type { LibraryIssue } from '../src/model/library';
 import { checkpoint, isCancelled } from './cancel';
 import { applyClassChoices } from './containerClassOps';
@@ -2645,7 +2646,7 @@ class Batch {
     const input = formatProjection(
       { ...this.loaded, project: this.p, catalog: this.catalog },
       found,
-      containerId,
+      containerId === undefined ? {} : { container: containerId },
       true,
     );
     const result = await parseFormat(found, text, input, this.readPlugin);
@@ -2677,7 +2678,7 @@ class Batch {
   /** The target container of a format with scope `container` (optional: without it `parse` creates one); a `container` given to scope `project` is ignored with a note. */
   private formatTarget(
     op: Extract<Operation, { op: 'import_format' }>,
-    scope: 'project' | 'container',
+    scope: FileFormatScope,
     notes: string[],
   ): string | undefined {
     if (scope === 'container') {
@@ -2685,7 +2686,8 @@ class Batch {
       return op.container === undefined ? undefined : this.containerItem(op.container);
     }
     if (op.container !== undefined) {
-      notes.push(`\`container\` was ignored: ${op.format} has scope project`);
+      // Scope `marking` runs with no target (`parse` gets `target: null`); scope `project` exports the whole project.
+      notes.push(`\`container\` was ignored: ${op.format} has scope ${scope}`);
     }
     return undefined;
   }
