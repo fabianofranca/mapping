@@ -6,6 +6,7 @@
 - MCP: `export_format` takes `marking` for a format of scope `marking` (reference, code or a unique name; `ambiguous-ref`, `wrong-kind` and `not-found` errors; the file is named by the marking), and `import_format` of such a format runs with no target (#4555, MX2).
 - `plan_library_update` reports `skippedVersions` (`[{ from, to }]`, `[]` without a gap), the update dialog shows the skipped versions, and the `spec-missing-migrations` error carries them (stage #4555, MG1).
 - App: Export in a format with a `marking` format shows a read-only "Marking: <label>" line for the selected marking (no container picker), disables Export with a notice when no marking is selected, and names the file by the marking's name; the Catalog's File formats page names the scope "One marking and its descendants" (stage #4555, MX3).
+- Test script R110 (Exporting one marking and updating across versions without migrations): 16 steps over `tests/fixtures/marking-export` and `tests/fixtures/migration-gap` (the format and its `formatVersion` gate, `export_format` with `marking`, the Export in a format dialog, the Catalog's scope label, `plan_library_update` with `skippedVersions` and the update dialog), in block 6 of the full round (stage #4555, MT).
 
 ## Alterado
 
