@@ -16,7 +16,7 @@ const NO = 'não';
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
 const PROCESS = readFileSync('docs/PROCESS.md', 'utf8');
 const SUPERVISOR = readFileSync('.agents/skills/supervisionar-fila/SKILL.md', 'utf8');
-const CHANGELOG = readFileSync('changelog/integrated-delivery.md', 'utf8');
+const CHANGELOG = readFileSync('changelog/2026-12-09-integrated-delivery.md', 'utf8');
 
 /** The text of a `## <title>` section (up to the next `## `). */
 function section(doc: string, title: string): string {

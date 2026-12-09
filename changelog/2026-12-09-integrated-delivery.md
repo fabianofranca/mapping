@@ -1,4 +1,4 @@
-# Integrated delivery: detail a group of issues as one delivery that N agents build in parallel on an integration branch, tested together and merged once — [Não lançado] (épico `epic/integrated-delivery`, PR #4653, MCP unchanged, schema v30 unchanged)
+# Integrated delivery: detail a group of issues as one delivery that N agents build in parallel on an integration branch, tested together and merged once — 2026-12-09 (épico `epic/integrated-delivery`, PR #4653, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 

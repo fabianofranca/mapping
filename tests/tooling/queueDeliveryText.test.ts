@@ -14,7 +14,7 @@ const NOW = '2026-12-09T10:00:00Z';
 const TIMEOUT = 30_000;
 const NO = 'n\u00e3o';
 const QUEUE = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
-const CHANGELOG = readFileSync('changelog/integrated-delivery.md', 'utf8');
+const CHANGELOG = readFileSync('changelog/2026-12-09-integrated-delivery.md', 'utf8');
 const BASE_LINES = 620; // `split('\n')` items before stage #4639
 
 let dir = '';
