@@ -230,11 +230,12 @@ describe('Markdown › catalog', () => {
   );
 
   it('the labels are translated', () => {
+    const english = t('catalog.markdown.callout.dont');
     locale.value = 'pt-BR';
     const { container } = render(<Markdown text={'> [!DONT]\n> x'} catalog />);
-    expect(container.querySelector('.markdown-callout-title strong')?.textContent).toBe(
-      'Não faça',
-    );
+    const label = container.querySelector('.markdown-callout-title strong')?.textContent;
+    expect(label).toBe(t('catalog.markdown.callout.dont'));
+    expect(label).not.toBe(english);
   });
 
   it('do and don’t in a row are one pair of two callouts', () => {
