@@ -11,11 +11,13 @@ import {
   type Proposal,
   type Rect,
 } from '../../src/model';
+import type { PeopleLookup } from '../../src/model/mentions';
 import { propose } from '../model/proposalFixtures';
 import { createReviewDerived, type ReviewView } from '../../src/store/derived';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
 import { createLayoutHook } from '../../src/store/layoutHook';
 import { createProjectActions } from '../../src/store/project';
+import { addCard, peopleLibrary } from '../support/peopleMentionsLibrary';
 import {
   addSized,
   libraryWith,
@@ -306,5 +308,99 @@ describe('the Proposed view and the apply of a proposal', () => {
     const base = laidProject();
     const shown = reviewed(base, false).proposedProject.value as Project;
     expect(rectOf(shown, 'B')).toEqual(rectOf(base, 'B'));
+  });
+});
+
+// The people's names in the layout (stage #4149, MN2, decision 13): a `hug` card's width follows the text it draws, so a
+// mention measures as `@Name` and a `person` field as its names, with the lookup the app hands to the layout hook.
+describe('the layout measures the names of the people', () => {
+  const lib = peopleLibrary({ hug: true });
+  const WITH_ANA: PeopleLookup = new Map([['ana@example.com', 'Ana']]);
+  const MENTION = 'Ask @[ana@example.com] to review';
+
+  function peopleSetup(people: () => PeopleLookup | undefined) {
+    const store = createProjectStore({
+      now: () => '2026-12-08T00:00:00.000Z',
+      layout: createLayoutHook({
+        catalog: () => lib.catalog,
+        measure: () => approximateMeasurer,
+        people,
+      }),
+    });
+    let n = 0;
+    const actions = createProjectActions(store, {
+      newId: () => `N${++n}`,
+      components: () => lib.catalog,
+      measure: () => approximateMeasurer,
+      people,
+    });
+    store.load(addCard(lib, lib.base, 'C1', r(20, 20, 10, 10)));
+    return { store, actions };
+  }
+
+  const width = (store: ProjectStore): number => rectOf(current(store), 'C1').width;
+
+  it('lays a hug card with a mention out to the width of @Name with the lookup', () => {
+    const named = peopleSetup(() => WITH_ANA);
+    const bare = peopleSetup(() => undefined);
+    expect(named.actions.setFieldValue('A_C1', 'summary', MENTION).ok).toBe(true);
+    expect(bare.actions.setFieldValue('A_C1', 'summary', MENTION).ok).toBe(true);
+    expect(width(named.store)).toBeLessThan(width(bare.store));
+    expect(undoDepth(named.store)).toBe(1);
+  });
+
+  it('lays a hug card with a person field out to the width of the names', () => {
+    const named = peopleSetup(() => WITH_ANA);
+    const bare = peopleSetup(() => undefined);
+    const long = 'someone.with.a.long.address@example.com';
+    for (const { actions } of [named, bare]) {
+      actions.setFieldValue('A_C1', 'summary', 'x');
+      actions.setFieldValue('A_C1', 'owner', 'ana@example.com');
+      actions.setFieldValue('A_C1', 'watchers', [long, 'ana@example.com']);
+    }
+    expect(width(named.store)).toBeLessThan(width(bare.store));
+  });
+
+  it('reads the lookup at the time of use: a rename lays the next operation out again', () => {
+    let people: PeopleLookup = WITH_ANA;
+    const { store, actions } = peopleSetup(() => people);
+    actions.setFieldValue('A_C1', 'summary', MENTION);
+    const short = width(store);
+    people = new Map([['ana@example.com', 'Ana Beatriz de Albuquerque Souza']]);
+    // An unrelated edit of the same tree measures the mention again, now with the new name.
+    actions.setFieldValue('A_C1', 'owner', 'ana@example.com');
+    expect(width(store)).toBeGreaterThan(short);
+  });
+
+  it('without a lookup the layout is the one of the email', () => {
+    const none = peopleSetup(() => undefined);
+    const empty = peopleSetup(() => new Map());
+    none.actions.setFieldValue('A_C1', 'summary', MENTION);
+    empty.actions.setFieldValue('A_C1', 'summary', MENTION);
+    expect(width(none.store)).toBe(width(empty.store));
+  });
+
+  it('shows the Proposed view laid out with the lookup the review reads', () => {
+    const base = addCard(lib, lib.base, 'C1', r(20, 20, 10, 10));
+    const proposalOf = (): Proposal => propose(base, setFieldValue(base, 'A_C1', 'summary', MENTION));
+    const shown = (people: PeopleLookup | undefined): Project => {
+      const store = createProjectStore({ now: () => '2026-12-08T00:00:00.000Z' });
+      store.load(base);
+      return createReviewDerived(store, {
+        proposals: signal([proposalOf()]),
+        proposalId: signal('P1'),
+        view: signal<ReviewView>('both'),
+        filters: signal(NO_FILTERS),
+        seen: signal(new Set<string>()),
+        components: {
+          catalog: signal(lib.catalog),
+          fontsEpoch: signal(0),
+          ...(people === undefined ? {} : { people: signal(people) }),
+        },
+      }).proposedProject.value as Project;
+    };
+    expect(rectOf(shown(WITH_ANA), 'C1').width).toBeLessThan(
+      rectOf(shown(undefined), 'C1').width,
+    );
   });
 });

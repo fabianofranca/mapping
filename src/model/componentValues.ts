@@ -11,6 +11,7 @@ import type {
   FieldValue,
   FieldValues,
 } from './components/componentFormat';
+import { mentionDisplay, personNames, type PeopleLookup } from './mentions';
 import { modelMessage, type ModelMessage } from './modelMessage';
 import {
   annotationRefLabel,
@@ -37,13 +38,34 @@ export interface DrawingValues {
   readonly warnings: readonly ModelMessage[];
 }
 
+/** The lookup of the drawing when none is given: nobody is known, so a mention and a `person` field draw the email. */
+const NO_PEOPLE: PeopleLookup = new Map();
+
+/** A `string` field that takes mentions (`mentions: true`, only on a top-level field). */
+function isMentionsField(field: SpecField | SpecColumn): boolean {
+  return field.type === 'string' && 'mentions' in field && field.mentions === true;
+}
+
+/** Text of a `person` or `mentions` field (the names, or the text with each mention as `@Name`); `null` when empty. */
+function peopleText(
+  field: SpecField,
+  value: JsonValue,
+  people: PeopleLookup,
+): string | null {
+  if (field.type === 'person') return personNames(value, people) || null;
+  return typeof value === 'string' ? mentionDisplay(value, people) : null;
+}
+
 /** Simple value (text, number) of a field or column; anything else is empty. */
 function simpleValue(
   field: SpecField | SpecColumn | null,
   value: JsonValue | undefined,
+  people: PeopleLookup = NO_PEOPLE,
 ): FieldValue {
   if (value === undefined || isEmptyValue(value)) return null;
   const kind = field?.type;
+  if (field !== null && (kind === 'person' || isMentionsField(field)))
+    return peopleText(field as SpecField, value, people);
   if (kind === 'table' || kind === 'ref') return null;
   if (kind === 'number') {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -170,13 +192,15 @@ function tableValue(
  * target that does not exist becomes `null` (`broken reference: <field>`). The same holds for the
  * cell of a table `ref` column, with the field written `table[2].column`. The values are the resolved ones (a linked field
  * stored empty follows the annotation's style, `resolvedValues`), and an annotation with a style also carries the
- * reserved `$style.name`.
+ * reserved `$style.name`. `people` (stage #4149, decision 13) gives the names: a `person` field draws them and a `mentions`
+ * field draws each mention as `@Name`; the other fields are unchanged, and without it the emails show.
  */
 export function drawingValues(
   p: Project,
   annotation: Annotation,
   type: SpecAnnotationType,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
+  people: PeopleLookup = NO_PEOPLE,
 ): DrawingValues {
   // What the annotation means: a linked field it stores empty follows its style (an annotation with none reads its own).
   const raw: Record<string, JsonValue | undefined> =
@@ -203,7 +227,7 @@ export function drawingValues(
           ? null
           : refValue(p, annotation, field.key, value, warnings, texts);
     } else {
-      values[field.key] = simpleValue(field, value);
+      values[field.key] = simpleValue(field, value, people);
     }
   }
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
