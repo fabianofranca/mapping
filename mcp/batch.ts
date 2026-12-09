@@ -2646,7 +2646,7 @@ class Batch {
     const input = formatProjection(
       { ...this.loaded, project: this.p, catalog: this.catalog },
       found,
-      containerId,
+      containerId === undefined ? {} : { container: containerId },
       true,
     );
     const result = await parseFormat(found, text, input, this.readPlugin);
@@ -2686,7 +2686,8 @@ class Batch {
       return op.container === undefined ? undefined : this.containerItem(op.container);
     }
     if (op.container !== undefined) {
-      notes.push(`\`container\` was ignored: ${op.format} has scope project`);
+      // Scope `marking` runs with no target (`parse` gets `target: null`); scope `project` exports the whole project.
+      notes.push(`\`container\` was ignored: ${op.format} has scope ${scope}`);
     }
     return undefined;
   }
