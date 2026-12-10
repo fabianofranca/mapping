@@ -1,10 +1,12 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import { effectiveFilters, hasActiveFilters } from '../../model';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
+import { CommitDialog } from '../history/CommitDialog';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
@@ -115,6 +117,8 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const showProblem = useShowProblem();
   const applyState = useApplyState();
   const history = useProjectHistory();
+  // The commit dialog lives here: the button goes once the proposal is applied.
+  const [committing, setCommitting] = useState(false);
   if (!p) return null;
   // The merge proposal of the merge the app has in progress: Apply and commit… takes the button's place.
   const mergeApply =
@@ -261,7 +265,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
               {bulk}
               {mergeApply ? (
                 <MergeApplyButton
-                  history={history}
+                  onApplied={() => setCommitting(true)}
                   undecided={counts.undecided}
                   apply={applyState.conclude ? conclude : apply}
                   view={applyState}
@@ -291,6 +295,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         </div>
       </section>
       <ReplacementApplyDialog />
+      {committing && history !== null && (
+        <CommitDialog history={history} onClose={() => setCommitting(false)} />
+      )}
     </>
   );
 }
