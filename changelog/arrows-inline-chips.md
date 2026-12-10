@@ -6,6 +6,7 @@
 - The Kotlin library moves to `version` 6 and `formatVersion` 40 with the Relation type (workstream A, A3); the update from version 5 is additive (one new type, no migration step); `examples/suggestions-kotlin.zip` is regenerated with it.
 - The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4781 for the owner to review.
 - The `dist/index.html` ceiling rose 16 KiB, from 3784704 to 3801088, by the budget rule; above the limits, `bug` #4791 for the owner to review.
+- Fix phase CL1 of the directed round: a profile photo or color that changes without a name change now reaches the mention chips (the people lookup compares the faces too); a changed `inlineFormats` lays the library out again, an attached `resolvedInlineFormats` is not read as the component's own `$tokenNamed`, and the proof drawing of `validate_library` carries the inline formats; the chips view of a multi-line mention field flows in the text instead of piling up.
 
 ## Adicionado
 
