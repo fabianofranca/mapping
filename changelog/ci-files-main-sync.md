@@ -1,4 +1,4 @@
-# CI files on main reach the epic — [Não lançado] (épico `epic/ci-files-main-sync`, MCP unchanged, schema v30 unchanged)
+# CI files on main reach the epic — [Não lançado] (épico `epic/ci-files-main-sync`, PR #4939, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
