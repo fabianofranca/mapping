@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { createPage, serialize, type Project } from '../../src/model';
 import { scenarioProject } from '../model/scenarioProject';
 
-// Stage #4262 (LW1): on a page with thousands of rows the List draws only the rows in view (`data-rows`
+// Stage #4262 (LW1, LW2): on a page with thousands of rows the List draws only the rows in view (`data-rows`
 // counts every row, headers included, and `data-drawn` the ones in the DOM). Tab, the selection made in the
 // Tree and a page switch keep working as on a small page.
 
@@ -46,6 +46,26 @@ async function buildProject(): Promise<Built> {
   return { zip: await zip.generateAsync({ type: 'nodebuffer' }), far: far.id };
 }
 
+/**
+ * One page of about 3,000 markings whose annotations are typed by a specialization that is not in the
+ * project: every one is a pending item (`unknown-type`) for the Incomplete window.
+ */
+async function buildPendingProject(): Promise<Buffer> {
+  const base = scenarioProject({ size: 3000, arrows: 0, backgrounds: true });
+  const pending: Project = {
+    ...base,
+    annotations: base.annotations.map((a) => ({
+      ...a,
+      type: { specId: 'ghost', typeId: 'gone' },
+      values: {},
+      entries: [],
+    })),
+  };
+  const zip = new JSZip();
+  zip.file('mapping.json', serialize(pending));
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
+
 async function openProject(page: Page, zip: Buffer): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -82,8 +102,10 @@ const endsFlush = (table: Locator) =>
   });
 
 let built: Built;
+let pendingZip: Buffer;
 test.beforeAll(async () => {
   built = await buildProject();
+  pendingZip = await buildPendingProject();
 });
 
 test('List: a page of thousands of rows keeps the List window small, and Tab, the Tree selection and a page switch work', async ({
@@ -232,4 +254,37 @@ test('List: a focused row that leaves the window keeps focus off `body`', async 
   // Back at the row: it is part of the window again and still has focus.
   await scrollTo(20_000);
   expect(await focusRow()).toEqual({ onBody: false, key: inView });
+});
+
+test('Incomplete: thousands of pending items keep a small window, the last row is reachable and goes to its annotation', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openProject(page, pendingZip);
+  await page.keyboard.press('Control+Shift+Digit5');
+  const table = page.locator('[data-window="incomplete"] table.incomplete-table');
+  const scroll = page.locator('[data-window="incomplete"] .list-scroll');
+  await expect(table).toBeVisible();
+  expect(await numberAttr(table, 'data-rows')).toBeGreaterThan(1000);
+  await expect.poll(() => numberAttr(table, 'data-drawn')).toBeLessThanOrEqual(DRAWN_MAX);
+
+  // Scrolled to the end the last row is drawn, flush with the table's end, and the window is still small.
+  await expect
+    .poll(async () => {
+      await scroll.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      return endsFlush(table);
+    })
+    .toBe(true);
+  expect(await numberAttr(table, 'data-drawn')).toBeLessThanOrEqual(DRAWN_MAX);
+
+  // Its button goes to the annotation: the Details window opens on it.
+  const last = table.locator('tr.list-row').last();
+  const name = (await last.locator('.list-annotation-name').innerText()).trim();
+  expect(name).not.toBe('');
+  await last.locator('button.list-marking').click();
+  const details = page.locator('[data-window="details"]');
+  await expect(details).toBeVisible();
+  await expect(details).toContainText(name);
 });
