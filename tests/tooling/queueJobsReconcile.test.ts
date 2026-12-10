@@ -231,7 +231,9 @@ describe('JL4: reconcile owner guard, board off, paralelo sync, README/tower and
     expect(log.some((e) => e.text.includes('paralelo=5'))).toBe(true);
     expect(existsSync(path.join(store, 'README.md'))).toBe(true);
     expect(existsSync(towerPath)).toBe(true);
-    expect(readFileSync(towerPath, 'utf8')).toContain('## Owner Commands');
+    expect(readFileSync(towerPath, 'utf8')).toContain(
+      '<summary>Owner Commands</summary>',
+    );
 
     const readmeBefore = readFileSync(path.join(store, 'README.md'), 'utf8');
     const logBefore = readFileSync(path.join(store, 'state', 'log.json'), 'utf8');
