@@ -30,6 +30,7 @@ npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm 
 npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, like `test:e2e`
 npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
+npm run perf:batch # R75.13's batch (4,040 creations in a 10,000-marking project) over stdio, with `--runs`, `--profile`, `--response`; needs `build:mcp`
 npm run perf:catalog # like perf:app; needs `build`
 npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
 npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server, stage 3a)
