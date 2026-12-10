@@ -582,9 +582,9 @@ describe('painel.py queue registry (MQ1, #4544)', { timeout: SUBPROCESS_TIMEOUT 
       expect(md).toContain('## Queue default (default, @fabianofranca)');
       expect(md).toContain(`## Queue maria (${key}, @maria)`);
       expect(md).toContain('### Active & Waiting Queue');
-      expect(md).toContain('### Rules in Force');
-      expect(md).toContain('### Canaries');
-      expect(md).toContain('### Recent Log');
+      expect(md).toContain('<summary>Rules in Force');
+      expect(md).toContain('<summary>Canaries');
+      expect(md).toContain('<summary>Recent Log');
       expect(md).not.toContain('\n## Active & Waiting Queue\n');
 
       // Mutate only the guest queue and push with --paths queues
