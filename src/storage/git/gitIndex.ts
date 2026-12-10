@@ -1,5 +1,5 @@
 import type { DirectoryHandleLike } from '../folder';
-import { GitFormatError, type GitWriteResult } from './errors';
+import { GitFormatError, GitIndexPathError, type GitWriteResult } from './errors';
 import { readGitFile, writeIndexFile } from './gitFiles';
 import { sha1, type Sha1 } from './hash';
 import { assertObjectId, bytesToHex, hexToBytes } from './objects';
@@ -88,7 +88,7 @@ function decodePath(bytes: Uint8Array): string {
   try {
     return decoder.decode(bytes);
   } catch {
-    throw new GitFormatError('Index path is not valid UTF-8');
+    throw new GitIndexPathError();
   }
 }
 
@@ -548,6 +548,42 @@ export function setEntry(index: GitIndex, entry: GitIndexEntry): GitIndex {
   const same = existing && existing.path === entry.path && existing.stage === entry.stage;
   entries.splice(at, same ? 1 : 0, entry);
   return invalidateTree({ ...index, entries }, entry.path);
+}
+
+/**
+ * `setEntry` for many entries at once: one pass and one sort, so staging thousands of files does not
+ * cost a splice each. Same rules as `setEntry`; a later entry with the same path and stage wins.
+ */
+export function setEntries(index: GitIndex, added: readonly GitIndexEntry[]): GitIndex {
+  if (added.length === 0) return index;
+  const incoming = new Map<string, GitIndexEntry>();
+  const stage0 = new Set<string>();
+  const staged = new Set<string>();
+  for (const entry of added) {
+    incoming.set(`${entry.path}\0${entry.stage}`, entry);
+    (entry.stage === 0 ? stage0 : staged).add(entry.path);
+  }
+  const kept = index.entries.filter((other) => {
+    if (incoming.has(`${other.path}\0${other.stage}`)) return false;
+    // A stage 0 entry drops the path's conflict stages, and a conflict stage drops its stage 0.
+    return other.stage === 0 ? !staged.has(other.path) : !stage0.has(other.path);
+  });
+  const entries = [...kept, ...incoming.values()].sort(
+    (a, b) => comparePaths(a.path, b.path) || a.stage - b.stage,
+  );
+  let next: GitIndex = { ...index, entries };
+  for (const entry of incoming.values()) next = invalidateTree(next, entry.path);
+  return next;
+}
+
+/** `removeEntry` for many paths at once (all stages of each); their folders are invalidated. */
+export function removeEntries(index: GitIndex, paths: readonly string[]): GitIndex {
+  if (paths.length === 0) return index;
+  const gone = new Set(paths);
+  const entries = index.entries.filter((entry) => !gone.has(entry.path));
+  let next: GitIndex = { ...index, entries };
+  for (const path of gone) next = invalidateTree(next, path);
+  return next;
 }
 
 /** Removes every entry of `path` (all stages); the folders of the path are invalidated. */

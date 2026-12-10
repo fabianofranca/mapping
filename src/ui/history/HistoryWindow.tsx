@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { openProject } from '../../app/controller';
 import {
   historyView,
@@ -15,7 +15,8 @@ import { CommitRow, UncommittedRow, type RowRestore } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
 import { RestoreStatusLine } from './HistoryBar';
 import { HistoryBranchBar } from './HistoryBranchBar';
-import { commitSummary } from './commitSummary';
+import { CommitDialog } from './CommitDialog';
+import { uncommittedSummary } from './commitSummary';
 import { focusLost } from './focusLost';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): the commits that changed the
@@ -57,8 +58,12 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
   const summaries = history.summaries.value;
   const selection = history.selection.value;
   const uncommitted = history.uncommitted.value;
+  const [committing, setCommitting] = useState(false);
   return (
     <>
+      {committing && (
+        <CommitDialog history={history} onClose={() => setCommitting(false)} />
+      )}
       <ul
         class="history-list"
         role="list"
@@ -68,9 +73,10 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
         {uncommitted.status === 'changes' && (
           <UncommittedRow
             rowKey={WORKING}
-            summary={commitSummary(uncommitted.counts)}
+            summary={uncommittedSummary(uncommitted)}
             selected={isSelected(selection, WORKING)}
             onSelect={(additive) => history.select(WORKING, additive)}
+            {...(history.canWrite.value ? { onCommit: () => setCommitting(true) } : {})}
           />
         )}
         {rows.map((entry) => (

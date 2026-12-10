@@ -19,3 +19,19 @@ export function commitSummary(counts: ChangeCounts): string {
   );
   return parts.length > 0 ? parts.join(', ') : t('history.summary.none');
 }
+
+/** "1 file" or "N files": what Uncommitted changes says when only files changed (decision 18). */
+export function filesSummary(files: number): string {
+  return files === 1
+    ? t('history.summary.filesOne')
+    : t('history.summary.files', { count: files });
+}
+
+/** The text of the Uncommitted changes row: the usual counts, or the file count when only files changed. */
+export function uncommittedSummary(state: {
+  readonly counts: ChangeCounts;
+  readonly total: number;
+  readonly files: number;
+}): string {
+  return state.total === 0 ? filesSummary(state.files) : commitSummary(state.counts);
+}

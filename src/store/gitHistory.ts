@@ -16,6 +16,14 @@ import { listBranches, type BranchList } from '../storage/git/branches';
 import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders';
 import { reportError } from '../utils/report';
 import {
+  commitSafely,
+  planCommit,
+  type CommitEnv,
+  type CommitOutcome,
+  type CommitPlanResult,
+  type CommitRequest,
+} from './gitCommit';
+import {
   newBranchSafely,
   type NewBranchOutcome,
   type NewBranchRequest,
@@ -32,6 +40,13 @@ import {
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
 export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
+export type {
+  CommitFile,
+  CommitOutcome,
+  CommitPlan,
+  CommitPlanResult,
+  CommitRequest,
+} from './gitCommit';
 
 /** The branch `HEAD` is on: `ref` and `name` are `null` when `HEAD` is detached. */
 export interface CurrentBranch {
@@ -82,7 +97,13 @@ export type RowSummary =
 
 export type UncommittedState =
   | { readonly status: 'none' }
-  | { readonly status: 'changes'; readonly counts: ChangeCounts; readonly total: number };
+  | {
+      readonly status: 'changes';
+      readonly counts: ChangeCounts;
+      readonly total: number;
+      /** Files under the project folder (or staged elsewhere) that a commit would commit (decision 18). */
+      readonly files: number;
+    };
 
 /** The selected rows, newest first: keys are commit hashes, or `working` for Uncommitted changes. */
 export type HistorySelection =
@@ -121,6 +142,13 @@ export interface GitHistory {
    * as the start never switches. Reloads the list after a write.
    */
   createBranch(request: NewBranchRequest): Promise<NewBranchOutcome>;
+  /** What a commit would commit now: the dialog's files, author and refusal. Writes nothing. */
+  commitPlan(): Promise<CommitPlanResult>;
+  /**
+   * Commits the project folder (only from a click: it asks for the write permission first). Reloads
+   * the list after a write, so the new commit is on top and Uncommitted changes is gone.
+   */
+  commit(request: CommitRequest): Promise<CommitOutcome>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -164,6 +192,8 @@ export interface GitHistoryDeps {
   /** Milliseconds Uncommitted changes waits after a change of the open project. Default 400. */
   readonly delay?: number;
   readonly now?: () => string;
+  /** Saves the open project to its folder: a commit stages what is on disk. Default: nothing. */
+  readonly flush?: () => Promise<unknown>;
 }
 
 const PROJECT_CACHE = 8;
@@ -174,6 +204,17 @@ const NO_COUNTS: ChangeCounts = {
   changed: 0,
   replaced: 0,
 };
+
+/** The Uncommitted changes row: absent when neither the model nor the files changed. */
+function uncommittedOf(
+  counts: ChangeCounts,
+  total: number,
+  files: number,
+): UncommittedState {
+  return total === 0 && files === 0
+    ? { status: 'none' }
+    : { status: 'changes', counts, total, files };
+}
 
 /** A date as ISO 8601, from a commit's seconds since the epoch. */
 const isoOf = (seconds: number): string => new Date(seconds * 1000).toISOString();
@@ -451,6 +492,28 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return head.tree === null ? emptyLike(open) : null;
   };
 
+  /** The commit's environment, or `null` before the connection is ready. */
+  const commitEnv = (): CommitEnv | null =>
+    root === null
+      ? null
+      : {
+          root,
+          projectPath: path,
+          inflate: deps.inflate,
+          flush: deps.flush ?? (() => Promise.resolve()),
+        };
+
+  /**
+   * The files a commit would commit (decision 18): hashing only what the size and time do not
+   * settle. Reads only; no flush. A repository the writer refuses has none.
+   */
+  const changedFiles = async (): Promise<number> => {
+    const env = commitEnv();
+    if (env === null) return 0;
+    const result = await planCommit({ ...env, flush: () => Promise.resolve() });
+    return result.status === 'plan' ? result.plan.files.length : 0;
+  };
+
   const computeUncommitted = async (): Promise<void> => {
     const open = deps.openProject.peek();
     if (repo === null || head === null || open === null) {
@@ -465,8 +528,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       return;
     }
     const { counts, total } = countChanges(before, deps.openProject.peek() ?? open);
-    uncommitted.value =
-      total === 0 ? { status: 'none' } : { status: 'changes', counts, total };
+    const files = await changedFiles();
+    if (mine !== generation || disposed) return;
+    uncommitted.value = uncommittedOf(counts, total, files);
   };
 
   /** The delayed recomputation of Uncommitted changes (the open project changes on every edit). */
@@ -776,6 +840,32 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return run;
   };
 
+  const commitPlan = async (): Promise<CommitPlanResult> => {
+    const env = commitEnv();
+    return env === null ? { status: 'error' } : planCommit(env);
+  };
+
+  /** "Commit…": asks for the permission first (the click's activation), then flushes, stages and writes. */
+  const commit = async (request: CommitRequest): Promise<CommitOutcome> => {
+    let outcome: CommitOutcome;
+    try {
+      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+        return { status: 'permission' };
+      }
+      const env = commitEnv();
+      if (env === null) return { status: 'error' };
+      outcome = await commitSafely(env, request);
+    } catch (error) {
+      reportError('history.commit', error);
+      return { status: 'error' };
+    }
+    if (outcome.status === 'committed') {
+      if (reloading !== null) await reloading.catch(() => undefined);
+      await refresh({ force: true });
+    }
+    return outcome;
+  };
+
   /** "New branch": asks for the permission first (the click's activation), then checks and writes. */
   const createBranch = async (request: NewBranchRequest): Promise<NewBranchOutcome> => {
     let outcome: NewBranchOutcome;
@@ -925,6 +1015,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     writeAccess,
     canWrite,
     createBranch,
+    commitPlan,
+    commit,
     rows,
     done,
     shallow,

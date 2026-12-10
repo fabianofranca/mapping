@@ -184,13 +184,23 @@ export function UncommittedRow({
   rowKey,
   selected,
   onSelect,
-}: RowProps & { readonly summary: string }) {
+  onCommit,
+}: RowProps & {
+  readonly summary: string;
+  /** The **Commit…** button at the end of the row; absent where the app cannot write (decision 17). */
+  readonly onCommit?: () => void;
+}) {
   return (
     <li class="history-row" data-history-row>
       <RowButton rowKey={rowKey} selected={selected} onSelect={onSelect}>
         <span class="history-row-subject">{t('history.uncommitted')}</span>
         <span class="history-row-summary">{summary}</span>
       </RowButton>
+      {onCommit && (
+        <Button size="sm" class="history-row-commit" data-commit-open onClick={onCommit}>
+          {t('history.commit.action')}
+        </Button>
+      )}
     </li>
   );
 }

@@ -200,6 +200,7 @@ describe('Uncommitted changes', () => {
       status: 'changes',
       counts: { created: 0, removed: 0, moved: 0, changed: 1, replaced: 0 },
       total: 1,
+      files: 1,
     });
     render(<HistoryWindow history={history} />);
     const list = document.querySelectorAll('[data-history-key]');
@@ -219,6 +220,48 @@ describe('Uncommitted changes', () => {
   it('does not show when there is nothing uncommitted', () => {
     render(<HistoryWindow history={readyHistory()} />);
     expect(document.querySelector('[data-history-key="working"]')).toBeNull();
+  });
+
+  const CHANGES = {
+    status: 'changes',
+    counts: { created: 0, removed: 0, moved: 0, changed: 0, replaced: 0 },
+    total: 0,
+  } as const;
+
+  it('says how many files when only files changed (decision 18)', () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    const { unmount } = render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-history-key="working"]')?.textContent).toContain(
+      '1 file',
+    );
+    unmount();
+    history.set.uncommitted({ ...CHANGES, files: 3 });
+    render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-history-key="working"]')?.textContent).toContain(
+      '3 files',
+    );
+  });
+
+  it('has the Commit… button where the app can write, and opens the dialog', async () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    render(<HistoryWindow history={history} />);
+    const button = document.querySelector('[data-commit-open]') as HTMLButtonElement;
+    expect(button.textContent).toBe(t('history.commit.action'));
+    expect(document.querySelector('[data-commit-dialog]')).toBeNull();
+    fireEvent.click(button);
+    await act(() => Promise.resolve());
+    expect(document.querySelector('[data-commit-dialog]')).not.toBeNull();
+    expect(history.spies.commitPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Commit… button where the app cannot write', () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    history.set.canWrite(false);
+    render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-commit-open]')).toBeNull();
   });
 });
 
@@ -363,7 +406,12 @@ describe('the row menu restore', () => {
 
   it('is not in the menu of an unreadable row, and Uncommitted changes has no menu', () => {
     const history = restorable({ unreadable: true });
-    history.set.uncommitted({ status: 'changes', counts: {} as never, total: 1 });
+    history.set.uncommitted({
+      status: 'changes',
+      counts: {} as never,
+      total: 1,
+      files: 1,
+    });
     render(<HistoryWindow history={history} />);
     expect((menu(HASHES[0]) as HTMLButtonElement).disabled).toBe(true);
     expect(

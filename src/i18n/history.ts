@@ -150,6 +150,62 @@ export const historyEnUS = {
   'history.newBranch.fail.unsupported':
     'The app cannot write this repository ({reason}).',
   'history.newBranch.fail.error': 'Could not create the branch.',
+  // Commit (stage #4763, GW3)
+  'history.commit.action': 'Commit…',
+  'history.commit.title': 'Commit',
+  'history.commit.branch': 'On branch {branch}',
+  'history.commit.message': 'Message',
+  'history.commit.messageHint': 'Required. The first line is the summary.',
+  'history.commit.author': 'Author',
+  'history.commit.name': 'Name',
+  'history.commit.email': 'Email',
+  'history.commit.source.config': 'from git config',
+  'history.commit.source.last': 'last used',
+  'history.commit.source.profile': 'from your profile',
+  'history.commit.files': 'Files',
+  'history.commit.change.added': 'added',
+  'history.commit.change.modified': 'modified',
+  'history.commit.change.deleted': 'deleted',
+  'history.commit.outside': '{count} files outside the project',
+  'history.commit.outsideOne': '1 file outside the project',
+  'history.commit.outsideHint':
+    'These were staged outside the app. The commit takes everything in the index.',
+  'history.commit.noFiles': 'No changes to commit',
+  'history.commit.loading': 'Reading the files…',
+  'history.commit.note':
+    'The app writes the commit straight to .git (objects, index and the branch ref). It runs no hooks and does not sign the commit.',
+  'history.commit.gpgsign':
+    'This repository asks for signed commits (commit.gpgsign). The app does not sign: this commit will not be signed.',
+  'history.commit.submit': 'Commit',
+  'history.commit.created': 'Committed {hash}',
+  'history.commit.invalid.message': 'Write a message.',
+  'history.commit.invalid.name': 'The name is required and has no < or >.',
+  'history.commit.invalid.email': 'The email is required and has no < or >.',
+  'history.commit.fail.permission': 'Write permission was not granted.',
+  'history.commit.fail.locked':
+    '{file} is locked by another git process. Nothing was committed. Close it or remove the stale lock, then try again.',
+  'history.commit.fail.ref-moved':
+    'The branch moved; nothing was committed. Refresh the History and try again.',
+  'history.commit.fail.index-changed':
+    'The index changed; nothing was committed. Refresh the History and try again.',
+  'history.commit.fail.detached-head':
+    'HEAD is detached. Create a branch first (New branch), then commit.',
+  'history.commit.fail.unmerged':
+    'The index has unmerged entries. Resolve them in the terminal, then commit.',
+  'history.commit.fail.merge-in-progress':
+    'A merge is in progress. Commit it from the merge notice, or finish it in the terminal.',
+  'history.commit.fail.missing-index':
+    'This repository has commits but no index file, so a commit would delete every file outside the project. Run git reset in the terminal, then commit.',
+  'history.commit.fail.nothing-to-commit': 'No changes to commit.',
+  'history.commit.fail.non-utf8-path':
+    'The index has a path that is not UTF-8, which the app cannot keep. Commit from the terminal.',
+  'history.commit.fail.path':
+    'The app cannot commit {path} ({reason}). Commit it from the terminal.',
+  'history.commit.fail.unsupported':
+    'The app cannot write this repository ({reason}). Commit from the terminal.',
+  'history.commit.fail.error': 'Could not commit. The branch was not moved.',
+  'history.summary.files': '{count} files',
+  'history.summary.filesOne': '1 file',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -294,5 +350,61 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.newBranch.fail.unsupported':
     'O app não consegue gravar neste repositório ({reason}).',
   'history.newBranch.fail.error': 'Não foi possível criar a branch.',
+  // Commit (stage #4763, GW3)
+  'history.commit.action': 'Commitar…',
+  'history.commit.title': 'Commitar',
+  'history.commit.branch': 'Na branch {branch}',
+  'history.commit.message': 'Mensagem',
+  'history.commit.messageHint': 'Obrigatória. A primeira linha é o resumo.',
+  'history.commit.author': 'Autor',
+  'history.commit.name': 'Nome',
+  'history.commit.email': 'E-mail',
+  'history.commit.source.config': 'da configuração do git',
+  'history.commit.source.last': 'último usado',
+  'history.commit.source.profile': 'do seu perfil',
+  'history.commit.files': 'Arquivos',
+  'history.commit.change.added': 'novo',
+  'history.commit.change.modified': 'alterado',
+  'history.commit.change.deleted': 'removido',
+  'history.commit.outside': '{count} arquivos fora do projeto',
+  'history.commit.outsideOne': '1 arquivo fora do projeto',
+  'history.commit.outsideHint':
+    'Foram preparados fora do app. O commit leva tudo o que está no índice.',
+  'history.commit.noFiles': 'Nada para commitar',
+  'history.commit.loading': 'Lendo os arquivos…',
+  'history.commit.note':
+    'O app grava o commit direto no .git (objetos, índice e a referência da branch). Não roda hooks e não assina o commit.',
+  'history.commit.gpgsign':
+    'Este repositório pede commits assinados (commit.gpgsign). O app não assina: este commit não será assinado.',
+  'history.commit.submit': 'Commitar',
+  'history.commit.created': 'Commit {hash} feito',
+  'history.commit.invalid.message': 'Escreva uma mensagem.',
+  'history.commit.invalid.name': 'O nome é obrigatório e não tem < nem >.',
+  'history.commit.invalid.email': 'O e-mail é obrigatório e não tem < nem >.',
+  'history.commit.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.commit.fail.locked':
+    '{file} está travado por outro processo do git. Nada foi commitado. Feche-o ou remova o lock antigo e tente de novo.',
+  'history.commit.fail.ref-moved':
+    'A branch mudou; nada foi commitado. Atualize o Histórico e tente de novo.',
+  'history.commit.fail.index-changed':
+    'O índice mudou; nada foi commitado. Atualize o Histórico e tente de novo.',
+  'history.commit.fail.detached-head':
+    'O HEAD está solto. Crie uma branch primeiro (Nova branch) e depois commite.',
+  'history.commit.fail.unmerged':
+    'O índice tem entradas não mescladas. Resolva no terminal e depois commite.',
+  'history.commit.fail.merge-in-progress':
+    'Há uma mesclagem em andamento. Commite pelo aviso da mesclagem, ou termine no terminal.',
+  'history.commit.fail.missing-index':
+    'Este repositório tem commits mas não tem o arquivo de índice, e um commit apagaria todos os arquivos fora do projeto. Rode git reset no terminal e commite.',
+  'history.commit.fail.nothing-to-commit': 'Nada para commitar.',
+  'history.commit.fail.non-utf8-path':
+    'O índice tem um caminho que não é UTF-8, e o app não consegue mantê-lo. Commite pelo terminal.',
+  'history.commit.fail.path':
+    'O app não consegue commitar {path} ({reason}). Commite pelo terminal.',
+  'history.commit.fail.unsupported':
+    'O app não consegue gravar neste repositório ({reason}). Commite pelo terminal.',
+  'history.commit.fail.error': 'Não foi possível commitar. O branch não foi movido.',
+  'history.summary.files': '{count} arquivos',
+  'history.summary.filesOne': '1 arquivo',
 };
 // portuguese-guard:end

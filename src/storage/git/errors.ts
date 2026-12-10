@@ -9,6 +9,17 @@ export class GitFormatError extends Error {
   }
 }
 
+/**
+ * An index entry whose path is not valid UTF-8. The app keeps paths as strings, so it cannot keep
+ * such an entry byte-for-byte: every write that has to read the index refuses (`non-utf8-path`).
+ */
+export class GitIndexPathError extends GitFormatError {
+  constructor() {
+    super('Index path is not valid UTF-8');
+    this.name = 'GitIndexPathError';
+  }
+}
+
 /** A repository kind the reader does not read; `openGitRepo` turns it into `{ status: 'unsupported' }`. */
 export class GitUnsupportedError extends Error {
   constructor(readonly reason: GitUnsupportedReason) {
@@ -47,7 +58,16 @@ export type GitWriteReason =
   | 'symlink'
   | 'submodule'
   | 'executable'
-  | 'too-large';
+  | 'too-large'
+  // The index holds a path that is not UTF-8 (decision 4, the byte fallback is not kept).
+  | 'non-utf8-path'
+  // A commit (decision 16).
+  | 'detached-head'
+  | 'unmerged'
+  | 'merge-in-progress'
+  // Commits but no `.git/index`: an empty index would commit the deletion of every other file.
+  | 'missing-index'
+  | 'nothing-to-commit';
 
 export type GitWriteRefusal =
   /** `<file>.lock` exists (decision 3); `file` is its path under `.git`, as `index.lock`. */
