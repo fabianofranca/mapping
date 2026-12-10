@@ -13,7 +13,7 @@ import {
   type GitIndex,
   type GitIndexEntry,
 } from './gitIndex';
-import { hashObject, sha1 as nativeSha1, type Sha1 } from './hash';
+import { hashObject, sha1 as nativeSha1 } from './hash';
 import { createIgnoreMatcher } from './ignore';
 import type { GitRepo } from './repo';
 import {
@@ -163,6 +163,16 @@ interface Candidate {
   readonly change: StageChange;
 }
 
+function compareOptions(request: StageRequest) {
+  return {
+    maxFileBytes: request.options?.maxFileBytes ?? MAX_FILE_BYTES,
+    ...(request.indexLastModified === null
+      ? {}
+      : { indexLastModified: request.indexLastModified }),
+    ...(request.options?.sha1 ? { sha1: request.options.sha1 } : {}),
+  };
+}
+
 /** Tracked files under the project and new files of its content, with what changed. */
 async function findChanges(
   request: StageRequest,
@@ -172,27 +182,18 @@ async function findChanges(
   const tracked = index.entries.filter(
     (entry) => entry.stage === 0 && entry.path.startsWith(prefix),
   );
-  const maxFileBytes = request.options?.maxFileBytes ?? MAX_FILE_BYTES;
   const compared = await compareWorktree(
     root,
     index,
     tracked.map((entry) => entry.path),
-    {
-      maxFileBytes,
-      ...(request.indexLastModified === null
-        ? {}
-        : { indexLastModified: request.indexLastModified }),
-      ...(request.options?.sha1 ? { sha1: request.options.sha1 } : {}),
-    },
+    compareOptions(request),
   );
   if (!compared.ok) return compared;
   const out: Candidate[] = [];
   for (const entry of tracked) {
     const status = compared.value.get(entry.path);
-    if (status === 'modified') {
-      out.push({ path: entry.path, mode: entry.mode, change: 'modified' });
-    } else if (status === 'deleted') {
-      out.push({ path: entry.path, mode: entry.mode, change: 'deleted' });
+    if (status === 'modified' || status === 'deleted') {
+      out.push({ path: entry.path, mode: entry.mode, change: status });
     }
   }
   const known = new Set(index.entries.map((entry) => entry.path));
@@ -225,6 +226,26 @@ async function checkCandidates(
   return null;
 }
 
+/** The blob's id, written to the repository unless this is a dry run (`newBlob`: it was not there). */
+async function blobFor(
+  request: StageRequest,
+  content: Uint8Array,
+): Promise<{ hash: string; newBlob: boolean }> {
+  if (!request.write) {
+    return {
+      hash: await hashObject('blob', content, request.options?.sha1 ?? nativeSha1),
+      newBlob: false,
+    };
+  }
+  const written = await writeObjects(
+    request.gitDir,
+    request.repo,
+    [{ type: 'blob', content }],
+    request.options ?? {},
+  );
+  return { hash: written.hashes[0] ?? '', newBlob: written.written.length > 0 };
+}
+
 async function entryFor(
   request: StageRequest,
   candidate: Candidate,
@@ -235,20 +256,7 @@ async function entryFor(
     return refusal('too-large', candidate.path);
   }
   const content = new Uint8Array(await file.arrayBuffer());
-  let hash: string;
-  let newBlob = false;
-  if (request.write) {
-    const written = await writeObjects(
-      request.gitDir,
-      request.repo,
-      [{ type: 'blob', content }],
-      request.options ?? {},
-    );
-    hash = written.hashes[0] ?? '';
-    newBlob = written.written.length > 0;
-  } else {
-    hash = await hashObject('blob', content, request.options?.sha1 ?? nativeSha1);
-  }
+  const { hash, newBlob } = await blobFor(request, content);
   const entry = makeEntry({
     path: candidate.path,
     mode: candidate.mode,

@@ -205,6 +205,17 @@ const NO_COUNTS: ChangeCounts = {
   replaced: 0,
 };
 
+/** The Uncommitted changes row: absent when neither the model nor the files changed. */
+function uncommittedOf(
+  counts: ChangeCounts,
+  total: number,
+  files: number,
+): UncommittedState {
+  return total === 0 && files === 0
+    ? { status: 'none' }
+    : { status: 'changes', counts, total, files };
+}
+
 /** A date as ISO 8601, from a commit's seconds since the epoch. */
 const isoOf = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
@@ -519,10 +530,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     const { counts, total } = countChanges(before, deps.openProject.peek() ?? open);
     const files = await changedFiles();
     if (mine !== generation || disposed) return;
-    uncommitted.value =
-      total === 0 && files === 0
-        ? { status: 'none' }
-        : { status: 'changes', counts, total, files };
+    uncommitted.value = uncommittedOf(counts, total, files);
   };
 
   /** The delayed recomputation of Uncommitted changes (the open project changes on every edit). */

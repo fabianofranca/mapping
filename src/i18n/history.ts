@@ -194,6 +194,8 @@ export const historyEnUS = {
     'The index has unmerged entries. Resolve them in the terminal, then commit.',
   'history.commit.fail.merge-in-progress':
     'A merge is in progress. Commit it from the merge notice, or finish it in the terminal.',
+  'history.commit.fail.missing-index':
+    'This repository has commits but no index file, so a commit would delete every file outside the project. Run git reset in the terminal, then commit.',
   'history.commit.fail.nothing-to-commit': 'No changes to commit.',
   'history.commit.fail.non-utf8-path':
     'The index has a path that is not UTF-8, which the app cannot keep. Commit from the terminal.',
@@ -392,6 +394,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     'O índice tem entradas não mescladas. Resolva no terminal e depois commite.',
   'history.commit.fail.merge-in-progress':
     'Há uma mesclagem em andamento. Commite pelo aviso da mesclagem, ou termine no terminal.',
+  'history.commit.fail.missing-index':
+    'Este repositório tem commits mas não tem o arquivo de índice, e um commit apagaria todos os arquivos fora do projeto. Rode git reset no terminal e commite.',
   'history.commit.fail.nothing-to-commit': 'Nada para commitar.',
   'history.commit.fail.non-utf8-path':
     'O índice tem um caminho que não é UTF-8, e o app não consegue mantê-lo. Commite pelo terminal.',

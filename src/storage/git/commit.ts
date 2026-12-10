@@ -125,88 +125,74 @@ export interface IndexChange {
   readonly change: 'added' | 'modified' | 'deleted';
 }
 
-async function treeFilesBelow(
-  repo: Pick<GitRepo, 'readTree'>,
-  hash: string,
-  prefix: string,
-  out: IndexChange[],
+interface DiffContext {
+  readonly repo: Pick<GitRepo, 'readTree'>;
+  readonly out: IndexChange[];
+}
+
+/** What the index holds at one folder, by name: its files and the entries below its subfolders. */
+interface DiffLevel {
+  readonly depth: number;
+  readonly prefix: string;
+  readonly cache: GitCacheTree | null;
+  readonly files: ReadonlyMap<string, GitIndexEntry>;
+  readonly folders: ReadonlyMap<string, readonly GitIndexEntry[]>;
+}
+
+const sameFile = (file: GitIndexEntry, entry: { hash: string; mode: string }): boolean =>
+  file.hash === entry.hash && file.mode.toString(8) === entry.mode;
+
+/** One entry of the tree against what the index has under its name (a file, a folder, or both). */
+async function diffTreeEntry(
+  ctx: DiffContext,
+  level: DiffLevel,
+  entry: { name: string; type: string; hash: string; mode: string },
 ): Promise<void> {
-  for (const entry of (await repo.readTree(hash)) ?? []) {
-    if (entry.type === 'tree') {
-      await treeFilesBelow(repo, entry.hash, `${prefix}${entry.name}/`, out);
-    } else out.push({ path: `${prefix}${entry.name}`, change: 'deleted' });
+  const file = level.files.get(entry.name);
+  const folder = level.folders.get(entry.name);
+  const below = `${level.prefix}${entry.name}/`;
+  if (entry.type === 'tree') {
+    const child = level.cache?.children.find((c) => c.name === entry.name) ?? null;
+    await diffFolder(ctx, entry.hash, folder ?? [], level.depth + 1, below, child);
+    if (file) ctx.out.push({ path: file.path, change: 'added' });
+    return;
+  }
+  if (!file) ctx.out.push({ path: `${level.prefix}${entry.name}`, change: 'deleted' });
+  else if (!sameFile(file, entry)) ctx.out.push({ path: file.path, change: 'modified' });
+  if (folder) await diffFolder(ctx, null, folder, level.depth + 1, below, null);
+}
+
+/** What the index has under names the tree lacks: new files, and folders of new files. */
+async function diffNewEntries(
+  ctx: DiffContext,
+  level: DiffLevel,
+  known: ReadonlySet<string>,
+): Promise<void> {
+  for (const [name, file] of level.files) {
+    if (!known.has(name)) ctx.out.push({ path: file.path, change: 'added' });
+  }
+  for (const [name, below] of level.folders) {
+    if (known.has(name)) continue;
+    await diffFolder(ctx, null, below, level.depth + 1, `${level.prefix}${name}/`, null);
   }
 }
 
 async function diffFolder(
-  repo: Pick<GitRepo, 'readTree'>,
+  ctx: DiffContext,
   treeHash: string | null,
   entries: readonly GitIndexEntry[],
   depth: number,
   prefix: string,
   cache: GitCacheTree | null,
-  out: IndexChange[],
 ): Promise<void> {
   if (treeHash !== null && reusable(cache) && cache.hash === treeHash) return;
-  const treeEntries = treeHash === null ? [] : ((await repo.readTree(treeHash)) ?? []);
-  const { files, folders } = groupAt(entries, depth);
-  const indexFiles = new Map(files.map((f) => [f.path.slice(prefix.length), f]));
-  const treeByName = new Map(treeEntries.map((e) => [e.name, e]));
-  for (const entry of treeEntries) {
-    const inIndexFile = indexFiles.get(entry.name);
-    const inIndexFolder = folders.get(entry.name);
-    if (entry.type === 'tree') {
-      const child = cache?.children.find((c) => c.name === entry.name) ?? null;
-      await diffFolder(
-        repo,
-        entry.hash,
-        inIndexFolder ?? [],
-        depth + 1,
-        `${prefix}${entry.name}/`,
-        child,
-        out,
-      );
-      if (inIndexFile) out.push({ path: inIndexFile.path, change: 'added' });
-    } else if (inIndexFile) {
-      if (
-        inIndexFile.hash !== entry.hash ||
-        inIndexFile.mode.toString(8) !== entry.mode
-      ) {
-        out.push({ path: inIndexFile.path, change: 'modified' });
-      }
-      if (inIndexFolder) {
-        await diffFolder(
-          repo,
-          null,
-          inIndexFolder,
-          depth + 1,
-          `${prefix}${entry.name}/`,
-          null,
-          out,
-        );
-      }
-    } else {
-      out.push({ path: `${prefix}${entry.name}`, change: 'deleted' });
-      if (inIndexFolder) {
-        await diffFolder(
-          repo,
-          null,
-          inIndexFolder,
-          depth + 1,
-          `${prefix}${entry.name}/`,
-          null,
-          out,
-        );
-      }
-    }
-  }
-  for (const [name, file] of indexFiles) {
-    if (!treeByName.has(name)) out.push({ path: file.path, change: 'added' });
-  }
-  for (const [name, list] of folders) {
-    if (treeByName.has(name)) continue;
-    await diffFolder(repo, null, list, depth + 1, `${prefix}${name}/`, null, out);
-  }
+  const treeEntries =
+    treeHash === null ? [] : ((await ctx.repo.readTree(treeHash)) ?? []);
+  const { files: list, folders } = groupAt(entries, depth);
+  const files = new Map(list.map((f) => [f.path.slice(prefix.length), f]));
+  const level: DiffLevel = { depth, prefix, cache, files, folders };
+  for (const entry of treeEntries) await diffTreeEntry(ctx, level, entry);
+  await diffNewEntries(ctx, level, new Set(treeEntries.map((e) => e.name)));
 }
 
 /**
@@ -220,7 +206,7 @@ export async function diffIndexAgainstTree(
 ): Promise<IndexChange[]> {
   const out: IndexChange[] = [];
   const entries = index.entries.filter((entry) => entry.stage === 0);
-  await diffFolder(repo, treeHash, entries, 0, '', index.cacheTree, out);
+  await diffFolder({ repo, out }, treeHash, entries, 0, '', index.cacheTree);
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
@@ -262,6 +248,23 @@ function systemClock(): RefClock {
   };
 }
 
+function commitObject(request: CommitRequest, tree: string, parent: string): GitCommit {
+  const clock = (request.options?.now ?? systemClock)();
+  const who = {
+    name: clean(request.author.name),
+    email: clean(request.author.email),
+    timestamp: clock.seconds,
+    timezone: offsetText(clock.offsetMinutes),
+  };
+  return {
+    tree,
+    parents: [parent],
+    author: who,
+    committer: who,
+    message: request.message,
+  };
+}
+
 /**
  * Builds the trees, writes the commit, then the index, then moves the branch `HEAD` is on. Refuses
  * with `nothing-to-commit` when the new tree equals `HEAD`'s, `ref-moved` when the branch is not
@@ -285,20 +288,7 @@ export async function commitIndex(
       refusal: { kind: 'unsupported-write', reason: 'nothing-to-commit' },
     };
   }
-  const clock = (request.options?.now ?? systemClock)();
-  const who = {
-    name: clean(request.author.name),
-    email: clean(request.author.email),
-    timestamp: clock.seconds,
-    timezone: offsetText(clock.offsetMinutes),
-  };
-  const commit: GitCommit = {
-    tree: trees.rootHash,
-    parents: [head.hash],
-    author: who,
-    committer: who,
-    message: request.message,
-  };
+  const commit = commitObject(request, trees.rootHash, head.hash);
   const written = await writeObjects(
     repo.gitDir,
     repo,

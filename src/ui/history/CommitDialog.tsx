@@ -35,6 +35,7 @@ const OWN_REASONS = new Set([
   'detached-head',
   'unmerged',
   'merge-in-progress',
+  'missing-index',
   'nothing-to-commit',
   'non-utf8-path',
 ]);

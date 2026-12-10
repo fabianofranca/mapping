@@ -1,4 +1,6 @@
 import { webcrypto } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inflateSync } from 'node:zlib';
@@ -357,6 +359,111 @@ describe('Uncommitted changes (decision 11)', () => {
   });
 });
 
+describe('Uncommitted changes and the files a commit takes (stage #4763, GW3, decision 18)', () => {
+  it('counts the changed files on disk next to the model changes', async () => {
+    const s = await seed();
+    mkdirSync(join(s.fixture.dir, 'projeto/comments'), { recursive: true });
+    writeFileSync(join(s.fixture.dir, 'projeto/comments/c1.json'), '{}\n');
+    s.memory = await s.fixture.toMemory();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect(state.total).toBe(0);
+    expect(state.files).toBe(1);
+  });
+
+  it('shows the row for a file staged outside the project, with no model change', async () => {
+    const s = await seed();
+    writeFileSync(join(s.fixture.dir, 'README.md'), 'edited\n');
+    s.fixture.git('add', 'README.md');
+    s.memory = await s.fixture.toMemory();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect([state.total, state.files]).toEqual([0, 1]);
+  });
+
+  it('has the model changes and no files when the folder equals HEAD', async () => {
+    const s = await seed();
+    const open = signal<Project | null>({
+      ...renameMarking(s.next, 'Promo', 'Banner'),
+      revision: 5,
+    });
+    const { history } = await ready(s, open);
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect([state.total, state.files]).toEqual([1, 0]);
+  });
+});
+
+describe('Commit… (stage #4763, GW3)', () => {
+  const AUTHOR = { name: 'Bia Lima', email: 'bia@example.com' };
+
+  async function writable(allow = true) {
+    const s = await seed();
+    writeFileSync(join(s.fixture.dir, 'projeto/mapping.json'), serialize(s.next) + '\n');
+    s.memory = await s.fixture.toMemory();
+    const flush = vi.fn(() => Promise.resolve());
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      flush,
+    });
+    await history.connect();
+    await history.idle();
+    return { s, history, flush };
+  }
+
+  it('plans the files and the author before anything is written', async () => {
+    const { history, flush } = await writable();
+    const result = await history.commitPlan();
+    if (result.status !== 'plan') throw new Error(result.status);
+    expect(result.plan.branch).toBe('main');
+    expect(result.plan.files.map((f) => f.path)).toEqual(['projeto/mapping.json']);
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('commits, then the new commit is on top and the Uncommitted row is gone', async () => {
+    const { s, history } = await writable();
+    expect(history.uncommitted.value.status).toBe('changes');
+    const before = history.rows.value.length;
+    const outcome = await history.commit({ message: 'Save the map\n', author: AUTHOR });
+    if (outcome.status !== 'committed') throw new Error(outcome.status);
+    await history.idle();
+    expect(history.rows.value.length).toBe(before + 1);
+    expect(history.rows.value[0]?.hash).toBe(outcome.hash);
+    expect(history.rows.value[0]?.commit.message).toBe('Save the map\n');
+    expect(history.branch.value?.hash).toBe(outcome.hash);
+    expect(history.uncommitted.value.status).toBe('none');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('status', '--porcelain', 'projeto').trim()).toBe('');
+  });
+
+  it('does not write when the folder permission is refused', async () => {
+    const { s, history } = await writable(false);
+    const head = s.fixture.git('rev-parse', 'HEAD');
+    const outcome = await history.commit({ message: 'x', author: AUTHOR });
+    expect(outcome).toEqual({ status: 'permission' });
+    expect(s.fixture.git('rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it('leaves the rows alone when the commit is refused', async () => {
+    const { history } = await writable();
+    const before = history.rows.value.length;
+    const outcome = await history.commit({ message: '', author: AUTHOR });
+    expect(outcome).toEqual({ status: 'invalid', field: 'message' });
+    expect(history.rows.value.length).toBe(before);
+  });
+});
+
 describe('the selection (decision 10)', () => {
   it('a click shows that commit; a Ctrl/⌘+click on a second row compares the two', async () => {
     const s = await seed();
@@ -568,6 +675,11 @@ describe('refresh (stage #3742, decisions 2 and 3)', () => {
     const repo = history.repo();
     const c4 = commitRenamed(s);
     await s.fixture.syncInto(s.memory);
+    // The folder the app saved is the committed one: the working copy follows the open project.
+    const folder = await s.memory.getDirectoryHandle('projeto');
+    const file = await (await folder.getFileHandle('mapping.json')).createWritable();
+    await file.write(serialize(renamed(s)));
+    await file.close();
     await history.refresh();
     await history.idle();
     expect(history.repo()).not.toBe(repo);

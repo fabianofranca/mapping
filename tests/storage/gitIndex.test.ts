@@ -2,14 +2,16 @@ import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GitFormatError } from '../../src/storage/git/errors';
+import { GitFormatError, GitIndexPathError } from '../../src/storage/git/errors';
 import {
   findEntries,
   invalidateTree,
   makeEntry,
   parseIndex,
   readIndex,
+  removeEntries,
   removeEntry,
+  setEntries,
   serializeIndex,
   setEntry,
   writeIndex,
@@ -390,6 +392,97 @@ describe('setEntry and conflict stages', () => {
     const merged = setEntry((await readIndex(git))!, resolved('a'.repeat(40)));
     const index = setEntry(merged, resolved('b'.repeat(40), 2));
     expect(findEntries(index, 'dir/g.txt').map((e) => e.stage)).toEqual([2]);
+  });
+});
+
+describe('the batch helpers (stage #4763, GW3)', () => {
+  const entryAt = (path: string, hash: string, stage = 0) =>
+    makeEntry({
+      path,
+      mode: 0o100644,
+      hash,
+      size: 3,
+      lastModified: 1_700_000_000_000,
+      stage,
+    });
+  const same = (a: GitIndex, b: GitIndex) => {
+    expect(a.entries).toEqual(b.entries);
+    expect(a.cacheTree).toEqual(b.cacheTree);
+  };
+
+  it('setEntries equals setEntry one by one: new, replaced and out of order paths', async () => {
+    const index = await parseIndex(read(nestedRepo()));
+    const first = index.entries[0];
+    if (!first) throw new Error('empty index');
+    const added = [
+      entryAt('zz/last.txt', 'c'.repeat(40)),
+      entryAt('src/app/new.ts', 'd'.repeat(40)),
+      { ...first, hash: 'e'.repeat(40) },
+      entryAt('0-first', 'f'.repeat(40)),
+    ];
+    same(
+      setEntries(index, added),
+      added.reduce((acc, entry) => setEntry(acc, entry), index),
+    );
+  });
+
+  it('setEntries with nothing is the same index', async () => {
+    const index = await parseIndex(read(nestedRepo()));
+    expect(setEntries(index, [])).toBe(index);
+    expect(removeEntries(index, [])).toBe(index);
+  });
+
+  it('removeEntries equals removeEntry one by one and invalidates their folders', async () => {
+    const index = await parseIndex(read(nestedRepo()));
+    const paths = index.entries.slice(0, 3).map((e) => e.path);
+    same(
+      removeEntries(index, paths),
+      paths.reduce((acc, path) => removeEntry(acc, path), index),
+    );
+    expect(removeEntries(index, paths).entries).toHaveLength(index.entries.length - 3);
+  });
+
+  it('keeps the conflict rule of setEntry: stage 0 drops the stages, stages drop stage 0', async () => {
+    const fixture = newRepo();
+    fixture.commit('base', { 'f.txt': 'base\n', 'dir/g.txt': 'g\n' });
+    fixture.git('switch', '-q', '-c', 'other');
+    fixture.commit('other', { 'dir/g.txt': 'other\n' });
+    fixture.git('switch', '-q', 'main');
+    fixture.commit('main', { 'dir/g.txt': 'main\n' });
+    expect(() => fixture.git('merge', 'other')).toThrow();
+    const index = await parseIndex(read(fixture));
+    const stage0 = entryAt('dir/g.txt', 'a'.repeat(40));
+    same(setEntries(index, [stage0]), setEntry(index, stage0));
+    expect(
+      findEntries(setEntries(index, [stage0]), 'dir/g.txt').map((e) => e.stage),
+    ).toEqual([0]);
+    const staged = entryAt('f.txt', 'b'.repeat(40), 2);
+    same(setEntries(index, [staged]), setEntry(index, staged));
+    expect(findEntries(setEntries(index, [staged]), 'f.txt').map((e) => e.stage)).toEqual(
+      [2],
+    );
+  });
+});
+
+describe('a path that is not UTF-8 (GW1 defect handled in GW3)', () => {
+  it('parseIndex throws GitIndexPathError, a GitFormatError, and says nothing else', async () => {
+    const fixture = newRepo();
+    fixture.commit('files', { 'a.txt': 'a' });
+    const bytes = read(fixture);
+    // Rename `a.txt` to `a\xff.t`: same length, so the entry keeps its size and padding.
+    const at = Buffer.from(bytes).indexOf(Buffer.from('a.txt'));
+    expect(at).toBeGreaterThan(0);
+    const bad = bytes.slice();
+    bad[at + 1] = 0xff;
+    bad.set(
+      createHash('sha1')
+        .update(bad.subarray(0, bad.length - 20))
+        .digest(),
+      bad.length - 20,
+    );
+    const error = await parseIndex(bad).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GitIndexPathError);
+    expect(error).toBeInstanceOf(GitFormatError);
   });
 });
 

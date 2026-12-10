@@ -65,6 +65,8 @@ export type GitWriteReason =
   | 'detached-head'
   | 'unmerged'
   | 'merge-in-progress'
+  // Commits but no `.git/index`: an empty index would commit the deletion of every other file.
+  | 'missing-index'
   | 'nothing-to-commit';
 
 export type GitWriteRefusal =

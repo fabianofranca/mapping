@@ -68,7 +68,12 @@ export type CommitOutcome =
 
 const HEADS = 'refs/heads/';
 const unsupported = (
-  reason: 'non-utf8-path' | 'detached-head' | 'unmerged' | 'merge-in-progress',
+  reason:
+    | 'non-utf8-path'
+    | 'detached-head'
+    | 'unmerged'
+    | 'merge-in-progress'
+    | 'missing-index',
 ): GitWriteRefusal => ({ kind: 'unsupported-write', reason });
 
 type Inspected =
@@ -99,6 +104,7 @@ function shared(state: RepoWriteState): GitWriteRefusal | null {
   if (unborn) return unborn;
   if (state.head.ref === null) return unsupported('detached-head');
   if (state.merge) return unsupported('merge-in-progress');
+  if (state.index === null) return unsupported('missing-index');
   if (state.index?.entries.some((entry) => entry.stage !== 0))
     return unsupported('unmerged');
   return null;

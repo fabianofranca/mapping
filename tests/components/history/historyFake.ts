@@ -48,6 +48,18 @@ export function entry(
   } as unknown as HistoryEntry;
 }
 
+/** A plan the Commit dialog can commit: one project file and the author from the git config. */
+export const DEFAULT_PLAN = {
+  status: 'plan',
+  plan: {
+    branch: 'main',
+    files: [{ path: 'proj/mapping.json', change: 'modified', outside: false }],
+    author: { name: 'Ana', email: 'a@example.com', source: 'config' },
+    gpgSign: false,
+    refusal: null,
+  },
+} as const;
+
 export interface FakeHistory extends GitHistory {
   readonly set: {
     connection(value: HistoryConnection): void;
@@ -73,6 +85,8 @@ export interface FakeHistory extends GitHistory {
     selectChanges: ReturnType<typeof vi.fn>;
     clearSelection: ReturnType<typeof vi.fn>;
     createBranch: ReturnType<typeof vi.fn>;
+    commitPlan: ReturnType<typeof vi.fn>;
+    commit: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -106,6 +120,10 @@ export function fakeHistory(
     clearSelection: vi.fn(),
     createBranch: vi.fn(() =>
       Promise.resolve({ status: 'created', name: 'x', switched: true }),
+    ),
+    commitPlan: vi.fn(() => Promise.resolve(DEFAULT_PLAN)),
+    commit: vi.fn(() =>
+      Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
     ),
   };
   return {
