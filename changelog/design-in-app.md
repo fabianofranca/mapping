@@ -9,6 +9,7 @@
 - New design check `overlap` and rule `layout.no-overlap` (`should`, `tolerance: 1`): two sibling components whose rectangles intersect by more than the tolerance on both axes are listed by `audit_container` and the plan; an anchored, decorative or floating one and the children of a slot with no layout of its own are not counted. MCP 0.121.0 (phase C1, #4842).
 - The proposal review's "Design" group: below the description, collapsed by default, the new design findings per changed container (severity, message and hint in both languages, rule sentence, basis, "cited in the description"), a click selects the marking; a finding's text lives in `src/ui/designFindingText.ts` (phase A4, #4840; script R116).
 - New design check `contrast-parts-low` for `color.non-text-contrast` (`must`, `min: 3`): the border, fill or icon of an interactive control against what is around it, in each drawing mode `audit_container` reads; the `ui` fixture search field gets an outline stroke (phase C2, #4843).
+- A container's Details has a Design section, closed by default, that audits the screen as it is when opened: the findings (`must` first, a click selects all their markings) and the skipped checks with their reasons (phase A5, #4841).
 
 ## Alterado
 
@@ -17,3 +18,4 @@
 - The containers a change touched and the new findings of each (`changedContainers`, `containerNews`, the plan's check list and order) live in the model (`src/model/design/audit/news.ts`); the MCP `design` key reads them and every answer stays byte-identical (phase A2, #4838).
 - A library document's page shows its design topics by name, and the Catalog's Design rules page lists under each topic the documents that speak about it and opens them; the Catalog search does not change (phase B3, #4836).
 - The `dist/index.html` ceiling rose 32 KiB, from 3817472 to 3850240, by the budget rule (phase A3, on top of B2's raise); above the limits, `bug` #4958 for the owner to review
+- The `dist/index.html` ceiling rose 16 KiB, from 3850240 to 3866624, by the budget rule (phase A5); above the limits, `bug` #4990 for the owner to review

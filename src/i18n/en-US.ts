@@ -1861,6 +1861,7 @@ export const enUS = {
     'Drag the frame, or use the arrow keys to move it (Shift for larger steps) and + and - to zoom.',
   'spec.impact.skipped':
     'No migrations between versions {ranges}: those versions are checked against the applied copy.',
+  'container.design.none': 'No design finding',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */
