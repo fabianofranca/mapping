@@ -111,7 +111,6 @@ describe('dictionaries', () => {
       // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.
       // The review's Design group: "Design" is the same word, and the rule line is only {parameters}.
       'review.design.title',
-      'container.design.title',
       'review.design.rule',
       'review.replacement.side',
       'review.replacement.row.field',

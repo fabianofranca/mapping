@@ -2098,16 +2098,3 @@ button.layer-group-label:hover {
   flex: 1;
   min-width: 0;
 }
-
-/* A container's Design section (stage #3637, A5): the findings reuse the review's `.review-design-*` rows. */
-.container-design-none,
-.container-design-skip {
-  margin: 0;
-  font: var(--t-text-small);
-}
-
-.container-design-skips {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}

@@ -13,22 +13,19 @@ import { Icon } from './icons';
 // One design finding as a list row (stage #3637, decision 9): the severity, the message, the hint and the rule with
 // its basis. Shared by the review's Design group and a container's Design section; each says what a click selects.
 
-export interface FindingSelect {
-  /** The accessible name of the message button. */
-  readonly label: string;
-  readonly onSelect: () => void;
-}
-
 export function DesignFindingRow({
   finding,
   cited = false,
-  select,
+  label,
+  onSelect,
 }: {
   readonly finding: DesignFinding;
   /** The proposal's description cites the rule (the review only). */
   readonly cited?: boolean;
-  /** The click on the message; without it the message is plain text (a finding of the whole container). */
-  readonly select?: FindingSelect;
+  /** The accessible name of the message button; without it the message is plain text (a finding of the whole container). */
+  readonly label?: string;
+  /** The click on the message button. */
+  readonly onSelect?: () => void;
 }) {
   return (
     <li class={`review-design-finding review-design-${finding.severity}`}>
@@ -37,12 +34,12 @@ export function DesignFindingRow({
         <b class="review-design-severity">{severityWord(finding.severity)}</b>
         {cited && <span class="muted">{t('review.design.cited')}</span>}
       </span>
-      {select ? (
+      {label !== undefined ? (
         <Button
           size="sm"
           class="button-link review-design-message"
-          aria-label={select.label}
-          onClick={select.onSelect}
+          aria-label={label}
+          onClick={onSelect}
         >
           {findingMessage(finding)}
         </Button>

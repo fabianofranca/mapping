@@ -124,7 +124,7 @@ describe('ContainerDesignSection', () => {
     answer([finding('should', ['M1', 'M2'])]);
     const { harness, user } = setup();
     await user.click(toggle());
-    await user.click(screen.getByRole('button', { name: /Select markings \(2\)/ }));
+    await user.click(screen.getByRole('button', { name: /Select M1, M2/ }));
     expect(selectedItems(harness.ui).map((i) => i.id)).toEqual(['M1', 'M2']);
   });
 
@@ -179,7 +179,7 @@ describe('ContainerDesignSection', () => {
     );
     const { user } = setup();
     await user.click(toggle());
-    expect(screen.getAllByText(t('container.design.noInstances'))).toHaveLength(1);
+    expect(screen.getAllByText(/no component instance/)).toHaveLength(1);
   });
 
   it('is in Portuguese when the interface is', async () => {

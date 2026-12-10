@@ -1865,10 +1865,5 @@ export const ptBR: Dictionary = {
     'Arraste a moldura, ou use as setas para movê-la (Shift para passos maiores) e + e - para o zoom.',
   'spec.impact.skipped':
     'Sem migrações entre as versões {ranges}: essas versões são conferidas contra a cópia aplicada.',
-  'container.design.title': 'Design',
   'container.design.none': 'Nenhum achado de design nesta tela',
-  'container.design.findings': 'Achados de design',
-  'container.design.select': '{message}. Selecionar marcações ({count})',
-  'container.design.skipped': 'Verificações puladas',
-  'container.design.noInstances': 'Nenhuma instância de componente para auditar',
 };

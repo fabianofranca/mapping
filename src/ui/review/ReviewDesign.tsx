@@ -31,17 +31,12 @@ function FindingRow({
     <DesignFindingRow
       finding={finding}
       cited={description !== '' && citesRule(description, finding.rule)}
-      select={
+      label={
         first !== undefined && name !== null
-          ? {
-              label: t('review.design.select', {
-                message: findingMessage(finding),
-                name,
-              }),
-              onSelect: () => navigate({ level: 'item', id: first }),
-            }
+          ? t('review.design.select', { message: findingMessage(finding), name })
           : undefined
       }
+      onSelect={() => first !== undefined && navigate({ level: 'item', id: first })}
     />
   );
 }
