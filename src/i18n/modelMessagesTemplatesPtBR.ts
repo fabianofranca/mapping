@@ -1042,4 +1042,122 @@ export const templatePtBR: {
   'model.engine.approximate': '{reason} (aproximado)',
   'model.engine.inRtl': 'em rtl: {reason}',
   'model.engine.inContainer': 'no container {container}: {reason}',
+  // Design audit (stage #3637, decision 4)
+  'model.design.spacing-off-scale.horizontalBoth':
+    'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {below} e {above}.',
+  'model.design.spacing-off-scale.horizontalOne':
+    'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {step}.',
+  'model.design.spacing-off-scale.horizontalNone':
+    'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento.',
+  'model.design.spacing-off-scale.verticalBoth':
+    'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {below} e {above}.',
+  'model.design.spacing-off-scale.verticalOne':
+    'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {step}.',
+  'model.design.spacing-off-scale.verticalNone':
+    'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento.',
+  'model.design.spacing-off-scale.hintPlaced':
+    'Mude o espaço para o degrau mais próximo da escala de espaçamento.',
+  'model.design.spacing-off-scale.hintSlot':
+    'O espaço vem do slot da biblioteca: escolha outro valor se o tipo tiver um campo para isso; senão, cabe ao autor da biblioteca corrigir.',
+  'model.design.spacing-inconsistent.horizontalOne':
+    'Os espaços horizontais do grupo são {gaps} unidades, e um está um pouco fora do usual, {reference}.',
+  'model.design.spacing-inconsistent.horizontalMany':
+    'Os espaços horizontais do grupo são {gaps} unidades, e {count} estão um pouco fora do usual, {reference}.',
+  'model.design.spacing-inconsistent.verticalOne':
+    'Os espaços verticais do grupo são {gaps} unidades, e um está um pouco fora do usual, {reference}.',
+  'model.design.spacing-inconsistent.verticalMany':
+    'Os espaços verticais do grupo são {gaps} unidades, e {count} estão um pouco fora do usual, {reference}.',
+  'model.design.spacing-inconsistent.hint':
+    'Deixe todos os espaços do grupo com {reference} unidades, ou separe os grupos por um espaço claramente maior.',
+  'model.design.spacing-proximity.horizontal':
+    'O espaço horizontal ao redor do grupo ({outside} unidades) é só {ratio} vezes o espaço dentro dele ({inside} unidades), abaixo dos {minRatio} que o guia pede.',
+  'model.design.spacing-proximity.vertical':
+    'O espaço vertical ao redor do grupo ({outside} unidades) é só {ratio} vezes o espaço dentro dele ({inside} unidades), abaixo dos {minRatio} que o guia pede.',
+  'model.design.spacing-proximity.hint':
+    'Aumente o espaço entre os grupos ou reduza o espaço dentro do grupo, para que ele se leia como um só.',
+  'model.design.edge-crowded.leftContent':
+    'O conteúdo está a {distance} unidades da borda esquerda, mais perto que a margem da tela de {margin} unidades.',
+  'model.design.edge-crowded.rightContent':
+    'O conteúdo está a {distance} unidades da borda direita, mais perto que a margem da tela de {margin} unidades.',
+  'model.design.edge-crowded.leftText':
+    'O texto "{sample}" está a {distance} unidades da borda esquerda, mais perto que a margem da tela de {margin} unidades.',
+  'model.design.edge-crowded.rightText':
+    'O texto "{sample}" está a {distance} unidades da borda direita, mais perto que a margem da tela de {margin} unidades.',
+  'model.design.edge-crowded.hintContent':
+    'Traga o conteúdo para a margem da tela de {margin} unidades, ou deixe-o chegar à borda.',
+  'model.design.edge-crowded.hintText':
+    'Afaste o texto até a margem da tela de {margin} unidades.',
+  'model.design.alignment-near-miss.left':
+    'A borda esquerda está em {at}, {offset} unidades fora da linha esquerda em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintLeft':
+    'Mova a borda esquerda para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.alignment-near-miss.center':
+    'A borda central está em {at}, {offset} unidades fora da linha central em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintCenter':
+    'Mova a borda central para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.alignment-near-miss.right':
+    'A borda direita está em {at}, {offset} unidades fora da linha direita em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintRight':
+    'Mova a borda direita para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.alignment-near-miss.top':
+    'A borda superior está em {at}, {offset} unidades fora da linha superior em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintTop':
+    'Mova a borda superior para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.alignment-near-miss.middle':
+    'A borda do meio está em {at}, {offset} unidades fora da linha do meio em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintMiddle':
+    'Mova a borda do meio para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.alignment-near-miss.bottom':
+    'A borda inferior está em {at}, {offset} unidades fora da linha inferior em {line} que {aligned} marcações compartilham.',
+  'model.design.alignment-near-miss.hintBottom':
+    'Mova a borda inferior para {line} para alinhá-la, ou afaste-a mais para tornar a diferença intencional.',
+  'model.design.primary-action-count.message':
+    'A tela tem {count} ações primárias, mais que as {max} que a regra permite: {actions}.',
+  'model.design.primary-action-count.hint':
+    'Mantenha uma ação primária e dê às outras menos ênfase (um estilo secundário ou fantasma).',
+  'model.design.contrast-low.message':
+    'O texto "{sample}" tem contraste de {ratio}:1 ({text} sobre {background}), abaixo dos {min}:1 que a regra pede.',
+  'model.design.contrast-low.hint':
+    'Escureça o texto ou clareie o fundo até a razão chegar ao mínimo; a regra não cobre controles inativos nem decoração pura, então, se for o caso, diga isso na justificativa.',
+  'model.design.text-too-small.message':
+    'O texto "{sample}" tem {size} unidades, abaixo das {min} que a regra pede.',
+  'model.design.text-too-small.hint':
+    'Aumente o texto até o tamanho mínimo, ou use um papel da biblioteca que seja grande o bastante.',
+  'model.design.type-scale.count':
+    'A tela usa {count} tamanhos de texto ({sizes}), mais que os {max} que a regra permite.',
+  'model.design.type-scale.countHint':
+    'Use menos tamanhos: ligue cada texto a um papel da escala tipográfica e elimine os tamanhos intermediários.',
+  'model.design.type-scale.role':
+    'O texto "{sample}" tem {size} unidades, que não é um tamanho dos papéis tipográficos da biblioteca ({sizes}).',
+  'model.design.type-scale.roleHint':
+    'Use o tamanho de um dos papéis tipográficos da biblioteca para este texto.',
+  'model.design.touch-target-small.message':
+    'A área de toque tem {width} x {height} unidades, abaixo do mínimo de {minWidth} x {minHeight}.',
+  'model.design.touch-target-small.blocked':
+    'A área de toque tem {width} x {height} unidades, abaixo do mínimo de {minWidth} x {minHeight}, e um vizinho atrapalha o círculo mínimo ao redor dela.',
+  'model.design.touch-target-small.hint':
+    'Deixe o controle pelo menos do tamanho do mínimo, ou dê espaço ao redor dele.',
+  'model.design.touch-target-overlap.message':
+    'A área de toque se sobrepõe à de um vizinho em {width} x {height} unidades.',
+  'model.design.touch-target-overlap.hint':
+    'Afaste os dois controles para que as áreas de toque não se encontrem.',
+  'model.design.accessible-label-missing.control':
+    'O controle não tem nome acessível: o campo "{key}" está vazio.',
+  'model.design.accessible-label-missing.part':
+    'A parte "{part}" não tem nome acessível: o campo "{key}" está vazio.',
+  'model.design.accessible-label-missing.hint':
+    'Preencha o rótulo para que um leitor de tela diga o que o controle faz.',
+  'model.design.skip.no-instances':
+    'O container não tem nenhuma instância de componente para auditar.',
+  'model.design.skip.off': 'A biblioteca "{spec}" desligou a regra "{rule}": {reason}',
+  'model.design.skip.not-audited':
+    'A biblioteca "{spec}" pediu para não verificar a regra "{rule}": {reason}',
+  'model.design.skip.backdrop-unknown.one':
+    '{count} texto fica sobre um gradiente, uma imagem ou um modo de mesclagem, então a cor atrás dele é desconhecida e o contraste dele não foi avaliado.',
+  'model.design.skip.backdrop-unknown.many':
+    '{count} textos ficam sobre um gradiente, uma imagem ou um modo de mesclagem, então a cor atrás deles é desconhecida e o contraste deles não foi avaliado.',
+  'model.design.skip.unknown-input.actions':
+    'As ações primárias da biblioteca são desconhecidas: ela não declara `design.actions.primary` e nenhuma pode ser inferida dos seus tipos. Declare `design.actions.primary` na especialização; `get_design_guidance` com `draft: true` a escreve.',
+  'model.design.skip.unknown-input.roles':
+    'Os papéis tipográficos da biblioteca são desconhecidos: ela não declara `design.typography.roles` e não tira tamanhos dos seus tokens, então os tamanhos dos textos não puderam ser comparados com a escala tipográfica. Declare `design.typography.roles` na especialização; `get_design_guidance` com `draft: true` a escreve.',
 };

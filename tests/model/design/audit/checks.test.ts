@@ -17,7 +17,9 @@ const finding = (over: Partial<DesignFinding> = {}): DesignFinding => ({
   measured: {},
   expected: {},
   message: 'm',
+  messageText: { code: 'raw', params: {}, text: 'm' },
   hint: 'h',
+  hintText: { code: 'raw', params: {}, text: 'h' },
   ...over,
 });
 

@@ -4,7 +4,8 @@ import type { CheckInput } from './checks';
 import { resolvedDesignOf, siblingSetsOf } from './inputs';
 import { round1, TOLERANCE, type ActiveRule } from './scope';
 import type { SetGap, SiblingSet } from './siblings';
-import type { DesignFinding } from './types';
+import { findingTexts, type DesignFinding } from './types';
+import type { ModelMessageTemplateCode } from '../../messages';
 
 // The three spacing checks of the design audit (stage #3587, decisions 8, 9 and 10): `spacing-off-scale`,
 // `spacing-inconsistent` and `spacing-proximity`. They read the sibling sets (decision 7) and the library's spacing
@@ -65,11 +66,33 @@ function nearestSteps(
 const stepText = (step: ReturnType<typeof stepView>): string =>
   step.token === undefined ? `${step.value}` : `${step.value} (${step.token})`;
 
-function nearestText(nearest: ReturnType<typeof nearestSteps>): string {
-  const parts = [nearest.below, nearest.above]
-    .filter((s): s is ReturnType<typeof stepView> => s !== undefined)
-    .map(stepText);
-  return parts.join(' and ');
+/** The off-scale message of an axis: both steps, one step, or none (a variant code each, decision 4 of #3637). */
+function offScaleMessage(
+  axis: SetGap['axis'],
+  gap: number,
+  nearest: ReturnType<typeof nearestSteps>,
+): readonly [ModelMessageTemplateCode, Record<string, string | number>] {
+  const { below, above } = nearest;
+  if (below !== undefined && above !== undefined) {
+    const code =
+      axis === 'horizontal'
+        ? 'design.spacing-off-scale.horizontalBoth'
+        : 'design.spacing-off-scale.verticalBoth';
+    return [code, { gap, below: stepText(below), above: stepText(above) }];
+  }
+  const only = below ?? above;
+  if (only === undefined) {
+    const code =
+      axis === 'horizontal'
+        ? 'design.spacing-off-scale.horizontalNone'
+        : 'design.spacing-off-scale.verticalNone';
+    return [code, { gap }];
+  }
+  const code =
+    axis === 'horizontal'
+      ? 'design.spacing-off-scale.horizontalOne'
+      : 'design.spacing-off-scale.verticalOne';
+  return [code, { gap, step: stepText(only) }];
 }
 
 /** One off-scale value of a set: the first gap that has it and how many gaps share it. */
@@ -105,7 +128,9 @@ function offScaleFinding(
   set: SiblingSet,
   off: OffValue,
   scale: ScaleReading,
-  extra: Pick<DesignFinding, 'discriminator' | 'hint'> & {
+  extra: Pick<DesignFinding, 'discriminator'> & {
+    readonly hint:
+      'design.spacing-off-scale.hintPlaced' | 'design.spacing-off-scale.hintSlot';
     readonly measured?: Readonly<Record<string, unknown>>;
   },
 ): DesignFinding {
@@ -122,18 +147,12 @@ function offScaleFinding(
     basis: scale.source,
     origin: set.origin,
     discriminator: extra.discriminator,
-    message:
-      `The ${off.axis} gap of ${gap} units is not a step of the spacing scale` +
-      (nearestText(nearest) === ''
-        ? '.'
-        : `; the nearest steps are ${nearestText(nearest)}.`),
-    hint: extra.hint,
+    ...findingTexts(offScaleMessage(off.axis, gap, nearest), [extra.hint, {}]),
   };
 }
 
-const PLACED_HINT = 'Change the gap to the nearest step of the spacing scale.';
-const SLOT_HINT =
-  'The gap comes from the library slot: pick another value if the type has a field for it, else it is for the library author to fix.';
+const PLACED_HINT = 'design.spacing-off-scale.hintPlaced';
+const SLOT_HINT = 'design.spacing-off-scale.hintSlot';
 
 /** The findings of the sets placed by hand: one per set, axis and distinct off-scale value. */
 function placedFindings(
@@ -279,10 +298,19 @@ function inconsistentFinding(
     ...(active.changed === undefined ? {} : { changed: active.changed }),
     origin: set.origin,
     discriminator: axis,
-    message:
-      `The ${axis} gaps of the group are ${shown.join(', ')} units, and ` +
-      `${missed.length === 1 ? 'one is' : `${missed.length} are`} a little off the usual ${round1(reference)}.`,
-    hint: `Make the gaps of the group all ${round1(reference)} units, or separate the groups by a clearly larger gap.`,
+    ...findingTexts(
+      [
+        missed.length === 1
+          ? axis === 'horizontal'
+            ? 'design.spacing-inconsistent.horizontalOne'
+            : 'design.spacing-inconsistent.verticalOne'
+          : axis === 'horizontal'
+            ? 'design.spacing-inconsistent.horizontalMany'
+            : 'design.spacing-inconsistent.verticalMany',
+        { gaps: shown.join(', '), count: missed.length, reference: round1(reference) },
+      ],
+      ['design.spacing-inconsistent.hint', { reference: round1(reference) }],
+    ),
   };
 }
 
@@ -367,10 +395,20 @@ function proximityFinding(
     ...(active.changed === undefined ? {} : { changed: active.changed }),
     origin: outer.origin,
     discriminator: axis,
-    message:
-      `The ${axis} space around the group (${round1(gaps.outside)} units) is only ${ratio} times the space inside it ` +
-      `(${round1(gaps.inside)} units), below the ${minRatio} the guide asks for.`,
-    hint: 'Increase the space between the groups or reduce the space inside the group, so the group reads as one.',
+    ...findingTexts(
+      [
+        axis === 'vertical'
+          ? 'design.spacing-proximity.vertical'
+          : 'design.spacing-proximity.horizontal',
+        {
+          outside: round1(gaps.outside),
+          ratio,
+          inside: round1(gaps.inside),
+          minRatio,
+        },
+      ],
+      ['design.spacing-proximity.hint', {}],
+    ),
   };
 }
 

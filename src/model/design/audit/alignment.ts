@@ -1,9 +1,10 @@
+import type { ModelMessageTemplateCode } from '../../messages';
 import type { Rect } from '../../types';
 import type { CheckInput } from './checks';
 import { round1, TOLERANCE, type ActiveRule } from './scope';
 import { siblingSetsOf } from './inputs';
 import type { SiblingSet } from './siblings';
-import type { DesignFinding, FindingOrigin } from './types';
+import { findingTexts, type DesignFinding, type FindingOrigin } from './types';
 
 // The alignment check of the design audit (stage #3587, decision 12): `alignment-near-miss`. A column is looked at
 // by its left, center and right edges, a row and each band of a grid by their top, middle and bottom ones. The
@@ -21,6 +22,42 @@ type Axis = 'x' | 'y';
 const EDGE_NAMES: Readonly<Record<Axis, readonly [string, string, string]>> = {
   x: ['left', 'center', 'right'],
   y: ['top', 'middle', 'bottom'],
+};
+
+/** The message and hint codes of each edge name (a variant code each, decision 4 of #3637). */
+const ALIGNMENT_MESSAGES: Readonly<
+  Record<
+    string,
+    {
+      readonly message: ModelMessageTemplateCode;
+      readonly hint: ModelMessageTemplateCode;
+    }
+  >
+> = {
+  left: {
+    message: 'design.alignment-near-miss.left',
+    hint: 'design.alignment-near-miss.hintLeft',
+  },
+  center: {
+    message: 'design.alignment-near-miss.center',
+    hint: 'design.alignment-near-miss.hintCenter',
+  },
+  right: {
+    message: 'design.alignment-near-miss.right',
+    hint: 'design.alignment-near-miss.hintRight',
+  },
+  top: {
+    message: 'design.alignment-near-miss.top',
+    hint: 'design.alignment-near-miss.hintTop',
+  },
+  middle: {
+    message: 'design.alignment-near-miss.middle',
+    hint: 'design.alignment-near-miss.hintMiddle',
+  },
+  bottom: {
+    message: 'design.alignment-near-miss.bottom',
+    hint: 'design.alignment-near-miss.hintBottom',
+  },
 };
 
 /** A member and its three edge values on the axis (start, center, end). */
@@ -125,8 +162,13 @@ function nearMissFinding(
     ...(active.changed === undefined ? {} : { changed: active.changed }),
     origin,
     discriminator: edge,
-    message: `The ${edge} edge is at ${at}, ${offset} units off the ${edge} line at ${lineAt} that ${line.aligned} markings share.`,
-    hint: `Move the ${edge} edge to ${lineAt} to line it up, or move it farther away to make the offset deliberate.`,
+    ...findingTexts(
+      [
+        ALIGNMENT_MESSAGES[edge]!.message,
+        { at, offset, line: lineAt, aligned: line.aligned },
+      ],
+      [ALIGNMENT_MESSAGES[edge]!.hint, { line: lineAt }],
+    ),
   };
 }
 

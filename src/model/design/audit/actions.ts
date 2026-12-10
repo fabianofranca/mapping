@@ -5,7 +5,7 @@ import type { Annotation } from '../../types';
 import type { PrimaryAction } from '../resolveTypes';
 import type { CheckInput } from './checks';
 import { resolvedDesignOf } from './inputs';
-import type { DesignFinding, DesignSkip } from './types';
+import { findingTexts, skipTexts, type DesignFinding, type DesignSkip } from './types';
 
 // The primary-action check of the design audit (stage #3587, decision 13): `primary-action-count`. The primary
 // actions are the annotations of the audited markings that match one entry of the library's `actions.primary`
@@ -30,9 +30,7 @@ export function primaryActionsSkip(input: CheckInput): DesignSkip | undefined {
     rule: RULE,
     reason: 'unknown-input',
     inputs: [INPUT],
-    message:
-      'The primary actions of the library are unknown: it declares no `design.actions.primary` and none can be inferred from its types. ' +
-      'Declare `design.actions.primary` in the specialization; `get_design_guidance` with `draft: true` writes it.',
+    ...skipTexts('design.skip.unknown-input.actions'),
   };
 }
 
@@ -121,8 +119,13 @@ export function primaryActionCount(input: CheckInput): readonly DesignFinding[] 
       expected: { max },
       basis: actions.source,
       ...(active.changed === undefined ? {} : { changed: active.changed }),
-      message: `The screen has ${described.length} primary actions, more than the ${max} the rule allows: ${described.join('; ')}.`,
-      hint: 'Keep one primary action and give the others a lower emphasis (a secondary or ghost style).',
+      ...findingTexts(
+        [
+          'design.primary-action-count.message',
+          { count: described.length, max, actions: described.join('; ') },
+        ],
+        ['design.primary-action-count.hint', {}],
+      ),
     },
   ];
 }
