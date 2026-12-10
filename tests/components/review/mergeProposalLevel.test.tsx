@@ -1,5 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PROPOSAL_MERGE_FORMAT_VERSION,
   addTypedAnnotation,
@@ -11,17 +11,26 @@ import {
 } from '../../../src/model';
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
+import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
 import { decided, propose } from '../../model/proposalFixtures';
 import { layerOf } from '../../model/specFixtures';
 import { noticeProject, noticeSpec } from '../noticeFixtures';
+import { fakeHistory } from '../history/historyFake';
 import { PanelWithShortcuts, openReviewHarness, renderInEditor } from './reviewHarness';
 
 // The proposal level of a merge proposal (stage #3231, MR5, decisions 21 to 25): the kept list in
 // place of the description, the Merge tag in the Proposals list, "Used by N markings" on a library
 // change and, once closed, the `git add .` sentence. en-US and pt-BR (the owner's decision P3 words).
 
+const mocks = vi.hoisted(() => ({ history: null as unknown }));
+vi.mock('../../../src/app/historyView', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/app/historyView')>()),
+  projectHistory: () => mocks.history,
+}));
+
 beforeEach(() => {
+  mocks.history = null;
   locale.value = 'en-US';
   localStorage.clear();
 });
@@ -204,5 +213,86 @@ describe('the end of a merge (decision 24)', () => {
     const ordinary = withoutMerge(proposal);
     await openLevel(ordinary, files);
     expect(screen.queryByText(/git add/)).toBeNull();
+  });
+});
+
+describe('the merge in progress and the review (stage #4763, GWF2: G1 to G3)', () => {
+  const OWN: MergeInProgressState = {
+    mergeHead: 'd'.repeat(40),
+    branchLabel: 'topic',
+    subject: "Merge branch 'topic' into main",
+    ownMerge: true,
+    proposalId: 'P1',
+  };
+
+  function connect(merge: MergeInProgressState | null): void {
+    const history = fakeHistory();
+    history.set.mergeInProgress(merge);
+    mocks.history = history;
+  }
+
+  async function applied() {
+    const { proposal, files } = mergeProposal(current());
+    const accepted = decided(
+      proposal,
+      current(),
+      { level: 'proposal', id: null },
+      'accepted',
+    );
+    return openLevel(
+      {
+        ...accepted,
+        status: 'applied',
+        applied: Object.fromEntries(
+          proposal.changes.map((c) => [c.id, { at: '2026-10-10T10:00:00.000Z' }]),
+        ),
+      },
+      files,
+    );
+  }
+
+  it("G1: while the app's merge is in progress the notice points to Commit merge…, the terminal only as an alternative", async () => {
+    connect(OWN);
+    await applied();
+    const text = document.querySelector('.review-merge-end')?.textContent ?? '';
+    expect(text).toContain('Commit merge…');
+    expect(text).toContain('git add .');
+    expect(text.indexOf('Commit merge…')).toBeLessThan(text.indexOf('git add .'));
+  });
+
+  it('G2: once the merge is committed the notice goes away', async () => {
+    connect(null);
+    await applied();
+    expect(document.querySelector('.review-merge-end')).toBeNull();
+    expect(screen.queryByText(/git add/)).toBeNull();
+  });
+
+  it('G3: an open merge proposal whose merge was concluded says so and cannot be applied', async () => {
+    connect(null);
+    const { proposal, files } = mergeProposal(current());
+    const accepted = decided(
+      proposal,
+      current(),
+      { level: 'proposal', id: null },
+      'accepted',
+    );
+    const h = await openLevel(accepted, files);
+    expect(screen.getByText(t('review.merge.concluded'))).toBeTruthy();
+    expect(h.review.derived.proposal.value?.status).toBe('open');
+  });
+
+  it('G3: while its merge is in progress the open proposal has no such notice', async () => {
+    connect(OWN);
+    const { proposal, files } = mergeProposal(current());
+    await openLevel(proposal, files);
+    expect(screen.queryByText(t('review.merge.concluded'))).toBeNull();
+  });
+
+  it('a merge started in the terminal keeps the terminal sentence', async () => {
+    connect({ ...OWN, ownMerge: false, proposalId: null });
+    await applied();
+    expect(document.querySelector('.review-merge-end')?.textContent).toContain(
+      'git add .',
+    );
   });
 });

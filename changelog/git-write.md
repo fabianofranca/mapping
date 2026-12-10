@@ -26,6 +26,9 @@
 
 ## Corrigido
 
+- The review of a merge proposal: while the app's merge is in progress the "Proposal applied" line points to **Commit merge…** in the History window (the terminal `git add .` and `git commit` only as an alternative); once the merge is committed, in the app or in the terminal, the line goes away, and an open merge proposal whose merge was concluded says "This merge is already concluded: the proposal no longer applies" and cannot be applied.
+- Test scripts: R107.12 no longer conflicts (the remote branch adds `REMOTE.md` instead of editing the README); R107.6, R107.14, R107.15, R107.18 and R107.21 match what the app shows; `cloud-up.sh` runs `npm ci` before its first `cloud.mjs` call, and the permission helper knows the button of Chrome's save-changes bubble, in pt-BR and en-US.
+
 - **Prepare merge** that fails on a write (for example the browser refusing a file handle with a `SecurityError`) now puts everything back: the working files, the index, `ORIG_HEAD`, `MERGE_MSG` and `MERGE_MODE` are as they were and no `MERGE_HEAD` is left, so trying again works; the write permission is also asked on the folder handle the writer uses.
 - Commit dialog: it refuses with "The branch moved; nothing was committed" when `HEAD` moved after the dialog was opened, instead of committing on top of the new `HEAD`.
 - Merge branch: "N commits ahead" is 0 ("already merged") for branches already contained in the current branch when the commits share a timestamp, and every count equals `git rev-list --count`; the Local list no longer shows the current branch.

@@ -8,6 +8,7 @@ import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
 import { CommitDialog } from '../history/CommitDialog';
 import { useProjectHistory } from '../history/useMergeInProgress';
+import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
 import { MergeApplyButton } from './MergeApplyButton';
@@ -72,6 +73,17 @@ function applyBlockedReason(
 export function useApplyState() {
   const { review, store } = useEditor();
   const d = review.derived;
+  const end = useMergeEnd(d.proposal.value);
+  if (end === 'concluded' && d.proposal.value?.status === 'open') {
+    return {
+      label: t('review.applyCount', { count: d.counts.value.acceptedPending }),
+      disabled: true,
+      tooltip: t('review.merge.concluded'),
+      blocked: false,
+      issues: 0,
+      conclude: false,
+    };
+  }
   const counts = d.counts.value;
   const validation = d.validation.value;
   const canApply = d.canApply.value;

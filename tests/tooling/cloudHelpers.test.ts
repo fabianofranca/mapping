@@ -112,6 +112,21 @@ describe('scripts/testing/: cloud helpers (TR1)', () => {
     }
   });
 
+  it('cloud-up.sh runs npm ci before the first cloud.mjs call (a fresh checkout has no playwright, GWF2 G6)', () => {
+    const code = codeLines(read(CLOUD_UP));
+    const ci = code.indexOf('run_logged npm ci');
+    const mark = code.indexOf('mark ambiente start');
+    expect(ci).toBeGreaterThan(-1);
+    expect(mark).toBe(-1);
+    expect(code).toContain('ambiente start %s');
+  });
+
+  it("the permission helper knows Chrome's save-changes bubble button in both languages (GWF2 G6)", () => {
+    const py = read('scripts/testing/atspi-allow.py');
+    expect(py).toContain("'Salvar alterações'");
+    expect(py).toContain("'Save changes'");
+  });
+
   it('cloud-up.sh never runs pkill -f chrome as a command (closes through CDP, recipe 3)', () => {
     expect(codeLines(read(CLOUD_UP))).not.toContain('pkill -f chrome');
     expect(read(CLOUD_UP)).toContain('Browser.close');

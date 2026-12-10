@@ -3598,6 +3598,18 @@ export const PORTUGUESE_LINES: readonly LineException[] = [
   },
   // ID10 sweep: line entries added by area A3
   {
+    path: 'scripts/testing/atspi-allow.py',
+    pattern: /Salvar alterações/,
+    reason:
+      "the button of Chrome's own pt-BR permission bubble, which the helper clicks (runtime data of the browser)",
+  },
+  {
+    path: 'tests/tooling/cloudHelpers.test.ts',
+    pattern: /Salvar alterações/,
+    reason:
+      "the button name of Chrome's pt-BR bubble that the test looks for in the helper",
+  },
+  {
     path: 'tests/tooling/cloudHelpers.test.ts',
     pattern: /'ãé✅'|'ç'/,
     reason:
@@ -3649,7 +3661,7 @@ export const PORTUGUESE_LINES: readonly LineException[] = [
   {
     path: 'docs/TESTING.md',
     pattern:
-      /Sair da página\?|Sair do site\?|Selecione onde|Selecione uma pasta|Não permitir|contém\s.*arquivos do sistema|Permitir que este site|Aviso: este site pode conferir/,
+      /Sair da página\?|Sair do site\?|Selecione onde|Selecione uma pasta|Não permitir|contém\s.*arquivos do sistema|Permitir que este site|Aviso: este site pode conferir|Salvar alterações/,
     reason:
       "titles and buttons of Chrome's own dialogs in pt-BR, which the cloud recipes look for (runtime data of the browser)",
   },
