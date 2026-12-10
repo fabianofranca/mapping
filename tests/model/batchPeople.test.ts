@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
   addTypedAnnotation,
+  applyFormatResult,
   approximateMeasurer,
   componentMinSize,
   componentTypes,
@@ -237,5 +238,36 @@ describe('the intent tree reader measures with the names', () => {
     expect(JSON.stringify(entries[0]!.tree).includes('"slot":"after"')).toBe(
       bare.get('K1') === 'after',
     );
+  });
+});
+
+describe('a format plugin result', () => {
+  function widthAfterFormat(people: PeopleLookup | undefined): number {
+    const outcome = applyFormatResult(
+      lib.base,
+      {
+        operations: [
+          {
+            op: 'create_marking',
+            as: '$bar',
+            container: 'I1',
+            rect: rect(20, 20, 10, 10),
+            annotation: { type: `${SPEC}/bar`, values: { note: MENTION } },
+          },
+        ],
+      },
+      {
+        input: { project: { name: 'Demo' } },
+        catalog: lib.catalog,
+        measure: approximateMeasurer,
+        ...(people ? { people } : {}),
+      },
+    );
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.error));
+    return projectIndex(outcome.project).markings.get(outcome.created[0]!.id)!.rect.width;
+  }
+
+  it('lays out the component with the width of the names', () => {
+    expect(widthAfterFormat(LOOKUP)).toBeLessThan(widthAfterFormat(undefined));
   });
 });
