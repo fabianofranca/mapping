@@ -26,6 +26,13 @@ Each row of **Properties** is itself a reference target, with the tags `data-fie
 
 The agent never has to search for a name. On any annotation, `refs` lists what it points to (its **Declared in**, the **Mapped type** of its supertypes and properties) and `backlinks` lists what points to it: the nested declarations, the subtypes and the markings of other layers that target one of its properties. Reading a sealed hierarchy is the `backlinks` of the sealed declaration; reading what a type is made of is its `refs`. The same two lists apply to a property row, which is the target of the references from other layers.
 
+## Relations
+
+A **Relation** is an arrow between two declarations. It is the one type of the library that applies to arrows: annotate the arrow (`create_arrow`, then the Relation annotation), not a card. Its **Kind** (`extends`, `implements`, `composition`, `aggregation`, `association` or `dependency`) picks the markers, the line and the color; the arrow's **name** is the label (`extends`, `implements`, `items · 1..*`, `uses`). The kinds, the direction and the naming are in [`relation.md`](relation.md).
+
+- **The Kind is a modeling choice.** The person or the agent makes it: composition and aggregation are written the same way in Kotlin, so no field tells them apart.
+- **A filled `typeRef` and a parameter type are only hints.** A `supertypes[].typeRef` hints `extends` or `implements`, a `properties[].typeRef` hints association, composition or aggregation, and the type of a function parameter hints a dependency. An agent may use them to propose arrows to the user (`create_arrow` with a `name`, then the Relation annotation); the tool never creates one.
+
 ## Drawing
 
 The library draws each declaration as a card and follows the **drawing mode** of the project or of the container (**Drawing mode** in the app; `drawingMode` of `update_project` and `update_container` in the MCP). It has two modes, `light` and `dark`; with none chosen it draws `light`. The card is 240 units wide and as tall as its content, and a longer member wraps and makes the card taller.

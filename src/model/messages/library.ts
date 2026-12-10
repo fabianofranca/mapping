@@ -185,6 +185,7 @@ export const libraryMessages = {
   'library.patternSlotFull': 'the slot "{slot}" of "{typeId}" takes at most {max}',
   // Icons
   'library.iconMissing': 'the icon "{name}" does not exist in the icon set ({path})',
+  'library.inlineFormatUnknown': 'unknown inline format: {id}',
   'library.iconUnverifiable':
     'the icon "{name}" cannot be checked: the specialization does not declare icons',
   'library.iconOptionMissing':

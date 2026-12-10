@@ -484,6 +484,8 @@ const RUN_KEYS = [
   'icon',
   'baselineShift',
   'markdown',
+  'markup',
+  'format',
 ] as const;
 const ENUM_VALUES = {
   'layout.type': ['none', 'row', 'column'],

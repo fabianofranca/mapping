@@ -378,6 +378,21 @@ export interface SceneTextRun {
    * and leaves its box empty.
    */
   readonly icon?: GroupNode;
+  /**
+   * A mention chip's avatar (stage #4537): a circle of `diameter` px, 2 px from the chip's left edge and
+   * centered on its height, drawn before the name (the name starts at the run's `padding` horizontal).
+   * `initials` go on `color` (white, the run's family, weight 700, 0.45 × the diameter) unless `photo` is
+   * set and the host has that person's photo, which covers the circle. `person` (the profile id) and `photo`
+   * (its file name) are empty without a profile or a photo. A renderer that does not know it leaves the
+   * chip's background and name.
+   */
+  readonly avatar?: {
+    readonly initials: string;
+    readonly color: string;
+    readonly diameter: number;
+    readonly person: string;
+    readonly photo: string;
+  };
 }
 
 export interface TextNode extends NodeBase {

@@ -93,6 +93,9 @@ const MISSING_TODAY: string[] = [
   // `catalogPage` at the root (formatVersion 33, stage #4351, CP2; decision 11): no distributed library or example adopts
   // it in this stage. Covered by tests/fixtures/catalog-page/ (CP3), tests/model/catalogPage.test.ts and script R102.
   'spec:catalogPage',
+  // `inlineFormats` at the root (formatVersion 40, delivery #4300, workstream B; #4558's decision 19): no distributed library or
+  // example adopts it in this delivery. Covered by tests/model/specInlineFormats.test.ts, the package tests/fixtures/inline-format/ (tests/model/inlineFormatFixture.test.ts) and script R109.
+  'spec:inlineFormats',
   // `notes` on a type (formatVersion 38, stage #4355, FN1; decision 23): no distributed library or example adopts it in
   // this stage. Covered by tests/fixtures/catalog-page/, tests/model/specNotes.test.ts and tests/mcp/getComponentNotes.test.ts.
   'spec:layers[].annotationTypes[].notes',
@@ -289,6 +292,11 @@ const MISSING_TODAY: string[] = [
   'component:font.fitSizes',
   'component:run.icon',
   'component:run.baselineShift',
+  // The `markup` run item (component formatVersion 4, delivery #4300, workstream B, B2; decision 19 of #4558): no
+  // distributed library adopts it in this stage. Covered by tests/model/components/markupRuns.test.ts, the package
+  // tests/fixtures/inline-format/ (tests/model/inlineFormatFixture.test.ts) and script R109.
+  'component:run.markup',
+  'component:run.format',
   // Tokens (formatVersion 15, stage #747, CF5): the `tokens` root already has an example in the Material 3 library
   // (stage #833, M1); `$token` in the components of the other libraries does not yet. Covered by
   // tests/model/specTokens.test.ts, tests/model/components/tokens.test.ts, libraryTokens.test.ts and

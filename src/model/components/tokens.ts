@@ -275,7 +275,7 @@ export function isFormatColor(text: string): boolean {
  * The color with its alpha multiplied by `alpha` (0 to 1), in `#rrggbbaa`. `none`, `transparent`
  * and anything that is not an understood color stay as they are.
  */
-function withAlpha(color: string, alpha: number): string {
+export function withAlpha(color: string, alpha: number): string {
   const text = color.trim();
   const rgba = parseFormatColor(text);
   if (!rgba) return color;
@@ -465,6 +465,38 @@ function hasTokenRef(node: unknown): boolean {
   return Object.values(node).some(hasTokenRef);
 }
 
+/**
+ * The component with the `$token`s of its template and of its attached inline formats (`resolvedInlineFormats`, whose
+ * tag styles are drawn in the instance's drawing mode) resolved; the component itself when it has none.
+ */
+function withTokens(component: ComponentFile, tokens: ResolvedTokens): ComponentFile {
+  const { template, resolvedInlineFormats: formats, tokenTables } = component;
+  const inTemplate = hasTokenRef(template);
+  const inFormats = formats !== undefined && hasTokenRef(formats);
+  if (!inTemplate && !inFormats) return component;
+  return {
+    ...component,
+    ...(inTemplate
+      ? {
+          template: substitute(
+            template,
+            tokens,
+            tokenTables,
+          ) as ComponentFile['template'],
+        }
+      : {}),
+    ...(inFormats
+      ? {
+          resolvedInlineFormats: substitute(
+            formats,
+            tokens,
+            tokenTables,
+          ) as ComponentFile['resolvedInlineFormats'],
+        }
+      : {}),
+  };
+}
+
 const cache = new WeakMap<ComponentFile, WeakMap<ResolvedTokens, ComponentFile>>();
 
 /**
@@ -481,16 +513,7 @@ export function applyTokens(
   cache.set(component, byTokens);
   const hit = byTokens.get(tokens);
   if (hit !== undefined) return hit;
-  const result = hasTokenRef(component.template)
-    ? {
-        ...component,
-        template: substitute(
-          component.template,
-          tokens,
-          component.tokenTables,
-        ) as ComponentFile['template'],
-      }
-    : component;
+  const result = withTokens(component, tokens);
   byTokens.set(tokens, result);
   return result;
 }

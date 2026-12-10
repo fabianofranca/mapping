@@ -6,6 +6,7 @@ import { locale } from '../store/settings';
 import { memoizedTextMeasurer, textMeasurer } from '../store/textMeasure';
 import { withViewDrawingMode } from '../store/viewDrawingMode';
 import { useEditor } from '../ui/EditorContext';
+import { personPhotosOf } from '../storage/personPhotos';
 import { PreviewController, type PreviewOutline } from './PreviewController';
 
 const NO_OUTLINES: readonly PreviewOutline[] = [];
@@ -23,7 +24,7 @@ export function PreviewHost(props: {
   /** Rectangles outlined over the preview: what comes solid, what leaves dashed. */
   readonly outlines?: readonly PreviewOutline[];
 }) {
-  const { display, review, ui } = useEditor();
+  const { display, review, ui, session } = useEditor();
   const { components } = review;
   // The preview follows the drawing mode the person sees (stage #4347, decision 15): the project it
   // draws is `props.project` with the person's view over it, the same object without a view.
@@ -60,6 +61,7 @@ export function PreviewHost(props: {
       ...(latest.current.frame ? { frame: latest.current.frame } : {}),
       ...(latest.current.outlines ? { outlines: latest.current.outlines } : {}),
       ...(components.images ? { packageImages: components.images } : {}),
+      personPhotos: personPhotosOf(session.people),
     });
     controller.current = preview;
     // The drawings depend on the catalog, the fonts and the UI locale (`annotation.untitled`): the
@@ -82,7 +84,7 @@ export function PreviewHost(props: {
       preview.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [display, components]);
+  }, [display, components, session]);
 
   useEffect(() => {
     controller.current?.update({
