@@ -1640,3 +1640,9 @@ button.tree-toggle:hover {
   background: var(--color-accent);
   border-radius: var(--radius-full);
 }
+
+/* A windowed table (the List, stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
+.list-spacer td {
+  padding: 0;
+  border: 0;
+}
