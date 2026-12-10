@@ -137,7 +137,6 @@ describe('riskTriggers.mjs (RS1)', () => {
     ['docs/PROCESS.md', 'docs/PROCESS.md'],
     ['.github/workflows/ci.yml', '.github/workflows/'],
     ['scripts/release/a.mjs', 'scripts/release/'],
-    ['scripts/ci/distBudget.mjs', 'scripts/ci/distBudget.mjs'],
     ['mcp/version.ts', 'mcp/version.ts'],
     ['src/store/session.ts', 'src/store/session.ts'],
     ['pwa/csp.ts', 'pwa/csp.ts'],
@@ -172,12 +171,12 @@ describe('riskTriggers.mjs (RS1)', () => {
     expect(run('--base', 'base').out).toBe(`gatilho: ${name}: ${link}`);
   });
 
-  it('scripts/ci/dist-budget.json, which the raise writes, is not a trigger (stage #1594, decision 3)', () => {
-    write('scripts/ci/dist-budget.json', '{"indexHtmlMaxBytes": 1}\n');
+  it('scripts/ci/distBudget.mjs is no longer a trigger (stage #4973, decision 9)', () => {
+    write('scripts/ci/distBudget.mjs', 'a\n');
     git('add', '-A');
-    git('commit', '-qm', 'json');
+    git('commit', '-qm', 'script');
     git('tag', '-f', 'base');
-    expect(changed('scripts/ci/dist-budget.json', '1', '2')).toBe('nenhum gatilho');
+    expect(changed('scripts/ci/distBudget.mjs', 'a', 'b')).toBe('nenhum gatilho');
   });
 
   it('a trigger file renamed out of the path still counts', () => {

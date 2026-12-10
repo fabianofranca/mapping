@@ -969,9 +969,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     source: 'scripts/ci/contextUsage.mjs',
     group: 'script-output',
   },
-  { term: 'bug:', source: 'scripts/ci/distBudget.mjs', group: 'script-output' },
-  { term: 'nada a subir:', source: 'scripts/ci/distBudget.mjs', group: 'script-output' },
-  { term: 'sobe:', source: 'scripts/ci/distBudget.mjs', group: 'script-output' },
   { term: 'gatilho:', source: 'scripts/ci/riskTriggers.mjs', group: 'script-output' },
   {
     term: 'nenhum gatilho',

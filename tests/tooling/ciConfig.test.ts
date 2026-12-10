@@ -106,21 +106,6 @@ describe('deploy.yml runs the same as ci.yml before publishing', () => {
     expect(job).toMatch(/^ {4}if: .*!cancelled\(\).*needs\.build\.result == 'success'/m);
     expect(job).toContain('deploy-pages');
   });
-
-  it('the dist/index.html budget in a single place, with the size in the job summary', () => {
-    // Stage #1614 (decisions 1 and 2): the ceiling lives in `scripts/ci/dist-budget.json`, which
-    // `distBudget.mjs raise --write` raises without touching `.github/`. The number is not fixed here.
-    const data = JSON.parse(read('scripts/ci/dist-budget.json')) as {
-      indexHtmlMaxBytes: number;
-      history: string[];
-    };
-    expect(data.indexHtmlMaxBytes).toBeGreaterThan(0);
-    expect(data.indexHtmlMaxBytes % (16 * 1024)).toBe(0);
-    expect(data.history.length).toBeGreaterThan(0);
-    expect(ci).not.toMatch(/^\s*INDEX_HTML_MAX_BYTES: \d+/m);
-    expect(jobOf(ci, 'build')).not.toMatch(/^ {4}env:/m);
-    expect(ci).toContain('GITHUB_STEP_SUMMARY');
-  });
 });
 
 describe('Node pinned in the repository', () => {
