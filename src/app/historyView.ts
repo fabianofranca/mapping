@@ -106,6 +106,7 @@ export function projectHistory(open: OpenProject): GitHistory | null {
       folders: gitRepoFolders,
       openProject: session.store.committed,
       workingFiles: workingFilesOf(session.storage, () => session.store.committed.peek()),
+      flush: () => session.flush(),
     });
     histories.set(open, history);
     stoppers.set(open, syncView(open, history));

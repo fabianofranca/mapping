@@ -1,6 +1,6 @@
 import type { ConfigSettings } from '../storage/git/config';
 import type { RefIdentity } from '../storage/git/refs';
-import { readSetting } from '../utils/safeStorage';
+import { readSetting, writeSetting } from '../utils/safeStorage';
 import { identity } from './identity';
 
 // Who a ref write signs as in the reflog (decision 17 of stage #4763, the prefill order): the
@@ -55,4 +55,44 @@ export function reflogIdentity(
   return (
     configIdentity(config) ?? rememberedAuthor() ?? deviceIdentity() ?? FALLBACK_IDENTITY
   );
+}
+
+/** Where the commit dialog's author prefill came from (decision 17). */
+export type AuthorSource = 'config' | 'last' | 'profile' | 'none';
+
+export interface AuthorPrefill {
+  readonly name: string;
+  readonly email: string;
+  readonly source: AuthorSource;
+}
+
+/**
+ * The author the commit dialog starts with: `.git/config`'s `[user]`, else the last author used in
+ * this browser, else this device's identity; empty fields when none of them has one.
+ */
+export function authorPrefill(
+  config: Pick<ConfigSettings, 'userName' | 'userEmail'>,
+): AuthorPrefill {
+  const fromConfig = configIdentity(config);
+  if (fromConfig) return { ...fromConfig, source: 'config' };
+  const last = rememberedAuthor();
+  if (last) return { ...last, source: 'last' };
+  const device = deviceIdentity();
+  if (device) return { ...device, source: 'profile' };
+  return { name: '', email: '', source: 'none' };
+}
+
+/** Remembers the author of a commit for the next dialog (a browser without storage just forgets). */
+export function rememberAuthor(author: RefIdentity): void {
+  writeSetting(
+    GIT_AUTHOR_KEY,
+    JSON.stringify({ name: author.name, email: author.email }),
+  );
+}
+
+/** Why an author cannot sign a commit: a field is empty, or has `<`, `>` or a line break. */
+export function authorError(author: RefIdentity): 'name' | 'email' | null {
+  const bad = (text: string): boolean => text.trim() === '' || /[<>\r\n]/.test(text);
+  if (bad(author.name)) return 'name';
+  return bad(author.email) ? 'email' : null;
 }
