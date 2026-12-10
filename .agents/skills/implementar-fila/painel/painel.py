@@ -339,7 +339,7 @@ a not-started stage (`--force` only from the repository owner's queue on another
 removes the target queue's not-started row and refreshes its `meta.json` and the store `README.md` so decision 5 does not re-take it as `without reservation`).
 In store queue folders, creating a new row (`row`) or `reentra` without this queue's live reservation exits 2 with `no reservation: take #n first`.
 `reservations <store>` lists all reservations (`reserved|started|expired`); `show` prints `reservations:` and `without reservation:`;
-README adds a `## Reservations` section when any reservation exists.
+README adds a collapsed `Reservations` section when any reservation exists.
 Multi-queue slot rules (MQ4, decisions 22 to 26 of #4476): `slots_plan`, `conflict_checks`, `freed_marks`, `holder_outcome`, `open_deps`, `pair`, and `conflito --pasta`
 read the started, unmerged rows (and `concluída`/`merged` outcomes) of every other registered queue in the same store, read-only. Other queues' started stages enter `taking`
 (files, `(append)`, `APPEND_ONLY`, `pair` verdicts, `formato=`, schema, and exclusive) with reason suffix ` (queue <label>)`, while `busy`, `paralelo`, phase slots, and
@@ -4572,15 +4572,27 @@ def render_completed_section(q_rows, meta, repo):
     return lines
 
 
+def collapsible_section(title, body_lines):
+    """Wraps README body lines in `<details>`; the blank lines around the body keep Markdown rendering on GitHub."""
+    body = list(body_lines)
+    while body and body[-1] == "":
+        body.pop()
+    return ["<details>", f"<summary>{title}</summary>", "", *body, "", "</details>", ""]
+
+
 def render_rules_and_canaries_sections(meta):
-    lines = ["## Rules in Force", ""]
+    return render_rules_section(meta) + render_canaries_section(meta)
+
+
+def render_rules_section(meta):
+    lines = []
     raw_rules = meta.get("rules")
     active = [
         r for r in (raw_rules if isinstance(raw_rules, list) else [])
         if isinstance(r, dict) and not r.get("endedAt")
     ]
     if not active:
-        lines.extend(["—", ""])
+        lines.append("—")
     else:
         for r in active:
             rid = md_escape(r.get("id")) or "?"
@@ -4589,16 +4601,18 @@ def render_rules_and_canaries_sections(meta):
             saida = md_escape(r.get("saida"))
             exit_suffix = f" _(exit: {saida})_" if saida else ""
             lines.append(f"- **{rid}** ({origin}): {texto}{exit_suffix}")
-        lines.append("")
+    return collapsible_section(f"Rules in Force ({len(active)})", lines)
 
-    lines.extend(["## Canaries", ""])
+
+def render_canaries_section(meta):
+    lines = []
     raw_canaries = meta.get("canarios")
     canaries = [
         c for c in (raw_canaries if isinstance(raw_canaries, list) else [])
         if isinstance(c, dict)
     ]
     if not canaries:
-        lines.extend(["—", ""])
+        lines.append("—")
     else:
         for c in canaries:
             cid = md_escape(c.get("id")) or "?"
@@ -4625,31 +4639,26 @@ def render_rules_and_canaries_sections(meta):
                 f"- **{cid}** ({role}: {src} -> {target}) — {counted}/{n_total}, "
                 f"reworks {reworks}/{volta}, state: {state}, verdict: **{verdict}**{note}"
             )
-        lines.append("")
-    return lines
+    return collapsible_section(f"Canaries ({len(canaries)})", lines)
 
 
 def render_recent_log_section(log_entries):
-    lines = ["## Recent Log", ""]
+    lines = []
     recent = list(reversed(log_entries[-RECENT_LOG_MD_LIMIT:]))
     if not recent:
-        lines.extend(["—", ""])
-        return lines
+        lines.append("—")
     for entry in recent:
         raw_at = str(entry.get("at") or "").replace("`", "").strip()
         at_text = md_escape(raw_at) or "—"
         body_text = md_escape(entry.get("text")) or "—"
         lines.append(f"- `{at_text}` — {body_text}")
-    lines.append("")
-    return lines
+    return collapsible_section(f"Recent Log ({len(recent)})", lines)
 
 
 def render_owner_commands_section(cfg):
     raw_owner = str(cfg.get("owner_login") or "").strip() or DEFAULT_OWNER_LOGIN
     safe_owner = md_escape(raw_owner).replace("`", "") or DEFAULT_OWNER_LOGIN
     lines = [
-        "## Owner Commands",
-        "",
         f"> **Governance:** Commands posted on this Control Tower issue are accepted strictly from `@{safe_owner}` (`owner_login`). Comments from any other GitHub user are ignored.",
         "",
         "| Command | Action |",
@@ -4657,8 +4666,7 @@ def render_owner_commands_section(cfg):
     ]
     for cmd_syntax, desc in CONTROL_TOWER_COMMANDS:
         lines.append(f"| {cmd_syntax} | {desc} |")
-    lines.append("")
-    return lines
+    return collapsible_section("Owner Commands", lines)
 
 
 def render_queue_body_lines(q_rows, meta, log_entries, cfg, repo):
@@ -4718,13 +4726,11 @@ def render_multi_queue_markdown(store_root, queues, cfg, repo):
 
 
 def render_reservations_section(store_root, queues, current_now):
-    """Renders the README `## Reservations` section, or returns [] when no reservation exists (decision 21)."""
+    """Renders the README collapsed `Reservations` section, or returns [] when no reservation exists (decision 21)."""
     items = list_reservations(store_root)
     if not items:
         return []
     lines = [
-        "## Reservations",
-        "",
         "| Stage | Queue | Owner | Status | Until |",
         "| :--- | :--- | :--- | :--- | :--- |",
     ]
@@ -4736,8 +4742,7 @@ def render_reservations_section(store_root, queues, current_now):
         state = reservation_status(res, find_queue_row(store_root, q_entry, res["issue"]), current_now)
         until = format_hhmm(res["expires_at"])
         lines.append(f"| {res['issue']} | {label} | @{login} | {state} | `{until}Z` |")
-    lines.append("")
-    return lines
+    return collapsible_section(f"Reservations ({len(items)})", lines)
 
 
 def render_store_readme_markdown(state_dir, cfg, repo, tower=False):
