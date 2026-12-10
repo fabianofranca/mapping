@@ -23,6 +23,7 @@ import {
 import {
   layoutRuns,
   measureRichText,
+  mentionChipGeometry,
   minContentRuns,
   type RichBase,
   type RichRun,
@@ -815,5 +816,73 @@ describe('reading direction in the runs (R2, #1107)', () => {
     const rtl = scene.runLayout!.lines[0]!.pieces.map((p) => p.x);
     expect(ltr[0]!).toBeLessThan(ltr[1]!);
     expect(rtl[0]!).toBeGreaterThan(rtl[1]!);
+  });
+});
+
+// C2 of #4300 (#4537, decision 5): the mention chip's leading box (the avatar and the gap before the
+// name) and its own right padding, in the width, the wrapping and the ellipsis.
+describe('mention chip (leading box and right padding)', () => {
+  const height = BASE.lineHeight + 2;
+  const geometry = mentionChipGeometry(BASE.lineHeight);
+  const mention = (text: string): RichRun => ({
+    text,
+    font: { ...FONT, weight: 600 },
+    chip: { padding: [1, geometry.nameX], trail: geometry.trail },
+  });
+  const nameWidth = (text: string): number =>
+    approximateMeasurer(text, { ...FONT, weight: 600, lineHeight: BASE.lineHeight })
+      .width;
+
+  it('the geometry follows decision 5', () => {
+    expect(geometry.height).toBeCloseTo(height, 6);
+    expect(geometry.radius).toBeCloseTo(height / 2, 6);
+    expect(geometry.diameter).toBeCloseTo(height - 4, 6);
+    expect(geometry.avatarX).toBe(2);
+    expect(geometry.avatarY).toBe(2);
+    expect(geometry.nameX).toBeCloseTo(2 + (height - 4) + 4, 6);
+    expect(geometry.trail).toBe(8);
+  });
+
+  it('the piece is leading box + name + the right padding, as tall as the line + 2', () => {
+    const layout = layoutRuns([mention('Ana')], BASE, approximateMeasurer, 300);
+    const piece = layout.lines[0]!.pieces[0]!;
+    expect(piece.chip).toBe(true);
+    expect(piece.width).toBeCloseTo(geometry.nameX + nameWidth('Ana') + 8, 6);
+    expect(piece.height).toBeCloseTo(height, 6);
+    expect(layout.width).toBeCloseTo(piece.width, 6);
+  });
+
+  it('a chip that does not fit goes whole to the next line', () => {
+    const runs = [run('aaaa bbbb cccc '), mention('Bruno Lima')];
+    const chipWidth = geometry.nameX + nameWidth('Bruno Lima') + 8;
+    const layout = layoutRuns(runs, BASE, approximateMeasurer, chipWidth + 20);
+    expect(layout.lines.length).toBe(2);
+    expect(layout.lines[1]!.pieces[0]!.chip).toBe(true);
+    expect(layout.lines[1]!.pieces[0]!.text).toBe('Bruno Lima');
+  });
+
+  it('is never cut by ellipsis: it leaves whole', () => {
+    const runs = [run('start '), mention('Bruno Lima')];
+    const chipWidth = geometry.nameX + nameWidth('Bruno Lima') + 8;
+    const layout = layoutRuns(
+      runs,
+      { ...BASE, ellipsis: true, maxLines: 1 },
+      approximateMeasurer,
+      chipWidth - 5,
+    );
+    const texts = layout.lines[0]!.pieces.map((p) => p.text);
+    expect(texts.every((t) => t !== 'Bruno Lima' && !t.startsWith('Bruno'))).toBe(true);
+    expect(texts.join('').endsWith('…')).toBe(true);
+  });
+
+  it('the hug width and the lines equal the measured layout', () => {
+    const runs = [run('see '), mention('Ana'), run(' and '), mention('Bruno Lima')];
+    const measured = measureRichText(runs, BASE, approximateMeasurer);
+    const layout = layoutRuns(runs, BASE, approximateMeasurer, measured.width);
+    expect(layout.lines.map((l) => l.pieces.map((p) => p.text).join(''))).toEqual(
+      measured.lines,
+    );
+    expect(layout.width).toBeCloseTo(measured.width, 6);
+    expect(minContentRuns(runs, BASE, approximateMeasurer)).toBeGreaterThan(0);
   });
 });

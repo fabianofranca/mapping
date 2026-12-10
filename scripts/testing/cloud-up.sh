@@ -189,8 +189,6 @@ if [ "$RESTART_CHROME" -eq 1 ]; then
   exit 0
 fi
 
-node "$REPO_DIR/scripts/testing/cloud.mjs" mark ambiente start
-
 ensure_packages
 
 cd "$REPO_DIR"
@@ -209,6 +207,8 @@ run_logged() {
   fi
 }
 run_logged npm ci
+# `cloud.mjs` imports playwright, which only exists after `npm ci` (a fresh checkout has no `node_modules`).
+node "$REPO_DIR/scripts/testing/cloud.mjs" mark ambiente start
 run_logged npm run build
 
 # The redirection goes on the whole group: the subshell that waits for the server also lets go of the pipe of whoever

@@ -37,19 +37,25 @@ export function normalizeDoc(doc: ComposerDoc): ComposerPart[] {
 
 /**
  * The document's markdown: the raw text and, for each chip, `formatCitation(label, url)`, with no
- * extra space. A chip with an empty label saves `emptyLabel`.
+ * extra space; a mention part glued to the text before it gets one space, to stay a mention. A chip with an empty label saves `emptyLabel`.
  */
 export function composerToMarkdown(
   doc: ComposerDoc,
   emptyLabel: string = DEFAULT_EMPTY_LABEL,
 ): string {
-  return doc
-    .map((part) => {
-      if (part.type === 'text') return part.text;
-      if (part.type === 'mention') return formatMention(part.email);
-      return formatCitation(part.label === '' ? emptyLabel : part.label, part.url);
-    })
-    .join('');
+  let out = '';
+  for (const part of doc) {
+    if (part.type === 'text') out += part.text;
+    else if (part.type === 'mention')
+      out += mentionSeparator(out) + formatMention(part.email);
+    else out += formatCitation(part.label === '' ? emptyLabel : part.label, part.url);
+  }
+  return out;
+}
+
+/** One space when the markdown so far ends in a non-whitespace character: a mention glued to it would stay text. */
+function mentionSeparator(written: string): string {
+  return written !== '' && !/\s$/.test(written) ? ' ' : '';
 }
 
 // ------------------------------------------------------------------ reading the link

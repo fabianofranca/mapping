@@ -1,6 +1,11 @@
 // The mention inbox (stage #4149, MN6, decision 20): the items of one person's email, of three kinds, with their keys.
 import { describe, expect, it } from 'vitest';
-import { mentionInbox, type Thread, type ThreadAuthor } from '../../src/model';
+import {
+  mentionInbox,
+  textSignature,
+  type Thread,
+  type ThreadAuthor,
+} from '../../src/model';
 import { ANA, BRUNO, project } from '../support/mentionProject';
 import { AGENT, T0, T1, T2, sampleThread } from './threadFixtures';
 
@@ -40,6 +45,31 @@ describe('the text items', () => {
 
   it('ignores a field that does not take mentions', () => {
     expect(mentionInbox(project({ body: '@[ana@x.org]' }), [], ANA)).toEqual([]);
+  });
+});
+
+describe('the signature of a text item', () => {
+  const signatureOf = (note: string) =>
+    mentionInbox(project({ note }), [], ANA)[0]?.signature;
+
+  it('is the 32-bit FNV-1a, in hex, of the field text', () => {
+    expect(textSignature('')).toBe('811c9dc5');
+    expect(textSignature('a')).toBe('e40c292c');
+    expect(signatureOf('@[ana@x.org]')).toMatch(/^[0-9a-f]{8}$/);
+    expect(signatureOf('@[ana@x.org]')).toBe(signatureOf('@[ana@x.org]'));
+  });
+
+  it('differs when the text changes and still mentions the person', () => {
+    expect(signatureOf('@[ana@x.org] please')).not.toBe(signatureOf('@[ana@x.org]'));
+    expect(signatureOf('see @[ana@x.org]')).not.toBe(signatureOf('@[ana@x.org] see'));
+  });
+
+  it('is empty on an assigned item and on a message item', () => {
+    const [assigned] = mentionInbox(project({ owner: 'ana@x.org' }), [], ANA);
+    expect(assigned?.signature).toBe('');
+    const [message] = mentionInbox(project({}), [thread('hi @[ana@x.org]')], ANA);
+    expect(message?.kind).toBe('message');
+    expect(message?.signature).toBe('');
   });
 });
 

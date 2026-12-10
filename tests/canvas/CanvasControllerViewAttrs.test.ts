@@ -245,6 +245,8 @@ describe('CanvasController: data-viewport e data-selection-box', () => {
     expect(changed).toContain('data-selection-box');
     // `data-drawn-markings` may legitimately change with the view (culling); the rest did not.
     changed.delete('data-drawn-markings');
+    // The markers count the whole arrows, which also follow the level of detail of the view.
+    changed.delete('data-arrows-markers');
     expect([...changed].sort()).toEqual(['data-selection-box', 'data-viewport']);
     controller.zoomBy(1);
     flush();

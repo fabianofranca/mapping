@@ -17,15 +17,19 @@ export function clearPaletteDragGhost(): void {
   host = null;
 }
 
+/** Moves the drag chip so that its center sits under the pointer (client pixels). */
+export function movePaletteDragGhost(x: number, y: number): void {
+  if (!host) return;
+  host.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+}
+
 /**
- * Sets the drag image of a Palette type: a small chip with the type's name (and the container
- * icon), centered under the cursor. Built with JSX in a host off the screen; it only lives for
- * the browser's snapshot, so it is removed right after `dragstart` returns.
+ * Shows the drag chip of a Palette type: a small live chip with the type's name (and the
+ * container icon), centered under the pointer and moved on every pointer move
+ * (`movePaletteDragGhost`) until `clearPaletteDragGhost` removes it. Built with JSX; no
+ * `setDragImage`.
  */
-export function setPaletteDragImage(
-  dataTransfer: DataTransfer,
-  type: PaletteDragType,
-): void {
+export function showPaletteDragGhost(type: PaletteDragType, x: number, y: number): void {
   clearPaletteDragGhost();
   const el = document.createElement('div');
   el.className = 'palette-drag-ghost';
@@ -39,9 +43,5 @@ export function setPaletteDragImage(
   );
   document.body.appendChild(el);
   host = el;
-  const { width, height } = el.getBoundingClientRect();
-  dataTransfer.setDragImage(el, width / 2, height / 2);
-  setTimeout(() => {
-    if (host === el) clearPaletteDragGhost();
-  }, 0);
+  movePaletteDragGhost(x, y);
 }
