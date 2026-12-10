@@ -1,4 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inflateSync } from 'node:zlib';
 import { signal, type Signal } from '@preact/signals';
 import {
@@ -23,6 +25,13 @@ import { MemoryDirectory } from '../storage/memoryFs';
 
 // The History state of stage #3219 (GH3, decisions 3, 4, 7, 10 and 11): the rows and their
 // summaries, Uncommitted changes, the selection rules and the synthetic proposal's id.
+
+// jsdom has neither `crypto.subtle` nor `CompressionStream`; the writer is the same code as the app's.
+beforeAll(() => {
+  vi.stubGlobal('crypto', webcrypto);
+  vi.stubGlobal('CompressionStream', NodeCompressionStream);
+});
+afterAll(() => vi.unstubAllGlobals());
 
 const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
 const fixtures: GitFixture[] = [];
@@ -66,7 +75,7 @@ function nextProject(base: Project): Project {
 
 interface Seed {
   readonly fixture: GitFixture;
-  readonly memory: MemoryDirectory;
+  memory: MemoryDirectory;
   readonly base: Project;
   readonly next: Project;
   readonly c1: string;
@@ -92,14 +101,20 @@ const NO_FILES: SnapshotFiles = {
   listFiles: async () => [],
 };
 
-function fakeFolders(result: RepoFolderResult): GitRepoFolders {
+function fakeFolders(
+  result: RepoFolderResult,
+  write: {
+    can?: 'granted' | 'prompt' | 'denied' | 'unavailable';
+    allow?: boolean;
+  } = {},
+): GitRepoFolders {
   return {
     supported: () => true,
     locate: async () => result,
     pick: async () => result,
     request: async () => true,
-    canWrite: async () => 'unavailable',
-    allowWrite: async () => false,
+    canWrite: async () => write.can ?? 'unavailable',
+    allowWrite: async () => write.allow ?? false,
   };
 }
 
@@ -712,5 +727,207 @@ describe('the synthetic proposal', () => {
     );
     expect(historyProposalId('aaaaaaa1111', 'working')).toBe('history-aaaaaaa-working');
     expect(historyProposalId('empty', 'bbbbbbb2222')).toBe('history-empty-bbbbbbb');
+  });
+});
+
+describe('branches and writing (stage #4763, GW2)', () => {
+  const writable = (s: Seed, allow = true) =>
+    fakeFolders(
+      { status: 'ok', root: s.memory, path: ['projeto'] },
+      { can: 'granted', allow },
+    );
+
+  async function open(s: Seed, allow = true) {
+    const history = connected(s, signal<Project | null>(s.next), {
+      folders: writable(s, allow),
+    });
+    await history.connect();
+    await history.idle();
+    return history;
+  }
+
+  it('reads the current branch and the branch list after connecting', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    const history = await open(s);
+    expect(history.branch.value).toEqual({
+      ref: 'refs/heads/main',
+      name: 'main',
+      hash: s.c3,
+    });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['main']);
+  });
+
+  it('lists a branch made on disk after a refresh', async () => {
+    const s = await seed();
+    const history = await open(s);
+    s.fixture.git('branch', 'later', s.c1);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh({ force: true });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['later', 'main']);
+  });
+
+  it('gives null ref and name on a detached HEAD', async () => {
+    const s = await seed();
+    s.fixture.git('checkout', '-q', '--detach', 'HEAD~1');
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    expect(history.branch.value).toEqual({ ref: null, name: null, hash: s.c2 });
+  });
+
+  it('follows the folder permission: unknown, then granted', async () => {
+    const s = await seed();
+    const history = connected(s, signal<Project | null>(s.next), {
+      folders: writable(s),
+    });
+    expect(history.writeAccess.value).toBe('unknown');
+    expect(history.canWrite.value).toBe(false);
+    await history.connect();
+    await history.idle();
+    expect(history.writeAccess.value).toBe('granted');
+    expect(history.canWrite.value).toBe(true);
+  });
+
+  it('is not writable when the folder says unavailable or denied; prompt can ask', async () => {
+    const s = await seed();
+    const result: RepoFolderResult = { status: 'ok', root: s.memory, path: ['projeto'] };
+    const expected = [
+      ['unavailable', false],
+      ['denied', false],
+      ['prompt', true],
+    ] as const;
+    for (const [can, writes] of expected) {
+      const history = connected(s, signal<Project | null>(s.next), {
+        folders: fakeFolders(result, { can }),
+      });
+      await history.connect();
+      expect(history.writeAccess.value).toBe(can);
+      expect(history.canWrite.value).toBe(writes);
+    }
+  });
+
+  it('creates a branch at HEAD without switching', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'feature/x',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'feature/x', switched: false });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual([
+      'feature/x',
+      'main',
+    ]);
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '-v')).toMatch(
+      new RegExp(`feature/x\\s+${s.c3.slice(0, 7)}`),
+    );
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+  });
+
+  it('switches HEAD to the new branch when asked, from the current commit', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'topic',
+      from: { kind: 'current' },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'topic', switched: true });
+    expect(history.branch.value?.name).toBe('topic');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('topic');
+  });
+
+  it('never switches when created from another commit', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'old',
+      from: { kind: 'commit', hash: s.c1 },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'old', switched: false });
+    expect(history.branch.value?.name).toBe('main');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'old').trim()).toBe(s.c1);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+  });
+
+  it('answers an unknown commit with error', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'ghost',
+      from: { kind: 'commit', hash: 'f'.repeat(40) },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'error' });
+  });
+
+  it('refuses an invalid name and an existing one, writing nothing', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const bad = await history.createBranch({
+      name: 'a b',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(bad).toEqual({ status: 'invalid', error: { rule: 'space', name: 'a b' } });
+    const same = await history.createBranch({
+      name: 'main',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(same).toEqual({ status: 'invalid', error: { rule: 'exists', name: 'main' } });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['main']);
+  });
+
+  it('answers permission and writes nothing when the write permission is refused', async () => {
+    const s = await seed();
+    const history = await open(s, false);
+    const outcome = await history.createBranch({
+      name: 'nope',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'permission' });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '--list', 'nope').trim()).toBe('');
+  });
+
+  it('asks for the permission before anything else is awaited', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const allow = vi.fn(async () => true);
+    const folders = { ...writable(s), allowWrite: allow };
+    const again = connected(s, signal<Project | null>(s.next), { folders });
+    await again.connect();
+    const pending = again.createBranch({
+      name: 'sync',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(allow).toHaveBeenCalledTimes(1);
+    await pending;
+    expect(history).toBeDefined();
+  });
+
+  it('refuses on a repository with index.lock', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const git = history.repo()?.gitDir;
+    if (!git) throw new Error('no repo');
+    await git.getFileHandle('index.lock', { create: true });
+    const outcome = await history.createBranch({
+      name: 'locked',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'index-lock' },
+    });
   });
 });

@@ -12,8 +12,14 @@ import {
 import type { Inflate } from '../storage/git/inflate';
 import { openGitRepo, type GitRepo } from '../storage/git/repo';
 import type { SnapshotFiles } from '../storage/git/snapshotStorage';
+import { listBranches, type BranchList } from '../storage/git/branches';
 import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders';
 import { reportError } from '../utils/report';
+import {
+  newBranchSafely,
+  type NewBranchOutcome,
+  type NewBranchRequest,
+} from './gitNewBranch';
 import {
   EMPTY_ID,
   WORKING_ID,
@@ -25,6 +31,22 @@ import {
 
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
+export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
+
+/** The branch `HEAD` is on: `ref` and `name` are `null` when `HEAD` is detached. */
+export interface CurrentBranch {
+  /** `refs/heads/main`. */
+  readonly ref: string | null;
+  /** `main`. */
+  readonly name: string | null;
+  readonly hash: string | null;
+}
+
+/** Can the app write the repository? `unknown` until the connection is ready. */
+export type WriteAccess = 'unknown' | 'granted' | 'prompt' | 'denied' | 'unavailable';
+
+const NO_BRANCHES: BranchList = { local: [], remotes: [] };
+const HEADS = 'refs/heads/';
 
 // The History state (stage #3219, GH3, decisions 3, 4, 7, 10 and 11): the repository's connection,
 // the listed rows and their summaries (computed in the background, one at a time, cached by the
@@ -86,6 +108,19 @@ export interface GitHistory {
   refresh(options?: { readonly force?: boolean }): Promise<void>;
   /** `true` from the start of a reload to its swap or failure (a stamp check alone does not set it). */
   readonly refreshing: ReadonlySignal<boolean>;
+  /** The branch `HEAD` is on; `null` until the connection is ready. Follows every attach and reload. */
+  readonly branch: ReadonlySignal<CurrentBranch | null>;
+  /** The local and remote-tracking branches; empty until the connection is ready. */
+  readonly branches: ReadonlySignal<BranchList>;
+  /** The write permission of the repository's folder, read after every attach and reload. */
+  readonly writeAccess: ReadonlySignal<WriteAccess>;
+  /** `granted` or `prompt` (a click can ask): the write actions show; otherwise they stay hidden. */
+  readonly canWrite: ReadonlySignal<boolean>;
+  /**
+   * Creates a branch (only from a click: it asks for the write permission first). Another commit
+   * as the start never switches. Reloads the list after a write.
+   */
+  createBranch(request: NewBranchRequest): Promise<NewBranchOutcome>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -154,6 +189,13 @@ function nextKeys(keys: readonly string[], key: string, additive: boolean): stri
   return [keys[0] as string, key];
 }
 
+/** What a repository says besides its commits. */
+interface Extras {
+  readonly branch: CurrentBranch;
+  readonly branches: BranchList;
+  readonly access: WriteAccess;
+}
+
 type Opened = { readonly repo: GitRepo } | { readonly refused: HistoryConnection };
 
 /** The repository in a folder, or why it cannot be read. */
@@ -215,7 +257,15 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   /** The time of the click that selected Uncommitted changes: the side keeps it while selected. */
   let workingAt = '';
 
+  const branch = signal<CurrentBranch | null>(null);
+  const branches = signal<BranchList>(NO_BRANCHES);
+  const writeAccess = signal<WriteAccess>('unknown');
+  const canWrite = computed(
+    () => writeAccess.value === 'granted' || writeAccess.value === 'prompt',
+  );
   let repo: GitRepo | null = null;
+  /** The folder that holds the repository's `.git`. */
+  let root: DirectoryHandleLike | null = null;
   let walk: HistoryWalk | null = null;
   let path: readonly string[] = [];
   let head: HistorySource | null = null;
@@ -461,6 +511,32 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       uncommitted.value = { status: 'none' };
       selection.value = { kind: 'none' };
       workingAtClick.value = null;
+      branch.value = null;
+      branches.value = NO_BRANCHES;
+      writeAccess.value = 'unknown';
+    });
+  };
+
+  /** The current branch, the branch list and the write permission of a repository. */
+  const readExtras = async (from: GitRepo): Promise<Extras> => {
+    const current = await from.readHead();
+    const access = await deps.folders.canWrite(deps.projectId, deps.projectHandle);
+    return {
+      branch: {
+        ref: current.ref,
+        name: current.ref?.startsWith(HEADS) ? current.ref.slice(HEADS.length) : null,
+        hash: current.hash,
+      },
+      branches: await listBranches(from),
+      access,
+    };
+  };
+
+  const applyExtras = (extras: Extras): void => {
+    batch(() => {
+      branch.value = extras.branch;
+      branches.value = extras.branches;
+      writeAccess.value = extras.access;
     });
   };
 
@@ -480,12 +556,15 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
         return;
       }
       repo = opened.repo;
+      root = result.root;
       path = result.path;
       walk = createHistoryWalk(repo, path);
       // Read before HEAD: a commit made while the rest loads shows as a changed stamp later.
       stamp = await stampOf(repo);
       head = await resolveHeadOf(repo, path);
+      const extras = await readExtras(repo);
       if (mine !== generation || disposed) return;
+      applyExtras(extras);
       connection.value = { status: 'ready' };
       scheduleUncommitted();
       await loadMore();
@@ -573,11 +652,14 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     const next = opened.repo;
     const nextStamp = await next.stamp();
     const nextHead = await resolveHeadOf(next, located.path);
+    const extras = await readExtras(next);
     const nextWalk = createHistoryWalk(next, located.path);
     const pages = await readPages(nextWalk, wanted);
     if (mine !== generation || disposed) return null;
     return {
       repo: next,
+      root: located.root,
+      extras,
       path: located.path,
       walk: nextWalk,
       head: nextHead,
@@ -607,6 +689,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
 
   interface Reloaded {
     readonly repo: GitRepo;
+    readonly root: DirectoryHandleLike;
+    readonly extras: Extras;
     readonly path: readonly string[];
     readonly walk: HistoryWalk;
     readonly head: HistorySource | null;
@@ -623,6 +707,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     queue.length = 0;
     loadingMore = null;
     repo = next.repo;
+    root = next.root;
     path = next.path;
     walk = next.walk;
     head = next.head;
@@ -638,6 +723,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       done.value = next.done;
       shallow.value = next.shallow;
       summaries.value = kept;
+      branch.value = next.extras.branch;
+      branches.value = next.extras.branches;
+      writeAccess.value = next.extras.access;
       selection.value = nextSelection;
       // Counts against the old HEAD are stale; they come back with the recomputation below.
       if (headMoved) uncommitted.value = { status: 'none' };
@@ -686,6 +774,24 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     });
     reloading = run;
     return run;
+  };
+
+  /** "New branch": asks for the permission first (the click's activation), then checks and writes. */
+  const createBranch = async (request: NewBranchRequest): Promise<NewBranchOutcome> => {
+    let outcome: NewBranchOutcome;
+    try {
+      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+        return { status: 'permission' };
+      }
+      if (root === null) return { status: 'error' };
+      const listed = new Set(rows.peek().map((r) => r.hash));
+      outcome = await newBranchSafely({ root, inflate: deps.inflate, listed }, request);
+    } catch (error) {
+      reportError('history.newBranch', error);
+      return { status: 'error' };
+    }
+    if (outcome.status === 'created') await refresh({ force: true });
+    return outcome;
   };
 
   const rowKeys = (): readonly string[] => [
@@ -810,6 +916,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       await attach(await deps.folders.locate(deps.projectId, deps.projectHandle));
     },
     repo: () => repo,
+    branch,
+    branches,
+    writeAccess,
+    canWrite,
+    createBranch,
     rows,
     done,
     shallow,
