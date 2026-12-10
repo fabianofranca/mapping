@@ -35,7 +35,12 @@ describe('ArrowShape.look', () => {
 
   it('takes the look declared by the type of an end', () => {
     const p = withLook(base(), 'a1', 'both');
-    expect(arrowShape(p, arrowOf(p))?.look).toEqual({ line: 'dashed', end: 'dot' });
+    expect(arrowShape(p, arrowOf(p))?.look).toEqual({
+      line: 'dashed',
+      start: 'none',
+      end: 'dot',
+      color: null,
+    });
   });
 
   it('a change of look redoes the shape; the same look keeps it', () => {

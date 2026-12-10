@@ -54,6 +54,7 @@ export const SPEC_KEY_CLASS: Record<keyof Spec, KeyClass> = {
   design: 'none',
   patterns: 'none',
   catalogPage: 'none',
+  inlineFormats: 'none',
 };
 
 /** What changed in a library: all of it, or the ids of the changed types (possibly none). */

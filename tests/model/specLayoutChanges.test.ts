@@ -95,6 +95,7 @@ describe('the table of the keys of Spec', () => {
         'documents',
         'fieldModels',
         'fileFormats',
+        'inlineFormats',
         'migrations',
         'name',
         'origins',

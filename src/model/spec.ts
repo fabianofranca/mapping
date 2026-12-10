@@ -55,6 +55,7 @@ import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign'
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
 import { checkArrows, type SpecArrows } from './specArrows';
+import { checkInlineFormats, type SpecInlineFormat } from './inlineFormats';
 import {
   STYLES_VERSION,
   checkStyles,
@@ -216,11 +217,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 39;
+export const SPEC_FORMAT_VERSION = 40;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -816,6 +817,8 @@ export interface Spec {
   patterns?: SpecPattern[];
   /** The Catalog's component page layout, as written (`formatVersion` 33 only; checked by `checkCatalogPage`). */
   catalogPage?: SpecCatalogPage;
+  /** The inline text formats, as written (`formatVersion` 40 only; checked by `checkInlineFormats`). */
+  inlineFormats?: SpecInlineFormat[];
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -3747,6 +3750,8 @@ export const specSchema = z
     patterns: z.unknown().optional(),
     // Validated by `checkCatalogPage` (the version, the shape and each list item), in superRefine.
     catalogPage: z.unknown().optional(),
+    // Validated by `checkInlineFormats` (the version, the shapes and each tag), in superRefine.
+    inlineFormats: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3967,8 +3972,9 @@ export const specSchema = z
     checkUsage(spec, ctx);
     checkPatterns(spec, ctx);
     checkCatalogPage(spec, ctx);
+    checkInlineFormats(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
-    checkArrows(spec, ctx);
+    checkArrows(spec, ctx, colorIssueOf);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });
