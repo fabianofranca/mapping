@@ -14,6 +14,7 @@
 - **Merge in progress**: **Prepare merge** now writes the merge to disk, as `git merge --no-commit` does (the files the merge brings in, the index and `MERGE_HEAD`), and creates a merge proposal for the conflicts in the project. The History shows the merge in progress with a badge on the strip, a notice and a status bar item; **Not now** leaves it for later.
 - **Apply and commit…** commits the merge with two parents and its reflog line, once the merge proposal is no longer open.
 - **Discard merge** runs `git merge --abort` for a merge the app started: the index, the files and the merge state go back to HEAD, and the merge proposal is removed. A merge started in the terminal is not discarded from the app.
+- Test script **R107 — Local git from the app: branch, commit and merge** (21 steps, with its own visual pass) in `docs/TESTING.md` and block 2 of the cloud round: the strip, **New branch…**, **Commit…**, the merge list, a merge with and without conflicts, **Apply and commit…**, **Discard merge**, the terminal dialog and pt-BR, checking `git fsck --strict`, `git status`, `git log --graph` and `git ls-files -u` in the shell after every write.
 
 ## Alterado
 
@@ -21,3 +22,4 @@
 - Ceiling of `dist/index.html` rose 32 KiB, from 3801088 to 3833856, by the budget rule; above the limits, `bug` #4901 for the owner to review.
 - Ceiling of `dist/index.html` rose 48 KiB, from 3833856 to 3883008, by the budget rule; above the limits, `bug` #4903 for the owner to review.
 - Ceiling of `dist/index.html` rose 32 KiB, from 3883008 to 3915776, by the budget rule; above the limits, `bug` #4917 for the owner to review.
+- R84 now says the History view only reads the repository and the strip's actions write it (R107); R84.3 reads the strip, and its visual pass has the strip with **Refresh**, **New branch…** and **Merge branch…**.
