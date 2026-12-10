@@ -104,6 +104,11 @@ describe('dictionaries', () => {
       'page.count.itemsOne',
       'page.move.refusedArrow',
       'language.en-US',
+      // The branch strip: "Branch" and "Commit" are the same word in both languages; the
+      // commit line is only {parameters}.
+      'history.branch.label',
+      'history.newBranch.commit',
+      'history.newBranch.currentCommit',
       // The hex format hint of the color field is the same text in both languages.
       'typed.colorPlaceholder',
       // Container classes: "Classes" is the same word in both languages.

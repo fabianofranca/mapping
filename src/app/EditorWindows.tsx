@@ -36,7 +36,7 @@ import { ReviewCanvasControls } from '../ui/review/ReviewCanvasControls';
 import { FitButton, FitSelectionButton, OverflowMenu, PinsButton } from './EditorTools';
 import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
-import { HistoryHeaderActions, HistoryPane } from './HistoryPane';
+import { HistoryPane } from './HistoryPane';
 import { TableWindow } from '../ui/table/TableWindow';
 import { ChangesWindow } from '../ui/history/ChangesWindow';
 
@@ -149,7 +149,7 @@ function MoreWindow({
       );
     case 'history':
       return (
-        <ToolWindow id={id} actions={<HistoryHeaderActions />}>
+        <ToolWindow id={id}>
           <HistoryPane />
         </ToolWindow>
       );

@@ -10,10 +10,11 @@ import {
 import { t } from '../../i18n';
 import type { GitHistory, HistorySelection } from '../../store/gitHistory';
 import type { HistoryEntry } from '../../storage/git/history';
-import { Button, IconButton } from '../controls';
+import { Button } from '../controls';
 import { CommitRow, UncommittedRow, type RowRestore } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
 import { RestoreStatusLine } from './HistoryBar';
+import { HistoryBranchBar } from './HistoryBranchBar';
 import { commitSummary } from './commitSummary';
 import { focusLost } from './focusLost';
 
@@ -98,23 +99,6 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
   );
 }
 
-/**
- * **Refresh** (stage #3742, decision 5): only while the repository is connected; a forced reload,
- * disabled while one runs. It lives in the window's header (`HistoryHeaderActions`).
- */
-export function HistoryRefreshButton({ history }: { readonly history: GitHistory }) {
-  if (history.connection.value.status !== 'ready') return null;
-  return (
-    <IconButton
-      icon="refresh"
-      label={t('history.refresh')}
-      disabled={history.refreshing.value}
-      data-history-refresh
-      onClick={() => void history.refresh({ force: true })}
-    />
-  );
-}
-
 export function HistoryWindow({ history }: { readonly history: GitHistory }) {
   const state = history.connection.value;
   // The window opens: `idle` looks for the repository (the project folder, then the connected
@@ -166,6 +150,7 @@ export function HistoryWindow({ history }: { readonly history: GitHistory }) {
           <RestoreStatusLine status={restoreStatus.value} attr />
         </p>
       )}
+      {ready && <HistoryBranchBar history={history} />}
       {ready ? (
         <HistoryRows history={history} />
       ) : (

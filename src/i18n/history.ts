@@ -100,6 +100,56 @@ export const historyEnUS = {
   'history.changes.empty': 'No changes in the project.',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
+  // The branch strip and New branch (stage #4763, GW2)
+  'history.branch.current': 'Current branch · {hash}',
+  'history.branch.detached': 'Detached at {hash}',
+  'history.branch.label': 'Branch',
+  'history.branch.new': 'New branch…',
+  'history.branch.merge': 'Merge branch…',
+  'history.branch.mergeLater': 'Merging arrives in a later version.',
+  'history.newBranch.title': 'New branch',
+  'history.newBranch.name': 'Name',
+  'history.newBranch.hint': 'No spaces. Slashes group: feature/…, fix/…',
+  'history.newBranch.from': 'From',
+  'history.newBranch.fromCurrent': 'Current commit',
+  'history.newBranch.fromOther': 'Another commit…',
+  'history.newBranch.commit': 'Commit',
+  'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.switch': 'Switch to the new branch',
+  'history.newBranch.switchOther':
+    'Switching to another commit rewrites the files: use git switch {name} in the terminal',
+  'history.newBranch.note':
+    'The app writes the branch and HEAD in .git. The first time, it asks for write permission on the repository folder.',
+  'history.newBranch.create': 'Create branch',
+  'history.newBranch.created': 'Branch {name} created',
+  'history.newBranch.rule.space': 'The name cannot contain spaces.',
+  'history.newBranch.rule.control': 'The name cannot contain control characters.',
+  'history.newBranch.rule.forbidden-char': 'The name cannot contain {char}.',
+  'history.newBranch.rule.double-dot': 'The name cannot contain "..".',
+  'history.newBranch.rule.at-brace': 'The name cannot contain "@{".',
+  'history.newBranch.rule.double-slash': 'The name cannot contain "//".',
+  'history.newBranch.rule.at-alone': 'The name cannot be just "@".',
+  'history.newBranch.rule.component-dot':
+    'A part of the name between slashes cannot start with a dot.',
+  'history.newBranch.rule.component-lock':
+    'A part of the name between slashes cannot end with ".lock".',
+  'history.newBranch.rule.leading-dash': 'The name cannot start with "-".',
+  'history.newBranch.rule.leading-slash': 'The name cannot start with "/".',
+  'history.newBranch.rule.trailing-slash': 'The name cannot end with "/".',
+  'history.newBranch.rule.trailing-dot': 'The name cannot end with a dot.',
+  'history.newBranch.rule.head': 'The name cannot be HEAD.',
+  'history.newBranch.rule.exists': 'A branch with this name already exists.',
+  'history.newBranch.rule.clash': 'The name clashes with the branch {other}.',
+  'history.newBranch.fail.permission': 'Write permission was not granted.',
+  'history.newBranch.fail.locked':
+    '{file} is locked by another git process. Nothing was written.',
+  'history.newBranch.fail.ref-moved':
+    'The branch moved; nothing was written. Refresh and try again.',
+  'history.newBranch.fail.index-changed':
+    'The index changed; nothing was written. Refresh and try again.',
+  'history.newBranch.fail.unsupported':
+    'The app cannot write this repository ({reason}).',
+  'history.newBranch.fail.error': 'Could not create the branch.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -194,5 +244,55 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.empty': 'Nenhuma alteração no projeto.',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
+  // A faixa da branch e Nova branch (etapa #4763, GW2)
+  'history.branch.current': 'Branch atual · {hash}',
+  'history.branch.detached': 'Desanexado em {hash}',
+  'history.branch.label': 'Branch',
+  'history.branch.new': 'Nova branch…',
+  'history.branch.merge': 'Mesclar branch…',
+  'history.branch.mergeLater': 'A mesclagem chega em uma versão futura.',
+  'history.newBranch.title': 'Nova branch',
+  'history.newBranch.name': 'Nome',
+  'history.newBranch.hint': 'Sem espaços. Barras agrupam: feature/…, fix/…',
+  'history.newBranch.from': 'A partir de',
+  'history.newBranch.fromCurrent': 'Commit atual',
+  'history.newBranch.fromOther': 'Outro commit…',
+  'history.newBranch.commit': 'Commit',
+  'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.switch': 'Mudar para a nova branch',
+  'history.newBranch.switchOther':
+    'Mudar para outro commit reescreve os arquivos: use git switch {name} no terminal',
+  'history.newBranch.note':
+    'O app grava a branch e o HEAD em .git. Na primeira vez, pede permissão de escrita na pasta do repositório.',
+  'history.newBranch.create': 'Criar branch',
+  'history.newBranch.created': 'Branch {name} criada',
+  'history.newBranch.rule.space': 'O nome não pode ter espaços.',
+  'history.newBranch.rule.control': 'O nome não pode ter caracteres de controle.',
+  'history.newBranch.rule.forbidden-char': 'O nome não pode ter {char}.',
+  'history.newBranch.rule.double-dot': 'O nome não pode ter "..".',
+  'history.newBranch.rule.at-brace': 'O nome não pode ter "@{".',
+  'history.newBranch.rule.double-slash': 'O nome não pode ter "//".',
+  'history.newBranch.rule.at-alone': 'O nome não pode ser apenas "@".',
+  'history.newBranch.rule.component-dot':
+    'Uma parte do nome entre barras não pode começar com ponto.',
+  'history.newBranch.rule.component-lock':
+    'Uma parte do nome entre barras não pode terminar em ".lock".',
+  'history.newBranch.rule.leading-dash': 'O nome não pode começar com "-".',
+  'history.newBranch.rule.leading-slash': 'O nome não pode começar com "/".',
+  'history.newBranch.rule.trailing-slash': 'O nome não pode terminar com "/".',
+  'history.newBranch.rule.trailing-dot': 'O nome não pode terminar com ponto.',
+  'history.newBranch.rule.head': 'O nome não pode ser HEAD.',
+  'history.newBranch.rule.exists': 'Já existe uma branch com este nome.',
+  'history.newBranch.rule.clash': 'O nome conflita com a branch {other}.',
+  'history.newBranch.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.newBranch.fail.locked':
+    '{file} está travado por outro processo do git. Nada foi gravado.',
+  'history.newBranch.fail.ref-moved':
+    'A branch mudou; nada foi gravado. Atualize e tente de novo.',
+  'history.newBranch.fail.index-changed':
+    'O índice mudou; nada foi gravado. Atualize e tente de novo.',
+  'history.newBranch.fail.unsupported':
+    'O app não consegue gravar neste repositório ({reason}).',
+  'history.newBranch.fail.error': 'Não foi possível criar a branch.',
 };
 // portuguese-guard:end

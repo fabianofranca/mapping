@@ -100,7 +100,7 @@ describe('branchNameError: one rule each', () => {
       'feature/login',
       'fix/a-b_c.1',
       'release/1.2.3',
-      'ação/nova',
+      '日本/new',
       'a@b',
     ]) {
       expect(branchNameError(name, none)).toBeNull();
