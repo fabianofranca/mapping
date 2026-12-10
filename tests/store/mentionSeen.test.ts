@@ -35,21 +35,114 @@ describe('what the device found', () => {
     });
   });
 
-  it('drops a key that is no longer present, on the next write', async () => {
+  it('keeps a key that the inbox no longer lists', async () => {
     const m = await load();
     m.syncFound(
       'c',
       'ana@x.org',
       [
         { key: 't:A1:note', bySession: false },
-        { key: 't:A2:note', bySession: false },
+        { key: 'a:A2:owner', bySession: true },
       ],
       T1,
     );
     m.syncFound('c', 'ana@x.org', [{ key: 't:A1:note', bySession: false }], T2);
-    expect(Object.keys(m.seenEntries('c', 'ana@x.org'))).toEqual(['t:A1:note']);
-    expect(blob().seen.c['ana@x.org']).toEqual({
+    m.syncFound('c', 'ana@x.org', [], T2);
+    expect(m.seenEntries('c', 'ana@x.org')).toEqual({
       't:A1:note': { first: T1, seen: null },
+      'a:A2:owner': { first: T1, seen: T1 },
+    });
+    expect(blob().seen.c['ana@x.org']).toEqual(m.seenEntries('c', 'ana@x.org'));
+  });
+
+  it('keeps an assignment that leaves and comes back seen', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', [{ key: 'a:A1:owner', bySession: false }], T1);
+    m.markKeysSeen('c', 'ana@x.org', ['a:A1:owner'], T2);
+    m.syncFound('c', 'ana@x.org', [], T3);
+    m.syncFound('c', 'ana@x.org', [{ key: 'a:A1:owner', bySession: false }], T3);
+    expect(m.seenEntries('c', 'ana@x.org')['a:A1:owner']).toEqual({
+      first: T1,
+      seen: T2,
+    });
+  });
+});
+
+describe('the signature of a text item', () => {
+  const text = (sig: string, bySession = false) => [{ key: 't:A1:note', bySession, sig }];
+
+  it('is recorded with the entry and stays seen while the text is the same', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T1);
+    m.markKeysSeen('c', 'ana@x.org', ['t:A1:note'], T2);
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T3);
+    expect(m.seenEntries('c', 'ana@x.org')['t:A1:note']).toEqual({
+      first: T1,
+      seen: T2,
+      sig: 'aaaaaaaa',
+    });
+  });
+
+  it('makes a seen entry new again, with `first` now, when the text changed', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T1);
+    m.markKeysSeen('c', 'ana@x.org', ['t:A1:note'], T2);
+    m.syncFound('c', 'ana@x.org', text('bbbbbbbb'), T3);
+    expect(m.seenEntries('c', 'ana@x.org')['t:A1:note']).toEqual({
+      first: T3,
+      seen: null,
+      sig: 'bbbbbbbb',
+    });
+  });
+
+  it('records a change that came through this session as seen at once', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T1);
+    m.syncFound('c', 'ana@x.org', text('bbbbbbbb', true), T3);
+    expect(m.seenEntries('c', 'ana@x.org')['t:A1:note']).toEqual({
+      first: T3,
+      seen: T3,
+      sig: 'bbbbbbbb',
+    });
+  });
+
+  it('is adopted by an entry written before it existed, without becoming new', async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        v: 1,
+        seen: { c: { 'ana@x.org': { 't:A1:note': { first: T1, seen: T2 } } } },
+      }),
+    );
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T3);
+    expect(m.seenEntries('c', 'ana@x.org')['t:A1:note']).toEqual({
+      first: T1,
+      seen: T2,
+      sig: 'aaaaaaaa',
+    });
+  });
+
+  it('is kept when the entry is marked seen', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T1);
+    m.markKeysSeen('c', 'ana@x.org', ['t:A1:note'], T2);
+    expect(blob().seen.c['ana@x.org']['t:A1:note'].sig).toBe('aaaaaaaa');
+  });
+
+  it('keeps the blob at version 1', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', text('aaaaaaaa'), T1);
+    expect(blob().v).toBe(1);
+  });
+
+  it('is never written for an assigned item (no signature)', async () => {
+    const m = await load();
+    m.syncFound('c', 'ana@x.org', [{ key: 'a:A1:owner', bySession: false }], T1);
+    m.syncFound('c', 'ana@x.org', [{ key: 'a:A1:owner', bySession: false, sig: '' }], T2);
+    expect(m.seenEntries('c', 'ana@x.org')['a:A1:owner']).toEqual({
+      first: T1,
+      seen: null,
     });
   });
 });
@@ -96,7 +189,7 @@ describe('per person and per copy', () => {
     );
   });
 
-  it('remembers at most 1000 keys per copy, the oldest dropped first', async () => {
+  it('remembers at most 1000 keys per copy, the least recently found dropped first', async () => {
     const m = await load();
     const found = Array.from({ length: m.MAX_KEYS + 5 }, (_, i) => ({
       key: `t:A${i}:note`,
@@ -111,6 +204,31 @@ describe('per person and per copy', () => {
 });
 
 describe('over the limit', () => {
+  it('drops the least recently found, not the oldest written', async () => {
+    const m = await load();
+    const found = Array.from({ length: m.MAX_KEYS }, (_, i) => ({
+      key: `t:A${i}:note`,
+      bySession: false,
+    }));
+    m.syncFound('c', 'ana@x.org', found, T1);
+    // A0 is the oldest written but is found again now, with a new item beside it.
+    m.syncFound(
+      'c',
+      'ana@x.org',
+      [
+        { key: 't:A0:note', bySession: false },
+        { key: 't:NEW:note', bySession: false },
+      ],
+      T2,
+    );
+    const keys = Object.keys(m.seenEntries('c', 'ana@x.org'));
+    expect(keys).toHaveLength(m.MAX_KEYS);
+    expect(keys).toContain('t:A0:note');
+    expect(keys).toContain('t:NEW:note');
+    expect(keys).not.toContain('t:A1:note');
+    expect(keys).toContain('t:A2:note');
+  });
+
   it('does not rewrite on every sync and keeps what was marked seen', async () => {
     const m = await load();
     const found = Array.from({ length: m.MAX_KEYS + 5 }, (_, i) => ({
