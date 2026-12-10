@@ -6,7 +6,12 @@ import { OverlayRenderer } from '../../../src/canvas/renderers/overlay';
 import { visibleArrowShapes } from '../../../src/canvas/arrowGeometry';
 import type { Placement } from '../../../src/model';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
-import { withLook, withLooksSpec } from '../../model/arrowLookFixtures';
+import {
+  withLook,
+  withLooksSpec,
+  withRel,
+  withRelSpec,
+} from '../../model/arrowLookFixtures';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
 beforeAll(installFakeCanvas);
@@ -983,7 +988,7 @@ describe('OverlayRenderer: arrows', () => {
     expect(overlay.linkHandle.visible()).toBe(false);
   });
 
-  it('selected arrow keeps its declared look: a dashed body stays dashed; a dot or no head gets no triangle', () => {
+  it('selected arrow keeps its declared look: a dashed body stays dashed; a dot gets a dot and no head gets none', () => {
     const selected = { selection: { kind: 'arrow', id: 'r1' } } as const;
     const lookOf = (typeId: string) => {
       const { overlay, render, visible } = arrowSetup(
@@ -1003,9 +1008,38 @@ describe('OverlayRenderer: arrows', () => {
     expect(lookOf('dash').cap).toBe('butt');
     expect(lookOf('plain').cap).toBe('round');
     expect(lookOf('dot').dash).toEqual([]);
-    expect(lookOf('dot').head).toHaveLength(0);
+    // A dot end gets its own marker (a dot), not the triangle; no end gets none.
+    expect(lookOf('dot').head).toHaveLength(1);
     expect(lookOf('bare').head).toHaveLength(0);
     expect(lookOf('plain').head).toHaveLength(1);
+  });
+
+  it('the selected arrow draws its own markers at both ends in the selection color (delivery #4300, A2)', () => {
+    const { overlay, render } = arrowSetup(
+      withRel(withRelSpec(arrowProject()), 'r1', 'rel', 'composition'),
+    );
+    render({ selection: { kind: 'arrow', id: 'r1' } });
+    const [h] = overlay.arrowHighlightNodes().filter((n) => n.line.visible());
+    expect(h?.head.visible()).toBe(true);
+    expect(h?.tail.visible()).toBe(true);
+    // The diamond at the start is filled; the open arrow at the end is an open V in the selection color.
+    expect(h?.tail.closed()).toBe(true);
+    expect(h?.tail.fill()).toBe(TOKENS.arrow.select);
+    expect(h?.head.closed()).toBe(false);
+    expect(h?.head.stroke()).toBe(TOKENS.arrow.select);
+  });
+
+  it('an arrow with no start marker keeps the tail hidden; a hollow marker trims the highlight line', () => {
+    const plain = arrowSetup(arrowProject());
+    plain.render({ selection: { kind: 'arrow', id: 'r1' } });
+    expect(plain.overlay.arrowHighlightNodes().every((n) => !n.tail.visible())).toBe(
+      true,
+    );
+    const hollow = arrowSetup(withRel(withRelSpec(arrowProject()), 'r1', 'plainrel'));
+    hollow.render({ selection: { kind: 'arrow', id: 'r1' } });
+    const [h] = hollow.overlay.arrowHighlightNodes().filter((n) => n.line.visible());
+    expect(h?.tail.visible()).toBe(true);
+    expect(h?.tail.fill()).toBe('');
   });
 
   it('handles and highlight at screen size: they divide by the zoom', () => {

@@ -754,6 +754,19 @@ export interface TextRunText {
    * the run's size (`"33%"`). The drawing only: the measurement does not change.
    */
   readonly baselineShift?: Expr<number | string>;
+  /**
+   * Engine-internal, never written in a library (no format key): the face of a mention chip, set only by the
+   * `markdown` item's expansion on a run whose `text` is the person's name (stage #4537).
+   */
+  readonly mention?: MentionRunFace;
+}
+
+/** The face of a mention chip run: the columns of a `$mentionFaces` row the chip draws. */
+export interface MentionRunFace {
+  readonly initials: string;
+  readonly color: string;
+  readonly person: string;
+  readonly photo: string;
 }
 
 /**

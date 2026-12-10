@@ -10,6 +10,8 @@ import {
 } from '../model';
 import { resolveSelection, type Selection } from '../store/ui';
 import { arrowHandles, type ArrowHandle, type ArrowShape } from './arrowGeometry';
+
+export { formatArrowMarkers } from './arrowGeometry';
 import { round2 } from './selectionBox';
 import type { Viewport } from './viewport';
 

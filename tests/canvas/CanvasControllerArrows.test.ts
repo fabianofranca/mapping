@@ -9,7 +9,12 @@ import { createDisplayImages } from '../../src/store/displayImages';
 import { createEditorUi, selectItems, setEditing } from '../../src/store/ui';
 import { changeOf, propose } from '../model/proposalFixtures';
 import { arrowProject, withArrow } from '../model/arrowFixtures';
-import { withLook, withLooksSpec } from '../model/arrowLookFixtures';
+import {
+  withLook,
+  withLooksSpec,
+  withRel,
+  withRelSpec,
+} from '../model/arrowLookFixtures';
 import { sampleProject } from '../model/fixtures';
 import { openHarness } from '../store/proposalHarness';
 import { editorFor, installFakeCanvas, setFilter, setOnlyScreens } from './harness';
@@ -82,6 +87,37 @@ describe('CanvasController: arrows', () => {
     setFilter(ui, { arrows: false });
     flush();
     expect(container.dataset.arrowsDashed).toBe('0');
+    controller.destroy();
+  });
+
+  it('publishes the drawn markers and the colored count in `data-arrows-markers` and `data-arrows-colored` (delivery #4300, A2)', () => {
+    // The markers count the whole arrows: from afar they are thin, and a selected arrow stays whole.
+    const plain = setup();
+    selectItems(plain.ui, [{ kind: 'arrow', id: 'r1' }]);
+    flush();
+    expect(plain.container.dataset.arrowsMarkers).toBe('arrow:1');
+    expect(plain.container.dataset.arrowsColored).toBe('0');
+    plain.controller.destroy();
+    const kinds = withArrow(
+      withRel(withRelSpec(arrowProject()), 'r1', 'rel', 'composition'),
+      'r2',
+      'a3',
+      'b2',
+    );
+    const { container, controller, ui } = setup(
+      withRel(kinds, 'r2', 'rel', 'dependency'),
+    );
+    selectItems(ui, [
+      { kind: 'arrow', id: 'r1' },
+      { kind: 'arrow', id: 'r2' },
+    ]);
+    flush();
+    expect(container.dataset.arrowsMarkers).toBe('diamond:1,dot:1,open-arrow:2');
+    expect(container.dataset.arrowsColored).toBe('2');
+    setFilter(ui, { arrows: false });
+    flush();
+    expect(container.dataset.arrowsMarkers).toBe('');
+    expect(container.dataset.arrowsColored).toBe('0');
     controller.destroy();
   });
 
