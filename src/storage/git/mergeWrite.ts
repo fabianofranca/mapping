@@ -10,10 +10,12 @@ import {
   writeGitFile,
 } from './gitFiles';
 import {
+  findEntries,
   makeEntry,
   removeEntries,
   serializeIndex,
   setEntries,
+  writeIndex,
   type GitIndex,
   type GitIndexEntry,
 } from './gitIndex';
@@ -22,6 +24,7 @@ import type { Inflate } from './inflate';
 import type { GitTreeEntry } from './objects';
 import { bytesToHex } from './objects';
 import { readHeadFresh } from './refs';
+import { writeObjects } from './writeObjects';
 import type { GitRepo } from './repo';
 import { inspectRepoForWrite, requireBorn, type RepoWriteState } from './repoState';
 import { diffIndexAgainstTree } from './commit';
@@ -72,12 +75,16 @@ export interface MergeBranchLabel {
   readonly remote: string | null;
 }
 
+const OWN_MARK = '# Mapping merge: app';
+const OWN_RE = /^# Mapping merge: app[ \t]*$/m;
 const PROPOSAL_MARK = '# Mapping merge proposal: ';
 const PROPOSAL_RE = /^# Mapping merge proposal: (\S+)[ \t]*$/m;
 
 /**
- * `MERGE_MSG` (decision 26): git's first line in English, and with a proposal a comment line the app
- * reads back to find it and to know the merge is its own.
+ * `MERGE_MSG` (decision 26): git's first line in English, then the comment line `# Mapping merge: app`
+ * that tells the app the merge is its own (so Discard may undo it; a merge made in the terminal has
+ * no such line), and with a proposal the comment line the app reads back to find it. Git drops
+ * comment lines when it commits.
  */
 export function mergeMessage(
   branch: MergeBranchLabel,
@@ -89,22 +96,28 @@ export function mergeMessage(
       ? `branch '${branch.name}'`
       : `remote-tracking branch '${branch.remote}/${branch.name}'`;
   const subject = `Merge ${what} into ${currentBranch}`;
-  return proposalId === null
-    ? `${subject}\n`
-    : `${subject}\n\n${PROPOSAL_MARK}${proposalId}\n`;
+  const proposal = proposalId === null ? '' : `${PROPOSAL_MARK}${proposalId}\n`;
+  return `${subject}\n\n${OWN_MARK}\n${proposal}`;
 }
 
 export interface ParsedMergeMessage {
   /** The first line that is not blank or a comment. */
   readonly subject: string;
-  /** The proposal the `# Mapping merge proposal:` line names; `null` for a merge made elsewhere. */
+  /** The proposal the `# Mapping merge proposal:` line names; `null` with none. */
   readonly proposalId: string | null;
+  /** The merge is the app's own: it has the `# Mapping merge: app` line (or names a proposal). */
+  readonly own: boolean;
 }
 
 export function parseMergeMessage(text: string): ParsedMergeMessage {
   const subject =
     text.split(/\r?\n/).find((line) => line.trim() !== '' && !line.startsWith('#')) ?? '';
-  return { subject: subject.trim(), proposalId: PROPOSAL_RE.exec(text)?.[1] ?? null };
+  const proposalId = PROPOSAL_RE.exec(text)?.[1] ?? null;
+  return {
+    subject: subject.trim(),
+    proposalId,
+    own: proposalId !== null || OWN_RE.test(text),
+  };
 }
 
 // ---- the request -------------------------------------------------------------------------------
@@ -153,6 +166,12 @@ export interface DiscardMergeRequest extends WriteTools {
   readonly taken: readonly TakenPath[];
   /** The project's `mapping.json`: its index entry goes back to `HEAD`'s, its working file is left to the session. */
   readonly mappingPath: string;
+  /**
+   * `false`: stop after the index and the working tree, leaving `MERGE_HEAD`, `MERGE_MSG` and
+   * `MERGE_MODE` for `finishMergeDiscard` (the caller adopts `HEAD`'s project and removes the merge
+   * proposal in between, decision 31). Default `true`.
+   */
+  readonly finish?: boolean;
 }
 
 // ---- small helpers -----------------------------------------------------------------------------
@@ -772,7 +791,15 @@ async function discardUnderLock(
       await restoreFile(request, ready.state.repo, restore);
   }
   await step(hook, 'worktree');
-  // `MERGE_HEAD` goes last: until then the merge is in progress and Discard can run again.
+  if (request.finish !== false) await removeMergeFiles(git, hook);
+  return { ok: true, value: undefined };
+}
+
+/** `MERGE_HEAD` goes last: until then the merge is in progress and Discard can run again. */
+async function removeMergeFiles(
+  git: DirectoryHandleLike,
+  hook: MergeStepHook | undefined,
+): Promise<void> {
   for (const [name, after] of [
     ['MERGE_MODE', 'merge-mode'],
     ['MERGE_MSG', 'merge-msg'],
@@ -781,7 +808,78 @@ async function discardUnderLock(
     await removeGitFile(git, name);
     await step(hook, after);
   }
+}
+
+export interface FinishDiscardRequest extends WriteTools {
+  readonly root: DirectoryHandleLike;
+}
+
+/**
+ * The last step of Discard (decision 31, step 6): removes `MERGE_MODE`, `MERGE_MSG` and `MERGE_HEAD`,
+ * `MERGE_HEAD` last. Refuses `no-merge` when none is in progress and `locked` for a `.lock` file.
+ */
+export async function finishMergeDiscard(
+  request: FinishDiscardRequest,
+): Promise<GitWriteResult<void>> {
+  const inspected = await inspect(request);
+  if (!inspected.ok) return inspected;
+  const state = inspected.value;
+  if (state.merge === null) return refused('no-merge');
+  const git = state.repo.gitDir;
+  const locked = await lockedFile(git, ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE']);
+  if (locked) return { ok: false, refusal: locked };
+  await removeMergeFiles(git, request.afterStep);
   return { ok: true, value: undefined };
+}
+
+export interface StageMappingRequest extends WriteTools {
+  readonly root: DirectoryHandleLike;
+  /** The project's `mapping.json`, from the repository root. */
+  readonly mappingPath: string;
+}
+
+/**
+ * Prepare's step 4 with no conflict (decision 25): once the session has written the merged
+ * `mapping.json`, the index stages that file at stage 0 in place of the stages 1, 2 and 3 Prepare
+ * left. Nothing to do (and `ok`) when the file has no conflict stage. The blob is written first, the
+ * index last, under `index.lock` with a compare-and-swap on the index checksum.
+ */
+export async function stageMergedMapping(
+  request: StageMappingRequest,
+): Promise<GitWriteResult<void>> {
+  const unsafe = firstUnsafe([request.mappingPath]);
+  if (unsafe !== null) return refused('unsafe-path', unsafe);
+  const inspected = await inspect(request);
+  if (!inspected.ok) return inspected;
+  const state = inspected.value;
+  if (state.merge === null) return refused('no-merge');
+  if (!state.index) return refused('missing-index');
+  const staged = findEntries(state.index, request.mappingPath);
+  if (!staged.some((entry) => entry.stage !== 0)) return { ok: true, value: undefined };
+  const file = await fileAt(request.root, request.mappingPath);
+  if (file === null) return { ok: false, refusal: { kind: 'index-changed' } };
+  if (file.size > MAX_FILE_BYTES) return refused('too-large', request.mappingPath);
+  const mode = staged.find((entry) => entry.stage === 2)?.mode ?? 0o100644;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const written = await writeObjects(
+    state.repo.gitDir,
+    state.repo,
+    [{ type: 'blob', content: bytes }],
+    request.sha1 ? { sha1: request.sha1 } : {},
+  );
+  const entry = makeEntry({
+    path: request.mappingPath,
+    mode,
+    hash: written.hashes[0] ?? '',
+    size: bytes.length,
+    lastModified: file.lastModified ?? 0,
+  });
+  const result = await writeIndex(
+    state.repo.gitDir,
+    setEntries(state.index, [entry]),
+    request.sha1 ?? nativeSha1,
+  );
+  return result.ok ? { ok: true, value: undefined } : result;
 }
 
 /**

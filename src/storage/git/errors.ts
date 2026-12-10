@@ -65,6 +65,8 @@ export type GitWriteReason =
   | 'detached-head'
   | 'unmerged'
   | 'merge-in-progress'
+  // The merge commit (decision 29): `MERGE_MSG`'s merge proposal is still open.
+  | 'merge-proposal-open'
   // Commits but no `.git/index`: an empty index would commit the deletion of every other file.
   | 'missing-index'
   | 'nothing-to-commit'

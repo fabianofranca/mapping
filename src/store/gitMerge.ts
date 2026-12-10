@@ -26,6 +26,14 @@ import {
 } from '../storage/git/errors';
 import { readIndexModified } from '../storage/git/gitFiles';
 import { findEntries, type GitIndex } from '../storage/git/gitIndex';
+import {
+  discardMergeWrite,
+  finishMergeDiscard,
+  parseMergeMessage,
+  prepareMergeWrite,
+  stageMergedMapping,
+  type MergeStepHook,
+} from '../storage/git/mergeWrite';
 import { resolveProjectTree, shortHash } from '../storage/git/history';
 import type { Inflate } from '../storage/git/inflate';
 import {
@@ -58,6 +66,8 @@ import { attributesFor } from '../storage/git/attributes';
 import { MAPPING_FILE } from '../storage/types';
 import { reportError } from '../utils/report';
 import { readHistoryProject, type HistorySource } from './historySession';
+import type { ProposalStore } from './proposals';
+import type { AdoptProjectResult } from './session';
 
 // The merge plan (stage #4763, GW4, decisions 19 to 22 and 24): what merging a branch into the
 // current one would do, computed from the repository and nothing written. This file first holds the
@@ -211,6 +221,8 @@ export interface PreparedMerge {
   readonly headHash: string;
   readonly theirsHash: string;
   readonly baseHash: string;
+  /** The checksum of the index the plan was made against (`null`: no index file). */
+  readonly indexChecksum: string | null;
   /**
    * The project the merge writes to `mapping.json`; `null` when it writes none (theirs left the
    * project's `mapping.json` alone). When only theirs changed it, this is theirs' project and
@@ -950,6 +962,7 @@ function preparedOf(
     headHash: cx.headHash,
     theirsHash: commits.theirs.hash,
     baseHash: commits.base.hash,
+    indexChecksum: cx.state.index?.checksum ?? null,
     project: merged?.project ?? null,
     result: merged?.result ?? null,
     proposal: merged?.proposal ?? null,
@@ -1031,4 +1044,270 @@ export function createMergeRowReader(
 ): (candidate: MergeCandidate) => Promise<MergeRowInfo | null> {
   const counter = createAheadCounter(env.repo, env.headHash);
   return (candidate) => mergeRowInfoOf(env, counter, candidate);
+}
+
+// ------------------------------------------------------------------- Prepare and Discard (GW5)
+
+/** What Prepare and Discard need of the open project: its proposals and its session. */
+export interface MergeDeps {
+  readonly proposals: Pick<ProposalStore, 'create' | 'remove'>;
+  /** `session.adoptProject`: the only writer of `mapping.json` (decision 27). */
+  readonly adoptProject: (project: Project) => Promise<AdoptProjectResult>;
+}
+
+/** Test hooks: `write` sees each `.git` step; `afterProposal` and `afterAdopt` the steps 3 and 4. A throw interrupts there. */
+export interface MergeHooks {
+  readonly write?: MergeStepHook;
+  readonly afterProposal?: () => void | Promise<void>;
+  readonly afterAdopt?: () => void | Promise<void>;
+}
+
+/** A plan that is not `ready`: refused, for the terminal, or failed. */
+export type UnpreparedPlan = Exclude<MergePlan, MergeReadyPlan>;
+
+/** Why a step after the `.git` write did not finish: the merge is in progress all the same (decision 25, last paragraph). */
+export type IncompleteStep = 'proposal' | 'project' | 'stage';
+
+export type PrepareMergeOutcome =
+  /** `git merge --no-ff --no-commit` is done. `noConflict`: go straight to the commit dialog (decision 32). */
+  | {
+      readonly status: 'prepared';
+      readonly conflicts: number;
+      readonly proposalId: string | null;
+      readonly noConflict: boolean;
+      readonly fastForward: boolean;
+    }
+  /** The recomputed plan is not `ready` (a refusal, the terminal, or an error): nothing was written. */
+  | { readonly status: 'plan'; readonly plan: UnpreparedPlan }
+  /** The writer refused (a lock, `HEAD` or the index moved, a path it cannot keep): nothing was written. */
+  | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
+  /** The `.git` side is written but a later step failed: the merge is in progress, with Discard. */
+  | {
+      readonly status: 'incomplete';
+      readonly step: IncompleteStep;
+      readonly proposalId: string | null;
+      readonly error: string;
+    }
+  | { readonly status: 'error' };
+
+/** Theirs' files by their path in the project: under `proposals/<id>/`, as `ProposalStore.create` takes them. */
+function proposalBlobs(prepared: PreparedMerge, id: string): Map<string, Blob> {
+  const out = new Map<string, Blob>();
+  const { images, packages, iconPacks } = prepared.proposalFiles;
+  for (const files of [images, packages, iconPacks]) {
+    for (const [file, bytes] of files) {
+      out.set(`proposals/${id}/${file}`, new Blob([bytes as Uint8Array<ArrayBuffer>]));
+    }
+  }
+  return out;
+}
+
+const incomplete = (
+  step: IncompleteStep,
+  proposalId: string | null,
+  error: string,
+): PrepareMergeOutcome => ({ status: 'incomplete', step, proposalId, error });
+
+/** Steps 3 and 4 of decision 25 after the `.git` write; `null` when both went through. */
+async function finishPrepare(
+  env: MergeEnv,
+  prepared: PreparedMerge,
+  deps: MergeDeps,
+  hooks: MergeHooks,
+): Promise<PrepareMergeOutcome | null> {
+  const proposal = prepared.proposal;
+  const id = proposal?.id ?? null;
+  if (proposal !== null) {
+    const created = await deps.proposals.create(proposal, proposalBlobs(prepared, proposal.id));
+    if (!created.ok) return incomplete('proposal', id, created.error);
+  }
+  await hooks.afterProposal?.();
+  if (prepared.project === null) return null;
+  const adopted = await deps.adoptProject(prepared.project);
+  if (!adopted.ok) return incomplete('project', id, adopted.error);
+  await hooks.afterAdopt?.();
+  if (proposal !== null) return null;
+  const staged = await stageMergedMapping({
+    root: env.root,
+    mappingPath: prepared.mappingPath,
+    ...(env.inflate ? { inflate: env.inflate } : {}),
+  });
+  return staged.ok ? null : incomplete('stage', id, staged.refusal.kind);
+}
+
+async function runPrepare(
+  env: MergeEnv,
+  candidate: MergeCandidate,
+  deps: MergeDeps,
+  hooks: MergeHooks,
+): Promise<PrepareMergeOutcome> {
+  const { plan, prepared } = await computeMergePlan(env, candidate);
+  if (plan.status !== 'ready' || prepared === null) {
+    return { status: 'plan', plan: plan as UnpreparedPlan };
+  }
+  const written = await prepareMergeWrite({
+    root: env.root,
+    plan: prepared,
+    branch: { name: candidate.name, remote: candidate.remote },
+    expectedIndexChecksum: prepared.indexChecksum,
+    ...(env.inflate ? { inflate: env.inflate } : {}),
+    ...(hooks.write ? { afterStep: hooks.write } : {}),
+  });
+  if (!written.ok) return { status: 'refused', refusal: written.refusal };
+  const unfinished = await finishPrepare(env, prepared, deps, hooks);
+  if (unfinished !== null) return unfinished;
+  return {
+    status: 'prepared',
+    conflicts: plan.conflicts,
+    proposalId: prepared.proposal?.id ?? null,
+    noConflict: prepared.proposal === null,
+    fastForward: plan.fastForward,
+  };
+}
+
+/**
+ * Prepare merge, decision 25 end to end: the plan is recomputed first (a refused, terminal or failed
+ * plan comes back as it is, nothing written), then the `.git` write (steps 1 and 2), the merge
+ * proposal when there are conflicts (step 3) and the session adopting the merged project (step 4);
+ * with no conflict the index then stages the `mapping.json` the session wrote at stage 0. An
+ * interruption at any step leaves a merge in progress that git understands (decision 28).
+ */
+export async function prepareMerge(
+  env: MergeEnv,
+  candidate: MergeCandidate,
+  deps: MergeDeps,
+  hooks: MergeHooks = {},
+): Promise<PrepareMergeOutcome> {
+  try {
+    return await runPrepare(env, candidate, deps, hooks);
+  } catch (error) {
+    reportError('history.mergePrepare', error);
+    return { status: 'error' };
+  }
+}
+
+export type DiscardMergeOutcome =
+  | { readonly status: 'discarded' }
+  /** The merge is not the app's own (its `MERGE_MSG` has no marker): the terminal's `git merge --abort`. */
+  | { readonly status: 'not-own' }
+  | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
+  /** The files went back but a later step failed; the merge is still in progress and Discard can run again. */
+  | {
+      readonly status: 'incomplete';
+      readonly step: 'project' | 'proposal';
+      readonly error: string;
+    }
+  | { readonly status: 'error' };
+
+/** `HEAD`'s project, read from its commit; `null` when it cannot be read. */
+async function headProject(
+  env: MergeEnv,
+  repo: GitRepo,
+  hash: string,
+): Promise<Project | null> {
+  const commit = await readCommit(repo, hash);
+  const source: HistorySource = {
+    id: shortHash(hash),
+    tree: await resolveProjectTree(repo, commit.tree, env.projectPath),
+    author: commit.author.name,
+    at: new Date(commit.author.timestamp * 1000).toISOString(),
+  };
+  const read = await readHistoryProject(repo, source);
+  return read.ok ? read.project : null;
+}
+
+/** What theirs changed alone, recomputed from `HEAD` and `MERGE_HEAD` (decision 31, step 2). */
+async function takenSince(
+  repo: GitRepo,
+  headHash: string,
+  mergeHead: string,
+): Promise<readonly TakenPath[]> {
+  const base = await findMergeBase(repo, headHash, mergeHead);
+  if (base.kind !== 'base') return [];
+  const [b, o, t] = await Promise.all(
+    [base.hash, headHash, mergeHead].map((hash) => readCommit(repo, hash)),
+  );
+  const tree = await mergeTrees(
+    repo,
+    (b as GitCommit).tree,
+    (o as GitCommit).tree,
+    (t as GitCommit).tree,
+  );
+  return tree.taken;
+}
+
+async function finishDiscard(
+  env: MergeEnv,
+  deps: MergeDeps,
+  proposalId: string | null,
+  project: Project,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  const adopted = await deps.adoptProject(project);
+  if (!adopted.ok) return { status: 'incomplete', step: 'project', error: adopted.error };
+  await hooks.afterAdopt?.();
+  if (proposalId !== null) {
+    const removed = await deps.proposals.remove(proposalId, undefined, { open: true });
+    if (!removed.ok && removed.error !== 'unknown-proposal') {
+      return { status: 'incomplete', step: 'proposal', error: removed.error };
+    }
+  }
+  await hooks.afterProposal?.();
+  const done = await finishMergeDiscard({
+    root: env.root,
+    ...(env.inflate ? { inflate: env.inflate } : {}),
+    ...(hooks.write ? { afterStep: hooks.write } : {}),
+  });
+  return done.ok ? { status: 'discarded' } : { status: 'refused', refusal: done.refusal };
+}
+
+async function runDiscard(
+  env: MergeEnv,
+  deps: MergeDeps,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  const inspected = await inspectSafely(env);
+  if (inspected.status === 'none') return { status: 'error' };
+  if (inspected.status === 'refused') return { status: 'refused', refusal: inspected.refusal };
+  const { state } = inspected;
+  if (state.merge === null) {
+    return { status: 'refused', refusal: { kind: 'unsupported-write', reason: 'no-merge' } };
+  }
+  const parsed = parseMergeMessage(state.merge.message ?? '');
+  const headHash = state.head.hash;
+  if (!parsed.own) return { status: 'not-own' };
+  if (headHash === null) return { status: 'error' };
+  // Read first: a `HEAD` project that cannot be read leaves everything as it is.
+  const project = await headProject(env, state.repo, headHash);
+  if (project === null) return { status: 'error' };
+  const folder = env.projectPath.length === 0 ? '' : `${env.projectPath.join('/')}/`;
+  const restored = await discardMergeWrite({
+    root: env.root,
+    taken: await takenSince(state.repo, headHash, state.merge.mergeHead),
+    mappingPath: `${folder}${MAPPING_FILE}`,
+    finish: false,
+    ...(env.inflate ? { inflate: env.inflate } : {}),
+    ...(hooks.write ? { afterStep: hooks.write } : {}),
+  });
+  if (!restored.ok) return { status: 'refused', refusal: restored.refusal };
+  return finishDiscard(env, deps, parsed.proposalId, project, hooks);
+}
+
+/**
+ * Discard merge, decision 31 (`git merge --abort`), only for the app's own merge: the paths the merge
+ * touched go back to `HEAD`'s content in the index and the working tree, the session adopts `HEAD`'s
+ * project, the merge proposal is removed (open or not) and `MERGE_HEAD`, `MERGE_MSG` and `MERGE_MODE`
+ * go last, so an interrupted Discard is a merge in progress that Discard can finish.
+ */
+export async function discardMerge(
+  env: MergeEnv,
+  deps: MergeDeps,
+  hooks: MergeHooks = {},
+): Promise<DiscardMergeOutcome> {
+  try {
+    return await runDiscard(env, deps, hooks);
+  } catch (error) {
+    reportError('history.mergeDiscard', error);
+    return { status: 'error' };
+  }
 }

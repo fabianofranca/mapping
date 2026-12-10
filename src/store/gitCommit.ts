@@ -1,15 +1,20 @@
+import type { Proposal } from '../model';
 import type { DirectoryHandleLike } from '../storage/folder';
 import { diffIndexAgainstTree, commitIndex, commitSubject } from '../storage/git/commit';
 import { GitIndexPathError, type GitWriteRefusal } from '../storage/git/errors';
 import { readIndexModified } from '../storage/git/gitFiles';
-import type { GitIndex } from '../storage/git/gitIndex';
+import { findEntries, setEntries, type GitIndex } from '../storage/git/gitIndex';
 import type { Inflate } from '../storage/git/inflate';
+import { findMergeBase } from '../storage/git/mergeBase';
+import { parseMergeMessage } from '../storage/git/mergeWrite';
 import {
   inspectRepoForWrite,
   requireBorn,
+  type MergeInProgress,
   type RepoWriteState,
 } from '../storage/git/repoState';
 import { stageProject } from '../storage/git/stage';
+import { MAPPING_FILE } from '../storage/types';
 import { reportError } from '../utils/report';
 import {
   authorError,
@@ -31,6 +36,31 @@ export interface CommitEnv {
   readonly inflate: Inflate | undefined;
   /** Saves the open project to its folder (the session's `flush`) before anything is staged. */
   readonly flush: () => Promise<unknown>;
+  /**
+   * The open project's proposal with that id, or `null`: a merge commit refuses while `MERGE_MSG`'s
+   * merge proposal is open (decision 29) and counts its decisions for the message. Without it every
+   * proposal reads as missing.
+   */
+  readonly proposal?: (id: string) => Proposal | null;
+}
+
+/** The merge commit the dialog shows (decision 29); `null` for a plain commit. */
+export interface CommitMergePlan {
+  /** `HEAD` and `MERGE_HEAD`. */
+  readonly parents: readonly [string, string];
+  /** `MERGE_MSG` without its comment lines: the message's prefill. */
+  readonly message: string;
+  /** The merge is the app's own (Discard exists). */
+  readonly own: boolean;
+  readonly proposalId: string | null;
+  /** "N conflicts resolved in Mapping (a theirs, b ours)": the proposal's decisions; `null` with none. */
+  readonly resolved: {
+    readonly total: number;
+    readonly theirs: number;
+    readonly ours: number;
+  } | null;
+  /** `HEAD` is an ancestor of `MERGE_HEAD`: git would fast-forward, the app makes the merge commit. */
+  readonly fastForward: boolean;
 }
 
 export interface CommitFile {
@@ -49,6 +79,8 @@ export interface CommitPlan {
   readonly gpgSign: boolean;
   /** Why a commit cannot be made now; `null` when it can. */
   readonly refusal: GitWriteRefusal | null;
+  /** Set while a merge is in progress: the commit is the merge commit. */
+  readonly merge?: CommitMergePlan | null;
 }
 
 export type CommitPlanResult =
@@ -60,7 +92,13 @@ export interface CommitRequest {
 }
 
 export type CommitOutcome =
-  | { readonly status: 'committed'; readonly hash: string; readonly branch: string }
+  | {
+      readonly status: 'committed';
+      readonly hash: string;
+      readonly branch: string;
+      /** The commit is a merge commit (two parents). */
+      readonly merge?: boolean;
+    }
   | { readonly status: 'invalid'; readonly field: 'message' | 'name' | 'email' }
   | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
   | { readonly status: 'permission' }
@@ -73,8 +111,13 @@ const unsupported = (
     | 'detached-head'
     | 'unmerged'
     | 'merge-in-progress'
+    | 'merge-proposal-open'
     | 'missing-index',
-): GitWriteRefusal => ({ kind: 'unsupported-write', reason });
+  path?: string,
+): GitWriteRefusal =>
+  path === undefined
+    ? { kind: 'unsupported-write', reason }
+    : { kind: 'unsupported-write', reason, path };
 
 type Inspected =
   { readonly state: RepoWriteState } | { readonly refusal: GitWriteRefusal | null };
@@ -101,19 +144,56 @@ async function inspect(env: CommitEnv): Promise<Inspected> {
   if (inspected.status === 'none') return { refusal: null };
   if (inspected.status === 'refused') return { refusal: inspected.refusal };
   const { state } = inspected;
-  const refusal = shared(state);
+  const refusal = shared(env, state);
   return refusal === null ? { state } : { refusal };
 }
 
-function shared(state: RepoWriteState): GitWriteRefusal | null {
+const mappingPathOf = (env: CommitEnv): string =>
+  [...env.projectPath, MAPPING_FILE].join('/');
+
+function shared(env: CommitEnv, state: RepoWriteState): GitWriteRefusal | null {
   const unborn = requireBorn(state);
   if (unborn) return unborn;
   if (state.head.ref === null) return unsupported('detached-head');
-  if (state.merge) return unsupported('merge-in-progress');
   if (state.index === null) return unsupported('missing-index');
-  if (state.index?.entries.some((entry) => entry.stage !== 0))
-    return unsupported('unmerged');
-  return null;
+  if (state.merge) return mergeRefusal(env, state.merge, state.index);
+  const unmerged = state.index.entries.find((entry) => entry.stage !== 0);
+  return unmerged ? unsupported('unmerged') : null;
+}
+
+/**
+ * The refusals of the merge commit (decision 29): another file still unmerged (for a merge made in
+ * the terminal, the project's `mapping.json` too: the terminal's `git add` resolves it), the merge
+ * proposal still open, or an own merge whose `mapping.json` conflict has no proposal to resolve it.
+ */
+function mergeRefusal(
+  env: CommitEnv,
+  merge: MergeInProgress,
+  index: GitIndex,
+): GitWriteRefusal | null {
+  const parsed = parseMergeMessage(merge.message ?? '');
+  const mapping = mappingPathOf(env);
+  const unmerged = index.entries.filter((entry) => entry.stage !== 0);
+  const other = unmerged.find((entry) => !parsed.own || entry.path !== mapping);
+  if (other) return unsupported('unmerged', other.path);
+  const proposal =
+    parsed.proposalId === null ? null : (env.proposal?.(parsed.proposalId) ?? null);
+  if (proposal?.status === 'open') return unsupported('merge-proposal-open');
+  // The conflict is the session's to resolve through the proposal; with none, Prepare did not finish.
+  return unmerged.length > 0 && proposal === null
+    ? unsupported('unmerged', mapping)
+    : null;
+}
+
+/**
+ * The index of an own merge with the project's `mapping.json` conflict stages turned into stage 0
+ * (ours' entry, stat zero): the staging then hashes the working file, as `git add` does.
+ */
+function resolveMapping(env: CommitEnv, index: GitIndex): GitIndex {
+  const entries = findEntries(index, mappingPathOf(env));
+  const ours = entries.find((entry) => entry.stage === 2);
+  if (!entries.some((entry) => entry.stage !== 0) || !ours) return index;
+  return setEntries(index, [{ ...ours, stage: 0, size: 0, mtimeSec: 0, mtimeNsec: 0 }]);
 }
 
 function emptyIndex(): GitIndex {
@@ -129,11 +209,12 @@ function emptyIndex(): GitIndex {
 }
 
 async function stageFor(env: CommitEnv, state: RepoWriteState, write: boolean) {
+  const index = state.index ?? emptyIndex();
   return stageProject({
     root: env.root,
     gitDir: state.repo.gitDir,
     projectPath: env.projectPath,
-    index: state.index ?? emptyIndex(),
+    index: state.merge ? resolveMapping(env, index) : index,
     fileMode: state.config.fileMode,
     repo: state.repo,
     indexLastModified: await readIndexModified(state.repo.gitDir),
@@ -165,7 +246,9 @@ export async function planCommit(env: CommitEnv): Promise<CommitPlanResult> {
     );
     const prefix = env.projectPath.length === 0 ? '' : `${env.projectPath.join('/')}/`;
     const files = changes.map((c) => ({ ...c, outside: !c.path.startsWith(prefix) }));
-    return plan(state, files, files.length === 0 ? nothing() : null);
+    // A merge commit is made even when its tree equals `HEAD`'s.
+    const merge = state.merge ? await mergePlan(env, state, state.merge) : null;
+    return plan(state, files, files.length === 0 && !merge ? nothing() : null, merge);
   } catch (error) {
     reportError('history.commitPlan', error);
     return { status: 'error' };
@@ -177,6 +260,46 @@ const nothing = (): GitWriteRefusal => ({
   reason: 'nothing-to-commit',
 });
 
+/** "N conflicts resolved in Mapping": the proposal's changes by decision (`accepted` is theirs', `rejected` ours'). */
+function resolvedOf(proposal: Proposal | null): CommitMergePlan['resolved'] {
+  if (proposal === null || proposal.changes.length === 0) return null;
+  const states = proposal.changes.map((change) => proposal.decisions[change.id]?.state);
+  return {
+    total: states.length,
+    theirs: states.filter((state) => state === 'accepted').length,
+    ours: states.filter((state) => state === 'rejected').length,
+  };
+}
+
+const withoutComments = (text: string): string =>
+  text
+    .split(/\r?\n/)
+    .filter((line) => !line.startsWith('#'))
+    .join('\n')
+    .trim();
+
+/** The merge commit's data for the dialog: parents, prefilled message, the proposal's decisions. */
+async function mergePlan(
+  env: CommitEnv,
+  state: RepoWriteState,
+  merge: MergeInProgress,
+): Promise<CommitMergePlan> {
+  const text = merge.message ?? '';
+  const parsed = parseMergeMessage(text);
+  const head = state.head.hash as string;
+  const base = await findMergeBase(state.repo, head, merge.mergeHead);
+  const proposal =
+    parsed.proposalId === null ? null : (env.proposal?.(parsed.proposalId) ?? null);
+  return {
+    parents: [head, merge.mergeHead],
+    message: withoutComments(text),
+    own: parsed.own,
+    proposalId: parsed.proposalId,
+    resolved: resolvedOf(proposal),
+    fastForward: base.kind === 'base' && base.hash === head,
+  };
+}
+
 function planWithout(refusal: GitWriteRefusal | null): CommitPlanResult {
   if (refusal === null) return { status: 'error' };
   return {
@@ -187,6 +310,7 @@ function planWithout(refusal: GitWriteRefusal | null): CommitPlanResult {
       author: authorPrefill({ userName: null, userEmail: null }),
       gpgSign: false,
       refusal,
+      merge: null,
     },
   };
 }
@@ -195,6 +319,7 @@ function plan(
   state: RepoWriteState,
   files: readonly CommitFile[],
   refusal: GitWriteRefusal | null,
+  merge: CommitMergePlan | null = null,
 ): CommitPlanResult {
   const ref = state.head.ref;
   return {
@@ -205,6 +330,7 @@ function plan(
       author: authorPrefill(state.config),
       gpgSign: state.config.gpgSign,
       refusal,
+      merge,
     },
   };
 }
@@ -236,6 +362,7 @@ export async function runCommit(
     index: staged.value.index,
     message: request.message,
     author: request.author,
+    ...(state.merge ? { mergeHead: state.merge.mergeHead } : {}),
     refOptions: {
       identity: reflogIdentity({
         userName: request.author.name,
@@ -251,6 +378,7 @@ export async function runCommit(
     status: 'committed',
     hash: committed.value.hash,
     branch: ref.slice(HEADS.length),
+    merge: state.merge !== null,
   };
 }
 
