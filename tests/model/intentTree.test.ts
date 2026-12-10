@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_TREE_DEPTH,
   MAX_TREE_NODES,
+  NODE_KEYS,
   checkIntentTree,
+  scanIntentTree,
   nodePath,
 } from '../../src/model/intentTree';
 
@@ -260,5 +262,53 @@ describe('checkIntentTree: the cap', () => {
     const result = checkIntentTree(tree);
     expect(result.problems).toHaveLength(100);
     expect(result.omitted).toBe(0);
+  });
+});
+
+describe('the node key `ref` (the update of a tree, decision 7 of #3609)', () => {
+  const tree = {
+    type: 'ui/column',
+    ref: 'm1',
+    children: [{ type: 'ui/label', ref: 'm2' }],
+  };
+
+  it('is one of the node keys', () => {
+    expect(NODE_KEYS).toContain('ref');
+  });
+
+  it('is refused by the creation, at every node that carries it', () => {
+    const result = checkIntentTree(tree);
+    expect(result.problems.map((p) => [p.node, p.code])).toEqual([
+      ['tree', 'invalid-arguments'],
+      ['tree.children[0]', 'invalid-arguments'],
+    ]);
+    expect(result.problems[0]!.message).toBe(
+      '`ref` names an existing instance: use update_tree to change it',
+    );
+    expect(result.nodes.every((node) => node.ref === undefined)).toBe(true);
+  });
+
+  it('is not among the keys an unknown-key message offers, unless the scan allows it', () => {
+    const unknown = { type: 'a/b', nope: 1 };
+    expect(checkIntentTree(unknown).problems[0]!.message).not.toContain('`ref`');
+    expect(
+      scanIntentTree(unknown, 'tree', { allowRef: true }).problems[0]!.message,
+    ).toContain('`ref`');
+  });
+
+  it('is read when the scan allows it', () => {
+    const scan = scanIntentTree(tree, 'tree', { allowRef: true });
+    expect(scan.problems).toEqual([]);
+    expect(scan.nodes.map((node) => node.ref)).toEqual(['m1', 'm2']);
+  });
+
+  it('must be a text that is not empty', () => {
+    const scan = scanIntentTree({ type: 'a/b', ref: 3 }, 'tree', { allowRef: true });
+    expect(scan.problems).toHaveLength(1);
+    expect(scan.problems[0]).toMatchObject({
+      node: 'tree',
+      details: { key: 'ref' },
+    });
+    expect(scan.nodes[0]!.ref).toBeUndefined();
   });
 });

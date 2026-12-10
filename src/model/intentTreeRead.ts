@@ -100,7 +100,7 @@ interface Walk {
 // values
 
 /** The stored form of a table without its row ids, so two tables compare by their cells. */
-function rowCells(rows: JsonValue): JsonValue {
+export function rowCellsOf(rows: JsonValue): JsonValue {
   if (!Array.isArray(rows)) return rows;
   return rows.map((row) => {
     if (row === null || typeof row !== 'object' || Array.isArray(row)) return row;
@@ -111,20 +111,23 @@ function rowCells(rows: JsonValue): JsonValue {
 }
 
 /** A JSON text that does not depend on the order of an object's keys. */
-function stable(value: JsonValue | undefined): string {
+export function stableJson(value: JsonValue | undefined): string {
   if (value === undefined) return 'null';
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, JsonValue>;
     const entries = Object.keys(record)
       .sort()
-      .map((key) => `${JSON.stringify(key)}:${stable(record[key])}`);
+      .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`);
     return `{${entries.join(',')}}`;
   }
   return JSON.stringify(value);
 }
 
-function isEmptyField(field: SpecField, value: JsonValue | undefined): boolean {
+export function isEmptyTreeField(
+  field: SpecField,
+  value: JsonValue | undefined,
+): boolean {
   if (field.type === 'table') {
     return (
       value === undefined ||
@@ -207,14 +210,15 @@ function valuesOf(
   const internal: string[] = [];
   for (const field of mc.type.fields) {
     const have = stored[field.key];
-    const empty = isEmptyField(field, have);
-    if (empty && isEmptyField(field, born[field.key])) continue;
+    const empty = isEmptyTreeField(field, have);
+    if (empty && isEmptyTreeField(field, born[field.key])) continue;
     if (empty) {
       values[field.key] = null;
       continue;
     }
     const same =
-      stable(rowCells(have as JsonValue)) === stable(rowCells(born[field.key] ?? null));
+      stableJson(rowCellsOf(have as JsonValue)) ===
+      stableJson(rowCellsOf(born[field.key] ?? null));
     // Converted either way: a reference that points inside the tree is noted even when it is the born one.
     const shown = outValue(walk, field, have as JsonValue, internal);
     if (!same) values[field.key] = shown;
