@@ -255,7 +255,7 @@ describe('attributes against git check-attr', () => {
           ].join('\n'),
         },
       },
-      ['a b.txt', 'té.txt', 'neg', 'x.ind', 'x.tab'],
+      ['a b.txt', 't\u00e9.txt', 'neg', 'x.ind', 'x.tab'],
     );
   });
 
