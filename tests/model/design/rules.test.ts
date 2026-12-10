@@ -155,6 +155,7 @@ describe('DESIGN_RULES', () => {
       'color.non-text-contrast': { min: 3 },
       'layout.max-content-width': { maxWidth: 720 },
       'layout.touch-target': { min: 24 },
+      'layout.no-overlap': { tolerance: 1 },
       'components.max-actions-in-bar': { max: 3 },
       'navigation.destination-count': { min: 3, max: 5 },
     });
@@ -171,7 +172,7 @@ describe('DESIGN_RULES', () => {
       'forms.primary-at-end': ['actions.primary'],
     });
   });
-  it('pins the audit lists of the twelve checks', () => {
+  it('pins the audit lists of the thirteen checks', () => {
     const withAudit = DESIGN_RULES.filter((r) => r.audit.length > 0);
     expect(Object.fromEntries(withAudit.map((r) => [r.id, r.audit]))).toEqual({
       'spacing.scale': ['spacing-off-scale'],
@@ -185,6 +186,7 @@ describe('DESIGN_RULES', () => {
       'typography.max-sizes': ['type-scale'],
       'typography.roles-only': ['type-scale'],
       'layout.touch-target': ['touch-target-small', 'touch-target-overlap'],
+      'layout.no-overlap': ['overlap'],
       'accessibility.accessible-name': ['accessible-label-missing'],
     });
   });
