@@ -292,6 +292,11 @@ const MISSING_TODAY: string[] = [
   'component:font.fitSizes',
   'component:run.icon',
   'component:run.baselineShift',
+  // The `markup` run item (component formatVersion 4, delivery #4300, workstream B, B2; decision 19 of #4558): no
+  // distributed library adopts it in this stage. Covered by tests/model/components/markupRuns.test.ts and, from B4,
+  // by tests/fixtures/inline-format/ and its script.
+  'component:run.markup',
+  'component:run.format',
   // Tokens (formatVersion 15, stage #747, CF5): the `tokens` root already has an example in the Material 3 library
   // (stage #833, M1); `$token` in the components of the other libraries does not yet. Covered by
   // tests/model/specTokens.test.ts, tests/model/components/tokens.test.ts, libraryTokens.test.ts and
