@@ -121,14 +121,14 @@ function fakeFolders(
 function connected(
   s: Seed,
   open: Signal<Project | null>,
-  extra: { folders?: GitRepoFolders } = {},
+  extra: { folders?: GitRepoFolders; inflate?: typeof inflate } = {},
 ): GitHistory {
   return createGitHistory({
     projectId: s.base.project.id,
     projectHandle: {} as DirectoryHandleLike,
     folders:
       extra.folders ?? fakeFolders({ status: 'ok', root: s.memory, path: ['projeto'] }),
-    inflate,
+    inflate: extra.inflate ?? inflate,
     openProject: open,
     workingFiles: NO_FILES,
     delay: 0,
@@ -804,6 +804,43 @@ describe('branches and writing (stage #4763, GW2)', () => {
       expect(history.writeAccess.value).toBe(can);
       expect(history.canWrite.value).toBe(writes);
     }
+  });
+
+  it('shows the new branch even when a reload that began before the write is in flight', async () => {
+    const s = await seed();
+    let gate: Promise<void> | null = null;
+    let release = (): void => undefined;
+    let stale: MemoryDirectory | null = null;
+    const base = writable(s);
+    const folders: GitRepoFolders = {
+      ...base,
+      // The slow reload read the repository before the write: it holds the old copy.
+      locate: async () => {
+        if (!gate) return { status: 'ok', root: s.memory, path: ['projeto'] };
+        stale ??= await s.fixture.toMemory();
+        const root = stale;
+        await gate;
+        return { status: 'ok', root, path: ['projeto'] };
+      },
+    };
+    const history = connected(s, signal<Project | null>(s.next), { folders });
+    await history.connect();
+    await history.idle();
+    gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = history.refresh({ force: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const created = history.createBranch({
+      name: 'during',
+      from: { kind: 'current' },
+      switchTo: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    gate = null;
+    release();
+    await Promise.all([slow, created]);
+    await history.idle();
+    expect(history.branch.value?.name).toBe('during');
+    expect(history.branches.value.local.map((b) => b.name)).toContain('during');
   });
 
   it('creates a branch at HEAD without switching', async () => {

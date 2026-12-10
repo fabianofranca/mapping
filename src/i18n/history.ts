@@ -103,7 +103,6 @@ export const historyEnUS = {
   // The branch strip and New branch (stage #4763, GW2)
   'history.branch.current': 'Current branch · {hash}',
   'history.branch.detached': 'Detached at {hash}',
-  'history.branch.label': 'Branch',
   'history.branch.new': 'New branch…',
   'history.branch.merge': 'Merge branch…',
   'history.branch.mergeLater': 'Merging arrives in a later version.',
@@ -115,6 +114,7 @@ export const historyEnUS = {
   'history.newBranch.fromOther': 'Another commit…',
   'history.newBranch.commit': 'Commit',
   'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.namePlaceholder': '<name>',
   'history.newBranch.switch': 'Switch to the new branch',
   'history.newBranch.switchOther':
     'Switching to another commit rewrites the files: use git switch {name} in the terminal',
@@ -247,7 +247,6 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   // A faixa da branch e Nova branch (etapa #4763, GW2)
   'history.branch.current': 'Branch atual · {hash}',
   'history.branch.detached': 'Desanexado em {hash}',
-  'history.branch.label': 'Branch',
   'history.branch.new': 'Nova branch…',
   'history.branch.merge': 'Mesclar branch…',
   'history.branch.mergeLater': 'A mesclagem chega em uma versão futura.',
@@ -259,6 +258,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.newBranch.fromOther': 'Outro commit…',
   'history.newBranch.commit': 'Commit',
   'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.namePlaceholder': '<name>',
   'history.newBranch.switch': 'Mudar para a nova branch',
   'history.newBranch.switchOther':
     'Mudar para outro commit reescreve os arquivos: use git switch {name} no terminal',

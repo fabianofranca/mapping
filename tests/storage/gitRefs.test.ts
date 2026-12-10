@@ -61,6 +61,21 @@ describe('reflogLine', () => {
     );
   });
 
+  it('strips <, >, newlines and tabs from the name and email, as git does', () => {
+    const line = reflogLine(
+      '0'.repeat(40),
+      'c'.repeat(40),
+      {
+        ...OPTIONS,
+        identity: { name: ' Ana <Souza>\n\t', email: 'a<n>a@\rexample.com ' },
+      },
+      'm',
+    );
+    expect(line).toBe(
+      `${'0'.repeat(40)} ${'c'.repeat(40)} Ana Souza <ana@example.com> 1700100000 -0300\tm\n`,
+    );
+  });
+
   it('writes a positive offset with its sign', () => {
     const line = reflogLine(
       '0'.repeat(40),
@@ -247,6 +262,63 @@ describe('createBranch against real git', () => {
     });
     await fixture.fromMemory(root);
     expect(fixture.git('rev-parse', 'packed').trim()).toBe(first);
+  });
+
+  it('with the switch, a HEAD.lock refuses locked and the branch is not created', async () => {
+    const { fixture, root, repo, first } = await setup();
+    const head = await repo.readHead();
+    await repo.gitDir.getFileHandle('HEAD.lock', { create: true });
+    const result = await createBranch(repo.gitDir, {
+      name: 'late',
+      hash: first,
+      start: 'HEAD',
+      switchFrom: head,
+      options: OPTIONS,
+    });
+    expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
+    expect(await readRefFresh(repo.gitDir, 'refs/heads/late')).toBeNull();
+    await repo.gitDir.removeEntry('HEAD.lock');
+    await fixture.fromMemory(root);
+    expect(fixture.git('branch', '--list', 'late')).toBe('');
+  });
+
+  it('creates a branch over the empty folder git leaves after deleting feature/x', async () => {
+    const { fixture, root, repo, first } = await setup((f) => {
+      f.git('branch', 'feature/x');
+      f.git('branch', '-D', 'feature/x');
+    });
+    const heads = await (
+      await repo.gitDir.getDirectoryHandle('refs')
+    ).getDirectoryHandle('heads');
+    // The copy may drop empty folders: leave one behind either way, as git does.
+    await heads.getDirectoryHandle('feature', { create: true });
+    const result = await createBranch(repo.gitDir, {
+      name: 'feature',
+      hash: first,
+      start: 'HEAD',
+      switchFrom: null,
+      options: OPTIONS,
+    });
+    expect(result).toEqual({ ok: true, value: undefined });
+    await fixture.fromMemory(root);
+    expect(fixture.git('rev-parse', 'feature').trim()).toBe(first);
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('refuses ref-moved when a folder with the name holds a branch', async () => {
+    const { root, repo, first } = await setup((f) => f.git('branch', 'feature/x'));
+    expect(root).toBeDefined();
+    const result = await createBranch(repo.gitDir, {
+      name: 'feature',
+      hash: first,
+      start: 'HEAD',
+      switchFrom: null,
+      options: OPTIONS,
+    });
+    expect(result).toEqual({
+      ok: false,
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/feature' },
+    });
   });
 
   it('refuses locked and creates nothing when the ref’s lock exists', async () => {

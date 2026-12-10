@@ -49,6 +49,11 @@ function offsetText(minutes: number): string {
   return `${minutes < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
 }
 
+/** The identity as git writes it: no `<`, `>` or line breaks (and no tabs), trimmed. */
+function clean(text: string): string {
+  return text.replace(/[<>\n\r\t]/g, '').trim();
+}
+
 /** One reflog line, as git writes it: `<old> <new> <name> <<email>> <seconds> <±hhmm>\t<message>\n`. */
 export function reflogLine(
   oldHash: string | null,
@@ -57,7 +62,8 @@ export function reflogLine(
   message: string,
 ): string {
   const clock = (options.now ?? systemClock)();
-  const { name, email } = options.identity;
+  const name = clean(options.identity.name);
+  const email = clean(options.identity.email);
   return `${oldHash ?? ZERO_HASH} ${newHash} ${name} <${email}> ${clock.seconds} ${offsetText(clock.offsetMinutes)}\t${message}\n`;
 }
 
@@ -152,21 +158,55 @@ async function headIs(git: DirectoryHandleLike, read: GitHead): Promise<boolean>
 }
 
 /**
- * Creates `refs/heads/<name>` at `hash` (it must not exist, loose or packed: else `ref-moved`) with
- * its reflog line `branch: Created from <start>`; with `switchFrom`, then points `HEAD` at it with
- * `checkout: moving from <old> to <new>` in `logs/HEAD`. Only `HEAD` and the ref change: the index and
- * the working tree stay. `HEAD` is checked before the branch is made, so a refusal there writes nothing.
+ * A folder where the branch's file goes: git leaves `refs/heads/feature/` behind once `feature/x` is
+ * deleted. Empty (recursively) it is removed, as git does; one that holds a ref refuses `ref-moved`.
  */
-export async function createBranch(
+async function clearEmptyFolder(
+  git: DirectoryHandleLike,
+  refName: string,
+): Promise<GitWriteResult | null> {
+  const path = refName.split('/');
+  let parent = git;
+  for (const part of path.slice(0, -1)) {
+    try {
+      parent = await parent.getDirectoryHandle(part);
+    } catch {
+      return null;
+    }
+  }
+  const last = path[path.length - 1] ?? '';
+  let folder: DirectoryHandleLike;
+  try {
+    folder = await parent.getDirectoryHandle(last);
+  } catch {
+    return null;
+  }
+  if (!(await isEmptyTree(folder))) {
+    return { ok: false, refusal: { kind: 'ref-moved', ref: refName } };
+  }
+  await parent.removeEntry(last, { recursive: true });
+  return null;
+}
+
+/** No file anywhere below: only (nested) empty folders. */
+async function isEmptyTree(dir: DirectoryHandleLike): Promise<boolean> {
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'file') return false;
+    if (!(await isEmptyTree(entry))) return false;
+  }
+  return true;
+}
+
+/** Writes the branch's file and reflog under its own lock; the name must be free. */
+async function writeBranch(
   git: DirectoryHandleLike,
   request: CreateBranchRequest,
 ): Promise<GitWriteResult> {
-  const { name, hash, start, switchFrom, options } = request;
+  const { name, hash, start, options } = request;
   const refName = `refs/heads/${name}`;
-  if (switchFrom && !(await headIs(git, switchFrom))) {
-    return { ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } };
-  }
-  const created = await withLock<void>(git, refName.split('/'), async (dir, file) => {
+  const blocked = await clearEmptyFolder(git, refName);
+  if (blocked) return blocked;
+  return withLock<void>(git, refName.split('/'), async (dir, file) => {
     if ((await readRefFresh(git, refName)) !== null) {
       return { ok: false, refusal: { kind: 'ref-moved', ref: refName } };
     }
@@ -179,39 +219,54 @@ export async function createBranch(
     );
     return { ok: true, value: undefined };
   });
-  if (!created.ok || !switchFrom) return created;
-  return attachHead(git, name, switchFrom, hash, options);
 }
 
-/** Points `HEAD` at `refs/heads/<name>` under `HEAD.lock`, if it still is `from`. */
-async function attachHead(
+/**
+ * Creates `refs/heads/<name>` at `hash` (it must not exist, loose or packed: else `ref-moved`) with
+ * its reflog line `branch: Created from <start>`; with `switchFrom`, then points `HEAD` at it with
+ * `checkout: moving from <old> to <new>` in `logs/HEAD`. Only `HEAD` and the ref change: the index and
+ * the working tree stay. With the switch, `HEAD.lock` is taken first and `HEAD` is checked under it,
+ * so every refusal (HEAD locked or moved, the branch there, its own lock) comes before any write.
+ */
+export async function createBranch(
   git: DirectoryHandleLike,
-  name: string,
-  from: GitHead,
-  hash: string,
-  options: RefWriteOptions,
+  request: CreateBranchRequest,
 ): Promise<GitWriteResult> {
+  const { switchFrom } = request;
+  if (!switchFrom) return writeBranch(git, request);
   return withLock<void>(git, ['HEAD'], async (dir, file) => {
-    if (!(await headIs(git, from))) {
+    if (!(await headIs(git, switchFrom))) {
       return { ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } };
     }
-    await replaceFile(dir, file, encoder.encode(`ref: refs/heads/${name}\n`));
-    const oldName = from.ref
-      ? from.ref.replace(/^refs\/heads\//, '')
-      : (from.hash ?? hash);
-    await appendReflog(
-      git,
-      'HEAD',
-      reflogLine(
-        from.hash ?? hash,
-        hash,
-        options,
-        `checkout: moving from ${oldName} to ${name}`,
-      ),
-      options,
-    );
+    const created = await writeBranch(git, request);
+    if (!created.ok) return created;
+    await attachHead(dir, file, git, request, switchFrom);
     return { ok: true, value: undefined };
   });
+}
+
+/** Points `HEAD` at the new branch (the caller holds `HEAD.lock` and checked `from`). */
+async function attachHead(
+  dir: DirectoryHandleLike,
+  file: string,
+  git: DirectoryHandleLike,
+  request: CreateBranchRequest,
+  from: GitHead,
+): Promise<void> {
+  const { name, hash, options } = request;
+  await replaceFile(dir, file, encoder.encode(`ref: refs/heads/${name}\n`));
+  const oldName = from.ref ? from.ref.replace(/^refs\/heads\//, '') : (from.hash ?? hash);
+  await appendReflog(
+    git,
+    'HEAD',
+    reflogLine(
+      from.hash ?? hash,
+      hash,
+      options,
+      `checkout: moving from ${oldName} to ${name}`,
+    ),
+    options,
+  );
 }
 
 /**

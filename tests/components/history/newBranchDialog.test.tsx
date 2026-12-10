@@ -18,12 +18,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function setup(outcome?: NewBranchOutcome) {
+const TWO_ROWS = () => [
+  entry(HASHES[0], 'Add banner', 'Ana'),
+  entry(HASHES[1], 'Rename', 'Beto'),
+];
+
+function setup(outcome?: NewBranchOutcome, rows = TWO_ROWS()) {
   const history = fakeHistory();
-  history.set.rows([
-    entry(HASHES[0], 'Add banner', 'Ana'),
-    entry(HASHES[1], 'Rename', 'Beto'),
-  ]);
+  history.set.rows(rows);
   history.set.branches({
     local: [
       { name: 'main', hash: HASHES[0] },
@@ -152,6 +154,68 @@ describe('create', () => {
       from: { kind: 'commit', hash: HASHES[1] },
       switchTo: false,
     });
+  });
+
+  it('follows the rows that arrive after the dialog opened', () => {
+    const { history } = setup(undefined, []);
+    type('old');
+    const from = document.querySelector('[data-new-branch-from]') as HTMLSelectElement;
+    fireEvent.change(from, { target: { value: 'commit' } });
+    expect(create().disabled).toBe(true);
+    act(() => history.set.rows(TWO_ROWS()));
+    expect(create().disabled).toBe(false);
+    fireEvent.click(create());
+    expect(history.spies.createBranch).toHaveBeenCalledWith({
+      name: 'old',
+      from: { kind: 'commit', hash: HASHES[0] },
+      switchTo: false,
+    });
+  });
+
+  it('falls back to the first row when the chosen commit leaves the list', () => {
+    const { history } = setup();
+    type('old');
+    const from = document.querySelector('[data-new-branch-from]') as HTMLSelectElement;
+    fireEvent.change(from, { target: { value: 'commit' } });
+    const pick = document.querySelector('[data-new-branch-commit]') as HTMLSelectElement;
+    fireEvent.change(pick, { target: { value: HASHES[1] } });
+    act(() => history.set.rows([entry(HASHES[2], 'Other', 'Caio')]));
+    fireEvent.click(create());
+    expect(history.spies.createBranch).toHaveBeenCalledWith({
+      name: 'old',
+      from: { kind: 'commit', hash: HASHES[2] },
+      switchTo: false,
+    });
+  });
+
+  it('keeps Cancel disabled and Esc a no-op while the branch is being created', async () => {
+    const { history, onClose } = setup();
+    let finish: (outcome: NewBranchOutcome) => void = () => undefined;
+    history.spies.createBranch.mockReturnValue(
+      new Promise<NewBranchOutcome>((resolve) => (finish = resolve)),
+    );
+    type('busy');
+    fireEvent.click(create());
+    const cancel = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((b) => b.textContent === t('common.cancel')) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    const dialog = document.querySelector('dialog') as HTMLDialogElement;
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
+    finish({ status: 'created', name: 'busy', switched: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('writes the name placeholder in the hint through the dictionary', () => {
+    setup();
+    const from = document.querySelector('[data-new-branch-from]') as HTMLSelectElement;
+    fireEvent.change(from, { target: { value: 'commit' } });
+    expect(document.body.textContent).toContain(
+      t('history.newBranch.switchOther', {
+        name: t('history.newBranch.namePlaceholder'),
+      }),
+    );
   });
 
   it('closes and toasts on created', async () => {

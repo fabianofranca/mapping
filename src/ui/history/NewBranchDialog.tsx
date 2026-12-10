@@ -99,22 +99,28 @@ interface Form {
   readonly switchTo: boolean;
   readonly setSwitchTo: (value: boolean) => void;
   readonly canCreate: boolean;
+  readonly running: boolean;
   readonly message: string | null;
   readonly failure: string | null;
   readonly create: (e: Event) => void;
 }
+
+const ignore = (): void => undefined;
 
 /** The dialog's state and its Create action. */
 function useNewBranch(history: GitHistory, onClose: () => void): Form {
   const ui = useOptionalEditor()?.ui;
   const [name, setName] = useState('');
   const [from, setFrom] = useState<From>('current');
-  const [commit, setCommit] = useState(history.rows.peek()[0]?.hash ?? '');
+  const [chosen, setCommit] = useState('');
   const [switchTo, setSwitchTo] = useState(true);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [serverError, setServerError] = useState<BranchNameError | null>(null);
 
+  // The commit follows the rows (they reload): the chosen one while it is listed, else the first.
+  const rows = history.rows.value;
+  const commit = rows.some((r) => r.hash === chosen) ? chosen : (rows[0]?.hash ?? '');
   const nameError = branchNameError(
     name,
     history.branches.value.local.map((b) => b.name),
@@ -159,6 +165,7 @@ function useNewBranch(history: GitHistory, onClose: () => void): Form {
     switchTo,
     setSwitchTo,
     canCreate,
+    running,
     message: shown === null ? null : ruleMessage(shown),
     failure,
     create,
@@ -252,10 +259,12 @@ export function NewBranchDialog({
   return (
     <Dialog
       title={t('history.newBranch.title')}
-      onCancel={onClose}
+      onCancel={form.running ? ignore : onClose}
       actions={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button disabled={form.running} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
           <Button
             type="submit"
             form={`${ids}-form`}
@@ -284,7 +293,9 @@ export function NewBranchDialog({
         />
         {other && (
           <p class="muted perspective-hint">
-            {t('history.newBranch.switchOther', { name: form.name || '<name>' })}
+            {t('history.newBranch.switchOther', {
+              name: form.name || t('history.newBranch.namePlaceholder'),
+            })}
           </p>
         )}
         <p class="muted perspective-hint">{t('history.newBranch.note')}</p>

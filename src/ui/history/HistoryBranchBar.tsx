@@ -44,7 +44,7 @@ function WriteActions({ onNew }: { readonly onNew: () => void }) {
         {t('history.branch.new')}
       </Button>
       <Tooltip label={t('history.branch.mergeLater')}>
-        <Button size="sm" disabled title={t('history.branch.mergeLater')}>
+        <Button size="sm" disabled>
           <Icon name="merge" />
           {t('history.branch.merge')}
         </Button>

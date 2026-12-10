@@ -790,7 +790,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       reportError('history.newBranch', error);
       return { status: 'error' };
     }
-    if (outcome.status === 'created') await refresh({ force: true });
+    if (outcome.status === 'created') {
+      // A reload already in flight began before the write: let it end, then read again.
+      if (reloading !== null) await reloading.catch(() => undefined);
+      await refresh({ force: true });
+    }
     return outcome;
   };
 
