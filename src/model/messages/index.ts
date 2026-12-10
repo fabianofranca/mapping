@@ -1,5 +1,6 @@
 import { modelMessage, type ModelMessage } from '../modelMessage';
 import { componentMessages } from './component';
+import { designMessages } from './design';
 import { engineMessages } from './engine';
 import { iconsFileMessages } from './icons';
 import { libraryMessages } from './library';
@@ -22,6 +23,7 @@ export const MODEL_MESSAGE_TEMPLATES = {
   ...svgIconMessages,
   ...originMessages,
   ...engineMessages,
+  ...designMessages,
 } as const;
 
 export type ModelMessageTemplateCode = keyof typeof MODEL_MESSAGE_TEMPLATES;
