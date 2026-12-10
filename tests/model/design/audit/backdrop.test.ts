@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ComponentDrawing } from '../../../../src/model';
-import { backdropReader } from '../../../../src/model/design/audit/backdrop';
+import {
+  backdropReader,
+  outerBackdropReader,
+} from '../../../../src/model/design/audit/backdrop';
 import { drawnTexts } from '../../../../src/model/design/audit/texts';
 import {
   R,
@@ -328,5 +331,82 @@ describe('the backdrop through the ancestor markings', () => {
     const child = drawingOf('C', [text('t', 'Hi', { at: [10, 10], opacity: 0.5 })]);
     const read = reader([parent, child], { C: 'P' });
     expect(under(child, read).opacity).toBeCloseTo(0.25, 10);
+  });
+});
+
+describe('the outer backdrop of a marking (stage #3637, decision 15)', () => {
+  const outer = (
+    drawings: readonly ComponentDrawing[],
+    parents: Readonly<Record<string, string>> = {},
+    background: string | null = '#ffffff',
+  ) =>
+    outerBackdropReader({
+      drawings: new Map(drawings.map((d) => [d.markingId, d])),
+      parentOf: (id) => parents[id],
+      containerBackground: background,
+    });
+
+  it("starts at the marking's parent: the marking's own fill is not part of it", () => {
+    const parent = drawingOf(
+      'P',
+      [
+        rect('bg', { size: [200, 100], fills: [solid('#102030')] }),
+        slotNode('s', 'body'),
+      ],
+      R(0, 0, 200, 100),
+      new Map([['C', 'body']]),
+    );
+    const child = drawingOf('C', [
+      rect('own', { size: [200, 100], fills: [solid('#ff0000')] }),
+    ]);
+    const read = outer([parent, child], { C: 'P' });
+    expect(read('C', { x: 100, y: 50 }).backdrop).toEqual({
+      known: true,
+      color: { r: 16, g: 32, b: 48 },
+    });
+  });
+
+  it("is the container's background for a marking with no parent", () => {
+    const d = drawingOf('M', [
+      rect('own', { size: [200, 100], fills: [solid('#ff0000')] }),
+    ]);
+    expect(outer([d])('M', { x: 10, y: 10 }).backdrop).toEqual({
+      known: true,
+      color: WHITE,
+    });
+  });
+
+  it('is unknown under a file image and over a gradient of the parent', () => {
+    const d = drawingOf('M', []);
+    expect(outer([d], {}, null)('M', { x: 10, y: 10 }).backdrop).toEqual({
+      known: false,
+    });
+    const parent = drawingOf(
+      'P',
+      [
+        rect('g', { size: [200, 100], fills: [gradient('#000000', '#ffffff')] }),
+        slotNode('s', 'body'),
+      ],
+      R(0, 0, 200, 100),
+      new Map([['C', 'body']]),
+    );
+    const child = drawingOf('C', []);
+    expect(outer([parent, child], { C: 'P' })('C', { x: 10, y: 10 }).backdrop).toEqual({
+      known: false,
+    });
+  });
+
+  it("gives the opacity that reaches the marking's scene from its parents", () => {
+    const parent = drawingOf(
+      'P',
+      [frame('f', [slotNode('s', 'body')], { opacity: 0.5 })],
+      R(0, 0, 200, 100),
+      new Map([['C', 'body']]),
+    );
+    const child = drawingOf('C', []);
+    expect(outer([parent, child], { C: 'P' })('C', { x: 10, y: 10 }).opacity).toBeCloseTo(
+      0.5,
+      10,
+    );
   });
 });

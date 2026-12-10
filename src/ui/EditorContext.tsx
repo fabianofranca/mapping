@@ -16,6 +16,7 @@ import type { CanvasController } from '../canvas/CanvasController';
 import type { AnnotationTypeRef, PageAnchorCrossing, PageArrowCrossing } from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
 import { createEditorDerived, type EditorDerived } from '../store/derived';
+import { createDesignAudit, type DesignAuditStore } from '../store/designAudit';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { selectFirstChangedItem } from '../store/historyFirstItem';
@@ -50,6 +51,11 @@ export interface EditorContextValue {
   readonly display: DisplayImages<ImageBitmap>;
   readonly ui: EditorUi;
   readonly derived: EditorDerived;
+  /**
+   * On-demand design audits, memoized (stage #3637, decisions 7, 8 and 10): the review's new findings per changed
+   * container and a container's full audit. Nothing runs until a component asks.
+   */
+  readonly design: DesignAuditStore;
   /** Proposal review (stage 4): open proposal, filters, decisions and its derived state. */
   readonly review: ReviewState;
   /** Quick review on the canvas (stage #1932): the chat proposal shown as a ghost, accept and reject in place. */
@@ -200,6 +206,24 @@ export function createEditorContextValue(
   const perspective = createOpenPerspective(store, session.perspective.id);
   // The inbox keeps its memory in this browser: a History view (`remember: false`) has none, so no inbox.
   const mentions = createSessionMentionInbox(session, ui);
+  const derived = createEditorDerived(
+    store,
+    ui,
+    review.derived.shownProject,
+    review.components,
+    {
+      threads: session.threads.list,
+      copyId: session.storage.copyId ?? null,
+      identity: session.who.effective,
+      proposals: session.proposals.list,
+      // The anchors resolve on every page: a conversation on another page is not an orphan.
+      project: review.derived.shownAcrossPages,
+      pageId: session.page.id,
+      people: session.peopleLookup,
+    },
+    perspective,
+    mentions,
+  );
   return {
     open,
     session,
@@ -207,24 +231,15 @@ export function createEditorContextValue(
     actions,
     display,
     ui,
-    derived: createEditorDerived(
-      store,
-      ui,
-      review.derived.shownProject,
-      review.components,
-      {
-        threads: session.threads.list,
-        copyId: session.storage.copyId ?? null,
-        identity: session.who.effective,
-        proposals: session.proposals.list,
-        // The anchors resolve on every page: a conversation on another page is not an orphan.
-        project: review.derived.shownAcrossPages,
-        pageId: session.page.id,
-        people: session.peopleLookup,
-      },
-      perspective,
-      mentions,
-    ),
+    derived,
+    design: createDesignAudit({
+      committed: store.committed,
+      proposalId: review.proposalId,
+      preview: review.derived.preview,
+      shown: review.derived.shownProject,
+      catalog: review.components.catalog,
+      drawingsOf: derived.drawingsOf,
+    }),
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),
     canvas: { current: null },

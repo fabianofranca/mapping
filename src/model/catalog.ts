@@ -165,6 +165,8 @@ export interface CatalogDocument {
   readonly docText: string | null;
   /** `{ repo, path }` document: the `.md` lives in a `docRepos` repository; `null` for a package file. */
   readonly docExternal: CatalogDocExternal | null;
+  /** The design topics the document speaks about (`formatVersion` 29 and up, decision 13 of #3637); empty without any. */
+  readonly topics: readonly string[];
 }
 
 /** An example of a file format: its text (`parse` reads it) and the projection that feeds `generate`. */
@@ -497,6 +499,7 @@ export function buildCatalog(
         ? (texts.get(resolve(document.doc)) ?? null)
         : null,
     docExternal: docExternalOf(spec, document.doc),
+    topics: document.topics ?? [],
   }));
   const formats = formatsOf(spec, texts, resolve);
   return {
