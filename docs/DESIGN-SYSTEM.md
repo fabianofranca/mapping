@@ -285,6 +285,8 @@ The sync of 2026-11-02 fixed the guides of all the affected components, but only
 
 The previews of `TextField`, `SettingsDialog`, `CatalogPage` and `Home` declare in their own `<style>` classes that the app has and the DS's `bundle.css` does not: `.suggestions`, `.suggestion`, `.suggestion-label`, `.suggestion-detail` (in the app, in `src/theme/editor.css`), `.privacy-*` (in `src/theme/layout.css`), `.catalog-variants-caption` and the `white-space: nowrap` of `.project-actions .button` and `.project-table .badge` (in `src/theme/layout.css`, since `epic/acabamento-900`). Since `epic/papeis-e-docs-externos`, `.external-doc`, `.external-doc-actions`, `.external-doc-link`, `.external-doc-path` (in `src/theme/catalog.css`), `.repos-group` and `.repos-subtitle` (in `src/theme/layout.css`) have been added, declared in the `CatalogPage` and `SettingsDialog` previews; and, only described in the guides, `.type-search`, `.type-section`, `.type-group-title` and `.linked-role-*`. It works, but the right thing is for the bundle to gain these classes when it is regenerated, and for the previews to stop declaring them.
 
+Since `epic/git-write`, the History strip, the Commit and Merge dialogs and the merge notice declare in their own previews `.history-branch-*`, `.history-merge-badge`, `.history-row-commit`, `.commit-*`, `.merge-*` and the `.perspective-*` form rows (in `src/theme/panels.css`).
+
 ### Text aliases outside `tokens.json`
 
 The five text roles of the code did not enter the DS: the format's `type` family only accepts `fonts`, `families` and `groups.styles`, with real font values, and has nowhere to keep a style alias. Recording them as duplicate styles would pollute the Typography. The correspondence, from `src/theme/tokens.ts`:
