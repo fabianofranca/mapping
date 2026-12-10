@@ -1475,16 +1475,10 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
   },
   { term: 'Versão do MCP', source: '.github/workflows/ci.yml', group: 'script-output' },
   {
-    term: 'Tamanho do dist/index.html',
-    source: '.github/workflows/ci.yml',
-    group: 'script-output',
-  },
-  {
     term: 'acima do orçamento',
-    source: '.github/workflows/ci.yml',
+    source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'script-output',
   },
-  { term: 'abaixo de 2 KiB', source: '.github/workflows/ci.yml', group: 'script-output' },
   { term: 'não tem a CSP', source: 'pwa/csp.ts', group: 'script-output' },
   {
     term: 'o perfil static não pode ter a diretiva',
@@ -2243,11 +2237,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     term: '#<n> — mesclar o épico na main?',
     source: '.agents/skills/via-rapida/SKILL.md',
     group: 'owner-chat',
-  },
-  {
-    term: 'Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes',
-    source: '.github/workflows/ci.yml',
-    group: 'script-output',
   },
   {
     term: 'em AAAA-MM-DD: versão <n>',
