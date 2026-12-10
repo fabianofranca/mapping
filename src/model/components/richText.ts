@@ -51,8 +51,14 @@ export interface RichRun {
    * `wrap`, `ellipsis` and `maxLines` are ignored: the node's apply.
    */
   readonly font: MeasureFont;
-  /** Present = the run has a background (chip): `padding` is `[vertical, horizontal]` in px. */
-  readonly chip?: { readonly padding: readonly [number, number] };
+  /**
+   * Present = the run has a background (chip): `padding` is `[vertical, horizontal]` in px. `trail`, when
+   * present, replaces the right horizontal padding (the mention chip's: its leading box is the left one).
+   */
+  readonly chip?: {
+    readonly padding: readonly [number, number];
+    readonly trail?: number;
+  };
   /** Present = an inline icon: an unbreakable box of this size in px (the `text` is empty). */
   readonly inline?: { readonly width: number; readonly height: number };
 }
@@ -75,6 +81,37 @@ export interface RichBase {
    * change; the order of the glyphs within a piece is up to whoever draws. Absent = `ltr`.
    */
   readonly direction?: 'rtl';
+}
+
+/** The geometry of a mention chip (stage #4537, decision 5), in px, for a run line height of `lineHeight`. */
+export interface MentionChipGeometry {
+  /** The chip's height: the line height + 2. */
+  readonly height: number;
+  /** Half the height. */
+  readonly radius: number;
+  /** The avatar's diameter: height − 4. */
+  readonly diameter: number;
+  /** The avatar's left and top inside the chip. */
+  readonly avatarX: number;
+  readonly avatarY: number;
+  /** Where the name starts: after the avatar and a 4 px gap (the leading box). */
+  readonly nameX: number;
+  /** The padding after the name. */
+  readonly trail: number;
+}
+
+export function mentionChipGeometry(lineHeight: number): MentionChipGeometry {
+  const height = lineHeight + 2;
+  const diameter = Math.max(0, height - 4);
+  return {
+    height,
+    radius: height / 2,
+    diameter,
+    avatarX: 2,
+    avatarY: 2,
+    nameX: 2 + diameter + 4,
+    trail: 8,
+  };
 }
 
 /** A piece of a line: text from a single run (or the whole box of a chip). */
@@ -175,6 +212,8 @@ function createContext(
   };
   const padding = (run: number): readonly [number, number] =>
     runs[run]?.chip?.padding ?? [0, 0];
+  const sidePadding = (run: number): number =>
+    padding(run)[1] + (runs[run]?.chip?.trail ?? padding(run)[1]);
   const heightOf = (run: number): number => {
     const inline = runs[run]?.inline;
     if (inline) return inline.height;
@@ -187,7 +226,7 @@ function createContext(
     const inline = runs[run]?.inline;
     if (inline) return { run, text: '', width: inline.width, chip: false, inline: true };
     const chip = runs[run]?.chip !== undefined;
-    const width = textWidth(run, text) + (chip ? 2 * padding(run)[1] : 0);
+    const width = textWidth(run, text) + (chip ? sidePadding(run) : 0);
     return { run, text, width, chip };
   };
   return { runs, base, heightOf, textWidth, seg };
