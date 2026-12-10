@@ -2,7 +2,7 @@
 
 A web app to mark **rectangular areas** on images, organize them into **layers** and annotate them with free key-value pairs or with **typed annotations** defined by a _specialization_ (e.g. SDUI, data model). Everything is saved in a `mapping.json` next to the images, in a format designed to be read by an AI agent: the coordinates are pixels of the original image, so the agent crops exactly the marked area.
 
-The core is **generic** (images, markings, layers, annotations, components and screens): every domain concept (SDUI, platforms, Figma, contracts) comes in through _specializations_, so the same tool serves any number of applications.
+The core is **generic** (images, markings, layers, annotations, components and screens): every domain concept (SDUI, platforms, design tools, contracts) comes in through _specializations_, so the same tool serves any number of applications.
 
 - **Desktop only**: made for a workstation (mouse, keyboard, side-by-side panels), with a minimum window of 900×720 px; in a narrower or shorter window the app shows "Open in a larger window" and goes back to normal when the window grows. Simple touch (on a touch monitor) works; there is no phone layout.
 - **A single file**: the build produces a self-contained `dist/index.html`; it works opened through `file://` (desktop Chrome/Edge) and hosted on GitHub Pages, with no network requests (see [Privacy](#privacy-and-your-data)).

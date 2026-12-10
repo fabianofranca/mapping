@@ -40,7 +40,7 @@
  *   against it (the text is measured at that width). Text measured with maximum width 0 warns
  *   `text measured with width 0: <name>`. `hug` text does not wrap.
  * - Anchors (`none` parent): `left`+`right` (or `top`+`bottom`) stretch the child between them,
- *   even if it has a fixed size (like Figma's constraints).
+ *   even if it has a fixed size (like a design tool's constraints).
  * - `lineHeight` is handed to the `TextMeasurer` already in px.
  * - A `slot` node with `options.slotContent` (size of the already arranged children plus the
  *   slot's padding, coming from `layout.ts`): `hug` takes the axis's `slotContent`; `fill` (or
@@ -3928,7 +3928,7 @@ function createEngine(
     }));
 
   /**
-   * The paint of a gradient, in the node's local px. The linear one follows the SVG/Figma
+   * The paint of a gradient, in the node's local px. The linear one follows the SVG/design-tool
    * convention (not CSS's `linear-gradient`): the angle grows clockwise with the y axis pointing
    * down (0° = left→right, 90° = top→bottom); the line passes through the center of the box, with
    * a length that covers the corners. The radial one is a circle (default radius: half the
