@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { FormatRunner } from '../../src/model';
+import { MARKING_SCOPE_VERSION, type FormatRunner } from '../../src/model';
 import {
   formatIssuesOf,
   validatePackage,
@@ -104,5 +104,46 @@ describe('formatIssuesOf', () => {
     const added = await formatIssuesOf(files, base, { run: runnerFor(files) });
     expect(base.ok).toBe(true);
     expect(added.map((i) => i.path)).toEqual(['fileFormats[0]']);
+  });
+});
+
+describe('the re-read warning of a marking format (stage #3609, B2, decision 25)', () => {
+  /** The notes package with its format turned into a `marking` one; the fake `parse` ignores `target`. */
+  function markingPackage(): Map<string, string | Blob> {
+    const files = notesPackage();
+    const spec = JSON.parse(files.get(FORMAT_LIB_SPEC_FILE) as string) as Record<
+      string,
+      unknown
+    >;
+    spec['formatVersion'] = MARKING_SCOPE_VERSION;
+    const format = (spec['fileFormats'] as Record<string, unknown>[])[0]!;
+    format['scope'] = 'marking';
+    format['examples'] = [{ name: 'one', file: 'examples/one.txt' }];
+    files.set(FORMAT_LIB_SPEC_FILE, JSON.stringify(spec));
+    files.set('examples/one.txt', new Blob(['Alpha\n  color=red\n']));
+    return files;
+  }
+
+  it('shows the warning at the example and keeps the package valid', async () => {
+    const files = markingPackage();
+    const report = await validatePackageWithFormats(files, undefined, undefined, {
+      run: runnerFor(files),
+    });
+    expect(report.errors).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.warnings.map((w) => w.path)).toEqual(['fileFormats[0].examples[0]']);
+    expect(report.warnings[0]).toMatchObject({ severity: 'warning' });
+    expect(report.warnings[0]!.message).toMatch(
+      /re-reading it into its own marking changes/,
+    );
+    expect(report.issues).toContain(report.warnings[0]);
+  });
+
+  it('formatIssuesOf gives the warning with the other problems of the formats', async () => {
+    const files = markingPackage();
+    const added = await formatIssuesOf(files, validatePackage(files), {
+      run: runnerFor(files),
+    });
+    expect(added.map((i) => i.severity)).toEqual(['warning']);
   });
 });
