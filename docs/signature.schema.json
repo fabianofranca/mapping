@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/fabianofranca/mapping/blob/main/docs/signature.schema.json",
   "title": "mapping-signature (formatVersion 1)",
-  "description": "The signature sheet of a component: the parameters of a @Composable function, the init of a SwiftUI view, or the properties of a Figma component, in a neutral form. The text of SIGNATURE-FORMAT.md is the reference; the uniqueness of parameter names is checked by the app validator.",
+  "description": "The signature sheet of a component: the parameters of a @Composable function, the init of a SwiftUI view, or the properties of a design-tool component, in a neutral form. The text of SIGNATURE-FORMAT.md is the reference; the uniqueness of parameter names is checked by the app validator.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "formatVersion", "source", "params"],
@@ -97,7 +97,7 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "Parameter name → documentation (KDoc @param, Swift ///, Figma description)."
+      "description": "Parameter name → documentation (KDoc @param, Swift ///, a design tool's description)."
     }
   },
   "$defs": {
@@ -157,7 +157,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Parameter id in the source (the #<id> suffix of the name in Figma)."
+          "description": "Parameter id in the source (the #<id> suffix of the name in a design tool)."
         },
         "role": {
           "enum": ["value", "slot", "callback", "modifier", "state", "other"]
@@ -211,7 +211,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Parameter id in the source (the #<id> suffix of the name in Figma)."
+                "description": "Parameter id in the source (the #<id> suffix of the name in a design tool)."
               },
               "role": {
                 "enum": ["value", "slot", "callback", "modifier", "state", "other"]

@@ -42,7 +42,7 @@ export interface Placement {
 
 /**
  * Identity of the item in an external system (v8), so that a re-export recognizes the same
- * elements. The core does not interpret `system` (e.g. `"figma"`): it is just text.
+ * elements. The core does not interpret `system` (e.g. `"design-tool"`): it is just text.
  */
 export interface ExternalSource {
   /** Source system (free text, non-empty). */
