@@ -78,8 +78,39 @@ describe('queue switch testador=actions (#4346)', () => {
     );
   });
 
-  it('dispatches with medium effort and the US$ 10 cap, never low', () => {
-    expect(flow).toContain("-f 'inputs[effort]=medium' -f 'inputs[budget_usd]=10'");
+  it('dispatches with medium effort and the US$ 15 cap, never low', () => {
+    expect(flow).toContain("-f 'inputs[effort]=medium' -f 'inputs[budget_usd]=15'");
+    expect(flow).not.toContain('budget_usd]=10');
+    expect(flow).not.toContain('caps at US$ 10');
     expect(flow).toContain('never `low`');
+  });
+});
+
+// Bug #4904: the Auto mode only passes the dispatch when the Bash call starts with the allowed prefix.
+describe('tester dispatch form (#4904)', () => {
+  const flow = readFileSync('docs/FLOW.md', 'utf8');
+  const skill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
+  const settings = readFileSync('.claude/settings.json', 'utf8');
+  const rule = /"Bash\((gh api -X POST [^"]*tester-api\.yml\/dispatches):\*\)"/.exec(
+    settings,
+  );
+  const prefix = rule?.[1] ?? '';
+
+  it('writes the dispatch prefix of the doc exactly as the permission rule allows it', () => {
+    expect(prefix).not.toBe('');
+    expect(flow).toContain(`${prefix} -f ref=main`);
+  });
+
+  it('tells the coordinator the form the Auto mode lets through', () => {
+    expect(flow).toContain('with the Write tool (not a shell heredoc)');
+    expect(flow).toContain('alone in one Bash call');
+    expect(flow).toContain('no shell variable, `cd`, `;`, `&&`, `|`, heredoc or `echo`');
+    expect(flow).toContain('never through a subagent');
+    expect(flow).toContain('Only when that form is denied, ask the owner');
+  });
+
+  it('points the queue skill to the same form', () => {
+    expect(skill).toContain(prefix);
+    expect(skill).toContain('never through a subagent');
   });
 });
