@@ -1,5 +1,6 @@
 import type { ComponentCatalog } from './componentCatalog';
 import { clamp } from './geometry';
+import type { PeopleLookup } from './mentions';
 import { sizeFieldsOf } from './sizeFields';
 import type { Project, Rect } from './types';
 
@@ -42,8 +43,13 @@ export function positionOnly(
 }
 
 /** Which resizable axes (their `$field` keys) a note can name, as "edit `w` (width) and `h` (height) …". */
-function resizeHint(p: Project, catalog: ComponentCatalog, markingId: string): string {
-  const fields = sizeFieldsOf(p, catalog, markingId);
+function resizeHint(
+  p: Project,
+  catalog: ComponentCatalog,
+  markingId: string,
+  people?: PeopleLookup,
+): string {
+  const fields = sizeFieldsOf(p, catalog, markingId, people);
   const parts = [
     ...(fields.width === undefined ? [] : [`\`${fields.width}\` (width)`]),
     ...(fields.height === undefined ? [] : [`\`${fields.height}\` (height)`]),
@@ -63,12 +69,14 @@ export function ignoredSizeNote(
   markingId: string,
   asked: Rect,
   kept: { readonly width: number; readonly height: number },
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): string | null {
   if (asked.width === kept.width && asked.height === kept.height) return null;
   return (
     `the \`rect\` gave only the position: its width and height (${sizeText(asked)}) were ignored, ` +
     `the size of a materialized marking is its materialization's (${sizeText(kept)})` +
-    resizeHint(p, catalog, markingId)
+    resizeHint(p, catalog, markingId, people)
   );
 }
 
