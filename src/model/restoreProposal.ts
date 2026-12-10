@@ -282,7 +282,9 @@ function copiesOf(
 export function buildRestoreProposal(input: RestoreInput): RestoreBuild {
   const { current, commit } = input;
   const catalog: CatalogOptions =
-    input.catalog === undefined ? {} : { catalog: input.catalog };
+    input.catalog === undefined
+      ? {}
+      : { catalog: input.catalog, ...(input.people && { people: input.people }) };
   const libraries = alignLibraries(current, input.snapshot);
   const plan = alignImages(current, libraries, input);
   const prepared: Project = {

@@ -14,7 +14,9 @@ import {
   type PeopleDirectory,
 } from '../src/model';
 import { isWithin, resolveProjectFile, type Roots } from './paths';
-import { readText, type ProjectLocation } from './projects';
+import { fileStamp, readText, type ProjectLocation } from './projects';
+import type { DiskImageFile } from './image/packageImages';
+import type { PersonPhotoLocator } from './image/personPhotos';
 import { listStoredThreads } from './threadStore';
 
 // The people of a project (stage #4378, SF6, decisions 36 and 37). READ ONLY: this module reads the
@@ -336,3 +338,63 @@ export async function loadDrawingPeople(
 }
 
 const lastDrawingPeople = new Map<string, DrawingPeople>();
+
+/** A photo file name as a profile writes it (`<id>.webp` or `<id>.jpg`, the id as `PERSON_ID_RE`): no folder, no leading dot. */
+const PHOTO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:webp|jpg)$/;
+
+/** The real folder the shared declaration leads to (inside the working directory), or `null`. */
+async function sharedPhotoFolder(
+  roots: Roots,
+  location: ProjectLocation,
+  link: { readonly id: string; readonly path: string },
+): Promise<{ readonly dir: string; readonly workDir: string } | null> {
+  const workDir = await realWorkDir(roots);
+  const direct = await probeFolder(resolve(location.dir, link.path), link.id, workDir);
+  const real =
+    direct.status === 'found'
+      ? direct.real
+      : await searchAbove(location, link.id, workDir);
+  if (real === null) return null;
+  const dir = await realpath(join(real, PEOPLE_DIR)).catch(() => null);
+  return dir === null || !isWithin(workDir, dir) ? null : { dir, workDir };
+}
+
+async function sharedPhotoFile(
+  folder: { readonly dir: string; readonly workDir: string },
+  name: string,
+): Promise<DiskImageFile | null> {
+  try {
+    const real = await realpath(join(folder.dir, name));
+    if (!isWithin(folder.workDir, real)) return null;
+    const info = await stat(real);
+    if (!info.isFile()) return null;
+    return { real, size: info.size, stamp: `${real}:${info.size}:${info.mtimeMs}` };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the photos of the project's people are read from (stage #4537, C4): the people folder of
+ * `loadProjectPeople` (the project's own `people/`, or the shared folder's), with the same checks (inside the roots
+ * or the working directory, links not followed out). The folder is found once per locator; a name that is not a
+ * profile's photo name is `null`.
+ */
+export function personPhotoLocator(
+  roots: Roots,
+  location: ProjectLocation,
+): PersonPhotoLocator {
+  let folder: Promise<{ dir: string; workDir: string } | null | 'own'> | undefined;
+  const find = async () => {
+    const link = await readLink(roots, location);
+    return link.kind === 'valid' ? sharedPhotoFolder(roots, location, link) : 'own';
+  };
+  return async (name) => {
+    if (!PHOTO_NAME.test(name)) return null;
+    folder ??= find();
+    const where = await folder;
+    if (where === null) return null;
+    if (where === 'own') return fileStamp(roots, location.dir, `${PEOPLE_DIR}/${name}`);
+    return sharedPhotoFile(where, name);
+  };
+}

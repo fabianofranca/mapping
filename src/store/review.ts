@@ -444,6 +444,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     perspectiveId: perspective.id,
     pageId: page.id,
     settleCatalog: session.components.catalog,
+    settlePeople: session.peopleLookup,
     components: {
       catalog: computed(
         () => proposedComponents.value?.catalog.value ?? session.components.catalog.value,

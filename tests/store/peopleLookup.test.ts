@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
-import { createPerson, type Person, type Thread } from '../../src/model';
+import { createPerson, mentionFaceOf, type Person, type Thread } from '../../src/model';
 import { AGENT, T0, T1, message, sampleThread } from '../model/threadFixtures';
 import { NO_PEOPLE_LOOKUP, peopleLookup } from '../../src/store/peopleLookup';
 
@@ -49,6 +49,21 @@ describe('peopleLookup', () => {
     s.people.value = [ana('Ana Souza')];
     expect(lookup.value).not.toBe(before);
     expect(lookup.value.get('ana@example.com')).toBe('Ana Souza');
+  });
+
+  it("gives a new map when a profile's photo or color changes with the same name (CL1, F6)", () => {
+    const s = sources([ana()]);
+    const lookup = peopleLookup(s);
+    const before = lookup.value;
+    expect(mentionFaceOf(before, 'ana@example.com').photo).toBe('');
+    // The photo given right after the profile was created: the name is the same, the chip's face is not.
+    s.people.value = [{ ...ana(), photo: 'p1.webp' }];
+    expect(lookup.value).not.toBe(before);
+    expect(mentionFaceOf(lookup.value, 'ana@example.com').photo).toBe('p1.webp');
+    const withPhoto = lookup.value;
+    s.people.value = [{ ...ana(), photo: 'p1.webp', color: 'teal' }];
+    expect(lookup.value).not.toBe(withPhoto);
+    expect(mentionFaceOf(lookup.value, 'ana@example.com').color).toBe('teal');
   });
 
   it('keeps the same map when the lists change but no name does', () => {

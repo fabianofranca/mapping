@@ -47,6 +47,7 @@ import {
 } from '../../src/model';
 import { signal } from '@preact/signals';
 import { specFiles } from '../../src/model';
+import { withRel, withRelSpec } from '../model/arrowLookFixtures';
 import { createEditorDerived } from '../../src/store/derived';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { createProjectStore } from '../../src/store/history';
@@ -109,16 +110,32 @@ describe('canvas rendering with the large project', () => {
 
   /** Arrows between neighboring markings of the large project: each one is drawn (ME4). */
   const ARROW_COUNT = 200;
+  /** The relation type and kind of each look the arrows cycle through (`undefined`: the default look). */
+  const LOOKS_OF_SEVEN: readonly (readonly [string, string | undefined] | undefined)[] = [
+    undefined,
+    ['rel', 'composition'],
+    ['rel', 'dependency'],
+    ['rel', 'other'],
+    ['plainrel', undefined],
+    ['mixed', 'x'],
+    ['mixed', 'y'],
+  ];
 
   function setup() {
     const typed = buildLargeTypedProject();
     // 200 arrows of the large project: from marking `i` to `i + 3` (different containers, canvas).
-    const project = Array.from({ length: ARROW_COUNT }).reduce<Project>((acc, _, i) => {
+    const plain = Array.from({ length: ARROW_COUNT }).reduce<Project>((acc, _, i) => {
       const from = acc.markings[i];
       const to = acc.markings[i + 3];
       if (!from || !to) throw new Error('fixture');
       return createArrow(acc, { id: `R${i}`, from: from.id, to: to.id });
     }, typed);
+    // The arrows spread over seven looks (delivery #4300, A2, decision 11): the default one and the six of the
+    // relation types (two colored kinds with a start marker, a plain one, a hollow one and two with no color).
+    const project = Array.from({ length: ARROW_COUNT }).reduce<Project>((acc, _, i) => {
+      const look = LOOKS_OF_SEVEN[i % LOOKS_OF_SEVEN.length];
+      return look ? withRel(acc, `R${i}`, look[0], look[1]) : acc;
+    }, withRelSpec(plain));
     const store = createProjectStore({ now: () => '2026-10-02T12:00:00.000Z' });
     store.load(project, { readOnly: false });
     const actions = createProjectActions(store);
@@ -148,6 +165,11 @@ describe('canvas rendering with the large project', () => {
     const { controller, container } = setup();
     flush();
     expect(container.dataset.arrows).toBe(String(ARROW_COUNT));
+    // Four of the seven looks have a color: `i % 7` from 1 to 4.
+    const colored = Array.from({ length: ARROW_COUNT }).filter(
+      (_, i) => i % 7 >= 1 && i % 7 <= 4,
+    ).length;
+    expect(container.dataset.arrowsColored).toBe(String(colored));
     controller.destroy();
   });
 

@@ -6,7 +6,7 @@
  * The sources of the files (embedded examples, `<input type="file" multiple>`, folder via
  * `showDirectoryPicker`) become the same `{ path, text }` list before reaching here.
  */
-import type { ComponentFile, FieldValue } from './componentFormat';
+import type { ComponentFile, FieldValue, InlineFormat } from './componentFormat';
 import { attachResolvedComponents, resolvedFields } from './nesting';
 import { componentSlots } from './slots';
 import {
@@ -90,6 +90,8 @@ export interface FieldDef {
   /** The inner fields of an `object` field. */
   readonly fields?: readonly FieldDef[];
   readonly description?: string;
+  /** A `string` field whose text holds mentions (stage #4149, `mentions: true`). */
+  readonly mentions?: true;
   /** Origins of the field (`sources`); in an executable origin the `path` is the path inside `props`. */
   readonly sources: readonly FieldSource[];
 }
@@ -149,6 +151,8 @@ export interface Library {
   readonly tokens?: SpecTokens;
   /** The specialization's icon set (`icons`), when the file exists and is valid. */
   readonly icons?: IconSet;
+  /** The specialization's inline text formats (`inlineFormats`), read leniently; the `markup` run items read them. */
+  readonly inlineFormats?: readonly InlineFormat[];
   /** What did not load: missing file, invalid component, type without a component. */
   readonly problems: readonly string[];
 }
@@ -220,6 +224,11 @@ function readInnerFields(
     .filter((f): f is FieldDef => f !== undefined);
 }
 
+/** `mentions: true` of a `string` field (the other types ignore it; the spec validator reports it). */
+function mentionsOf(raw: Record<string, unknown>, type: FieldType): { mentions?: true } {
+  return type === 'string' && raw.mentions === true ? { mentions: true } : {};
+}
+
 function readField(
   raw: unknown,
   path: string,
@@ -275,6 +284,7 @@ function readField(
         ? readInnerFields(raw.fields, path, problems, systems)
         : undefined,
     description: typeof raw.description === 'string' ? raw.description : undefined,
+    ...mentionsOf(raw, type),
     sources,
   };
 }
@@ -442,10 +452,52 @@ export function loadLibrary(
       containerClasses: readContainerClasses(spec.containerClasses),
       tokens: readTokens(spec.tokens),
       icons: readIcons(spec.icons, specPath, parsed, problems, resolve),
+      inlineFormats: readInlineFormats(spec.inlineFormats),
       problems,
     },
     {},
   );
+}
+
+/** What the catalog attaches to a loaded component beside the tokens: the icon set and the inline formats, when any. */
+export function drawingResources(
+  resolvedIcons: IconSet | undefined,
+  resolvedInlineFormats: readonly InlineFormat[] | undefined,
+): Pick<ComponentFile, 'resolvedIcons' | 'resolvedInlineFormats'> {
+  return {
+    ...(resolvedIcons === undefined ? {} : { resolvedIcons }),
+    ...(resolvedInlineFormats === undefined ? {} : { resolvedInlineFormats }),
+  };
+}
+
+/** `drawingResources` of a loaded library (none without one). */
+export function drawingResourcesOf(
+  library: Pick<Library, 'icons' | 'inlineFormats'> | null | undefined,
+): ReturnType<typeof drawingResources> {
+  return drawingResources(library?.icons, library?.inlineFormats);
+}
+
+/**
+ * The inline formats of the specialization as the drawing reads them (`resolvedInlineFormats`): the entries with a
+ * string `id` and a `tags` object, in order; the validator reports the malformed ones. `undefined` without any.
+ */
+export function readInlineFormats(raw: unknown): InlineFormat[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const formats = raw.flatMap((item): InlineFormat[] => {
+    if (!isRecord(item) || typeof item.id !== 'string' || !isRecord(item.tags)) return [];
+    const { id, delimiters, entities, tags } = item;
+    return [
+      {
+        id,
+        ...(Array.isArray(delimiters) && delimiters.length === 2
+          ? { delimiters: delimiters as [string, string] }
+          : {}),
+        ...(typeof entities === 'boolean' ? { entities } : {}),
+        tags: tags as InlineFormat['tags'],
+      },
+    ];
+  });
+  return formats.length === 0 ? undefined : formats;
 }
 
 /** One class of a container set: a string `id` and an optional numeric `below` (anything else skips the class). */
@@ -589,6 +641,7 @@ export function withHostTokens(
   const tokenTables = createTokenTables(library.tokens, fonts);
   const resolvedTokens = tokenTables.get(mode);
   const resolvedIcons = library.icons;
+  const resolvedInlineFormats = library.inlineFormats;
   const themed = (type: TypeDef): TypeDef =>
     type.component === undefined
       ? type
@@ -598,7 +651,7 @@ export function withHostTokens(
             ...type.component,
             resolvedTokens,
             tokenTables,
-            ...(resolvedIcons === undefined ? {} : { resolvedIcons }),
+            ...drawingResources(resolvedIcons, resolvedInlineFormats),
           },
         };
   const types = library.types.map(themed);

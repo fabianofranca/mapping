@@ -21,6 +21,7 @@ import {
   type ClipPath,
   type GroupNode,
   type SceneNode,
+  type SceneTextRun,
   type Shadow,
   type TextNode,
 } from '../../src/model/components/scene';
@@ -36,8 +37,9 @@ import { gradientShader, type Shader } from './gradientShader';
 import { imageShader } from './imageShader';
 import type { PackageImages } from './packageImages';
 import { clampRect, createRaster, crop, type PixelRect, type Raster } from './raster';
-import { iconPlacements, textBars, type TextBar } from './textBars';
-import { iconInk, textInk } from './textLayout';
+import { avatarPlacements, iconPlacements, textBars, type TextBar } from './textBars';
+import { avatarInk, iconInk, textInk } from './textLayout';
+import type { PersonPhotos } from './personPhotos';
 import type { FontBook } from './textMeasurer';
 
 export { textBars, type TextBar };
@@ -61,6 +63,8 @@ export interface SceneView {
    * the placeholder. The drawing's `specId` says which package an `asset` belongs to.
    */
   readonly images?: PackageImages;
+  /** The decoded photos of the people a mention chip cites; absent, or a photo it does not hold = the initials. */
+  readonly photos?: PersonPhotos;
   /** Where the image's origin (0, 0) sits in the raster, in raster pixels (default 0, 0). */
   readonly originX?: number;
   readonly originY?: number;
@@ -944,8 +948,13 @@ function mixLayer(raster: Raster, layer: Raster, mask: Raster, origin: Point): v
   }
 }
 
+const INITIALS_COLOR = '#ffffff';
+
 /** The decoded package image of an `asset` of one specialization's package. */
 type ImageLookup = (asset: string) => Raster | undefined;
+
+/** The decoded photo of a person's file (absent = the initials). */
+type PhotoLookup = (person: string, photo: string) => Raster | undefined;
 
 class Painter {
   constructor(
@@ -960,6 +969,8 @@ class Painter {
      * so the shapes it holds blend with what is under them. Without it the layer is composed as always.
      */
     private readonly blending = false,
+    /** The photo of a mention chip's person (stage #4537, C4). */
+    private readonly photos?: PhotoLookup,
   ) {}
 
   /** The effective `blendMode` of the node being painted: its nearest ancestor-or-self that is not `normal`. */
@@ -1158,6 +1169,7 @@ class Painter {
       this.fonts,
       this.images,
       this.blending,
+      this.photos,
     );
     inner.mode = this.mode;
     draw(inner, translate(-x0, -y0), {
@@ -1633,6 +1645,7 @@ class Painter {
     if (node.text !== '') this.textBody(node, matrix, opacity, clip);
     // A text whose only runs are icons has no `text` and still draws them.
     this.runIcons(node, matrix, opacity, clip);
+    this.runAvatars(node, matrix, opacity, clip);
   }
 
   private textBody(
@@ -1674,6 +1687,65 @@ class Painter {
         : clip;
     for (const { icon, x, y } of placements)
       this.paint(icon, multiply(matrix, translate(x, y)), opacity, area);
+  }
+
+  /**
+   * The avatars of a rich text's mention chips (stage #4537, C4): a circle in the person's color, then the photo
+   * (cover, clipped to the circle) when the view holds it, or the white initials. Drawn over the chip's background.
+   */
+  private runAvatars(
+    node: TextNode,
+    matrix: Matrix,
+    opacity: number,
+    clip: PixelRect,
+  ): void {
+    const avatars = this.fonts
+      ? avatarInk(node, this.fonts)
+      : avatarPlacements(node).map((a) => ({ ...a, initials: [] as Polygon[] }));
+    if (avatars.length === 0) return;
+    const area =
+      cutsText(node) && isAxisAligned(matrix)
+        ? intersect(clip, bounds(this.toRaster(cutStrip(node), matrix)))
+        : clip;
+    for (const { avatar, x, y, initials } of avatars)
+      this.avatar(avatar, x, y, initials, matrix, opacity, area);
+  }
+
+  private avatar(
+    avatar: NonNullable<SceneTextRun['avatar']>,
+    x: number,
+    y: number,
+    initials: readonly Polygon[],
+    matrix: Matrix,
+    opacity: number,
+    area: PixelRect,
+  ): void {
+    const disc = ellipse(avatar.diameter, avatar.diameter).map((p) => ({
+      x: p.x + x,
+      y: p.y + y,
+    }));
+    const color = parseColor(avatar.color);
+    if (color === null) return;
+    this.fill([disc], matrix, 'nonzero', color, opacity, area);
+    const photo =
+      avatar.person !== '' && avatar.photo !== ''
+        ? this.photos?.(avatar.person, avatar.photo)
+        : undefined;
+    if (photo !== undefined) {
+      const box = { width: avatar.diameter, height: avatar.diameter };
+      const source = imageShader(
+        { type: 'image', fit: 'cover' },
+        photo,
+        box,
+        multiply(matrix, translate(x, y)),
+        opacity,
+      );
+      if (source !== null)
+        this.fill([disc], matrix, 'nonzero', source.shader, opacity, area);
+      return;
+    }
+    const white = parseColor(INITIALS_COLOR);
+    if (white !== null) this.fill(initials, matrix, 'nonzero', white, opacity, area);
   }
 
   /** The text's glyphs (and the chips' background), each run in its own color. */
@@ -1897,6 +1969,9 @@ class PainterPool {
         this.view.fonts,
         lookup,
         this.blending,
+        this.view.photos === undefined
+          ? undefined
+          : (person, photo) => this.view.photos?.get(person, photo),
       );
       byScale.set(scale, painter);
     }

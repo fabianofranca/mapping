@@ -21,6 +21,10 @@ import {
   flatPoints,
   headDirection,
   headPoints,
+  isHollowMarker,
+  markerPoints,
+  pathBehindMarkers,
+  startDirection,
   linkHandlePoint,
   type ArrowShape,
 } from '../arrowGeometry';
@@ -98,7 +102,59 @@ interface AnchorLink {
 /** Highlight of a selected arrow: the stroke and the tip, on top of its drawing. */
 interface ArrowHighlight {
   readonly line: KonvaLine;
+  /** The marker at the end of the arrow (its own shape: a head, a diamond, a dot...). */
   readonly head: KonvaLine;
+  /** The marker at the start of the arrow; hidden with none. */
+  readonly tail: KonvaLine;
+}
+
+/** Points of a dot marker as a polygon (the highlight draws every marker as a line node). */
+function dotPolygon(cx: number, cy: number, radius: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * 2 * Math.PI;
+    out.push(cx + radius * Math.cos(a), cy + radius * Math.sin(a));
+  }
+  return out;
+}
+
+/** Shows `node` as the marker `marker` at `tip` along `dir` in `color`, or hides it with `none`. */
+function showMarker(
+  node: KonvaLine,
+  marker: ArrowShape['look']['end'],
+  tip: Point,
+  dir: Point,
+  length: number,
+  color: string,
+  zoom: number,
+): void {
+  if (marker === 'none') {
+    node.visible(false);
+    return;
+  }
+  const raw = markerPoints(marker, tip, dir, length);
+  const outline = isHollowMarker(marker) || marker === 'open-arrow';
+  node.setAttrs({
+    visible: true,
+    points: marker === 'dot' ? dotPolygon(raw[0] ?? 0, raw[1] ?? 0, raw[2] ?? 0) : raw,
+    closed: marker !== 'open-arrow',
+    fill: outline ? '' : color,
+    stroke: color,
+    strokeWidth: outline ? SELECTION_STROKE / zoom : 1 / zoom,
+  });
+}
+
+/** The highlight's line: the whole path, minus the stretch an outlined marker or a diamond leaves empty. */
+function highlightPath(shape: ArrowShape, length: number): readonly Point[] {
+  const { start, end } = shape.look;
+  const gap = (m: typeof end) => m === 'diamond' || isHollowMarker(m);
+  if (!gap(start) && !gap(end)) return shape.path;
+  const look = {
+    ...shape.look,
+    start: gap(start) ? start : 'none',
+    end: gap(end) ? end : 'none',
+  } as ArrowShape['look'];
+  return pathBehindMarkers(shape.path, look, length);
 }
 
 export class OverlayRenderer {
@@ -712,20 +768,24 @@ export class OverlayRenderer {
         lineCap: 'round',
         lineJoin: 'round',
       });
-      const head = new KonvaLine({
-        visible: false,
-        listening: false,
-        closed: true,
-        lineJoin: 'round',
-      });
-      this.layer.add(line, head);
-      this.arrowHighlights.push({ line, head });
+      const marker = () =>
+        new KonvaLine({
+          visible: false,
+          listening: false,
+          closed: true,
+          lineJoin: 'round',
+        });
+      const head = marker();
+      const tail = marker();
+      this.layer.add(line, head, tail);
+      this.arrowHighlights.push({ line, head, tail });
     }
     this.arrowHighlights.forEach((node, i) => {
       const entry = entries[i];
       if (!entry) {
         node.line.visible(false);
         node.head.visible(false);
+        node.tail.visible(false);
         return;
       }
       const { shape } = entry;
@@ -734,7 +794,7 @@ export class OverlayRenderer {
       if (!tip) return;
       node.line.setAttrs({
         visible: true,
-        points: flatPoints(shape.path),
+        points: flatPoints(highlightPath(shape, tokens.arrow.head / zoom)),
         stroke: color,
         strokeWidth: tokens.arrow.widthSelected / zoom,
         // The highlight keeps the declared look: a dashed body stays dashed (same screen-px counts).
@@ -742,14 +802,29 @@ export class OverlayRenderer {
         // Butt caps on a dashed body: a round cap at the selected width would eat the gaps.
         lineCap: shape.look.line === 'dashed' ? 'butt' : 'round',
       });
-      node.head.setAttrs({
-        // Only an `arrow` end gets the triangle: a dot or no head must not turn into a head on selection.
-        visible: shape.look.end === 'arrow',
-        points: headPoints(tip, headDirection(shape.path), tokens.arrow.head / zoom),
-        fill: color,
-        stroke: color,
-        strokeWidth: 1 / zoom,
-      });
+      // The arrow's own markers at both ends, in the selection color (decision 12 of #4300).
+      const length = tokens.arrow.head / zoom;
+      const first = shape.path[0];
+      showMarker(
+        node.head,
+        shape.look.end,
+        tip,
+        headDirection(shape.path),
+        length,
+        color,
+        zoom,
+      );
+      if (first) {
+        showMarker(
+          node.tail,
+          shape.look.start,
+          first,
+          startDirection(shape.path),
+          length,
+          color,
+          zoom,
+        );
+      }
     });
 
     // Handles: only on the primary, in Navigate mode, and if the arrow can change.
