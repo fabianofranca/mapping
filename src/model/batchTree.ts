@@ -1,5 +1,9 @@
 import { BatchRuleError, createBatchMarking, type SlotChildFit } from './batchMarkings';
-import type { CreateMarkingArgs, MarkingContext } from './batchMarkings';
+import type {
+  CreatedBatchMarking,
+  CreateMarkingArgs,
+  MarkingContext,
+} from './batchMarkings';
 import type { ComponentType } from './componentMarkings';
 import { ModelError } from './errors';
 import {
@@ -115,7 +119,7 @@ const ALIAS = /^\$[A-Za-z0-9_-]+$/;
 // ---------------------------------------------------------------------------
 // The first pass
 
-function problemAt(
+export function problemAt(
   node: string | undefined,
   code: TreeProblem['code'],
   message: string,
@@ -132,7 +136,7 @@ function problemAt(
 }
 
 /** The problem a rule of the batch or of the model raised; any other error is not the tree's and goes on. */
-function problemOf(
+export function problemOf(
   ctx: TreeContext,
   node: string | undefined,
   error: unknown,
@@ -180,7 +184,7 @@ function argumentProblems(args: CreateTreeArgs): TreeProblem[] {
   return found;
 }
 
-interface Resolved {
+export interface Resolved {
   readonly typeRef: AnnotationTypeRef;
   readonly component: ComponentType;
 }
@@ -349,13 +353,13 @@ function holderProblem(node: TreeNode, resolved: Resolved): TreeProblem | null {
 /** The `slot` a node names: the root's only with `inside`; a child's one of its parent's slots. */
 function slotProblem(
   p: Project,
-  args: CreateTreeArgs,
+  rootTakesSlot: boolean,
   node: TreeNode,
   parent: Resolved | null,
 ): TreeProblem | null {
   if (node.slot === undefined) return null;
   if (node.parent === null) {
-    return args.inside === undefined
+    return !rootTakesSlot
       ? problemAt(
           node.path,
           'invalid-arguments',
@@ -397,10 +401,10 @@ function aliasProblem(
 }
 
 /** The problems of one node: its type and component, its values, whether it holds children, its slot and aliases. */
-function nodeProblemsOf(
+export function nodeProblemsOf(
   ctx: TreeContext,
   p: Project,
-  args: CreateTreeArgs,
+  rootTakesSlot: boolean,
   node: TreeNode,
   parent: Resolved | null,
   seen: Set<string>,
@@ -414,7 +418,7 @@ function nodeProblemsOf(
     const holder = holderProblem(node, resolved);
     if (holder !== null) found.push(holder);
   }
-  const slot = slotProblem(p, args, node, parent);
+  const slot = slotProblem(p, rootTakesSlot, node, parent);
   if (slot !== null) found.push(slot);
   for (const alias of [node.as, node.annotationAs]) {
     const bad = aliasProblem(ctx, node.path, alias, seen);
@@ -435,7 +439,7 @@ function nodeProblems(
   const seen = new Set<string>();
   for (const node of nodes) {
     const parent = node.parent === null ? null : (resolved[node.parent] ?? null);
-    const checked = nodeProblemsOf(ctx, p, args, node, parent, seen);
+    const checked = nodeProblemsOf(ctx, p, args.inside !== undefined, node, parent, seen);
     resolved.push(checked.resolved);
     found.push(...checked.found);
   }
@@ -470,7 +474,7 @@ function pathKey(path: string | undefined): number[] {
  * The problems in the order of the nodes (pre-order: a node before its children, the children in order), the ones of
  * a node in the order they were found. Without a node (a limit) they stay first.
  */
-function inNodeOrder(found: readonly TreeProblem[]): TreeProblem[] {
+export function inNodeOrder(found: readonly TreeProblem[]): TreeProblem[] {
   const keyed = found.map((problem, order) => ({
     problem,
     order,
@@ -524,7 +528,7 @@ interface Progress {
   readonly defined: string[];
 }
 
-function defineAliases(
+export function defineAliases(
   ctx: TreeContext,
   node: TreeNode,
   markingId: string,
@@ -539,6 +543,25 @@ function defineAliases(
     ctx.aliases.define(node.annotationAs, 'annotation', annotationId);
     defined.push(node.annotationAs);
   }
+}
+
+/** The record of a node just created: its marking, annotation and notes, and the aliases it defined. */
+export function createdTreeNode(
+  node: TreeNode,
+  made: CreatedBatchMarking,
+): CreatedTreeNode {
+  return {
+    node: node.path,
+    markingId: made.markingId,
+    annotationId: made.annotationId,
+    marking: made.marking,
+    typeRef: made.typeRef,
+    componentName: made.componentName,
+    notes: made.notes,
+    ...(made.slotChild === null ? {} : { slotChild: made.slotChild }),
+    ...(node.as === undefined ? {} : { alias: node.as }),
+    ...(node.annotationAs === undefined ? {} : { annotationAlias: node.annotationAs }),
+  };
 }
 
 /** Creates one node (skipped when its parent was not created); a refusal of the model is a problem of the node. */
@@ -561,18 +584,7 @@ function createNode(
     progress.project = made.project;
     ctx.created?.(made.markingId);
     defineAliases(ctx, node, made.markingId, made.annotationId, progress.defined);
-    progress.made.set(index, {
-      node: node.path,
-      markingId: made.markingId,
-      annotationId: made.annotationId,
-      marking: made.marking,
-      typeRef: made.typeRef,
-      componentName: made.componentName,
-      notes: made.notes,
-      ...(made.slotChild === null ? {} : { slotChild: made.slotChild }),
-      ...(node.as === undefined ? {} : { alias: node.as }),
-      ...(node.annotationAs === undefined ? {} : { annotationAlias: node.annotationAs }),
-    });
+    progress.made.set(index, createdTreeNode(node, made));
   } catch (error) {
     progress.problems.push(problemOf(ctx, node.path, error));
   }
