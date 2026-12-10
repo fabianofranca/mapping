@@ -349,14 +349,16 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     );
 
     // Rules in Force & Canaries checks
-    const rulesSection = md.split('<summary>Rules in Force')[1]?.split('<summary>Canaries')[0] ?? '';
+    const rulesSection =
+      md.split('<summary>Rules in Force')[1]?.split('<summary>Canaries')[0] ?? '';
     expect(rulesSection).toContain('R1');
     expect(rulesSection).toContain('Drain current epics before starting exclusive stage');
     expect(rulesSection).toContain('owner resumes normal queue');
     expect(rulesSection).not.toContain('R2');
     expect(rulesSection).not.toContain('Retired rule');
 
-    const canarySection = md.split('<summary>Canaries')[1]?.split('<summary>Recent Log')[0] ?? '';
+    const canarySection =
+      md.split('<summary>Canaries')[1]?.split('<summary>Recent Log')[0] ?? '';
     expect(canarySection).toContain('**B**');
     expect(canarySection).toContain('Sonnet high');
     expect(canarySection).toContain('Sonnet medium');
@@ -385,7 +387,14 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
         updatedAt: NOW,
         rules: [{ id: 'R1', texto: 'A rule', origem: 'dono', at: NOW }],
         canarios: [
-          { id: 'B', papel: 'fase', de: 'Sonnet high', n: 5, volta: 2, estado: CANARY_EVAL },
+          {
+            id: 'B',
+            papel: 'fase',
+            de: 'Sonnet high',
+            n: 5,
+            volta: 2,
+            estado: CANARY_EVAL,
+          },
         ],
       },
     ]);
@@ -397,7 +406,11 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(runPainel('render-md', stateDir, '--tower', towerPath).status).toBe(0);
     const md = readFileSync(towerPath, 'utf8');
 
-    const blocks = [...md.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/gu)];
+    const blocks = [
+      ...md.matchAll(
+        /<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/gu,
+      ),
+    ];
     expect(blocks.map((b) => b[1])).toEqual([
       'Completed (0)',
       'Rules in Force (1)',
