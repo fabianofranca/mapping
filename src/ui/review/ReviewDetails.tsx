@@ -19,6 +19,7 @@ import {
   type ReviewNames,
 } from './changeText';
 import { formatFullDate, joinParts } from './format';
+import { ReviewDesign } from './ReviewDesign';
 import { ImagesSection, OtherChangesSection } from './OtherChanges';
 import { isMergeProposal } from './mergeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
@@ -168,6 +169,7 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
             {header.level === 'proposal' && !isMergeProposal(p) && p.description && (
               <p class="review-description">{p.description}</p>
             )}
+            {header.level === 'proposal' && <ReviewDesign />}
             <ReviewHeader target={header} />
             <OtherChangesSection ids={ids} />
             {images && <ImagesSection />}

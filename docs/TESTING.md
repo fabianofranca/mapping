@@ -115,6 +115,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 103 | R97 — Mentions and the person field | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/examples/full-example` (a folder copy with its `specs/` materialized), `REPO/tests/fixtures/people-mentions/`, the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
 | 104 | R112 — The rich note | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/notes/`, the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 30 min |
 | 105 | R117 — The Catalog's design rules | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/notes/`, the shell, `jq`, `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 20 min |
+| 106 | R116 — Design findings in the proposal review | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/examples/full-example` (a folder copy with its `specs/` materialized), the shell, `jq`, `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -819,6 +820,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R112 -->
 
 - R112 uses a work folder `W112` with a workspace of its own and the project `nota-rica` (made by the MCP, with the notes library copied as `notes` in the `specializations` root), the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app. R112.1 and R112.2 run alone; R112.3 applies the proposal in the app and the steps after it read `nota-rica`. It depends on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R116 -->
+
+- R116 uses a work folder `W116` with a copy of the example project, the shell, `jq`, `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app. The steps run in sequence (R116.2 to R116.7 read the proposal R116.1 made) and depend on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R117 -->
@@ -8193,6 +8199,30 @@ EOF
 | R112.16 | **Visual pass, 1280 × 720 and 900 × 720.** With the app open on `nota-rica`, for each viewport (`page.setViewportSize`) and for the light and the dark theme (**Settings** › **Theme**): **Fit all**, then take a crop of the canvas with **Rich** (light), then set **Card** `dark`, `compact` and `sticky` in turn (a crop each) and put it back to `light`; a crop of **Plain** and of the **Home** container. Go back to 1280 × 720 and the light theme at the end. | **Screen:** in both themes and both sizes the cards look the same (the canvas does not follow the app theme): no text is cut at the card's edge except the compact title's ellipsis, the chip and the stripe stay inside the card, the table columns do not overlap, the dotted leaders of the sticky note reach the values, the dashed arrow with a dot reads clearly over the **Home** container and the app chrome (Details, Tree) fits at 900 × 720 with no horizontal bar. |
 
 R112 leaves `W112` and its project; no other script uses them.
+
+### R116 — Design findings in the proposal review
+
+**What it covers:** the stage "Design in the app" (#3637, A4): the review of a proposal has a **Design** group, below the description, with the design findings the proposal introduces, per container it changes. It starts collapsed, shows each finding with its severity, message, hint, rule id with its sentence and basis, marks a rule cited in the description, selects the finding's marking on a click, follows the change decisions (rejecting the change that brought a finding removes it) and speaks the app's language. It never changes a decision, a count or the project.
+
+**Setup.** The shell with `jq` and `sha256sum`, the MCP over stdio (appendix A; section 6 is not needed), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`), in **English (US)** at 1280×720, light theme. `REPO` is the Mapping clone at the commit under test, built (`npm run build` and `npm run build:mcp`). `W116` is a work folder of its own; the script depends on no other. **The shell steps run once;** to redo R116, delete `W116` and run the script again.
+
+```bash
+export W116=<work folder>/r116 && rm -rf "$W116" && mkdir -p "$W116"
+cp -r "$REPO/examples/full-example" "$W116/project"
+H=$(sha256sum "$W116/project/mapping.json")
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R116.1 | **The proposal (MCP).** With the MCP client (appendix A) on `W116/project`: pick a screen container of the example that has a stack of components, and with `plan_changes` and then `propose_changes` (description: "Moves the title; keeps spacing.scale as is.") move one component of that stack so that its gap to the next one is **5** px (a value off the spacing scale). Read the `design` key of the `plan_changes` answer. | **`plan_changes`:** `design.findings` has a finding with `rule` `spacing.scale`. **`propose_changes`:** a proposal in `proposals/` with the same description; `mapping.json` is not written (`sha256sum` equals `H`). |
+| R116.2 | **Collapsed by default (app).** On the home screen **Open project** › `select_folder` `W116/project` (`accept_permission_prompt`). Open **Proposals**, click **Review** on the proposal and select the proposal level (its title in the list). Read the **Details**. | **Screen:** below the description there is a section **Design**, collapsed (`aria-expanded` `false`); the review's counts and decisions are the proposal's own. |
+| R116.3 | **The finding.** Open **Design**. Take a screenshot (visual pass). | **Screen:** one entry **Container: <the screen>** with a finding row: the `should` mark (**should**), the sentence with the measured gap and the scale, the hint ("Use …"), the line `spacing.scale: <the rule's sentence> · Basis: <word>`, the mark **Cited in the description**, and under the entry "0 already there · N checks skipped". No finding that the project already had appears. |
+| R116.4 | **A click selects.** Click the finding's message. | **Screen:** the marking the finding is about is selected as the review target (its panel opens in the Details and the canvas shows it); the **Design** group stays as it was. |
+| R116.5 | **Rejecting removes it.** Reject the change that moves the component (its row in **Proposals** › **Reject**), then select the proposal level and open **Design**. Then **Accept** that change again. | **Screen:** with the change rejected the group reads "The proposal introduces no design finding"; accepted again the finding comes back. The decision counts of the review are the same as the ones the decisions made, with no count from the group. |
+| R116.6 | **The language.** **Settings** › **Language** › **Português (Brasil)**, return to the proposal level and read **Design**. Take a screenshot (visual pass). Go back to **English (US)** at the end. | **Screen:** the group and its words are in Portuguese (the severity **recomendada**, **Citado na descrição**, "0 já existiam", "Base: …"); the finding's message and hint are Portuguese sentences and the rule `spacing.scale` shows its Portuguese sentence. |
+| R116.7 | **Reading writes nothing.** Close the review without applying it and, in the shell: `[ "$H" = "$(sha256sum "$W116/project/mapping.json")" ] && echo same`. | **Shell:** prints `same`: the group is read-only and the unapplied proposal wrote nothing to the project. |
+
+R116 leaves `W116`; no other script uses it.
 
 ### R117 — The Catalog's design rules
 
