@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { updateRef } from '../../src/storage/git/gitFiles';
 import {
   createBranch,
+  moveBranch,
   readHeadFresh,
   readRefFresh,
   reflogLine,
@@ -369,5 +370,116 @@ describe('reading and updating refs in packed-refs', () => {
     fixture.git('checkout', '-q', '--detach', 'HEAD~1');
     await fixture.syncInto(root);
     expect((await readHeadFresh(repo.gitDir)).ref).toBeNull();
+  });
+});
+
+describe('a reflog write that fails', () => {
+  /** The reflog folder of the new branch refuses every write; nothing else does. */
+  async function brokenLogs(repo: GitRepo): Promise<void> {
+    const logs = await repo.gitDir.getDirectoryHandle('logs', { create: true });
+    const refs = await logs.getDirectoryHandle('refs', { create: true });
+    const heads = (await refs.getDirectoryHandle('heads', {
+      create: true,
+    })) as MemoryDirectory;
+    heads.failWrites = new Error('disk full');
+  }
+
+  it('leaves no half-made branch: the ref is rolled back, and git sees no branch', async () => {
+    const { fixture, root, repo, first } = await setup();
+    await brokenLogs(repo);
+    await expect(
+      createBranch(repo.gitDir, {
+        name: 'half',
+        hash: first,
+        start: 'HEAD',
+        switchFrom: null,
+        options: OPTIONS,
+      }),
+    ).rejects.toThrow('disk full');
+    expect(await readRefFresh(repo.gitDir, 'refs/heads/half')).toBeNull();
+    const heads = await (
+      await repo.gitDir.getDirectoryHandle('refs')
+    ).getDirectoryHandle('heads');
+    await expect(heads.getFileHandle('half')).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
+    await expect(heads.getFileHandle('half.lock')).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
+    await fixture.fromMemory(root);
+    expect(fixture.git('branch', '--list', 'half')).toBe('');
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('does not move HEAD either when the branch could not be made', async () => {
+    const { repo, first } = await setup();
+    await brokenLogs(repo);
+    const head = await repo.readHead();
+    await expect(
+      createBranch(repo.gitDir, {
+        name: 'half',
+        hash: first,
+        start: 'HEAD',
+        switchFrom: head,
+        options: OPTIONS,
+      }),
+    ).rejects.toThrow('disk full');
+    expect(await readHeadFresh(repo.gitDir)).toEqual(head);
+  });
+});
+
+describe('moveBranch and HEAD.lock', () => {
+  it('moves the branch HEAD is on under HEAD.lock, which is gone afterwards, with both reflogs', async () => {
+    const { fixture, root, repo, first, second } = await setup();
+    const result = await moveBranch(
+      repo.gitDir,
+      'refs/heads/main',
+      second,
+      first,
+      'reset: moving to first',
+      OPTIONS,
+    );
+    expect(result).toEqual({ ok: true, value: undefined });
+    await expect(repo.gitDir.getFileHandle('HEAD.lock')).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
+    await fixture.fromMemory(root);
+    expect(fixture.git('rev-parse', 'main').trim()).toBe(first);
+    expect(fixture.git('reflog', 'HEAD', '-1', '--format=%gs').trim()).toBe(
+      'reset: moving to first',
+    );
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('refuses locked, and moves nothing, when HEAD.lock exists and HEAD is on the branch', async () => {
+    const { fixture, root, repo, first, second } = await setup();
+    await repo.gitDir.getFileHandle('HEAD.lock', { create: true });
+    const result = await moveBranch(
+      repo.gitDir,
+      'refs/heads/main',
+      second,
+      first,
+      'reset: moving to first',
+      OPTIONS,
+    );
+    expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
+    await repo.gitDir.removeEntry('HEAD.lock');
+    await fixture.fromMemory(root);
+    expect(fixture.git('rev-parse', 'main').trim()).toBe(second);
+  });
+
+  it('does not take HEAD.lock for a branch HEAD is not on', async () => {
+    const { repo, first, second } = await setup((f) => f.git('branch', 'other'));
+    await repo.gitDir.getFileHandle('HEAD.lock', { create: true });
+    const result = await moveBranch(
+      repo.gitDir,
+      'refs/heads/other',
+      second,
+      first,
+      'branch: Reset',
+      OPTIONS,
+    );
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(await readRefFresh(repo.gitDir, 'refs/heads/other')).toBe(first);
   });
 });

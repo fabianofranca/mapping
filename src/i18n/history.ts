@@ -261,7 +261,47 @@ export const historyEnUS = {
   'history.merge.error': 'The merge could not be planned. Try again.',
   'history.merge.discard': 'You can discard the merge until you commit.',
   'history.merge.prepare': 'Prepare merge',
-  'history.merge.prepareLater': 'Preparing the merge arrives in the next version.',
+  'history.merge.preparing': 'Preparing the merge…',
+  'history.merge.prepareFail.permission': 'Write permission was not granted.',
+  'history.merge.prepareFail.error': 'Could not prepare the merge. Try again.',
+  'history.merge.incomplete':
+    'The merge is in progress, but one step did not finish: {step}. Discard the merge to go back, or close this dialog and finish it.',
+  'history.merge.incompleteStep.proposal': 'writing the merge proposal',
+  'history.merge.incompleteStep.project': 'saving the merged project',
+  'history.merge.incompleteStep.stage': 'staging mapping.json',
+  'history.mergeNotice.title': 'The merge of {branch} is not committed yet',
+  'history.mergeNotice.text':
+    'The files are already merged. Commit the merge to conclude it, or discard it to go back.',
+  'history.mergeNotice.commit': 'Commit merge…',
+  'history.mergeNotice.discard': 'Discard merge',
+  'history.mergeNotice.confirmTitle': 'Discard the merge?',
+  'history.mergeNotice.confirmText': 'Edits made since the merge started are lost.',
+  'history.mergeNotice.discarded': 'Merge discarded',
+  'history.mergeNotice.terminal':
+    'This merge was started in the terminal. To give it up there, run git status first, then git merge --abort.',
+  'history.mergeNotice.terminalWhy':
+    'The app cannot refresh the index file stats, so git merge --abort can say files are not up to date until git status has run.',
+  'history.mergeNotice.fail.permission': 'Write permission was not granted.',
+  'history.mergeNotice.fail.error': 'Could not discard the merge. Try again.',
+  'history.mergeNotice.fail.notOwn':
+    'This merge was not started by the app. Abort it in the terminal.',
+  'history.mergeNotice.fail.incomplete':
+    'The files went back, but one step did not finish: {step}. Discard the merge again.',
+  'history.branch.mergeInProgress': 'merge in progress',
+  'history.branch.blocked': 'Finish or discard the merge first.',
+  'history.commit.mergeTitle': 'Commit merge',
+  'history.commit.parents': 'Parents',
+  'history.commit.parentOurs': 'ours {hash}',
+  'history.commit.parentTheirs': 'theirs {hash}',
+  'history.commit.mergeResolved':
+    '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeResolvedOne':
+    '1 conflict resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeNotNow': 'Not now',
+  'history.commit.mergeCreated': 'Merge committed {hash}',
+  'history.commit.fail.unmergedPath':
+    '{path} is still in conflict: git add it in the terminal, then commit.',
+  'history.commit.fail.merge-proposal-open': 'Apply the merge proposal first.',
   'history.mergeTerminal.title': 'Merge {branch} in the terminal',
   'history.mergeTerminal.intro':
     'The app cannot prepare this merge itself, for these reasons:',
@@ -556,7 +596,50 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.error': 'Não foi possível planejar a mesclagem. Tente de novo.',
   'history.merge.discard': 'Você pode descartar a mesclagem até fazer o commit.',
   'history.merge.prepare': 'Preparar mesclagem',
-  'history.merge.prepareLater': 'Preparar a mesclagem chega na próxima versão.',
+  'history.merge.preparing': 'Preparando a mesclagem…',
+  'history.merge.prepareFail.permission': 'A permissão de escrita não foi concedida.',
+  'history.merge.prepareFail.error':
+    'Não foi possível preparar a mesclagem. Tente de novo.',
+  'history.merge.incomplete':
+    'A mesclagem está em andamento, mas um passo não terminou: {step}. Descarte a mesclagem para voltar, ou feche este diálogo e conclua.',
+  'history.merge.incompleteStep.proposal': 'gravar a proposta de mesclagem',
+  'history.merge.incompleteStep.project': 'salvar o projeto mesclado',
+  'history.merge.incompleteStep.stage': 'preparar o mapping.json no índice',
+  'history.mergeNotice.title': 'A mesclagem de {branch} ainda não foi commitada',
+  'history.mergeNotice.text':
+    'Os arquivos já estão mesclados. Faça o commit da mesclagem para concluir, ou descarte para voltar.',
+  'history.mergeNotice.commit': 'Commitar mesclagem…',
+  'history.mergeNotice.discard': 'Descartar mesclagem',
+  'history.mergeNotice.confirmTitle': 'Descartar a mesclagem?',
+  'history.mergeNotice.confirmText':
+    'As edições feitas desde que a mesclagem começou serão perdidas.',
+  'history.mergeNotice.discarded': 'Mesclagem descartada',
+  'history.mergeNotice.terminal':
+    'Esta mesclagem foi iniciada no terminal. Para desistir dela lá, rode git status primeiro e depois git merge --abort.',
+  'history.mergeNotice.terminalWhy':
+    'O app não consegue atualizar as estatísticas de arquivo do índice, então o git merge --abort pode dizer que há arquivos desatualizados até o git status rodar.',
+  'history.mergeNotice.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.mergeNotice.fail.error':
+    'Não foi possível descartar a mesclagem. Tente de novo.',
+  'history.mergeNotice.fail.notOwn':
+    'Esta mesclagem não foi iniciada pelo app. Aborte no terminal.',
+  'history.mergeNotice.fail.incomplete':
+    'Os arquivos voltaram, mas um passo não terminou: {step}. Descarte a mesclagem de novo.',
+  'history.branch.mergeInProgress': 'merge em andamento',
+  'history.branch.blocked': 'Conclua ou descarte a mesclagem primeiro.',
+  'history.commit.mergeTitle': 'Commitar mesclagem',
+  'history.commit.parents': 'Pais',
+  'history.commit.parentOurs': 'nosso {hash}',
+  'history.commit.parentTheirs': 'deles {hash}',
+  'history.commit.mergeResolved':
+    '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeResolvedOne':
+    '1 conflito resolvido no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeNotNow': 'Agora não',
+  'history.commit.mergeCreated': 'Mesclagem commitada {hash}',
+  'history.commit.fail.unmergedPath':
+    '{path} ainda está em conflito: faça git add no terminal e depois o commit.',
+  'history.commit.fail.merge-proposal-open': 'Aplique a proposta de mesclagem primeiro.',
   'history.mergeTerminal.title': 'Mesclar {branch} no terminal',
   'history.mergeTerminal.intro':
     'O app não consegue preparar esta mesclagem sozinho, pelos motivos:',

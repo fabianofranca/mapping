@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../../i18n';
 import type { BranchList } from '../../storage/git/branches';
-import type { GitWriteRefusal } from '../../storage/git/errors';
 import { shortHash } from '../../storage/git/history';
 import type { GitHistory } from '../../store/gitHistory';
 import type {
@@ -11,13 +10,18 @@ import type {
   MergeRefusal,
   MergeRowInfo,
 } from '../../store/gitMerge';
-import { Button, TextField, Tooltip } from '../controls';
+import { Button, TextField } from '../controls';
 import { relativeTime } from '../comments/relativeTime';
 import { Dialog } from '../Dialog';
 import { MergeInTerminalDialog, terminalReasonText } from './MergeInTerminalDialog';
+import { repoRefusalText } from './mergeText';
+import { PrepareOutcome, usePrepareMerge, type PrepareState } from './PrepareMerge';
 
 // Merge branch… (stage #4763, GW4, decisions 23 and 24): choose a branch, see what the merge would
-// do, and, when it has to go to the terminal, open its steps. Nothing is written here. It publishes
+// do, and, when it has to go to the terminal, open its steps. **Prepare merge** (GW5, decision 25)
+// asks for the write permission from the click and starts the merge: a merge with no conflict goes
+// to the commit dialog, one with conflicts to the review of its merge proposal; an unfinished one
+// says the merge is in progress and offers Discard. It publishes
 // `data-merge-branch`, `data-merge-ahead`, `data-merge-capped` and `data-merge-merged` on each row,
 // and `data-merge-preview` (with `data-merge-status` and the counts) for the tests and the tester.
 
@@ -177,19 +181,6 @@ function BranchSection({
   );
 }
 
-function repoRefusalText(refusal: GitWriteRefusal): string {
-  switch (refusal.kind) {
-    case 'locked':
-      return t('history.merge.refused.locked', { file: refusal.file });
-    case 'ref-moved':
-      return t('history.merge.refused.ref-moved');
-    case 'index-changed':
-      return t('history.merge.refused.index-changed');
-    case 'unsupported-write':
-      return t('history.merge.refused.unsupported', { reason: refusal.reason });
-  }
-}
-
 function PathList({ paths }: { readonly paths: readonly string[] }) {
   const more = paths.length - PATH_CAP;
   return (
@@ -344,7 +335,10 @@ function useMergePlan(history: GitHistory) {
       .planMerge(entry.candidate)
       .then(done, () => done({ status: 'error', candidate: entry.candidate }));
   };
-  return { state, pick };
+  /** Shows `plan` for the chosen row (the recomputed plan Prepare merge refused on). */
+  const show = (plan: MergePlan): void =>
+    setState((s) => (s.status === 'none' ? s : { status: 'done', key: s.key, plan }));
+  return { state, pick, show };
 }
 
 function Steps() {
@@ -401,26 +395,29 @@ function BranchList({
   );
 }
 
-function PrepareButton({ plan }: { readonly plan: MergePlan | null }) {
+function PrepareButton({
+  plan,
+  prepare,
+  onPrepare,
+}: {
+  readonly plan: MergePlan | null;
+  readonly prepare: PrepareState;
+  readonly onPrepare: () => void;
+}) {
   const [terminal, setTerminal] = useState(false);
-  const ready = plan?.status === 'ready';
-  const button = (
-    <Button
-      variant="primary"
-      data-merge-prepare
-      disabled={plan?.status !== 'terminal'}
-      onClick={() => setTerminal(true)}
-    >
-      {t('history.merge.prepare')}
-    </Button>
-  );
+  const status = plan?.status;
+  const idle = prepare.status === 'idle' || prepare.status === 'failed';
+  const enabled = idle && (status === 'ready' || status === 'terminal');
   return (
     <>
-      {ready ? (
-        <Tooltip label={t('history.merge.prepareLater')}>{button}</Tooltip>
-      ) : (
-        button
-      )}
+      <Button
+        variant="primary"
+        data-merge-prepare
+        disabled={!enabled}
+        onClick={status === 'ready' ? onPrepare : () => setTerminal(true)}
+      >
+        {t('history.merge.prepare')}
+      </Button>
       {terminal && plan?.status === 'terminal' && (
         <MergeInTerminalDialog plan={plan} onClose={() => setTerminal(false)} />
       )}
@@ -428,34 +425,68 @@ function PrepareButton({ plan }: { readonly plan: MergePlan | null }) {
   );
 }
 
+const ignore = (): void => undefined;
+
+/** The row the plan is for; `null` before one was picked. */
+function chosenOf(state: PlanState, entries: readonly Entry[]): Entry | null {
+  if (state.status === 'none') return null;
+  return entries.find((e) => e.key === state.key) ?? null;
+}
+
+function DialogActions({
+  plan,
+  prepare,
+  onPrepare,
+  onClose,
+}: {
+  readonly plan: MergePlan | null;
+  readonly prepare: PrepareState;
+  readonly onPrepare: () => void;
+  readonly onClose: () => void;
+}) {
+  return (
+    <>
+      <span class="muted merge-discard">{t('history.merge.discard')}</span>
+      <Button disabled={prepare.status === 'running'} onClick={onClose}>
+        {prepare.status === 'incomplete' ? t('common.close') : t('common.cancel')}
+      </Button>
+      <PrepareButton plan={plan} prepare={prepare} onPrepare={onPrepare} />
+    </>
+  );
+}
+
 export function MergeBranchDialog({
   history,
+  onPrepared,
   onClose,
 }: {
   readonly history: GitHistory;
+  /** The merge started: `noConflict` goes to the commit dialog, else to the review of the proposal. */
+  readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
   readonly onClose: () => void;
 }) {
   const all = history.branches.value;
   const entries = useMemo(() => entriesOf(all), [all]);
   const infos = useRowInfos(history, entries);
   const [filter, setFilter] = useState('');
-  const { state, pick } = useMergePlan(history);
+  const { state, pick, show } = useMergePlan(history);
+  const prepare = usePrepareMerge(history, { onPrepared, onPlan: show });
   const needle = filter.trim().toLowerCase();
   const shown = entries.filter((e) => e.display.toLowerCase().includes(needle));
-  const chosen =
-    state.status === 'none' ? null : entries.find((e) => e.key === state.key);
+  const chosen = chosenOf(state, entries);
   const plan = state.status === 'done' ? state.plan : null;
   return (
     <Dialog
       title={t('history.merge.title', { branch: history.branch.value?.name ?? 'HEAD' })}
       size="md"
-      onCancel={onClose}
+      onCancel={prepare.state.status === 'running' ? ignore : onClose}
       actions={
-        <>
-          <span class="muted merge-discard">{t('history.merge.discard')}</span>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <PrepareButton plan={plan} />
-        </>
+        <DialogActions
+          plan={plan}
+          prepare={prepare.state}
+          onPrepare={() => chosen && prepare.run(chosen.candidate)}
+          onClose={onClose}
+        />
       }
     >
       <div class="merge-dialog">
@@ -478,6 +509,7 @@ export function MergeBranchDialog({
           </p>
         )}
         {plan && chosen && <Preview plan={plan} retry={() => pick(chosen)} />}
+        <PrepareOutcome state={prepare.state} history={history} />
       </div>
     </Dialog>
   );

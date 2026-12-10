@@ -1,0 +1,155 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { locale } from '../../../src/store/settings';
+import type { MergeInProgressState } from '../../../src/store/gitHistory';
+import { ReviewBar } from '../../../src/ui/review/ReviewBar';
+import { decided } from '../../model/proposalFixtures';
+import { richScenario } from '../../store/proposalHarness';
+import { DEFAULT_PLAN, fakeHistory } from '../history/historyFake';
+import { openReviewHarness, renderInEditor } from './reviewHarness';
+
+// "Apply and commit…" (stage #4763, GW5, decision 30): in the review of the merge proposal that the
+// repository's MERGE_MSG names, while that merge is in progress, it replaces "Apply accepted". Any
+// other review stays as it was.
+
+const mocks = vi.hoisted(() => ({ history: null as unknown }));
+vi.mock('../../../src/app/historyView', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/app/historyView')>()),
+  projectHistory: () => mocks.history,
+}));
+
+beforeEach(() => {
+  locale.value = 'en-US';
+  localStorage.clear();
+  mocks.history = null;
+});
+afterEach(cleanup);
+
+const files = { 'proposals/P1/images/nova.webp': 'WEBP' };
+const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+
+const MERGE: MergeInProgressState = {
+  mergeHead: 'd'.repeat(40),
+  branchLabel: 'feature/x',
+  subject: "Merge branch 'feature/x' into main",
+  ownMerge: true,
+  proposalId: 'P1',
+};
+
+function connect(merge: MergeInProgressState | null) {
+  const history = fakeHistory();
+  history.set.mergeInProgress(merge);
+  history.spies.commitPlan.mockResolvedValue({
+    status: 'plan',
+    plan: {
+      ...DEFAULT_PLAN.plan,
+      merge: {
+        parents: ['a'.repeat(40), 'd'.repeat(40)],
+        message: "Merge branch 'feature/x' into main\n",
+        own: true,
+        proposalId: 'P1',
+        resolved: null,
+        fastForward: false,
+      },
+    },
+  });
+  mocks.history = history;
+  return history;
+}
+
+async function open(decision: 'accepted' | 'rejected' | null) {
+  const { base, proposal } = richScenario();
+  const start =
+    decision === null
+      ? proposal
+      : decided(proposal, base, { level: 'proposal', id: null }, decision);
+  const h = await openReviewHarness({ proposals: [start], files });
+  h.review.open('P1');
+  renderInEditor(h, <ReviewBar onExit={() => {}} />);
+  return h;
+}
+
+const applyCommit = () =>
+  document.querySelector<HTMLButtonElement>('[data-review-apply-commit]');
+const plainApply = () => screen.queryByRole('button', { name: /^Apply accepted/ });
+
+describe('Apply and commit…', () => {
+  it('a review with no merge in progress keeps Apply accepted', async () => {
+    connect(null);
+    await open('accepted');
+    expect(applyCommit()).toBeNull();
+    expect(plainApply()).not.toBeNull();
+  });
+
+  it('a project without History keeps Apply accepted', async () => {
+    mocks.history = null;
+    await open('accepted');
+    expect(applyCommit()).toBeNull();
+    expect(plainApply()).not.toBeNull();
+  });
+
+  it('a merge that names another proposal keeps Apply accepted', async () => {
+    connect({ ...MERGE, proposalId: 'other' });
+    await open('accepted');
+    expect(applyCommit()).toBeNull();
+    expect(plainApply()).not.toBeNull();
+  });
+
+  it('a merge from the terminal (no proposal) keeps Apply accepted', async () => {
+    connect({ ...MERGE, ownMerge: false, proposalId: null });
+    await open('accepted');
+    expect(applyCommit()).toBeNull();
+  });
+
+  it('replaces Apply accepted for the merge proposal, disabled while a conflict is undecided', async () => {
+    connect(MERGE);
+    await open(null);
+    const button = applyCommit() as HTMLButtonElement;
+    expect(button.textContent).toContain('Apply and commit…');
+    expect(button.disabled).toBe(true);
+    expect(button.title).toContain('Decide every conflict first');
+    expect(plainApply()).toBeNull();
+  });
+
+  it('once decided it applies, then opens the commit dialog', async () => {
+    const history = connect(MERGE);
+    const h = await open('accepted');
+    const button = applyCommit() as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
+    expect(history.spies.commitPlan).toHaveBeenCalled();
+    expect(history.spies.commit).not.toHaveBeenCalled();
+  });
+
+  it('with every conflict kept as ours it concludes the review, then opens the commit dialog', async () => {
+    connect(MERGE);
+    const h = await open('rejected');
+    const button = applyCommit() as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('rejected'));
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
+  });
+
+  it('does not open the commit dialog when nothing was applied', async () => {
+    connect(MERGE);
+    const h = await open('accepted');
+    vi.spyOn(h.review, 'apply').mockResolvedValue(null);
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await flush();
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('pt-BR label', async () => {
+    locale.value = 'pt-BR';
+    connect(MERGE);
+    await open('accepted');
+    expect(applyCommit()?.textContent).toContain('Aplicar e commitar…');
+  });
+});

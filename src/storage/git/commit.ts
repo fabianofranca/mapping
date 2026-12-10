@@ -1,3 +1,4 @@
+import type { DirectoryHandleLike } from '../folder';
 import { GitFormatError, type GitWriteResult } from './errors';
 import type { GitCacheTree, GitIndex, GitIndexEntry } from './gitIndex';
 import { writeIndex } from './gitIndex';
@@ -234,11 +235,19 @@ export interface CommitRequest {
   readonly author: CommitIdentity;
   readonly refOptions: RefWriteOptions;
   readonly options?: WriteObjectsOptions & { readonly now?: () => RefClock };
+  /**
+   * The merge commit (decision 29): `MERGE_HEAD`'s commit becomes the second parent, the reflog says
+   * `commit (merge): <subject>`, a tree equal to `HEAD`'s is allowed, and `MERGE_HEAD`, `MERGE_MODE`
+   * and `MERGE_MSG` go once the branch moved (`ORIG_HEAD` stays).
+   */
+  readonly mergeHead?: string;
 }
 
 export interface CommitOutcome {
   readonly hash: string;
   readonly treesWritten: number;
+  /** The commit exists, but `MERGE_HEAD`, `MERGE_MODE` or `MERGE_MSG` could not be removed. */
+  readonly mergeCleanup?: 'failed';
 }
 
 /** git's default cleanup: no leading or trailing blank lines, no trailing spaces, `\n` line ends. */
@@ -269,6 +278,8 @@ function systemClock(): RefClock {
 }
 
 function commitObject(request: CommitRequest, tree: string, parent: string): GitCommit {
+  const parents =
+    request.mergeHead === undefined ? [parent] : [parent, request.mergeHead];
   const clock = (request.options?.now ?? systemClock)();
   const who = {
     name: clean(request.author.name),
@@ -278,11 +289,35 @@ function commitObject(request: CommitRequest, tree: string, parent: string): Git
   };
   return {
     tree,
-    parents: [parent],
+    parents,
     author: who,
     committer: who,
     message: cleanMessage(request.message),
   };
+}
+
+/** A merge commit is made even when its tree equals `HEAD`'s; a plain one is not. */
+const isNothing = (
+  request: CommitRequest,
+  parentTree: string | undefined,
+  tree: string,
+) => request.mergeHead === undefined && parentTree === tree;
+
+const reflogMessage = (request: CommitRequest): string =>
+  `${request.mergeHead === undefined ? 'commit' : 'commit (merge)'}: ${commitSubject(request.message)}`;
+
+/** `MERGE_HEAD` first, so an interruption never leaves a merge that points at a commit already merged. */
+export async function endMerge(
+  git: DirectoryHandleLike,
+  mergeHead: string | undefined,
+): Promise<void> {
+  if (mergeHead === undefined) return;
+  for (const name of ['MERGE_HEAD', 'MERGE_MODE', 'MERGE_MSG']) {
+    await git.removeEntry(name).catch((error: unknown) => {
+      const kind = (error as { name?: string } | null)?.name;
+      if (kind !== 'NotFoundError' && kind !== 'TypeMismatchError') throw error;
+    });
+  }
 }
 
 /**
@@ -302,7 +337,7 @@ export async function commitIndex(
   const writeOptions: WriteObjectsOptions = request.options ?? {};
   const trees = await writeIndexTrees(repo.gitDir, repo, index, writeOptions);
   const parent = await repo.readCommit(head.hash);
-  if (parent?.tree === trees.rootHash) {
+  if (isNothing(request, parent?.tree, trees.rootHash)) {
     return {
       ok: false,
       refusal: { kind: 'unsupported-write', reason: 'nothing-to-commit' },
@@ -327,9 +362,14 @@ export async function commitIndex(
     head.ref,
     head.hash,
     hash,
-    `commit: ${commitSubject(request.message)}`,
+    reflogMessage(request),
     request.refOptions,
   );
   if (!moved.ok) return moved;
-  return { ok: true, value: { hash, treesWritten: trees.treesWritten } };
+  // The branch moved: the commit exists, so a cleanup failure is reported, never a failed commit.
+  const cleanup = await endMerge(repo.gitDir, request.mergeHead).then(
+    () => ({}),
+    () => ({ mergeCleanup: 'failed' as const }),
+  );
+  return { ok: true, value: { hash, treesWritten: trees.treesWritten, ...cleanup } };
 }

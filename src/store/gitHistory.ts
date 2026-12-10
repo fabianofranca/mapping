@@ -2,6 +2,8 @@ import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/si
 import { changeType, computeChanges, type ChangeType, type Project } from '../model';
 import type { DirectoryHandleLike } from '../storage/folder';
 import type { GitUnsupportedReason } from '../storage/git/errors';
+import { readGitFile } from '../storage/git/gitFiles';
+import { parseMergeMessage } from '../storage/git/mergeWrite';
 import {
   createHistoryWalk,
   resolveProjectTree,
@@ -30,13 +32,19 @@ import {
 } from './gitNewBranch';
 import {
   createMergeRowReader,
+  discardMerge,
   planMergeSafely,
+  prepareMerge,
   randomSuffix,
+  type DiscardMergeOutcome,
   type MergeCandidate,
+  type MergeDeps,
   type MergeEnv,
   type MergePlan,
   type MergeRowInfo,
+  type PrepareMergeOutcome,
 } from './gitMerge';
+import type { ProposalStore } from './proposals';
 import {
   EMPTY_ID,
   WORKING_ID,
@@ -49,9 +57,16 @@ import {
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
 export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
-export type { MergeCandidate, MergePlan, MergeRowInfo } from './gitMerge';
+export type {
+  DiscardMergeOutcome,
+  MergeCandidate,
+  MergePlan,
+  MergeRowInfo,
+  PrepareMergeOutcome,
+} from './gitMerge';
 export type {
   CommitFile,
+  CommitMergePlan,
   CommitOutcome,
   CommitPlan,
   CommitPlanResult,
@@ -70,7 +85,43 @@ export interface CurrentBranch {
 /** Can the app write the repository? `unknown` until the connection is ready. */
 export type WriteAccess = 'unknown' | 'granted' | 'prompt' | 'denied' | 'unavailable';
 
+/** A merge in progress (`MERGE_HEAD` present), whoever started it (decision 28). */
+export interface MergeInProgressState {
+  /** The commit being merged. */
+  readonly mergeHead: string;
+  /** What `MERGE_MSG` calls the branch: `feature/x`, `origin/x`; its first line when it has no known shape. */
+  readonly branchLabel: string;
+  /** `MERGE_MSG`'s first line. */
+  readonly subject: string;
+  /** The app started it (`MERGE_MSG` has the app's marker): Discard exists. Else the terminal's `git merge --abort`. */
+  readonly ownMerge: boolean;
+  /** The merge proposal `MERGE_MSG` names; `null` with none. */
+  readonly proposalId: string | null;
+}
+
+/** `PrepareMergeOutcome`, or `permission` when the write permission was not granted. */
+export type PrepareMergeResult = PrepareMergeOutcome | { readonly status: 'permission' };
+export type DiscardMergeResult = DiscardMergeOutcome | { readonly status: 'permission' };
+
 const NO_BRANCHES: BranchList = { local: [], remotes: [] };
+const MERGED_BRANCH = /^Merge (?:remote-tracking )?branch '([^']+)'/;
+
+/** The merge in progress of a repository, read from `MERGE_HEAD` and `MERGE_MSG`; `null` with none. */
+async function readMergeState(from: GitRepo): Promise<MergeInProgressState | null> {
+  const decoder = new TextDecoder();
+  const head = await readGitFile(from.gitDir, ['MERGE_HEAD']);
+  const mergeHead = head === null ? '' : decoder.decode(head).split('\n')[0]?.trim();
+  if (!mergeHead) return null;
+  const message = await readGitFile(from.gitDir, ['MERGE_MSG']);
+  const parsed = parseMergeMessage(message === null ? '' : decoder.decode(message));
+  return {
+    mergeHead,
+    branchLabel: MERGED_BRANCH.exec(parsed.subject)?.[1] ?? parsed.subject,
+    subject: parsed.subject,
+    ownMerge: parsed.own,
+    proposalId: parsed.proposalId,
+  };
+}
 const HEADS = 'refs/heads/';
 
 // The History state (stage #3219, GH3, decisions 3, 4, 7, 10 and 11): the repository's connection,
@@ -145,6 +196,13 @@ export interface GitHistory {
   readonly branches: ReadonlySignal<BranchList>;
   /** The write permission of the repository's folder, read after every attach and reload. */
   readonly writeAccess: ReadonlySignal<WriteAccess>;
+  /**
+   * The merge in progress, `null` with none. Read after every attach and reload, and the repository's
+   * stamp includes `MERGE_HEAD`, so Refresh and focus see one the terminal started or ended.
+   */
+  readonly mergeInProgress: ReadonlySignal<MergeInProgressState | null>;
+  /** A merge is in progress: New branch… and Merge branch… are disabled (decision 28). */
+  readonly branchActionsBlocked: ReadonlySignal<boolean>;
   /** `granted` or `prompt` (a click can ask): the write actions show; otherwise they stay hidden. */
   readonly canWrite: ReadonlySignal<boolean>;
   /**
@@ -166,6 +224,15 @@ export interface GitHistory {
   mergeRowInfo(candidate: MergeCandidate): Promise<MergeRowInfo | null>;
   /** The plan of merging `candidate` into the current branch (decisions 19 to 24). Writes nothing. */
   planMerge(candidate: MergeCandidate): Promise<MergePlan>;
+  /**
+   * Prepare merge (decision 25; only from a click: it asks for the write permission first). Reloads the
+   * list when the merge was started, so `mergeInProgress` shows it. `noConflict` goes to the commit dialog.
+   */
+  prepareMerge(candidate: MergeCandidate): Promise<PrepareMergeResult>;
+  /** Discard merge (decision 31), only for the app's own merge; asks for the write permission first. */
+  discardMerge(): Promise<DiscardMergeResult>;
+  /** Commits the merge (decision 29): the same as `commit`, whose `commitPlan().merge` and refusals describe it. */
+  commitMerge(request: CommitRequest): Promise<CommitOutcome>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -211,6 +278,14 @@ export interface GitHistoryDeps {
   readonly now?: () => string;
   /** Saves the open project to its folder: a commit stages what is on disk. Default: nothing. */
   readonly flush?: () => Promise<unknown>;
+  /**
+   * The open project's proposals and session, for the merge (decisions 25, 29 and 31). Without them
+   * Prepare and Discard answer `error`, and a merge commit sees every merge proposal as missing.
+   */
+  readonly merge?: {
+    readonly proposals: Pick<ProposalStore, 'create' | 'remove' | 'get'>;
+    readonly adoptProject: MergeDeps['adoptProject'];
+  };
 }
 
 const PROJECT_CACHE = 8;
@@ -252,6 +327,7 @@ interface Extras {
   readonly branch: CurrentBranch;
   readonly branches: BranchList;
   readonly access: WriteAccess;
+  readonly merge: MergeInProgressState | null;
 }
 
 type Opened = { readonly repo: GitRepo } | { readonly refused: HistoryConnection };
@@ -318,6 +394,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const branch = signal<CurrentBranch | null>(null);
   const branches = signal<BranchList>(NO_BRANCHES);
   const writeAccess = signal<WriteAccess>('unknown');
+  const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const canWrite = computed(
     () => writeAccess.value === 'granted' || writeAccess.value === 'prompt',
   );
@@ -518,6 +596,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
           projectPath: path,
           inflate: deps.inflate,
           flush: deps.flush ?? (() => Promise.resolve()),
+          proposal: (id) => deps.merge?.proposals.get(id) ?? null,
         };
 
   /**
@@ -595,6 +674,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = null;
       branches.value = NO_BRANCHES;
       writeAccess.value = 'unknown';
+      mergeInProgress.value = null;
     });
   };
 
@@ -610,6 +690,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       },
       branches: await listBranches(from),
       access,
+      merge: await readMergeState(from),
     };
   };
 
@@ -618,6 +699,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = extras.branch;
       branches.value = extras.branches;
       writeAccess.value = extras.access;
+      mergeInProgress.value = extras.merge;
     });
   };
 
@@ -807,6 +889,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = next.extras.branch;
       branches.value = next.extras.branches;
       writeAccess.value = next.extras.access;
+      mergeInProgress.value = next.extras.merge;
       selection.value = nextSelection;
       // Counts against the old HEAD are stale; they come back with the recomputation below.
       if (headMoved) uncommitted.value = { status: 'none' };
@@ -956,6 +1039,52 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return outcome;
   };
 
+  /** After a write that changed the repository: a reload already in flight began before it, so read again. */
+  const reloadAfterWrite = async (): Promise<void> => {
+    if (reloading !== null) await reloading.catch(() => undefined);
+    await refresh({ force: true });
+  };
+
+  /** "Prepare merge": asks for the permission first, then runs decision 25 and reloads when the merge started. */
+  const prepare = async (candidate: MergeCandidate): Promise<PrepareMergeResult> => {
+    let outcome: PrepareMergeOutcome;
+    try {
+      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+        return { status: 'permission' };
+      }
+      const env = mergeEnv();
+      if (env === null || deps.merge === undefined) return { status: 'error' };
+      outcome = await prepareMerge(env, candidate, deps.merge);
+    } catch (error) {
+      reportError('history.mergePrepare', error);
+      return { status: 'error' };
+    }
+    if (outcome.status === 'prepared' || outcome.status === 'incomplete') {
+      await reloadAfterWrite();
+    }
+    return outcome;
+  };
+
+  /** "Discard merge": asks for the permission first; reloads after, also after an unfinished one (the merge is still shown). */
+  const discard = async (): Promise<DiscardMergeResult> => {
+    let outcome: DiscardMergeOutcome;
+    try {
+      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+        return { status: 'permission' };
+      }
+      const env = mergeEnv();
+      if (env === null || deps.merge === undefined) return { status: 'error' };
+      outcome = await discardMerge(env, deps.merge);
+    } catch (error) {
+      reportError('history.mergeDiscard', error);
+      return { status: 'error' };
+    }
+    if (outcome.status === 'discarded' || outcome.status === 'incomplete') {
+      await reloadAfterWrite();
+    }
+    return outcome;
+  };
+
   const rowKeys = (): readonly string[] => [
     ...(uncommitted.peek().status === 'changes' ? [WORKING_ID] : []),
     ...rows.peek().map((r) => r.hash),
@@ -1081,10 +1210,15 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     branch,
     branches,
     writeAccess,
+    mergeInProgress,
+    branchActionsBlocked,
     canWrite,
     createBranch,
     commitPlan,
     commit,
+    commitMerge: commit,
+    prepareMerge: prepare,
+    discardMerge: discard,
     mergeRowInfo,
     planMerge,
     rows,

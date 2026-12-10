@@ -1080,3 +1080,182 @@ describe('branches and writing (stage #4763, GW2)', () => {
     });
   });
 });
+
+describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', () => {
+  const AUTHOR = { name: 'Bia Lima', email: 'bia@example.com' };
+
+  /** `main` is at c3; `other` branches at c2 and adds a file outside the project. */
+  async function branched() {
+    const s = await seed();
+    s.fixture.git('checkout', '-q', '-b', 'other', s.c2);
+    const other = s.fixture.commit('other work', { 'notes.txt': 'n\n' });
+    s.fixture.git('checkout', '-q', 'main');
+    s.memory = await s.fixture.toMemory();
+    return { s, other };
+  }
+
+  function mergeHistory(s: Seed, allow = true) {
+    const adopted: Project[] = [];
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      merge: {
+        proposals: {
+          get: () => null,
+          create: async (proposal) => ({ ok: true, proposal }),
+          remove: async () => ({ ok: false, error: 'unknown-proposal' }),
+        },
+        adoptProject: async (project) => {
+          adopted.push(project);
+          return { ok: true, revision: project.revision };
+        },
+      },
+    });
+    return { history, adopted };
+  }
+
+  it('is null and unblocked with no merge', async () => {
+    const { s } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+  });
+
+  it('sees a merge started in the terminal on Refresh: its branch, no Discard, New branch and Merge blocked', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    s.fixture.git('merge', '-q', '--no-ff', '--no-commit', 'other');
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    expect(history.mergeInProgress.value).toEqual({
+      mergeHead: other,
+      branchLabel: 'other',
+      subject: "Merge branch 'other'",
+      ownMerge: false,
+      proposalId: null,
+    });
+    expect(history.branchActionsBlocked.value).toBe(true);
+    expect(await history.discardMerge()).toEqual({ status: 'not-own' });
+  });
+
+  it('Prepare merge starts the app’s own merge, then Commit merge ends it with a merge commit', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    const prepared = await history.prepareMerge(candidate);
+    expect(prepared).toMatchObject({
+      status: 'prepared',
+      noConflict: true,
+      conflicts: 0,
+    });
+    expect(history.mergeInProgress.value).toMatchObject({
+      branchLabel: 'other',
+      ownMerge: true,
+      proposalId: null,
+      mergeHead: other,
+    });
+    expect(history.branchActionsBlocked.value).toBe(true);
+    const plan = await history.commitPlan();
+    if (plan.status !== 'plan') throw new Error(plan.status);
+    expect(plan.plan.merge?.message).toBe("Merge branch 'other' into main");
+    const outcome = await history.commitMerge({
+      message: plan.plan.merge?.message ?? '',
+      author: AUTHOR,
+    });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    await history.idle();
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+    // The list only has commits that changed the project folder: this merge changed none.
+    expect(history.branch.value?.hash).toBe(outcome.hash);
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('log', '-1', '--format=%P').trim().split(' ')).toEqual([
+      s.c3,
+      other,
+    ]);
+    s.fixture.git('fsck', '--strict');
+    s.fixture.git('status', '--porcelain=v2');
+    expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
+  });
+
+  it('Discard merge undoes the app’s own merge and unblocks the branch actions', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    await history.prepareMerge(candidate);
+    expect(history.mergeInProgress.value?.ownMerge).toBe(true);
+    expect(await history.discardMerge()).toEqual({ status: 'discarded' });
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+    await s.fixture.fromMemory(s.memory);
+    s.fixture.git('status', '--porcelain=v2');
+    expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(s.fixture.git('rev-parse', 'HEAD').trim()).toBe(s.c3);
+  });
+
+  it('writes nothing without the folder permission', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s, false);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    expect(await history.prepareMerge(candidate)).toEqual({ status: 'permission' });
+    expect(await history.discardMerge()).toEqual({ status: 'permission' });
+    expect(history.mergeInProgress.value).toBeNull();
+  });
+
+  it('answers error, not a throw, when the merge deps were not given', async () => {
+    const { s, other } = await branched();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow: true },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    expect(await history.prepareMerge(candidate)).toEqual({ status: 'error' });
+  });
+});

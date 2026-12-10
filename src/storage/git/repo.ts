@@ -95,7 +95,7 @@ export interface GitRepo {
   /**
    * A string that changes when the repository this reader opened is no longer the one on disk: it
    * joins `HEAD`, the hash `HEAD` resolves to (read fresh, not from the memoized `packed-refs`),
-   * the sorted `.idx` names of `objects/pack`, `packed-refs` and `shallow`. It reads only those
+   * the sorted `.idx` names of `objects/pack`, `packed-refs`, `shallow` and `MERGE_HEAD`. It reads only those
    * small files and one directory listing, never an object. A read that throws is the caller's.
    */
   stamp(): Promise<string>;
@@ -370,7 +370,10 @@ class Repo implements GitRepo {
         : null;
     const packs = await listPackNames(await tryDir(this.git, 'objects', 'pack'));
     const shallow = (await readText(this.git, 'shallow')) ?? '';
-    return JSON.stringify([head, hash, packs, packedText, shallow]);
+    // A merge in progress (`MERGE_HEAD`, written by the app or the terminal) is part of what the
+    // History shows (decision 28 of stage #4763): Refresh and focus must notice it come and go.
+    const merging = ((await readText(this.git, 'MERGE_HEAD')) ?? '').trim();
+    return JSON.stringify([head, hash, packs, packedText, shallow, merging]);
   }
 
   private async resolveWith(

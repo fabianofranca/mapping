@@ -15,3 +15,8 @@
 - **Merge branch…** button enabled wherever **New branch…** is (`data-history-merge`); it opens `MergeBranchDialog`.
 - **Icon** `commit` is now used on the **Commit…** button of the Uncommitted changes row.
 - CSS in `src/theme/panels.css` for `.merge-*`, tokens only.
+- **`MergeInProgressNotice`** (new): the notice shown while a merge is in progress, with **Apply and commit…**, **Not now** and **Discard merge**.
+- **Merge in progress badge** on the strip (`HistoryBranchBar`, `src/ui/history/HistoryBranchBar.tsx`): shown from `MERGE_HEAD`.
+- **Apply and commit…** in `ReviewHeader` (`src/ui/review/ReviewHeader.tsx`) for the merge proposal: commits the merge once the proposal is no longer open.
+- **Commit dialog's merge variant** (`CommitDialog`, `src/ui/history/CommitDialog.tsx`): the message prefilled with the merge's `MERGE_MSG` and the two parents.
+- **Status bar item** for the merge in progress (new; the status bar is outside this list's files).

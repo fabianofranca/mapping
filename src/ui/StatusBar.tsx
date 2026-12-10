@@ -14,6 +14,7 @@ import { showAndFocusToolWindow } from './toolWindowLayout';
 import { awaitingText } from './review/ProposalRow';
 import { statusBarText } from './comments/commentsText';
 import { stepNoticeText, usePageStepNotice } from './PageNotices';
+import { useMergeInProgress } from './history/useMergeInProgress';
 
 // Status bar (B8): saving, destination and "not exported" on the left;
 // selection, cursor, zoom, schema, channel and build on the right. The cursor comes from the canvas in a
@@ -231,6 +232,23 @@ function PageStepItem() {
   );
 }
 
+/** "Merge in progress" while the project's repository has a merge that is not committed (stage #4763, decision 28). */
+function MergeItem() {
+  const merge = useMergeInProgress();
+  if (merge === null) return null;
+  const text = t('status.mergeInProgress');
+  return (
+    <Item
+      class="status-item status-item-warn"
+      title={t('history.mergeNotice.title', { branch: merge.branchLabel })}
+      icon="merge"
+      data-status-merge
+    >
+      {text}
+    </Item>
+  );
+}
+
 /**
  * Open perspective (stage #659): its name (or the Main one) and, on the Main one, how many items
  * came from other perspectives.
@@ -284,6 +302,7 @@ export function StatusBar() {
       )}
       <PageItem />
       <PageStepItem />
+      <MergeItem />
       <PerspectiveItem />
       <ProposalsItem />
       <NoticesItem />

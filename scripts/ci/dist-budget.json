@@ -1,5 +1,5 @@
 {
-  "indexHtmlMaxBytes": 3883008,
+  "indexHtmlMaxBytes": 3915776,
   "history": [
     "Budget of dist/index.html (self-contained; 1,376,757 bytes, ~1.38 MB on 2026-10-19, with the example embedded: ~80 KB in base64).",
     "Raised to 1,703,936 (1.625 MiB) at stage #559 (owner decision, 2026-11-05): the epic was 151 bytes from the ceiling and PD5 adds ~7.4 KB of real code.",
@@ -109,6 +109,7 @@
     "Raised to 3,768,320 (3,680 KiB) by the budget rule (2026-12-09, epic `mentions`): excess of 21387 bytes, growth of 21387 bytes over `main`. Above the limits: excess above 14 KiB.",
     "Raised to 3,801,088 (3,712 KiB) by the budget rule (2026-12-10, epic `git-write`): excess of 19545 bytes, growth of 30880 bytes over `main`. Above the limits: excess above 14 KiB; raises since the owner review above 64 KiB.",
     "Raised to 3,833,856 (3,744 KiB) by the budget rule (2026-12-10, epic `git-write`): excess of 25295 bytes, growth of 69398 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
-    "Raised to 3,883,008 (3,792 KiB) by the budget rule (2026-12-10, epic `git-write`): excess of 41175 bytes, growth of 118046 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB."
+    "Raised to 3,883,008 (3,792 KiB) by the budget rule (2026-12-10, epic `git-write`): excess of 41175 bytes, growth of 118046 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
+    "Raised to 3,915,776 (3,824 KiB) by the budget rule (2026-12-10, epic `git-write`): excess of 22849 bytes, growth of 148872 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB."
   ]
 }

@@ -13,9 +13,11 @@ import { bytesToHex } from './objects';
  */
 
 /** Missing, or of the other kind (a file where a folder is expected, or the opposite). */
-const isNotFound = (error: unknown): boolean =>
-  error instanceof Error &&
-  (error.name === 'NotFoundError' || error.name === 'TypeMismatchError');
+const isNotFound = (error: unknown): boolean => {
+  // By name, not `instanceof Error`: a DOMException from another realm (jsdom, Node) is no `Error` here.
+  const name = (error as { name?: string } | null)?.name;
+  return name === 'NotFoundError' || name === 'TypeMismatchError';
+};
 
 async function directoryOf(
   git: DirectoryHandleLike,
