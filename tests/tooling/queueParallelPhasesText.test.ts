@@ -2,13 +2,12 @@
 // Phase PP6 (stage #3536): the queue skill ("Arguments", "Stage ficha", "3. Per stage", "Parallel", "Panel") carries the terms that
 // `painel.py` prints for the phases of a stage that run at the same time. The terms come from a real run of the script (`show`, `apply`,
 // `phase-plan`), never from a regex over its source.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-02T12:00:00Z';
 const SKILL = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
 const TIMEOUT = 30_000;
@@ -24,10 +23,11 @@ function section(doc: string, title: string): string {
 }
 
 let dir = '';
-const run = (...args: string[]): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
-const raw = (...args: string[]) =>
-  spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+const run = (...args: string[]): string => painelOk(['--now', NOW, ...args]);
+const raw = (...args: string[]) => {
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
+};
 const read = (name: string): Array<Record<string, unknown>> =>
   JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as Array<
     Record<string, unknown>
@@ -68,12 +68,11 @@ beforeAll(() => {
   const plan = run('phase-plan', planFile).split('\n');
   seen.planOk = plan[0] ?? '';
   seen.planFases = plan[1] ?? '';
-  const clash = spawnSync('python3', [SCRIPT, 'phase-plan', '-'], {
+  const clash = painel(['phase-plan', '-'], {
     input:
       'P1 | sub=#1 | effort=high | after=none | toca=src/a.ts\nP2 | sub=#2 | effort=high | after=none | toca=src/a.ts\n',
-    encoding: 'utf8',
   });
-  seen.planInvalid = clash.stdout.split('\n').find((l) => l.includes(' share ')) ?? '';
+  seen.planInvalid = clash.out.split('\n').find((l) => l.includes(' share ')) ?? '';
 
   run('init', dir);
   run('start', dir, '--paralelo', '2', '--phase-slots', '3');

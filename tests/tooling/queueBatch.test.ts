@@ -1,11 +1,11 @@
 // @vitest-environment node
 // Phase FM1 (stage #1532): the batch panel (`apply`), what is left to publish (`meta.unpublished`,
 // `published`, `touch`) and the rule of publishing every turn that wrote, written in the skill.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { section } from '../support/textSlice';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
@@ -13,7 +13,7 @@ const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
+  return painelOk(args);
 }
 
 function runAt(now: string, ...args: string[]): string {
@@ -22,8 +22,8 @@ function runAt(now: string, ...args: string[]): string {
 
 /** Runs with `input` on stdin and returns the exit code and both outputs, without throwing. */
 function tryRun(input: string | undefined, ...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', input });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  const r = painel(args, { input });
+  return { code: r.code, out: r.out, err: r.err };
 }
 
 function json(name: string): Array<Record<string, unknown>> {

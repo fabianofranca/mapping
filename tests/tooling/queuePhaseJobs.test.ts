@@ -1,15 +1,13 @@
 // @vitest-environment node
 // Phase PP3 (stage #3536, decision 10): `jobs` derives one `phase` job per plan phase that is `open` or starts now (decision 7),
 // and `reconcile` of a `phase` event moves the row on only when every plan phase is `ok`.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-02T10:00:00Z';
-const TIMEOUT = 30_000;
 const NA = 'n' + '\u00e3' + 'o';
 const STARTED = 'em andamento';
 
@@ -19,10 +17,8 @@ let root = '';
 let store = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function writeJson(filePath: string, data: unknown) {

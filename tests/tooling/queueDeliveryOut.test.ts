@@ -1,23 +1,20 @@
 // @vitest-environment node
 // Phase DL2 (stage #4639): a workstream leaves the delivery in `painel.py` — `stream --out`, the `out` phase state and the out set. Temporary
 // folders and `--now`, as `queueDelivery.test.ts`.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-08T10:00:00Z';
 const TIMEOUT = 30_000;
 
 let dir = '';
 
 function run(args: string[], input?: string) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function ok(...args: string[]): string {

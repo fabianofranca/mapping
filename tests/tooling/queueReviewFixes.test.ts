@@ -1,6 +1,5 @@
 // @vitest-environment node
 // Fixes of the /code-review of epic #4639 in `painel.py`: error messages in English and an obsolete reconcile event of a phase that is out.
-import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -13,19 +12,16 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-08T10:00:00Z';
 const FUTURE = '2026-12-08T11:00:00Z';
-const TIMEOUT = 30_000;
 
 let dir = '';
 
 function run(args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function writeJson(file: string, data: unknown) {

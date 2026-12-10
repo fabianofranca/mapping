@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Phase MQ2 (stage #4476, issue #4545): Coordinator lock in the store (`lock`,
 // `queues --holder`, `queues` lock status, and `show` lock line).
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { painel } from '../support/painel';
 import {
   existsSync,
   mkdirSync,
@@ -23,10 +24,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -54,11 +53,8 @@ function runPainelAsync(
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {

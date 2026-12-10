@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Phase MT1 (stage #1619): the queue panel page reads the list fields of the `meta` (`sessions`,
 // `vagasItens`, `requests` and `rules`) as a list or as JSON text, which is how the Dashboard type
 // hands the page the nested list of a row. The test loads the page with a fake `dash`.

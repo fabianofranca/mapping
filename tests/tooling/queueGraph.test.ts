@@ -1,13 +1,12 @@
 // @vitest-environment node
 // Phase GF1 (stage #1761): the panel computes the queue graph (waves, expected entry order and arrows) on every
 // write and stores it in the `meta` (`grafoNos` and `grafoSetas`); `vagas`, `vagasItens` and `show` do not change.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-12T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 
@@ -28,7 +27,7 @@ type GraphArrow = { de: string; para: string; tipo: string };
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function meta(): Record<string, unknown> {
@@ -379,10 +378,7 @@ describe('painel.py — queue graph (GF1, #1761)', () => {
       >;
       writeFileSync(file, JSON.stringify([...rows, { ...rows[0], order: 3 }]));
       expect(() =>
-        execFileSync('python3', [SCRIPT, '--now', NOW, 'row', dir, '#2', 'title=Other'], {
-          encoding: 'utf8',
-          timeout: 10_000,
-        }),
+        painelOk(['--now', NOW, 'row', dir, '#2', 'title=Other']),
       ).not.toThrow();
       expect(new Set(nodes().map((n) => n.issue))).toEqual(new Set(['#1', '#2']));
     },

@@ -4,11 +4,11 @@
 // limit command do not copy the resume arguments (decision 2, finding 3 of #1789), that the merge
 // is asked by text and served late, after the End (decision 3, finding 4), and that the End runs
 // `painel.py end` (decision 6).
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const read = (p: string): string => readFileSync(p, 'utf8');
@@ -127,10 +127,8 @@ describe('docs/FLOW.md: the merge is requested by text (decision 3)', () => {
 });
 
 describe('implementar-fila: the merge recipe produces a row that `show` lists', () => {
-  const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
   const NOW = '2026-11-10T10:00:00Z';
-  const py = (...args: string[]): string =>
-    execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const py = (...args: string[]): string => painelOk(['--now', NOW, ...args]);
 
   it('a row that still has the closing phase `child` is listed after the recipe command', () => {
     const merge = section(skill, '## Merge');

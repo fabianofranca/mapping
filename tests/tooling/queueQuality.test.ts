@@ -4,18 +4,16 @@
 // (`escapado`) and the history marker (`historico`), and `show` prints the `escapados:`, `histórico:` and
 // `candidatos a teste:` lines. The panel's output is Portuguese (frozen vocabulary), so the file is a guard block.
 // portuguese-guard:begin expected panel output and session kinds, frozen vocabulary of decision 16 of #741
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
+import { painel, painelOk } from '../support/painel';
 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
+  return painelOk(args);
 }
 
 function runAt(now: string, ...args: string[]): string {
@@ -23,8 +21,7 @@ function runAt(now: string, ...args: string[]): string {
 }
 
 function tryRun(...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(args);
 }
 
 type Entry = Record<string, unknown>;
@@ -250,10 +247,8 @@ describe('the usage per key (decision 3)', () => {
   });
 
   it('uso does not go into an apply', () => {
-    const r = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: 'uso\n',
-    });
+    const applied = painel(['apply', dir, '-'], { input: 'uso\n' });
+    const r = { status: applied.code, stdout: applied.out, stderr: applied.err };
     expect(r.status).toBe(2);
   });
 
@@ -389,10 +384,10 @@ describe('painel.py sinal (decision 4)', () => {
   });
 
   it('goes into an apply', () => {
-    const ok = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const okRun = painel(['apply', dir, '-'], {
       input: 'sinal f1 ci=2 "sub=1 Haiku low"\nsinal t1 ok=3\n',
     });
+    const ok = { status: okRun.code, stdout: okRun.out, stderr: okRun.err };
     expect(ok.status).toBe(0);
     expect(sinais('f1')).toEqual({ ci: 2, sub: '1 Haiku low' });
     expect(sinais('t1')).toEqual({ ok: 3 });
@@ -429,10 +424,10 @@ describe('painel.py escapado (decision 5)', () => {
   it('--conferido writes meta.escapadosAt, and goes into an apply', () => {
     runAt('2026-11-12T10:00:00Z', 'escapado', dir, '--conferido');
     expect(metaFile().escapadosAt).toBe('2026-11-12T10:00:00Z');
-    const batch = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const batchRun = painel(['apply', dir, '-'], {
       input: "escapado '#905' etapa='#800' sev=low\nescapado --conferido\n",
     });
+    const batch = { status: batchRun.code, stdout: batchRun.out, stderr: batchRun.err };
     expect(batch.status).toBe(0);
     expect((metaFile().escapados as Entry[]).map((x) => x.bug)).toEqual(['#905']);
   });

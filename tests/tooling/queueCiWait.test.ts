@@ -2,22 +2,21 @@
 // Phase CV3 (stage #1466, decisions 16 and 17): the panel keeps the PR whose CI the coordinator
 // is waiting for (`ciWait`, `ciWaitAt`), `show` lists it, the page shows it in the "Current step"
 // column and SKILL.md says to record it, check it hourly and cite it in the worst case of detection.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const BASE = '.claude/skills/implementar-fila';
-const SCRIPT = `${BASE}/painel/painel.py`;
 const skill = readFileSync(`${BASE}/SKILL.md`, 'utf8');
 const page = readFileSync(`${BASE}/painel/index.html`, 'utf8');
 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, ...args], { encoding: 'utf8', stdio: 'pipe' });
+  return painelOk(args);
 }
 
 function runAt(now: string, ...args: string[]): string {
