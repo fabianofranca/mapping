@@ -204,6 +204,46 @@ export function iconPlacements(node: TextNode, metrics?: CapMetrics): IconPlacem
   );
 }
 
+/** A mention chip's avatar and where its circle sits in the text node (local space): its top-left corner. */
+export interface AvatarPlacement {
+  readonly avatar: NonNullable<SceneTextRun['avatar']>;
+  readonly run: SceneTextRun;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The avatar's distance from the chip's left edge (the app's `AVATAR_LEFT`). */
+const AVATAR_LEFT = 2;
+
+/**
+ * The mention chips' avatars of a rich text (`runLayout`), placed in the same geometry as the app: 2 px
+ * from the chip's left edge and centered on the chip's height, with the node's vertical shift applied.
+ */
+export function avatarPlacements(
+  node: TextNode,
+  metrics?: CapMetrics,
+): AvatarPlacement[] {
+  const { runs, runLayout } = node;
+  if (!runs || !runLayout) return [];
+  const shift = richShift(node, runLayout, metrics);
+  return runLayout.lines.flatMap((line) =>
+    line.pieces.flatMap((piece) => {
+      const run = runs[piece.run];
+      const avatar = run?.avatar;
+      if (!run || !avatar || avatar.diameter <= 0) return [];
+      const top = pieceTop(line, piece, run, shift);
+      return [
+        {
+          avatar,
+          run,
+          x: piece.x + AVATAR_LEFT,
+          y: top + (piece.height - avatar.diameter) / 2,
+        },
+      ];
+    }),
+  );
+}
+
 type LineStyle = TextNode['style'];
 
 /** The node's line height: the style's or 1.2 times the body. */
