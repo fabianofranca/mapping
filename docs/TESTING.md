@@ -846,6 +846,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R108 -->
 
 - R108 uses a work folder `W108` and the project `chip` (a folder copy of `REPO/examples/full-example` with its `specs/` materialized; R108.12 opens a copy without people), the shell with `jq` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app. The steps follow in sequence (R108.3 and R108.4 write the note that the rest read) and depend on no other script. Without the MCP, mark R108.9 to R108.11 "not executed (no MCP)".
+
 <!-- /roteiros -->
 <!-- roteiros: R107 -->
 
