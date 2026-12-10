@@ -90,14 +90,16 @@ describe('queue switch testador=actions (#4346)', () => {
 describe('tester dispatch form (#4904)', () => {
   const flow = readFileSync('docs/FLOW.md', 'utf8');
   const skill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
-  const settings = readFileSync('.claude/settings.json', 'utf8');
-  const rule = /"Bash\((gh api -X POST [^"]*tester-api\.yml\/dispatches):\*\)"/.exec(
-    settings,
-  );
-  const prefix = rule?.[1] ?? '';
+  const allow = (
+    JSON.parse(readFileSync('.claude/settings.json', 'utf8')) as {
+      permissions: { allow: string[] };
+    }
+  ).permissions.allow.filter((r) => r.includes('tester-api.yml/dispatches'));
+  const prefix = /^Bash\((.*):\*\)$/.exec(allow[0] ?? '')?.[1] ?? '';
 
   it('writes the dispatch prefix of the doc exactly as the permission rule allows it', () => {
-    expect(prefix).not.toBe('');
+    expect(allow).toHaveLength(1);
+    expect(prefix).toMatch(/^gh api -X POST .*tester-api\.yml\/dispatches$/);
     expect(flow).toContain(`${prefix} -f ref=main`);
   });
 
