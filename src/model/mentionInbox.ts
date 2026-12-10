@@ -30,6 +30,20 @@ export interface MentionItem {
   readonly author: ThreadAuthor | null;
   /** The message's `at`; `null` on a field item. */
   readonly at: string | null;
+  /**
+   * A `text` item: the 32-bit FNV-1a (hex) of the field's resolved text, so the seen state can tell that the text
+   * changed after it was seen; empty on an `assigned` and a `message` item (stage #4752, decision 5).
+   */
+  readonly signature: string;
+}
+
+/** The 32-bit FNV-1a of `text` over its UTF-16 code units, as 8 hex digits. */
+export function textSignature(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 /** The key of a `text` item. */
@@ -46,6 +60,7 @@ function fieldItem(
   kind: 'text' | 'assigned',
   annotation: Annotation,
   fieldKey: string,
+  signature: string,
 ): MentionItem {
   return {
     kind,
@@ -56,6 +71,7 @@ function fieldItem(
     messageId: null,
     author: null,
     at: null,
+    signature,
   };
 }
 
@@ -80,11 +96,11 @@ function fieldItemOf(
   email: string,
 ): MentionItem | null {
   if (field.type === 'person') {
-    return holds(value, email) ? fieldItem('assigned', annotation, field.key) : null;
+    return holds(value, email) ? fieldItem('assigned', annotation, field.key, '') : null;
   }
   const takesMentions = field.type === 'string' && field.mentions === true;
-  return takesMentions && mentionsPerson(value, email)
-    ? fieldItem('text', annotation, field.key)
+  return takesMentions && typeof value === 'string' && mentionsPerson(value, email)
+    ? fieldItem('text', annotation, field.key, textSignature(value))
     : null;
 }
 
@@ -124,6 +140,7 @@ function threadItems(thread: Thread, email: string): MentionItem[] {
       messageId: message.id,
       author: message.author,
       at: message.at,
+      signature: '',
     });
   }
   return items;

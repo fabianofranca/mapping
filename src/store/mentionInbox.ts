@@ -13,7 +13,7 @@ import {
 } from '../model';
 import type { Identity } from './identity';
 import type { ProjectSession } from './session';
-import { markKeysSeen, seenEntries, syncFound } from './mentionSeen';
+import { markKeysSeen, seenEntries, syncFound, type SeenEntry } from './mentionSeen';
 import { lastReadAt, markThreadRead, threadReads } from './threadReads';
 import type { EditorUi } from './ui';
 
@@ -84,6 +84,15 @@ function messageSeen(copyId: string, item: MentionItem): boolean {
   return read !== null && Date.parse(read) >= Date.parse(item.at ?? '');
 }
 
+/**
+ * Is a field item new: the device has not found it, nobody saw it, or its text changed after it was seen (the entry's
+ * signature differs; an entry without one adopts the current signature at the next sync and stays as it was).
+ */
+function entryIsNew(entry: SeenEntry | undefined, item: MentionItem): boolean {
+  if (entry === undefined || entry.seen === null) return true;
+  return item.signature !== '' && entry.sig !== undefined && entry.sig !== item.signature;
+}
+
 export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
   const { copyId, ui } = sources;
   const now = sources.now ?? (() => new Date().toISOString());
@@ -110,11 +119,7 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
           return { item, isNew: !messageSeen(copyId, item), when: item.at ?? '' };
         }
         const entry = entries[item.key];
-        return {
-          item,
-          isNew: entry === undefined || entry.seen === null,
-          when: entry?.first ?? now(),
-        };
+        return { item, isNew: entryIsNew(entry, item), when: entry?.first ?? now() };
       })
       .sort(byNewest);
   });
@@ -175,7 +180,7 @@ export function createMentionInbox(sources: MentionInboxSources): MentionInbox {
           me,
           found
             .filter((item) => item.kind !== 'message')
-            .map((item) => ({ key: item.key, bySession })),
+            .map((item) => ({ key: item.key, bySession, sig: item.signature })),
           now(),
         );
       }

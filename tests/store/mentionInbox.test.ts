@@ -175,6 +175,100 @@ describe('the seen state while the project is not available', () => {
   });
 });
 
+describe('closing the project and opening it again (stage #4752, A1)', () => {
+  // The app builds a new inbox for the reopened project in the same browser: the module state is shared.
+  async function reopen(values: Record<string, string>) {
+    const { createMentionInbox } = await import('../../src/store/mentionInbox');
+    const store = createProjectStore();
+    store.load(project(values));
+    const inbox = createMentionInbox({
+      project: store.committed,
+      revision: store.revision,
+      threads: signal<readonly Thread[]>([]),
+      identity: signal({ name: 'Ana', email: ANA }),
+      copyId: COPY,
+      ui: createEditorUi(),
+      now: () => NOW,
+    });
+    return { store, inbox };
+  }
+
+  const rows = (inbox: {
+    rows: { value: readonly { item: { key: string }; isNew: boolean }[] };
+  }) => inbox.rows.value.map((r) => [r.item.key, r.isNew]).sort();
+
+  it('keeps what was seen, and a text changed while closed is new again', async () => {
+    const first = await setup({ note: '@[ana@x.org]' });
+    first.store.apply((p) => ({
+      ...p,
+      annotations: p.annotations.map((a) => ({
+        ...a,
+        values: { ...a.values, owner: 'ana@x.org' },
+      })),
+    }));
+    // Both items are seen: the owner came through this session, the note is selected.
+    first.ui.selection.value = { kind: 'marking', id: 'M1' };
+    expect(first.inbox.newCount.value).toBe(0);
+    // The project closes with the inbox still alive, and only then the editor goes.
+    first.store.close();
+    first.inbox.dispose();
+
+    vi.resetModules();
+    const unchanged = await reopen({ note: '@[ana@x.org]', owner: 'ana@x.org' });
+    expect(rows(unchanged.inbox)).toEqual([
+      ['a:A1:owner', false],
+      ['t:A1:note', false],
+    ]);
+    unchanged.store.close();
+    unchanged.inbox.dispose();
+
+    vi.resetModules();
+    const changed = await reopen({ note: '@[ana@x.org] again', owner: 'ana@x.org' });
+    expect(rows(changed.inbox)).toEqual([
+      ['a:A1:owner', false],
+      ['t:A1:note', true],
+    ]);
+    expect(changed.inbox.newCount.value).toBe(1);
+    changed.inbox.dispose();
+  });
+
+  it('a text changed by this session after it was seen stays seen', async () => {
+    const { inbox, store } = await setup({ note: '@[ana@x.org]' });
+    inbox.markAllSeen();
+    store.apply((p) => ({
+      ...p,
+      annotations: p.annotations.map((a) => ({
+        ...a,
+        values: { ...a.values, note: '@[ana@x.org] edited' },
+      })),
+    }));
+    expect(inbox.newCount.value).toBe(0);
+    inbox.dispose();
+  });
+
+  it('a text changed on disk while the project is open is new again', async () => {
+    const { inbox, store } = await setup({ note: '@[ana@x.org]' });
+    inbox.markAllSeen();
+    store.load(project({ note: '@[ana@x.org] edited elsewhere' }));
+    expect(inbox.rows.value.map((r) => [r.item.key, r.isNew])).toEqual([
+      ['t:A1:note', true],
+    ]);
+    inbox.dispose();
+  });
+
+  it('an assignment that leaves and comes back stays seen', async () => {
+    const { inbox, store } = await setup({ owner: 'ana@x.org' });
+    inbox.markAllSeen();
+    store.load(project({}));
+    expect(inbox.rows.value).toEqual([]);
+    store.load(project({ owner: 'ana@x.org' }));
+    expect(inbox.rows.value.map((r) => [r.item.key, r.isNew])).toEqual([
+      ['a:A1:owner', false],
+    ]);
+    inbox.dispose();
+  });
+});
+
 describe('marking seen', () => {
   it('selecting the marking marks the items of its annotations seen', async () => {
     const { inbox, ui } = await setup({ note: '@[ana@x.org]', owner: 'ana@x.org' });
