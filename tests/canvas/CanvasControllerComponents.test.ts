@@ -392,6 +392,23 @@ describe('CanvasController: components', () => {
       return { ...made, move };
     }
 
+    it('a finger pressing the marking shows its border while it is down (decision 13 of #4733)', () => {
+      const { container, internals } = hoverSetup();
+      const touch = (type: string) =>
+        container.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            pointerType: 'touch',
+            clientX: 190,
+            clientY: 350,
+          }),
+        );
+      touch('pointerdown');
+      expect(internals.state.hoverMarking.value).toBe('T1');
+      touch('pointerup');
+      expect(internals.state.hoverMarking.value).toBeNull();
+    });
+
     it('hidden without hover; the mouse over the marking shows it, and outside hides it', () => {
       const { controller, border, move, container, internals } = hoverSetup();
       expect(border('T1')).toBe(false);

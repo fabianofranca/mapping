@@ -1,3 +1,4 @@
+import type { PeopleLookup } from './mentions';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
 import { IMAGE_GAP, nearestFreeSpot } from './containers';
 import { fail } from './errors';
@@ -343,7 +344,7 @@ export function arriveInPrincipal(
   p: Project,
   rootId: string,
   from: Perspective,
-  options: { readonly catalog?: ComponentCatalog } = {},
+  options: { readonly catalog?: ComponentCatalog; readonly people?: PeopleLookup } = {},
 ): { project: Project; kind: RootPlacement['kind']; referenceId: string | null } {
   const roots = projectIndex(p).rootOf;
   if (!roots.has(rootId)) fail('not-found', rootId);
@@ -356,10 +357,12 @@ export function arriveInPrincipal(
     arrivalsFrom: from.id,
   });
   const moved = moveRootTo(p, rootId, place);
-  const { catalog } = options;
+  const { catalog, people } = options;
   const settled = settleHierarchy(moved, {
     before: p,
-    ...(catalog && { minSizeOf: (id: string) => componentMinSize(moved, catalog, id) }),
+    ...(catalog && {
+      minSizeOf: (id: string) => componentMinSize(moved, catalog, id, undefined, people),
+    }),
   });
   const arrival: Arrival = { root: rootId, from: from.id, fromName: from.name };
   const arrivals = [...settled.arrivals.filter((a) => a.root !== rootId), arrival];

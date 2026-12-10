@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   composerToMarkdown,
+  extractMessageMentions,
   formatCitation,
   markdownToComposer,
   normalizeDoc,
@@ -303,6 +304,39 @@ describe('mentions in the composer document', () => {
     ]) {
       expect(markdownToComposer(source)).toEqual([text(source)]);
     }
+  });
+
+  it('writes one space before a mention glued to the text before it, so it stays a mention', () => {
+    const doc: ComposerDoc = [text('see'), mention('ana@x.org')];
+    const markdown = composerToMarkdown(doc);
+    expect(markdown).toBe('see @[ana@x.org]');
+    expect(markdownToComposer(markdown)).toEqual([text('see '), mention('ana@x.org')]);
+    expect(extractMessageMentions(markdown)).toEqual(['ana@x.org']);
+  });
+
+  it('adds no space at the start, after a space or after a line break', () => {
+    expect(composerToMarkdown([mention('ana@x.org')])).toBe('@[ana@x.org]');
+    expect(composerToMarkdown([text(''), mention('ana@x.org')])).toBe('@[ana@x.org]');
+    expect(composerToMarkdown([text('see '), mention('ana@x.org')])).toBe(
+      'see @[ana@x.org]',
+    );
+    expect(composerToMarkdown([text('see\n'), mention('ana@x.org')])).toBe(
+      'see\n@[ana@x.org]',
+    );
+  });
+
+  it('adds one space after a citation chip, and none between a mention and the next', () => {
+    expect(composerToMarkdown([chip('Button', url('m/m2')), mention('ana@x.org')])).toBe(
+      `[Button](${url('m/m2')}) @[ana@x.org]`,
+    );
+    expect(composerToMarkdown([mention('ana@x.org'), mention('bruno@x.org')])).toBe(
+      '@[ana@x.org] @[bruno@x.org]',
+    );
+  });
+
+  it('keeps a typed a@[b@x.org] inside a text part as written (still text)', () => {
+    expect(composerToMarkdown([text('a@[b@x.org]')])).toBe('a@[b@x.org]');
+    expect(markdownToComposer('a@[b@x.org]')).toEqual([text('a@[b@x.org]')]);
   });
 
   it('a mention next to a citation chip round-trips', () => {

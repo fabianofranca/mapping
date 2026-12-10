@@ -274,6 +274,6 @@ export function resizeMarkingRect(
  * `minSide` px on screen: it shrinks on small markings, so that move area is left over,
  * without going below 12 (24 px area).
  */
-export function handleHitRadius(minSide: number, max = 22): number {
-  return clamp(minSide / 3, 12, max);
+export function handleHitRadius(minSide: number, max = 22, min = 12): number {
+  return clamp(minSide / 3, min, max);
 }
