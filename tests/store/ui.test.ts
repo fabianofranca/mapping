@@ -117,9 +117,14 @@ describe('editor UI state', () => {
     expect(ui.collapsed.value).toBe(before);
     expandSections(ui, [{ kind: 'marking' }]);
     expect([...ui.collapsed.value].sort()).toEqual([
+      'design',
       'materializedAnchor',
       'materializedMarking',
     ]);
+  });
+
+  it("the Design section (the review's group) starts collapsed", () => {
+    expect(isSectionCollapsed(createEditorUi(), { kind: 'design' })).toBe(true);
   });
 
   it('the Marking and Anchor sections of a materialized marking start collapsed', () => {
@@ -137,6 +142,7 @@ describe('editor UI state', () => {
     toggleSection(ui, { kind: 'layer', id: 'L2' });
     goToAnnotation(ui, { id: 'A1', markingId: 'M1', layerId: 'L1' }, 'owner');
     expect([...ui.collapsed.value].filter((k) => !k.startsWith('materialized'))).toEqual([
+      'design',
       'layer:L2',
     ]);
     expect(ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
