@@ -210,16 +210,23 @@ function readLine(
   const c = text.charAt(i);
   if (c === '\n') return { value: header, next: i + 1 };
   if (c === '#' || c === ';') return { value: header, next: lineEnd(text, i) };
-  if (c === '[') {
-    return readHeader(text, i);
-  }
-  const entry =
-    header && !IGNORED_SECTIONS.has(header.section) ? parseEntry(text, i) : null;
-  if (header && entry) {
-    const id = storeKey(header.section, header.subsection, entry.value.key);
-    values.set(id, [...(values.get(id) ?? []), entry.value.value]);
-  }
-  return { value: header, next: entry ? entry.next : lineEnd(text, i) };
+  if (c === '[') return readHeader(text, i);
+  return { value: header, next: readEntry(text, i, header, values) };
+}
+
+/** Reads and stores the `key = value` at `i`; the index after it (the line's end when invalid). */
+function readEntry(
+  text: string,
+  i: number,
+  header: Header | null,
+  values: Values,
+): number {
+  if (!header || IGNORED_SECTIONS.has(header.section)) return lineEnd(text, i);
+  const entry = parseEntry(text, i);
+  if (!entry) return lineEnd(text, i);
+  const id = storeKey(header.section, header.subsection, entry.value.key);
+  values.set(id, [...(values.get(id) ?? []), entry.value.value]);
+  return entry.next;
 }
 
 /** Parses the text of a git config file. A line git would refuse is skipped. */
