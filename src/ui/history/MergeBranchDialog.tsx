@@ -36,14 +36,19 @@ interface Entry {
   readonly section: string | null;
 }
 
-/** The candidates of the branch list, local first, then one group per remote. */
-function entriesOf({ local, remotes }: BranchList): Entry[] {
-  const out: Entry[] = local.map((b) => ({
-    key: b.ref,
-    display: b.name,
-    section: null,
-    candidate: { name: b.name, ref: b.ref, hash: b.hash, remote: null },
-  }));
+/**
+ * The candidates of the branch list, local first, then one group per remote. The current branch
+ * (`currentRef`) is not one: merging it into itself is meaningless. Remote-tracking rows stay.
+ */
+function entriesOf({ local, remotes }: BranchList, currentRef: string | null): Entry[] {
+  const out: Entry[] = local
+    .filter((b) => b.ref !== currentRef)
+    .map((b) => ({
+      key: b.ref,
+      display: b.name,
+      section: null,
+      candidate: { name: b.name, ref: b.ref, hash: b.hash, remote: null },
+    }));
   for (const group of remotes) {
     for (const b of group.branches) {
       out.push({
@@ -466,7 +471,8 @@ export function MergeBranchDialog({
   readonly onClose: () => void;
 }) {
   const all = history.branches.value;
-  const entries = useMemo(() => entriesOf(all), [all]);
+  const currentRef = history.branch.value?.ref ?? null;
+  const entries = useMemo(() => entriesOf(all, currentRef), [all, currentRef]);
   const infos = useRowInfos(history, entries);
   const [filter, setFilter] = useState('');
   const { state, pick, show } = useMergePlan(history);

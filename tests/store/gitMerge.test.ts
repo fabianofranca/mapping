@@ -932,6 +932,42 @@ describe('the row info of the branch list (decision 19)', () => {
     }
   });
 
+  it('ahead equals git rev-list --count for every branch of a busy history, commits in one second (F4)', async () => {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    const same = { sameDate: true };
+    fixture.commit(
+      'c1',
+      { 'README.md': 'r\n', [MAPPING]: serialize(sampleProject()) },
+      same,
+    );
+    fixture.git('branch', 'from-base');
+    fixture.commit('c2', { 'a.txt': 'a\n' }, same);
+    fixture.git('checkout', '-q', '-b', 'merged-already');
+    fixture.commit('c3', { 'b.txt': 'b\n' }, same);
+    fixture.git('checkout', '-q', 'main');
+    fixture.git('merge', '-q', '--no-ff', '-m', 'merge c3', 'merged-already');
+    fixture.git('checkout', '-q', '-b', 'ahead', 'from-base');
+    fixture.commit('d1', { 'd1.txt': '1\n' }, same);
+    fixture.commit('d2', { 'd2.txt': '2\n' }, same);
+    fixture.git('checkout', '-q', 'main');
+    for (const n of ['e1', 'e2', 'e3']) fixture.commit(n, { [`${n}.txt`]: n }, same);
+    fixture.git('merge', '-q', '--no-ff', '-m', 'merge ahead', 'ahead');
+    fixture.git('checkout', '-q', '-b', 'late', 'main~2');
+    fixture.commit('l1', { 'l1.txt': '1\n' }, same);
+    fixture.git('checkout', '-q', 'main');
+    fixture.commit('after', { 'z.txt': 'z\n' }, same);
+    const opened = await openGitRepo(await fixture.toMemory(), { inflate });
+    if (opened.status !== 'ok') throw new Error('no repo');
+    const head = (await opened.repo.readHead()).hash as string;
+    const s = { fixture, merged: head, repo: opened.repo, head };
+    for (const name of ['from-base', 'merged-already', 'ahead', 'late', 'main']) {
+      const info = await rowOf(s, name);
+      const count = Number(fixture.git('rev-list', '--count', `HEAD..${name}`).trim());
+      expect({ name, ahead: info?.ahead }).toEqual({ name, ahead: count });
+    }
+  });
+
   it('an ancestor tip is merged', async () => {
     const s = await rowSetup();
     const info = await rowOf(s, 'old', s.merged);

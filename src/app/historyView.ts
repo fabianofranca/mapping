@@ -114,6 +114,13 @@ export function projectHistory(open: OpenProject): GitHistory | null {
     });
     histories.set(open, history);
     stoppers.set(open, syncView(open, history));
+    // Connect now, not when the window first opens: the merge in progress (status bar, review bar)
+    // is read from it. The lookup only reads; a repository folder that needs a click stays in
+    // `permission` and the window asks. Deferred, as this runs during render.
+    const created = history;
+    queueMicrotask(() => {
+      if (created.connection.peek().status === 'idle') void created.connect();
+    });
   }
   return history;
 }

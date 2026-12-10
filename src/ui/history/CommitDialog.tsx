@@ -184,7 +184,11 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
     setRunning(true);
     setFailure(null);
     void history
-      .commit({ message, author: { name, email } })
+      .commit({
+        message,
+        author: { name, email },
+        ...(plan.status === 'plan' ? { expectedHead: plan.plan.head } : {}),
+      })
       .then(finish, () => finish({ status: 'error' }));
   };
   return {

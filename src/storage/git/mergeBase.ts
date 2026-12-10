@@ -67,6 +67,11 @@ class DateQueue {
     }
   }
 
+  /** The committer date of the newest waiting commit, or `null` when none waits. */
+  newestDate(): number | null {
+    return this.items[0]?.commit.committer.timestamp ?? null;
+  }
+
   pop(): Waiting | undefined {
     const items = this.items;
     const top = items[0];
@@ -120,6 +125,12 @@ class Frontier {
 
   get hasLive(): boolean {
     return this.live > 0;
+  }
+
+  /** Does a commit (dead or not) wait that is no older than `date`? */
+  waitsSince(date: number): boolean {
+    const newest = this.queue.newestDate();
+    return newest !== null && newest >= date;
   }
 
   flagsOf(hash: string): number {
@@ -315,6 +326,15 @@ async function queueParents(
   }
 }
 
+/** Can a commit still waiting drop one of the counted commits (it is not older than the oldest)? */
+function waitsForCounted(
+  frontier: Frontier,
+  ahead: ReadonlyMap<string, number>,
+): boolean {
+  if (ahead.size === 0) return false;
+  return frontier.waitsSince(Math.min(...ahead.values()));
+}
+
 /**
  * The commits reachable from `tip` and not from `head`, as `git rev-list --count head..tip`,
  * stopping at `cap` (a count of `cap` with `capped` says there are more). A commit of
@@ -335,12 +355,16 @@ export async function countAhead(
   frontier.add(tip, tipCommit, FROM_TIP);
   // A commit that pops before `head`'s walk reaches it (a clock skew) is counted for now and
   // dropped when it pops again with `FROM_HEAD`, so the count is the one of `rev-list`.
-  const ahead = new Set<string>();
-  while (frontier.hasLive) {
+  // Once nothing live waits, the walk goes on while a commit of `head`'s side that is no older
+  // than the oldest counted one waits: with equal dates (commits made within one second) it can
+  // still reach a counted commit and drop it, as `rev-list` does.
+  const ahead = new Map<string, number>();
+  while (frontier.hasLive || waitsForCounted(frontier, ahead)) {
     const node = frontier.pop();
     if (!node) break;
     if (node.flags & FROM_HEAD) ahead.delete(node.hash);
-    else if (ahead.add(node.hash).size > cap) return { count: cap, capped: true };
+    else if (ahead.set(node.hash, node.commit.committer.timestamp).size > cap)
+      return { count: cap, capped: true };
     await queueParents(commits, frontier, node);
   }
   return { count: ahead.size, capped: false };

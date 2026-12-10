@@ -216,6 +216,27 @@ describe('runCommit and commitSafely', () => {
     expect(JSON.parse(localStorage.getItem(GIT_AUTHOR_KEY) ?? 'null')).toEqual(AUTHOR);
   });
 
+  it('refuses ref-moved when HEAD moved after the dialog read it (F2)', async () => {
+    const fixture = build();
+    put(fixture, { 'proj/mapping.json': '{"v":2}\n' });
+    const planned = planOf(await planCommit(await envFor(fixture))).head;
+    expect(planned).toBe(fixture.git('rev-parse', 'HEAD').trim());
+    fixture.git('commit', '-q', '--allow-empty', '-m', 'Shell commit');
+    const before = fixture.git('rev-list', '--count', 'HEAD').trim();
+    const env = await envFor(fixture);
+    const outcome = await commitSafely(env, {
+      message: 'Update\n',
+      author: AUTHOR,
+      expectedHead: planned,
+    });
+    expect(outcome).toEqual({
+      status: 'refused',
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/main' },
+    });
+    await fixture.fromMemory(env.root as never);
+    expect(fixture.git('rev-list', '--count', 'HEAD').trim()).toBe(before);
+  });
+
   it('flushes before it checks the repository', async () => {
     const fixture = build();
     put(fixture, { 'proj/mapping.json': '{"v":2}\n' });

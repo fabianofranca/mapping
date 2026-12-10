@@ -94,6 +94,14 @@ async function buildFolder(
   return { hash, node: { name, entryCount: entries.length, hash, children } };
 }
 
+/**
+ * The entries a commit's tree holds: stage 0, without the intent-to-add ones (`git add -N`). git's
+ * own `write-tree` leaves them out (the file is "not yet added"), so the commit does not carry an
+ * empty blob for them, and the index keeps them as intent-to-add.
+ */
+const committed = (index: GitIndex): GitIndexEntry[] =>
+  index.entries.filter((entry) => entry.stage === 0 && !entry.intentToAdd);
+
 /** Writes the tree objects of `index` (stage 0 entries only) and gives the root's id. */
 export async function writeIndexTrees(
   git: GitRepo['gitDir'],
@@ -102,7 +110,7 @@ export async function writeIndexTrees(
   options: WriteObjectsOptions = {},
 ): Promise<TreesResult> {
   const pending: NewGitObject[] = [];
-  const entries = index.entries.filter((entry) => entry.stage === 0);
+  const entries = committed(index);
   const built = await buildFolder(
     entries,
     0,
@@ -215,7 +223,7 @@ export async function diffIndexAgainstTree(
   treeHash: string | null,
 ): Promise<IndexChange[]> {
   const out: IndexChange[] = [];
-  const entries = index.entries.filter((entry) => entry.stage === 0);
+  const entries = committed(index);
   await diffFolder({ repo, out }, treeHash, entries, 0, '', index.cacheTree);
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }

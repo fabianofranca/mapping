@@ -77,6 +77,7 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
             rowKey={WORKING}
             summary={uncommittedSummary(uncommitted)}
             selected={isSelected(selection, WORKING)}
+            disabled={uncommitted.total === 0}
             onSelect={(additive) => history.select(WORKING, additive)}
             {...(history.canWrite.value ? { onCommit: () => setCommitting(true) } : {})}
           />

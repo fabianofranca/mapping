@@ -84,6 +84,8 @@ export interface CommitPlan {
   readonly gpgSign: boolean;
   /** Why a commit cannot be made now; `null` when it can. */
   readonly refusal: GitWriteRefusal | null;
+  /** The commit `HEAD` was at when the plan was read; the dialog hands it back as `expectedHead`. */
+  readonly head: string | null;
   /** Set while a merge is in progress: the commit is the merge commit. */
   readonly merge?: CommitMergePlan | null;
 }
@@ -94,6 +96,8 @@ export type CommitPlanResult =
 export interface CommitRequest {
   readonly message: string;
   readonly author: { readonly name: string; readonly email: string };
+  /** The `CommitPlan.head` the dialog was opened at: a `HEAD` elsewhere refuses `ref-moved`. */
+  readonly expectedHead?: string | null;
 }
 
 export type CommitOutcome =
@@ -250,6 +254,7 @@ async function stageFor(env: CommitEnv, state: RepoWriteState, write: boolean) {
     projectPath: env.projectPath,
     index: state.merge ? resolveMapping(env, index) : index,
     fileMode: state.config.fileMode,
+    eol: state.config,
     repo: state.repo,
     indexLastModified: await readIndexModified(state.repo.gitDir),
     write,
@@ -344,6 +349,7 @@ function planWithout(refusal: GitWriteRefusal | null): CommitPlanResult {
       author: authorPrefill({ userName: null, userEmail: null }),
       gpgSign: false,
       refusal,
+      head: null,
       merge: null,
     },
   };
@@ -364,6 +370,7 @@ function plan(
       author: authorPrefill(state.config),
       gpgSign: state.config.gpgSign,
       refusal,
+      head: state.head.hash,
       merge,
     },
   };
@@ -389,6 +396,12 @@ export async function runCommit(
       : { status: 'refused', refusal: checked.refusal };
   }
   const { state } = checked;
+  if (request.expectedHead !== undefined && request.expectedHead !== state.head.hash) {
+    return {
+      status: 'refused',
+      refusal: { kind: 'ref-moved', ref: state.head.ref ?? 'HEAD' },
+    };
+  }
   const staged = await stageFor(env, state, true);
   if (!staged.ok) return { status: 'refused', refusal: staged.refusal };
   const committed = await commitIndex({
