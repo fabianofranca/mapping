@@ -113,7 +113,7 @@ export function toExternalSource(
     : { system: input.system, id: input.id, url: input.url ?? null };
 }
 
-/** Short label of the source in the summaries: `source figma:3f2a` or `no source`. */
+/** Short label of the source in the summaries: `source design-tool:3f2a` or `no source`. */
 export function externalSourceLabel(source: ExternalSource | null): string {
   return source === null ? 'no source' : `source ${source.system}:${source.id}`;
 }

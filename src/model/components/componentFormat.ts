@@ -398,7 +398,7 @@ export type IntrinsicSize = 'min-content' | 'max-content';
 export type SizeSpec = number | 'fill' | 'hug' | IntrinsicSize | `${number}%`;
 
 /**
- * Anchors in the parent with `layout: none`: distance from the edge, like Figma's constraints. In
+ * Anchors in the parent with `layout: none`: distance from the edge, like a design tool's constraints. In
  * `formatVersion` 4 each value can be an expression; one that produces no number counts as an
  * absent anchor.
  */

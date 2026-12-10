@@ -616,7 +616,7 @@ const CODE_EXCERPT = `{
 const SOURCES_EXCERPT = `{
   "id": "button",
   "name": "Button",
-  "sources": [{ "system": "figma", "id": "3f2a9c", "name": "DS/Button" }],
+  "sources": [{ "system": "design-tool", "id": "3f2a9c", "name": "DS/Button" }],
   "fields": [
     {
       "key": "estilo",
@@ -624,7 +624,7 @@ const SOURCES_EXCERPT = `{
       "options": ["primary", "secondary", "text"],
       "sources": [
         {
-          "system": "figma",
+          "system": "design-tool",
           "name": "Style",
           "values": { "Primary": "primary", "Secondary": "secondary", "Text": "text" }
         }
@@ -633,7 +633,7 @@ const SOURCES_EXCERPT = `{
     {
       "key": "texto",
       "type": "string",
-      "sources": [{ "system": "figma", "name": "Label" }]
+      "sources": [{ "system": "design-tool", "name": "Label" }]
     }
   ]
 }`;

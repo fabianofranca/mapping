@@ -123,7 +123,7 @@ export type Paint =
   | {
       /**
        * Image, with two sources that do not mix. `src` is only the embedded image (`data:`),
-       * a legacy of the lab and the Figma/SVG converters. `url` is the remote URL coming from the
+       * a legacy of the lab and the design-tool/SVG converters. `url` is the remote URL coming from the
        * component's `image` node: the model never downloads it nor applies the policy (whoever
        * draws decides). Without a ready or allowed image, the renderer draws a placeholder.
        */
@@ -150,7 +150,7 @@ export type Paint =
 export interface Stroke {
   readonly paints: readonly Paint[];
   readonly width: number;
-  /** Figma aligns the stroke inside, centered or outside; SVG is always `center`. */
+  /** Design tools align the stroke inside, centered or outside; SVG is always `center`. */
   readonly align: 'inside' | 'center' | 'outside';
   readonly dash?: readonly number[];
   /**
@@ -289,7 +289,7 @@ interface NodeBase {
 
 export interface FrameNode extends NodeBase {
   readonly type: 'frame';
-  /** Clips the children to its own box (Figma: `clipsContent`). */
+  /** Clips the children to its own box (design tools: `clipsContent`). */
   readonly clip: boolean;
   /**
    * Clip larger than the box, when the `outside`/`center` stroke or the frame's shadow (or a
