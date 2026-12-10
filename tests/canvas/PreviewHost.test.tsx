@@ -50,6 +50,7 @@ function mount(
   const value = {
     display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
     review: { components: { catalog, fontsEpoch } },
+    session: NO_SESSION,
     ui,
   } as unknown as EditorContextValue;
   const project: Project = extra.project ?? world();
@@ -60,6 +61,11 @@ function mount(
   );
   return { catalog, fontsEpoch, ui, project };
 }
+
+// The people store the host reads the mention chips' photos from: nobody has a photo here.
+const NO_SESSION = {
+  people: { list: signal([]), photoUrl: () => null, photoBlob: () => null },
+};
 
 describe('PreviewHost', () => {
   it('recomputes the drawings when the catalog changes after mount', () => {
@@ -130,6 +136,7 @@ describe('PreviewHost', () => {
       const value = {
         display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
         review: { components: { catalog, fontsEpoch: signal(0) } },
+        session: NO_SESSION,
         ui: createEditorUi(),
       } as unknown as EditorContextValue;
       const project: Project = world();
@@ -151,6 +158,7 @@ describe('PreviewHost', () => {
     const value = {
       display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
       review: { components: { catalog, fontsEpoch: signal(0) } },
+      session: NO_SESSION,
       ui: createEditorUi(),
     } as unknown as EditorContextValue;
     const project: Project = world();

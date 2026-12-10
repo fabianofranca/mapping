@@ -34,7 +34,7 @@ import { paintContainerDrawingsWithImages } from './image/containerDrawing';
 import type { ImageServer } from './imageServer';
 import type { Refs } from './items';
 import { resolveProjectFile, type Roots } from './paths';
-import { drawingImageResolver } from './projects';
+import { drawingImageResolver, drawingPhotoResolver } from './projects';
 
 export type ImageMode = 'crop' | 'context';
 
@@ -288,6 +288,7 @@ export async function markingImage(
         fonts: refs.loaded.fonts,
         people: refs.loaded.people,
         images: drawingImageResolver(roots, refs.loaded),
+        personPhotos: drawingPhotoResolver(roots, refs.loaded),
       },
       image.id,
       {

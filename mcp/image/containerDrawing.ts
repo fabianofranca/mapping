@@ -9,7 +9,12 @@ import {
 } from '../../src/model';
 import { splitOverlay } from '../../src/model/components/overlay';
 import { checkpoint } from '../cancel';
-import { imageRefsOf, type ImageResolver } from './packageImages';
+import { imageRefsOf, type ImageResolver, type PackageImages } from './packageImages';
+import {
+  personPhotoRefsOf,
+  type PersonPhotoResolver,
+  type PersonPhotos,
+} from './personPhotos';
 import type { Raster } from './raster';
 import { paintScene, type SceneView } from './sceneRaster';
 import type { TextMeasurer } from '../../src/model/components/instantiate';
@@ -26,6 +31,8 @@ export interface DrawingSource {
   readonly people?: PeopleLookup;
   /** Finds and decodes the package images the drawings cite; absent = every package image is the placeholder. */
   readonly images?: ImageResolver;
+  /** Finds and decodes the people's photos the mention chips cite; absent = every avatar draws its initials. */
+  readonly personPhotos?: PersonPhotoResolver;
 }
 
 export interface PaintOptions {
@@ -138,7 +145,7 @@ export function paintContainerDrawings(
   raster: Raster,
   source: DrawingSource,
   containerId: string,
-  view: Omit<SceneView, 'fonts' | 'images'>,
+  view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
   options: PaintOptions = {},
 ): number {
   const { drawings, count, measure, fonts } = selectDrawings(
@@ -157,6 +164,26 @@ export interface PaintedContainer {
   readonly notes: readonly string[];
 }
 
+/** The package images the drawings cite, decoded; `undefined` without a resolver or a citation. */
+async function loadImages(
+  source: DrawingSource,
+  drawings: readonly ComponentDrawing[],
+): Promise<PackageImages | undefined> {
+  const refs = source.images === undefined ? [] : imageRefsOf(drawings);
+  return source.images !== undefined && refs.length > 0 ? source.images(refs) : undefined;
+}
+
+/** The photos the mention chips cite, decoded (stage #4537, C4); `undefined` without a resolver or a citation. */
+async function loadPhotos(
+  source: DrawingSource,
+  drawings: readonly ComponentDrawing[],
+): Promise<PersonPhotos | undefined> {
+  const refs = source.personPhotos === undefined ? [] : personPhotoRefsOf(drawings);
+  return source.personPhotos !== undefined && refs.length > 0
+    ? source.personPhotos(refs)
+    : undefined;
+}
+
 /**
  * `paintContainerDrawings` with the package images: the ones the drawings cite are decoded
  * (`source.images`: cached by file stamp, within the limits of decision 12) before painting.
@@ -165,7 +192,7 @@ export async function paintContainerDrawingsWithImages(
   raster: Raster,
   source: DrawingSource,
   containerId: string,
-  view: Omit<SceneView, 'fonts' | 'images'>,
+  view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
   options: PaintOptions = {},
 ): Promise<PaintedContainer> {
   const { drawings, count, measure, fonts } = selectDrawings(
@@ -174,15 +201,13 @@ export async function paintContainerDrawingsWithImages(
     options,
   );
   await checkpoint(options.signal);
-  const refs = source.images === undefined ? [] : imageRefsOf(drawings);
-  const images =
-    source.images !== undefined && refs.length > 0
-      ? await source.images(refs)
-      : undefined;
+  const images = await loadImages(source, drawings);
+  const photos = await loadPhotos(source, drawings);
   paintScene(raster, drawings, measure, {
     ...view,
     fonts,
     ...(images === undefined ? {} : { images }),
+    ...(photos === undefined ? {} : { photos }),
   });
   return { count, notes: images?.notes ?? [] };
 }

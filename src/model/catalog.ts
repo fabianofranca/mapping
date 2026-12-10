@@ -7,7 +7,12 @@ import type {
 } from './components/componentFormat';
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { type TextMeasurer, instantiate } from './components/instantiate';
-import { type Library, loadLibrary, resolvePath } from './components/library';
+import {
+  type Library,
+  drawingResourcesOf,
+  loadLibrary,
+  resolvePath,
+} from './components/library';
 import { screenFromSource } from './components/origin';
 import { parseComponentText, type ComponentIssue } from './components/parseComponent';
 import { type FrameNode, baseNode, translate } from './components/scene';
@@ -417,12 +422,12 @@ export function buildCatalog(
   // like the canvas; without this the text comes out black on gray and every icon is unknown.
   const tokenTables = createTokenTables(library?.tokens, {});
   const resolvedTokens = tokenTables.get(undefined);
-  const resolvedIcons = library?.icons;
+  const resources = drawingResourcesOf(library);
   const themed = (parsed: ComponentFile): ComponentFile => ({
     ...parsed,
     resolvedTokens,
     tokenTables,
-    ...(resolvedIcons === undefined ? {} : { resolvedIcons }),
+    ...resources,
   });
 
   const built: CatalogLayer[] = spec.layers.map((layer) => ({

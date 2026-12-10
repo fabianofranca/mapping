@@ -238,7 +238,7 @@ describe('list_reference_libraries (decision 9)', () => {
       formatVersion: 26,
       fileCount: 208,
     });
-    expect(byId.get('kotlin')).toMatchObject({ installable: true, formatVersion: 21 });
+    expect(byId.get('kotlin')).toMatchObject({ installable: true, formatVersion: 40 });
     expect(byId.get('notes')).toMatchObject({ kind: 'official', installable: false });
     expect(byId.get('sdui')).toMatchObject({ fileCount: 1, installable: false });
     for (const [id, library] of byId) {

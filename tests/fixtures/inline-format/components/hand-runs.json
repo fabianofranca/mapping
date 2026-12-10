@@ -1,0 +1,25 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "hand-runs",
+  "name": "Hand runs",
+  "size": { "width": 240, "height": 80 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "column" },
+    "children": [
+      {
+        "type": "text",
+        "name": "body",
+        "width": 220,
+        "height": "hug",
+        "font": { "size": 13, "lineHeight": 18 },
+        "runs": [
+          { "text": "Pay " },
+          { "text": "now", "weight": 700 },
+          { "text": "\nsoon" }
+        ]
+      }
+    ]
+  }
+}

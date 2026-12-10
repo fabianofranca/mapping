@@ -181,6 +181,7 @@ export const templatePtBR: {
   'model.library.patternSlotFull': 'o slot "{slot}" de "{typeId}" aceita no máximo {max}',
   'model.library.iconMissing':
     'o ícone "{name}" não existe no conjunto de ícones ({path})',
+  'model.library.inlineFormatUnknown': 'formato inline desconhecido: {id}',
   'model.library.iconUnverifiable':
     'o ícone "{name}" não pode ser conferido: a especialização não declara icons',
   'model.library.iconOptionMissing':
@@ -345,7 +346,6 @@ export const templatePtBR: {
   'model.spec.arrowOnlyNoComponent': 'um tipo só de seta não pode ter component',
   'model.spec.arrowOnlyNoFloating': 'um tipo só de seta não pode ter floating',
   'model.spec.arrowOnlyNoDecorative': 'um tipo só de seta não pode ter decorative',
-  'model.spec.arrowOnlyNoArrows': 'um tipo só de seta não pode ter arrows',
   'model.spec.decorativeFloating': 'um tipo decorative não pode ser também floating',
   'model.spec.decorativeStructural': 'um tipo decorative não pode ser também structural',
   'model.spec.appliesToInvalid': '"{value}" inválido; use "marking" ou "arrow"',
@@ -504,11 +504,29 @@ export const templatePtBR: {
   'model.spec.appearanceOnRef':
     'um campo ref não tem aparência: nunca faz parte de um estilo',
   'model.spec.styleListShape': 'deve ser uma lista de estilos',
-  'model.spec.arrowsShape': 'deve ser um objeto com "line" e/ou "end"',
-  'model.spec.arrowsEmpty': 'não pode ser vazio; declare "line" e/ou "end"',
+  'model.spec.arrowsShape':
+    'deve ser um objeto com "line", "start", "end", "color" e/ou "variants"',
+  'model.spec.arrowsEmpty':
+    'não pode ser vazio; declare "line", "start", "end", "color" ou "variants"',
   'model.spec.arrowsKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.arrowsLineInvalid': 'deve ser "solid" ou "dashed"',
-  'model.spec.arrowsEndInvalid': 'deve ser "arrow", "dot" ou "none"',
+  'model.spec.arrowsMarkerInvalid':
+    'deve ser "none", "arrow", "open-arrow", "hollow-triangle", "diamond", "hollow-diamond" ou "dot"',
+  'model.spec.arrowsColorInvalid': 'deve ser "#RRGGBB" ou { "$token": "<nome>" }',
+  'model.spec.arrowsVariantsShape':
+    'deve ser um objeto com "field" (um campo enum do tipo) e "cases"',
+  'model.spec.arrowsCaseEmpty': 'caso vazio: declare line, start, end ou color',
+  'model.spec.inlineFormatsShape': 'deve ser uma lista de formatos de texto inline',
+  'model.spec.inlineKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.inlineIdInvalid':
+    'deve ter letras minúsculas, dígitos e hífens, começando por letra ou dígito',
+  'model.spec.inlineIdRepeated': 'formato inline "{id}" repetido',
+  'model.spec.inlineDelimiters':
+    'devem ser dois caracteres únicos e distintos, que não sejam letras, dígitos, "/", "=", aspas nem espaço',
+  'model.spec.inlineTagName':
+    'nomes de tag têm letras minúsculas, dígitos, "_" e "-", começando por letra',
+  'model.spec.inlineIconAlone': 'icon vai sozinho em uma tag',
+  'model.spec.inlineNotAvailable': 'não disponível em um formato inline: {name}',
   'model.spec.styleNameRepeated': 'o estilo "{name}" está repetido',
   'model.spec.styleRefValue': 'um campo "ref" não recebe valor em um estilo',
   'model.spec.designSeverity': 'deve ser "must" ou "should"',
@@ -1031,6 +1049,10 @@ export const templatePtBR: {
   'model.engine.repeatLimited': 'repeat limitado a {limit} linhas: {name}',
   'model.engine.repeatTotalLimited':
     'repeats limitados a {limit} linhas no total: {name}',
+  'model.engine.inlineTagUnknown': 'tag desconhecida: {name}',
+  'model.engine.inlineFormatUnknown': 'formato inline desconhecido: {id}',
+  'model.engine.markupLimited':
+    'markup limitado a {pieces} trechos e {depth} tags abertas: {name}',
   'model.engine.typeNoComponent': '{path}: tipo sem componente: {typeId}',
   'model.engine.childrenIgnored': '{path}: filhos ignorados (componente sem slot)',
   'model.engine.fillInHugUsing': '{path}: fill dentro de hug: usando hug',
