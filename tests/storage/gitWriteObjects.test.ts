@@ -230,4 +230,20 @@ describe('a failed write', () => {
       await root.read(`.git/objects/${hash.slice(0, 2)}/${hash.slice(2)}`),
     ).toBeNull();
   });
+
+  it('keeps a valid loose object that was already there when the write fails', async () => {
+    const { root, repo } = await emptyRepo();
+    const git = await root.getDirectoryHandle('.git');
+    const objects = (await git.getDirectoryHandle('objects')) as MemoryDirectory;
+    const hash = 'ce013625030ba8dba906f756967f9e9ca394464a';
+    const folder = (await objects.getDirectoryHandle('ce', {
+      create: true,
+    })) as MemoryDirectory;
+    const valid = await nativeDeflate(enc.encode('blob 6\0hello\n'));
+    folder.files.set(hash.slice(2), new Blob([valid as Uint8Array<ArrayBuffer>]));
+    folder.failWrites = new Error('disk full');
+    const blind = { hasObject: async () => false };
+    await expect(writeBlob(repo.gitDir, blind, enc.encode('hello\n'))).rejects.toThrow();
+    expect(await root.read(`.git/objects/ce/${hash.slice(2)}`)).not.toBeNull();
+  });
 });

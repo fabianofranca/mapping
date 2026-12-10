@@ -310,6 +310,14 @@ describe('entries', () => {
     });
   });
 
+  it('serializeIndex and makeEntry refuse an object id that is not 40 lowercase hex', async () => {
+    for (const hash of ['abc', 'A'.repeat(40), 'a'.repeat(41), 'g'.repeat(40)]) {
+      expect(() =>
+        makeEntry({ path: 'a', mode: 0o100644, hash, size: 1, lastModified: 1 }),
+      ).toThrow(/object id/);
+    }
+  });
+
   it('setEntry replaces the same path and stage, keeps the order, and returns a new index', async () => {
     const fixture = nestedRepo();
     const index = await parseIndex(read(fixture));
@@ -336,6 +344,52 @@ describe('entries', () => {
     );
     expect(added.entries.map((e) => e.path).slice(0, 2)).toEqual(['README.md', 'aaa']);
     expect(removeEntry(index, 'zzz.txt').entries).toHaveLength(8);
+  });
+});
+
+describe('setEntry and conflict stages', () => {
+  function conflicted(): GitFixture {
+    const fixture = newRepo();
+    fixture.commit('base', { 'f.txt': 'base\n', 'dir/g.txt': 'g\n' });
+    fixture.git('switch', '-q', '-c', 'other');
+    fixture.commit('other', { 'dir/g.txt': 'other\n' });
+    fixture.git('switch', '-q', 'main');
+    fixture.commit('main', { 'dir/g.txt': 'main\n' });
+    expect(() => fixture.git('merge', 'other')).toThrow();
+    return fixture;
+  }
+  const resolved = (hash: string, stage = 0) =>
+    makeEntry({
+      path: 'dir/g.txt',
+      mode: 0o100644,
+      hash,
+      size: 9,
+      lastModified: 1_700_000_000_000,
+      stage,
+    });
+
+  it('a stage 0 entry drops the stages 1 to 3 of its path, as git add does', async () => {
+    const fixture = conflicted();
+    writeFileSync(join(fixture.dir, 'dir/g.txt'), 'resolved\n');
+    const hash = fixture.git('hash-object', '-w', 'dir/g.txt').trim();
+    const root = await fixture.toMemory();
+    const git = await gitDirOf(root);
+    const index = setEntry((await readIndex(git))!, resolved(hash));
+    expect(findEntries(index, 'dir/g.txt').map((e) => e.stage)).toEqual([0]);
+    expect((await writeIndex(git, index)).ok).toBe(true);
+    await fixture.fromMemory(root);
+    expect(fixture.git('ls-files', '-s', '-u').trim()).toBe('');
+    fixture.git('fsck', '--strict');
+    expect(fixture.git('status', '--porcelain=v2')).not.toMatch(/^u /m);
+  });
+
+  it('an entry with stage 1 to 3 drops the stage 0 entry of its path', async () => {
+    const fixture = conflicted();
+    const root = await fixture.toMemory();
+    const git = await gitDirOf(root);
+    const merged = setEntry((await readIndex(git))!, resolved('a'.repeat(40)));
+    const index = setEntry(merged, resolved('b'.repeat(40), 2));
+    expect(findEntries(index, 'dir/g.txt').map((e) => e.stage)).toEqual([2]);
   });
 });
 

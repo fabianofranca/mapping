@@ -31,6 +31,17 @@ export interface WriteObjectsResult {
   readonly skipped: readonly string[];
 }
 
+async function fileExists(folder: DirectoryHandleLike, name: string): Promise<boolean> {
+  try {
+    await folder.getFileHandle(name);
+    return true;
+  } catch (error) {
+    const kind = (error as { name?: string } | null)?.name;
+    if (kind === 'NotFoundError' || kind === 'TypeMismatchError') return false;
+    throw error;
+  }
+}
+
 async function writeLoose(
   git: DirectoryHandleLike,
   hash: string,
@@ -41,6 +52,7 @@ async function writeLoose(
   const objects = await git.getDirectoryHandle('objects', { create: true });
   const folder = await objects.getDirectoryHandle(hash.slice(0, 2), { create: true });
   const name = hash.slice(2);
+  const existed = await fileExists(folder, name);
   const handle = await folder.getFileHandle(name, { create: true });
   try {
     const writable = await handle.createWritable();
@@ -53,7 +65,8 @@ async function writeLoose(
     }
   } catch (error) {
     // `getFileHandle(create)` made an empty file: an empty object would corrupt the repository.
-    await folder.removeEntry(name).catch(() => undefined);
+    // A file that was already there is someone else's valid object: it stays.
+    if (!existed) await folder.removeEntry(name).catch(() => undefined);
     throw error;
   }
 }

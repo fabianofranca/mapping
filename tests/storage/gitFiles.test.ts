@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GitFixture } from '../support/gitFixture';
 import {
+  readGitFile,
+  readIndexModified,
   updateRef,
   withLock,
   writeGitFile,
   writeIndexFile,
 } from '../../src/storage/git/gitFiles';
 import { bytesToHex } from '../../src/storage/git/objects';
+import { loadAttributeSources } from '../../src/storage/git/worktree';
 import { MemoryDirectory } from './memoryFs';
 
 const fixtures: GitFixture[] = [];
@@ -238,5 +241,45 @@ describe('writeGitFile', () => {
       refusal: { kind: 'locked', file: 'MERGE_HEAD.lock' },
     });
     expect(await git.read('MERGE_HEAD')).toBeNull();
+  });
+});
+
+/** A folder that, like a real file system, says `TypeMismatchError` for a name of the other kind. */
+class MismatchDirectory extends MemoryDirectory {
+  override async getDirectoryHandle(name: string, options: { create?: boolean } = {}) {
+    if (this.files.has(name)) throw new DOMException(name, 'TypeMismatchError');
+    return super.getDirectoryHandle(name, options);
+  }
+  override async getFileHandle(name: string, options: { create?: boolean } = {}) {
+    if (this.dirs.has(name)) throw new DOMException(name, 'TypeMismatchError');
+    return super.getFileHandle(name, options);
+  }
+}
+
+describe('a file where a folder is expected (and the opposite) is a missing file', () => {
+  it('readGitFile gives null', async () => {
+    const root = new MismatchDirectory('root');
+    root.files.set('docs', new Blob(['plain file']));
+    root.dirs.set('data.json', new MemoryDirectory('data.json'));
+    expect(await readGitFile(root, ['docs', 'a.json'])).toBeNull();
+    expect(await readGitFile(root, ['data.json'])).toBeNull();
+  });
+
+  it('loadAttributeSources gives no source for them', async () => {
+    const root = new MismatchDirectory('root');
+    root.files.set('docs', new Blob(['plain file']));
+    root.dirs.set('.gitattributes', new MemoryDirectory('.gitattributes'));
+    const git = new MemoryDirectory('.git');
+    expect(await loadAttributeSources(root, git, 'docs/a.json')).toEqual([]);
+    expect(await loadAttributeSources(root, git, 'b.json')).toEqual([]);
+  });
+});
+
+describe('readIndexModified', () => {
+  it('gives the lastModified of .git/index, or null without one', async () => {
+    const git = gitDir();
+    git.modified.set('index', 1_700_000_000_123);
+    expect(await readIndexModified(git)).toBe(1_700_000_000_123);
+    expect(await readIndexModified(new MemoryDirectory('.git'))).toBeNull();
   });
 });

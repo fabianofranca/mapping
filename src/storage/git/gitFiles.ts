@@ -12,8 +12,10 @@ import { bytesToHex } from './objects';
  * lock as usual if it runs in between.
  */
 
+/** Missing, or of the other kind (a file where a folder is expected, or the opposite). */
 const isNotFound = (error: unknown): boolean =>
-  error instanceof Error && error.name === 'NotFoundError';
+  error instanceof Error &&
+  (error.name === 'NotFoundError' || error.name === 'TypeMismatchError');
 
 async function directoryOf(
   git: DirectoryHandleLike,
@@ -95,6 +97,14 @@ export async function withLock<T>(
   } finally {
     await dir.removeEntry(lockName).catch(() => undefined);
   }
+}
+
+/** The `lastModified` (ms) of `.git/index`, or `null` when there is none: `indexLastModified` of `compareWorktree`. */
+export async function readIndexModified(
+  git: DirectoryHandleLike,
+): Promise<number | null> {
+  const handle = await fileOrNull(git, 'index');
+  return handle ? ((await handle.getFile()).lastModified ?? null) : null;
 }
 
 /** The checksum (hex) the index file ends with, or `null` when there is no index. */

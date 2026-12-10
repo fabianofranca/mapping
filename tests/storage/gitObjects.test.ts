@@ -184,6 +184,16 @@ describe('parseTree', () => {
   });
 });
 
+describe('serializeTree: object ids', () => {
+  it('throws for an id that is not 40 lowercase hex', () => {
+    for (const hash of ['abc', 'A'.repeat(40), 'a'.repeat(41)]) {
+      expect(() => serializeTree([{ mode: '100644', name: 'a', hash }])).toThrow(
+        /object id/,
+      );
+    }
+  });
+});
+
 describe('serializeTree', () => {
   const H1 = '1'.repeat(40);
   const H2 = '2'.repeat(40);

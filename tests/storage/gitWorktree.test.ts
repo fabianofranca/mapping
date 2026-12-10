@@ -123,6 +123,30 @@ describe('compareWorktree against real git', () => {
     });
   });
 
+  it('does not trust size and mtime of an entry as new as the index (racy git)', async () => {
+    const fixture = newFixture();
+    fixture.commit('first', { 'a.txt': 'hello\n' });
+    const root = await fixture.toMemory();
+    const index = await indexOf(root);
+    const entry = index.entries[0]!;
+    const entryMs = entry.mtimeSec * 1000 + Math.trunc(entry.mtimeNsec / 1_000_000);
+    // Same size and same mtime as the entry, other content: only a read tells it apart.
+    root.files.set('a.txt', new Blob(['jello\n']));
+    root.modified.set('a.txt', entryMs);
+    const trusted = counting(root);
+    const later = await compareWorktree(trusted.dir, index, ['a.txt'], {
+      indexLastModified: entryMs + 1,
+    });
+    expect(later).toEqual({ ok: true, value: new Map([['a.txt', 'clean']]) });
+    expect(trusted.reads).toEqual([]);
+    const racy = counting(root);
+    const result = await compareWorktree(racy.dir, index, ['a.txt'], {
+      indexLastModified: entryMs,
+    });
+    expect(result).toEqual({ ok: true, value: new Map([['a.txt', 'modified']]) });
+    expect(racy.reads).toEqual(['a.txt']);
+  });
+
   it('finds deleted and untracked files', async () => {
     const fixture = newFixture();
     fixture.commit('first', { 'a.txt': 'hello\n', 'sub/b.txt': 'inner\n' });

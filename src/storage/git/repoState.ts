@@ -1,5 +1,5 @@
 import type { DirectoryHandleLike } from '../folder';
-import { readConfigSettings, type ConfigSettings } from './config';
+import { parseGitConfig, readConfigSettings, type ConfigSettings } from './config';
 import type { GitUnsupportedReason, GitWriteReason, GitWriteRefusal } from './errors';
 import { readGitFile } from './gitFiles';
 import { readIndex, type GitIndex } from './gitIndex';
@@ -151,9 +151,11 @@ async function inspectOpened(
   const operation = await operationInProgress(git);
   if (operation) return refuse(operation);
   // `git sparse-checkout init` writes `core.sparseCheckout` to `config.worktree`, which wins.
-  const config = readConfigSettings(
-    `${(await readText(git, 'config')) ?? ''}\n${(await readText(git, 'config.worktree')) ?? ''}`,
-  );
+  // Git reads `config.worktree` only when `extensions.worktreeConfig` is true; else it is stale.
+  const main = (await readText(git, 'config')) ?? '';
+  const useWorktree = parseGitConfig(main).getBool('extensions', null, 'worktreeConfig');
+  const worktree = useWorktree ? ((await readText(git, 'config.worktree')) ?? '') : '';
+  const config = readConfigSettings(`${main}\n${worktree}`);
   const fromConfig = configReason(config);
   if (fromConfig) return refuse(fromConfig);
   const index = await readIndex(git, options.sha1 ?? sha1);

@@ -22,6 +22,15 @@ export function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
+const OBJECT_ID = /^[0-9a-f]{40}$/;
+
+/** Throws when `hash` is not exactly 40 lowercase hex characters (a programming error). */
+export function assertObjectId(hash: string): void {
+  if (!OBJECT_ID.test(hash)) {
+    throw new Error(`Not an object id (40 lowercase hex characters): ${hash}`);
+  }
+}
+
 function indexOfByte(bytes: Uint8Array, value: number, from: number): number {
   return bytes.indexOf(value, from);
 }
@@ -192,6 +201,7 @@ export function serializeTree(
   const parts: Uint8Array[] = [];
   let total = 0;
   for (const { entry } of sorted) {
+    assertObjectId(entry.hash);
     const mode = entry.mode === '040000' ? '40000' : entry.mode;
     const head = encoder.encode(`${mode} ${entry.name}\0`);
     const part = new Uint8Array(head.length + 20);

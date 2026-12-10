@@ -26,6 +26,18 @@ export interface CompareWorktreeOptions {
   readonly sha1?: Sha1;
   /** Defaults to 64 MiB; a file that must be read and is bigger refuses with `too-large`. */
   readonly maxFileBytes?: number;
+  /**
+   * The `lastModified` (ms) of `.git/index` (`readIndexModified`): an entry whose mtime is not
+   * before it may be a file changed within the same timestamp tick (racy git), so size and mtime
+   * are not trusted for it and the file is hashed. Without it, every entry is trusted.
+   */
+  readonly indexLastModified?: number;
+}
+
+interface CompareLimits {
+  readonly digest: Sha1;
+  readonly maxFileBytes: number;
+  readonly indexLastModified: number;
 }
 
 type StatFile = Blob & { readonly lastModified?: number };
@@ -60,20 +72,29 @@ const tooLarge = (path: string): GitWriteRefusal => ({
   path,
 });
 
+/** Size and mtime match the entry, and the entry is older than the index (not racy). */
+function trustedByStat(
+  file: StatFile,
+  entry: GitIndexEntry,
+  limits: CompareLimits,
+): boolean {
+  const millis = entryMillis(entry);
+  return (
+    file.lastModified !== undefined &&
+    Math.trunc(file.lastModified) === millis &&
+    millis < limits.indexLastModified
+  );
+}
+
 async function compareFile(
   path: string,
   file: StatFile,
   entry: GitIndexEntry,
-  digest: Sha1,
-  maxFileBytes: number,
+  limits: CompareLimits,
 ): Promise<GitWriteResult<WorktreeStatus>> {
+  const { digest, maxFileBytes } = limits;
   if (file.size !== entry.size) return { ok: true, value: 'modified' };
-  if (
-    file.lastModified !== undefined &&
-    Math.trunc(file.lastModified) === entryMillis(entry)
-  ) {
-    return { ok: true, value: 'clean' };
-  }
+  if (trustedByStat(file, entry, limits)) return { ok: true, value: 'clean' };
   if (file.size > maxFileBytes) return { ok: false, refusal: tooLarge(path) };
   const content = new Uint8Array(await file.arrayBuffer());
   const hash = await hashObject('blob', content, digest);
@@ -84,8 +105,7 @@ async function compareOne(
   root: DirectoryHandleLike,
   index: GitIndex,
   path: string,
-  digest: Sha1,
-  maxFileBytes: number,
+  limits: CompareLimits,
 ): Promise<GitWriteResult<WorktreeStatus>> {
   const entries = findEntries(index, path);
   const file = await fileAt(root, path);
@@ -93,7 +113,7 @@ async function compareOne(
   const merged = entries.find((entry) => entry.stage === 0);
   if (entries.length === 0) return { ok: true, value: 'untracked' };
   if (!merged) return { ok: true, value: 'modified' };
-  return compareFile(path, file, merged, digest, maxFileBytes);
+  return compareFile(path, file, merged, limits);
 }
 
 /**
@@ -107,11 +127,14 @@ export async function compareWorktree(
   paths: readonly string[],
   options: CompareWorktreeOptions = {},
 ): Promise<GitWriteResult<Map<string, WorktreeStatus>>> {
-  const digest = options.sha1 ?? sha1;
-  const limit = options.maxFileBytes ?? MAX_FILE_BYTES;
+  const limits: CompareLimits = {
+    digest: options.sha1 ?? sha1,
+    maxFileBytes: options.maxFileBytes ?? MAX_FILE_BYTES,
+    indexLastModified: options.indexLastModified ?? Infinity,
+  };
   const out = new Map<string, WorktreeStatus>();
   for (const path of paths) {
-    const result = await compareOne(root, index, path, digest, limit);
+    const result = await compareOne(root, index, path, limits);
     if (!result.ok) return result;
     out.set(path, result.value);
   }
@@ -198,7 +221,9 @@ export async function loadAttributeSources(
 }
 
 function parseSource(bytes: Uint8Array | null, dir: string): AttrSource | null {
-  return bytes ? { dir, rules: parseAttributes(decoder.decode(bytes), dir) } : null;
+  return bytes
+    ? { dir, rules: parseAttributes(decoder.decode(bytes), dir), macros: dir === '' }
+    : null;
 }
 
 async function cached(

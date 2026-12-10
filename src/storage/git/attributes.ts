@@ -34,6 +34,12 @@ export interface AttrSource {
   /** The folder of the file (`''`: the root; `.git/info/attributes` is `''` too, and comes last). */
   readonly dir: string;
   readonly rules: readonly AttrRule[];
+  /**
+   * Whether the file's `[attr]` macro definitions count. git takes them only from the root
+   * `.gitattributes` and `.git/info/attributes`; a deeper file's are ignored. Defaults to
+   * `dir === ''`.
+   */
+  readonly macros?: boolean;
 }
 
 export interface PathAttributes {
@@ -302,9 +308,11 @@ export function attributesFor(
   const macros = new Map(BUILTIN_MACROS);
   const assigns: AttrAssign[] = [];
   for (const source of sources) {
+    const defines = source.macros ?? source.dir === '';
     for (const rule of source.rules) {
-      if (rule.kind === 'macro') macros.set(rule.name, rule.attrs);
-      else if (matches(rule, path)) assigns.push(...rule.attrs);
+      if (rule.kind === 'macro') {
+        if (defines) macros.set(rule.name, rule.attrs);
+      } else if (matches(rule, path)) assigns.push(...rule.attrs);
     }
   }
   const filled = new Map<string, AttrValue>();

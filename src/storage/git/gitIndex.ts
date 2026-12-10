@@ -2,7 +2,7 @@ import type { DirectoryHandleLike } from '../folder';
 import { GitFormatError, type GitWriteResult } from './errors';
 import { readGitFile, writeIndexFile } from './gitFiles';
 import { sha1, type Sha1 } from './hash';
-import { bytesToHex, hexToBytes } from './objects';
+import { assertObjectId, bytesToHex, hexToBytes } from './objects';
 
 /**
  * The git index (`.git/index`, decision 4 of stage #4763): versions 2, 3 and 4 (v4 with path prefix
@@ -366,6 +366,7 @@ function encodeEntry(
     tail = new Uint8Array(size - head);
     tail.set(pathBytes, 0);
   }
+  assertObjectId(entry.hash);
   const out = new Uint8Array(head + tail.length);
   const view = new DataView(out.buffer);
   const numbers = [
@@ -464,6 +465,7 @@ export interface MakeEntryInput {
  * next `git status`.
  */
 export function makeEntry(input: MakeEntryInput): GitIndexEntry {
+  assertObjectId(input.hash);
   const seconds = Math.floor(input.lastModified / 1000);
   return {
     path: input.path,
@@ -530,9 +532,17 @@ export function invalidateTree(index: GitIndex, path: string): GitIndex {
   return { ...index, cacheTree: invalidateNode(index.cacheTree, folders) };
 }
 
-/** Adds the entry or replaces the one with its path and stage; the folders of the path are invalidated. */
+/**
+ * Adds the entry or replaces the one with its path and stage, as `git add` does: a stage 0 entry
+ * drops the stage 1 to 3 entries of its path (resolving a conflict), and a stage 1 to 3 entry drops
+ * the path's stage 0 entry. The folders of the path are invalidated.
+ */
 export function setEntry(index: GitIndex, entry: GitIndexEntry): GitIndex {
-  const entries = index.entries.slice();
+  const clash = (other: GitIndexEntry): boolean =>
+    other.path === entry.path && (entry.stage === 0) !== (other.stage === 0);
+  const entries = index.entries.some(clash)
+    ? index.entries.filter((other) => !clash(other))
+    : index.entries.slice();
   const at = lowerBound(entries, entry.path, entry.stage);
   const existing = entries[at];
   const same = existing && existing.path === entry.path && existing.stage === entry.stage;

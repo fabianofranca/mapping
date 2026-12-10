@@ -173,6 +173,18 @@ describe('inspectRepoForWrite against real git', () => {
     expect(await refusalOf(await fixture.toMemory())).toBe('sparse-checkout');
   });
 
+  it('ignores a stale config.worktree when extensions.worktreeConfig is not true', async () => {
+    const fixture = newFixture();
+    fixture.commit('first', { 'a.txt': 'a\n' });
+    writeFileSync(
+      join(fixture.dir, '.git', 'config.worktree'),
+      '[core]\n\tsparseCheckout = true\n',
+    );
+    expect(await refusalOf(await fixture.toMemory())).toBe('ok');
+    fixture.git('config', 'extensions.worktreeConfig', 'true');
+    expect(await refusalOf(await fixture.toMemory())).toBe('sparse-checkout');
+  });
+
   it('refuses a linked worktree (a .git file)', async () => {
     const fixture = newFixture();
     fixture.commit('first', { 'a.txt': 'a\n' });

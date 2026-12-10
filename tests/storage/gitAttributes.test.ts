@@ -284,6 +284,19 @@ describe('attributes against git check-attr', () => {
     );
   });
 
+  it('a macro defined in a subfolder file is ignored; the root and info ones count', () => {
+    compare(
+      {
+        files: {
+          '': '*.json filter=lfs\n[attr]sub merge=root\n',
+          sub: '[attr]plain -filter\n*.json plain\n*.txt sub\n',
+        },
+        info: '[attr]fromInfo merge=info\n*.dat fromInfo\n',
+      },
+      ['sub/a.json', 'a.json', 'sub/a.txt', 'a.dat'],
+    );
+  });
+
   it('values with equals signs and CRLF lines', () => {
     compare({ files: { '': '*.a merge=a=b\r\n*.b filter=x\r\n' } }, ['x.a', 'x.b']);
   });
