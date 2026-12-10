@@ -105,7 +105,11 @@ function rolesSkip(): DesignSkip {
     rule: ROLES_RULE,
     reason: 'unknown-input',
     inputs: ['typography.roles'],
-    ...skipTexts('design.skip.unknown-input.roles'),
+    ...skipTexts('design.skip.unknown-input.roles', {
+      input: '`design.typography.roles`',
+      tool: '`get_design_guidance`',
+      draft: '`draft: true`',
+    }),
   };
 }
 

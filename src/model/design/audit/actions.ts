@@ -30,7 +30,11 @@ export function primaryActionsSkip(input: CheckInput): DesignSkip | undefined {
     rule: RULE,
     reason: 'unknown-input',
     inputs: [INPUT],
-    ...skipTexts('design.skip.unknown-input.actions'),
+    ...skipTexts('design.skip.unknown-input.actions', {
+      input: '`design.actions.primary`',
+      tool: '`get_design_guidance`',
+      draft: '`draft: true`',
+    }),
   };
 }
 

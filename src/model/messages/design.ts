@@ -127,7 +127,7 @@ export const designMessages = {
   'design.skip.backdrop-unknown.many':
     '{count} texts sit over a gradient, an image or a blend mode, so the color behind them is unknown and their contrast was not judged.',
   'design.skip.unknown-input.actions':
-    'The primary actions of the library are unknown: it declares no `design.actions.primary` and none can be inferred from its types. Declare `design.actions.primary` in the specialization; `get_design_guidance` with `draft: true` writes it.',
+    'The primary actions of the library are unknown: it declares no {input} and none can be inferred from its types. Declare {input} in the specialization; {tool} with {draft} writes it.',
   'design.skip.unknown-input.roles':
-    'The type roles of the library are unknown: it declares no `design.typography.roles` and takes no sizes from its tokens, so the sizes of the texts could not be compared with its type scale. Declare `design.typography.roles` in the specialization; `get_design_guidance` with `draft: true` writes it.',
+    'The type roles of the library are unknown: it declares no {input} and takes no sizes from its tokens, so the sizes of the texts could not be compared with its type scale. Declare {input} in the specialization; {tool} with {draft} writes it.',
 } as const;

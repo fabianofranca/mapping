@@ -1153,7 +1153,7 @@ export const templatePtBR: {
   'model.design.skip.backdrop-unknown.many':
     '{count} textos ficam sobre um gradiente, uma imagem ou um modo de mesclagem, então a cor atrás deles é desconhecida e o contraste deles não foi avaliado.',
   'model.design.skip.unknown-input.actions':
-    'As ações primárias da biblioteca são desconhecidas: ela não declara `design.actions.primary` e nenhuma pode ser inferida dos seus tipos. Declare `design.actions.primary` na especialização; `get_design_guidance` com `draft: true` a escreve.',
+    'As ações primárias da biblioteca são desconhecidas: ela não declara {input} e nenhuma pode ser inferida dos seus tipos. Declare {input} na especialização; {tool} com {draft} a escreve.',
   'model.design.skip.unknown-input.roles':
-    'Os papéis tipográficos da biblioteca são desconhecidos: ela não declara `design.typography.roles` e não tira tamanhos dos seus tokens, então os tamanhos dos textos não puderam ser comparados com a escala tipográfica. Declare `design.typography.roles` na especialização; `get_design_guidance` com `draft: true` a escreve.',
+    'Os papéis tipográficos da biblioteca são desconhecidos: ela não declara {input} e não tira tamanhos dos seus tokens, então os tamanhos dos textos não puderam ser comparados com a escala tipográfica. Declare {input} na especialização; {tool} com {draft} a escreve.',
 };
