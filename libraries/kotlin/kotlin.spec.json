@@ -1,9 +1,9 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 21,
+  "formatVersion": 40,
   "id": "kotlin",
   "name": "Kotlin",
-  "version": 5,
+  "version": 6,
   "description": "Kotlin declarations on the canvas: classes, objects and interfaces of every kind, with properties, functions and supertypes; the properties are reference targets for annotations of other layers.",
   "documents": [
     { "id": "conventions", "name": "Conventions", "doc": "docs/conventions.md" }
@@ -2217,6 +2217,74 @@
               }
             }
           ]
+        },
+        {
+          "id": "relation",
+          "name": "Relation",
+          "description": "Relation between two Kotlin declarations, drawn as an arrow from the subtype, the owner or the user (from) to the supertype or the target (to). The Kind picks the look: the markers at both ends, the line and the color. Name the arrow after the relation (extends, implements, items · 1..*, uses): the name is the label on the arrow. Annotate the arrow, not a card.",
+          "appliesTo": ["arrow"],
+          "doc": "docs/relation.md",
+          "fields": [
+            {
+              "key": "kind",
+              "label": "Kind",
+              "type": "enum",
+              "required": true,
+              "options": [
+                "extends",
+                "implements",
+                "composition",
+                "aggregation",
+                "association",
+                "dependency"
+              ],
+              "description": "The kind of relation. extends: the subtype inherits from a class (solid line, hollow triangle at the parent). implements: a class implements an interface (dashed line, hollow triangle at the interface). composition: the owner holds the part and controls its life (filled diamond at the owner). aggregation: the whole holds parts that live on their own (hollow diamond at the whole). association: the type keeps a reference to another one (dot at the start, open arrow at the end). dependency: the type only uses another one, as a parameter, a return or a local (dashed line, dot at the start, open arrow at the end)."
+            }
+          ],
+          "arrows": {
+            "line": "solid",
+            "end": "open-arrow",
+            "color": { "$token": "muted" },
+            "variants": {
+              "field": "kind",
+              "cases": {
+                "extends": {
+                  "line": "solid",
+                  "end": "hollow-triangle",
+                  "color": { "$token": "accent-interface" }
+                },
+                "implements": {
+                  "line": "dashed",
+                  "end": "hollow-triangle",
+                  "color": { "$token": "accent-interface" }
+                },
+                "composition": {
+                  "line": "solid",
+                  "start": "diamond",
+                  "end": "open-arrow",
+                  "color": { "$token": "accent-class" }
+                },
+                "aggregation": {
+                  "line": "solid",
+                  "start": "hollow-diamond",
+                  "end": "open-arrow",
+                  "color": { "$token": "accent-class" }
+                },
+                "association": {
+                  "line": "solid",
+                  "start": "dot",
+                  "end": "open-arrow",
+                  "color": { "$token": "muted" }
+                },
+                "dependency": {
+                  "line": "dashed",
+                  "start": "dot",
+                  "end": "open-arrow",
+                  "color": { "$token": "muted" }
+                }
+              }
+            }
+          }
         }
       ]
     },
