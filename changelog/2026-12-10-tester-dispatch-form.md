@@ -1,4 +1,4 @@
-# Tester dispatch form — [Não lançado] (épico `epic/tester-dispatch-form`, PR #4906, MCP unchanged, schema v30 unchanged)
+# Tester dispatch form — 2026-12-10 (épico `epic/tester-dispatch-form`, PR #4906, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
