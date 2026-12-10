@@ -1,4 +1,4 @@
-import type { GitWriteResult } from './errors';
+import { GitFormatError, type GitWriteResult } from './errors';
 import type { GitCacheTree, GitIndex, GitIndexEntry } from './gitIndex';
 import { writeIndex } from './gitIndex';
 import { hashObject, sha1 as nativeSha1 } from './hash';
@@ -177,6 +177,16 @@ async function diffNewEntries(
   }
 }
 
+/** A tree HEAD points to that cannot be read (a partial clone) is an error, not an empty folder. */
+async function readTreeOrThrow(
+  repo: Pick<GitRepo, 'readTree'>,
+  hash: string,
+): Promise<GitTreeEntry[]> {
+  const entries = await repo.readTree(hash);
+  if (entries === null) throw new GitFormatError(`Missing tree ${hash}`);
+  return entries;
+}
+
 async function diffFolder(
   ctx: DiffContext,
   treeHash: string | null,
@@ -186,8 +196,7 @@ async function diffFolder(
   cache: GitCacheTree | null,
 ): Promise<void> {
   if (treeHash !== null && reusable(cache) && cache.hash === treeHash) return;
-  const treeEntries =
-    treeHash === null ? [] : ((await ctx.repo.readTree(treeHash)) ?? []);
+  const treeEntries = treeHash === null ? [] : await readTreeOrThrow(ctx.repo, treeHash);
   const { files: list, folders } = groupAt(entries, depth);
   const files = new Map(list.map((f) => [f.path.slice(prefix.length), f]));
   const level: DiffLevel = { depth, prefix, cache, files, folders };
@@ -232,6 +241,17 @@ export interface CommitOutcome {
   readonly treesWritten: number;
 }
 
+/** git's default cleanup: no leading or trailing blank lines, no trailing spaces, `\n` line ends. */
+export function cleanMessage(message: string): string {
+  const lines = message
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/, ''));
+  while (lines[0] === '') lines.shift();
+  while (lines[lines.length - 1] === '') lines.pop();
+  return lines.join('\n');
+}
+
 const clean = (text: string): string => text.replace(/[<>\n\r]/g, '').trim();
 
 /** The first line of the message: the reflog's `commit: <subject>`. */
@@ -261,7 +281,7 @@ function commitObject(request: CommitRequest, tree: string, parent: string): Git
     parents: [parent],
     author: who,
     committer: who,
-    message: request.message,
+    message: cleanMessage(request.message),
   };
 }
 

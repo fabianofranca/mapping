@@ -226,17 +226,35 @@ async function checkCandidates(
   return null;
 }
 
+/**
+ * The hashes a dry run already computed, by repository folder, path, size and time: the History
+ * counts the commit's files after every edit, so a new image is read and hashed once, not each time.
+ * Only a dry run uses it (a write must put the blob in the repository).
+ */
+const DRY_HASHES = new WeakMap<object, Map<string, string>>();
+const DRY_HASHES_MAX = 2000;
+
+function dryHashes(root: object): Map<string, string> {
+  let map = DRY_HASHES.get(root);
+  if (!map) DRY_HASHES.set(root, (map = new Map()));
+  if (map.size > DRY_HASHES_MAX) map.clear();
+  return map;
+}
+
+interface BlobSource {
+  readonly size: number;
+  readonly lastModified?: number | undefined;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
 /** The blob's id, written to the repository unless this is a dry run (`newBlob`: it was not there). */
 async function blobFor(
   request: StageRequest,
-  content: Uint8Array,
+  path: string,
+  file: BlobSource,
 ): Promise<{ hash: string; newBlob: boolean }> {
-  if (!request.write) {
-    return {
-      hash: await hashObject('blob', content, request.options?.sha1 ?? nativeSha1),
-      newBlob: false,
-    };
-  }
+  if (!request.write) return { hash: await dryHash(request, path, file), newBlob: false };
+  const content = new Uint8Array(await file.arrayBuffer());
   const written = await writeObjects(
     request.gitDir,
     request.repo,
@@ -244,6 +262,25 @@ async function blobFor(
     request.options ?? {},
   );
   return { hash: written.hashes[0] ?? '', newBlob: written.written.length > 0 };
+}
+
+async function dryHash(
+  request: StageRequest,
+  path: string,
+  file: BlobSource,
+): Promise<string> {
+  const digest = request.options?.sha1 ?? nativeSha1;
+  if (!file.lastModified) {
+    return hashObject('blob', new Uint8Array(await file.arrayBuffer()), digest);
+  }
+  const cache = dryHashes(request.root);
+  const key = `${path}\0${file.size}\0${file.lastModified}`;
+  let hash = cache.get(key);
+  if (hash === undefined) {
+    hash = await hashObject('blob', new Uint8Array(await file.arrayBuffer()), digest);
+    cache.set(key, hash);
+  }
+  return hash;
 }
 
 async function entryFor(
@@ -255,13 +292,12 @@ async function entryFor(
   if (file.size > (request.options?.maxFileBytes ?? MAX_FILE_BYTES)) {
     return refusal('too-large', candidate.path);
   }
-  const content = new Uint8Array(await file.arrayBuffer());
-  const { hash, newBlob } = await blobFor(request, content);
+  const { hash, newBlob } = await blobFor(request, candidate.path, file);
   const entry = makeEntry({
     path: candidate.path,
     mode: candidate.mode,
     hash,
-    size: content.length,
+    size: file.size,
     lastModified: file.lastModified ?? 0,
   });
   return { ok: true, value: { ...entry, newBlob } };

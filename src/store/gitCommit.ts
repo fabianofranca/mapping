@@ -79,6 +79,12 @@ const unsupported = (
 type Inspected =
   { readonly state: RepoWriteState } | { readonly refusal: GitWriteRefusal | null };
 
+/** Saves the open project; `false` when the save failed (then a commit would take a stale file). */
+async function saved(env: CommitEnv): Promise<boolean> {
+  const result = await env.flush();
+  return !(typeof result === 'object' && result !== null && 'ok' in result && !result.ok);
+}
+
 /** The repository's state and the refusals every commit shares (decision 16). */
 async function inspect(env: CommitEnv): Promise<Inspected> {
   let inspected;
@@ -146,7 +152,7 @@ async function headTree(state: RepoWriteState): Promise<string | null> {
  */
 export async function planCommit(env: CommitEnv): Promise<CommitPlanResult> {
   try {
-    await env.flush();
+    if (!(await saved(env))) return { status: 'error' };
     const checked = await inspect(env);
     if (!('state' in checked)) return planWithout(checked.refusal);
     const { state } = checked;
@@ -215,7 +221,7 @@ export async function runCommit(
 ): Promise<CommitOutcome> {
   const field = invalidField(request);
   if (field !== null) return { status: 'invalid', field };
-  await env.flush();
+  if (!(await saved(env))) return { status: 'error' };
   const checked = await inspect(env);
   if (!('state' in checked)) {
     return checked.refusal === null

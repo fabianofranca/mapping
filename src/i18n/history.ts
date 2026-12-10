@@ -203,7 +203,7 @@ export const historyEnUS = {
     'The app cannot commit {path} ({reason}). Commit it from the terminal.',
   'history.commit.fail.unsupported':
     'The app cannot write this repository ({reason}). Commit from the terminal.',
-  'history.commit.fail.error': 'Could not commit. Nothing was changed.',
+  'history.commit.fail.error': 'Could not commit. The branch was not moved.',
   'history.summary.files': '{count} files',
   'history.summary.filesOne': '1 file',
 } as const;
@@ -403,7 +403,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     'O app não consegue commitar {path} ({reason}). Commite pelo terminal.',
   'history.commit.fail.unsupported':
     'O app não consegue gravar neste repositório ({reason}). Commite pelo terminal.',
-  'history.commit.fail.error': 'Não foi possível commitar. Nada foi alterado.',
+  'history.commit.fail.error': 'Não foi possível commitar. O branch não foi movido.',
   'history.summary.files': '{count} arquivos',
   'history.summary.filesOne': '1 arquivo',
 };

@@ -253,7 +253,7 @@ describe('failures keep the dialog open with what was typed', () => {
       },
       'proj/big.bin',
     ],
-    ['error', { status: 'error' }, 'Could not commit. Nothing was changed.'],
+    ['error', { status: 'error' }, 'Could not commit. The branch was not moved.'],
     ['invalid', { status: 'invalid', field: 'email' }, 'The email is required'],
   ];
 

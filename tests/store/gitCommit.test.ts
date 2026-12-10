@@ -289,6 +289,51 @@ describe('runCommit and commitSafely', () => {
   });
 });
 
+describe('a failed save and the message (code-review fixes)', () => {
+  it('does not plan or commit when the flush reports a failed save', async () => {
+    const fixture = build();
+    put(fixture, { 'proj/mapping.json': '{"v":2}\n' });
+    const env = {
+      ...(await envFor(fixture)),
+      flush: () => Promise.resolve({ ok: false, error: new Error('conflict') }),
+    };
+    expect(await planCommit(env)).toEqual({ status: 'error' });
+    const head = fixture.git('rev-parse', 'HEAD');
+    expect(await commitSafely(env, { message: 'x', author: AUTHOR })).toEqual({
+      status: 'error',
+    });
+    expect(fixture.git('rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it('stores the message the way git cleans it: no blank edges, no trailing spaces', async () => {
+    const fixture = build();
+    put(fixture, { 'proj/mapping.json': '{"v":2}\n' });
+    const env = await envFor(fixture);
+    const outcome = await commitSafely(env, {
+      message: '\n  \nFix layers  \r\n\nBody line \n\n',
+      author: AUTHOR,
+    });
+    if (outcome.status !== 'committed') throw new Error(outcome.status);
+    await fixture.fromMemory(env.root as never);
+    expect(fixture.git('log', '-1', '--format=%s').trim()).toBe('Fix layers');
+    expect(fixture.git('log', '-1', '--format=%B')).toBe('Fix layers\n\nBody line\n\n');
+  });
+
+  it('is an error, not a mass add, when the HEAD tree cannot be read', async () => {
+    const fixture = build();
+    put(fixture, { 'proj/mapping.json': '{"v":2}\n' });
+    const env = await envFor(fixture);
+    const broken = {
+      ...env,
+      inflate: async (bytes: Uint8Array) => {
+        throw new Error(`cannot inflate ${bytes.length}`);
+      },
+    };
+    const result = await planCommit(broken);
+    expect(result.status === 'error' || result.plan.refusal !== null).toBe(true);
+  });
+});
+
 describe('a repository with commits and no .git/index', () => {
   it('refuses, in the plan and in the commit: an empty index would delete the other files', async () => {
     const fixture = build();
