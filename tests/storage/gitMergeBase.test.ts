@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { inflateSync } from 'node:zlib';
 import { openGitRepo, type GitRepo } from '../../src/storage/git/repo';
 import {
@@ -209,6 +210,41 @@ describe('countAhead equals git rev-list --count', () => {
     expect(AHEAD_CAP).toBe(1000);
     expect(await countAhead(repo, first, tip)).toEqual({ count: 1000, capped: true });
   }, 120_000);
+
+  it('counts as git rev-list --count when a shared ancestor has a newer date than head (clock skew)', async () => {
+    const fixture = newFixture();
+    const tree = fixture.git('mktree').trim();
+    const commitAt = (parents: string[], at: number, message: string): string =>
+      execFileSync(
+        'git',
+        ['commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', message],
+        {
+          cwd: fixture.dir,
+          encoding: 'utf8',
+          env: {
+            PATH: process.env.PATH,
+            HOME: fixture.dir,
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_AUTHOR_NAME: 'T',
+            GIT_AUTHOR_EMAIL: 't@example.com',
+            GIT_COMMITTER_NAME: 'T',
+            GIT_COMMITTER_EMAIL: 't@example.com',
+            GIT_AUTHOR_DATE: `@${at} +0000`,
+            GIT_COMMITTER_DATE: `@${at} +0000`,
+          },
+        },
+      ).trim();
+    const root = commitAt([], 1_000_000_000, 'root');
+    const shared = commitAt([root], 1_000_100_000, 'shared, dated in the future');
+    const head = commitAt([shared], 1_000_005_000, 'head');
+    const tip = commitAt([shared], 1_000_050_000, 'tip');
+    fixture.git('update-ref', 'refs/heads/main', head);
+    const repo = await open(fixture);
+    const real = Number(fixture.git('rev-list', '--count', `${head}..${tip}`).trim());
+    expect(real).toBe(1);
+    expect(await countAhead(repo, head, tip)).toEqual({ count: real, capped: false });
+  });
 
   it('is not capped when the count is exactly the cap, and is when it is one more', async () => {
     const fixture = newFixture();

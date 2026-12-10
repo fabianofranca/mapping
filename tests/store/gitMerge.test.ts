@@ -586,6 +586,11 @@ describe('conflicts the app does not resolve (decision 22)', () => {
     expect(terminal(await planOf(b)).reasons).toEqual([{ kind: 'different-projects' }]);
   });
 
+  it('theirs removes mapping.json and ours left it alone: terminal project-removed, not a conflict', async () => {
+    const b = build({ ours: undefined, theirsFiles: { [MAPPING]: null } });
+    expect(terminal(await planOf(b)).reasons).toEqual([{ kind: 'project-removed' }]);
+  });
+
   it('a side that is not a project: terminal unreadable-project with the side', async () => {
     const b = build({
       ours: rename('M1', 'Ours'),

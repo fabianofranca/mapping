@@ -14,9 +14,9 @@ import { Dialog } from '../Dialog';
 // merge, and the four steps with their commands, each one copyable. Nothing is written anywhere.
 // `data-merge-terminal` is on the root, `data-merge-copy` on each Copy button.
 
-const PLAIN = /^[A-Za-z0-9._/-]+$/;
+const PLAIN = /^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/;
 
-/** A shell word: single-quoted only when it has characters outside `[A-Za-z0-9._/-]`. */
+/** A shell word: single-quoted when it has characters outside `[A-Za-z0-9._/-]` or starts with a dash. */
 export function shellWord(word: string): string {
   return PLAIN.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
 }
@@ -60,6 +60,8 @@ export function terminalReasonText(reason: TerminalReason): string {
       return t(`history.mergeTerminal.reason.${reason.kind}` as TranslationKey);
     case 'different-projects':
       return t('history.mergeTerminal.reason.differentProjects');
+    case 'project-removed':
+      return t('history.mergeTerminal.reason.projectRemoved');
     case 'unreadable-project':
       return t('history.mergeTerminal.reason.unreadable', {
         side: t(`history.mergeTerminal.side.${reason.side}` as TranslationKey),

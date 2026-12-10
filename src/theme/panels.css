@@ -1767,7 +1767,7 @@ button.tree-toggle:hover {
   cursor: pointer;
 }
 
-.merge-row[aria-selected='true'] {
+.merge-row[aria-pressed='true'] {
   border-color: var(--color-border-control);
   background: var(--color-selection);
 }

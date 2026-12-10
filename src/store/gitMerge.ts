@@ -29,6 +29,7 @@ import { findEntries, type GitIndex } from '../storage/git/gitIndex';
 import { resolveProjectTree, shortHash } from '../storage/git/history';
 import type { Inflate } from '../storage/git/inflate';
 import {
+  AHEAD_CAP,
   createAheadCounter,
   findMergeBase,
   touchesProject,
@@ -91,7 +92,7 @@ export interface MergeRowInfo {
   readonly subject: string;
 }
 
-export const AHEAD_CAP = 1000;
+export { AHEAD_CAP };
 
 /** Why the merge cannot even be planned: each has its reason and fix in the dialog (decision 24). */
 export type MergeRefusal =
@@ -129,6 +130,8 @@ export type TerminalReason =
     }
   /** The project's `mapping.json` of the three sides are different projects. */
   | { readonly kind: 'different-projects' }
+  /** Theirs removed the project's `mapping.json` and ours did not change it. */
+  | { readonly kind: 'project-removed' }
   /** A side's project cannot be read (not valid, a newer schema, a missing library). */
   | { readonly kind: 'unreadable-project'; readonly side: 'base' | 'ours' | 'theirs' };
 
@@ -689,10 +692,7 @@ async function mergeProject(
   const kind = mappingKind(cx, tree);
   if (kind === 'none') return NOTHING;
   if (kind === 'deleted') {
-    return {
-      reasons: [conflictReason(cx, cx.mappingPath, 'modify-delete')],
-      merged: null,
-    };
+    return { reasons: [{ kind: 'project-removed' }], merged: null };
   }
   const read = await readSides(cx, commits, kind);
   if ('reasons' in read) return { reasons: read.reasons, merged: null };

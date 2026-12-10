@@ -333,14 +333,17 @@ export async function countAhead(
   const headCommit = await commits.load(head);
   if (headCommit) frontier.add(head, headCommit, FROM_HEAD);
   frontier.add(tip, tipCommit, FROM_TIP);
-  let count = 0;
+  // A commit that pops before `head`'s walk reaches it (a clock skew) is counted for now and
+  // dropped when it pops again with `FROM_HEAD`, so the count is the one of `rev-list`.
+  const ahead = new Set<string>();
   while (frontier.hasLive) {
     const node = frontier.pop();
     if (!node) break;
-    if (!(node.flags & FROM_HEAD) && ++count > cap) return { count: cap, capped: true };
+    if (node.flags & FROM_HEAD) ahead.delete(node.hash);
+    else if (ahead.add(node.hash).size > cap) return { count: cap, capped: true };
     await queueParents(commits, frontier, node);
   }
-  return { count, capped: false };
+  return { count: ahead.size, capped: false };
 }
 
 /**

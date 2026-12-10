@@ -870,7 +870,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
           suffix: randomSuffix,
         };
 
-  /** What merging `candidate` would do: reads only, so no write permission is asked. */
+  /**
+   * What merging `candidate` would do: nothing is written to the repository, so no write
+   * permission is asked. The open project is saved first, as a commit does, so the plan reads
+   * what the merge would work on; a failed save is an `error` plan.
+   */
   const planMerge = async (candidate: MergeCandidate): Promise<MergePlan> => {
     const env = mergeEnv();
     return env === null

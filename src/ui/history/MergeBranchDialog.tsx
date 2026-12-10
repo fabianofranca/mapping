@@ -124,10 +124,10 @@ function BranchRow({
   };
   return (
     <div
-      role="option"
+      role="button"
       class="merge-row"
       tabIndex={disabled ? -1 : 0}
-      aria-selected={selected}
+      aria-pressed={selected}
       aria-disabled={disabled}
       data-merge-branch={entry.display}
       {...rowAttrs(info)}
@@ -377,7 +377,7 @@ function BranchList({
     ...new Set(entries.map((e) => e.section).filter((s) => s !== null)),
   ];
   return (
-    <div role="listbox" class="merge-list" aria-label={t('history.merge.listLabel')}>
+    <div role="group" class="merge-list" aria-label={t('history.merge.listLabel')}>
       {entries.length === 0 && <p class="muted">{t('history.merge.none')}</p>}
       {sections.map((section) => {
         const rows = entries.filter((e) => e.section === section);

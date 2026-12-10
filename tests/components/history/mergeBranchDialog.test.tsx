@@ -10,7 +10,10 @@ import type {
 } from '../../../src/store/gitMerge';
 import { HistoryBranchBar } from '../../../src/ui/history/HistoryBranchBar';
 import { MergeBranchDialog } from '../../../src/ui/history/MergeBranchDialog';
-import { MergeInTerminalDialog } from '../../../src/ui/history/MergeInTerminalDialog';
+import {
+  MergeInTerminalDialog,
+  shellWord,
+} from '../../../src/ui/history/MergeInTerminalDialog';
 import { HASHES, fakeHistory } from './historyFake';
 
 // Merge branch… (stage #4763, GW4, decisions 23 and 24): the branch list with its row info, the
@@ -437,5 +440,14 @@ describe('the branch bar', () => {
     fireEvent.click(merge);
     await flush();
     expect(text()).toContain('Merge a branch into main');
+  });
+});
+
+describe('shellWord', () => {
+  it('keeps a plain word, quotes the odd ones and a word that starts with a dash', () => {
+    expect(shellWord('docs/a.md')).toBe('docs/a.md');
+    expect(shellWord('my file.txt')).toBe("'my file.txt'");
+    expect(shellWord("it's")).toBe("'it'\\''s'");
+    expect(shellWord('-notes.txt')).toBe("'-notes.txt'");
   });
 });

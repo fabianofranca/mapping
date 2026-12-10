@@ -275,6 +275,8 @@ export const historyEnUS = {
     '{path} was changed on both sides ({kind}), {where}.',
   'history.mergeTerminal.reason.differentProjects':
     'The two branches hold different projects (different project ids).',
+  'history.mergeTerminal.reason.projectRemoved':
+    'The other branch removes the project (its mapping.json).',
   'history.mergeTerminal.reason.unreadable': 'The project on {side} cannot be read.',
   'history.mergeTerminal.side.base': 'the common base',
   'history.mergeTerminal.side.ours': 'this branch',
@@ -568,6 +570,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     '{path} foi alterado nos dois lados ({kind}), {where}.',
   'history.mergeTerminal.reason.differentProjects':
     'As duas branches têm projetos diferentes (ids de projeto diferentes).',
+  'history.mergeTerminal.reason.projectRemoved':
+    'A outra branch remove o projeto (o mapping.json dele).',
   'history.mergeTerminal.reason.unreadable': 'O projeto em {side} não pode ser lido.',
   'history.mergeTerminal.side.base': 'a base comum',
   'history.mergeTerminal.side.ours': 'esta branch',
