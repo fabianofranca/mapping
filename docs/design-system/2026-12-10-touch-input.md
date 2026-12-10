@@ -1,4 +1,4 @@
-# Touch devices: canvas gestures and Palette drag with a finger — [2026-12-10] (épico `epic/touch-input`)
+# Touch devices: canvas gestures and Palette drag with a finger — 2026-12-10 (épico `epic/touch-input`)
 
 ## Pendências
 
@@ -11,7 +11,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-10: versão 164. Written in one call, with the index last (`lastChange` set):
+Gravado no artefato **Mapping** on 2026-12-10: version 164. Written in one call, with the index last (`lastChange` set):
 
 - `project/tokens.json`: new `size-resize-hit-coarse` (16px) in the `size` family, with its usage note (coarse-pointer dividers, `touch-action: none`).
 - `project/Layouts.md` (Janelas): the divider hit area under `@media (any-pointer: coarse)` and `touch-action: none` on `.tool-resizer` and `.tool-splitter`.
