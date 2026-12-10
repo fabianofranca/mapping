@@ -133,8 +133,8 @@ function foundEntry(known: SeenEntry | undefined, f: FoundKey, now: string): See
  * Records what the person's inbox holds now: a key this device had not found gets `first` = `now` (and `seen` = `now`
  * when it came through this session's own operation); a key already known keeps its entry, unless its text signature
  * changed (new again, `first` = `now`, or seen at once through this session); a key no longer present keeps its
- * entry. The present keys move to the end, so the limit drops the least recently found. Nothing is written when
- * nothing changes.
+ * entry. When it writes, the present keys move to the end, so the limit drops the ones not found for the longest.
+ * Nothing is written when nothing changes.
  */
 export function syncFound(
   copyId: string,
