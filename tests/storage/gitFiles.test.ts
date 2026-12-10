@@ -14,6 +14,7 @@ afterEach(() => {
   fixtures.splice(0).forEach((f) => f.remove());
 });
 
+const blob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>]);
 const text = (s: string) => new TextEncoder().encode(s);
 
 function gitDir(): MemoryDirectory {
@@ -94,7 +95,7 @@ describe('writeIndexFile', () => {
 
   it('replaces the index when its checksum is the expected one', async () => {
     const git = gitDir();
-    git.files.set('index', new Blob([indexWith(1)]));
+    git.files.set('index', blob(indexWith(1)));
     const next = indexWith(2);
     const result = await writeIndexFile(git, next, '01'.repeat(20));
     expect(result).toEqual({ ok: true, value: undefined });
@@ -105,7 +106,7 @@ describe('writeIndexFile', () => {
   it('refuses with index-changed when the checksum moved, and keeps the file', async () => {
     const git = gitDir();
     const current = indexWith(3);
-    git.files.set('index', new Blob([current]));
+    git.files.set('index', blob(current));
     const result = await writeIndexFile(git, indexWith(2), '01'.repeat(20));
     expect(result).toEqual({ ok: false, refusal: { kind: 'index-changed' } });
     expect(new Uint8Array(await git.files.get('index')!.arrayBuffer())).toEqual(current);

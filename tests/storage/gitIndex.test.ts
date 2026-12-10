@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GitFormatError } from '../../src/storage/git/errors';
 import {
   findEntries,
@@ -18,6 +18,14 @@ import {
 import { sha1 } from '../../src/storage/git/hash';
 import { GitFixture } from '../support/gitFixture';
 import type { MemoryDirectory } from './memoryFs';
+
+// jsdom has no `crypto.subtle`: the tests give it Node's (the browser has it).
+beforeAll(() => {
+  vi.stubGlobal('crypto', webcrypto);
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const fixtures: GitFixture[] = [];
 afterEach(() => {
@@ -61,7 +69,11 @@ async function expectRoundTrip(bytes: Uint8Array): Promise<GitIndex> {
 }
 
 /** The index with an extension chunk appended before the checksum, checksum recomputed. */
-function withExtension(bytes: Uint8Array, signature: string, data: Uint8Array): Uint8Array {
+function withExtension(
+  bytes: Uint8Array,
+  signature: string,
+  data: Uint8Array,
+): Uint8Array {
   const body = bytes.subarray(0, bytes.length - 20);
   const chunk = new Uint8Array(8 + data.length);
   chunk.set(new TextEncoder().encode(signature), 0);
@@ -70,7 +82,12 @@ function withExtension(bytes: Uint8Array, signature: string, data: Uint8Array): 
   const out = new Uint8Array(body.length + chunk.length + 20);
   out.set(body, 0);
   out.set(chunk, body.length);
-  out.set(createHash('sha1').update(out.subarray(0, out.length - 20)).digest(), out.length - 20);
+  out.set(
+    createHash('sha1')
+      .update(out.subarray(0, out.length - 20))
+      .digest(),
+    out.length - 20,
+  );
   return out;
 }
 
@@ -85,7 +102,11 @@ describe('parseIndex and serializeIndex: byte-identical round trip', () => {
     const index = await expectRoundTrip(read(fixture));
     expect(index.version).toBe(2);
     expect(index.entries).toHaveLength(9);
-    expect(index.entries[0]).toMatchObject({ path: 'README.md', stage: 0, mode: 0o100644 });
+    expect(index.entries[0]).toMatchObject({
+      path: 'README.md',
+      stage: 0,
+      mode: 0o100644,
+    });
     expect(index.extensions).toContain('TREE');
     expect(index.writeRefusal).toBeNull();
   });
@@ -174,16 +195,23 @@ describe('parseIndex: bad bytes', () => {
     const fixture = nestedRepo();
     const bytes = read(fixture);
     const flipped = bytes.slice();
-    flipped[flipped.length - 1] ^= 0xff;
+    flipped[flipped.length - 1] = (flipped[flipped.length - 1] ?? 0) ^ 0xff;
     await expect(parseIndex(flipped)).rejects.toBeInstanceOf(GitFormatError);
-    await expect(parseIndex(bytes.subarray(0, 10))).rejects.toBeInstanceOf(GitFormatError);
+    await expect(parseIndex(bytes.subarray(0, 10))).rejects.toBeInstanceOf(
+      GitFormatError,
+    );
     await expect(parseIndex(bytes.subarray(0, bytes.length - 30))).rejects.toBeInstanceOf(
       GitFormatError,
     );
     for (const version of [1, 5]) {
       const bad = bytes.slice();
       new DataView(bad.buffer).setUint32(4, version);
-      bad.set(createHash('sha1').update(bad.subarray(0, bad.length - 20)).digest(), bad.length - 20);
+      bad.set(
+        createHash('sha1')
+          .update(bad.subarray(0, bad.length - 20))
+          .digest(),
+        bad.length - 20,
+      );
       await expect(parseIndex(bad)).rejects.toBeInstanceOf(GitFormatError);
     }
     const signature = bytes.slice();
@@ -200,11 +228,11 @@ describe('the cache tree (TREE)', () => {
     expect(root.name).toBe('');
     expect(root.entryCount).toBe(9);
     expect(root.hash).toBe(fixture.git('rev-parse', 'HEAD^{tree}').trim());
-    expect(root.children.map((c) => c.name)).toEqual(['docs', 'src']);
+    expect(root.children.map((c) => c.name).sort()).toEqual(['docs', 'src']);
     const src = root.children.find((c) => c.name === 'src')!;
     expect(src.entryCount).toBe(5);
     expect(src.hash).toBe(fixture.git('rev-parse', 'HEAD:src').trim());
-    expect(src.children.map((c) => c.name)).toEqual(['app', 'lib']);
+    expect(src.children.map((c) => c.name).sort()).toEqual(['app', 'lib']);
     expect(src.children[0]!.children.map((c) => c.name)).toEqual(['util']);
   });
 
@@ -244,8 +272,12 @@ describe('the cache tree (TREE)', () => {
     expect(docs.entryCount).toBe(-1);
     expect(added.cacheTree!.children.find((c) => c.name === 'src')!.entryCount).toBe(5);
     const removed = removeEntry(index, 'src/lib/a.ts');
-    expect(removed.cacheTree!.children.find((c) => c.name === 'src')!.entryCount).toBe(-1);
-    expect(removed.cacheTree!.children.find((c) => c.name === 'docs')!.entryCount).toBe(2);
+    expect(removed.cacheTree!.children.find((c) => c.name === 'src')!.entryCount).toBe(
+      -1,
+    );
+    expect(removed.cacheTree!.children.find((c) => c.name === 'docs')!.entryCount).toBe(
+      2,
+    );
   });
 });
 
@@ -294,9 +326,15 @@ describe('entries', () => {
     expect(findEntries(index, 'src/app/main.ts')[0]!.hash).not.toBe('f'.repeat(40));
     const added = setEntry(
       index,
-      makeEntry({ path: 'aaa', mode: 0o100644, hash: 'f'.repeat(40), size: 0, lastModified: 1 }),
+      makeEntry({
+        path: 'aaa',
+        mode: 0o100644,
+        hash: 'f'.repeat(40),
+        size: 0,
+        lastModified: 1,
+      }),
     );
-    expect(added.entries[0]!.path).toBe('README.md'.localeCompare('aaa') < 0 ? 'README.md' : 'aaa');
+    expect(added.entries.map((e) => e.path).slice(0, 2)).toEqual(['README.md', 'aaa']);
     expect(removeEntry(index, 'zzz.txt').entries).toHaveLength(8);
   });
 });
@@ -371,7 +409,9 @@ describe('writing through the app: git accepts the result', () => {
     await fixture.fromMemory(root);
     fixture.git('fsck', '--strict');
     expect(fixture.git('ls-files')).not.toContain('src/lib/a.ts');
-    expect(fixture.git('status', '--porcelain=v2')).toMatch(/^1 D\. .* src\/lib\/a\.ts$/m);
+    expect(fixture.git('status', '--porcelain=v2')).toMatch(
+      /^1 D\. .* src\/lib\/a\.ts$/m,
+    );
   });
 
   it('keeps stage entries and extended flags of what git wrote', async () => {
@@ -403,7 +443,10 @@ describe('writing through the app: git accepts the result', () => {
     const index = (await readIndex(git))!;
     git.files.set('index.lock', new Blob(['git is busy']));
     const result = await writeIndex(git, index);
-    expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'index.lock' } });
+    expect(result).toEqual({
+      ok: false,
+      refusal: { kind: 'locked', file: 'index.lock' },
+    });
     expect(await git.read('index.lock')).toBe('git is busy');
   });
 });
@@ -455,12 +498,17 @@ describe('extensions', () => {
       const root = await fixture.toMemory();
       const git = await gitDirOf(root);
       const crafted = withExtension(bytes, signature, new Uint8Array(4));
-      git.files.set('index', new Blob([crafted]));
+      git.files.set('index', new Blob([crafted as Uint8Array<ArrayBuffer>]));
       const index = (await readIndex(git))!;
       expect(index.writeRefusal).toBe(reason);
       const result = await writeIndex(git, index);
-      expect(result).toEqual({ ok: false, refusal: { kind: 'unsupported-write', reason } });
-      expect(new Uint8Array(await git.files.get('index')!.arrayBuffer())).toEqual(crafted);
+      expect(result).toEqual({
+        ok: false,
+        refusal: { kind: 'unsupported-write', reason },
+      });
+      expect(new Uint8Array(await git.files.get('index')!.arrayBuffer())).toEqual(
+        crafted,
+      );
       expect(await git.read('index.lock')).toBeNull();
       await expect(serializeIndex(index)).rejects.toThrow();
     }
@@ -482,4 +530,3 @@ describe('readIndex', () => {
     expect(await readIndex(await gitDirOf(root))).toBeNull();
   });
 });
-

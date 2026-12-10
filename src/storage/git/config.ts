@@ -120,17 +120,21 @@ function valueEscape(text: string, i: number, state: ValueState): Parsed<null> |
   return { value: null, next: i + 1 };
 }
 
+/** Whitespace outside quotes, a comment and its text: not part of the value (spaces may be kept). */
+function skipsValueChar(c: string, state: ValueState): boolean {
+  if (state.comment) return true;
+  if (state.quote) return false;
+  if (SPACE.test(c)) {
+    if (state.out !== '') state.pendingSpaces++;
+    return true;
+  }
+  if (c === ';' || c === '#') state.comment = true;
+  return state.comment;
+}
+
 /** Handles the character `c` that is not a line end; the new index, or `null` on an error. */
 function valueStep(text: string, c: string, i: number, state: ValueState): number | null {
-  if (state.comment) return i;
-  if (SPACE.test(c) && !state.quote) {
-    if (state.out !== '') state.pendingSpaces++;
-    return i;
-  }
-  if (!state.quote && (c === ';' || c === '#')) {
-    state.comment = true;
-    return i;
-  }
+  if (skipsValueChar(c, state)) return i;
   state.out += ' '.repeat(state.pendingSpaces);
   state.pendingSpaces = 0;
   if (c === '"') {
@@ -187,31 +191,46 @@ function storeKey(section: string, subsection: string | null, key: string): stri
 
 const IGNORED_SECTIONS = new Set(['include', 'includeif']);
 
+type Values = Map<string, ConfigValue[]>;
+
+/** A header line; a broken one leaves no section, so its keys are skipped. */
+function readHeader(text: string, i: number): Parsed<Header | null> {
+  const parsed = parseHeader(text, i);
+  if (!parsed) return { value: null, next: lineEnd(text, i) };
+  return parsed;
+}
+
+/** Reads the line at `i` (blanks already skipped); returns the new header and index. */
+function readLine(
+  text: string,
+  i: number,
+  header: Header | null,
+  values: Values,
+): Parsed<Header | null> {
+  const c = text.charAt(i);
+  if (c === '\n') return { value: header, next: i + 1 };
+  if (c === '#' || c === ';') return { value: header, next: lineEnd(text, i) };
+  if (c === '[') {
+    return readHeader(text, i);
+  }
+  const entry =
+    header && !IGNORED_SECTIONS.has(header.section) ? parseEntry(text, i) : null;
+  if (header && entry) {
+    const id = storeKey(header.section, header.subsection, entry.value.key);
+    values.set(id, [...(values.get(id) ?? []), entry.value.value]);
+  }
+  return { value: header, next: entry ? entry.next : lineEnd(text, i) };
+}
+
 /** Parses the text of a git config file. A line git would refuse is skipped. */
 export function parseGitConfig(text: string): GitConfig {
-  const values = new Map<string, ConfigValue[]>();
+  const values: Values = new Map();
   let header: Header | null = null;
   let i = 0;
   while (i < text.length) {
-    i = skipBlanks(text, i);
-    const c = text.charAt(i);
-    if (c === '\n') {
-      i++;
-    } else if (c === '#' || c === ';') {
-      i = lineEnd(text, i);
-    } else if (c === '[') {
-      const parsed = parseHeader(text, i);
-      header = parsed?.value ?? null;
-      i = parsed?.next ?? lineEnd(text, i);
-    } else {
-      const entry =
-        header && !IGNORED_SECTIONS.has(header.section) ? parseEntry(text, i) : null;
-      if (header && entry) {
-        const id = storeKey(header.section, header.subsection, entry.value.key);
-        values.set(id, [...(values.get(id) ?? []), entry.value.value]);
-      }
-      i = entry ? entry.next : lineEnd(text, i);
-    }
+    const read = readLine(text, skipBlanks(text, i), header, values);
+    header = read.value;
+    i = read.next;
   }
   const all = (s: string, sub: string | null, k: string): ConfigValue[] =>
     values.get(storeKey(s, sub, k)) ?? [];

@@ -23,14 +23,27 @@ interface Layout {
 
 /** What `git check-attr` says for the three attributes of one path. */
 function realAttrs(fixture: GitFixture, path: string): Record<string, AttrValue> {
-  const out = fixture.git('check-attr', 'filter', 'working-tree-encoding', 'merge', '--', path);
+  const out = fixture.git(
+    'check-attr',
+    'filter',
+    'working-tree-encoding',
+    'merge',
+    '--',
+    path,
+  );
   const result: Record<string, AttrValue> = {};
   for (const line of out.split('\n').filter(Boolean)) {
     const match = /^.*: ([a-z-]+): (.*)$/.exec(line);
     if (!match) throw new Error(line);
     const value = match[2] ?? '';
     result[match[1] ?? ''] =
-      value === 'unspecified' ? null : value === 'set' ? true : value === 'unset' ? false : value;
+      value === 'unspecified'
+        ? null
+        : value === 'set'
+          ? true
+          : value === 'unset'
+            ? false
+            : value;
   }
   return result;
 }
@@ -39,7 +52,8 @@ function ours(layout: Layout, path: string): Record<string, AttrValue> {
   const sources: AttrSource[] = Object.entries(layout.files)
     .sort(([a], [b]) => a.split('/').length - b.split('/').length || a.localeCompare(b))
     .map(([dir, text]) => ({ dir, rules: parseAttributes(text, dir) }));
-  if (layout.info !== undefined) sources.push({ dir: '', rules: parseAttributes(layout.info, '') });
+  if (layout.info !== undefined)
+    sources.push({ dir: '', rules: parseAttributes(layout.info, '') });
   const found = attributesFor(path, sources);
   return {
     filter: found.filter,
@@ -60,7 +74,8 @@ function compare(layout: Layout, paths: string[]): void {
     mkdirSync(join(fixture.dir, '.git', 'info'), { recursive: true });
     writeFileSync(join(fixture.dir, '.git', 'info', 'attributes'), layout.info);
   }
-  for (const path of paths) expect([path, ours(layout, path)]).toEqual([path, realAttrs(fixture, path)]);
+  for (const path of paths)
+    expect([path, ours(layout, path)]).toEqual([path, realAttrs(fixture, path)]);
 }
 
 describe('attributes against git check-attr', () => {
@@ -92,7 +107,15 @@ describe('attributes against git check-attr', () => {
           'sub/deep': '*.md !merge\n',
         },
       },
-      ['a.txt', 'a.md', 'sub/a.md', 'sub/a.txt', 'sub/deep/a.md', 'sub/deep/a.txt', 'other/a.md'],
+      [
+        'a.txt',
+        'a.md',
+        'sub/a.md',
+        'sub/a.txt',
+        'sub/deep/a.md',
+        'sub/deep/a.txt',
+        'other/a.md',
+      ],
     );
   });
 
@@ -127,7 +150,17 @@ describe('attributes against git check-attr', () => {
           sub: 'a/b merge=in-sub\n/c merge=sub-root\n',
         },
       },
-      ['a/b', 'x/a/b', 'top', 'sub/top', 'docs/r.md', 'docs/n/r.md', 'sub/a/b', 'sub/c', 'sub/x/c'],
+      [
+        'a/b',
+        'x/a/b',
+        'top',
+        'sub/top',
+        'docs/r.md',
+        'docs/n/r.md',
+        'sub/a/b',
+        'sub/c',
+        'sub/x/c',
+      ],
     );
   });
 
@@ -181,12 +214,30 @@ describe('attributes against git check-attr', () => {
           ].join('\n'),
         },
       },
-      ['a.t', 'd.t', 'bx.u', 'dx.u', 'dy.v', 'ay.v', 'dz.w', '*lit', 'xlit', '5n', 'an', 'abc', 'a/c'],
+      [
+        'a.t',
+        'd.t',
+        'bx.u',
+        'dx.u',
+        'dy.v',
+        'ay.v',
+        'dz.w',
+        '*lit',
+        'xlit',
+        '5n',
+        'an',
+        'abc',
+        'a/c',
+      ],
     );
   });
 
   it('a pattern with a trailing slash does not match files', () => {
-    compare({ files: { '': 'docs/ merge=x\nbuild/ filter=y\n' } }, ['docs', 'docs/a', 'build/x']);
+    compare({ files: { '': 'docs/ merge=x\nbuild/ filter=y\n' } }, [
+      'docs',
+      'docs/a',
+      'build/x',
+    ]);
   });
 
   it('quoted patterns, comments, blank lines and negative patterns', () => {
@@ -249,7 +300,9 @@ describe('refusedAttribute', () => {
   });
   it('lets unset and unspecified ones through, and says nothing about merge', () => {
     expect(refusedAttribute(none)).toBeNull();
-    expect(refusedAttribute({ ...none, filter: false, workingTreeEncoding: false })).toBeNull();
+    expect(
+      refusedAttribute({ ...none, filter: false, workingTreeEncoding: false }),
+    ).toBeNull();
     expect(refusedAttribute({ ...none, merge: 'union' })).toBeNull();
   });
 });
