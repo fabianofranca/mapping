@@ -169,16 +169,35 @@ function memoKeyOf(
   ].join('|');
 }
 
-/** Does the container's library keep the contrast rule on? A rule turned off or not audited never reads another mode. */
-function contrastRuleActive(project: Project, containerId: string): boolean {
-  const rule = designRule('color.text-contrast');
+/** The checks that read the other drawing modes, each with the rule it enforces (decision 19 of #3587, 15 of #3637). */
+const MODE_CHECKS: readonly { readonly check: string; readonly rule: string }[] = [
+  { check: 'contrast-low', rule: 'color.text-contrast' },
+  { check: 'contrast-parts-low', rule: 'color.non-text-contrast' },
+];
+
+/** Does the container's library keep the rule on? A rule turned off or not audited never reads another mode. */
+function ruleActive(project: Project, containerId: string, id: string): boolean {
+  const rule = designRule(id);
   return (
     rule === undefined ||
     ruleState(libraryOf(project, containerId), rule).state === 'active'
   );
 }
 
-/** The drawings of the other modes the contrast check reads (none with a pinned mode or without that check). */
+/** Is a mode-reading check asked (all checks, or it by code) with its rule on? */
+function wantsModes(
+  project: Project,
+  containerId: string,
+  args: AuditContainerArgs,
+): boolean {
+  return MODE_CHECKS.some(
+    (m) =>
+      (args.checks === undefined || args.checks.includes(m.check)) &&
+      ruleActive(project, containerId, m.rule),
+  );
+}
+
+/** The drawings of the other modes the contrast checks read (none with a pinned mode or without such a check). */
 async function otherDrawings(
   loaded: LoadedProject,
   containerId: string,
@@ -186,10 +205,7 @@ async function otherDrawings(
   args: AuditContainerArgs,
   signal: AbortSignal | undefined,
 ): Promise<ModeDrawings[]> {
-  const wantsContrast = args.checks === undefined || args.checks.includes('contrast-low');
-  if (mode.pinned || !wantsContrast || !contrastRuleActive(loaded.project, containerId)) {
-    return [];
-  }
+  if (mode.pinned || !wantsModes(loaded.project, containerId, args)) return [];
   const out: ModeDrawings[] = [];
   for (const other of otherModes(loaded.project, mode.effective)) {
     await checkpoint(signal);

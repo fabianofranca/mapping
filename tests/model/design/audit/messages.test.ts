@@ -14,7 +14,16 @@ import type { DesignAudit } from '../../../../src/model/design/audit/types';
 import { modelMessagesPtBR } from '../../../../src/i18n/modelMessages';
 import { SCREEN_LIBRARIES, type ScreenLibrary } from '../../../support/screenLibraries';
 import { buildScreen, libraryOnly, type Built, type InstanceSpec } from './support';
-import { auditOf, gradient, rect, sceneScreen, text, type SceneSpec } from './scenes';
+import {
+  auditOf,
+  gradient,
+  path,
+  rect,
+  sceneScreen,
+  solid,
+  text,
+  type SceneSpec,
+} from './scenes';
 
 // The audit's finding and skip text as model messages (stage #3637, phase A1, decision 4): every `message`, `hint`
 // and skip `message` equals the English text of a catalog message, so the MCP answers do not move.
@@ -484,6 +493,52 @@ const SCENARIOS: readonly Scenario[] = [
           { key: 'a', children: [text('t', 'Faint', { color: '#777777' })] },
         ]),
         ['contrast-low'],
+      ),
+  },
+  {
+    name: 'contrast-parts-low border, fill and icon',
+    run: () => {
+      const light = '#dddddd';
+      return auditOf(
+        sceneScreen(UI, [
+          {
+            key: 'a',
+            children: [],
+            rootPaint: { stroke: { paints: [solid(light)], width: 1 } },
+          },
+          { key: 'b', children: [], rootPaint: { fills: [solid('#f0f0f0')] } },
+          {
+            key: 'c',
+            children: [path('i', { stroke: { paints: [solid(light)] } })],
+          },
+        ]),
+        ['contrast-parts-low'],
+      );
+    },
+  },
+  {
+    name: 'skip backdrop-unknown, one control',
+    run: () =>
+      auditOf(
+        sceneScreen(UI, [
+          {
+            key: 'a',
+            children: [],
+            rootPaint: { fills: [gradient('#000000', '#ffffff')] },
+          },
+        ]),
+        ['contrast-parts-low'],
+      ),
+  },
+  {
+    name: 'skip backdrop-unknown, many controls',
+    run: () =>
+      auditOf(
+        sceneScreen(UI, [
+          { key: 'a', children: [], rootPaint: { fills: [gradient('#000', '#fff')] } },
+          { key: 'b', children: [], rootPaint: { fills: [gradient('#000', '#fff')] } },
+        ]),
+        ['contrast-parts-low'],
       ),
   },
   {
