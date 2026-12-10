@@ -1614,6 +1614,35 @@ function checkMarkdownStyle(value: unknown, path: string, out: Ctx): void {
   checkRunStyleValues(value, path, out);
 }
 
+/**
+ * The problems of an inline format tag's `style` (specialization root `inlineFormats`, delivery #4300 phase B1): the
+ * same keys and value checks as a `markdown` style object, so no second copy of the run rules. Paths are relative to
+ * `path`.
+ */
+export function inlineTagStyleIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  checkMarkdownStyle(value, path, out);
+  return out.issues;
+}
+
+/** The problems of an inline format tag's `icon` (an icon run: `icon` required, `color`, `size`, `baselineShift`). */
+export function inlineTagIconIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  if (!isRecord(value)) add(out, path, 'expected an object');
+  else {
+    checkIconRun(value, path, out);
+    if (!('icon' in value)) add(out, join(path, 'icon'), 'required field');
+  }
+  return out.issues;
+}
+
+/** The problems of an inline format tag's `before` or `after`: a text expression (a number becomes text). */
+export function inlineTagTextIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  checkExpr(value, path, checkTextOrNumber, out);
+  return out.issues;
+}
+
 /** A `markdown` run item (v4): `markdown` (a text expression, required) and the four optional style objects. */
 function checkMarkdownItem(value: Rec, path: string, out: Ctx): void {
   checkKeys(value, ['markdown', ...MARKDOWN_STYLE_KEYS], path, out);

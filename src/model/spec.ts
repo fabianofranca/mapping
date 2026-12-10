@@ -55,6 +55,7 @@ import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign'
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
 import { checkArrows, type SpecArrows } from './specArrows';
+import { checkInlineFormats, type SpecInlineFormat } from './inlineFormats';
 import {
   STYLES_VERSION,
   checkStyles,
@@ -816,6 +817,8 @@ export interface Spec {
   patterns?: SpecPattern[];
   /** The Catalog's component page layout, as written (`formatVersion` 33 only; checked by `checkCatalogPage`). */
   catalogPage?: SpecCatalogPage;
+  /** The inline text formats, as written (`formatVersion` 40 only; checked by `checkInlineFormats`). */
+  inlineFormats?: SpecInlineFormat[];
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -3747,6 +3750,8 @@ export const specSchema = z
     patterns: z.unknown().optional(),
     // Validated by `checkCatalogPage` (the version, the shape and each list item), in superRefine.
     catalogPage: z.unknown().optional(),
+    // Validated by `checkInlineFormats` (the version, the shapes and each tag), in superRefine.
+    inlineFormats: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3967,6 +3972,7 @@ export const specSchema = z
     checkUsage(spec, ctx);
     checkPatterns(spec, ctx);
     checkCatalogPage(spec, ctx);
+    checkInlineFormats(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
     checkArrows(spec, ctx, colorIssueOf);
     checkIcons(spec, ctx);

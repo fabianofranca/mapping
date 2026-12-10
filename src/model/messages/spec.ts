@@ -446,6 +446,18 @@ export const specMessages = {
   'spec.arrowsVariantsShape':
     'must be an object with "field" (an enum field of the type) and "cases"',
   'spec.arrowsCaseEmpty': 'empty case: declare line, start, end or color',
+  // `inlineFormats` at the root (`formatVersion` 40, delivery #4300, phase B1)
+  'spec.inlineFormatsShape': 'must be a list of inline formats',
+  'spec.inlineKeyUnknown': 'unknown key: {key}',
+  'spec.inlineIdInvalid':
+    'must be lowercase letters, digits and hyphens, starting with a letter or a digit',
+  'spec.inlineIdRepeated': 'inline format "{id}" repeated',
+  'spec.inlineDelimiters':
+    'must be two distinct single characters, not letters, digits, "/", "=", quotes or whitespace',
+  'spec.inlineTagName':
+    'tag names are lowercase letters, digits, "_" and "-", starting with a letter',
+  'spec.inlineIconAlone': 'icon goes alone in a tag',
+  'spec.inlineNotAvailable': 'not available in an inline format: {name}',
   'spec.styleNameRepeated': 'the style "{name}" is repeated',
   'spec.styleRefValue': 'a "ref" field takes no value in a style',
   'spec.designSeverity': 'must be "must" or "should"',
