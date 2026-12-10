@@ -10,6 +10,7 @@ import {
   severityWord,
 } from '../../src/ui/designFindingText';
 
+// pt-BR kept: the test checks the pt-BR words of a design finding (the basis word)
 // The text of a design finding in the interface language (stage #3637, A4): the message and hint of every check come
 // from the model messages the finding carries, and the words around them from the interface dictionaries.
 

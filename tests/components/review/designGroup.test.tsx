@@ -11,6 +11,7 @@ import { locale } from '../../../src/store/settings';
 import { ReviewDetails } from '../../../src/ui/review/ReviewDetails';
 import { firstImport, openReviewHarness, renderInEditor } from './reviewHarness';
 
+// pt-BR kept: the test checks the pt-BR text of the Design group and the firstImport fixture name (Formulário)
 // The review's Design group (stage #3637, phase A4, decisions 7 to 9 and 11). The audit is mocked with a deterministic
 // one (the marking "Formulário" has a `must` and a `should` finding, in the audit's order), so these tests are about
 // what the group does with the findings: when it asks for them, what it shows and what a click does.
