@@ -1717,3 +1717,146 @@ button.tree-toggle:hover {
 .commit-author .perspective-hint {
   grid-column: 1 / -1;
 }
+
+/* The Merge branch dialog and its terminal steps (stage #4763, GW4). */
+.merge-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.merge-steps-strip {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--t-text-small);
+  list-style: none;
+}
+
+.merge-steps-strip [aria-current='step'] {
+  font-weight: 600;
+}
+
+.merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.merge-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.merge-section-title {
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.merge-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.merge-row[aria-selected='true'] {
+  border-color: var(--color-border-control);
+  background: var(--color-selection);
+}
+
+.merge-row[aria-disabled='true'] {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}
+
+.merge-row-name {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.merge-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font: var(--t-text-small);
+}
+
+.merge-row-tag {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.merge-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.merge-preview p,
+.merge-terminal p {
+  margin: 0;
+}
+
+.merge-counts,
+.merge-reasons,
+.merge-paths {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.merge-discard {
+  margin-right: auto;
+  font: var(--t-text-small);
+}
+
+.merge-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.merge-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.merge-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.merge-command {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.merge-code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  font: var(--t-text-small);
+  font-family: var(--font-mono);
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+}

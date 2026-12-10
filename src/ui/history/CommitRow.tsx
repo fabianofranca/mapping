@@ -7,6 +7,7 @@ import { locale } from '../../store/settings';
 import { ActionMenu } from '../ActionMenu';
 import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { Button } from '../controls';
+import { Icon } from '../icons';
 import { formatFullDate, joinParts } from '../review/format';
 import { commitSummary } from './commitSummary';
 
@@ -198,6 +199,7 @@ export function UncommittedRow({
       </RowButton>
       {onCommit && (
         <Button size="sm" class="history-row-commit" data-commit-open onClick={onCommit}>
+          <Icon name="commit" />
           {t('history.commit.action')}
         </Button>
       )}

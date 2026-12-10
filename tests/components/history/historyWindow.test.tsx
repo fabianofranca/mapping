@@ -595,9 +595,9 @@ describe('the branch strip (stage #4763, GW2)', () => {
     expect(document.querySelector('[data-new-branch]')).toBeTruthy();
   });
 
-  it('Merge branch… is disabled until a later stage', () => {
+  it('Merge branch… is enabled where the app can write', () => {
     render(<HistoryWindow history={readyHistory()} />);
-    expect(byText('Merge branch')?.disabled).toBe(true);
+    expect(byText('Merge branch')?.disabled).toBe(false);
   });
 });
 

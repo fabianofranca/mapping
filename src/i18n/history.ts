@@ -105,7 +105,6 @@ export const historyEnUS = {
   'history.branch.detached': 'Detached at {hash}',
   'history.branch.new': 'New branch…',
   'history.branch.merge': 'Merge branch…',
-  'history.branch.mergeLater': 'Merging arrives in a later version.',
   'history.newBranch.title': 'New branch',
   'history.newBranch.name': 'Name',
   'history.newBranch.hint': 'No spaces. Slashes group: feature/…, fix/…',
@@ -206,6 +205,100 @@ export const historyEnUS = {
   'history.commit.fail.error': 'Could not commit. The branch was not moved.',
   'history.summary.files': '{count} files',
   'history.summary.filesOne': '1 file',
+  'history.merge.title': 'Merge a branch into {branch}',
+  'history.merge.steps': 'Steps',
+  'history.merge.step.choose': 'Choose',
+  'history.merge.step.review': 'Review conflicts',
+  'history.merge.step.commit': 'Commit',
+  'history.merge.filter': 'Filter branches',
+  'history.merge.listLabel': 'Branches to merge',
+  'history.merge.section.local': 'Local',
+  'history.merge.section.remote': 'Remote · {remote}',
+  'history.merge.none': 'No branch matches.',
+  'history.merge.row.ahead': '{count} commits ahead',
+  'history.merge.row.aheadOne': '1 commit ahead',
+  'history.merge.row.aheadCapped': '{count}+ commits ahead',
+  'history.merge.row.touches': 'touches the project',
+  'history.merge.row.merged': 'already merged',
+  'history.merge.checking': 'Checking the merge…',
+  'history.merge.base': 'Common base: {hash} · {subject}',
+  'history.merge.direct': '{count} changes come in directly',
+  'history.merge.directOne': '1 change comes in directly',
+  'history.merge.conflicts': '{count} conflicts in the project: you decide each one',
+  'history.merge.conflictsOne': '1 conflict in the project: you decide it',
+  'history.merge.outside': '{count} files outside the project come in the commit',
+  'history.merge.outsideOne': '1 file outside the project comes in the commit',
+  'history.merge.kept': '{count} items stay as ours',
+  'history.merge.keptOne': '1 item stays as ours',
+  'history.merge.next.conflicts': 'Next step: review the {count} conflicts',
+  'history.merge.next.conflictsOne': 'Next step: review the conflict',
+  'history.merge.next.commit': 'No conflicts: the next step is the commit',
+  'history.merge.fastForward':
+    'In the terminal this would be a fast-forward; the app creates a merge commit.',
+  'history.merge.terminal.title': 'This merge has to be done in the terminal',
+  'history.merge.terminal.hint': 'Prepare merge shows the steps.',
+  'history.merge.refused.detached':
+    'HEAD is detached. Switch to a branch in the terminal first.',
+  'history.merge.refused.inProgress':
+    'A merge is already in progress. Finish it or abort it in the terminal first.',
+  'history.merge.refused.dirty':
+    'These files have uncommitted changes the merge would overwrite:',
+  'history.merge.refused.dirtyProject':
+    'Commit them first: Uncommitted changes › Commit…',
+  'history.merge.refused.dirtyOther': 'Commit or stash them first.',
+  'history.merge.refused.untracked':
+    'These untracked files are where the merge would write:',
+  'history.merge.refused.untrackedFix': 'Move or remove them first.',
+  'history.merge.refused.more': 'and {count} more',
+  'history.merge.refused.locked':
+    '{file} is locked by another git process. Close it or remove the stale lock, then try again.',
+  'history.merge.refused.ref-moved':
+    'The branch moved. Refresh the History and try again.',
+  'history.merge.refused.index-changed':
+    'The index changed. Refresh the History and try again.',
+  'history.merge.refused.unsupported':
+    'The app cannot write this repository ({reason}). Merge in the terminal.',
+  'history.merge.error': 'The merge could not be planned. Try again.',
+  'history.merge.discard': 'You can discard the merge until you commit.',
+  'history.merge.prepare': 'Prepare merge',
+  'history.merge.prepareLater': 'Preparing the merge arrives in the next version.',
+  'history.mergeTerminal.title': 'Merge {branch} in the terminal',
+  'history.mergeTerminal.intro':
+    'The app cannot prepare this merge itself, for these reasons:',
+  'history.mergeTerminal.reason.no-base':
+    'The branches have no common ancestor (unrelated histories).',
+  'history.mergeTerminal.reason.criss-cross':
+    'The branches have more than one best common ancestor, which git resolves with a virtual base.',
+  'history.mergeTerminal.reason.shallow':
+    'The history is shallow: the merge base is beyond the cut.',
+  'history.mergeTerminal.reason.conflict':
+    '{path} was changed on both sides ({kind}), {where}.',
+  'history.mergeTerminal.reason.differentProjects':
+    'The two branches hold different projects (different project ids).',
+  'history.mergeTerminal.reason.unreadable': 'The project on {side} cannot be read.',
+  'history.mergeTerminal.side.base': 'the common base',
+  'history.mergeTerminal.side.ours': 'this branch',
+  'history.mergeTerminal.side.theirs': 'the branch to merge',
+  'history.mergeTerminal.kind.content': 'both changed it',
+  'history.mergeTerminal.kind.add-add': 'both added it',
+  'history.mergeTerminal.kind.modify-delete': 'one changed it, the other deleted it',
+  'history.mergeTerminal.kind.file-folder':
+    'it is a file on one side and a folder on the other',
+  'history.mergeTerminal.kind.mode': 'the modes differ',
+  'history.mergeTerminal.where.inside': 'in the project',
+  'history.mergeTerminal.where.outside': 'outside the project',
+  'history.mergeTerminal.step1': 'Start the merge',
+  'history.mergeTerminal.step2': 'Resolve the files in your editor',
+  'history.mergeTerminal.step3': 'Come back to the app',
+  'history.mergeTerminal.step3.driver':
+    'The merge proposal for mapping.json opens in the review.',
+  'history.mergeTerminal.step3.plain':
+    'git leaves conflict markers in mapping.json. See the Git merge driver section of docs/MCP.md to set it up.',
+  'history.mergeTerminal.step4': 'Stage the result and commit',
+  'history.mergeTerminal.copy': 'Copy',
+  'history.mergeTerminal.copied': 'Copied',
+  'history.mergeTerminal.copyFailed': 'Could not copy',
+  'history.mergeTerminal.copyLabel': 'Copy: {command}',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -305,7 +398,6 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.branch.detached': 'Desanexado em {hash}',
   'history.branch.new': 'Nova branch…',
   'history.branch.merge': 'Mesclar branch…',
-  'history.branch.mergeLater': 'A mesclagem chega em uma versão futura.',
   'history.newBranch.title': 'Nova branch',
   'history.newBranch.name': 'Nome',
   'history.newBranch.hint': 'Sem espaços. Barras agrupam: feature/…, fix/…',
@@ -406,5 +498,98 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.commit.fail.error': 'Não foi possível commitar. O branch não foi movido.',
   'history.summary.files': '{count} arquivos',
   'history.summary.filesOne': '1 arquivo',
+  'history.merge.title': 'Mesclar uma branch em {branch}',
+  'history.merge.steps': 'Etapas',
+  'history.merge.step.choose': 'Escolher',
+  'history.merge.step.review': 'Revisar conflitos',
+  'history.merge.step.commit': 'Commitar',
+  'history.merge.filter': 'Filtrar branches',
+  'history.merge.listLabel': 'Branches para mesclar',
+  'history.merge.section.local': 'Locais',
+  'history.merge.section.remote': 'Remotas · {remote}',
+  'history.merge.none': 'Nenhuma branch corresponde.',
+  'history.merge.row.ahead': '{count} commits à frente',
+  'history.merge.row.aheadOne': '1 commit à frente',
+  'history.merge.row.aheadCapped': '{count}+ commits à frente',
+  'history.merge.row.touches': 'altera o projeto',
+  'history.merge.row.merged': 'já mesclada',
+  'history.merge.checking': 'Verificando a mesclagem…',
+  'history.merge.base': 'Base comum: {hash} · {subject}',
+  'history.merge.direct': '{count} alterações entram direto',
+  'history.merge.directOne': '1 alteração entra direto',
+  'history.merge.conflicts': '{count} conflitos no projeto: você decide cada um',
+  'history.merge.conflictsOne': '1 conflito no projeto: você decide',
+  'history.merge.outside': '{count} arquivos fora do projeto entram no commit',
+  'history.merge.outsideOne': '1 arquivo fora do projeto entra no commit',
+  'history.merge.kept': '{count} itens ficam como estão',
+  'history.merge.keptOne': '1 item fica como está',
+  'history.merge.next.conflicts': 'Próximo passo: revisar os {count} conflitos',
+  'history.merge.next.conflictsOne': 'Próximo passo: revisar o conflito',
+  'history.merge.next.commit': 'Sem conflitos: o próximo passo é o commit',
+  'history.merge.fastForward':
+    'No terminal isto seria um fast-forward; o app cria um commit de mesclagem.',
+  'history.merge.terminal.title': 'Esta mesclagem precisa ser feita no terminal',
+  'history.merge.terminal.hint': 'Preparar mesclagem mostra os passos.',
+  'history.merge.refused.detached':
+    'O HEAD está solto. Mude para uma branch no terminal primeiro.',
+  'history.merge.refused.inProgress':
+    'Já existe uma mesclagem em andamento. Conclua ou aborte no terminal primeiro.',
+  'history.merge.refused.dirty':
+    'Estes arquivos têm alterações não commitadas que a mesclagem sobrescreveria:',
+  'history.merge.refused.dirtyProject':
+    'Faça o commit antes: Alterações não commitadas › Commitar…',
+  'history.merge.refused.dirtyOther': 'Faça commit ou stash antes.',
+  'history.merge.refused.untracked':
+    'Estes arquivos não rastreados estão onde a mesclagem escreveria:',
+  'history.merge.refused.untrackedFix': 'Mova ou remova antes.',
+  'history.merge.refused.more': 'e mais {count}',
+  'history.merge.refused.locked':
+    '{file} está bloqueado por outro processo do git. Feche-o ou remova o bloqueio antigo e tente de novo.',
+  'history.merge.refused.ref-moved':
+    'A branch mudou. Atualize o Histórico e tente de novo.',
+  'history.merge.refused.index-changed':
+    'O índice mudou. Atualize o Histórico e tente de novo.',
+  'history.merge.refused.unsupported':
+    'O app não consegue escrever neste repositório ({reason}). Mescle no terminal.',
+  'history.merge.error': 'Não foi possível planejar a mesclagem. Tente de novo.',
+  'history.merge.discard': 'Você pode descartar a mesclagem até fazer o commit.',
+  'history.merge.prepare': 'Preparar mesclagem',
+  'history.merge.prepareLater': 'Preparar a mesclagem chega na próxima versão.',
+  'history.mergeTerminal.title': 'Mesclar {branch} no terminal',
+  'history.mergeTerminal.intro':
+    'O app não consegue preparar esta mesclagem sozinho, pelos motivos:',
+  'history.mergeTerminal.reason.no-base':
+    'As branches não têm ancestral comum (históricos sem relação).',
+  'history.mergeTerminal.reason.criss-cross':
+    'As branches têm mais de um melhor ancestral comum, que o git resolve com uma base virtual.',
+  'history.mergeTerminal.reason.shallow':
+    'O histórico é raso: a base da mesclagem está além do corte.',
+  'history.mergeTerminal.reason.conflict':
+    '{path} foi alterado nos dois lados ({kind}), {where}.',
+  'history.mergeTerminal.reason.differentProjects':
+    'As duas branches têm projetos diferentes (ids de projeto diferentes).',
+  'history.mergeTerminal.reason.unreadable': 'O projeto em {side} não pode ser lido.',
+  'history.mergeTerminal.side.base': 'a base comum',
+  'history.mergeTerminal.side.ours': 'esta branch',
+  'history.mergeTerminal.side.theirs': 'a branch a mesclar',
+  'history.mergeTerminal.kind.content': 'os dois alteraram',
+  'history.mergeTerminal.kind.add-add': 'os dois adicionaram',
+  'history.mergeTerminal.kind.modify-delete': 'um alterou, o outro apagou',
+  'history.mergeTerminal.kind.file-folder': 'é arquivo de um lado e pasta do outro',
+  'history.mergeTerminal.kind.mode': 'os modos diferem',
+  'history.mergeTerminal.where.inside': 'no projeto',
+  'history.mergeTerminal.where.outside': 'fora do projeto',
+  'history.mergeTerminal.step1': 'Inicie a mesclagem',
+  'history.mergeTerminal.step2': 'Resolva os arquivos no seu editor',
+  'history.mergeTerminal.step3': 'Volte ao app',
+  'history.mergeTerminal.step3.driver':
+    'A proposta de mesclagem do mapping.json abre na revisão.',
+  'history.mergeTerminal.step3.plain':
+    'O git deixa marcadores de conflito no mapping.json. Veja a seção Git merge driver de docs/MCP.md para configurar.',
+  'history.mergeTerminal.step4': 'Adicione o resultado e faça o commit',
+  'history.mergeTerminal.copy': 'Copiar',
+  'history.mergeTerminal.copied': 'Copiado',
+  'history.mergeTerminal.copyFailed': 'Não foi possível copiar',
+  'history.mergeTerminal.copyLabel': 'Copiar: {command}',
 };
 // portuguese-guard:end
