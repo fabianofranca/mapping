@@ -2,13 +2,12 @@
 // Stage #4470, phase 1: `painel.py quota <folder> '<json>'` records a usage-limit reading (`rate_limit_info` of
 // `get_session` or of a `rate_limit_event`) in `meta.quota`, writes one `log` line only when something that matters
 // changed, prints the wake-up to schedule, and `show` prints the `quota:` and `quota wake-up:` lines.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-06T15:04:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const FIVE_HOUR =
@@ -23,7 +22,8 @@ const FIVE_HOUR_WAKE = '2026-12-06T16:12:00Z';
 let dir = '';
 
 function runAt(now: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', now, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {

@@ -273,6 +273,19 @@ describe('CLI', () => {
   });
 });
 
+describe('queue jobs (#4717, B3)', () => {
+  it('a skipped queue-tests is not red; a failed one or a failed queue-paths is', () => {
+    const green = [...GREEN, ok('queue-paths')];
+    expect(stateOf([...green, run('queue-tests', 'skipped')]).failed).toEqual([]);
+    expect(stateOf([...green, run('queue-tests', 'failure')]).failed).toEqual([
+      'queue-tests',
+    ]);
+    expect(stateOf([...GREEN, run('queue-paths', 'failure')]).failed).toEqual([
+      'queue-paths',
+    ]);
+  });
+});
+
 describe('CI_JOBS', () => {
   it('matches the jobs of .github/workflows/ci.yml', () => {
     const lines = readFileSync('.github/workflows/ci.yml', 'utf8').split('\n');
@@ -299,6 +312,11 @@ describe('CI_JOBS', () => {
     expect(expected.length).toBeGreaterThan(5);
     for (const name of expected) expect(jobs, name).toContain(name);
     for (const name of jobs) expect(expected, name).toContain(name);
+  });
+
+  it('names the queue-paths and queue-tests jobs', () => {
+    expect(jobs).toContain('queue-paths');
+    expect(jobs).toContain('queue-tests');
   });
 
   it('names the two e2e shards', () => {

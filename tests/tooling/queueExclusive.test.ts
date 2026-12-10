@@ -1,13 +1,12 @@
 // @vitest-environment node
 // Phase FM2 (stage #1532, decisions 11 to 14): incomplete ficha, exclusive stage, "Drain", sections in Parallel and `slug`.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SKILL = '.claude/skills/implementar-fila/SKILL.md';
 const DETAIL = '.claude/skills/detalhar-backlog/SKILL.md';
 const NOW = '2026-11-10T10:00:00Z';
@@ -19,11 +18,12 @@ vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function json(name: string): Array<Record<string, unknown>> {
@@ -571,12 +571,9 @@ describe('painel.py slug (FM2, decision 14)', () => {
     dir = mkdtempSync(path.join(tmpdir(), 'exclusive-'));
     try {
       run('init', dir);
-      const r = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-        input: 'slug "x"\n',
-        encoding: 'utf8',
-      });
-      expect(r.status).toBe(2);
-      expect(r.stderr).toContain('linha 1');
+      const r = painel(['apply', dir, '-'], { input: 'slug "x"\n' });
+      expect(r.code).toBe(2);
+      expect(r.err).toContain('linha 1');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

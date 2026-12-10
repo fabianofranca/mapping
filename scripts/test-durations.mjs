@@ -1,5 +1,5 @@
 // Regenerates tests/support/durations.json (relative path → seconds) for the shard
-// sequencer (tests/support/timedSequencer.ts). Measures like CI: the 4 shards, one after the
+// sequencer (tests/support/timedSequencer.ts). Measures like CI (`--project=!queue`: the queue tests have their own job): the 4 shards, one after the
 // other, with coverage and no report. Measuring the whole suite at once inflates the component
 // files (jsdom competes for CPU) and unbalances the shards; with a single worker Vitest
 // kills the process (vmThreads). A file's time changes a little with its shard neighbors,
@@ -35,6 +35,7 @@ function runShards(dir) {
         'vitest',
         'run',
         '--coverage',
+        '--project=!queue',
         `--shard=${i + 1}/${SHARDS}`,
         '--reporter=json',
         `--outputFile=${file}`,

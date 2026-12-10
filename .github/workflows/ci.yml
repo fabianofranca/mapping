@@ -164,8 +164,8 @@ jobs:
         if: github.base_ref == 'main' && startsWith(github.head_ref, 'epic/')
         run: node scripts/release/stableRelease.mjs epic --version-file mcp/version.ts
 
-  # The `check` (the ruleset's required check) is just the aggregator of four parallel jobs:
-  # `static`, `test` (+ `coverage`) and `build`. The names of the required checks (`check`,
+  # The `check` (the ruleset's required check) is just the aggregator of parallel jobs:
+  # `static`, `test` (+ `coverage`), `build` and `queue-paths` (+ `queue-tests`). The names of the required checks (`check`,
   # `e2e`, `epic`) do not change (stage #375, decision 4).
   static:
     runs-on: ubuntu-latest
@@ -202,7 +202,8 @@ jobs:
           ref: ${{ inputs.ref }}
       # Node, node_modules cache and `npm ci` (local action; refs older than phase 5.6 fall back to Node 22).
       - uses: ./.github/actions/setup-deps
-      - run: npx vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=blob
+      # `--project=!queue`: the queue tooling tests run in the `queue-tests` job (decision 18 of #4717).
+      - run: npx vitest run --coverage --project=!queue --shard=${{ matrix.shard }}/4 --reporter=blob
         env:
           COVERAGE_REPORT: off
       - uses: actions/upload-artifact@v7
@@ -211,6 +212,52 @@ jobs:
           name: vitest-blob${{ inputs.label && format('-{0}', inputs.label) || '' }}-${{ matrix.shard }}
           path: .vitest/blob
           if-no-files-found: ignore
+
+  # Whether the queue tooling tests run (decisions 19 and 20 of #4717): always outside a `pull_request`, on a PR
+  # whose base is `main` (the epic delivery), when a file of `QUEUE_PATHS` changes, or when the listing fails.
+  # No `npm ci`: only `scripts/ci/queuePaths.mjs` runs, on the PR's own checkout.
+  queue-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          args=(--event "$EVENT" --base "$BASE")
+          if [ "$EVENT" = "pull_request" ]; then
+            if gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/pr-files.txt"; then
+              args+=(--files "$RUNNER_TEMP/pr-files.txt")
+            else
+              args+=(--listing-failed)
+            fi
+          fi
+          node scripts/ci/queuePaths.mjs "${args[@]}" | tee -a "$GITHUB_OUTPUT"
+
+  # The queue tooling tests (`painel.py`, the queue skills' text), without coverage (the report is of `src/`).
+  # Skipped when `queue-paths` says `run=false`; `check` accepts that skip only then.
+  queue-tests:
+    needs: queue-paths
+    if: needs.queue-paths.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      # Node, node_modules cache and `npm ci` (local action; refs older than phase 5.6 fall back to Node 22).
+      - uses: ./.github/actions/setup-deps
+      - run: npm run test:queue
 
   # Merges the shards' blobs: full result, coverage report (no minimum threshold)
   # and summary in the job.
@@ -301,19 +348,31 @@ jobs:
             echo "::warning file=dist/index.html::Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes, abaixo de 2 KiB: enxugue antes de subir o teto."
           fi
 
-  # Aggregator: the required check `check` fails if any of the four jobs did not end in success.
+  # Aggregator: the required check `check` fails if any of the six jobs did not end in success. The one
+  # exception is `queue-tests` `skipped`, accepted only when `queue-paths` ended `success` with `run` `false`
+  # (decision 19 of #4717): a failed `queue-paths` turns `check` red instead of skipping the queue tests.
   check:
-    needs: [static, test, coverage, build]
+    needs: [static, test, coverage, build, queue-paths, queue-tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: All jobs succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          STATIC: ${{ needs.static.result }}
+          TEST: ${{ needs.test.result }}
+          COVERAGE: ${{ needs.coverage.result }}
+          BUILD: ${{ needs.build.result }}
+          QUEUE_PATHS_RESULT: ${{ needs.queue-paths.result }}
+          QUEUE_RUN: ${{ needs.queue-paths.outputs.run }}
+          QUEUE_TESTS_RESULT: ${{ needs.queue-tests.result }}
         run: |
+          RESULTS="$STATIC $TEST $COVERAGE $BUILD $QUEUE_PATHS_RESULT $QUEUE_TESTS_RESULT"
           echo "Results: $RESULTS"
-          for r in $RESULTS; do
+          if [ "$QUEUE_TESTS_RESULT" = "skipped" ] && [ "$QUEUE_PATHS_RESULT" = "success" ] && [ "$QUEUE_RUN" = "false" ]; then
+            QUEUE_TESTS_RESULT=success
+          fi
+          for r in "$STATIC" "$TEST" "$COVERAGE" "$BUILD" "$QUEUE_PATHS_RESULT" "$QUEUE_TESTS_RESULT"; do
             if [ "$r" != "success" ]; then
               echo "::error::A job of the check did not end in success: $RESULTS"
               exit 1
