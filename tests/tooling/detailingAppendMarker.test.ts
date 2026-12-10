@@ -3,13 +3,12 @@
 // owner, in the three chats") and `supervisionar-fila` ("Diagnosing the queue") carry the `(append)` marker and the queue's own
 // check of a stage held only by file. The examples the skill quotes are taken to a real run of `painel.py` (`toca`, `conflito`),
 // never a regex over its source, so the text and the script stay in sync.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const DETAIL = readFileSync('.agents/skills/detalhar-backlog/SKILL.md', 'utf8');
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
 const SUPERVISOR = readFileSync('.agents/skills/supervisionar-fila/SKILL.md', 'utf8');
@@ -19,8 +18,10 @@ const TIMEOUT = 30_000;
 const NO = String.fromCharCode(110, 227, 111);
 const FREE = 'livre';
 
-const run = (args: string[]) =>
-  spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+const run = (args: string[]) => {
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
+};
 
 /** The text between two markers (the first occurrence of each). */
 function between(doc: string, from: string, to: string): string {

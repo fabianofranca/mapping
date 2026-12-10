@@ -1227,7 +1227,7 @@ describe('file formats', () => {
 
 // CP6 (#3307) and VM3 (#4364, decision 21 of #4347): the preview draws in a mode of the library, chosen
 // with the Mode menu (one list per token axis of 2 or more entries), on that mode's surface.
-describe('Mode menu (CP6, decision 21 of #4347)', () => {
+describe('Mode menu (CP6, decision 21 of #4347)', { timeout: 30_000 }, () => {
   const material3 = buildCatalog(m3Files, { proofs: false });
   const drawn: string[] = [];
   const modeRenderer = () =>

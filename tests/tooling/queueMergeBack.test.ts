@@ -2,26 +2,22 @@
 // Phase DL3 (stage #4639): merge-back between deliveries in `painel.py` — `start --merge-back` / `--file-hold`, the file hold that stops in that
 // mode, the row fields `mainSeen` and `mainSync`, `bring main:` and the phases that wait for the sync. Temporary folders and `--now`, as
 // `queueDelivery.test.ts`; the multi-queue case builds the store as `queueMultiSlots.test.ts` does.
-import { spawnSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-08T10:00:00Z';
 const EXPIRES = '2026-12-09T10:00:00Z';
-const TIMEOUT = 30_000;
 const NO = 'n\u00e3o';
 const SPEC = 'src/model/spec.ts';
 
 let dir = '';
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function ok(...args: string[]): string {

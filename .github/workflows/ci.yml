@@ -37,7 +37,21 @@ concurrency:
 # green runs of 2026-11-09, with cache (epic 11 s, static 105 s, test 175 s per
 # shard, coverage 31 s, build 186 s, check 4 s, e2e 179 s + 1 min of `playwright install` without
 # cache). The test job was measured again on 2026-12-01: the shards of PR #3482 took up to
-# 7.9 min against the 8-min limit, so it is 15 min now. The build job was measured again on 2026-12-03 (stage #3560): it
+# 7.9 min against the 8-min limit, so it was 15 min. On 2026-12-09 (bug #4767) shard 1 ran 10 to 14 min in every CI
+# run of the queue's PRs and three runs were cancelled at 15 min (runs 48402968136, twice, and 48394229960), with no
+# failing test; it was 25 min as a stopgap. Stage #4717 (2026-12-10) measured it again, three runs of the same
+# commit on each side, job time start to end. Before (four shards, three epic PRs to `main`: runs 48422218208,
+# 48420301771 and 48416751376): 8.5 to 15.2 min per shard, one shard cancelled at the 15-min limit, the slowest
+# shard of each run at 15.1, 15.2 and 13.2 min. After (the queue tooling out of the shards, the heavy files split,
+# the times regenerated; four shards on run 48465103402, three attempts, then five shards, decision 6, on run 48473576165):
+# with four shards the medians were 6.8, 8.7, 7.9 and 6.4 min and one run took 10.05 min, so the fifth shard
+# was added; with five shards: shard 1 6.2, 8.0 and 6.4 min (median 6.4),
+# shard 2 6.4, 5.1 and 5.1 (5.1), shard 3 6.4, 7.8 and 5.3 (6.4), shard 4 5.5, 6.3
+# and 6.5 (6.3), shard 5 5.7, 8.0 and 7.7 (7.7, 0.2 min above the 7.5-min target), the longest run 8.0 min. The
+# `queue-tests` job (the queue tooling tests, `npm run test:queue`) took 1.3, 1.3 and 1.5 min; it runs only when
+# `queue-paths` finds a queue or process file in the PR, and always on an epic PR to `main` and in the Deploy.
+# The `test` timeout is 17 min now, close to double the longest run (8.0 min), rounded up, which lowers the
+# 25 min of #4767 so a hung shard stops sooner; `queue-tests` is 3 min, double its longest run (1.5 min). The build job was measured again on 2026-12-03 (stage #3560): it
 # took 6.3 min on BL1's code, 6.8 min on BL2's and, on BL3's, 7 min to more than 9 min depending on the runner
 # (`test:perf` alone runs 258 to 360 s, bug #3697), so it was 12 min, with the owner's authorization.
 # On 2026-12-04 (bug #4007) slow runners cancelled it at 12 min, in the `build:viewer` step after
@@ -161,8 +175,8 @@ jobs:
         if: github.base_ref == 'main' && startsWith(github.head_ref, 'epic/')
         run: node scripts/release/stableRelease.mjs epic --version-file mcp/version.ts
 
-  # The `check` (the ruleset's required check) is just the aggregator of four parallel jobs:
-  # `static`, `test` (+ `coverage`) and `build`. The names of the required checks (`check`,
+  # The `check` (the ruleset's required check) is just the aggregator of parallel jobs:
+  # `static`, `test` (+ `coverage`), `build` and `queue-paths` (+ `queue-tests`). The names of the required checks (`check`,
   # `e2e`, `epic`) do not change (stage #375, decision 4).
   static:
     runs-on: ubuntu-latest
@@ -183,23 +197,24 @@ jobs:
       - run: npm run lint:ci
       - run: npm run typecheck
 
-  # Unit and component tests with coverage, in 4 shards balanced by time
+  # Unit and component tests with coverage, in 5 shards balanced by time
   # (tests/support/timedSequencer.ts; `npm run test:durations` regenerates the times); each one
   # uploads the blob with the coverage data, without generating a report (the `coverage` job merges and reports).
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 17
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
       # Node, node_modules cache and `npm ci` (local action; refs older than phase 5.6 fall back to Node 22).
       - uses: ./.github/actions/setup-deps
-      - run: npx vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=blob
+      # `--project=!queue`: the queue tooling tests run in the `queue-tests` job (decision 18 of #4717).
+      - run: npx vitest run --coverage --project=!queue --shard=${{ matrix.shard }}/5 --reporter=blob
         env:
           COVERAGE_REPORT: off
       - uses: actions/upload-artifact@v7
@@ -208,6 +223,52 @@ jobs:
           name: vitest-blob${{ inputs.label && format('-{0}', inputs.label) || '' }}-${{ matrix.shard }}
           path: .vitest/blob
           if-no-files-found: ignore
+
+  # Whether the queue tooling tests run (decisions 19 and 20 of #4717): always outside a `pull_request`, on a PR
+  # whose base is `main` (the epic delivery), when a file of `QUEUE_PATHS` changes, or when the listing fails.
+  # No `npm ci`: only `scripts/ci/queuePaths.mjs` runs, on the PR's own checkout.
+  queue-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          args=(--event "$EVENT" --base "$BASE")
+          if [ "$EVENT" = "pull_request" ]; then
+            if gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/pr-files.txt"; then
+              args+=(--files "$RUNNER_TEMP/pr-files.txt")
+            else
+              args+=(--listing-failed)
+            fi
+          fi
+          node scripts/ci/queuePaths.mjs "${args[@]}" | tee -a "$GITHUB_OUTPUT"
+
+  # The queue tooling tests (`painel.py`, the queue skills' text), without coverage (the report is of `src/`).
+  # Skipped when `queue-paths` says `run=false`; `check` accepts that skip only then.
+  queue-tests:
+    needs: queue-paths
+    if: needs.queue-paths.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      # Node, node_modules cache and `npm ci` (local action; refs older than phase 5.6 fall back to Node 22).
+      - uses: ./.github/actions/setup-deps
+      - run: npm run test:queue
 
   # Merges the shards' blobs: full result, coverage report (no minimum threshold)
   # and summary in the job.
@@ -298,19 +359,31 @@ jobs:
             echo "::warning file=dist/index.html::Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes, abaixo de 2 KiB: enxugue antes de subir o teto."
           fi
 
-  # Aggregator: the required check `check` fails if any of the four jobs did not end in success.
+  # Aggregator: the required check `check` fails if any of the six jobs did not end in success. The one
+  # exception is `queue-tests` `skipped`, accepted only when `queue-paths` ended `success` with `run` `false`
+  # (decision 19 of #4717): a failed `queue-paths` turns `check` red instead of skipping the queue tests.
   check:
-    needs: [static, test, coverage, build]
+    needs: [static, test, coverage, build, queue-paths, queue-tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: All jobs succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          STATIC: ${{ needs.static.result }}
+          TEST: ${{ needs.test.result }}
+          COVERAGE: ${{ needs.coverage.result }}
+          BUILD: ${{ needs.build.result }}
+          QUEUE_PATHS_RESULT: ${{ needs.queue-paths.result }}
+          QUEUE_RUN: ${{ needs.queue-paths.outputs.run }}
+          QUEUE_TESTS_RESULT: ${{ needs.queue-tests.result }}
         run: |
+          RESULTS="$STATIC $TEST $COVERAGE $BUILD $QUEUE_PATHS_RESULT $QUEUE_TESTS_RESULT"
           echo "Results: $RESULTS"
-          for r in $RESULTS; do
+          if [ "$QUEUE_TESTS_RESULT" = "skipped" ] && [ "$QUEUE_PATHS_RESULT" = "success" ] && [ "$QUEUE_RUN" = "false" ]; then
+            QUEUE_TESTS_RESULT=success
+          fi
+          for r in "$STATIC" "$TEST" "$COVERAGE" "$BUILD" "$QUEUE_PATHS_RESULT" "$QUEUE_TESTS_RESULT"; do
             if [ "$r" != "success" ]; then
               echo "::error::A job of the check did not end in success: $RESULTS"
               exit 1

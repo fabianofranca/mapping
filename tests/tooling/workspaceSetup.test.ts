@@ -1,16 +1,14 @@
 // @vitest-environment node
 // Stage #681, phase WA2: `examples/workspace/setup.sh` brings the whole workspace to the version of
 // the tag (server, skill, AGENTS.md block and the script itself). Each test runs the real script
-// against a fake "release" on `file://` assembled by `workspaceAssets.mjs`.
-import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+// against a fake "release" on `file://` assembled by `workspaceAssets.mjs`. The release download
+// cases are in `workspaceSetupDownload.test.ts` and `workspaceSetupDownloadRetry.test.ts` (stage #4717, phase A2).
+import { spawnSync } from 'node:child_process';
 import {
-  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -19,182 +17,44 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { buildWorkspaceAssets } from '../../scripts/release/workspaceAssets.mjs';
 
-const REPO = process.cwd();
-const SKELETON = join(REPO, 'examples/workspace');
-const BEGIN =
-  '<!-- mapping:begin (gerenciado pelo setup.sh; não edite entre estas linhas) -->';
-const END = '<!-- mapping:end -->';
-const OLD_AGENTS = readFileSync(
-  join(REPO, 'tests/fixtures/workspace/AGENTS.old.md'),
-  'utf8',
-);
-const REAL_SETUP = readFileSync(join(SKELETON, 'setup.sh'), 'utf8');
-const REAL_AGENTS = readFileSync(join(SKELETON, 'AGENTS.md'), 'utf8');
-const BLOCK = `${REAL_AGENTS.slice(REAL_AGENTS.indexOf(BEGIN), REAL_AGENTS.indexOf(END) + END.length)}\n`;
-const RELEASE_SKILL = '# skill from the release\n';
-const RAW_SKILL = '# skill from raw (main)\n';
-const RELEASE_WATCHER = '// watcher from the release\n';
-const OLD_WATCHER = '// watcher copied by hand, old\n';
-const RELEASE_WATCH_SKILL = '# watch skill from the release\n';
-const OLD_WATCH_SKILL = '# old watch skill\n';
-const WATCH_DIR = '.agents/skills/watch-conversations';
-const RELEASE_SCREEN_SKILL = '# screen skill from the release\n';
-const OLD_SCREEN_SKILL = '# old screen skill\n';
-const SCREEN_DIR = '.agents/skills/screen-builder';
-const RELEASE_EXTRACTOR = '// extractor from the release\n';
-const OLD_EXTRACTOR = '// old extractor\n';
-
-const dirs: string[] = [];
-afterEach(() => {
-  while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
-});
-const tmp = (name: string): string => {
-  const dir = mkdtempSync(join(tmpdir(), `wa-setup-${name}-`));
-  dirs.push(dir);
-  return dir;
-};
-const sha = (data: string | Buffer): string =>
-  createHash('sha256').update(data).digest('hex');
-
-/** The real `setup.sh` with a line that counts the runs, right after `set -euo pipefail`. */
-const COUNTED = REAL_SETUP.replace(
-  'set -euo pipefail\n',
-  'set -euo pipefail\n[ -z "${MAPPING_TEST_COUNT:-}" ] || echo run >> "$MAPPING_TEST_COUNT"\n',
-);
-const LOCAL_SETUP = `${COUNTED}# old version, only to differ\n`;
-
-interface Env {
-  release: string;
-  raw: string;
-  ws: string;
-  count: string;
-}
-
-interface Options {
-  /** Release files not to publish (nor their `.sha256`). */
-  omit?: string[];
-  /** Does not copy the local `setup.sh` to the workspace. */
-  noLocalSetup?: boolean;
-  /** Source of the release's `mapping-mcp.js` (default: answers `--version` only). */
-  server?: string;
-}
-
-/** Builds a fake release, a fake raw and a copy of the skeleton as the workspace. */
-function setup(options: Options = {}): Env {
-  const root = tmp('root');
-  mkdirSync(join(root, 'examples/workspace'), { recursive: true });
-  mkdirSync(join(root, '.agents/skills/spec-author'), { recursive: true });
-  writeFileSync(join(root, 'examples/workspace/setup.sh'), COUNTED);
-  writeFileSync(join(root, 'examples/workspace/AGENTS.md'), REAL_AGENTS);
-  writeFileSync(join(root, '.agents/skills/spec-author/SKILL.md'), RELEASE_SKILL);
-  writeFileSync(join(root, 'examples/workspace/watch-comments.mjs'), RELEASE_WATCHER);
-  mkdirSync(join(root, 'examples/workspace', WATCH_DIR), { recursive: true });
-  writeFileSync(
-    join(root, 'examples/workspace', WATCH_DIR, 'SKILL.md'),
-    RELEASE_WATCH_SKILL,
-  );
-  mkdirSync(join(root, 'examples/workspace', SCREEN_DIR), { recursive: true });
-  writeFileSync(
-    join(root, 'examples/workspace', SCREEN_DIR, 'SKILL.md'),
-    RELEASE_SCREEN_SKILL,
-  );
-  const release = join(tmp('release'), 'rel');
-  buildWorkspaceAssets(release, root);
-  const server =
-    options.server ??
-    "if (process.argv.includes('--version')) console.log('0.0.0-test');\n";
-  writeFileSync(join(release, 'mapping-mcp.js'), server);
-  writeFileSync(
-    join(release, 'mapping-mcp.js.sha256'),
-    `${sha(server)}  mapping-mcp.js\n`,
-  );
-  writeFileSync(join(release, 'mapping-signature.mjs'), RELEASE_EXTRACTOR);
-  writeFileSync(
-    join(release, 'mapping-signature.mjs.sha256'),
-    `${sha(RELEASE_EXTRACTOR)}  mapping-signature.mjs\n`,
-  );
-  for (const name of options.omit ?? []) {
-    rmSync(join(release, name));
-    rmSync(join(release, `${name}.sha256`));
-  }
-  const raw = tmp('raw');
-  mkdirSync(join(raw, '.agents/skills/spec-author'), { recursive: true });
-  writeFileSync(join(raw, '.agents/skills/spec-author/SKILL.md'), RAW_SKILL);
-  const ws = tmp('ws');
-  cpSync(SKELETON, ws, { recursive: true, filter: (src) => !src.endsWith('setup.sh') });
-  // The skeleton carries the skill source; a workspace starts without its installed copy.
-  rmSync(join(ws, WATCH_DIR), { recursive: true, force: true });
-  rmSync(join(ws, SCREEN_DIR), { recursive: true, force: true });
-  if (!options.noLocalSetup) {
-    writeFileSync(join(ws, 'setup.sh'), LOCAL_SETUP);
-    chmodSync(join(ws, 'setup.sh'), 0o755);
-  }
-  return { release, raw, ws, count: join(tmp('count'), 'count') };
-}
-
-/** Runs the workspace `setup.sh` (synchronous: `file://` needs no server). */
-function run(env: Env, args: string[] = [], extraEnv: Record<string, string> = {}) {
-  const result = spawnSync('bash', ['setup.sh', ...args], {
-    cwd: env.ws,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      MAPPING_RELEASE_BASE: `file://${env.release}`,
-      MAPPING_RAW_BASE: `file://${env.raw}`,
-      MAPPING_TEST_COUNT: env.count,
-      ...extraEnv,
-    },
-  });
-  return {
-    status: result.status,
-    out: result.stdout,
-    err: result.stderr,
-    all: result.stdout + result.stderr,
-  };
-}
-
-const executions = (env: Env): number =>
-  existsSync(env.count)
-    ? readFileSync(env.count, 'utf8').split('\n').filter(Boolean).length
-    : 0;
-
-/** Relative path -> hash of the content (or link target) of everything in the folder. */
-function snapshot(dir: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (current: string): void => {
-    for (const name of readdirSync(current)) {
-      const path = join(current, name);
-      const key = relative(dir, path);
-      const stat = lstatSync(path);
-      if (stat.isSymbolicLink()) out[key] = `link:${readlinkSync(path)}`;
-      else if (stat.isDirectory()) {
-        out[key] = 'dir';
-        walk(path);
-      } else out[key] = sha(readFileSync(path));
-    }
-  };
-  walk(dir);
-  return out;
-}
-
-const read = (env: Env, path: string): string => readFileSync(join(env.ws, path), 'utf8');
-const write = (env: Env, path: string, text: string): void => {
-  mkdirSync(join(env.ws, path, '..'), { recursive: true });
-  writeFileSync(join(env.ws, path), text);
-};
-const backups = (env: Env): string[] =>
-  readdirSync(env.ws).filter((name) => name.startsWith('AGENTS.md.bak-'));
-const leftovers = (env: Env): string[] =>
-  readdirSync(env.ws).filter(
-    (name) => name.startsWith('.mapping-setup.') || name === 'setup.sh.new',
-  );
+import {
+  cleanupTmp,
+  REPO,
+  BEGIN,
+  END,
+  OLD_AGENTS,
+  REAL_SETUP,
+  BLOCK,
+  RELEASE_SKILL,
+  RAW_SKILL,
+  RELEASE_WATCHER,
+  OLD_WATCHER,
+  RELEASE_WATCH_SKILL,
+  OLD_WATCH_SKILL,
+  WATCH_DIR,
+  RELEASE_SCREEN_SKILL,
+  OLD_SCREEN_SKILL,
+  SCREEN_DIR,
+  RELEASE_EXTRACTOR,
+  OLD_EXTRACTOR,
+  tmp,
+  sha,
+  COUNTED,
+  LOCAL_SETUP,
+  type Env,
+  setup,
+  run,
+  executions,
+  snapshot,
+  read,
+  write,
+  backups,
+  leftovers,
+} from '../support/workspaceSetup';
+afterEach(cleanupTmp);
 
 describe('new workspace (only setup.sh)', () => {
   it('downloads and checks server and skill, creates AGENTS.md and the skill link, and prints the summary', () => {
@@ -843,370 +703,6 @@ describe('what is never touched', () => {
     rmSync(join(env.ws, 'CLAUDE.md'), { force: true });
     run(env);
     expect(existsSync(join(env.ws, 'CLAUDE.md'))).toBe(false);
-  });
-});
-
-// Stage #877 (SD1): the release download shows the reason for the failure, retries and, when
-// GitHub answers 5xx or does not answer, uses the assets API. A local `node:http` server imitates
-// `github.com`, `api.github.com` and the assets CDN; the real `setup.sh` points to it through
-// `MAPPING_GITHUB_BASE` and `MAPPING_GITHUB_API`, without `MAPPING_RELEASE_BASE`.
-const SLOW = 40_000;
-
-interface MockOptions {
-  /** Status of the direct download (file, request number to that URL); 200 serves the file. */
-  direct?: (file: string, n: number) => number;
-  /** Status of the release JSON (`releases/latest` or `releases/tags/<tag>`). */
-  api?: number;
-  /** Status of the asset download through the API. */
-  asset?: number;
-  /** Assets whose content, through the API, comes out tampered. */
-  tamper?: string[];
-}
-
-interface Mock {
-  base: string;
-  calls: string[];
-  close: () => Promise<void>;
-}
-
-const REPO_PATH = '/fabianofranca/mapping';
-const API_PATH = '/api/repos/fabianofranca/mapping';
-
-async function startMock(env: Env, options: MockOptions = {}): Promise<Mock> {
-  const calls: string[] = [];
-  const counts = new Map<string, number>();
-  const names = readdirSync(env.release).sort();
-  const idOf = (name: string): number => names.indexOf(name) + 1;
-  const body = (name: string, tamper: boolean): Buffer => {
-    const data = readFileSync(join(env.release, name));
-    return tamper ? Buffer.concat([data, Buffer.from('tampered\n')]) : data;
-  };
-  const server: Server = createServer((req, res) => {
-    const url = req.url ?? '';
-    calls.push(`${req.method} ${url}`);
-    const n = (counts.get(url) ?? 0) + 1;
-    counts.set(url, n);
-    const send = (
-      status: number,
-      data: string | Buffer = 'error',
-      headers = {},
-    ): void => {
-      res.writeHead(status, headers);
-      res.end(data);
-    };
-    const direct = new RegExp(
-      `^${REPO_PATH}/releases/(?:latest/download|download/[^/]+)/([^/]+)$`,
-    ).exec(url);
-    if (direct) {
-      const file = direct[1] as string;
-      const status = options.direct?.(file, n) ?? 200;
-      if (status !== 200) return send(status);
-      return names.includes(file)
-        ? send(200, body(file, false))
-        : send(404, 'does not exist');
-    }
-    if (new RegExp(`^${API_PATH}/releases/(?:latest|tags/[^/]+)$`).test(url)) {
-      const status = options.api ?? 200;
-      if (status !== 200) return send(status);
-      const assets = names.map((name) => ({ name, id: idOf(name) }));
-      return send(200, JSON.stringify({ tag_name: 'mcp-v0.0.0', assets }), {
-        'content-type': 'application/json',
-      });
-    }
-    const asset = new RegExp(`^${API_PATH}/releases/assets/(\\d+)$`).exec(url);
-    if (asset) {
-      const status = options.asset ?? 200;
-      if (status !== 200) return send(status);
-      if (req.headers.accept !== 'application/octet-stream') return send(415);
-      return send(302, '', { location: `/cdn/${asset[1]}` });
-    }
-    const cdn = /^\/cdn\/(\d+)$/.exec(url);
-    if (cdn) {
-      const name = names[Number(cdn[1]) - 1] as string;
-      return send(200, body(name, options.tamper?.includes(name) ?? false));
-    }
-    return send(404);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return {
-    base,
-    calls,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-}
-
-/** Runs `setup.sh` pointing at the local server (asynchronous, so the server can answer). */
-function runMock(
-  env: Env,
-  base: string,
-  args: string[] = [],
-  extraEnv: Record<string, string> = {},
-): Promise<{ status: number | null; out: string; err: string; all: string }> {
-  const childEnv: Record<string, string | undefined> = {
-    ...process.env,
-    MAPPING_GITHUB_BASE: base,
-    MAPPING_GITHUB_API: `${base}/api`,
-    MAPPING_RAW_BASE: `file://${env.raw}`,
-    MAPPING_TEST_COUNT: env.count,
-    NO_PROXY: '127.0.0.1,localhost',
-    no_proxy: '127.0.0.1,localhost',
-    ...extraEnv,
-  };
-  delete childEnv.MAPPING_RELEASE_BASE;
-  Object.assign(childEnv, extraEnv);
-  return new Promise((resolve) => {
-    const child = spawn('bash', ['setup.sh', ...args], {
-      cwd: env.ws,
-      env: childEnv as NodeJS.ProcessEnv,
-    });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
-    child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()));
-    child.on('close', (status) => resolve({ status, out, err, all: out + err }));
-  });
-}
-
-const apiCalls = (mock: Mock): string[] => mock.calls.filter((c) => c.includes('/api/'));
-const releaseJsonCalls = (mock: Mock): string[] =>
-  mock.calls.filter((c) => /\/releases\/(latest|tags\/[^/]+)$/.test(c));
-
-describe('release download (stage #877)', () => {
-  it('the download message names the local base (MAPPING_RELEASE_BASE) and, otherwise, the release', async () => {
-    const local = setup();
-    const withBase = run(local, ['--no-self-update']);
-    expect(withBase.status, withBase.all).toBe(0);
-    expect(withBase.out).toContain(`Downloading from file://${local.release}...`);
-    expect(withBase.out).not.toContain('Downloading from release');
-
-    const env = setup();
-    const mock = await startMock(env, {});
-    try {
-      const result = await runMock(env, mock.base, ['--no-self-update']);
-      expect(result.out).toContain('Downloading from release latest...');
-    } finally {
-      await mock.close();
-    }
-  });
-
-  it(
-    '504 on the direct download and 200 on the API: installs through the second path, with the warning and sha256 checked',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, { direct: () => 504 });
-      try {
-        const result = await runMock(env, mock.base, ['--no-self-update']);
-        expect(result.status, result.all).toBe(0);
-        expect(result.err).toContain(
-          'direct download failed (HTTP 504); using the GitHub assets API',
-        );
-        expect(result.out).toContain('Server: 0.0.0-test');
-        expect(result.out).toContain('Skill: release');
-        expect(result.out).toContain('AGENTS.md:');
-        expect(read(env, 'tools/mapping-mcp.js')).toContain('0.0.0-test');
-        expect(read(env, '.agents/skills/spec-author/SKILL.md')).toBe(RELEASE_SKILL);
-        // The release JSON is read once per run, not once per file.
-        expect(releaseJsonCalls(mock)).toHaveLength(1);
-        expect(leftovers(env)).toEqual([]);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    '504 on both paths: error with the HTTP code, what to do, both codes, and the folder stays the same',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, { direct: () => 504, api: 504 });
-      try {
-        const before = snapshot(env.ws);
-        const result = await runMock(env, mock.base);
-        expect(result.status).not.toBe(0);
-        expect(result.err).toContain('GitHub did not respond (HTTP 504)');
-        expect(result.err).toContain('mapping-mcp.js');
-        expect(result.err).toContain('Try again in a few minutes');
-        expect(result.err).toContain('assets API');
-        expect(snapshot(env.ws)).toEqual(before);
-        expect(executions(env)).toBe(1);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    '404 on both paths: says the release does not include the file, without calling the API, folder the same',
-    async () => {
-      const env = setup({ omit: ['mapping-mcp.js'] });
-      const mock = await startMock(env);
-      try {
-        const before = snapshot(env.ws);
-        const result = await runMock(env, mock.base);
-        expect(result.status).not.toBe(0);
-        expect(result.err).toContain('does not include mapping-mcp.js (HTTP 404)');
-        expect(result.err).toContain('https://github.com/fabianofranca/mapping/releases');
-        expect(apiCalls(mock)).toEqual([]);
-        expect(snapshot(env.ws)).toEqual(before);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    'network failure (closed port): names the host and the curl reason, with no successful second path',
-    async () => {
-      const env = setup();
-      const closed = await startMock(env);
-      const base = closed.base;
-      await closed.close();
-      const before = snapshot(env.ws);
-      const result = await runMock(env, base);
-      expect(result.status).not.toBe(0);
-      expect(result.err).toContain('no response from 127.0.0.1');
-      expect(result.err).toContain('curl: (7)');
-      expect(result.err).toContain('Check the network');
-      expect(snapshot(env.ws)).toEqual(before);
-    },
-    SLOW,
-  );
-
-  it(
-    'temporary failure: 503 on the first attempt and 200 on the second installs without the second path',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, { direct: (_file, n) => (n === 1 ? 503 : 200) });
-      try {
-        const result = await runMock(env, mock.base, ['--no-self-update']);
-        expect(result.status, result.all).toBe(0);
-        expect(result.err).not.toContain('assets API');
-        expect(apiCalls(mock)).toEqual([]);
-        expect(result.out).toContain('Server: 0.0.0-test');
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    'with a tag, the second path reads releases/tags/<tag>',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, { direct: () => 504 });
-      try {
-        const result = await runMock(env, mock.base, ['mcp-v9.9.9', '--no-self-update']);
-        expect(result.status, result.all).toBe(0);
-        expect(mock.calls).toContain(`GET ${API_PATH}/releases/tags/mcp-v9.9.9`);
-        expect(mock.calls.some((c) => c.endsWith('/releases/latest'))).toBe(false);
-        expect(
-          mock.calls.some((c) =>
-            c.startsWith(`GET ${REPO_PATH}/releases/download/mcp-v9.9.9/`),
-          ),
-        ).toBe(true);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    'mismatching sha256 on the second path: "does not match" error and the folder stays the same',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, {
-        direct: () => 504,
-        tamper: ['mapping-mcp.js'],
-      });
-      try {
-        const before = snapshot(env.ws);
-        const result = await runMock(env, mock.base);
-        expect(result.status).not.toBe(0);
-        expect(result.err).toContain('does not match');
-        expect(snapshot(env.ws)).toEqual(before);
-        expect(leftovers(env)).toEqual([]);
-        expect(executions(env)).toBe(1);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    'MAPPING_RELEASE_BASE set: 5xx does not trigger the second path',
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, { direct: () => 504 });
-      try {
-        const before = snapshot(env.ws);
-        const result = await runMock(env, mock.base, [], {
-          MAPPING_RELEASE_BASE: `${mock.base}${REPO_PATH}/releases/latest/download`,
-        });
-        expect(result.status).not.toBe(0);
-        expect(result.err).toContain('HTTP 504');
-        expect(apiCalls(mock)).toEqual([]);
-        expect(snapshot(env.ws)).toEqual(before);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    'missing optional (404 of setup.sh): only warns "old release", now with the HTTP code',
-    async () => {
-      const env = setup({ omit: ['setup.sh'] });
-      const mock = await startMock(env);
-      try {
-        const result = await runMock(env, mock.base);
-        expect(result.status, result.all).toBe(0);
-        expect(result.err).toContain('does not include setup.sh');
-        expect(result.err).toContain('old release');
-        expect(result.err).toContain('HTTP 404');
-        expect(apiCalls(mock)).toEqual([]);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    "release SKILL.md down (5xx on both): error, without falling back to main's skill",
-    async () => {
-      const env = setup();
-      const mock = await startMock(env, {
-        direct: (file) => (file.startsWith('SKILL.md') ? 503 : 200),
-        asset: 504,
-      });
-      try {
-        const before = snapshot(env.ws);
-        const result = await runMock(env, mock.base);
-        expect(result.status).not.toBe(0);
-        expect(result.err).toContain('SKILL.md');
-        expect(result.err).toContain('HTTP 50');
-        expect(result.err).not.toContain('using the skill from main');
-        expect(snapshot(env.ws)).toEqual(before);
-      } finally {
-        await mock.close();
-      }
-    },
-    SLOW,
-  );
-
-  it('missing file on file://: the message also carries HTTP 404', () => {
-    const env = setup({ omit: ['mapping-mcp.js'] });
-    const result = run(env);
-    expect(result.status).not.toBe(0);
-    expect(result.err).toContain('does not include mapping-mcp.js (HTTP 404)');
   });
 });
 

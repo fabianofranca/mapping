@@ -1,7 +1,6 @@
 // @vitest-environment node
 // Phase QS2 (stage #3402, issue #3408): Mobile Markdown renderer (`render-md`) for
 // `README.md` and Control Tower in `painel.py`, plus `apply` batch exclusion.
-import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,8 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-30T12:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const HOLD_PAUSED = 'pausada pelo dono';
@@ -25,18 +24,13 @@ const CANARY_EVAL = 'em avaliação';
 let root = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function writeJson(filePath: string, data: unknown) {

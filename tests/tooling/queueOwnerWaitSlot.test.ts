@@ -1,13 +1,12 @@
 // @vitest-environment node
 // Phase CT2 (stage #3015, absorbed #3676): a stage `esperando dono` with a phase still open keeps its stage slot, and the queue's totals
 // (`paralelo` stage slots, `paralelo` x phase slots phase sessions) hold over a table of states. Real `painel.py` runs in temporary folders.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-03T10:00:00Z';
 const TIMEOUT = 30_000;
 const NA = 'n\u00e3o';
@@ -21,7 +20,8 @@ type Row = Record<string, unknown>;
 let dir = '';
 
 function run(args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function ok(...args: string[]): string {
