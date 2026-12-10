@@ -2,19 +2,17 @@
 // Phase FC1 (stage #1285): the queue panel keeps the ficha of each stage (`plan`), the child sessions
 // that owe a notice (`child`, `childAt`) and the fallback check (`reserve`), and the `show` summarizes
 // everything without printing the whole JSON, so the coordinator does not fill the context.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
-
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
+  return painelOk(args);
 }
 
 function runAt(now: string, ...args: string[]): string {

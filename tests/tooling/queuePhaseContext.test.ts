@@ -4,12 +4,12 @@
 // handoff on the sub-issue, the coordinator (or the orchestrator of a single stage) creates the
 // successor and archives the previous one, and the fifth session does not switch (PP2, stage
 // #1595: resume line in a single source, squash of the WIP and up to 5 sessions).
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { scriptMeasureProblems } from '../support/contextMeasure';
+import { painel } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const flow = readFileSync('docs/FLOW.md', 'utf8');
@@ -413,7 +413,6 @@ describe('PP3 — copies of the context-switch text compared (decision 8)', () =
 });
 
 describe('PP3 — skill panel commands run on a temporary panel (decision 8)', () => {
-  const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
   const NOW = '2026-11-12T10:00:00Z';
   const BEFORE = '2026-11-12T09:00:00Z';
   const SUBPROCESS_TIMEOUT = 30_000;
@@ -421,17 +420,14 @@ describe('PP3 — skill panel commands run on a temporary panel (decision 8)', (
   let dir = '';
 
   const panel = (now: string, ...args: string[]) => {
-    const r = spawnSync('python3', [SCRIPT, '--now', now, ...args], {
-      encoding: 'utf8',
-    });
-    expect(r.status, `${args.join(' ')}: ${r.stderr}`).toBe(0);
-    return r.stdout;
+    const r = painel(['--now', now, ...args]);
+    const result = { status: r.code, stdout: r.out, stderr: r.err };
+    expect(result.status, `${args.join(' ')}: ${result.stderr}`).toBe(0);
+    return result.stdout;
   };
   const batch = (now: string, text: string) => {
-    const r = spawnSync('python3', [SCRIPT, '--now', now, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: text,
-    });
+    const run = painel(['--now', now, 'apply', dir, '-'], { input: text });
+    const r = { status: run.code, stdout: run.out, stderr: run.err };
     expect(r.status, r.stderr).toBe(0);
   };
   const json = (name: string): Array<Record<string, unknown>> =>

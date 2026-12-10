@@ -1,14 +1,13 @@
 // @vitest-environment node
 // Phase PF1 (stage #1705): the queue panel shows every phase of the plan as soon as the ficha is written.
 // The `todo` state ("to do") only comes from the ficha (`fases=`), and every write completes the rows.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SKILL = '.claude/skills/implementar-fila/SKILL.md';
 const NOW = '2026-11-12T10:00:00Z';
 const TIMEOUT = 30_000;
@@ -20,11 +19,12 @@ type Row = Record<string, unknown>;
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function json(d: string, name: string): Row[] {

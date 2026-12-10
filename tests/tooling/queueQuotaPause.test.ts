@@ -2,13 +2,13 @@
 // Phase QL3 (stage #4470, decisions 14 and 16): a child paused by the usage limit (`wait="quota: until <ISO>" waitChild=<child>`) is
 // neither late nor waiting for the coordinator, keeps its stage slot and shows in `quota pauses:`; a lease that expires during that pause
 // is stale but not counted as an expiry; `claim` of the same runner on its stale lease keeps the attempt and its `emit` is `late`.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-03T10:00:00Z';
 const AFTER_UNTIL = '2026-12-03T11:00:00Z';
 const UNTIL = '2026-12-03T10:30:00Z';
@@ -27,10 +27,8 @@ type JsonObj = Record<string, unknown>;
 let dir = '';
 
 function runAt(now: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', now, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
+  const r = painel(['--now', now, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function ok(...args: string[]): string {

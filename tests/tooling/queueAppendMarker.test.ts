@@ -3,13 +3,12 @@
 // hold two stages when either side marks its citation as an addition, in every reader of the panel (`vagas:`, `começar agora:`,
 // the early start, the graph and `conflito`); the markers are ignored for a pair with a common or unknown format family or with
 // both schemas changed, and `phase-plan` does not read them.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-04T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const SHARED = 'tests/x.test.ts';
@@ -27,7 +26,8 @@ type GraphArrow = [string, string, string];
 let dir = '';
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {
@@ -268,10 +268,10 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
         'P2 | sub=#11 | effort=high | after=none | toca=src/model/types.ts (append)',
         'P3 | sub=#12 | effort=high | after=P1,P2 | toca=src/model/project.ts',
       ];
-      const plan = spawnSync('python3', [SCRIPT, '--now', NOW, 'phase-plan', '-'], {
-        encoding: 'utf8',
+      const p = painel(['--now', NOW, 'phase-plan', '-'], {
         input: rows.join('\n') + '\n',
       });
+      const plan = { status: p.code, stdout: p.out, stderr: p.err };
       expect(plan.status).toBe(1);
       expect(plan.stdout).toContain('invalid:');
       stage('#3', 'src/a.ts,(append),src/b.ts');
