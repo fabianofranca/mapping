@@ -28,6 +28,7 @@ import {
   type NewBranchOutcome,
   type NewBranchRequest,
 } from './gitNewBranch';
+import type { MergeCandidate, MergePlan, MergeRowInfo } from './gitMerge';
 import {
   EMPTY_ID,
   WORKING_ID,
@@ -40,6 +41,7 @@ import {
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
 export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
+export type { MergeCandidate, MergePlan, MergeRowInfo } from './gitMerge';
 export type {
   CommitFile,
   CommitOutcome,
@@ -149,6 +151,13 @@ export interface GitHistory {
    * the list after a write, so the new commit is on top and Uncommitted changes is gone.
    */
   commit(request: CommitRequest): Promise<CommitOutcome>;
+  /**
+   * What a row of the Merge branch list shows about its tip (decision 19): the commits ahead (capped), whether
+   * it is already merged and whether it touches the project. Reads commits only; `null` when the tip cannot be read.
+   */
+  mergeRowInfo(candidate: MergeCandidate): Promise<MergeRowInfo | null>;
+  /** The plan of merging `candidate` into the current branch (decisions 19 to 24). Writes nothing. */
+  planMerge(candidate: MergeCandidate): Promise<MergePlan>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -1017,6 +1026,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     createBranch,
     commitPlan,
     commit,
+    // Filled in by GW4's plan (src/store/gitMerge.ts).
+    mergeRowInfo: () => Promise.resolve(null),
+    planMerge: (candidate) => Promise.resolve({ status: 'error', candidate }),
     rows,
     done,
     shallow,
