@@ -1,3 +1,5 @@
 # Design in the app — [Não lançado] (épico `epic/design-in-app`, PR #4915, MCP minor, schema v30 unchanged)
 
 ## Adicionado
+
+- Design rule and topic texts in pt-BR (`src/i18n/design.ts`), `catalogDesign(catalog)` (the library's values, own rules and the generic rules by topic with the library's changes) and `topics` on `CatalogDocument` (phase B1, #4834).

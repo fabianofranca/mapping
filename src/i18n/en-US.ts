@@ -1,4 +1,5 @@
 import { catalogEnUS } from './catalog';
+import { designEnUS } from './design';
 import { modelMessagesEnUS } from './modelMessages';
 import { historyEnUS } from './history';
 import { reviewEnUS } from './review';
@@ -15,6 +16,7 @@ export const enUS = {
   ...perspectivesEnUS,
   ...pagesEnUS,
   ...catalogEnUS,
+  ...designEnUS,
   ...modelMessagesEnUS,
   'app.title': 'Mapping',
   'app.loading': 'Loading…',

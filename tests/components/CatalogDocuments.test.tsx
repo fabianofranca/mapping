@@ -28,12 +28,14 @@ const DOCS: readonly CatalogDocument[] = [
     name: 'Getting started',
     docText: '# Intro\n\nWelcome text. See [the button](mapping://m3-button).',
     docExternal: null,
+    topics: [],
   },
   {
     id: 'guide',
     name: 'Guide',
     docText: '---\nstatus: beta\ntags: [a]\n---\n\n> [!TIP]\n> Start here.',
     docExternal: null,
+    topics: [],
   },
   {
     id: 'motion',
@@ -45,6 +47,7 @@ const DOCS: readonly CatalogDocument[] = [
       repoUrl: REPO_URL,
       url: URL_FILE,
     },
+    topics: [],
   },
 ];
 

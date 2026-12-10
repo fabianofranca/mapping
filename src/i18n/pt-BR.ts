@@ -1,5 +1,6 @@
 import type { Dictionary } from './en-US';
 import { catalogPtBR } from './catalog';
+import { designPtBR } from './design';
 import { modelMessagesPtBR } from './modelMessages';
 import { historyPtBR } from './history';
 import { reviewPtBR } from './review';
@@ -14,6 +15,7 @@ export const ptBR: Dictionary = {
   ...perspectivesPtBR,
   ...pagesPtBR,
   ...catalogPtBR,
+  ...designPtBR,
   ...modelMessagesPtBR,
   'app.title': 'Mapping',
   'app.loading': 'Carregando…',
