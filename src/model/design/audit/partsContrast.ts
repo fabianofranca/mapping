@@ -142,7 +142,8 @@ function ratioOf(
   return { ratio: contrastRatio(color, backdrop), color };
 }
 
-const sameColor = (a: Rgb, b: Rgb): boolean => a.r === b.r && a.g === b.g && a.b === b.b;
+/** A fill whose ratio against the backdrop is under this one does not differ from it: it is no boundary. */
+const NO_BOUNDARY_RATIO = 1.05;
 
 /** The part with the lowest ratio, or `b` when there is no `a`. */
 const lower = (a: Failure | undefined, b: Failure): Failure =>
@@ -160,7 +161,7 @@ function partOf(part: Part, read: Read, ground: Ground): Failure | 'passes' | un
   const { ratio, color } = ratioOf(read.solid, ground.opacity, ground.backdrop);
   if (ratio >= ground.min) return 'passes';
   // A fill that does not differ from the backdrop is no boundary; a stroke or an icon always is a part.
-  if (part === 'fill' && sameColor(color, ground.backdrop)) return undefined;
+  if (part === 'fill' && ratio < NO_BOUNDARY_RATIO) return undefined;
   return { part, ratio, color, background: ground.backdrop };
 }
 
@@ -312,6 +313,10 @@ function judgeMode(
   return out;
 }
 
+/** The failure with the lowest ratio across the modes it fails in. */
+const worstOf = (failing: readonly { failure: Failure }[]): Failure =>
+  failing.map((f) => f.failure).reduce((a, b) => (b.ratio < a.ratio ? b : a));
+
 function findingOf(
   marking: Marking,
   failure: Failure,
@@ -375,7 +380,7 @@ export function contrastPartsLow(input: CheckInput): CheckRun {
     findings.push(
       findingOf(
         marking,
-        failing[0]!.failure,
+        worstOf(failing),
         min,
         failing.map((f) => f.mode),
         active,
