@@ -33,8 +33,8 @@ npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
 npm run perf:batch # like perf:mcp, R75.13's batch
 npm run perf:catalog # like perf:app; needs `build`
 npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build, PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
-npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server, stage 3a)
-npm run dev:viewer # demo of the embeddable viewer in a React host (viewer/demo)
+npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server)
+npm run dev:viewer # demo of the embeddable viewer in a React host
 npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js, types/)
 npm run build:example # generates examples/full-example.zip and examples/full-example/specs/
 npm run build:guide # generates public/guide/index.html (the guide; `npm run build` runs it; a test checks it)

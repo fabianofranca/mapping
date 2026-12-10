@@ -1,4 +1,4 @@
-# Creation at scale: slot creation speed — [Não lançado] (épico `epic/slot-creation-speed`, PR #4928, MCP 0.120.1, schema v30 unchanged)
+# Creation at scale: slot creation speed — 2026-12-10 (épico `epic/slot-creation-speed`, PR #4928, MCP 0.121.2, schema v30 unchanged)
 
 ## Adicionado
 
