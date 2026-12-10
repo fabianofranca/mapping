@@ -20,3 +20,4 @@
 - **Apply and commit…** in `ReviewHeader` (`src/ui/review/ReviewHeader.tsx`) for the merge proposal: commits the merge once the proposal is no longer open.
 - **Commit dialog's merge variant** (`CommitDialog`, `src/ui/history/CommitDialog.tsx`): the message prefilled with the merge's `MERGE_MSG` and the two parents.
 - **Status bar item** for the merge in progress (new; the status bar is outside this list's files).
+- GW6 adds no component or token: the visual pass of R107 checks the strip, the New branch and Merge branch dialogs, the terminal dialog, the review with **Apply and commit…**, the commit dialog, the notice and the status bar item at 1280×720 and 900×720 in both themes. These records are complete.
