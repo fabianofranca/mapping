@@ -897,6 +897,9 @@ button.tree-toggle:hover {
   justify-content: space-between;
   gap: var(--space-0-5) var(--space-2);
   min-height: var(--row-height);
+  /* A vertical swipe scrolls the list; a horizontal one is the Palette drag (src/app/paletteDrag.ts). */
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .library-type-style {
@@ -1636,4 +1639,10 @@ button.tree-toggle:hover {
   white-space: nowrap;
   background: var(--color-accent);
   border-radius: var(--radius-full);
+}
+
+/* A windowed table (the List, stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
+.list-spacer td {
+  padding: 0;
+  border: 0;
 }

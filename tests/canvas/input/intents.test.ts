@@ -330,6 +330,12 @@ describe('isRepeatTap', () => {
     expect(isRepeatTap({ x: 0, y: 0 }, { x: 10, y: 0 }, 1)).toBe(true);
     expect(isRepeatTap({ x: 0, y: 0 }, { x: 10, y: 0 }, 2)).toBe(false);
   });
+
+  it('takes the distance: the finger repeats within 24 px, the default does not', () => {
+    expect(isRepeatTap({ x: 0, y: 0 }, { x: 20, y: 0 }, 1)).toBe(false);
+    expect(isRepeatTap({ x: 0, y: 0 }, { x: 20, y: 0 }, 1, 24)).toBe(true);
+    expect(isRepeatTap({ x: 0, y: 0 }, { x: 30, y: 0 }, 1, 24)).toBe(false);
+  });
 });
 
 describe('resize handles of a materialized marking (stage #3136, MZ4, decision 19)', () => {

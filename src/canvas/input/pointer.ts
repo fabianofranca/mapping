@@ -88,6 +88,14 @@ import {
   type IntentContext,
   type RemovedHit,
 } from './intents';
+import { LongPress } from './longPress';
+import {
+  isDoubleTap,
+  TOUCH_ARROW_TOLERANCE,
+  TOUCH_DRAG_THRESHOLD,
+  TOUCH_HANDLE_RADIUS,
+  TOUCH_TAP_REPEAT_DISTANCE,
+} from './touch';
 
 export interface PointerInputOptions {
   readonly container: HTMLElement;
@@ -150,6 +158,14 @@ const MOVE_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'arrow-route',
 ]);
 
+/** Intents of a handle: a held press on one keeps its drag (it does not become the rectangle). */
+const HANDLE_INTENTS: ReadonlySet<Intent['kind']> = new Set([
+  'resize-marking',
+  'resize-image',
+  'arrow-link',
+  'arrow-handle',
+]);
+
 /** Arrow gestures that pull a line to a marking: the cursor is the aim one. */
 const AIM_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'arrow-link',
@@ -188,6 +204,8 @@ export class PointerInput {
    * consecutive clicks: every touch that stops being a click (drag, cancel, pinch) resets it.
    */
   private lastTap: Point | null = null;
+  /** The last touch tap (screen point and time), for the double tap (decision 15 of #4733). */
+  private lastTouchTap: { readonly p: Point; readonly at: number } | null = null;
   /** When a link was last opened (`performance.now()`), so a double click opens it once. */
   private lastLinkOpen = -Infinity;
   /** Type of the last pointer pressed: the `contextmenu` of a long touch is not the mouse's. */
@@ -201,6 +219,9 @@ export class PointerInput {
    * the first touch selected, that is, the selection from before the second.
    */
   private selectionBeforeTap: Selection = null;
+
+  /** The long-press timer of the touch press in progress (decision 12 of #4733). */
+  private readonly longPress = new LongPress(() => this.onHold());
 
   constructor(options: PointerInputOptions) {
     this.o = options;
@@ -268,6 +289,7 @@ export class PointerInput {
 
   /** Undoes a half-done store gesture. */
   destroy(): void {
+    this.longPress.disarm();
     if (isStoreGesture(this.gesture)) this.o.actions.cancelGesture();
   }
 
@@ -338,7 +360,7 @@ export class PointerInput {
     return this.o.ui.editing.peek();
   }
 
-  private context(rectSelect = false): IntentContext {
+  private context(rectSelect = false, touch = false): IntentContext {
     const { ui, derived } = this.o;
     const project = this.project();
     return {
@@ -354,6 +376,7 @@ export class PointerInput {
       zoom: this.o.viewport.scale,
       spaceDown: this.o.spaceDown(),
       rectSelect,
+      touch,
       perspectiveOpen: this.o.perspectiveOpen?.() ?? false,
     };
   }
@@ -366,12 +389,16 @@ export class PointerInput {
 
   /** The arrows and the zoom for the touch chain (`hitChain`). */
   private arrowHit(project: Project | null): ArrowHit {
-    return { shapes: this.arrowShapes(project), zoom: this.o.viewport.scale };
+    const shapes = this.arrowShapes(project);
+    const { scale: zoom } = this.o.viewport;
+    return this.lastPointerType === 'touch'
+      ? { shapes, zoom, tolerance: TOUCH_ARROW_TOLERANCE }
+      : { shapes, zoom };
   }
 
   /** Intent of a drag starting at `p` (screen); `rectSelect`: Shift pressed with the mouse. */
-  private intentAt(p: Point, rectSelect = false): Intent {
-    return intentAt(this.context(rectSelect), this.o.viewport.toCanvas(p));
+  private intentAt(p: Point, rectSelect = false, touch = false): Intent {
+    return intentAt(this.context(rectSelect, touch), this.o.viewport.toCanvas(p));
   }
 
   /** Mouse Shift+drag (left button) outside review makes the selection rectangle. */
@@ -390,15 +417,9 @@ export class PointerInput {
     // The pin wins over the marking below, and the Comment click does not start a gesture:
     // dragging pans.
     if (this.o.ui.commentArm.peek() !== null || this.pinUnder(p)) return { kind: 'pan' };
-    const intent = this.intentAt(p, this.wantsRectSelect(e));
-    // On a touch screen, dragging over an item (free or locked) pans, like scrolling the
-    // page; handles (resize) and Draw mode stay direct, and the mouse does not change.
-    const dragsItem =
-      intent.kind === 'locked' ||
-      intent.kind === 'move-marking' ||
-      intent.kind === 'move-image' ||
-      intent.kind === 'move-items';
-    return e.pointerType === 'touch' && dragsItem ? { kind: 'pan' } : intent;
+    // A finger moves the selected item and pans anywhere else (decisions 1 and 8 of #4733);
+    // the mouse and the pen keep their behavior (decision 9).
+    return this.intentAt(p, this.wantsRectSelect(e), e.pointerType === 'touch');
   }
 
   private onPointerDown(e: PointerEvent): void {
@@ -414,8 +435,11 @@ export class PointerInput {
     }
 
     if (this.pointers.size >= 2) {
+      this.longPress.disarm();
+      this.o.state.pressRing.value = null;
       this.cancelInteraction();
       this.lastTap = null; // The pinch restarts the click cycle.
+      this.lastTouchTap = null;
       this.gesture = { kind: 'pinch' };
       this.gestureState = stepGesture(this.gestureState, {
         type: 'second-pointer',
@@ -430,11 +454,59 @@ export class PointerInput {
       button: e.button,
       intent,
     };
+    const touch = e.pointerType === 'touch';
     this.gestureState = stepGesture(IDLE, {
       type: 'down',
       point: p,
       direct: dragModeOf(intent),
+      threshold: touch ? TOUCH_DRAG_THRESHOLD : undefined,
     }).state;
+    if (touch && e.button === 0 && this.holdAllowed(p)) this.longPress.arm(p);
+  }
+
+  /** A long press counts outside review, with no pin under the finger and with Comment not armed. */
+  private holdAllowed(p: Point): boolean {
+    if (this.o.reviewing?.() ?? false) return false;
+    return this.o.ui.commentArm.peek() === null && !this.pinUnder(p);
+  }
+
+  /** The timer fired: the press becomes a held one (decision 12 of #4733). */
+  private onHold(): void {
+    const g = this.gesture;
+    if (g?.kind !== 'pending') return;
+    const handle = HANDLE_INTENTS.has(g.intent.kind);
+    const mode = handle ? dragModeOf(g.intent) : 'select';
+    const next = stepGesture(this.gestureState, { type: 'hold', mode });
+    if (next.state.phase !== 'held') return;
+    this.gestureState = next.state;
+    if (!handle) g.intent = { kind: 'select-rect' };
+    this.o.state.pressRing.value = this.o.viewport.toCanvas(g.start);
+  }
+
+  /** The finger of a held press went up without moving: the context menu opens at it. */
+  private openHeldMenu(e: PointerEvent): void {
+    const { ui, viewport } = this.o;
+    const at = viewport.toCanvas(viewport.screenPoint(e));
+    ui.canvasMenu.value = null;
+    const picked = tapSelection(
+      this.project(),
+      ui.selection.peek(),
+      this.o.derived.markingVisibility.peek(),
+      at,
+      false,
+      this.arrowHit(this.project()),
+      this.o.containerTitles?.(),
+    );
+    if (picked && !isItemSelected(peekSelectedItems(ui), picked))
+      ui.selection.value = picked;
+    const menu = canvasMenuAt(
+      this.project(),
+      picked,
+      at,
+      { x: e.clientX, y: e.clientY },
+      this.o.openPageId?.(),
+    );
+    if (menu) ui.canvasMenu.value = menu;
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -463,9 +535,11 @@ export class PointerInput {
 
     switch (g.kind) {
       case 'pending': {
+        this.longPress.move(p);
         const step = stepGesture(this.gestureState, { type: 'move', point: p });
         this.gestureState = step.state;
         if (step.effect.kind === 'start-drag') {
+          this.o.state.pressRing.value = null;
           this.lastTap = null; // Stopped being a click: the next click restarts the cycle.
           this.gesture = this.startDrag(g.pointerId, g.start, g.intent);
           this.onPointerMove(e);
@@ -852,16 +926,20 @@ export class PointerInput {
     if (g.pointerId !== e.pointerId) return;
     const { actions } = this.o;
     this.gesture = null;
+    this.longPress.disarm();
+    this.o.state.pressRing.value = null;
     const step = stepGesture(this.gestureState, { type: cancelled ? 'cancel' : 'up' });
     this.gestureState = step.state;
+    if (step.effect.kind === 'menu') this.openHeldMenu(e);
     if (g.kind === 'pending' && step.effect.kind === 'tap') {
       // The short middle-button click is just the start of a pan: it neither selects nor places the
       // pin.
-      if (g.button !== 1) this.tap(step.effect.at, this.pressShift);
+      if (g.button !== 1) this.tap(step.effect.at, this.pressShift, this.lastPointerType);
     } else {
       // A drag (or cancel) in the middle of a double click undoes it and restarts the cycle.
       this.selectionBeforeTap = null;
       this.lastTap = null;
+      this.lastTouchTap = null;
     }
     if (isStoreGesture(g)) {
       // Cancelled: back to the project from before the gesture. Otherwise, the final operation
@@ -1016,13 +1094,38 @@ export class PointerInput {
    * Selects by the click at `p` (screen); clicking again on the same point goes up to the parent.
    * With the multi-select modifier (`shift`: Shift, Ctrl or Cmd), toggles the first item under
    * the point in the selection (without the go-to-parent cycle); in the void, Shift changes
-   * nothing. In review, Shift+click is a simple click.
+   * nothing. In review, Shift+click is a simple click. A finger (`pointerType` `touch`) with two
+   * or more items selected does the same without a modifier, and clears the selection in the void
+   * (decision 14 of #4733); two quick finger taps are a double tap (decision 15).
    */
-  private tap(p: Point, shift: boolean): void {
+  private tap(p: Point, shift: boolean, pointerType = 'mouse'): void {
+    const touch = pointerType === 'touch';
+    const reviewing = this.o.reviewing?.() ?? false;
+    const multi = touch && !reviewing && peekSelectedItems(this.o.ui).length >= 2;
+    const double = touch && this.registerTouchTap(p, multi, reviewing);
+    const consumed = this.tapSelect(p, shift, multi);
+    if (double && !consumed) this.doubleAction(p, this.selectionBeforeTap);
+  }
+
+  /**
+   * Records the finger tap at `p`; `true` if it is the second of a double tap. A tap that toggles
+   * the multi-selection (`multi`) or in review never makes one.
+   */
+  private registerTouchTap(p: Point, multi: boolean, reviewing: boolean): boolean {
+    const now = performance.now();
+    const last = this.lastTouchTap;
+    const double =
+      !multi && !reviewing && isDoubleTap(last?.p ?? null, last?.at ?? 0, p, now);
+    this.lastTouchTap = double || multi ? null : { p, at: now };
+    return double;
+  }
+
+  /** `true` if the tap was consumed by a comment pin or a link (no double tap on top of it). */
+  private tapSelect(p: Point, shift: boolean, multi: boolean): boolean {
     const { ui, derived, viewport } = this.o;
     const c = viewport.toCanvas(p);
     this.selectionBeforeTap = ui.selection.peek();
-    if (this.tapComment(c)) return;
+    if (this.tapComment(c)) return true;
     // A link of the selected marking opens and leaves the selection as it is (the first click on an unselected
     // marking has no link yet, so it selects as before); Shift is the multi-select click.
     const href = shift ? null : this.linkUnder(p);
@@ -1034,7 +1137,7 @@ export class PointerInput {
         this.lastLinkOpen = now;
         this.o.openLink?.(href);
       }
-      return;
+      return true;
     }
     // A click on a handle (link, of the selected arrow, or resize) does not change the selection: the
     // double click on a waypoint removes it, and the first click must not take the arrow out of
@@ -1042,24 +1145,19 @@ export class PointerInput {
     const onHandle = this.intentAt(p).kind;
     if (!shift && KEEPS_SELECTION.has(onHandle)) {
       this.lastTap = null;
-      return;
+      return false;
     }
-    if (shift && !(this.o.reviewing?.() ?? false)) {
+    if ((shift || multi) && !(this.o.reviewing?.() ?? false)) {
       this.lastTap = null; // A later simple click does not continue the cycle.
-      const project = this.project();
-      const first =
-        project &&
-        hitChain(
-          project,
-          derived.markingVisibility.peek(),
-          c,
-          this.arrowHit(project),
-          this.o.containerTitles?.(),
-        )[0];
-      if (first) toggleSelectedItem(ui, first);
-      return;
+      this.toggleAt(c, multi);
+      return false;
     }
-    const repeat = isRepeatTap(this.lastTap, c, viewport.scale);
+    const repeat = isRepeatTap(
+      this.lastTap,
+      c,
+      viewport.scale,
+      this.lastPointerType === 'touch' ? TOUCH_TAP_REPEAT_DISTANCE : undefined,
+    );
     this.lastTap = c;
     ui.selection.value = tapSelection(
       this.project(),
@@ -1071,28 +1169,52 @@ export class PointerInput {
       this.o.containerTitles?.(),
       this.o.removedHits?.(),
     );
+    return false;
+  }
+
+  /** Toggles the first item under `c` in the selection; in the void a finger (`clears`) empties it. */
+  private toggleAt(c: Point, clears: boolean): void {
+    const { ui, derived } = this.o;
+    const project = this.project();
+    const first =
+      project &&
+      hitChain(
+        project,
+        derived.markingVisibility.peek(),
+        c,
+        this.arrowHit(project),
+        this.o.containerTitles?.(),
+      )[0];
+    if (first) toggleSelectedItem(ui, first);
+    else if (clears) ui.selection.value = null;
+  }
+
+  /** The browser's double click (the mouse; a touch has its own, `registerTouchTap`). */
+  private onDoubleClick(e: MouseEvent): void {
+    this.lastTap = null;
+    if (isMultiSelectClick(e) || this.lastPointerType === 'touch') return;
+    this.doubleAction(this.o.viewport.screenPoint(e), this.selectionBeforeTap);
   }
 
   /**
-   * Double click (Navigate, mouse): selects the marking with its content (the markings that
-   * cover it and, for a canvas marking, the member containers with their markings), with the
-   * marking as primary. On a container, it only returns the selection to it (the second touch of
-   * the double click had already gone up one step in the chain). The next click restarts the cycle.
+   * What a double click or a double tap (at `p`, screen) does (`target` is what the first one
+   * selected): selects the marking with its content (the markings that cover it and, for a canvas
+   * marking, the member containers with their markings), with the marking as primary. On a
+   * container, it only returns the selection to it (the second touch had already gone up one step
+   * in the chain). On an arrow, removes the waypoint at `p`. The next click restarts the cycle.
    */
-  private onDoubleClick(e: MouseEvent): void {
+  private doubleAction(p: Point, target: Selection): void {
     const { ui } = this.o;
-    this.lastTap = null;
     const project = this.project();
-    const target = this.selectionBeforeTap;
-    if (isMultiSelectClick(e) || this.lastPointerType === 'touch' || !project || !target)
-      return;
+    this.lastTap = null;
+    if (!project || !target) return;
     if (this.o.reviewing?.()) return;
     // Draw (Edit only) makes a double click mean nothing; in View the mode is always Navigate.
     if (ui.editing.peek() && ui.mode.peek() !== 'navigate') return;
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
       // Removing a waypoint is Edit-only (stage #3181, decision 12); in a perspective it edits only that view.
-      if (ui.editing.peek()) this.removeWaypointAt(e, project, target.id);
+      if (ui.editing.peek()) this.removeWaypointAt(p, project, target.id);
       return;
     }
     if (target.kind === 'marking') {
@@ -1110,17 +1232,23 @@ export class PointerInput {
    * `elbow` arrow, goes back to the default route (empty `points`). Outside a point or segment,
    * or with the arrow locked or the project read-only, does nothing.
    */
-  private removeWaypointAt(e: MouseEvent, project: Project, arrowId: string): void {
+  private removeWaypointAt(p: Point, project: Project, arrowId: string): void {
     const { viewport, actions, store, ui } = this.o;
     const arrow = projectIndex(project).arrows.get(arrowId);
     const shape = arrow && arrowShape(project, arrow);
     if (!arrow || !shape || store.readOnly.peek() || !canEditArrow(project, arrowId))
       return;
-    const handle = arrowHandleAt(
-      shape,
-      viewport.toCanvas(viewport.screenPoint(e)),
-      viewport.scale,
-    );
+    // The finger's reach, as `intentAt` uses for the same press.
+    const handle =
+      this.lastPointerType === 'touch'
+        ? arrowHandleAt(
+            shape,
+            viewport.toCanvas(p),
+            viewport.scale,
+            TOUCH_HANDLE_RADIUS,
+            TOUCH_ARROW_TOLERANCE,
+          )
+        : arrowHandleAt(shape, viewport.toCanvas(p), viewport.scale);
     if (handle?.kind !== 'point' && handle?.kind !== 'segment') return;
     const result = actions.setArrowRoute(
       arrowId,

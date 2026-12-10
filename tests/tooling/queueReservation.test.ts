@@ -1068,10 +1068,10 @@ describe(
       const defaultState = queueStateDir(cloneA, 'default');
       const mariaState = queueStateDir(cloneA, mariaKey);
 
-      // With no reservations, README has no `## Reservations` section
+      // With no reservations, README has no `Reservations` section
       const mdEmpty = runPainel('render-md', defaultState);
       expect(mdEmpty.status, mdEmpty.stderr).toBe(0);
-      expect(mdEmpty.stdout).not.toContain('## Reservations');
+      expect(mdEmpty.stdout).not.toContain('<summary>Reservations');
 
       // Default takes #801 (at 10:00Z -> expires 16:00Z, will be expired at 17:00Z)
       // and #802 (at 10:00Z, started -> stays started at 17:00Z)
@@ -1139,14 +1139,14 @@ describe(
       expect(showDefault.stdout).toMatch(/^reservations: .*#801.*#802/m);
       expect(showDefault.stdout).toMatch(/^without reservation: #804$/m);
 
-      // README at 17:00Z has `## Reservations` and shows expired as `expired`
+      // README at 17:00Z has `Reservations` and shows expired as `expired`
       const mdWithRes = runPainelWithNow(
         '2026-12-07T17:00:00Z',
         'render-md',
         defaultState,
       );
       expect(mdWithRes.status, mdWithRes.stderr).toBe(0);
-      expect(mdWithRes.stdout).toContain('## Reservations');
+      expect(mdWithRes.stdout).toContain('<summary>Reservations');
       expect(mdWithRes.stdout).toContain('#801');
       expect(mdWithRes.stdout).toContain('expired');
       expect(mdWithRes.stdout).toContain('#802');
@@ -1324,7 +1324,9 @@ describe(
       const readmeAfterDrop = readFileSync(path.join(cloneB, 'README.md'), 'utf8');
       expect(readmeAfterDrop).not.toContain('[#920]');
       expect(readmeAfterDrop).not.toContain('Own drop stage');
-      expect(readmeAfterDrop.split('## Reservations')[1] ?? '').not.toContain('#920');
+      expect(readmeAfterDrop.split('<summary>Reservations')[1] ?? '').not.toContain(
+        '#920',
+      );
       expect(readmeAfterDrop).toContain('dropped #920');
 
       // 2. Maria takes #922, adds a row, pushes; default force-drops #922
@@ -1380,7 +1382,9 @@ describe(
       const readmeAfterForce = readFileSync(path.join(cloneB, 'README.md'), 'utf8');
       expect(readmeAfterForce).not.toContain('[#922]');
       expect(readmeAfterForce).not.toContain('Maria force drop stage');
-      expect(readmeAfterForce.split('## Reservations')[1] ?? '').not.toContain('#922');
+      expect(readmeAfterForce.split('<summary>Reservations')[1] ?? '').not.toContain(
+        '#922',
+      );
       expect(readmeAfterForce).toContain('dropped #922 (force by queue default)');
 
       // 3. After TTL expires, maria takes #921; default runs renew -> refreshes default meta.json and README.md

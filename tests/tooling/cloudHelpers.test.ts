@@ -64,6 +64,11 @@ const EXPECTED_EXPORTS = [
   'selectFolder',
   'state',
   'temposFromDir',
+  'touchDrag',
+  'touchHold',
+  'touchPinch',
+  'touchTap',
+  'TOUCH_HOLD_MS',
   'temposFromLog',
   'formatTempos',
   'formatHelp',
@@ -3414,5 +3419,140 @@ describe('allowPermission on the cloud image (CL1 of #4150, finding TOOL)', () =
     const code = codeLines(read(ATSPI_ALLOW));
     expect(code).toMatch(/'push button'/);
     expect(code).toMatch(/'button'/);
+  });
+});
+
+// Stage #4733 (T6): the touch helpers send CDP `Input.dispatchTouchEvent` on the app page.
+describe('touch helpers (stage #4733, T6)', () => {
+  type Fn = (...args: unknown[]) => Promise<unknown>;
+  type Mod = Record<'touchTap' | 'touchHold' | 'touchDrag' | 'touchPinch', Fn> & {
+    HELP: Record<string, unknown>;
+    TOUCH_HOLD_MS: number;
+  };
+  const load = async (): Promise<Mod> => {
+    process.env.DISPLAY ??= ':99';
+    return (await import('../../scripts/testing/cloud.mjs')) as unknown as Mod;
+  };
+
+  type Sent = { method: string; params: Record<string, unknown>; at: number };
+  function fakeTouchPage() {
+    const sent: Sent[] = [];
+    let detached = 0;
+    const session = {
+      send: async (method: string, params: Record<string, unknown>) => {
+        sent.push({ method, params, at: Date.now() });
+      },
+      detach: async () => {
+        detached += 1;
+      },
+    };
+    const page = { context: () => ({ newCDPSession: async () => session }) };
+    const events = () =>
+      sent.map((s) => ({
+        type: s.params.type as string,
+        points: (s.params.touchPoints as { x: number; y: number; id: number }[]).map(
+          (p) => `${p.id}:${p.x},${p.y}`,
+        ),
+      }));
+    return { page, sent, events, detached: () => detached };
+  }
+
+  it('touchTap sends touchStart and touchEnd at the point and detaches the session', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchTap(d.page, { x: 100, y: 50 });
+    expect(d.sent.every((s) => s.method === 'Input.dispatchTouchEvent')).toBe(true);
+    expect(d.events()).toEqual([
+      { type: 'touchStart', points: ['0:100,50'] },
+      { type: 'touchEnd', points: [] },
+    ]);
+    expect(d.detached()).toBe(1);
+  });
+
+  it('touchTap with count 2 sends two taps in a row (a double tap)', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchTap(d.page, { x: 10, y: 20 }, { count: 2 });
+    expect(d.events().map((e) => e.type)).toEqual([
+      'touchStart',
+      'touchEnd',
+      'touchStart',
+      'touchEnd',
+    ]);
+  });
+
+  it('touchDrag sends touchStart, `steps` touchMove toward the target and touchEnd, in order', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchDrag(d.page, { x: 0, y: 0 }, { x: 100, y: 40 }, { steps: 4 });
+    expect(d.events()).toEqual([
+      { type: 'touchStart', points: ['0:0,0'] },
+      { type: 'touchMove', points: ['0:25,10'] },
+      { type: 'touchMove', points: ['0:50,20'] },
+      { type: 'touchMove', points: ['0:75,30'] },
+      { type: 'touchMove', points: ['0:100,40'] },
+      { type: 'touchEnd', points: [] },
+    ]);
+  });
+
+  it('touchDrag with holdMs waits that long between touchStart and the first touchMove', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchDrag(
+      d.page,
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { steps: 1, holdMs: 120 },
+    );
+    const start = d.sent.find((s) => s.params.type === 'touchStart');
+    const move = d.sent.find((s) => s.params.type === 'touchMove');
+    expect((move?.at ?? 0) - (start?.at ?? 0)).toBeGreaterThanOrEqual(110);
+  });
+
+  it('touchHold waits past the long press between touchStart and touchEnd, without moving', async () => {
+    const mod = await load();
+    expect(mod.TOUCH_HOLD_MS).toBeGreaterThan(500);
+    const d = fakeTouchPage();
+    await mod.touchHold(d.page, { x: 30, y: 40 }, { holdMs: 130 });
+    expect(d.events()).toEqual([
+      { type: 'touchStart', points: ['0:30,40'] },
+      { type: 'touchEnd', points: [] },
+    ]);
+    expect((d.sent[1]?.at ?? 0) - (d.sent[0]?.at ?? 0)).toBeGreaterThanOrEqual(120);
+  });
+
+  it('touchHold with `to` drags after the wait (the long press and drag of the rectangle)', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchHold(
+      d.page,
+      { x: 0, y: 0 },
+      { holdMs: 30, to: { x: 20, y: 20 }, steps: 2 },
+    );
+    expect(d.events()).toEqual([
+      { type: 'touchStart', points: ['0:0,0'] },
+      { type: 'touchMove', points: ['0:10,10'] },
+      { type: 'touchMove', points: ['0:20,20'] },
+      { type: 'touchEnd', points: [] },
+    ]);
+  });
+
+  it('touchPinch puts two fingers down around the center, moves both apart and lifts both', async () => {
+    const mod = await load();
+    const d = fakeTouchPage();
+    await mod.touchPinch(d.page, { x: 200, y: 100 }, { from: 40, to: 80, steps: 2 });
+    expect(d.events()).toEqual([
+      { type: 'touchStart', points: ['0:180,100', '1:220,100'] },
+      { type: 'touchMove', points: ['0:170,100', '1:230,100'] },
+      { type: 'touchMove', points: ['0:160,100', '1:240,100'] },
+      { type: 'touchEnd', points: [] },
+    ]);
+  });
+
+  it('the helpers are in the HELP table', async () => {
+    const mod = await load();
+    for (const name of ['touchTap', 'touchHold', 'touchDrag', 'touchPinch']) {
+      expect(mod.HELP).toHaveProperty(name);
+    }
   });
 });

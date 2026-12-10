@@ -1,9 +1,5 @@
-// Type of the palette item being dragged. `dataTransfer` is only readable on `drop`, so the
-// canvas `dragover` reads the type from here. The palette sets it on `dragstart` and clears
-// it on `dragend`.
-
-/** MIME of dragging a palette type (JSON `{ specId, typeId }`). */
-export const COMPONENT_DRAG_MIME = 'application/x-mapping-component';
+// Type of the Palette item being dragged (the Palette drag lives in `paletteDrag.ts`). It is set when the
+// pointer drag starts and cleared when it ends, however it ends.
 
 export interface DraggedComponent {
   readonly specId: string;
@@ -18,11 +14,4 @@ export function setDraggedComponent(next: DraggedComponent | null): void {
 
 export function draggedComponent(): DraggedComponent | null {
   return dragged;
-}
-
-/** Does the drag in progress carry a palette type? */
-export function dragHasComponent(data: DataTransfer | null | undefined): boolean {
-  return (
-    data !== null && data !== undefined && [...data.types].includes(COMPONENT_DRAG_MIME)
-  );
 }
