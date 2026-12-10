@@ -1,4 +1,4 @@
-# Touch devices: canvas gestures and Palette drag with a finger — [Não lançado] (épico `epic/touch-input`)
+# Touch devices: canvas gestures and Palette drag with a finger — [2026-12-10] (épico `epic/touch-input`)
 
 ## Pendências
 
@@ -11,8 +11,16 @@
 
 ## Sincronização
 
-Not written yet: the epic closing fills this in.
+Gravado no artefato **Mapping** em 2026-12-10: versão 164. Written in one call, with the index last (`lastChange` set):
+
+- `project/tokens.json`: new `size-resize-hit-coarse` (16px) in the `size` family, with its usage note (coarse-pointer dividers, `touch-action: none`).
+- `project/Layouts.md` (Janelas): the divider hit area under `@media (any-pointer: coarse)` and `touch-action: none` on `.tool-resizer` and `.tool-splitter`.
+- `project/Canvas.md`: new paragraph "Anel do toque longo" (press ring of `size-touch` across, stroked in `color-accent`, from `CanvasTokens.pressRing`).
+- `project/components/CatalogWindow/README.md`: the Palette drag chip is now a live chip under the pointer (`position: fixed`, `z-popover`, `pointer-events: none`), and the Palette row gets `touch-action: pan-y` and `user-select: none`.
+- `project/design-system.json`: `lastChange`.
+
+T6 (#4740) had no design system change, so nothing was written for it. The ring contrast figures were taken from the existing `color-accent` usage notes, not recalculated.
 
 ## Ficou sem gravar
 
-None yet.
+None.
