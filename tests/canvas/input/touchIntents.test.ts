@@ -141,3 +141,35 @@ describe('arrows and the link handle with a finger', () => {
     expect(has(hitChain(p, NONE, near, { shapes, zoom: 1, tolerance: 16 }))).toBe(true);
   });
 });
+
+describe('a small marking keeps a move area at its center with a finger (R113.3)', () => {
+  // 150 x 50 canvas units at zoom 0.48 is 72 x 24 px on screen.
+  const small = createMarking(project, {
+    id: 'S2',
+    containerId: 'I1',
+    rect: { x: 800, y: 300, width: 150, height: 50 },
+  });
+  // A materialized marking (like Register) is resizable on both axes: it has midpoint handles.
+  const c = ctx({
+    project: small,
+    selection: { kind: 'marking', id: 'S2' },
+    zoom: 0.48,
+    resizeAxes: new Map([['S2', { width: true, height: true }]]),
+  });
+  const center = { x: 875, y: 325 };
+
+  it('a press at the center moves it', () => {
+    expect(intentAt(c, center)).toEqual({ kind: 'move-marking', markingId: 'S2' });
+  });
+
+  it('the corners keep their reach and the mouse keeps the midpoint handles', () => {
+    expect(intentAt(c, { x: 800, y: 300 })).toMatchObject({
+      kind: 'resize-marking',
+      handle: 'nw',
+    });
+    expect(intentAt({ ...c, touch: false }, { x: 875, y: 300 })).toMatchObject({
+      kind: 'resize-marking',
+      handle: 'n',
+    });
+  });
+});

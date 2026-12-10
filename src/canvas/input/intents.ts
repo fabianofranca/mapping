@@ -45,6 +45,7 @@ import {
   canvasToImagePixel,
   floatingAt,
   handleAt,
+  handlePoint,
   handleHitRadius,
   handlesFor,
   markingCanvasRect,
@@ -284,7 +285,32 @@ function markingHandleAt(
   c: Point,
   radius: number,
 ): Handle | null {
-  return handleAt(rect, c, radius, handlesFor(ctx.resizeAxes?.get(markingId)));
+  const handles = handlesFor(ctx.resizeAxes?.get(markingId));
+  return handleAt(
+    rect,
+    c,
+    radius,
+    ctx.touch ? keepCenter(rect, radius, handles) : handles,
+  );
+}
+
+/**
+ * With a finger, a midpoint handle whose reach covers the rectangle's center is left out, so a
+ * small marking keeps a move area there (the corners keep their finger-sized reach).
+ */
+function keepCenter(
+  rect: Rect,
+  radius: number,
+  handles: readonly Handle[],
+): readonly Handle[] {
+  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  return handles.filter((handle) => {
+    const p = handlePoint(rect, handle);
+    const isMidpoint = p.x === center.x || p.y === center.y;
+    return (
+      !isMidpoint || Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y)) > radius
+    );
+  });
 }
 
 function baseIntentAt(ctx: IntentContext, c: Point): Intent {
