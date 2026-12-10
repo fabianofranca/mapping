@@ -91,7 +91,7 @@ async function setup(infos: Record<string, MergeRowInfo | null> = {}) {
     Promise.resolve(c.hash in infos ? infos[c.hash] : info()),
   );
   const onClose = vi.fn();
-  render(<MergeBranchDialog history={history} onClose={onClose} />);
+  render(<MergeBranchDialog history={history} onPrepared={vi.fn()} onClose={onClose} />);
   await waitFor(() => expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(4));
   await flush();
   return { history, onClose };
@@ -149,7 +149,11 @@ describe('the branch list', () => {
       () => new Promise<MergeRowInfo>((r) => (release = r)),
     );
     history.spies.mergeRowInfo.mockImplementation(() => Promise.resolve(info()));
-    render(<MergeBranchDialog history={history} onClose={() => undefined} />);
+    render(<MergeBranchDialog
+        history={history}
+        onPrepared={() => undefined}
+        onClose={() => undefined}
+      />);
     await flush();
     expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(1);
     release(info());
@@ -221,11 +225,11 @@ describe('the preview', () => {
     expect(p.textContent).toContain('3 items stay as ours');
   });
 
-  it('Prepare merge is disabled for a ready plan and without a plan', async () => {
+  it('Prepare merge is enabled for a ready plan and disabled without a plan', async () => {
     const { history } = await setup();
     expect(prepare().disabled).toBe(true);
     await pick(history, 'feature/x', ready(CAND('feature/x')));
-    expect(prepare().disabled).toBe(true);
+    expect(prepare().disabled).toBe(false);
   });
 
   it('ignores a stale answer when another row was picked meanwhile', async () => {

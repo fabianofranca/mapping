@@ -4,6 +4,7 @@ import type { GitWriteRefusal } from '../../storage/git/errors';
 import { shortHash } from '../../storage/git/history';
 import type {
   CommitFile,
+  CommitMergePlan,
   CommitOutcome,
   CommitPlan,
   GitHistory,
@@ -16,7 +17,10 @@ import { useOptionalEditor } from '../EditorContext';
 // Commit (stage #4763, GW3, decision 17): the message, the author with the source of its prefill, the
 // files the commit takes (the project's first, then the ones staged outside, collapsed), the note
 // and the `commit.gpgsign` warning. It stays open on a failure. It publishes `data-commit-dialog`
-// on the dialog's form and `data-commit-file` on each file row for the tests and the tester.
+// on the dialog's form and `data-commit-file` on each file row for the tests and the tester. While a
+// merge is in progress it is the merge commit (stage #4763, GW5, decision 29): both parents, the
+// message from `MERGE_MSG` with the conflicts line, and **Not now** instead of Cancel; it publishes
+// `data-commit-merge` on the form and `data-commit-parent` on each parent.
 
 const SOURCE_KEYS = {
   config: 'history.commit.source.config',
@@ -35,12 +39,16 @@ const OWN_REASONS = new Set([
   'detached-head',
   'unmerged',
   'merge-in-progress',
+  'merge-proposal-open',
   'missing-index',
   'nothing-to-commit',
   'non-utf8-path',
 ]);
 
 function reasonMessage(reason: string, path: string | undefined): string {
+  if (reason === 'unmerged' && path !== undefined) {
+    return t('history.commit.fail.unmergedPath', { path });
+  }
   if (OWN_REASONS.has(reason)) {
     return t(`history.commit.fail.${reason}` as TranslationKey);
   }
@@ -101,10 +109,7 @@ interface Form {
 }
 
 /** The plan, read when the dialog opens (the flush and the dry run of the staging). */
-function usePlan(
-  history: GitHistory,
-  onAuthor: (name: string, email: string) => void,
-): PlanState {
+function usePlan(history: GitHistory, onPlan: (plan: CommitPlan) => void): PlanState {
   const [plan, setPlan] = useState<PlanState>({ status: 'loading' });
   useEffect(() => {
     let live = true;
@@ -112,7 +117,7 @@ function usePlan(
       (result) => {
         if (!live) return;
         if (result.status === 'plan') {
-          onAuthor(result.plan.author.name, result.plan.author.email);
+          onPlan(result.plan);
           setPlan({ status: 'plan', plan: result.plan });
         } else setPlan({ status: 'error' });
       },
@@ -127,6 +132,20 @@ function usePlan(
   return plan;
 }
 
+/** `MERGE_MSG` without its comments, then the line that says what the review decided (decision 29). */
+function mergeMessage(merge: CommitMergePlan): string {
+  const base = merge.message.trimEnd();
+  const r = merge.resolved;
+  if (r === null || r.total === 0) return base;
+  const key = r.total === 1 ? 'history.commit.mergeResolvedOne' : 'history.commit.mergeResolved';
+  return `${base}\n\n${t(key, { count: r.total, theirs: r.theirs, ours: r.ours })}`;
+}
+
+function createdText(outcome: Extract<CommitOutcome, { status: 'committed' }>): string {
+  const key = outcome.merge ? 'history.commit.mergeCreated' : 'history.commit.created';
+  return t(key, { hash: shortHash(outcome.hash) });
+}
+
 function useCommit(history: GitHistory, onClose: () => void): Form {
   const ui = useOptionalEditor()?.ui;
   const [message, setMessage] = useState('');
@@ -134,9 +153,10 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
   const [email, setEmail] = useState('');
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const plan = usePlan(history, (n, e) => {
-    setName(n);
-    setEmail(e);
+  const plan = usePlan(history, (read) => {
+    setName(read.author.name);
+    setEmail(read.author.email);
+    if (read.merge) setMessage(mergeMessage(read.merge));
   });
   const ready = plan.status === 'plan' && plan.plan.refusal === null;
   const canCommit =
@@ -146,9 +166,7 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
     setRunning(false);
     if (outcome.status === 'committed') {
       onClose();
-      if (ui) {
-        showToast(ui, t('history.commit.created', { hash: shortHash(outcome.hash) }));
-      }
+      if (ui) showToast(ui, createdText(outcome));
       return;
     }
     setFailure(failureMessage(outcome));
@@ -270,10 +288,32 @@ function AuthorRow({ form, id }: { readonly form: Form; readonly id: string }) {
   );
 }
 
+function Parents({ merge }: { readonly merge: CommitMergePlan }) {
+  const [ours, theirs] = merge.parents;
+  return (
+    <div class="perspective-row">
+      <span class="perspective-row-label">{t('history.commit.parents')}</span>
+      <div class="perspective-row-field commit-parents">
+        <span data-commit-parent={ours}>
+          {t('history.commit.parentOurs', { hash: shortHash(ours) })}
+        </span>
+        <span data-commit-parent={theirs}>
+          {t('history.commit.parentTheirs', { hash: shortHash(theirs) })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function PlanNotes({ plan }: { readonly plan: CommitPlan }) {
   return (
     <>
       <p class="muted perspective-hint">{t('history.commit.note')}</p>
+      {plan.merge?.fastForward && (
+        <p class="muted perspective-hint" data-commit-fast-forward>
+          {t('history.merge.fastForward')}
+        </p>
+      )}
       {plan.gpgSign && (
         <p class="field-error" role="status" data-commit-gpgsign>
           {t('history.commit.gpgsign')}
@@ -309,6 +349,7 @@ function Body({ form, id }: { readonly form: Form; readonly id: string }) {
           {t('history.commit.branch', { branch: plan.plan.branch })}
         </p>
       )}
+      {plan.plan.merge && <Parents merge={plan.plan.merge} />}
       <div class="perspective-row">
         <label class="perspective-row-label" for={`${id}-message`}>
           {t('history.commit.message')}
@@ -349,14 +390,15 @@ export function CommitDialog({
   const form = useCommit(history, onClose);
   const filled =
     form.message.trim() !== '' && form.name.trim() !== '' && form.email.trim() !== '';
+  const merge = form.plan.status === 'plan' && form.plan.plan.merge ? true : false;
   return (
     <Dialog
-      title={t('history.commit.title')}
+      title={t(merge ? 'history.commit.mergeTitle' : 'history.commit.title')}
       onCancel={form.running ? ignore : onClose}
       actions={
         <>
-          <Button disabled={form.running} onClick={onClose}>
-            {t('common.cancel')}
+          <Button disabled={form.running} data-commit-cancel onClick={onClose}>
+            {t(merge ? 'history.commit.mergeNotNow' : 'common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -374,6 +416,7 @@ export function CommitDialog({
         class="perspective-form"
         noValidate
         data-commit-dialog
+        data-commit-merge={merge ? '' : undefined}
         onSubmit={form.submit}
       >
         <Body form={form} id={id} />

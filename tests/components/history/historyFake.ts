@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { vi } from 'vitest';
 import type { HistoryEntry } from '../../../src/storage/git/history';
 import type { BranchList } from '../../../src/storage/git/branches';
@@ -8,6 +8,7 @@ import type {
   HistoryConnection,
   HistorySelection,
   RowSummary,
+  MergeInProgressState,
   UncommittedState,
   WriteAccess,
 } from '../../../src/store/gitHistory';
@@ -74,6 +75,7 @@ export interface FakeHistory extends GitHistory {
     branches(value: BranchList): void;
     writeAccess(value: WriteAccess): void;
     canWrite(value: boolean): void;
+    mergeInProgress(value: MergeInProgressState | null): void;
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
@@ -89,6 +91,9 @@ export interface FakeHistory extends GitHistory {
     commit: ReturnType<typeof vi.fn>;
     mergeRowInfo: ReturnType<typeof vi.fn>;
     planMerge: ReturnType<typeof vi.fn>;
+    prepareMerge: ReturnType<typeof vi.fn>;
+    discardMerge: ReturnType<typeof vi.fn>;
+    commitMerge: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -111,6 +116,8 @@ export function fakeHistory(
   const branches = signal<BranchList>({ local: [], remotes: [] });
   const writeAccess = signal<WriteAccess>('prompt');
   const canWrite = signal(true);
+  const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
     refresh: vi.fn(() => Promise.resolve()),
@@ -131,6 +138,11 @@ export function fakeHistory(
     planMerge: vi.fn((candidate: unknown) =>
       Promise.resolve({ status: 'error', candidate }),
     ),
+    prepareMerge: vi.fn(() => Promise.resolve({ status: 'error' })),
+    discardMerge: vi.fn(() => Promise.resolve({ status: 'discarded' })),
+    commitMerge: vi.fn(() =>
+      Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
+    ),
   };
   return {
     connection,
@@ -146,6 +158,8 @@ export function fakeHistory(
     branches,
     writeAccess,
     canWrite,
+    mergeInProgress,
+    branchActionsBlocked,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -164,6 +178,7 @@ export function fakeHistory(
       branches: (v: BranchList) => (branches.value = v),
       writeAccess: (v: WriteAccess) => (writeAccess.value = v),
       canWrite: (v: boolean) => (canWrite.value = v),
+      mergeInProgress: (v: MergeInProgressState | null) => (mergeInProgress.value = v),
     },
   } as unknown as FakeHistory;
 }

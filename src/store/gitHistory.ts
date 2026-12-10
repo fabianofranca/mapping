@@ -66,6 +66,7 @@ export type {
 } from './gitMerge';
 export type {
   CommitFile,
+  CommitMergePlan,
   CommitOutcome,
   CommitPlan,
   CommitPlanResult,

@@ -16,6 +16,7 @@ import { ConnectRepository } from './ConnectRepository';
 import { RestoreStatusLine } from './HistoryBar';
 import { HistoryBranchBar } from './HistoryBranchBar';
 import { CommitDialog } from './CommitDialog';
+import { MergeInProgressNotice } from './MergeInProgressNotice';
 import { uncommittedSummary } from './commitSummary';
 import { focusLost } from './focusLost';
 
@@ -64,6 +65,7 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
       {committing && (
         <CommitDialog history={history} onClose={() => setCommitting(false)} />
       )}
+      <MergeInProgressNotice history={history} onCommit={() => setCommitting(true)} />
       <ul
         class="history-list"
         role="list"

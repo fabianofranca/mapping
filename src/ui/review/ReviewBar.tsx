@@ -5,8 +5,10 @@ import { effectiveFilters, hasActiveFilters } from '../../model';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
+import { useProjectHistory } from '../history/useMergeInProgress';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
+import { MergeApplyButton } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
@@ -112,7 +114,13 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const conclude = useConcludeReview();
   const showProblem = useShowProblem();
   const applyState = useApplyState();
+  const history = useProjectHistory();
   if (!p) return null;
+  // The merge proposal of the merge the app has in progress: Apply and commit… takes the button's place.
+  const mergeApply =
+    history !== null &&
+    p.status === 'open' &&
+    history.mergeInProgress.value?.proposalId === p.id;
   const counts = d.counts.value;
   const filtered = hasActiveFilters(
     effectiveFilters(review.filters.value, session.perspective.id.value),
@@ -251,16 +259,25 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                 </span>
               )}
               {bulk}
-              <Button
-                variant="primary"
-                disabled={applyState.disabled}
-                title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
-                aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
-                onClick={() => void (applyState.conclude ? conclude() : apply())}
-              >
-                <Icon name="check" />
-                {applyState.label}
-              </Button>
+              {mergeApply ? (
+                <MergeApplyButton
+                  history={history}
+                  undecided={counts.undecided}
+                  apply={applyState.conclude ? conclude : apply}
+                  view={applyState}
+                />
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={applyState.disabled}
+                  title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
+                  aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
+                  onClick={() => void (applyState.conclude ? conclude() : apply())}
+                >
+                  <Icon name="check" />
+                  {applyState.label}
+                </Button>
+              )}
             </>
           )}
           <Button

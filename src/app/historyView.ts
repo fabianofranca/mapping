@@ -297,6 +297,15 @@ export const restoreStatus = signal<RestoreStatus>(IDLE);
  */
 export const restoredProposal = signal<string | null>(null);
 
+/**
+ * Opens the review on a merge proposal that "Prepare merge" just wrote (stage #4763, GW5, decision
+ * 25): the same hand-off as a restore's, through the one-shot `restoredProposal`.
+ */
+export function openMergeReview(base: OpenProject | null, proposalId: string): void {
+  restoredProposal.value = proposalId;
+  if (base) leaveHistoryView(base);
+}
+
 /** Forgets the last result; a restore still running keeps saying so. */
 function clearRestoreStatus(): void {
   if (restoreStatus.peek().status !== 'running') restoreStatus.value = IDLE;
