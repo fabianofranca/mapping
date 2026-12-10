@@ -5,7 +5,7 @@
 // kills the process (vmThreads). A file's time changes a little with its shard neighbors,
 // so running again refines it (each round uses the split of the previous one). Takes ~3 min; only
 // needs to run when the suite changes a lot. Stale times unbalance, but never lose a file.
-//   npm run test:durations                    runs the 4 shards and writes the times
+//   npm run test:durations                    runs the 5 shards and writes the times
 //   npm run test:durations -- a.json b.json   uses already generated reports (`--reporter=json`)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
