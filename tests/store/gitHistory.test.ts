@@ -98,6 +98,8 @@ function fakeFolders(result: RepoFolderResult): GitRepoFolders {
     locate: async () => result,
     pick: async () => result,
     request: async () => true,
+    canWrite: async () => 'unavailable',
+    allowWrite: async () => false,
   };
 }
 
@@ -158,6 +160,8 @@ describe('connecting', () => {
       locate: async () => results.shift() ?? { status: 'permission' },
       pick: async () => ({ status: 'permission' }),
       request,
+      canWrite: async () => 'unavailable',
+      allowWrite: async () => false,
     };
     const history = connected(s, signal(s.next), { folders });
     await history.connect();
@@ -657,6 +661,8 @@ describe('refresh (stage #3742, decisions 2 and 3)', () => {
       },
       pick: async () => ({ status: 'cancelled' }) as never,
       request: async () => true,
+      canWrite: async () => 'unavailable',
+      allowWrite: async () => false,
     };
     const history = connected(s, signal(s.next), { folders });
     await history.connect();

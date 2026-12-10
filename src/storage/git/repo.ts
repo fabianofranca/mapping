@@ -98,6 +98,14 @@ export interface GitRepo {
    * is not there or the path has an empty, `.` or `..` segment. Nothing in `.git` is ever written.
    */
   readGitFile(path: readonly string[]): Promise<Blob | null>;
+  /**
+   * Is the object in the repository, loose or packed? An index lookup: a loose object is a file
+   * that exists, a packed one a hash found in the pack indexes. Nothing is inflated or read, so it
+   * is not counted in `stats`.
+   */
+  hasObject(hash: string): Promise<boolean>;
+  /** The `.git` folder, for the writer (`writeObjects.ts`). The reader never writes in it. */
+  readonly gitDir: DirectoryHandleLike;
   readonly stats: GitRepoStats;
 }
 
@@ -291,6 +299,16 @@ class Repo implements GitRepo {
   ) {
     this.cache = new ObjectCache(cacheLimit);
     this.inflate = typedInflate(inflate);
+  }
+
+  get gitDir(): DirectoryHandleLike {
+    return this.git;
+  }
+
+  async hasObject(hash: string): Promise<boolean> {
+    if (!/^[0-9a-f]{40}$/.test(hash)) return false;
+    if (await tryFile(this.git, 'objects', hash.slice(0, 2), hash.slice(2))) return true;
+    return (await this.locate(hash)) !== null;
   }
 
   get stats(): GitRepoStats {

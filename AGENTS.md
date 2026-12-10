@@ -25,19 +25,19 @@ npm test          # vitest
 npm run test:coverage # vitest with a coverage report
 npm run test:durations # regenerates tests/support/durations.json (balances the 4 CI shards)
 npm run test:perf # only the performance budgets (CI runs it separately)
-npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; runs in CI after test:perf
+npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test
 npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, run like `test:e2e`
 npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
 npm run perf:catalog # like perf:app; needs `build`
 npm run test:e2e  # Playwright against dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
-npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server, stage 3a)
-npm run dev:viewer # demo of the embeddable viewer in a React host (viewer/demo)
+npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server)
+npm run dev:viewer # viewer demo (viewer/demo)
 npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js and types/)
-npm run build:example # generates examples/full-example.zip and materializes examples/full-example/specs/ from the sources
-npm run build:guide # generates public/guide/index.html (the interactive guide; `npm run build` already runs it; checked by a test)
+npm run build:example # generates examples/full-example.zip and its specs/
+npm run build:guide # generates public/guide/index.html (the interactive guide; `build` runs it)
 npm run lint      # eslint + prettier --check
-npm run lint:ci   # the same lint with a cache in .cache/ (only CI uses it)
+npm run lint:ci   # lint with a cache in .cache/ (CI only)
 npm run typecheck # tsc --noEmit (app and mcp/); types are only checked here: `build` and `build:mcp` do not run `tsc`
 ```
 
@@ -56,6 +56,7 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
 - A free layer lives only while it has annotations: `dropEmptiedLayers` runs in `store.apply` and at the end of the MCP batch, never on load, undo or redo.
 - **A specialization's code only runs isolated:** format plugins in QuickJS (`mcp/pluginRunner.ts`) or, in the app and the viewer, in a sandbox iframe and Worker (`src/app/formatRunner.ts`, `viewer/formatSandbox.ts`); never `eval`, `new Function` or `node:vm` on it.
 - `mapping.json` is only written by the session (`src/store/session.ts`): it checks the file (`revision` and content) before writing and writes `revision + 1`; no other code writes to the project storage. `people/` too (`src/store/people.ts`), with `shared.json` and the shared `people/` (`store/sharedFolder.ts`). The one exception is the git merge driver (`mcp/mergeDriver.ts`): it writes only git's result file (`%A`) and a new `proposals/<id>/`. External changes (MCP, editor) become a reload or the "Project changed outside the app" dialog.
+- **Git writer** (`src/storage/git/`): browser-only; `.git` writes follow git's lock protocol; never `mapping.json`; refusals are typed (`docs/ARCHITECTURE.md`).
 - The canvas draws at most once per frame (`requestAnimationFrame`); pan and zoom do not recompute data that depends only on the project.
 - A gesture (drag/resize) produces **one** undo history entry.
 - Konva is isolated in `src/canvas/` (imperative `CanvasController`). Preact components do not import Konva, except `CanvasHost`. Do not use `react-konva`.
