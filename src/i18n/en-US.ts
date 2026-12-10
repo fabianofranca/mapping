@@ -1861,6 +1861,12 @@ export const enUS = {
     'Drag the frame, or use the arrow keys to move it (Shift for larger steps) and + and - to zoom.',
   'spec.impact.skipped':
     'No migrations between versions {ranges}: those versions are checked against the applied copy.',
+  'shortcuts.key.longPressDrag': 'long press and drag',
+  'shortcuts.key.longPress': 'long press',
+  'shortcuts.key.doubleTap': 'double tap',
+  'shortcuts.key.tapWithMulti': 'tap, with two or more selected',
+  'shortcuts.key.rightButton': 'right button',
+  'shortcuts.contextMenu': 'Open the canvas context menu',
   'container.design.none': 'No design finding',
 };
 

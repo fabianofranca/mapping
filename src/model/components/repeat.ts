@@ -25,7 +25,9 @@
  * A `text` node's `runs` item `{ "field", "template" }` (`formatVersion` 4) is expanded the same
  * way: one scoped copy of its `template` (a run) per row, in place of the item, with the same
  * `$r<n>_<i>:` scope, so that the engine only sees literal runs. A `markdown` item
- * (`{ "markdown": <text> }`) is expanded in the same place, into the runs of its text.
+ * (`{ "markdown": <text> }`) is expanded in the same place, into the runs of its text, and so is a `markup` item
+ * (`{ "markup": <text>, "format": "<id>" }`), through the inline format the component carries: each tag occurrence
+ * reads its attributes through a `$m<n>_<i>:` scope, copied like a row's.
  */
 import type {
   ComponentFile,
@@ -37,13 +39,28 @@ import type {
   LayoutSpec,
   RepeatTemplate,
   MarkdownRunTemplate,
+  MarkupRunTemplate,
   RunsTableTemplate,
   TemplateNode,
   TextRunItem,
   TextRunTemplate,
 } from './componentFormat';
-import { isBranchingTemplate, isMarkdownItem, isRunsTable } from './componentFormat';
-import { markdownRuns } from './markdownRuns';
+import {
+  isBranchingTemplate,
+  isMarkdownItem,
+  isMarkupItem,
+  isRunsTable,
+} from './componentFormat';
+import {
+  MARKUP_OPEN_TAG_LIMIT,
+  MARKUP_PIECE_LIMIT,
+  markupRuns,
+  type TagParts,
+} from './markupRuns';
+import { markdownRuns, type MentionFaces } from './markdownRuns';
+import { MENTION_FACES_FIELD, MENTION_TEXT_PREFIX } from '../mentionGrammar';
+import type { MentionFace } from '../mentions';
+import { normalizeEmail } from '../threadUsers';
 import { defaultMonoFamily, type ResolvedTokens } from './tokens';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
@@ -152,9 +169,9 @@ function rowSize(
   return column ? { height: copy.height ?? fallback } : { width: copy.width ?? fallback };
 }
 
-/** A `runs` item that `expandRepeats` replaces with runs: a runs table or a `markdown` item. */
+/** A `runs` item that `expandRepeats` replaces with runs: a runs table, a `markdown` item or a `markup` item. */
 function isExpandedRunsItem(item: unknown): boolean {
-  return isRunsTable(item) || isMarkdownItem(item);
+  return isRunsTable(item) || isMarkdownItem(item) || isMarkupItem(item);
 }
 
 /** Does the template have any `repeat` node? */
@@ -269,6 +286,37 @@ export interface ExpandedComponent {
   readonly warnings: readonly string[];
   /** The same warnings with code and parameters (`warnings` = the texts of these). */
   readonly messages: readonly ModelMessage[];
+}
+
+/**
+ * The stored text and the faces of a mention chip (stage #4537, decisions 1 and 4): only a `markdown` item whose
+ * text is exactly `{ "$field": <key> }` and a scope that holds `$mentionText.<key>` reads them; any other
+ * expression around the field draws the `@Name` text, as before.
+ */
+function mentionSource(
+  expr: unknown,
+  scope: Readonly<Record<string, FieldValue>>,
+  row: Readonly<Record<string, FieldValue>>,
+): { text: string; faces: MentionFaces } | undefined {
+  const key = onlyFieldKey(expr);
+  // A repeat row's column of the same name shadows the top-level field: it holds no mentions.
+  const text =
+    key === undefined || key in row ? undefined : scope[`${MENTION_TEXT_PREFIX}${key}`];
+  if (typeof text !== 'string') return undefined;
+  const faces = new Map<string, MentionFace>();
+  const rows = scope[MENTION_FACES_FIELD];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const face = row as unknown as MentionFace;
+    if (typeof face?.email === 'string') faces.set(normalizeEmail(face.email), face);
+  }
+  return { text, faces };
+}
+
+/** The key of `{ "$field": <key> }` with nothing else in the object. */
+function onlyFieldKey(expr: unknown): string | undefined {
+  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return undefined;
+  const key = (expr as Record<string, unknown>)['$field'];
+  return Object.keys(expr).length === 1 && typeof key === 'string' ? key : undefined;
 }
 
 /**
@@ -389,18 +437,70 @@ export function expandRepeats(
    * columns are already the scoped extra fields). Its style objects are copied into the runs as they
    * are, so an expression in one is evaluated by the engine like in any run.
    */
-  const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] =>
-    markdownRuns(
-      evaluateText(item.markdown, { ...values, ...extra }, ''),
+  const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] => {
+    const scope = { ...values, ...extra };
+    const mention = mentionSource(item.markdown, scope, extra);
+    return markdownRuns(
+      mention?.text ?? evaluateText(item.markdown, scope, ''),
       item,
       defaultMonoFamily(tokens),
+      mention?.faces,
     );
+  };
+
+  /** The warnings of the `markup` items, each once per drawing (an unknown tag or format name, the limits). */
+  const markupWarned = new Set<string>();
+  const warnMarkupOnce = (key: string, message: ModelMessage): void => {
+    if (markupWarned.has(key)) return;
+    markupWarned.add(key);
+    messages.push(message);
+  };
+
+  /**
+   * A `markup` item: the runs of its text through the format the component carries, read in the scope of the row it
+   * sits in. Each tag occurrence is its own attribute scope (`$m<n>_<i>:<attribute>`), copied like a runs-table row's,
+   * so a tag's expressions read only its own attributes (one not carried is empty), never the type's fields.
+   */
+  const expandMarkup = (item: MarkupRunTemplate, nodeName: string): TextRunItem[] => {
+    const text = evaluateText(item.markup, { ...values, ...extra }, '');
+    if (text === '') return [];
+    const format = component.resolvedInlineFormats?.find((f) => f.id === item.format);
+    if (format === undefined) {
+      warnMarkupOnce(
+        `format:${item.format}`,
+        templateMessage('engine.inlineFormatUnknown', { id: item.format }),
+      );
+      return [{ text }];
+    }
+    const n = counter++;
+    let occurrence = 0;
+    const result = markupRuns(text, format, (parts, attributes): TagParts => {
+      const scope = `$m${n}_${occurrence++}`;
+      const columns = referencedFields(parts);
+      for (const name of columns)
+        extra[`${scope}:${name}`] = attributes[name.toLowerCase()] ?? null;
+      return scoped(parts, columns, scope, new Set()) as TagParts;
+    });
+    for (const name of result.unknownTags)
+      warnMarkupOnce(`tag:${name}`, templateMessage('engine.inlineTagUnknown', { name }));
+    if (result.limited)
+      warnMarkupOnce(
+        'limited',
+        templateMessage('engine.markupLimited', {
+          pieces: MARKUP_PIECE_LIMIT,
+          depth: MARKUP_OPEN_TAG_LIMIT,
+          name: nodeName,
+        }),
+      );
+    return result.runs;
+  };
 
   const expandRuns = (node: TemplateNode): TemplateNode => {
     if (node.type !== 'text' || !(node.runs ?? []).some(isExpandedRunsItem)) return node;
     const runs = (node.runs ?? []).flatMap(
       (item: TextRunItem): readonly TextRunItem[] => {
         if (isMarkdownItem(item)) return expandMarkdown(item);
+        if (isMarkupItem(item)) return expandMarkup(item, node.name ?? 'text');
         return isRunsTable(item) ? expandRunsTable(item) : [item];
       },
     );

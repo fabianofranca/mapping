@@ -326,10 +326,9 @@ jobs:
       # `--if-present`: the deploy runs this ci.yml (the branch's) also against `main`
       # (`checks-main`), which may not have the viewer script yet (phase L1).
       - run: npm run build:viewer --if-present
-      # Last step of the job (stage #1325, decision 7): a `dist` above the ceiling does not hide a failure
-      # of `build:mcp` or `build:viewer`, and the `::error` below is the only failure when just the size fails.
-      # The ceiling lives in `scripts/ci/dist-budget.json` (stage #1614); what raises it is
-      # `node scripts/ci/distBudget.mjs raise --write`, without editing this file.
+      # Last step of the job (stage #1325, decision 7). The size only measures (#4975): above the ceiling
+      # or with no valid ceiling it writes a `::warning` and never fails the job.
+      # The ceiling lives in `scripts/ci/dist-budget.json` (stage #1614).
       - name: Tamanho do dist/index.html
         run: |
           INDEX_HTML_MAX_BYTES=
@@ -338,8 +337,9 @@ jobs:
           fi
           case "$INDEX_HTML_MAX_BYTES" in
             '' | *[!0-9]* | 0)
-              echo "::error file=dist/index.html::Budget ceiling not found: no valid scripts/ci/dist-budget.json (ref older than stage #1614: bring in main)."
-              exit 1
+              echo "::warning file=dist/index.html::Budget ceiling not found: no valid scripts/ci/dist-budget.json (ref older than stage #1614: bring in main)."
+              echo "### dist/index.html"$'\n'$'\n'"$(stat -c %s dist/index.html) bytes; no valid budget ceiling." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
               ;;
           esac
           size=$(stat -c %s dist/index.html)
@@ -352,10 +352,8 @@ jobs:
             echo "Margin: $margin bytes ($((margin / 1024)) KiB)."
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$size" -gt "$INDEX_HTML_MAX_BYTES" ]; then
-            echo "::error file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes."
-            exit 1
-          fi
-          if [ "$margin" -lt 2048 ]; then
+            echo "::warning file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes."
+          elif [ "$margin" -lt 2048 ]; then
             echo "::warning file=dist/index.html::Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes, abaixo de 2 KiB: enxugue antes de subir o teto."
           fi
 

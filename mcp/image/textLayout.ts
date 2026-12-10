@@ -17,6 +17,7 @@ import {
 } from './glyphs';
 import {
   blockTop,
+  avatarPlacements,
   iconPlacements,
   lineHeightOf,
   lineLeft,
@@ -399,6 +400,59 @@ function richInk(node: TextNode, layout: RunLayout, book: FontBook): TextInk {
 /** The inline icons of a rich text, placed with the same shift as its glyphs. */
 export function iconInk(node: TextNode, book: FontBook): IconPlacement[] {
   return iconPlacements(node, shiftMetrics(node, book));
+}
+
+/** A mention chip's avatar: where it sits and the white initials' outlines, in the node's local space. */
+export interface AvatarInk {
+  readonly avatar: NonNullable<SceneTextRun['avatar']>;
+  readonly x: number;
+  readonly y: number;
+  readonly initials: Polygon[];
+}
+
+/** The initials' size against the circle's diameter (the app's `INITIALS_RATIO`). */
+const INITIALS_RATIO = 0.45;
+
+/** The initials centered in the circle: weight 700, in the run's family, with a line as tall as the body. */
+function initialsInk(
+  book: FontBook,
+  avatar: NonNullable<SceneTextRun['avatar']>,
+  run: SceneTextRun,
+  x: number,
+  y: number,
+): Polygon[] {
+  if (avatar.initials === '') return [];
+  const size = avatar.diameter * INITIALS_RATIO;
+  const spec: FontSpec = {
+    family: run.fontFamily,
+    size,
+    weight: 700,
+    italic: false,
+    letterSpacing: 0,
+  };
+  const width = textWidth(book, avatar.initials, spec);
+  const left = x + (avatar.diameter - width) / 2;
+  return lineInk(
+    book,
+    avatar.initials,
+    spec,
+    left,
+    y + (avatar.diameter - size) / 2,
+    size,
+    undefined,
+  );
+}
+
+/** The avatars of a rich text's mention chips, with the initials' outlines. */
+export function avatarInk(node: TextNode, book: FontBook): AvatarInk[] {
+  return avatarPlacements(node, shiftMetrics(node, book)).map(
+    ({ avatar, run, x, y }) => ({
+      avatar,
+      x,
+      y,
+      initials: initialsInk(book, avatar, run, x, y),
+    }),
+  );
 }
 
 /** The glyphs (and the chip backgrounds) of the text in the node's local space, measured and drawn with the same font. */

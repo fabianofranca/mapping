@@ -498,7 +498,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         const next = op(p);
         const open = viewFor(p);
         if (open === null || next === p) return next;
-        const created = view.creationInPerspective(p, next, open.id, catalog());
+        const created = view.creationInPerspective(p, next, open.id, catalog(), people());
         arrivals.push(...created.arrivals);
         return created.project;
       });

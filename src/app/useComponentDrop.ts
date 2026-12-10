@@ -4,27 +4,23 @@ import { useEditor } from '../ui/EditorContext';
 import { componentDropTarget } from '../ui/componentTarget';
 import { libraryErrorMessage } from '../ui/labels';
 import { writtenDrawings } from '../ui/useAddComponent';
-import { dragHasComponent, draggedComponent, setDraggedComponent } from './componentDrag';
+import { draggedComponent } from './componentDrag';
+import { canvasAreaContains, type PaletteDragHost } from './paletteDrag';
 import type { EditorNotices } from './useEditorNotices';
 
-export interface ComponentDrop {
-  readonly onDragOver: (e: DragEvent) => void;
-  readonly onDragLeave: (e: DragEvent) => void;
-  readonly onDrop: (e: DragEvent) => void;
-}
-
 /**
- * Dropping a type dragged from the palette onto the canvas creates the instance where it
+ * Dropping a type dragged from the Palette onto the canvas creates the instance where it
  * lands (one undo entry: `addComponent`). The target lights up during the drag
- * (`setDropTarget`).
+ * (`setDropTarget`). The pointer drag itself is `paletteDrag.ts`; this is the one place that writes
+ * the instance, at a client point.
  */
 export function useComponentDrop({
   setMessage,
-}: Pick<EditorNotices, 'setMessage'>): ComponentDrop {
+}: Pick<EditorNotices, 'setMessage'>): PaletteDragHost {
   const editor = useEditor();
   const { actions, store, ui, canvas, review, derived, view } = editor;
 
-  const targetAt = (e: DragEvent) => {
+  const targetAt = (x: number, y: number) => {
     const dragged = draggedComponent();
     const project = review.derived.shownProject.value;
     const controller = canvas.current;
@@ -40,41 +36,26 @@ export function useComponentDrop({
         catalog: derived.catalog.peek(),
         visibility: derived.markingVisibility.peek(),
         drawings: derived.drawingsOf(project),
-        point: controller.canvasPointAt(e.clientX, e.clientY),
+        point: controller.canvasPointAt(x, y),
         zoom: view.viewport.peek().scale,
         type,
       }),
     };
   };
 
-  const accepts = (e: DragEvent) =>
-    dragHasComponent(e.dataTransfer) &&
-    !store.locked.peek() &&
-    ui.editing.peek() &&
-    review.proposalId.peek() === null;
+  const accepts = () =>
+    !store.locked.peek() && ui.editing.peek() && review.proposalId.peek() === null;
 
-  const onDragOver = (e: DragEvent) => {
-    if (!accepts(e)) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-    canvas.current?.setDropTarget(targetAt(e)?.target.highlight ?? null);
+  const hover = (x: number, y: number) => {
+    canvas.current?.setDropTarget(targetAt(x, y)?.target.highlight ?? null);
   };
 
-  const onDragLeave = (e: DragEvent) => {
-    if (!dragHasComponent(e.dataTransfer)) return;
-    if (e.relatedTarget instanceof Node && e.currentTarget instanceof Node) {
-      if (e.currentTarget.contains(e.relatedTarget)) return;
-    }
-    canvas.current?.setDropTarget(null);
-  };
+  const clear = () => canvas.current?.setDropTarget(null);
 
-  const onDrop = (e: DragEvent) => {
-    if (!dragHasComponent(e.dataTransfer)) return;
-    e.preventDefault();
-    canvas.current?.setDropTarget(null);
-    if (!accepts(e)) return;
-    const hit = targetAt(e);
-    setDraggedComponent(null);
+  const drop = (x: number, y: number) => {
+    clear();
+    if (!accepts()) return;
+    const hit = targetAt(x, y);
     if (!hit) return;
     const { dragged, target } = hit;
     const result = actions.addComponent({
@@ -95,5 +76,5 @@ export function useComponentDrop({
     if (!result.value.free) showToast(ui, t('library.noFreeSpace'));
   };
 
-  return { onDragOver, onDragLeave, onDrop };
+  return { accepts, overCanvas: canvasAreaContains, hover, clear, drop };
 }

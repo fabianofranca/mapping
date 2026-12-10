@@ -17,6 +17,12 @@ export const engineMessages = {
   'engine.textTooBig': 'text larger than the box: {name}',
   'engine.repeatLimited': 'repeat limited to {limit} rows: {name}',
   'engine.repeatTotalLimited': 'repeats limited to {limit} rows in all: {name}',
+  // The `markup` run item (delivery #4300, workstream B): a tag the format does not declare, a format the library
+  // lacks, and the item's limits.
+  'engine.inlineTagUnknown': 'unknown tag: {name}',
+  'engine.inlineFormatUnknown': 'unknown inline format: {id}',
+  'engine.markupLimited':
+    'markup limited to {pieces} pieces and {depth} open tags: {name}',
   'engine.typeNoComponent': '{path}: type without a component: {typeId}',
   'engine.childrenIgnored': '{path}: children ignored (component without a slot)',
   'engine.fillInHugUsing': '{path}: fill inside hug: using hug',

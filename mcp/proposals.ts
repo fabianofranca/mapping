@@ -139,7 +139,7 @@ export class Proposals {
         supersedes: previous?.id ?? null,
         operations: storedOperations(args.operations),
       },
-      { catalog: loaded.catalog },
+      { catalog: loaded.catalog, ...(loaded.people && { people: loaded.people }) },
     );
     if (proposal.changes.length === 0) {
       throw new ToolError(

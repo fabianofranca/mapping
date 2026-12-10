@@ -10,6 +10,7 @@ import {
   proposalDir,
   proposalImagePath,
   type ComponentCatalog,
+  type PeopleLookup,
   type ItemKind,
   type Project,
   type ProjectContainer,
@@ -312,8 +313,12 @@ function proposedState(
   project: Project,
   proposal: Proposal,
   catalog: ComponentCatalog,
+  people: PeopleLookup | undefined,
 ): Project {
-  const prep = prepareRevision(project, proposal, [], { catalog });
+  const prep = prepareRevision(project, proposal, [], {
+    catalog,
+    ...(people && { people }),
+  });
   if (!prep.ok) throw toToolError(prep.error, PREVIEW_HINTS);
   return prep.proposed;
 }
@@ -325,7 +330,12 @@ async function previewProposal(
 ): Promise<Previewed> {
   const { location, stored } = resolved;
   const loaded = await loadProject(roots, location);
-  const proposed = proposedState(loaded.project, stored.proposal, loaded.catalog);
+  const proposed = proposedState(
+    loaded.project,
+    stored.proposal,
+    loaded.catalog,
+    loaded.people,
+  );
   const catalog = await loadCatalog(
     roots,
     location.dir,
@@ -387,8 +397,11 @@ async function batchOptions(
     now,
     signal,
     ...(await revisionReserve(roots, location, resolved.stored.id)),
-    startFrom: (project: Project, catalog: ComponentCatalog) =>
-      proposedState(project, proposal, catalog),
+    startFrom: (
+      project: Project,
+      catalog: ComponentCatalog,
+      people: PeopleLookup | undefined,
+    ) => proposedState(project, proposal, catalog, people),
     catalogFor: (base: Project) =>
       loadCatalog(roots, location.dir, base, componentPath(proposal)),
     packagePath: componentPath(proposal),

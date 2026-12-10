@@ -27,6 +27,7 @@ import { cropToPng } from '../storage/imageCrop';
 import { canSaveWithPicker, downloadFile, saveBlobWithPicker } from '../storage/share';
 import { isItemSelected, peekSelectedItems, showToast } from '../store/ui';
 import { withViewDrawingMode } from '../store/viewDrawingMode';
+import { personPhotosOf } from '../storage/personPhotos';
 import type { EditorContextValue } from '../ui/EditorContext';
 import { reportError } from '../utils/report';
 
@@ -198,6 +199,15 @@ function packageImageOptions(session: EditorContextValue['session']) {
   };
 }
 
+/** The mention chips' photo resolver and its notifier: the session's people store, decoded once. */
+function personPhotoOptions(session: EditorContextValue['session']) {
+  const photos = personPhotosOf(session.people);
+  return {
+    personPhoto: (id: string) => photos.resolve(id),
+    subscribePersonPhoto: (listener: (id: string) => void) => photos.subscribe(listener),
+  };
+}
+
 /** The PNG of the region: the file's crop, or the drawn composition (decisions 5 to 10 of #4056). */
 async function renderPng(
   editor: EditorContextValue,
@@ -226,6 +236,7 @@ async function renderPng(
     subscribeRemote: (listener) => remote.subscribe(listener),
     palette: readCanvasTokens().component,
     ...packageImageOptions(editor.session),
+    ...personPhotoOptions(editor.session),
   });
   if (result.leftOut) onLeftOut();
   return result.blob;

@@ -243,6 +243,10 @@ async function measure(files, run) {
       saves: [...window.__saves],
       nodes: document.getElementsByTagName('*').length,
       drawn: document.querySelector('ul.tree')?.getAttribute('data-drawn') ?? null,
+      listDrawn:
+        document
+          .querySelector('[data-window="list"] table')
+          ?.getAttribute('data-drawn') ?? null,
     }));
     return r;
   };
@@ -252,6 +256,7 @@ async function measure(files, run) {
       blocked: r.tasks.reduce((a, b) => a + b, 0),
       nodes: r.nodes,
       drawn: r.drawn === null ? NaN : Number(r.drawn),
+      listDrawn: r.listDrawn === null ? NaN : Number(r.listDrawn),
       ...extra,
     });
   };
@@ -299,6 +304,17 @@ async function measure(files, run) {
   // The review: enter and accept all.
   // Shortcuts are ignored while a text field has focus (the rename above leaves it in the Name field).
   await page.evaluate(() => document.activeElement?.blur());
+
+  // The List open (Ctrl+Shift+4): the same page switch with its windowed rows, then closed again.
+  await page.keyboard.press('Control+Shift+4');
+  await page.locator('[data-window="list"] table').waitFor({ timeout: 120_000 });
+  await quiet(page);
+  for (let i = 0; i < 2; i++) {
+    record('page switch, List open', await action(`list-switch-${i}`, nextPage));
+  }
+  await page.locator('[data-window="list"] button[aria-label^="Close the"]').click();
+  await quiet(page);
+
   await page.keyboard.press('Control+Shift+7');
   record(
     'enter review',
@@ -383,6 +399,7 @@ function medianRows(results) {
       'blocked (ms)': cell('blocked'),
       'DOM nodes': cell('nodes'),
       'tree drawn': Number.isNaN(cell('drawn')) ? '–' : cell('drawn'),
+      'list drawn': Number.isNaN(cell('listDrawn')) ? '–' : cell('listDrawn'),
       ...(cells[0].saveMs !== undefined ? { 'Saving→Saved (ms)': cell('saveMs') } : {}),
     };
   });

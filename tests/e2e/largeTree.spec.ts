@@ -60,6 +60,52 @@ async function openProject(page: Page, zip: Buffer): Promise<void> {
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
 }
 
+/** The List's own scroller (the Tree's is the body of its window). */
+const listScroller = (page: Page) => page.locator('[data-window="list"] .list-scroll');
+
+/** Whether the rows drawn in the List cover its view (the window has caught up with the scroll). */
+const listCoversView = (scroll: Locator) =>
+  scroll.evaluate((el) => {
+    const view = el.getBoundingClientRect();
+    const rows = [...el.querySelectorAll<HTMLElement>('tr[data-row]')].map((r) =>
+      r.getBoundingClientRect(),
+    );
+    return (
+      rows.length > 0 &&
+      Math.min(...rows.map((r) => r.top)) <= view.top &&
+      Math.max(...rows.map((r) => r.bottom)) >= view.bottom
+    );
+  });
+
+/**
+ * The List draws only the rows in view (stage #4262): scrolls its scroller to the end and then up a page at
+ * a time (the far row is near the end), until `row` is drawn. It scrolls again only once the window has
+ * caught up with the last scroll.
+ */
+async function scrollListUntilDrawn(page: Page, row: Locator): Promise<void> {
+  const scroll = listScroller(page);
+  let atEnd = false;
+  await expect
+    .poll(
+      async () => {
+        if ((await row.count()) > 0) return true;
+        if (!atEnd) {
+          atEnd = true;
+          await scroll.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+          });
+        } else if (await listCoversView(scroll)) {
+          await scroll.evaluate((el) => {
+            el.scrollTop -= el.clientHeight * 0.8;
+          });
+        }
+        return false;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
 const numberAttr = async (list: Locator, name: string) =>
   Number(await list.getAttribute(name));
 
@@ -142,7 +188,9 @@ test('a page of thousands of rows keeps the Tree window small, and Tab, the List
 
   // 4. A marking selected far down the page in the List window shows up in the Tree as the current row.
   await page.keyboard.press('Control+Shift+Digit4');
-  await page.locator(`tr[data-marking="${built.far}"]`).first().click();
+  const farRow = page.locator(`tr[data-marking="${built.far}"]`).first();
+  await scrollListUntilDrawn(page, farRow);
+  await farRow.click();
   const current = list.locator('[aria-current="true"]');
   await expect(current).toHaveCount(1);
   await expect(current).toBeInViewport();
