@@ -160,8 +160,12 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
     if (read.merge) setMessage(mergeMessage(read.merge));
   });
   const ready = plan.status === 'plan' && plan.plan.refusal === null;
+  // A merge commit is allowed with no changed file (its tree can equal HEAD's).
   const canCommit =
-    ready && !running && plan.status === 'plan' && plan.plan.files.length > 0;
+    ready &&
+    !running &&
+    plan.status === 'plan' &&
+    (plan.plan.merge != null || plan.plan.files.length > 0);
 
   const finish = (outcome: CommitOutcome): void => {
     setRunning(false);

@@ -410,6 +410,15 @@ describe('the merge commit dialog', () => {
     );
   });
 
+  it('enables Commit merge when the merge changes no file (tree equals HEAD’s)', async () => {
+    const plan = mergePlan();
+    await open({ status: 'plan', plan: { ...plan.plan, files: [] } });
+    const submit = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((b) => b.type === 'submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+  });
+
   it('says which file is still in conflict', async () => {
     await open(undefined);
     cleanup();

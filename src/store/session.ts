@@ -1731,7 +1731,8 @@ export function openSession(options: SessionOptions): ProjectSession {
   const adoptProjectJob = async (project: Project): Promise<AdoptProjectResult> => {
     if (store.readOnly.peek() || !store.project.peek())
       return { ok: false, error: 'read-only' };
-    if (closed || store.gestureActive.peek()) return { ok: false, error: 'busy' };
+    const busy = () => closed || store.gestureActive.peek();
+    if (busy()) return { ok: false, error: 'busy' };
     try {
       await writeProject(project, project.revision);
     } catch (e) {
@@ -1739,6 +1740,8 @@ export function openSession(options: SessionOptions): ProjectSession {
       reportError('session.adoptProject', e);
       return { ok: false, error: 'write-failed' };
     }
+    // The write is awaited: the session may have closed or a gesture started meanwhile.
+    if (busy()) return { ok: false, error: 'busy' };
     const revision = disk.revision;
     const adopted = { ...project, revision };
     const text = disk.text ?? serialize(adopted);

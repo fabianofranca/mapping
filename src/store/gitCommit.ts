@@ -1,11 +1,16 @@
 import type { Proposal } from '../model';
 import type { DirectoryHandleLike } from '../storage/folder';
-import { diffIndexAgainstTree, commitIndex, commitSubject } from '../storage/git/commit';
+import {
+  diffIndexAgainstTree,
+  commitIndex,
+  commitSubject,
+  endMerge,
+} from '../storage/git/commit';
 import { GitIndexPathError, type GitWriteRefusal } from '../storage/git/errors';
 import { readIndexModified } from '../storage/git/gitFiles';
 import { findEntries, setEntries, type GitIndex } from '../storage/git/gitIndex';
 import type { Inflate } from '../storage/git/inflate';
-import { findMergeBase } from '../storage/git/mergeBase';
+import { findMergeBase, isAncestor } from '../storage/git/mergeBase';
 import { parseMergeMessage } from '../storage/git/mergeWrite';
 import {
   inspectRepoForWrite,
@@ -98,6 +103,8 @@ export type CommitOutcome =
       readonly branch: string;
       /** The commit is a merge commit (two parents). */
       readonly merge?: boolean;
+      /** The merge commit exists, but git's merge files could not be removed (a retry cleans up). */
+      readonly mergeCleanup?: 'failed';
     }
   | { readonly status: 'invalid'; readonly field: 'message' | 'name' | 'email' }
   | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
@@ -143,9 +150,21 @@ async function inspect(env: CommitEnv): Promise<Inspected> {
   }
   if (inspected.status === 'none') return { refusal: null };
   if (inspected.status === 'refused') return { refusal: inspected.refusal };
-  const { state } = inspected;
+  const state = await withoutStaleMerge(inspected.state);
   const refusal = shared(env, state);
   return refusal === null ? { state } : { refusal };
+}
+
+/**
+ * A `MERGE_HEAD` already reachable from `HEAD` is a merge commit whose cleanup failed: the merge
+ * files are removed and the state is read as no merge, so a retry never makes a second merge commit.
+ */
+async function withoutStaleMerge(state: RepoWriteState): Promise<RepoWriteState> {
+  const { merge, head } = state;
+  if (!merge || head.hash === null) return state;
+  if (!(await isAncestor(state.repo, merge.mergeHead, head.hash))) return state;
+  await endMerge(state.repo.gitDir, merge.mergeHead).catch(() => undefined);
+  return { ...state, merge: null };
 }
 
 const mappingPathOf = (env: CommitEnv): string =>
@@ -162,6 +181,21 @@ function shared(env: CommitEnv, state: RepoWriteState): GitWriteRefusal | null {
 }
 
 /**
+ * The path of an unmerged entry the app cannot resolve: any file but an own merge's `mapping.json`,
+ * or that file with conflict stages 1 or 3 but no stage 2 (it cannot become stage 0, `resolveMapping`).
+ */
+function unresolvable(
+  unmerged: readonly GitIndex['entries'][number][],
+  own: boolean,
+  mapping: string,
+): string | null {
+  const other = unmerged.find((entry) => !own || entry.path !== mapping);
+  if (other) return other.path;
+  const noOurs = unmerged.length > 0 && !unmerged.some((entry) => entry.stage === 2);
+  return noOurs ? (unmerged[0]?.path ?? mapping) : null;
+}
+
+/**
  * The refusals of the merge commit (decision 29): another file still unmerged (for a merge made in
  * the terminal, the project's `mapping.json` too: the terminal's `git add` resolves it), the merge
  * proposal still open, or an own merge whose `mapping.json` conflict has no proposal to resolve it.
@@ -174,8 +208,8 @@ function mergeRefusal(
   const parsed = parseMergeMessage(merge.message ?? '');
   const mapping = mappingPathOf(env);
   const unmerged = index.entries.filter((entry) => entry.stage !== 0);
-  const other = unmerged.find((entry) => !parsed.own || entry.path !== mapping);
-  if (other) return unsupported('unmerged', other.path);
+  const other = unresolvable(unmerged, parsed.own, mapping);
+  if (other !== null) return unsupported('unmerged', other);
   const proposal =
     parsed.proposalId === null ? null : (env.proposal?.(parsed.proposalId) ?? null);
   if (proposal?.status === 'open') return unsupported('merge-proposal-open');
@@ -379,6 +413,9 @@ export async function runCommit(
     hash: committed.value.hash,
     branch: ref.slice(HEADS.length),
     merge: state.merge !== null,
+    ...(committed.value.mergeCleanup
+      ? { mergeCleanup: committed.value.mergeCleanup }
+      : {}),
   };
 }
 

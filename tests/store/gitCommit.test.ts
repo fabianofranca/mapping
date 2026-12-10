@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -544,6 +545,77 @@ describe('the merge commit refuses (decision 29)', () => {
       reason: 'unmerged',
       path: 'proj/mapping.json',
     });
+  });
+});
+
+describe('an own merge whose mapping.json has conflict stages 1 or 3 but no stage 2', () => {
+  it('refuses unmerged with the path and commits nothing', async () => {
+    const c = mergeable(['proj/mapping.json']);
+    merging(c);
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`,
+    );
+    // Drop stage 2 (ours) from the index: only stages 1 and 3 remain.
+    const stage = (n: number) =>
+      c.fixture
+        .git('ls-files', '-u', 'proj/mapping.json')
+        .split('\n')
+        .find((l) => l.includes(` ${n}\t`))
+        ?.split(/\s+/)[1] as string;
+    const [one, three] = [stage(1), stage(3)];
+    const info = `0 ${'0'.repeat(40)}\tproj/mapping.json\n100644 ${one} 1\tproj/mapping.json\n100644 ${three} 3\tproj/mapping.json\n`;
+    const done = spawnSync('git', ['update-index', '--index-info'], {
+      cwd: c.fixture.dir,
+      input: info,
+    });
+    expect(done.status).toBe(0);
+    expect(c.fixture.git('ls-files', '-u').split('\n').filter(Boolean)).toHaveLength(2);
+    const proposal = () =>
+      ({
+        id: 'merge-1-abcd',
+        status: 'applied',
+        changes: [],
+        decisions: {},
+      }) as unknown as Proposal;
+    const env = { ...(await envFor(c.fixture)), proposal };
+    const refusal = {
+      kind: 'unsupported-write',
+      reason: 'unmerged',
+      path: 'proj/mapping.json',
+    };
+    const outcome = await commitSafely(env, { message: 'Merge other\n', author: AUTHOR });
+    expect(outcome).toEqual({ status: 'refused', refusal });
+    expect(c.fixture.git('rev-parse', 'HEAD').trim()).toBe(c.mainSha);
+  });
+});
+
+describe('a merge commit whose MERGE_HEAD cannot be removed', () => {
+  it('is reported as committed with mergeCleanup failed, and a retry only cleans up', async () => {
+    const c = mergeable();
+    merging(c);
+    const env = await envFor(c.fixture);
+    const gitDir = await env.root.getDirectoryHandle('.git');
+    const original = gitDir.removeEntry.bind(gitDir);
+    let broken = true;
+    vi.spyOn(gitDir, 'removeEntry').mockImplementation(async (name: string) => {
+      if (broken && name === 'MERGE_HEAD') throw new Error('EBUSY');
+      return original(name);
+    });
+    const request = { message: "Merge branch 'other'\n", author: AUTHOR };
+    const first = await commitSafely(env, request);
+    if (first.status !== 'committed') throw new Error(JSON.stringify(first));
+    expect(first.mergeCleanup).toBe('failed');
+    broken = false;
+    const second = await commitSafely(env, request);
+    expect(second.status).not.toBe('committed');
+    await c.fixture.fromMemory(env.root as never);
+    expect(c.fixture.git('rev-parse', 'HEAD').trim()).toBe(first.hash);
+    expect(c.fixture.git('rev-list', '--count', 'HEAD').trim()).toBe(
+      String(Number(c.fixture.git('rev-list', '--count', `${c.mainSha}`).trim()) + 2),
+    );
+    expect(existsSync(gitPath(c.fixture, 'MERGE_HEAD'))).toBe(false);
+    expect(existsSync(gitPath(c.fixture, 'MERGE_MSG'))).toBe(false);
   });
 });
 

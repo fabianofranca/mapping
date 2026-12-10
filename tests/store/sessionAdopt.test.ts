@@ -151,6 +151,31 @@ describe('session.adoptProject', () => {
     expect(await root.read('mapping.json')).toBe(text);
   });
 
+  it('a gesture that starts while the file is written is busy: the project is not swapped', async () => {
+    const root = new MemoryDirectory('mapping');
+    const project = { ...sampleProject(), revision: 3 };
+    const text = serialize(project);
+    root.put('mapping.json', text);
+    const inner = createFolderStorage(root);
+    const session = openSession({
+      storage: {
+        ...inner,
+        async saveMapping(t) {
+          await inner.saveMapping(t);
+          session.store.beginGesture();
+        },
+      },
+      project,
+      loadedText: text,
+      prepareImage: () => Promise.reject(new Error('no images here')),
+      now: () => NOW,
+    });
+    current = session;
+    const result = await session.adoptProject(named(project, 'Merged', 0));
+    expect(result).toEqual({ ok: false, error: 'busy' });
+    expect(session.store.project.peek()?.project.name).toBe(project.project.name);
+  });
+
   it('a second adopt works, and a later edit saves with revision + 1', async () => {
     const h = start({ revision: 3 });
     expect(await h.session.adoptProject(named(h.project, 'One', 0))).toEqual({

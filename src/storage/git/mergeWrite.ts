@@ -27,7 +27,6 @@ import { readHeadFresh } from './refs';
 import { writeObjects } from './writeObjects';
 import type { GitRepo } from './repo';
 import { inspectRepoForWrite, requireBorn, type RepoWriteState } from './repoState';
-import { diffIndexAgainstTree } from './commit';
 import type { TakenPath } from './treeMerge';
 import {
   checkAttributePaths,
@@ -677,19 +676,12 @@ interface DiscardReady {
   readonly restores: readonly Restore[];
 }
 
-/** Every path the merge touched: what theirs took, the project's `mapping.json`, and any index entry that is not `HEAD`'s. */
-async function touchedPaths(
-  request: DiscardMergeRequest,
-  state: RepoWriteState,
-  headTree: string,
-): Promise<string[]> {
+/** Every path the merge touched: what theirs took, the project's `mapping.json` and the conflicted (unmerged) index entries. Other staged or edited work is the person's. */
+function touchedPaths(request: DiscardMergeRequest, state: RepoWriteState): string[] {
   const index = state.index as GitIndex;
   const paths = new Set<string>([request.mappingPath]);
   for (const t of request.taken) paths.add(t.path);
   for (const entry of index.entries) if (entry.stage !== 0) paths.add(entry.path);
-  for (const change of await diffIndexAgainstTree(state.repo, index, headTree)) {
-    paths.add(change.path);
-  }
   return [...paths].sort();
 }
 
@@ -704,9 +696,7 @@ async function checkDiscard(
   if (unborn) return { ok: false, refusal: unborn };
   if (!state.index) return refused('missing-index');
   const head = state.head.hash as string;
-  const commit = await state.repo.readCommit(head);
-  if (commit === null) throw new GitFormatError(`Missing commit ${head}`);
-  const paths = await touchedPaths(request, state, commit.tree);
+  const paths = touchedPaths(request, state);
   const unsafe = firstUnsafe(paths);
   if (unsafe !== null) return refused('unsafe-path', unsafe);
   const restores: Restore[] = [];

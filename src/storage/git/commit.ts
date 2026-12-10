@@ -246,6 +246,8 @@ export interface CommitRequest {
 export interface CommitOutcome {
   readonly hash: string;
   readonly treesWritten: number;
+  /** The commit exists, but `MERGE_HEAD`, `MERGE_MODE` or `MERGE_MSG` could not be removed. */
+  readonly mergeCleanup?: 'failed';
 }
 
 /** git's default cleanup: no leading or trailing blank lines, no trailing spaces, `\n` line ends. */
@@ -305,7 +307,7 @@ const reflogMessage = (request: CommitRequest): string =>
   `${request.mergeHead === undefined ? 'commit' : 'commit (merge)'}: ${commitSubject(request.message)}`;
 
 /** `MERGE_HEAD` first, so an interruption never leaves a merge that points at a commit already merged. */
-async function endMerge(
+export async function endMerge(
   git: DirectoryHandleLike,
   mergeHead: string | undefined,
 ): Promise<void> {
@@ -364,6 +366,10 @@ export async function commitIndex(
     request.refOptions,
   );
   if (!moved.ok) return moved;
-  await endMerge(repo.gitDir, request.mergeHead);
-  return { ok: true, value: { hash, treesWritten: trees.treesWritten } };
+  // The branch moved: the commit exists, so a cleanup failure is reported, never a failed commit.
+  const cleanup = await endMerge(repo.gitDir, request.mergeHead).then(
+    () => ({}),
+    () => ({ mergeCleanup: 'failed' as const }),
+  );
+  return { ok: true, value: { hash, treesWritten: trees.treesWritten, ...cleanup } };
 }

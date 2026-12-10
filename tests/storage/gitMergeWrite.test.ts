@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { join } from 'node:path';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
@@ -60,6 +60,8 @@ interface Options {
   theirs?: Files;
   /** `true`: the plan carries a project and a proposal (the merge has conflicts). */
   proposal?: boolean;
+  /** Files staged (not committed) on `main` before the repository is read. */
+  staged?: Record<string, string>;
   /** Edit the plan before it is used. */
   adjust?: (plan: MergeWritePlan) => MergeWritePlan;
 }
@@ -81,6 +83,11 @@ async function build(options: Options = {}): Promise<Built> {
   const theirsHash = fixture.commit('theirs', options.theirs ?? {});
   fixture.git('checkout', '-q', 'main');
   const oursHash = fixture.commit('ours', options.ours ?? {});
+  for (const [name, text] of Object.entries(options.staged ?? {})) {
+    mkdirSync(join(fixture.dir, name, '..'), { recursive: true });
+    writeFileSync(join(fixture.dir, name), text);
+    fixture.git('add', name);
+  }
   const root = await fixture.toMemory();
   const inspected = await inspectRepoForWrite(root, { inflate });
   if (inspected.status !== 'ok') throw new Error(`not ok: ${inspected.status}`);
@@ -646,7 +653,23 @@ describe('discardMergeWrite', () => {
     b.fixture.git('fsck', '--strict', '--no-dangling');
   });
 
-  it('also undoes a path the person staged in the terminal during the merge', async () => {
+  it('leaves an unrelated file staged before Prepare, in the index and the working tree', async () => {
+    const b = await build({
+      ...CONFLICT,
+      staged: { 'notes/other.txt': 'staged work\n' },
+    });
+    const staged = b.fixture.git('ls-files', '-s', 'notes/other.txt');
+    expect((await prepare(b)).ok).toBe(true);
+    expect(await discard(b)).toEqual({ ok: true, value: undefined });
+    await b.fixture.fromMemory(b.root);
+    expect(readFileSync(join(b.fixture.dir, 'notes/other.txt'), 'utf8')).toBe(
+      'staged work\n',
+    );
+    expect(b.fixture.git('ls-files', '-s', 'notes/other.txt')).toBe(staged);
+    expect(b.fixture.git('status', '--porcelain=v2')).toContain('notes/other.txt');
+  });
+
+  it('does not undo a path staged in the terminal during the merge, outside what it touched', async () => {
     const b = await build(CONFLICT);
     expect((await prepare(b)).ok).toBe(true);
     await b.fixture.fromMemory(b.root);
@@ -661,7 +684,7 @@ describe('discardMergeWrite', () => {
     });
     expect(result.ok).toBe(true);
     await b.fixture.fromMemory(copy);
-    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(b.fixture.git('status', '--porcelain=v2')).toContain('README');
   });
 
   it('refuses no-merge when there is no merge in progress', async () => {
