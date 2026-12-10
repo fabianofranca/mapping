@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROPOSAL_MERGE_FORMAT_VERSION, type Proposal } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
@@ -57,8 +58,15 @@ function connect(merge: MergeInProgressState | null) {
   return history;
 }
 
-async function open(decision: 'accepted' | 'rejected' | null) {
-  const { base, proposal } = richScenario();
+async function open(decision: 'accepted' | 'rejected' | null, asMerge = false) {
+  const { base, proposal: ordinary } = richScenario();
+  const proposal: Proposal = asMerge
+    ? {
+        ...ordinary,
+        formatVersion: PROPOSAL_MERGE_FORMAT_VERSION as Proposal['formatVersion'],
+        merge: { kept: [] },
+      }
+    : ordinary;
   const start =
     decision === null
       ? proposal
@@ -144,6 +152,20 @@ describe('Apply and commit…', () => {
     fireEvent.click(applyCommit() as HTMLButtonElement);
     await flush();
     expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('G3: with the merge already concluded Apply accepted is disabled and the notice says why', async () => {
+    connect(null);
+    await open('accepted', true);
+    const button = plainApply() as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toContain('already concluded');
+  });
+
+  it('G3: the same proposal with its merge in progress still applies', async () => {
+    connect(MERGE);
+    await open('accepted', true);
+    expect(applyCommit()?.disabled).toBe(false);
   });
 
   it('pt-BR label', async () => {
