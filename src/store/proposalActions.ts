@@ -14,7 +14,9 @@ import {
   reviewKey,
   reviewTree,
   serializeSpec,
+  type CatalogOptions,
   type ComponentCatalog,
+  type PeopleLookup,
   type Project,
   type ProjectIconPack,
   type Proposal,
@@ -287,6 +289,8 @@ export interface ProposalActionsDeps {
   readonly newId: () => string;
   /** The components of the project's specializations: the apply keeps a component's size in units (stage #2335). */
   readonly catalog: () => ComponentCatalog;
+  /** The people's names the settles measure a component with (`session.peopleLookup`, read at the time of use); none = the emails. */
+  readonly people?: () => PeopleLookup | undefined;
   /** Writes the image to the project and registers it as written by the session (`stored`). */
   readonly putProjectImage: (path: string, data: Blob) => Promise<void>;
   /**
@@ -480,6 +484,11 @@ async function readImageSources(
 
 export function createProposalActions(deps: ProposalActionsDeps): ProposalActions {
   const { store, proposals, storage, now } = deps;
+  /** The catalog and the names every settle of a proposal reads, at the time of use. */
+  const settleWith = (): CatalogOptions => {
+    const people = deps.people?.();
+    return { catalog: deps.catalog(), ...(people && { people }) };
+  };
   const measure = <T>(op: FolderOp, fn: () => Promise<T>): Promise<T> =>
     deps.measure ? deps.measure(op, fn) : fn();
 
@@ -627,7 +636,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
           }
           const decisionsBefore = original.decisions;
           const decisionsWritten = p.decisions;
-          const applying = applyAccepted(base, p, now(), { catalog: deps.catalog() });
+          const applying = applyAccepted(base, p, now(), settleWith());
           if (!applying.ok) {
             issues = applying.issues;
             return { ok: false, error: 'blocked' };
@@ -888,7 +897,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
       current,
       snapshot: project,
       commit,
-      catalog: deps.catalog(),
+      ...settleWith(),
       taken,
       unreadable: images.unreadable,
       specFiles: await files.listFiles('specs'),
