@@ -2,13 +2,12 @@
 // Stage #4470, phase QL4: the queue skill ("Harness mapping", "Fallback checks", "Session switch", "Queue changes during the run",
 // "End", "Panel") and the supervisor skill ("Diagnosing the queue") carry the usage-limit terms that `painel.py` prints. The terms
 // come from a real run of the script (`quota`, `show`), never from a regex over its source.
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-06T15:04:00Z';
 const LATER = '2026-12-06T17:00:00Z';
 const TIMEOUT = 30_000;
@@ -67,8 +66,7 @@ const lineOf = (text: string, prefix: string): string =>
 
 let root = '';
 let dir = '';
-const run = (now: string, ...args: string[]): string =>
-  execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+const run = (now: string, ...args: string[]): string => painelOk(['--now', now, ...args]);
 
 // What `painel.py` prints around a usage limit.
 const seen = {

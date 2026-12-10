@@ -2,13 +2,12 @@
 // Phase FC5 (stage #4097, decisions 3 to 5, 7 to 12 and 14): the queue skill ("Stage ficha", "Parallel", "3. Per stage", "Panel")
 // carries the terms `painel.py` prints for the `(append)` marker, the pair verdicts, `check conflicts:` and `freed`. The terms come
 // from a real run of the script (`show`, `apply`, `pair`, `show '#n'`), never from a regex over its source.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-05T10:00:00Z';
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 const TIMEOUT = 30_000;
@@ -30,13 +29,9 @@ function section(doc: string, title: string): string {
 }
 
 let dir = '';
-const run = (...args: string[]): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+const run = (...args: string[]): string => painelOk(['--now', NOW, ...args]);
 const apply = (commands: string): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-    encoding: 'utf8',
-    input: commands,
-  });
+  painelOk(['--now', NOW, 'apply', dir, '-'], { input: commands });
 const lineOf = (text: string, prefix: string): string =>
   text.split('\n').find((l) => l.startsWith(prefix)) ?? '';
 const logLines = (): string[] =>

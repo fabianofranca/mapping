@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Phase QM4 (stage #1889, decisions 1 and 16): the "Queue cost" card of the queue panel page draws the
 // `meta.uso` (table `#mp-uso`) and the `meta.canarios` (list `#mp-canarios`) that painel.py computes. The test
 // loads the page with a fake `dash`, like `queuePanelPage.test.ts`. The values come from `painel.py` (session

@@ -211,6 +211,7 @@ function useImportRun(pick: Pick, onDone: () => void) {
           drawings: (p) => derived.drawingsOf(p),
           catalog: () => session.components.catalog.peek(),
           measure: () => textMeasurer.peek(),
+          people: () => session.peopleLookup.peek(),
           page: () => session.page.openId(),
           perspective: () => session.perspective.openId(),
         },

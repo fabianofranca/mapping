@@ -3,13 +3,13 @@
 // entry by `take`, renewal, `drop`, and the slot rules over every queue) without growing in lines (decision 30). The CLI
 // terms come from a real run of `painel.py` on a temporary store (`queue-add`, `queues`, `lock`, `take`, `renew`, `drop`,
 // `reservations`, `show`), never from a regex over its source, as `queueEarlyStartText.test.ts` does.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const SKILL = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
 const TIMEOUT = 30_000;
 
@@ -41,12 +41,8 @@ const marker = (output: string, prefix: string): string => {
 let root = '';
 let now = '2026-12-07T10:00:00Z';
 const out = (cwd: string | undefined, ...args: string[]): string => {
-  const res = spawnSync('python3', [path.resolve(SCRIPT), '--now', now, ...args], {
-    encoding: 'utf8',
-    cwd,
-    timeout: TIMEOUT,
-  });
-  return `${res.stdout}${res.stderr}`;
+  const res = painel(['--now', now, ...args], { cwd });
+  return `${res.out}${res.err}`;
 };
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: TIMEOUT });
@@ -151,11 +147,8 @@ beforeAll(() => {
   // Guest-queue guards: exclusive=sim and pin are refused in guest queue B
   const exclRefused = out(undefined, 'row', stateB, '#3', 'exclusive=sim');
   terms.exclusiveRefused = /(exclusive: [^\n]+)/.exec(exclRefused)?.[1]?.trim() ?? '';
-  const pinRefused = spawnSync(
-    'python3',
-    [path.resolve(SCRIPT), '--now', now, 'pin', stateB, '#3', 'codex'],
-    { encoding: 'utf8', timeout: TIMEOUT },
-  );
+  const pinRaw = painel(['--now', now, 'pin', stateB, '#3', 'codex']);
+  const pinRefused = { status: pinRaw.code, stdout: pinRaw.out, stderr: pinRaw.err };
   expect(pinRefused.status).toBe(2);
   push(cloneB, 'start #3 in guest queue');
   // Started-stage drop is refused

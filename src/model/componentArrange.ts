@@ -51,6 +51,8 @@ import { sizeNode } from './materializedSizing';
 import { treeMembers } from './materializedTrees';
 import { sizeFieldWarnings, writeEmptySizeFields } from './sizeFields';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import {
   componentForDrawing,
   drawOptions,
@@ -220,6 +222,8 @@ function containerOf(
   markingId: string,
   measure: TextMeasurer,
   relaxed: boolean,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Container | null {
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
@@ -238,7 +242,7 @@ function containerOf(
   const kids = projectIndex(p).children.get(markingId) ?? [];
   if (!relaxed && refusedByLegacy(templates, kids)) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
     drawn.container,
   );
   const bySlot = refusedByLegacy(templates, kids)
@@ -310,12 +314,20 @@ function kidWeight(
   kid: Marking,
   layout: ResolvedSlotLayout,
   anchor: InstanceAnchor | undefined,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): KidWeight {
   const main = mainAxisOf(layout);
   const mc = markingComponent(p, catalog, kid.id);
   if (main === undefined || mc === null || mc.component.weight === undefined)
     return { messages: [] };
-  const values = drawingValues(p, mc.annotation, mc.type).values;
+  const values = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
   const drawn = {
     ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
     anchor,
@@ -341,10 +353,12 @@ function weightedAxisOf(
   parent: Container | null,
   kid: Marking,
   anchor: InstanceAnchor | undefined,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): 'width' | 'height' | undefined {
   const layout = parent === null ? undefined : layoutOfKid(parent, kid.id);
   if (layout === undefined) return undefined;
-  return kidWeight(p, catalog, kid, layout, anchor).weight === undefined
+  return kidWeight(p, catalog, kid, layout, anchor, people).weight === undefined
     ? undefined
     : mainAxisOf(layout);
 }
@@ -513,14 +527,16 @@ export function arrangeMarking(
   markingId: string,
   measure: TextMeasurer,
   options?: ArrangeOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ArrangeResult {
   // The layout measures an anchored marking with the anchor read at the rectangle it has, and the snap moves it
   // afterwards: another pass measures it where it now is, until the snap changes nothing (CL2, 4.8; at most
   // `MAX_SNAP_PASSES` passes, which a layout that does not settle would exhaust).
-  let result = arrangeOnce(p, catalog, markingId, measure, options);
+  let result = arrangeOnce(p, catalog, markingId, measure, options, people);
   const warnings = new Map(result.warnings.map((warning) => [warning.text, warning]));
   for (let pass = 1; result.snapped && pass < MAX_SNAP_PASSES; pass++) {
-    result = arrangeOnce(result.project, catalog, markingId, measure, options);
+    result = arrangeOnce(result.project, catalog, markingId, measure, options, people);
     for (const warning of result.warnings) warnings.set(warning.text, warning);
   }
   return { project: result.project, warnings: [...warnings.values()] };
@@ -536,10 +552,12 @@ function arrangeOnce(
   markingId: string,
   measure: TextMeasurer,
   options?: ArrangeOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ArrangeResult & { readonly snapped: boolean } {
-  if (containerOf(p, catalog, markingId, measure, true) === null)
+  if (containerOf(p, catalog, markingId, measure, true, people) === null)
     return { project: p, warnings: [], snapped: false };
-  const base = writeEmptySizeFields(p, catalog, treeMembers(p, markingId));
+  const base = writeEmptySizeFields(p, catalog, treeMembers(p, markingId), people);
   p = base;
   const index = projectIndex(p);
   const rects = new Map<string, Rect>();
@@ -575,7 +593,7 @@ function arrangeOnce(
   const containers = new Map<string, Container | null>();
   const containerAt = (id: string): Container | null => {
     if (!containers.has(id))
-      containers.set(id, containerOf(p, catalog, id, measure, true));
+      containers.set(id, containerOf(p, catalog, id, measure, true, people));
     return containers.get(id) ?? null;
   };
   /** The anchor of a marking of the subtree, from the working rectangles (decision 5 of #1893). */
@@ -613,7 +631,7 @@ function arrangeOnce(
     return (
       stretchedBy(parent, id, axis) ||
       slotFills(id, axis) ||
-      weightedAxisOf(p, catalog, parent, marking, anchorOf(id)) === axis
+      weightedAxisOf(p, catalog, parent, marking, anchorOf(id), people) === axis
     );
   };
 
@@ -694,7 +712,7 @@ function arrangeOnce(
   };
 
   // By text, so the same warning is not repeated across passes. The ones that depend only on the project come first.
-  const fixed = topDownIds.flatMap((id) => sizeFieldWarnings(p, catalog, id));
+  const fixed = topDownIds.flatMap((id) => sizeFieldWarnings(p, catalog, id, people));
   let warnings = new Map<string, ModelMessage>();
   const warn = (message: ModelMessage): void => {
     warnings.set(message.text, message);
@@ -786,7 +804,13 @@ function arrangeOnce(
   const baselineOf = (kid: Marking): number | undefined => {
     const mc = markingComponent(p, catalog, kid.id);
     if (mc === null) return undefined;
-    const values = drawingValues(p, mc.annotation, mc.type).values;
+    const values = drawingValues(
+      p,
+      mc.annotation,
+      mc.type,
+      DEFAULT_LABEL_TEXTS,
+      people,
+    ).values;
     const drawn = {
       ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
       anchor: anchorOf(kid.id),
@@ -819,6 +843,7 @@ function arrangeOnce(
         kid,
         layout,
         anchorOf(kid.id),
+        people,
       );
       messages.forEach(warn);
       const { box, floor, fill } = askedBy(kid);
@@ -1103,11 +1128,13 @@ export function plainNoneOffsets(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   roots: readonly string[],
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): NoneOffsets {
   const out = new Map<string, { x: number; y: number }>();
   for (const root of roots)
     for (const id of treeMembers(before, root))
-      collectNoneOffsets(before, after, catalog, measure, id, out);
+      collectNoneOffsets(before, after, catalog, measure, id, out, people);
   return out;
 }
 
@@ -1119,9 +1146,11 @@ function collectNoneOffsets(
   measure: TextMeasurer,
   id: string,
   out: Map<string, { x: number; y: number }>,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): void {
   const marking = projectIndex(before).markings.get(id);
-  const info = containerOf(before, catalog, id, measure, true);
+  const info = containerOf(before, catalog, id, measure, true, people);
   if (info === null || marking === undefined) return;
   const now = projectIndex(after).markings;
   const density = effectiveDensity(before, marking.containerId);
@@ -1166,8 +1195,10 @@ function fitTargetOf(
   p: Project,
   catalog: ComponentCatalog,
   marking: Marking,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): FitTarget | null {
-  if (containerOf(p, catalog, marking.id, approximateMeasurer, false) !== null)
+  if (containerOf(p, catalog, marking.id, approximateMeasurer, false, people) !== null)
     return null;
   const mc = markingComponent(p, catalog, marking.id);
   if (mc === null) return null;
@@ -1175,7 +1206,13 @@ function fitTargetOf(
   // would shrink the component and the settle would take the children out of it.
   const hasKids = (projectIndex(p).children.get(marking.id)?.length ?? 0) > 0;
   if (hasKids && componentSlots(mc.component).length > 0) return null;
-  const values = drawingValues(p, mc.annotation, mc.type).values;
+  const values = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
   const drawn = componentForDrawing(
     p,
     mc.component,
@@ -1206,7 +1243,7 @@ function fitTargetOf(
     parent:
       marking.parentId === null
         ? null
-        : containerOf(p, catalog, marking.parentId, approximateMeasurer, false),
+        : containerOf(p, catalog, marking.parentId, approximateMeasurer, false, people),
   };
 }
 
@@ -1275,12 +1312,22 @@ export function fitMarking(
   markingId: string,
   measure: TextMeasurer,
   options?: SettleOptions,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const marking = findById(p.markings, markingId);
-  const target = fitTargetOf(p, catalog, marking) ?? fail('not-fittable', markingId);
+  const target =
+    fitTargetOf(p, catalog, marking, people) ?? fail('not-fittable', markingId);
   const auto: { width?: boolean; height?: boolean } = {};
   // The parent owns the axis its `align: stretch` stretches and the weighted one (the main axis of its slot).
-  const weighted = weightedAxisOf(p, catalog, target.parent, marking, target.anchor);
+  const weighted = weightedAxisOf(
+    p,
+    catalog,
+    target.parent,
+    marking,
+    target.anchor,
+    people,
+  );
   for (const axis of ['width', 'height'] as const)
     if (stretchedBy(target.parent, target.marking.id, axis) || weighted === axis)
       auto[axis] = false;

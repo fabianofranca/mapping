@@ -14,6 +14,8 @@ import type { SpecColumn } from './spec';
 import { fieldOf } from './specLookup';
 import { isRecord } from './isRecord';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { componentForDrawing, drawOptions } from './drawingMode';
 import { effectiveDensity, unitsToPixels } from './density';
 import { hasSlotComponent, type ComponentCatalog } from './componentCatalog';
@@ -183,6 +185,8 @@ export function measureComponentSize(
   catalog: ComponentCatalog,
   args: MeasureComponentArgs,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ComponentMeasure {
   const component =
     catalog.get(args.specId)?.byType.get(args.typeId) ??
@@ -190,7 +194,13 @@ export function measureComponentSize(
   if (args.containerId !== null) findById(p.containers, args.containerId);
   const { project, annotation } = scratchProject(p, args);
   const type = findSpecType(project, { specId: args.specId, typeId: args.typeId })!.type;
-  const { values, warnings } = drawingValues(project, annotation, type);
+  const { values, warnings } = drawingValues(
+    project,
+    annotation,
+    type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   const drawn = componentForDrawing(
     project,
     component,

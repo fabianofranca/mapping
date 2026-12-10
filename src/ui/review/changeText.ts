@@ -2,7 +2,6 @@ import { t, type TranslationKey } from '../../i18n';
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
-  annotationTitle,
   containerClassSets,
   fieldLabel,
   fieldOf,
@@ -23,7 +22,7 @@ import {
 } from '../../model';
 import { formatDensity } from '../density';
 import { imageLabel, markingLabel } from '../labels';
-import { labelTexts } from '../typedText';
+import { annotationTitleShown, labelTexts } from '../typedText';
 import { joinParts } from './format';
 import {
   annotationStyleValueText,
@@ -182,7 +181,7 @@ function annotationName(names: ReviewNames, id: string): string {
   const found: Annotation | undefined = inPreview || inCurrent || undefined;
   if (found) {
     const project = inPreview ? (names.preview ?? names.current) : names.current;
-    return annotationTitle(project, found) ?? t('annotation.unnamed');
+    return annotationTitleShown(project, found) ?? t('annotation.unnamed');
   }
   const c = wholeChange(names, 'annotation', id);
   if (c) {

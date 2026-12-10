@@ -8,11 +8,14 @@ import {
   parseSharedLinkText,
   parseSharedMarkerText,
   peopleDirectory,
+  peopleLookupOf,
+  type PeopleLookup,
   type Person,
   type PeopleDirectory,
 } from '../src/model';
 import { isWithin, resolveProjectFile, type Roots } from './paths';
 import { readText, type ProjectLocation } from './projects';
+import { listStoredThreads } from './threadStore';
 
 // The people of a project (stage #4378, SF6, decisions 36 and 37). READ ONLY: this module reads the
 // project's `shared.json`, the marker of the shared folder it declares and the `people/*.json` of
@@ -295,3 +298,41 @@ export async function loadProjectPeople(
       : [];
   return assemble('project', null, await readOwnPeople(roots, location), warnings);
 }
+
+/** What a drawing of the project reads about its people: the lookup of names and the directory behind it. */
+export interface DrawingPeople {
+  readonly directory: PeopleDirectory;
+  /** Normalized email → the person's current name (`peopleLookupOf`), as the app's drawing reads it. */
+  readonly lookup: PeopleLookup;
+  /** A short text that changes when a name the drawing shows does (the drawing key's part). */
+  readonly key: string;
+}
+
+/**
+ * The people a drawing needs (stage #4149, MN3): the profiles (own or shared folder) and the authors who appear
+ * only in conversations (a mention of one draws the name the conversation stored), like the app's directory.
+ * Never throws for a bad file.
+ */
+export async function loadDrawingPeople(
+  roots: Roots,
+  location: ProjectLocation,
+): Promise<DrawingPeople> {
+  const [loaded, stored] = await Promise.all([
+    loadProjectPeople(roots, location),
+    listStoredThreads(roots, location),
+  ]);
+  const directory = peopleDirectory(
+    loaded.people,
+    stored.threads.map((s) => s.thread),
+  );
+  const next = peopleLookupOf(directory);
+  const key = [...next].map(([email, name]) => `${email}=${name}`).join('\n');
+  // The same lookup object while no name changed, so the drawing caches (which compare it by identity) keep hitting.
+  const kept = lastDrawingPeople.get(location.dir);
+  if (kept?.key === key) return { directory, lookup: kept.lookup, key };
+  const people = { directory, lookup: next, key };
+  lastDrawingPeople.set(location.dir, people);
+  return people;
+}
+
+const lastDrawingPeople = new Map<string, DrawingPeople>();

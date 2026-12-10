@@ -2,17 +2,18 @@
 // Phase PP4 (stage #3536): `detalhar-backlog` (step 3 of the subagent message) and `docs/PROCESS.md` ("Workflow") carry the
 // `**After:**` line, the join rule and the `phase-plan` run. The input format comes from a real run of `painel.py`, never from
 // a regex over its source, so the text and the script stay in sync.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SKILL = readFileSync('.agents/skills/detalhar-backlog/SKILL.md', 'utf8');
 const PROCESS = readFileSync('docs/PROCESS.md', 'utf8');
 const TIMEOUT = 30_000;
 
-const run = (args: string[], input?: string) =>
-  spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', input });
+const run = (args: string[], input?: string) => {
+  const r = painel(args, { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
+};
 
 /** The text between two markers (the first occurrence of each). */
 function between(doc: string, from: string, to: string): string {

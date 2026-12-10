@@ -78,8 +78,8 @@ const messageAt = (value: Json, path: string) =>
   issuesOf(value).find((issue) => issue.path === path)?.message;
 
 describe('formatVersion 31: color and icon field types', () => {
-  it('38 is the current version', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(38);
+  it('31 is the current version', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(39);
     expect(SPEC_FORMAT_VERSIONS).toContain(31);
   });
 

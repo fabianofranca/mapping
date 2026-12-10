@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { threadSubject, type Project, type ThreadAnchor } from '../../model';
+import { shownPeople } from '../../store/peopleLookup';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { selectedThreadId, selectThread, startComposing } from '../../store/threadUi';
 import { Button } from '../controls';
@@ -61,7 +62,9 @@ function ThreadList({ entries, project, itemId, selectedId }: ThreadListProps) {
                 <span class="thread-avatar-empty" aria-hidden="true" />
               )}
               <span class="thread-row-main">
-                <span class="thread-row-subject">{threadSubject(thread)}</span>
+                <span class="thread-row-subject">
+                  {threadSubject(thread, undefined, shownPeople.value)}
+                </span>
                 {where !== null && (
                   <span class="thread-row-meta">{t('thread.in', { where })}</span>
                 )}

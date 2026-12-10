@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { spawnSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,19 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const PAINEL = path.join(REPO_ROOT, '.claude/skills/implementar-fila/painel/painel.py');
 const SKILL_MD = path.join(REPO_ROOT, '.claude/skills/implementar-fila/SKILL.md');
 
 const NOW = '2026-12-01T18:00:00Z';
 
 function runPainel(...args: string[]) {
-  const res = spawnSync('python3', [PAINEL, '--now', NOW, ...args], {
-    encoding: 'utf8',
-  });
+  const res = painel(['--now', NOW, ...args]);
   return {
-    status: res.status ?? -1,
-    stdout: res.stdout ?? '',
-    stderr: res.stderr ?? '',
+    status: res.code,
+    stdout: res.out,
+    stderr: res.err,
   };
 }
 

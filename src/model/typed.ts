@@ -67,7 +67,12 @@ import {
   valuesWithStyle,
 } from './styleResolve';
 
-export { checkSimpleValue, isEmptyValue, type ValueProblem } from './fieldValues';
+export {
+  checkSimpleValue,
+  isEmptyFieldValue,
+  isEmptyValue,
+  type ValueProblem,
+} from './fieldValues';
 
 /**
  * Initial value of a field or column: the `default`, `[]` for `table`, an object built from the inner defaults for
@@ -276,7 +281,7 @@ function checkedSimple(
   value: JsonValue,
   at: string = field.key,
 ): JsonValue {
-  if (isEmptyValue(value)) return null;
+  if (isEmptyValue(value, field)) return null;
   const problem = checkSimpleValue(field, value);
   if (problem) fail(problem, at);
   return value;
@@ -674,6 +679,10 @@ export interface ConvertOptions extends NatureOptions {
 export function valueText(value: JsonValue): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  // A `multiple` person field stores a list of emails: read as `a@x.org, b@x.org`, not as JSON.
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    return value.join(', ');
+  }
   return JSON.stringify(value);
 }
 
@@ -802,7 +811,7 @@ export function typedValuesToPairs(
       pairs.push(...objectPairs(p, key, value, field, texts));
     } else if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
-    } else if (Array.isArray(value)) {
+    } else if (Array.isArray(value) && field?.type !== 'person') {
       pairs.push(
         ...tablePairs(p, key, value, field?.type === 'table' ? field : null, texts),
       );

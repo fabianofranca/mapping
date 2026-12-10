@@ -76,6 +76,10 @@ export interface EditorUi {
    * and typed annotations").
    */
   readonly listIncompleteOnly: Signal<boolean>;
+  /** List view: only the annotations that mention the current person (stage #4149, MN7); not stored. */
+  readonly listMentionsMe: Signal<boolean>;
+  /** List view: only the annotations that hold the current person in a `person` field (MN7); not stored. */
+  readonly listResponsible: Signal<boolean>;
   /** Annotation to scroll to (and focus) in the panel as soon as it appears. */
   readonly focusAnnotation: Signal<string | null>;
   /**
@@ -187,6 +191,8 @@ function buildEditorUi(): EditorUi {
     viewPanel: signal<boolean>(false),
     listShowEmpty: signal<boolean>(false),
     listIncompleteOnly: signal<boolean>(false),
+    listMentionsMe: signal<boolean>(false),
+    listResponsible: signal<boolean>(false),
     focusAnnotation: signal<string | null>(null),
     refPreview: signal<RefPreviewTarget | null>(null),
     collapsedTree: signal<ReadonlySet<string>>(new Set()),

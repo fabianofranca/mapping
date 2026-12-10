@@ -1,4 +1,4 @@
-import type { Ref } from 'preact';
+import { render as renderTree, type Ref } from 'preact';
 import {
   useEffect,
   useId,
@@ -16,14 +16,16 @@ import {
   markdownToComposer,
   pasteToParts,
   resolveCitation,
-  type CiteCandidate,
   type CitationTarget,
   type ComposerPart,
   type PasteResolver,
   type ThreadAnchor,
 } from '../../model';
 import { registerComposer } from '../../store/composerBridge';
+import { MentionChip } from '../MentionChip';
+import { usePeople, type PeopleView } from '../people/usePeople';
 import { CitePicker, optionId } from './CitePicker';
+import { pickerOptions, type PickerOption } from './pickerOptions';
 import {
   citationNameFallback,
   describeCitation,
@@ -35,10 +37,12 @@ import {
   chipBeside,
   clearIfBlank,
   createChip,
+  createMention,
   endPoint,
   insertBreak,
   insertNodes,
-  isChip,
+  isCitationChip,
+  isMentionChip,
   placeChip,
   rangeIn,
   readParts,
@@ -49,7 +53,9 @@ import {
   textNodes,
   triggerAt,
   updateChip,
+  updateMention,
   type ChipSpec,
+  type MentionSpec,
   type Point,
   type Trigger,
 } from './editorDom';
@@ -100,11 +106,34 @@ function chipFor(ctx: CitationUiContext, target: CitationTarget): HTMLElement | 
   return createChip(document, chipSpec(ctx, url, label));
 }
 
+/** What a mention chip carries: the email and the accessible name from the person's current name. */
+function mentionSpec(people: PeopleView, email: string): MentionSpec {
+  return {
+    email,
+    ariaLabel: t('citation.mentionLabel', { name: people.faceOf(email).name }),
+  };
+}
+
+/** The mention chip of `email` (its photo and name are drawn by `paintMentions`). */
+function mentionChipFor(people: PeopleView, email: string): HTMLElement {
+  return createMention(document, mentionSpec(people, email));
+}
+
+/** Draws each mention chip's photo and current name (`MentionChip`), and redraws them when a name changes. */
+function paintMentions(root: HTMLElement, people: PeopleView): void {
+  for (const chip of root.querySelectorAll<HTMLElement>('span[data-mention]')) {
+    if (!isMentionChip(chip)) continue;
+    const email = chip.dataset.mention ?? '';
+    updateMention(chip, mentionSpec(people, email));
+    renderTree(<MentionChip person={people.faceOf(email)} />, chip);
+  }
+}
+
 /** Updates the name and state of all chips; returns whether any changed. */
 function refreshChips(root: HTMLElement, ctx: CitationUiContext | null): boolean {
   let changed = false;
   for (const chip of root.querySelectorAll<HTMLElement>('span[data-url]')) {
-    if (!isChip(chip)) continue;
+    if (!isCitationChip(chip)) continue;
     const spec = chipSpec(ctx, chip.dataset.url ?? '', chip.dataset.label ?? '');
     changed = updateChip(chip, spec) || changed;
   }
@@ -126,6 +155,7 @@ function readMarkdown(root: HTMLElement): string {
 function useDocSync(
   root: { readonly current: HTMLElement | null },
   ctx: CitationUiContext | null,
+  people: PeopleView,
   value: string,
   onInput: (value: string) => void,
 ): () => void {
@@ -146,18 +176,22 @@ function useDocSync(
     if (!el) return;
     if (value !== emitted.current) {
       emitted.current = value;
-      renderParts(el, markdownToComposer(value), (part: ChipPart) =>
-        chipSpec(ctx, part.url, part.label),
+      renderParts(
+        el,
+        markdownToComposer(value),
+        (part: ChipPart) => chipSpec(ctx, part.url, part.label),
+        (email) => mentionSpec(people, email),
       );
       if (el.ownerDocument.activeElement === el) {
         setCaret(el.ownerDocument, endPoint(el));
       }
     } else refreshChips(el, ctx);
+    paintMentions(el, people);
     // An old draft, or a renamed target, stores the live label.
     emit();
     // `emit` and `root` are stable (references); only the value and the project redo the DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, ctx]);
+  }, [value, ctx, people]);
   return emit;
 }
 
@@ -170,7 +204,7 @@ interface PickerState {
 
 interface PickerControl {
   readonly visible: boolean;
-  readonly candidates: readonly CiteCandidate[];
+  readonly options: readonly PickerOption[];
   readonly active: number;
   /** Rereads the cursor: opens, updates or closes the picker. */
   sync(): void;
@@ -178,7 +212,7 @@ interface PickerControl {
   close(): void;
   /** Dismisses the current `@` until another appears. */
   dismiss(): void;
-  pick(candidate: CiteCandidate | undefined): void;
+  pick(option: PickerOption | undefined): void;
 }
 
 function sameTrigger(a: Trigger, b: Trigger): boolean {
@@ -188,6 +222,7 @@ function sameTrigger(a: Trigger, b: Trigger): boolean {
 function usePicker(
   root: { readonly current: HTMLElement | null },
   ctx: CitationUiContext | null,
+  people: PeopleView,
   anchor: ThreadAnchor | null,
   excludeThreadId: string | undefined,
   afterEdit: () => void,
@@ -195,18 +230,20 @@ function usePicker(
   const [state, setState] = useState<PickerState | null>(null);
   const dismissed = useRef<{ node: Node; start: number } | null>(null);
   const term = state?.trigger.term;
-  const candidates = useMemo(
-    () =>
-      ctx === null || term === undefined
+  const options = useMemo(() => {
+    if (term === undefined) return [];
+    const cites =
+      ctx === null
         ? []
         : citeCandidates(ctx, term, anchor, {
             unnamed: citationNameFallback(),
             excludeThreadId,
-          }),
-    [ctx, term, anchor, excludeThreadId],
-  );
-  const visible = state !== null && candidates.length > 0;
-  const active = state === null ? 0 : Math.min(state.active, candidates.length - 1);
+          });
+    // The People group only exists with a non-empty directory: without people the list is today's.
+    return pickerOptions(people.options, term, cites);
+  }, [ctx, people.options, term, anchor, excludeThreadId]);
+  const visible = state !== null && options.length > 0;
+  const active = state === null ? 0 : Math.min(state.active, options.length - 1);
 
   const sync = () => {
     const el = root.current;
@@ -227,11 +264,14 @@ function usePicker(
     );
   };
 
-  const pick = (candidate: CiteCandidate | undefined) => {
+  const pick = (option: PickerOption | undefined) => {
     const el = root.current;
-    if (!state || !el || !ctx || !candidate) return;
-    const chip = chipFor(ctx, candidate.target);
-    if (chip === null) return;
+    if (!state || !el || !option) return;
+    const chip =
+      option.kind === 'person'
+        ? mentionChipFor(people, option.person.email)
+        : ctx && chipFor(ctx, option.candidate.target);
+    if (chip === null || chip === undefined) return;
     const { trigger } = state;
     const { parent, ref } = splitAt({ node: trigger.node, offset: trigger.end });
     trigger.node.data = trigger.node.data.slice(0, trigger.start);
@@ -242,13 +282,13 @@ function usePicker(
 
   return {
     visible,
-    candidates,
+    options,
     active,
     sync,
     move: (step) =>
       setState((prev) =>
-        prev && candidates.length > 0
-          ? { ...prev, active: (active + step + candidates.length) % candidates.length }
+        prev && options.length > 0
+          ? { ...prev, active: (active + step + options.length) % options.length }
           : prev,
       ),
     close: () => setState(null),
@@ -289,7 +329,7 @@ function pickerKey(e: KeyboardEvent, keys: Keys): boolean {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     picker.move(e.key === 'ArrowDown' ? 1 : -1);
   } else if (e.key === 'Enter') {
-    picker.pick(picker.candidates[picker.active]);
+    picker.pick(picker.options[picker.active]);
   } else if (e.key === 'Escape') {
     e.stopPropagation();
     picker.dismiss();
@@ -373,13 +413,16 @@ function pasteResolver(ctx: CitationUiContext | null): PasteResolver {
 
 function partNodes(
   ctx: CitationUiContext | null,
+  people: PeopleView,
   parts: readonly ComposerPart[],
 ): Node[] {
-  return parts.flatMap((part) =>
-    part.type === 'chip'
-      ? [createChip(document, chipSpec(ctx, part.url, part.label))]
-      : textNodes(document, part.text),
-  );
+  return parts.flatMap((part) => {
+    if (part.type === 'chip') {
+      return [createChip(document, chipSpec(ctx, part.url, part.label))];
+    }
+    if (part.type === 'mention') return [mentionChipFor(people, part.email)];
+    return textNodes(document, part.text);
+  });
 }
 
 /** The insertion point: the field's selection (deleting the selected span) or its end. */
@@ -412,19 +455,23 @@ export function CitationEditor({
 }: CitationEditorProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const ctx = useCitationContext();
+  const people = usePeople();
   // The `@` list only offers what exists outside the proposal (decision 15).
   const pickerCtx = useCitationContext({ base: true });
   const listId = useId();
   const hintId = `${listId}-hint`;
 
-  const emit = useDocSync(root, ctx, value, onInput);
+  const emit = useDocSync(root, ctx, people, value, onInput);
   const afterEditRef = useRef(() => {});
-  const picker = usePicker(root, pickerCtx, anchor, excludeThreadId, () =>
+  const picker = usePicker(root, pickerCtx, people, anchor, excludeThreadId, () =>
     afterEditRef.current(),
   );
   const afterEdit = () => {
     const el = root.current;
-    if (el) syncFill(el);
+    if (el) {
+      syncFill(el);
+      paintMentions(el, people);
+    }
     emit();
     picker.sync();
   };
@@ -446,7 +493,7 @@ export function CitationEditor({
     const el = root.current;
     const text = e.clipboardData?.getData('text/plain') ?? '';
     if (!el || text === '') return;
-    const nodes = partNodes(ctx, pasteToParts(text, pasteResolver(ctx)));
+    const nodes = partNodes(ctx, people, pasteToParts(text, pasteResolver(ctx)));
     const { parent, ref } = splitAt(insertionPoint(el, true));
     setCaret(el.ownerDocument, insertNodes(parent, ref, nodes));
     afterEdit();
@@ -500,7 +547,7 @@ export function CitationEditor({
         <CitePicker
           id={listId}
           anchor={root.current}
-          candidates={picker.candidates}
+          options={picker.options}
           active={picker.active}
           onPick={picker.pick}
           onClose={picker.close}

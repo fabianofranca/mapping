@@ -1,5 +1,7 @@
 import { markingComponent, type ComponentCatalog } from './componentCatalog';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { componentForDrawing, measuringAnchor } from './drawingMode';
 import { resolveSizing, resolveSizingFields, type SizingAxis } from './components/sizing';
 import { effectiveDensity } from './density';
@@ -20,6 +22,8 @@ export function sizeFieldsOf(
   p: Project,
   catalog: ComponentCatalog,
   markingId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Partial<Record<SizingAxis, string>> {
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
@@ -31,7 +35,13 @@ export function sizeFieldsOf(
     mc.specId,
     mc.annotation,
   );
-  const values = drawingValues(p, mc.annotation, mc.type).values;
+  const values = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
   const found = resolveSizingFields(drawn.component, values, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
     direction: drawn.direction,
@@ -55,12 +65,14 @@ export function writeEmptySizeFields(
   p: Project,
   catalog: ComponentCatalog,
   ids: readonly string[],
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   let next = p;
   for (const id of ids) {
-    const fields = sizeFieldsOf(next, catalog, id);
+    const fields = sizeFieldsOf(next, catalog, id, people);
     if (fields.width === undefined && fields.height === undefined) continue;
-    next = writeOne(next, catalog, id, fields);
+    next = writeOne(next, catalog, id, fields, people);
   }
   return next;
 }
@@ -70,11 +82,13 @@ function writeOne(
   catalog: ComponentCatalog,
   id: string,
   fields: Partial<Record<SizingAxis, string>>,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const mc = markingComponent(p, catalog, id);
   const marking = projectIndex(p).markings.get(id);
   if (mc === null || marking === undefined) return p;
-  const write = emptyAxes(p, mc, marking, fields);
+  const write = emptyAxes(p, mc, marking, fields, people);
   if (Object.keys(write).length === 0) return p;
   try {
     return setFieldValues(p, mc.annotation.id, write);
@@ -91,6 +105,8 @@ function emptyAxes(
   mc: NonNullable<ReturnType<typeof markingComponent>>,
   marking: Marking,
   fields: Partial<Record<SizingAxis, string>>,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Record<string, JsonValue> {
   const drawn = componentForDrawing(
     p,
@@ -101,7 +117,7 @@ function emptyAxes(
   );
   const resolved = resolveSizing(
     drawn.component,
-    drawingValues(p, mc.annotation, mc.type).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
     drawn.tokens,
     {
       anchor: measuringAnchor(p, marking, mc.component),
@@ -128,12 +144,20 @@ export function sizeFieldWarnings(
   p: Project,
   catalog: ComponentCatalog,
   id: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): readonly ModelMessage[] {
-  const fields = sizeFieldsOf(p, catalog, id);
+  const fields = sizeFieldsOf(p, catalog, id, people);
   const mc = markingComponent(p, catalog, id);
   if (mc === null || (fields.width === undefined && fields.height === undefined))
     return [];
-  const values = drawingValues(p, mc.annotation, mc.type).values;
+  const values = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
   const out: ModelMessage[] = [];
   for (const axis of ['width', 'height'] as const) {
     const key = fields[axis];

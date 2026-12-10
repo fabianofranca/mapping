@@ -151,6 +151,10 @@ function innerWhere(
   };
 }
 
+/** How a `person` field's type reads in a `field-type` change: `person`, or `person (multiple)` for a list. */
+const personTypeLabel = (multiple: boolean): string =>
+  multiple ? 'person (multiple)' : 'person';
+
 function forwardFields(
   previous: readonly SpecField[],
   next: readonly SpecField[],
@@ -211,7 +215,22 @@ function forwardFields(
     }
     if (old.type !== field.type) return;
 
-    if (old.type === 'enum' && field.type === 'enum') {
+    if (old.type === 'person' && field.type === 'person') {
+      // `multiple` changes the shape of the stored value (an email or a list), and no migration step converts it
+      // (`fill-field` is the only step that covers a `field-type`). `mentions` is outside the contract: no change.
+      if ((old.multiple === true) !== (field.multiple === true)) {
+        out.push({
+          kind: 'breaking',
+          code: 'field-type',
+          ...base,
+          ...said(variant(w, 'versions.fieldTypeChanged', 'versions.columnTypeChanged'), {
+            ...params,
+            from: personTypeLabel(old.multiple === true),
+            to: personTypeLabel(field.multiple === true),
+          }),
+        });
+      }
+    } else if (old.type === 'enum' && field.type === 'enum') {
       const had = new Set(old.options);
       field.options.forEach((option, j) => {
         if (had.has(option)) return;

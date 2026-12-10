@@ -44,6 +44,7 @@ import { layoutAfterOperation } from './materializedLayout';
 import { markingTypeName, type ComponentCatalog } from './componentCatalog';
 import { componentTypes, type ComponentType } from './componentMarkings';
 import type { TextMeasurer } from './components/instantiate';
+import type { PeopleLookup } from './mentions';
 import { ModelError } from './errors';
 import type { FormatInput, FormatOperation, FormatResult } from './formatPlugin';
 import { checkFormatValueTypes } from './formatValues';
@@ -102,6 +103,8 @@ export interface FormatApplyOptions {
   readonly input: Pick<FormatInput, 'project'>;
   readonly catalog: ComponentCatalog;
   readonly measure: TextMeasurer;
+  /** The people's names the layout measures (`drawingValues`); none = the emails. */
+  readonly people?: PeopleLookup | undefined;
   /** The page of the containers the result creates without naming one (`beside` already gives it). */
   readonly page?: string | undefined;
   /** Readable labels for the rules' messages; the default is the item's name or its short code. */
@@ -177,6 +180,9 @@ class ResultApplier {
           this.p,
           this.options.catalog,
           this.options.measure,
+          true,
+          undefined,
+          this.options.people,
         ).project;
       } catch (error) {
         return { ok: false, error: this.describe(i, op.op, error) };

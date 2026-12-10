@@ -1,15 +1,14 @@
 // @vitest-environment node
 // Phases VG1 and VG2 (stage #1440). VG1: the panel computes the "Vagas k/N" note with the reason for each `ready`
 // that has not started, says which ones start now and keeps the coordinator's context (alert above its limit).
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendOnlyList } from '../support/appendOnly';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const PAGE = '.claude/skills/implementar-fila/painel/index.html';
 const NOW = '2026-11-10T10:00:00Z';
 // Tests that spawn dozens of painel.py subprocesses: headroom for CI under load.
@@ -21,11 +20,12 @@ vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function json(name: string): Array<Record<string, unknown>> {
@@ -66,15 +66,7 @@ describe('painel.py — vagas (VG1, #1440)', () => {
     const first = json('meta')[0]?.runStart;
     expect(json('meta')[0]?.paralelo).toBe(3);
     expect(first).toBe(NOW);
-    execFileSync('python3', [
-      SCRIPT,
-      '--now',
-      '2026-11-10T11:00:00Z',
-      'start',
-      dir,
-      '--paralelo',
-      '4',
-    ]);
+    painelOk(['--now', '2026-11-10T11:00:00Z', 'start', dir, '--paralelo', '4']);
     expect(json('meta')[0]?.runStart).toBe(NOW);
     expect(json('meta')[0]?.paralelo).toBe(4);
   });

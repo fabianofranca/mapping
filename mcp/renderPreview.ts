@@ -351,6 +351,9 @@ async function previewProposal(
     proposed,
     catalog,
     measurerFor(drawn.loaded.fonts ?? builtinFontBook()),
+    true,
+    undefined,
+    drawn.loaded.people,
   ).project;
   return {
     refs: new Refs(withPreviewImages(roots, { ...drawn.loaded, project: laid }, locate)),

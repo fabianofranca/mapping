@@ -211,6 +211,20 @@
   cursor: default;
 }
 
+/* Mentions (stage #4149, MN5): the person's chip in the composer editor (drawn with MN4's `.mention-chip`), a
+   single block like a citation, and in a message beside the text. */
+.mention-editor-chip {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  user-select: all;
+  cursor: default;
+}
+
+.thread-message-body .mention-chip {
+  vertical-align: baseline;
+}
+
 .citation-editor {
   overflow-y: auto;
   overflow-wrap: anywhere;
@@ -315,4 +329,17 @@
 /* "The proposal is still open" notice at the top of Details (stage #1881, decision 20) */
 .review-return-notice {
   margin: var(--space-2);
+}
+
+/* The Comments window's Mentions button: the count of new items beside its text (stage #4149, MN6). */
+.comments-mentions-count {
+  display: inline-block;
+  min-width: var(--size-avatar-sm);
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  font: var(--t-micro);
+  color: var(--color-accent-text);
+  text-align: center;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
 }

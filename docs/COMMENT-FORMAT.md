@@ -292,6 +292,13 @@ There is no new syntax: the citation is the link `[<current name>](<reference>)`
 - **Inside a conversation, the citation counts in the conversation's project.** The `<project>` in the URL only informs whoever reads the raw file: the app and MCP resolve the code in the conversation's project, and a renamed folder breaks nothing. In a local project, the app writes the project name in that segment.
 - `extractCitations` reads the text with the same markdown reader that draws the message (with `lineBreaks`), so what the screen shows as a link counts; a link inside a code block does not. A `mapping://` link that does not satisfy the grammar comes back with `ref: null` (a **broken** citation); ordinary links (`https://`, `#anchor`) and the library ones are not citations.
 
+### Mentions of people
+
+A message can mention a person with the same grammar a `mentions` field uses (`src/model/mentions.ts`): `@[<email>]` in the markdown text. The file format does not change (`formatVersion` stays 1 and 2): the text keeps the email, never the name, so a renamed person or a profile that is deleted breaks nothing in the file, and the text stays readable in any markdown reader.
+
+- In the composer, typing `@` and a name opens the list with a **People** group first (the project's profiles and the authors that appear only in conversations), then the items of the project; Enter swaps the `@term` for a mention chip and a space. The composer writes the mention as `@[<email>]`, and reads it back as a chip when a draft or a message is edited. A mention inside inline code or a code block, or glued to a word (`a@[b@x.org]`), stays text.
+- `extractCitations` does not count a mention (it is not a link). The subject of a conversation (`threadSubject`) and the text filter (`filterThreads`) read it as `@Name` through the optional `people` lookup; without the lookup, or for an email nobody has, they read `@<email>`.
+
 ### The live chip
 
 The chip shows the target's **current** name, resolved through the reference (`liveLabel`):
@@ -311,19 +318,21 @@ A nested row is a citation target too; its live label is `<outer row> › <row>`
 - The label between the link's brackets is the **fallback**. With the target deleted (or the code not resolving), the chip is struck through with that label and the tooltip says the target no longer exists. The reason is `missing` (the code does not exist, or the field, pair or row does not exist in the annotation), `ambiguous` (the short code serves more than one target) or `invalid` (the link does not even satisfy the grammar).
 - A target that exists but has no name (a marking without a name, for example) comes back with `label: null`; the interface shows the translated text.
 - Clicking takes you to the target: it selects the item and focuses the field, opens the conversation, or shows the proposal in the Proposals window.
+- **A mention chip** (`@Name`, with the person's photo) shows the person's **current** name from the project's people (profiles, then the names the conversations carry); for an email nobody has, the chip shows the email. Clicking it does nothing.
 - **Cited in:** a conversation cited by another (`c/<code>`) lists the conversations that cite it; it is derived from the loaded conversations, and nobody writes it by hand (`backlinks`).
 
 ## API in `src/model/`
 
 - Format (`thread.ts`): `THREAD_FORMAT`, `THREAD_FORMAT_VERSIONS` (`[1, 2]`), `threadFormatVersion` (the version an anchor is written in), `COMMENTS_DIR`, `RESOLVED_DIR`, `THREAD_MESSAGE_MAX`, `THREAD_ID_RE`, `THREAD_ANCHOR_KINDS`, `threadFilePath`, `compareThreadMessages`, `sortThreadMessages`, `parseThread`, `parseThreadText`, `serializeThread`, and the schemas `threadSchema`, `threadMessageSchema`, `threadAuthorSchema`, `threadAnchorSchema`, `threadResolvedSchema`, `threadResolverSchema`; types `Thread`, `ThreadMessage`, `ThreadAuthor`, `ThreadAuthorKind`, `ThreadAnchor`, `ThreadAnchorKind`, `ThreadResolved`, `ThreadResolver`, `ThreadParseResult`, `ThreadFormatVersion`.
 - Pure operations (`threadOps.ts`): `openThread`, `appendMessage`, `resolveThread`, `reopenThread`, `mergeThreadCopies` (the join of the two copies), `threadLocation` (`open` or `resolved`, the folder where the file must live), the class `ThreadError` (`thread-message-duplicate`, `invalid-thread`); types `OpenThreadArgs`, `MergedThread`, `ThreadLocation`, `ThreadErrorCode`.
-- View (`threadView.ts`): `resolveAnchor`, `isOrphan`, `hostOf`, `hostKey` (anchor, orphan and pin host), `lastMessage`, `awaiting`, `threadSubject` (with `SUBJECT_MAX` and an optional `resolveLabel` for the citations' live label), `isUnread`; types `ThreadHost`, `ThreadMissingKind`, `AnchorResolution`, `ThreadAwaiting`, `SubjectLabelResolver`, `ThreadViewer`.
+- View (`threadView.ts`): `resolveAnchor`, `isOrphan`, `hostOf`, `hostKey` (anchor, orphan and pin host), `lastMessage`, `awaiting`, `threadSubject` (with `SUBJECT_MAX`, an optional `resolveLabel` for the citations' live label and an optional `people` lookup for the mentions' current names), `isUnread`; types `ThreadHost`, `ThreadMissingKind`, `AnchorResolution`, `ThreadAwaiting`, `SubjectLabelResolver`, `ThreadViewer`.
 - Users (`threadUsers.ts`): `normalizeEmail`, `userKey` (`human:<email>` or `agent:<name>`), `userLabel`, `initials` (first and last word; the agent is `AG`), `threadUsers` (the User filter, with each one's conversation count); type `ThreadUser`.
-- Filters (`threadFilters.ts`): `filterThreads` (status, user, text insensitive to case and accents, and "only those that cite the selection", combined); types `ThreadFilter`, `ThreadStatusFilter`, `ThreadSelectionFilter`.
+- Filters (`threadFilters.ts`): `filterThreads` (status, user, text insensitive to case and accents, and "only those that cite the selection", combined; the text also matches a mention by the person's current name through `ThreadFilter.people`); types `ThreadFilter`, `ThreadStatusFilter`, `ThreadSelectionFilter`.
 - Pins (`threadPins.ts`): `pinGroups` (one group per host item, with color, initials, message count, label and "unread"); types `PinGroup`, `PinColor`, `PinGroupOptions`.
 - Delete (`threadDelete.ts`): `deleteImpact` (the messages and authors that go away, and whether it can be deleted directly), `bulkDeleteCandidates` ("Only the resolved ones" and "last message before"); types `DeleteImpact`, `DeleteAuthorCount`, `MessageSummary`, `BulkDeleteCriteria`, `BulkDeleteCandidates`.
 - Grammar (`refGrammar.ts`): `parseAnyRef`, `formatAnyRef`, `formatSubRef`, `ANY_REF_KINDS`, `layerShortCodes`, `layerShortCode`, `matchLayerCode`, `threadShortCodes`; types `AnyRef`, `AnyRefKind`, `ItemAnyRef`, `FieldAnyRef`, `EntryAnyRef`, `RowAnyRef`, `SubRef`, `ParsedAnyRef`. `parseRef` and `formatRef` (`itemRef.ts`) stay as they were.
 - Citations (`citations.ts`): `extractCitations`, `escapeCitationLabel`, `formatCitation`, `resolveCitation`, `citationTargetKey`, `liveLabel`, `liveCitation`, `citedTargets`, `backlinks`; types `Citation`, `CitationTarget`, `CitationTargetKind`, `CitationResolution`, `CitationContext`, `CitationProposal`, `LiveLabel`, `LiveCitation`.
+- Composer (`composerDoc.ts`): the composer's parts are `text`, `citation` and `mention` (`{ type: 'mention', email }`); `composerToMarkdown` writes `@[<email>]` and `markdownToComposer` and `pasteToParts` read it back.
 - Markdown (`markdown.ts`): `parseMarkdown(text, { lineBreaks: true })` breaks the line inside the paragraph, for the messages; the Catalog stays as it is.
 
 ## In the app and in MCP

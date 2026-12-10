@@ -17,7 +17,7 @@ import { conditionHolds } from './specFieldDisplay';
 import type { Signature } from './signatures/types';
 import { typeOfAnnotation, type ResolvedType } from './specLookup';
 import { resolvedPlain } from './styleResolve';
-import { isEmptyValue } from './typed';
+import { isEmptyFieldValue, isEmptyValue } from './typed';
 import type { Annotation, JsonValue, Marking, Project, Rect, WholeRef } from './types';
 
 // `codeBlueprint` (stage 3b): the calls an agent needs to write, on a platform,
@@ -202,7 +202,7 @@ function mappingValue(
   field: SpecField,
   value: JsonValue | undefined,
 ): JsonValue {
-  if (value === undefined || isEmptyValue(value, field)) return null;
+  if (value === undefined || isEmptyFieldValue(field, value)) return null;
   switch (field.type) {
     case 'ref':
       return refText(p, value);

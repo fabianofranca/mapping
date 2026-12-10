@@ -10,6 +10,7 @@ import {
 } from '../../model';
 import { t } from '../../i18n';
 import type { EditorDerived } from '../../store/derived';
+import { shownPeople } from '../../store/peopleLookup';
 import { activatePin, cancelComment, placeComment } from '../../store/threadUi';
 import type { CanvasMenu, EditorUi } from '../../store/ui';
 import type { PinPlace } from '../commentPins';
@@ -32,7 +33,7 @@ export function pinTitle(derived: EditorDerived, pin: PinPlace): string {
   if (threads.length !== 1 || !first) {
     return t('comments.pin.many', { count: String(pin.group.count) });
   }
-  return threadSubject(first);
+  return threadSubject(first, undefined, shownPeople.peek());
 }
 
 export interface CommentTap {

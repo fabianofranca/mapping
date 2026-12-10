@@ -2,6 +2,8 @@
 // in the code). The names in `--cv-*`, `--opacity-*`, `--t-cv-*` etc. come from
 // `src/theme/tokens.ts`, the single source.
 
+import { PERSON_COLORS, type PersonColor } from '../model/people';
+
 /** Canvas text style (`--t-cv-*`): font and line height in screen px. */
 export interface CanvasTextStyle {
   readonly size: number;
@@ -123,6 +125,14 @@ export interface CanvasTokens {
   };
   /** Ring of a recognized long press: `color-accent` and the finger target `size-touch` (screen px). */
   readonly pressRing: { readonly color: string; readonly size: number };
+  /**
+   * Ring of the markings that mention or assign the current person (stage #4149, MN7): the width
+   * (`size-cv-mention-ring`, screen px) and the person colors (`color-avatar-<name>`).
+   */
+  readonly mentionRing: {
+    readonly width: number;
+    readonly colors: Readonly<Record<PersonColor, string>>;
+  };
   /** Arrival badge (`size-cv-arrival-*`, screen px): height, padding, gaps, name strip, width per letter. */
   readonly arrival: {
     readonly height: number;
@@ -227,6 +237,12 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
       charWidth: number(read, '--size-cv-pin-char'),
     },
     pressRing: { color: read('--color-accent'), size: number(read, '--size-touch') },
+    mentionRing: {
+      width: number(read, '--size-cv-mention-ring'),
+      colors: Object.fromEntries(
+        PERSON_COLORS.map((name) => [name, read(`--color-avatar-${name}`)]),
+      ) as Record<PersonColor, string>,
+    },
     arrival: {
       height: number(read, '--size-cv-arrival-height'),
       pad: number(read, '--size-cv-arrival-pad'),

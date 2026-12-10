@@ -62,6 +62,7 @@ import {
   isIconValue,
   type SpecStyle,
 } from './specStyles';
+import { personValueProblem } from './personValue';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -215,15 +216,16 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 38;
+export const SPEC_FORMAT_VERSION = 39;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
-export type SimpleFieldType = 'string' | 'number' | 'date' | 'enum' | 'color' | 'icon';
+export type SimpleFieldType =
+  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'person';
 export type FieldType = SimpleFieldType | 'table' | 'ref';
 
 /** Field type that left the format in stage 9: read and ignored (see the header). */
@@ -497,6 +499,11 @@ export type SpecSimpleColumn =
       completion?: SpecCompletion;
       /** The `completion` as written when it has `{ "$tokens": "<group>" }` items; `serializeSpec` writes it back. */
       completionSource?: SpecCompletionSource;
+      /**
+       * `@` opens the project's people list in the editor and the stored text keeps `@[email]` (`formatVersion` 39,
+       * top-level fields only). It never restricts the value.
+       */
+      mentions?: boolean;
     })
   | (SpecFieldBase & { type: 'number'; default?: number })
   | (SpecFieldBase & { type: 'date'; default?: string })
@@ -504,7 +511,20 @@ export type SpecSimpleColumn =
   /** A `#RRGGBB` text (`formatVersion` 31). */
   | (SpecFieldBase & { type: 'color'; default?: string })
   /** An icon of the library's set (`check`) or of a project pack (`brand:bolt`) (`formatVersion` 31). */
-  | (SpecFieldBase & { type: 'icon'; default?: string });
+  | (SpecFieldBase & { type: 'icon'; default?: string })
+  | SpecPersonField;
+
+/**
+ * A person (`formatVersion` 39, top-level fields only): the value is one email, or with `multiple` a list of emails
+ * with no two equal after `normalizeEmail`. It takes no `default`, `suggestions`, `completion`, `linkedRef`,
+ * `mentions` or `tags`.
+ */
+export type SpecPersonField = SpecFieldBase & {
+  type: 'person';
+  multiple?: boolean;
+  /** Never set: a `person` takes no `default` (the type exists so `field.default` reads on every simple field). */
+  default?: undefined;
+};
 
 /**
  * `ref` column of a `table` (`formatVersion` 7): the cell holds a reference to a target, with
@@ -543,6 +563,9 @@ export const NESTED_TABLES_VERSION = 34;
 
 /** First `formatVersion` where the `object` field exists (decision 6 of stage #4557). */
 export const OBJECT_FIELDS_VERSION = 35;
+
+/** First `formatVersion` of the `person` field type, its `multiple` key and `mentions` (decisions 8 and 9 of stage #4149). */
+export const MENTIONS_VERSION = 39;
 
 export { NESTING_MAX_DEPTH };
 
@@ -824,6 +847,7 @@ const fieldType = z.enum(
     'enum',
     'color',
     'icon',
+    'person',
     'table',
     'object',
     'ref',
@@ -980,6 +1004,9 @@ const fieldShape = z
     // `formatVersion` 31, top-level fields only (a column or a `ref` is an error in `checkField`, the version
     // a gate in `checkNoV31Keys`).
     appearance: z.boolean().optional(),
+    // `formatVersion` 39 (the version is a gate in `checkNoV39Keys`; the field type and a column are `checkField`).
+    multiple: z.boolean().optional(),
+    mentions: z.boolean().optional(),
   })
   .strict();
 
@@ -993,6 +1020,7 @@ function valueProblem(
   type: string,
   options: readonly string[] | undefined,
   value: unknown,
+  multiple?: boolean,
 ): string | undefined {
   switch (type) {
     case 'string':
@@ -1019,6 +1047,12 @@ function valueProblem(
       return 'does not exist for object';
     case 'ref':
       return 'does not exist for ref';
+    case 'person':
+      return personValueProblem(multiple === true, value) === null
+        ? undefined
+        : multiple === true
+          ? 'must be a list of emails with no repeats'
+          : 'must be an email';
     default:
       return undefined;
   }
@@ -1047,6 +1081,29 @@ function checkSuggestions(
   }
   if (new Set(suggestions).size !== suggestions.length) {
     add('suggestions', 'repeated suggestions');
+  }
+}
+
+/**
+ * `person` and `mentions` (`formatVersion` 39; the version is `checkNoV39Keys`): `multiple` only on a `person`
+ * field, `mentions` only on a `string` field, and both only on a top-level field. A `person` takes no `tags`.
+ */
+function checkPersonKeys(
+  field: RawField,
+  column: boolean,
+  add: (sub: string, message: string | SpecMsg) => void,
+): void {
+  const { type } = field;
+  if (column && type === 'person') add('type', specMsg('spec.topLevelOnly'));
+  if (field.multiple !== undefined && type !== 'person') {
+    add('multiple', specMsg('spec.onlyPersonField'));
+  }
+  if (field.mentions !== undefined) {
+    if (column) add('mentions', specMsg('spec.topLevelOnly'));
+    else if (type !== 'string') add('mentions', specMsg('spec.onlyStringField'));
+  }
+  if (type === 'person' && field.tags !== undefined) {
+    add('tags', specMsg('spec.notAllowedForFieldType'));
   }
 }
 
@@ -1097,6 +1154,7 @@ function checkField(
   if (type === REMOVED_FIELD_TYPE) return;
   checkNotices(field.notices, ctx, path);
   if (type === 'object') {
+    checkPersonKeys(field, column, add);
     checkObjectField(field, ctx, path, scope);
     return;
   }
@@ -1157,7 +1215,11 @@ function checkField(
   }
 
   if (field.default !== undefined) {
-    const problem = valueProblem(type, field.options, field.default);
+    // A `person` takes no default (the person is not known when the type is written), as a `ref` takes none.
+    const problem =
+      type === 'person'
+        ? 'does not exist for person'
+        : valueProblem(type, field.options, field.default);
     if (problem !== undefined) add('default', problem);
   }
 
@@ -1165,6 +1227,7 @@ function checkField(
     if (!field.accepts) add('accepts', 'required in a ref');
     if (field.tags !== undefined) add('tags', 'a ref cannot have tags');
   }
+  checkPersonKeys(field, column, add);
   (field.sources ?? []).forEach((source, i) => {
     if (source.values === undefined) return;
     if (type !== 'enum') {
@@ -1673,6 +1736,7 @@ export type ExampleReport = (
 export interface ExampleField {
   readonly key: string;
   readonly type: string;
+  readonly multiple?: boolean | undefined;
   readonly options?: readonly string[] | undefined;
   readonly columns?: readonly unknown[] | undefined;
   /** The inner fields of an `object` (`formatVersion` 35). */
@@ -1705,7 +1769,7 @@ export function checkExampleValues(
     } else if (field.type === 'ref') {
       report(at, 'a "ref" field takes no value in an example');
     } else {
-      const problem = valueProblem(field.type, field.options, value);
+      const problem = valueProblem(field.type, field.options, value, field.multiple);
       if (problem !== undefined) report(at, problem);
     }
   }
@@ -2293,6 +2357,34 @@ function checkNoV31Keys(
             only([...at, 'columns', ci, 'type']);
           }
         });
+      });
+    });
+  });
+}
+
+/**
+ * Before v39, the `person` field type, `multiple` and `mentions` on a top-level field are `only allowed with
+ * formatVersion 39` at the exact path (a column is `spec.topLevelOnly`, whatever the version).
+ */
+function checkNoV39Keys(
+  layers: readonly {
+    annotationTypes: readonly {
+      fields: readonly { type: string; multiple?: unknown; mentions?: unknown }[];
+    }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        const at = ['layers', li, 'annotationTypes', ti, 'fields', fi];
+        if (field.type === 'person')
+          addSpecIssue(ctx, [...at, 'type'], onlyFormat(MENTIONS_VERSION));
+        for (const key of ['multiple', 'mentions'] as const) {
+          if (field[key] !== undefined) {
+            addSpecIssue(ctx, [...at, key], onlyFormat(MENTIONS_VERSION));
+          }
+        }
       });
     });
   });
@@ -3750,6 +3842,8 @@ export const specSchema = z
     if (spec.formatVersion < STYLES_VERSION) checkNoV31Keys(spec.layers, ctx);
     if (spec.formatVersion < NESTED_TABLES_VERSION) checkNestedTables(spec.layers, ctx);
     if (spec.formatVersion < OBJECT_FIELDS_VERSION) checkNoObjects(spec.layers, ctx);
+    // v39: the `person` type, `multiple` and `mentions`. Before it, an error at the exact path.
+    if (spec.formatVersion < MENTIONS_VERSION) checkNoV39Keys(spec.layers, ctx);
     // v38: `notes` on the type. Before it, an error at the exact path.
     if (spec.formatVersion < CATALOG_NOTES_VERSION) checkNoNotes(spec.layers, ctx);
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.

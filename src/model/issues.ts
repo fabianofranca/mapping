@@ -445,7 +445,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       issues.push(...objectIssues(scope, field, value, [key], shown));
       continue;
     }
-    if (value === undefined || isEmptyValue(value)) {
+    if (value === undefined || isEmptyValue(value, field)) {
       if (field.required) issues.push({ code: 'required-empty', key });
       continue;
     }

@@ -21,6 +21,7 @@ import {
 import { richScenario } from '../store/proposalHarness';
 import { useCiteActions } from '../../src/ui/CiteMenuItems';
 import { createHarness, type Harness } from './harness';
+import { ANA, BRUNO, addProfile } from './peopleFieldSetup';
 import { openReviewHarness } from './review/reviewHarness';
 
 // The citation editor (Comments stage, CM5, decision 30): contenteditable with chips, the `@`
@@ -564,5 +565,99 @@ describe('CitationEditor › in the proposal review (decision 15)', () => {
     expect(disabled('thread')).toBe(false);
     expect(disabled('gone')).toBe(true);
     expect(disabled('item')).toBe(true);
+  });
+});
+
+// Stage #4149, MN5, decision 19: the People group of `@` and the mention chip.
+describe('CitationEditor › people (mentions)', () => {
+  const personChips = (editor: HTMLElement) => [
+    ...editor.querySelectorAll<HTMLElement>('span[data-mention]'),
+  ];
+  const groupNames = (list: HTMLElement) =>
+    within(list)
+      .getAllByRole('group')
+      .map((g) => g.firstElementChild?.textContent ?? '');
+
+  async function withPeople(props: Omit<HostProps, 'seen'> = {}) {
+    const h = createHarness(sampleProject());
+    await addProfile(h, ANA);
+    await addProfile(h, BRUNO);
+    return setup(props, h);
+  }
+
+  it('with two profiles, @ opens a list whose first group is People, then "On this item"', async () => {
+    const { editor } = await withPeople({ anchor: { kind: 'marking', id: 'M1' } });
+    typeIn(editor, '@');
+    const list = screen.getByRole('listbox', { name: t('citation.picker') });
+    const groups = groupNames(list);
+    expect(groups[0]).toBe('People');
+    expect(groups[1]).toBe(t('citation.group.here'));
+    const options = within(list).getAllByRole('option');
+    expect(options[0]!.textContent).toContain('Ana Souza');
+    expect(options[0]!.textContent).toContain('ana@example.com');
+    expect(options[1]!.textContent).toContain('Bruno Lima');
+  });
+
+  it('@an keeps Ana in People and drops Bruno', async () => {
+    const { editor } = await withPeople();
+    typeIn(editor, '@an');
+    const options = screen.getAllByRole('option');
+    expect(options[0]!.textContent).toContain('Ana Souza');
+    expect(options.some((o) => /Bruno/.test(o.textContent ?? ''))).toBe(false);
+  });
+
+  it('Enter inserts her chip and a space; the message stores @[email]; Backspace twice removes the chip', async () => {
+    const { editor, seen } = await withPeople();
+    typeIn(editor, 'hi ');
+    typeIn(editor, '@an');
+    expect(keyDown(editor, 'Enter')).toBe(false);
+    expect(last(seen)).toBe('hi @[ana@example.com] ');
+    const [chip] = personChips(editor);
+    expect(chip?.getAttribute('contenteditable')).toBe('false');
+    expect(chip?.dataset.mention).toBe('ana@example.com');
+    expect(chip?.querySelector('.mention-chip-name')?.textContent).toBe('Ana Souza');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // First Backspace: the browser takes the space; the second one removes the chip.
+    expect(keyDown(editor, 'Backspace')).toBe(true);
+    const space = window.getSelection()!.getRangeAt(0).startContainer as Text;
+    space.data = '';
+    setCaret(space, 0);
+    expect(keyDown(editor, 'Backspace')).toBe(false);
+    expect(personChips(editor)).toHaveLength(0);
+    expect(last(seen)).toBe('hi ');
+  });
+
+  it('a stored @[email] opens as a chip with the current name; a renamed profile redraws it', async () => {
+    const h = createHarness(sampleProject());
+    const ana = await addProfile(h, ANA);
+    const { editor } = setup({ initial: 'ask @[ana@example.com] now' }, h);
+    expect(personChips(editor)[0]?.textContent).toContain('Ana Souza');
+    await act(async () => {
+      await h.context.session.people.update(ana.id, { name: 'Ana Maria' });
+    });
+    expect(personChips(editor)[0]?.textContent).toContain('Ana Maria');
+  });
+
+  it('an email that is not in the project draws a chip with the email', () => {
+    const { editor, seen } = setup({ initial: '@[zed@example.com]' });
+    expect(personChips(editor)[0]?.querySelector('.mention-chip-name')?.textContent).toBe(
+      'zed@example.com',
+    );
+    expect(seen).toEqual([]);
+  });
+
+  it('pasting @[email] becomes a chip', async () => {
+    const { editor, seen } = await withPeople();
+    pasteText(editor, 'cc @[bruno@example.com] ok');
+    expect(personChips(editor)[0]?.dataset.mention).toBe('bruno@example.com');
+    expect(last(seen)).toBe('cc @[bruno@example.com] ok');
+  });
+
+  it('with an empty directory the list is exactly today’s (no People group)', () => {
+    const { editor } = setup({ anchor: { kind: 'marking', id: 'M1' } });
+    typeIn(editor, '@');
+    const list = screen.getByRole('listbox', { name: t('citation.picker') });
+    expect(groupNames(list)).not.toContain('People');
+    expect(groupNames(list)[0]).toBe(t('citation.group.here'));
   });
 });

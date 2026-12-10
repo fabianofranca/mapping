@@ -3,7 +3,7 @@
 // that the queue skill chooses the MCP version at the closing, runs the dependent fix as a `ready`
 // `bug`, does not count a stopped stage as a slot, checks its own `bug` rows at the end and closes
 // during the CI, and that the panel no longer keeps the issues table.
-import { execFileSync } from 'node:child_process';
+import { painelOk } from '../support/painel';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -190,17 +190,9 @@ describe('panel without the issues table (decision 10)', () => {
     expect(painelPy).not.toContain('cmd_issue');
     const dir = mkdtempSync(path.join(tmpdir(), 'painel-nw-'));
     try {
-      execFileSync('python3', [`${QUEUE}/painel/painel.py`, 'init', dir]);
+      painelOk(['init', dir]);
       expect(existsSync(path.join(dir, 'issues.json'))).toBe(false);
-      expect(() =>
-        execFileSync(
-          'python3',
-          [`${QUEUE}/painel/painel.py`, 'issue', dir, 'number=#1'],
-          {
-            stdio: 'pipe',
-          },
-        ),
-      ).toThrow();
+      expect(() => painelOk(['issue', dir, 'number=#1'])).toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

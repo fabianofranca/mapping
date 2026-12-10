@@ -1,4 +1,5 @@
 import { isRecord } from './isRecord';
+import { personValueProblem } from './personValue';
 import { isIsoDate, type SpecColumn, type SpecSimpleColumn } from './spec';
 import { isColorValue, isIconValue } from './specStyles';
 import type { JsonValue } from './types';
@@ -13,24 +14,45 @@ import type { JsonValue } from './types';
  */
 export function isEmptyValue(
   value: JsonValue | undefined,
-  field?: Pick<SpecColumn, 'type'> & { readonly fields?: readonly SpecColumn[] },
+  field?: { readonly type: string; readonly fields?: readonly SpecColumn[] },
 ): boolean {
   if (value === undefined || value === null || value === '') return true;
-  if (field?.type !== 'object' || !isRecord(value)) return false;
+  if (field?.type === 'person') return isEmptyList(value);
   return (
-    (field.fields ?? []).every((inner) => isEmptyInner(inner, value[inner.key])) &&
-    Object.keys(value).every((key) => (field.fields ?? []).some((f) => f.key === key))
+    field?.type === 'object' &&
+    isRecord(value) &&
+    isEmptyObject(value, field.fields ?? [])
   );
+}
+
+/** An object is empty when every inner value is and it holds no key the fields do not name. */
+function isEmptyObject(
+  value: Readonly<Record<string, JsonValue | undefined>>,
+  inners: readonly SpecColumn[],
+): boolean {
+  return (
+    inners.every((inner) => isEmptyInner(inner, value[inner.key])) &&
+    Object.keys(value).every((key) => inners.some((f) => f.key === key))
+  );
+}
+
+/** `[]`: a `person` field's `multiple` list with nobody in it (a single one never holds a list, so `[]` there is the same empty). */
+function isEmptyList(value: JsonValue): boolean {
+  return Array.isArray(value) && value.length === 0;
 }
 
 /** An inner value is empty as a field's is, and a table with no rows is empty too. */
 function isEmptyInner(field: SpecColumn, value: JsonValue | undefined): boolean {
   if (field.type === 'table')
-    return (
-      value === undefined ||
-      value === null ||
-      (Array.isArray(value) && value.length === 0)
-    );
+    return value === undefined || value === null || isEmptyList(value);
+  return isEmptyValue(value, field);
+}
+
+/** Empty for a given field: `isEmptyValue(value, field)` (the field is the first argument here, as the callers hold it). */
+export function isEmptyFieldValue(
+  field: { readonly type: string; readonly fields?: readonly SpecColumn[] },
+  value: JsonValue | undefined,
+): boolean {
   return isEmptyValue(value, field);
 }
 
@@ -53,6 +75,8 @@ const CHECKS: { readonly [T in SpecSimpleColumn['type']]: Check } = {
   enum: checkEnum,
   color: (_field, value) => ok(isColorValue(value)),
   icon: (_field, value) => ok(isIconValue(value)),
+  person: (field, value) =>
+    personValueProblem(field.type === 'person' && field.multiple === true, value),
 };
 
 /** Checks a non-empty value against a simple field (or column). */

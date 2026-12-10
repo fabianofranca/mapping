@@ -1,16 +1,14 @@
 // @vitest-environment node
 // Phase JL2 (stage #3403, issue #3446): Routing (`next --tool`), tool pin (`pin`),
 // per-tool slots (`max_slots`), capability/tier checks, and `apply` batch handling.
-import { spawnSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const LATER = '2026-12-01T13:00:00Z';
-const SUBPROCESS_TIMEOUT = 30_000;
 const NO_WORD = 'n' + '\u00e3' + 'o';
 
 type JsonObj = Record<string, unknown>;
@@ -18,18 +16,13 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function readJson<T = unknown>(filePath: string): T {

@@ -1,10 +1,10 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 36,
+  "formatVersion": 39,
   "id": "notes",
   "name": "Notes",
-  "version": 9,
-  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note.",
+  "version": 10,
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people.",
   "icons": "icons.json",
   "layers": [
     {
@@ -25,13 +25,15 @@
               "key": "title",
               "label": "Title",
               "type": "string",
-              "description": "Short summary of the note; shown in bold at the top of the sticky note. Can be left empty."
+              "description": "Short summary of the note; shown in bold at the top of the sticky note. Can be left empty.",
+              "mentions": true
             },
             {
               "key": "text",
               "label": "Text",
               "type": "string",
-              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty."
+              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty.",
+              "mentions": true
             },
             {
               "key": "rows",
@@ -71,7 +73,8 @@
               "key": "textAfter",
               "label": "Text after",
               "type": "string",
-              "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines and the same markdown as the text. Can be left empty."
+              "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines and the same markdown as the text. Can be left empty.",
+              "mentions": true
             },
             {
               "key": "links",
@@ -438,7 +441,7 @@
   "migrations": [
     {
       "from": 1,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -461,7 +464,7 @@
     },
     {
       "from": 2,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -507,7 +510,7 @@
     },
     {
       "from": 3,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -553,7 +556,7 @@
     },
     {
       "from": 4,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -599,7 +602,7 @@
     },
     {
       "from": 5,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -688,7 +691,7 @@
     },
     {
       "from": 6,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",
@@ -796,7 +799,7 @@
     },
     {
       "from": 7,
-      "to": 9,
+      "to": 10,
       "steps": [
         {
           "op": "rename-type",

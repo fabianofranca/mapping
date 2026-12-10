@@ -23,19 +23,20 @@ npm run dev       # development server
 npm run build     # generates dist/index.html
 npm test          # vitest
 npm run test:coverage # vitest with a coverage report
-npm run test:durations # regenerates tests/support/durations.json (balances the 4 CI shards)
-npm run test:perf # only the performance budgets (CI runs it separately)
-npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; runs in CI after test:perf
-npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, run like `test:e2e`
+npm run test:durations # regenerates tests/support/durations.json (balances the CI shards)
+npm run test:queue # only the queue tooling tests (CI: `queue-tests` job)
+npm run test:perf # only the performance budgets (own CI step)
+npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test; CI: after test:perf
+npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, like `test:e2e`
 npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
 npm run perf:catalog # like perf:app; needs `build`
-npm run test:e2e  # Playwright against dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
+npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
 npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server, stage 3a)
 npm run dev:viewer # demo of the embeddable viewer in a React host (viewer/demo)
-npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js and types/)
-npm run build:example # generates examples/full-example.zip and materializes examples/full-example/specs/ from the sources
-npm run build:guide # generates public/guide/index.html (the interactive guide; `npm run build` already runs it; checked by a test)
+npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js, types/)
+npm run build:example # generates examples/full-example.zip and examples/full-example/specs/
+npm run build:guide # generates public/guide/index.html (the guide; `npm run build` runs it; a test checks it)
 npm run lint      # eslint + prettier --check
 npm run lint:ci   # the same lint with a cache in .cache/ (only CI uses it)
 npm run typecheck # tsc --noEmit (app and mcp/); types are only checked here: `build` and `build:mcp` do not run `tsc`

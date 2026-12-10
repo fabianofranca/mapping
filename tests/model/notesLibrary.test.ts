@@ -48,8 +48,8 @@ import { projectNamedLookup } from '../../src/model/projectTokens';
 import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
-/** The `formatVersion` of the bundled notes library: it declares the icon library (36) and nothing newer, so it stays at 36 while the current version moves on. */
-const NOTES_FORMAT_VERSION = 36;
+/** The `formatVersion` of the bundled notes library: it declares `mentions` (39) and nothing newer, so it stays at 39 while the current version moves on. */
+const NOTES_FORMAT_VERSION = 39;
 
 const ROOT = join(__dirname, '../../libraries/notes');
 
@@ -199,7 +199,7 @@ describe('applyBundledLibrary', () => {
     expect(applied.project.specializations).toEqual([
       expect.objectContaining({
         id: 'notes',
-        version: 9,
+        version: 10,
         file: 'specs/notes/notes.spec.json',
       }),
     ]);
@@ -254,7 +254,7 @@ function notesV2(): Spec {
   return parsed.spec;
 }
 
-describe('update of the notes library from version 1 to 9', () => {
+describe('update of the notes library from version 1 to 10', () => {
   function withV1(): Project {
     let p = applySpecialization(project(), notesV1(), { newId: () => 'LN' });
     p = createMarking(p, {
@@ -294,7 +294,7 @@ describe('update of the notes library from version 1 to 9', () => {
   it('updates: the version goes up and the note moves to the English ids with its text', () => {
     const p = withV1();
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 9 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 10 });
     expect(next.layers.map((l) => l.id)).toEqual(p.layers.map((l) => l.id));
     const note = next.annotations.find((a) => a.id === 'AN1')!;
     expect(note.type).toEqual({ specId: NOTES_ID, typeId: 'note' });
@@ -980,9 +980,9 @@ describe('Decorative notes types: the specialization', () => {
     }
   });
 
-  it('is version 9 at formatVersion 36 (the notes library does not follow the current one), with the three types after the text', () => {
+  it('is version 10 at formatVersion 39 (the notes library does not follow the current one), with the three types after the text', () => {
     const spec = notesV2();
-    expect(spec.version).toBe(9);
+    expect(spec.version).toBe(10);
     expect(spec.formatVersion).toBe(NOTES_FORMAT_VERSION);
     expect(layerTypes().map((t) => t.id)).toEqual([
       'note',
@@ -991,6 +991,16 @@ describe('Decorative notes types: the specialization', () => {
       'bracket',
       'line',
     ]);
+  });
+
+  it('the note title, text and text after accept mentions; no other field does', () => {
+    const withMentions = (id: string) =>
+      typeOf(id)!
+        .fields.filter((f) => f.type === 'string' && f.mentions === true)
+        .map((f) => f.key);
+    expect(withMentions('note')).toEqual(['title', 'text', 'textAfter']);
+    for (const id of ['text', 'frame', 'bracket', 'line'])
+      expect(withMentions(id), id).toEqual([]);
   });
 
   it('the three types are decorative, not floating and have no code', () => {
@@ -1076,7 +1086,7 @@ describe('Decorative notes types: the specialization', () => {
     expect(impact.losses).toEqual([]);
     expect(impact.pending).toEqual([]);
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 9 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 10 });
     const text = next.annotations.find((a) => a.id === 'AT1')!;
     expect(text.type).toEqual({ specId: NOTES_ID, typeId: 'text' });
     expect(text.values).toMatchObject({ text: 'Label' });
@@ -1324,9 +1334,9 @@ const PORTUGUESE_IDS = [
 ];
 
 describe('English ids of the notes library', () => {
-  it('the package validates at formatVersion 36', () => {
+  it('the package validates at formatVersion 39', () => {
     const spec = notesV2();
-    expect(spec).toMatchObject({ id: 'notes', version: 9, formatVersion: 36 });
+    expect(spec).toMatchObject({ id: 'notes', version: 10, formatVersion: 39 });
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
@@ -1370,9 +1380,9 @@ describe('English ids of the notes library', () => {
     }
   });
 
-  it('declares one migration from each earlier version 1..7 to 9 (8 to 9 is additive)', () => {
+  it('declares one migration from each earlier version 1..7 to 10', () => {
     expect(notesV2().migrations?.map((m) => [m.from, m.to])).toEqual(
-      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 9]),
+      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
     );
   });
 });

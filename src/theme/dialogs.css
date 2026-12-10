@@ -727,3 +727,57 @@
   padding-inline-start: var(--space-4);
   font: var(--t-text-small);
 }
+
+/* "Mentions to you" (stage #4149, MN6): New and Earlier, one button per item. */
+.mention-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.mention-heading {
+  margin: var(--space-3) 0 var(--space-1);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.mention-group:first-child .mention-heading {
+  margin-top: 0;
+}
+
+.mention-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: auto;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+}
+
+.mention-row-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+  color: var(--color-text-muted);
+}
+
+.mention-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-row-time {
+  flex: none;
+  font: var(--t-text-small);
+}
