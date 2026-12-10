@@ -602,6 +602,75 @@ export interface ArrowStrokes {
   readonly heads: readonly (readonly number[])[];
   /** `[x, y, radius]` of each dot (`look.end` `dot`): its edge on the arrow's tip, painted in its own pass. */
   readonly dots: readonly (readonly number[])[];
+  /** The bodies of the arrows with a look color, grouped by (color, line): one pass per group (decision 11 of #4300). */
+  readonly colorBodies: readonly BodyGroup[];
+  /** The markers the legacy lists do not hold (a color, a start marker, a new shape), grouped by (color, marker). */
+  readonly markers: readonly MarkerGroup[];
+}
+
+/** The bodies of the arrows that share a look color and line. */
+export interface BodyGroup {
+  readonly color: string;
+  readonly line: ArrowLook['line'];
+  readonly bodies: readonly (readonly number[])[];
+  readonly corners: readonly (readonly number[])[];
+}
+
+/** The markers that share a color and shape: flat points of each (`[x, y, radius]` for a dot). `color` null: the canvas's. */
+export interface MarkerGroup {
+  readonly color: string | null;
+  readonly marker: ArrowLook['end'];
+  readonly shapes: readonly (readonly number[])[];
+}
+
+/** Markers painted as a closed outline only (the line is trimmed behind them). */
+export function isHollowMarker(marker: ArrowLook['end']): boolean {
+  return marker === 'hollow-triangle' || marker === 'hollow-diamond';
+}
+
+/** Flat points of a marker whose tip is `tip` and that points along `dir` (`[x, y, radius]` for a dot). */
+export function markerPoints(
+  marker: ArrowLook['end'],
+  tip: Point,
+  dir: Point,
+  length: number,
+): number[] {
+  if (marker === 'dot') {
+    const radius = length / 2;
+    return [tip.x - dir.x * radius, tip.y - dir.y * radius, radius];
+  }
+  const tri = headPoints(tip, dir, length);
+  if (marker === 'arrow' || marker === 'hollow-triangle') return tri;
+  if (marker === 'open-arrow') {
+    // The two arms and the apex: `[arm, tip, arm]`, an open V.
+    return [
+      tri[2] as number,
+      tri[3] as number,
+      tip.x,
+      tip.y,
+      tri[4] as number,
+      tri[5] as number,
+    ];
+  }
+  // A diamond of `length` along the line: tip, side, back, side.
+  const cx = tip.x - (dir.x * length) / 2;
+  const cy = tip.y - (dir.y * length) / 2;
+  const half = (length * HEAD_WIDTH_RATIO) / 2;
+  return [
+    tip.x,
+    tip.y,
+    cx - dir.y * half,
+    cy + dir.x * half,
+    tip.x - dir.x * length,
+    tip.y - dir.y * length,
+    cx + dir.y * half,
+    cy - dir.x * half,
+  ];
+}
+
+/** The direction the start marker points along: out of the first point, against the first segment. */
+export function startDirection(path: readonly Point[]): Point {
+  return headDirection([...path].reverse());
 }
 
 /** Fraction of the head length that the stroke leaves out (the head covers it). */
@@ -624,8 +693,22 @@ export function thinPath(path: readonly Point[], spacing: number): Point[] {
 
 /** How much of the stroke's end the end drawing covers: the head's overlap, the dot's radius, nothing. */
 function coveredEnd(end: ArrowLook['end'], length: number): number {
-  if (length <= 0 || end === 'none') return 0;
-  return end === 'dot' ? length / 2 : length * HEAD_OVERLAP;
+  if (length <= 0 || end === 'none' || end === 'open-arrow') return 0;
+  if (end === 'dot') return length / 2;
+  return end === 'arrow' ? length * HEAD_OVERLAP : length;
+}
+
+/** The path without the stretch each end's marker covers (the start one too). */
+export function pathBehindMarkers(
+  path: readonly Point[],
+  look: ArrowLook,
+  length: number,
+): Point[] {
+  const end = coveredEnd(look.end, length);
+  const start = coveredEnd(look.start, length);
+  let out: Point[] = end > 0 ? trimPathEnd(path, end) : [...path];
+  if (start > 0) out = trimPathEnd(out.reverse(), start).reverse();
+  return out;
 }
 
 /** Where each kind of drawing goes: the solid or the dashed lists of bodies and corners. */
@@ -636,6 +719,51 @@ interface StrokeLists {
   readonly dashedCorners: number[][];
   readonly heads: number[][];
   readonly dots: number[][];
+  readonly colorBodies: Map<
+    string,
+    { color: string; line: ArrowLook['line']; bodies: number[][]; corners: number[][] }
+  >;
+  readonly markers: Map<
+    string,
+    { color: string | null; marker: ArrowLook['end']; shapes: number[][] }
+  >;
+}
+
+/** Where a body goes: a group of its color and line, or the legacy lists (no color). */
+function bodyList(lists: StrokeLists, look: ArrowLook, elbow: boolean): number[][] {
+  const dashed = look.line === 'dashed';
+  if (look.color !== null) {
+    const key = `${look.color}|${look.line}`;
+    let group = lists.colorBodies.get(key);
+    if (!group) {
+      group = { color: look.color, line: look.line, bodies: [], corners: [] };
+      lists.colorBodies.set(key, group);
+    }
+    return elbow ? group.corners : group.bodies;
+  }
+  if (elbow) return dashed ? lists.dashedCorners : lists.corners;
+  return dashed ? lists.dashedBodies : lists.bodies;
+}
+
+/** Adds a marker to the legacy lists (no color, an arrow or a dot end) or to the group of its color and shape. */
+function addMarker(
+  lists: StrokeLists,
+  look: ArrowLook,
+  marker: ArrowLook['end'],
+  isEnd: boolean,
+  points: number[],
+): void {
+  if (look.color === null && isEnd && marker === 'arrow')
+    return void lists.heads.push(points);
+  if (look.color === null && isEnd && marker === 'dot')
+    return void lists.dots.push(points);
+  const key = `${look.color ?? ''}|${marker}`;
+  let group = lists.markers.get(key);
+  if (!group) {
+    group = { color: look.color, marker, shapes: [] };
+    lists.markers.set(key, group);
+  }
+  group.shapes.push(points);
 }
 
 /** Adds one arrow's drawing to the lists. */
@@ -647,28 +775,32 @@ function addShape(
 ): void {
   const tip = shape.path[shape.path.length - 1];
   if (!tip) return;
-  const { line, end } = shape.look;
-  // No head (`headPx` 0: the short arrow, only the stroke): the stroke goes to the end, no triangle or dot.
-  const covered = coveredEnd(end, length);
-  const trimmed = covered > 0 ? trimPathEnd(shape.path, covered) : shape.path;
+  const { look } = shape;
+  // No head (`headPx` 0: the short arrow, only the stroke): the stroke goes to the end, no marker.
+  const trimmed = length > 0 ? pathBehindMarkers(shape.path, look, length) : shape.path;
   const elbow = shape.arrow.style === 'elbow';
   // The corner is not thinned: dropping a point near another would eat a short section's bend.
   const flat = flatPoints(elbow ? trimmed : thinPath(trimmed, DRAW_SPACING / zoom));
-  const dashed = line === 'dashed';
-  (elbow
-    ? dashed
-      ? lists.dashedCorners
-      : lists.corners
-    : dashed
-      ? lists.dashedBodies
-      : lists.bodies
-  ).push(flat);
+  bodyList(lists, look, elbow).push(flat);
   if (length <= 0) return;
-  const dir = headDirection(shape.path);
-  if (end === 'arrow') lists.heads.push(headPoints(tip, dir, length));
-  else if (end === 'dot') {
-    const radius = length / 2;
-    lists.dots.push([tip.x - dir.x * radius, tip.y - dir.y * radius, radius]);
+  if (look.end !== 'none') {
+    addMarker(
+      lists,
+      look,
+      look.end,
+      true,
+      markerPoints(look.end, tip, headDirection(shape.path), length),
+    );
+  }
+  const first = shape.path[0];
+  if (look.start !== 'none' && first) {
+    addMarker(
+      lists,
+      look,
+      look.start,
+      false,
+      markerPoints(look.start, first, startDirection(shape.path), length),
+    );
   }
 }
 
@@ -689,7 +821,13 @@ export function arrowStrokes(
     dashedCorners: [],
     heads: [],
     dots: [],
+    colorBodies: new Map(),
+    markers: new Map(),
   };
   for (const shape of shapes) addShape(lists, shape, zoom, length);
-  return lists;
+  return {
+    ...lists,
+    colorBodies: [...lists.colorBodies.values()],
+    markers: [...lists.markers.values()],
+  };
 }

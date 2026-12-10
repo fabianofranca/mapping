@@ -9,5 +9,6 @@
 ## Adicionado
 
 - The arrow look on a type that applies to arrows (workstream A, A1): `arrows` is valid on an arrow-only or `["marking", "arrow"]` type and gains `start`, the markers `open-arrow`, `hollow-triangle`, `diamond` and `hollow-diamond`, `color` (`#RRGGBB` or a color token read in the arrow's drawing mode) and `variants` (an `enum` field picks the look); `arrowLook` resolves it (the arrow's own annotations first). Specialization `formatVersion` 40 (`ARROW_LOOKS_VERSION`), MCP 0.121.0.
+- The canvas draws the arrow look (workstream A, A2): the markers at both ends (`open-arrow`, `hollow-triangle`, `diamond`, `hollow-diamond`, `dot`), the arrow's color, the label chip border in that color and the selection with the arrow's own markers; `data-arrows-markers` and `data-arrows-colored` on `.canvas-host`.
 - The Kotlin library's **Relation** type, the `relations-kotlin.zip` example and script R100 (workstream A, A3 and A4).
 - The mention face (`mentionFaceOf`, registered by `peopleLookupOf`), the avatar colors a component drawing uses (`PERSON_DRAWING_COLORS`) and the reserved `$mentionText.<key>` and `$mentionFaces` drawing values (`mentionDrawingValues`), the base of the mention chip on the note (C1, #4539).
