@@ -391,6 +391,8 @@ export const ptBR: Dictionary = {
   'format.import.format': 'Formato',
   'format.import.target': 'Destino',
   'format.import.targetNone': 'Nenhum (o plugin cria)',
+  'format.import.marking': 'Marcação',
+  'format.import.markingNone': 'Nenhuma (o plugin cria o que lê)',
   'format.import.chooseFile': 'Escolher arquivo…',
   'format.import.noFile': 'Nenhum arquivo escolhido',
   'format.import.preview': 'Pré-visualizar',
@@ -418,6 +420,8 @@ export const ptBR: Dictionary = {
   'format.import.error.save':
     'As alterações pendentes não puderam ser salvas, então nada foi importado. Corrija o erro de salvamento e tente de novo.',
   'format.import.error.container': 'O container de destino não está mais no projeto.',
+  'format.import.error.marking':
+    'A marcação não está mais no projeto. Escolha outra, ou Nenhuma, e visualize de novo.',
   'format.import.error.apply': 'O resultado não pode ser aplicado. Em {path}: {message}',
   'format.import.error.more': '({count} problema(s) a mais não mostrado(s).)',
   'format.import.error.locked':

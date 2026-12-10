@@ -56,6 +56,7 @@ const IMPORT_ERROR_KEYS = {
   project: 'format.error.project',
   'principal-only': 'format.import.error.principalOnly',
   container: 'format.import.error.container',
+  marking: 'format.import.error.marking',
 } as const;
 
 /** Why an import from a format gave no preview. */
