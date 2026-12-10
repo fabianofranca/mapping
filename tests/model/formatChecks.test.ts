@@ -3,8 +3,10 @@ import {
   MARKING_SCOPE_VERSION,
   approximateMeasurer,
   formatCheckIssues,
+  reportWithFormatChecks,
   type Spec,
 } from '../../src/model';
+import type { LibraryReport } from '../../src/model/library';
 import {
   FORMAT_LIB_SPEC_FILE,
   NOTES,
@@ -196,6 +198,10 @@ describe('formatCheckIssues: a marking format', () => {
     const seen: unknown[] = [];
     const behavior: Behavior = (fn, args) => {
       if (fn === 'generate') seen.push((args[0] as { target: unknown }).target);
+      // A parse into a target matches what is there: nothing to change (the re-read of decision 25).
+      if (fn === 'parse' && (args[1] as { target: unknown }).target !== null) {
+        return ok({ operations: [] });
+      }
       return NOTES(fn, args);
     };
     expect(await issuesOf({ spec: markingSpecOf(), files, behavior })).toEqual([]);
@@ -239,5 +245,175 @@ describe('formatCheckIssues: a marking format', () => {
     expect(issues[0]!.message).toContain(
       'plugin-output-invalid: parse created no marking to generate from',
     );
+  });
+});
+
+// The re-read of a `marking` format's example (stage #3609, B2, decision 25) with the fake runner; the
+// fixture `marking-import` on QuickJS is in `tests/mcp/formatCheckReread.test.ts` (the `model` project
+// has no QuickJS).
+describe('formatCheckIssues: the re-read of a marking format', () => {
+  const markingSpec = (scope: string) =>
+    specOf((s) => {
+      s['formatVersion'] = MARKING_SCOPE_VERSION;
+      const format = (s['fileFormats'] as Record<string, unknown>[])[0]!;
+      format['scope'] = scope;
+      format['examples'] = [{ name: 'one', file: 'examples/one.txt' }];
+    });
+  const files = { ...FILES, 'examples/one.txt': 'Alpha\n  color=red\n' };
+  const targeted = (args: readonly unknown[]) =>
+    (args[1] as { target: unknown }).target !== null;
+
+  it('a parse that ignores input.target is one warning at the example, with the change count', async () => {
+    // NOTES creates a new container and card every time: the re-read changes the project.
+    const issues = await issuesOf({ spec: markingSpec('marking'), files });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      path: 'fileFormats[0].examples[0]',
+      severity: 'warning',
+    });
+    expect(issues[0]!.message).toMatch(
+      /^example "one": re-reading it into its own marking changes the project \(\d+ change\(s\)\): parse does not match the items of input\.target$/,
+    );
+  });
+
+  it('a parse that matches its target gives no warning', async () => {
+    const matching: Behavior = (fn, args) =>
+      fn === 'parse' && targeted(args) ? ok({ operations: [] }) : NOTES(fn, args);
+    expect(
+      await issuesOf({ spec: markingSpec('marking'), files, behavior: matching }),
+    ).toEqual([]);
+  });
+
+  it('a parse that throws only with a target is a warning with its text', async () => {
+    const throwing: Behavior = (fn, args) =>
+      fn === 'parse' && targeted(args) ? fail('no target here') : NOTES(fn, args);
+    const issues = await issuesOf({
+      spec: markingSpec('marking'),
+      files,
+      behavior: throwing,
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: 'warning' });
+    expect(issues[0]!.message).toContain('no target here');
+  });
+
+  it('a result the model refuses on the second parse is a warning too', async () => {
+    const refused: Behavior = (fn, args) =>
+      fn === 'parse' && targeted(args)
+        ? ok({ operations: [{ op: 'delete_marking', marking: 'm/aaaaaaaa' }] })
+        : NOTES(fn, args);
+    const issues = await issuesOf({
+      spec: markingSpec('marking'),
+      files,
+      behavior: refused,
+    });
+    expect(issues.map((i) => i.severity)).toEqual(['warning']);
+  });
+
+  it('a round trip that already fails is an error, with no re-read', async () => {
+    const seen: boolean[] = [];
+    const spy: Behavior = (fn, args) => {
+      if (fn === 'parse') seen.push(targeted(args));
+      return NOTES(fn, args);
+    };
+    const bad = { ...FILES, 'examples/one.txt': NOTES_EXAMPLE };
+    const issues = await issuesOf({
+      spec: markingSpec('marking'),
+      files: bad,
+      behavior: spy,
+    });
+    expect(issues.map((i) => i.severity)).toEqual(['error']);
+    expect(seen.includes(true)).toBe(false);
+  });
+
+  it.each(['container', 'project'])(
+    'a %s format is checked as before, with no re-read',
+    async (scope) => {
+      const seen: boolean[] = [];
+      const spy: Behavior = (fn, args) => {
+        if (fn === 'parse') seen.push(targeted(args));
+        return NOTES(fn, args);
+      };
+      expect(await issuesOf({ spec: markingSpec(scope), files, behavior: spy })).toEqual(
+        [],
+      );
+      expect(seen.includes(true)).toBe(false);
+    },
+  );
+
+  it('a marking format with only generate or only parse runs no re-read', async () => {
+    const seen: boolean[] = [];
+    const only =
+      (missing: 'generate' | 'parse'): Behavior =>
+      (fn, args) => {
+        if (fn === 'parse') seen.push(targeted(args));
+        return fn === missing
+          ? fail(`the plugin does not define ${fn}`)
+          : NOTES(fn, args);
+      };
+    const parseOnly = await issuesOf({
+      spec: markingSpec('marking'),
+      files,
+      behavior: only('generate'),
+    });
+    expect(parseOnly).toEqual([]);
+    const generateOnly = await issuesOf({
+      spec: markingSpec('marking'),
+      files,
+      behavior: only('parse'),
+    });
+    expect(generateOnly.map((i) => i.severity)).toEqual(['error']); // as before: it needs an `input`
+    expect(seen.includes(true)).toBe(false);
+  });
+});
+
+describe('reportWithFormatChecks: a warning keeps the report ok', () => {
+  const base = (): LibraryReport => ({
+    ok: true,
+    issues: [],
+    errors: [],
+    warnings: [],
+    spec: specOf(),
+    summary: {
+      level: 3,
+      types: 1,
+      components: 0,
+      docs: 0,
+      examples: 0,
+      fonts: 0,
+      images: 0,
+    },
+  });
+  const warning = {
+    file: FORMAT_LIB_SPEC_FILE,
+    path: 'fileFormats[0].examples[0]',
+    message: 'w',
+    severity: 'warning' as const,
+  };
+  const error = { ...warning, message: 'e', severity: 'error' as const };
+
+  it('puts a warning in `warnings` and leaves `ok` alone', async () => {
+    const report = await reportWithFormatChecks(
+      base(),
+      FORMAT_LIB_SPEC_FILE,
+      () => Promise.resolve(null),
+      () => Promise.resolve([warning]),
+    );
+    expect(report.ok).toBe(true);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([warning]);
+    expect(report.issues).toEqual([warning]);
+  });
+
+  it('an error among them still turns `ok` false', async () => {
+    const report = await reportWithFormatChecks(
+      base(),
+      FORMAT_LIB_SPEC_FILE,
+      () => Promise.resolve(null),
+      () => Promise.resolve([warning, error]),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors).toEqual([error]);
+    expect(report.warnings).toEqual([warning]);
   });
 });
