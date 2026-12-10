@@ -1,4 +1,4 @@
-# The dist/index.html size never fails CI — [Não lançado]
+# The dist/index.html size never fails CI — 2026-12-10 (épico `epic/dist-size-warning`, PR #4985, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
