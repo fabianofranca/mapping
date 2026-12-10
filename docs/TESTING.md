@@ -7742,7 +7742,7 @@ R104 leaves `mudancas-git` in `W104`; no other script uses it.
 export W102=<working folder>/r102 && rm -rf "$W102" && mkdir -p "$W102/shots" "$W102/mcp"
 FIX=$REPO/tests/fixtures/catalog-page
 for d in lib nokey modeplay; do cp -r "$FIX" "$W102/$d"; done
-N=$(jq -r .formatVersion "$FIX/catalog-page.spec.json"); echo "N=$N"   # 33 at the detailing
+N=$(jq -r .formatVersion "$FIX/catalog-page.spec.json"); echo "N=$N"   # 39 today (33 at the detailing)
 S=catalog-page.spec.json
 jq 'del(.catalogPage)' "$FIX/$S" > "$W102/nokey/$S"
 jq '.catalogPage.sections = ["playground","doc"]' "$FIX/$S" > "$W102/modeplay/$S"
