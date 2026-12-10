@@ -1,8 +1,7 @@
-# Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537 — [Não lançado] (épico `epic/arrows-inline-chips`, PR #4769, MCP 0.121.0, schema v30 unchanged)
+# Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537 — 2026-12-10 (épico `epic/arrows-inline-chips`, PR #4769, MCP 0.121.0, schema v30 unchanged)
 
 ## Alterado
 
-- Stage in progress (#4300, with #4558 and #4537 absorbed): Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537. The entries of each phase are added as the phases land.
 - The Kotlin library moves to `version` 6 and `formatVersion` 40 with the Relation type (workstream A, A3); the update from version 5 is additive (one new type, no migration step); `examples/suggestions-kotlin.zip` is regenerated with it.
 - The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4781 for the owner to review.
 - The `dist/index.html` ceiling rose 16 KiB, from 3784704 to 3801088, by the budget rule; above the limits, `bug` #4791 for the owner to review.
