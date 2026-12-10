@@ -407,7 +407,7 @@ describe('audit_container, modes, checks and limit (rich library)', () => {
     expect(err.code).toBe('invalid-arguments');
     expect(err.message).toContain('nope');
     expect(err.checks).toEqual(CODES);
-    expect(CODES).toHaveLength(12);
+    expect(CODES).toHaveLength(13);
   });
 
   it('cuts the findings at limit and counts the rest in more, with counts over every finding', async () => {
@@ -500,7 +500,7 @@ describe('audit_container, the inputs it refuses', () => {
     });
     expect(a.findings).toEqual([]);
     expect(a.counts).toEqual({ must: 0, should: 0, checks: {} });
-    expect(a.skipped).toHaveLength(12);
+    expect(a.skipped).toHaveLength(13);
     expect(new Set(a.skipped.map((s) => s.reason))).toEqual(new Set(['no-instances']));
     expect(a.skipped.map((s) => s.check)).toEqual(CODES);
   });
@@ -524,5 +524,73 @@ describe('audit_container, the inputs it refuses', () => {
       await mcp.call('render_container', { ref: 'mapping://nope/i/00000000' }),
     );
     expect(err.code).toBe(render.code);
+  });
+});
+
+describe('audit_container, the overlap check (stage #3637, C1)', () => {
+  const lib = SCREEN_LIBRARIES[0]!;
+
+  /** A batch with two buttons in one container, the second starting `dx` pixels right of the first. */
+  const twoButtons = (dx: number): unknown[] => [
+    {
+      op: 'add_container',
+      as: '$ov',
+      name: 'Overlap',
+      width: 360,
+      height: 800,
+      background: '#FFFFFF',
+    },
+    ...['$o_a', '$o_b'].map((as, i) => ({
+      op: 'create_marking',
+      as,
+      container: '$ov',
+      rect: { x: 16 + i * dx, y: 16 + i * 20, width: 120, height: 40 },
+      annotation: { type: 'ui/button', values: { label: i === 0 ? 'Invite' : 'Remove' } },
+    })),
+  ];
+
+  it('lists the pair of an overlapping batch, in drawing order, with the intersection and the rule', async () => {
+    const { name } = await projectWith(lib);
+    const a = await audit({
+      ref: '$ov',
+      project: name,
+      operationsFile: batchFile(twoButtons(80)),
+      checks: ['overlap'],
+    });
+    expect(a.counts).toEqual({ must: 0, should: 1, checks: { overlap: 1 } });
+    const [f] = a.findings;
+    expect(f).toMatchObject({
+      check: 'overlap',
+      rule: 'layout.no-overlap',
+      severity: 'should',
+      expected: { max: 1 },
+    });
+    expect(f!.markings.map((m) => m.alias)).toEqual(['$o_a', '$o_b']);
+    const { width, height } = f!.measured as { width: number; height: number };
+    expect(width).toBeGreaterThan(1);
+    expect(height).toBeGreaterThan(1);
+    expect(f!.message).toContain(`${width} x ${height}`);
+  });
+
+  it('gives nothing for two buttons far apart, and lists the rule in the guidance with its audit code', async () => {
+    const { name } = await projectWith(lib);
+    const a = await audit({
+      ref: '$ov',
+      project: name,
+      operationsFile: batchFile(twoButtons(400)),
+      checks: ['overlap'],
+    });
+    expect(a.findings).toEqual([]);
+    const guidance = ok(
+      await mcp.call<{ rule: { id: string; audit: string[]; severity: string } }>(
+        'get_design_guidance',
+        { ruleId: 'layout.no-overlap' },
+      ),
+    );
+    expect(guidance.rule).toMatchObject({
+      id: 'layout.no-overlap',
+      severity: 'should',
+      audit: ['overlap'],
+    });
   });
 });

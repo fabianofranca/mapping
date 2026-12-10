@@ -84,6 +84,8 @@ export const designPtBR: DesignTexts = {
     'Um alvo de toque tem pelo menos 24 por 24 unidades, ou o mínimo que a biblioteca declara.',
   'design.rule.layout.scroll-and-fixed':
     'Barras e a ação primária ficam no lugar; o conteúdo rola.',
+  'design.rule.layout.no-overlap':
+    'Componentes irmãos não se sobrepõem, a menos que um flutue sobre os outros de propósito.',
   'design.rule.components.right-type':
     'Cada tarefa usa o tipo feito para ela: ação, navegação e seleção são tipos diferentes, e nenhum é reestilizado para parecer outro.',
   'design.rule.components.destructive-apart':

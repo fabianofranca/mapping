@@ -447,6 +447,12 @@ const SCENARIOS: readonly Scenario[] = [
         ['alignment-near-miss'],
       ),
   },
+  // overlap
+  {
+    name: 'overlap',
+    run: () =>
+      audit(leaves(UI, { a: R(10, 10, 100, 40), b: R(60, 30, 100, 40) }), ['overlap']),
+  },
   // primary-action-count
   {
     name: 'primary-action-count',
