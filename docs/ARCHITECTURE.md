@@ -523,6 +523,13 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   version of a batch until the next full collection (15 full collections per 1,000 creations against 1 on BL1's code, 2×
   the time); the short codes' set holds only maps. The plain creation budgets are back at 1 s (1,000 creations in a project
   of 10,000 markings) and 5 s (5,000 by `operationsFile`), and the model's growth case at 60 s under coverage.
+  **Slot creation speed** (stage #4508, SC1 to SC6): a creation with a named parent (`inside`) skips the geometric creation
+  parent, which cost O(markings of the container) per creation; a creation inside a slot stages one project and settles once
+  instead of three times; the placement of a slot child reads its initial values from one scratch project and the obstacles of
+  its level from the markings of its space; and the materialized set grows in layers (`layeredSet`, read through `has` and
+  iteration) instead of being copied per creation. `npm run perf:batch` times R75.13's batch over stdio (`--runs`, `--profile`):
+  median 14.6 s on a 4-CPU container against 44.5 s to 47.1 s before the stage. Budget: 2,000 creations inside 20 new Boxes of
+  the 10,000-materialized project, 11.8 s on `main`, 7.3 s on the epic, cap 10 s.
   **Rule:** an array that a project shares is never mutated in place after the project is built (the derivation trusts
   identity). Budgets (`tests/mcp/batchPerf.test.ts`, cap = 3× the measurement; stage #3596, CS3, measured locally):
   1,000 creations in 40 Boxes in a project of 10,000 markings ~6.3 s (cap 20 s; ~13 s before the stage); `plan_changes` of
