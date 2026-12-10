@@ -248,7 +248,7 @@ describe('what a tag can read', () => {
     ['$container', { $field: '$container.width' }, '$container.width'],
     ['$anchor', { $field: '$anchor.x' }, '$anchor.x'],
     ['$provided', { $provided: 'accent' }, '$provided'],
-    ['$var', { $field: '$var' }, '$var'],
+    ['$var', { $var: 'accent' }, '$var'],
   ])('refuses %s in a tag', (_name, expr, name) => {
     expect(problems(withTag({ before: expr }))).toEqual([
       `inlineFormats[0].tags.x.before: not available in an inline format: ${name}`,

@@ -91,7 +91,7 @@ const UNAVAILABLE_PREFIXES = ['$container.', '$anchor.'];
 
 /** The name a tag expression cites that the format cannot read, or `undefined`. */
 function unavailableName(key: string, value: unknown): string | undefined {
-  if (key === '$lines' || key === '$provided') return key;
+  if (key === '$lines' || key === '$provided' || key === '$var') return key;
   const cited = citedName(key, value);
   if (cited === undefined) return undefined;
   const bad =
@@ -201,7 +201,7 @@ function delimitersAreValid(value: unknown): boolean {
   return single(open) && single(close) && open !== close;
 }
 
-/** The id of a format: text, lowercase, unique in the list. Returns the id once seen, for the repetition check. */
+/** The id of a format: text, lowercase, unique in the list; a valid one is recorded in `seen`. */
 function checkId(id: unknown, base: Path, seen: Set<string>, ctx: z.RefinementCtx): void {
   if (typeof id !== 'string') {
     return addSpecIssue(ctx, base, specMsg('spec.mustBeText'));
