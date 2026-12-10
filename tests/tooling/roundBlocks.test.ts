@@ -69,8 +69,9 @@ const MAX_BLOCK_GUIDE_CHARS = 328_000;
 // Closing of #4557 (merge of main into the epic of #4557) raised it by 1,000 (50,000 -> 51,000): R111 (from the epic, 16 steps) went to block 3, the roomiest for it (325,142 of 326,000), and its guide items belong to the base, which measures 50,175.
 // AT1 of #4525 had raised it by 1,000 (50,000 -> 51,000) for the convention of the `**Automated:**` mark (one bullet of 1.1 thousand characters in the introduction of section 8, which every base carries); the same 51,000 holds both separately.
 // Closing of #4525 (second merge of main into the epic) raised it by 1,000 (51,000 -> 52,000): R111 (from main, 16 steps) in block 3 and the `**Automated:**` bullet in every base together took block 3's base to 51,337.
-// B4 of #3609 raised it by 1,000 (52,000 -> 53,000): the new script R115 (12 steps) went to block 2, as the stage's decision 30 says, and its introduction, setup block and bullet belong to the base, which measures 52,647.
-const MAX_BLOCK_BASE_CHARS = 53_000;
+// A3 of #3609 raised it by 1,000 (52,000 -> 53,000): R114 (from the epic, 11 steps) went to block 2, as the stage's phase says, and its guide items (the row of the start table and the work-folder bullet) took block 2's base to 52,525.
+// B4 of #3609 raised it by 1,000 (53,000 -> 54,000): R115 (from the epic, 12 steps) joined R114 in block 2, as the stage's decision 30 says, and its introduction, setup block and bullet took block 2's base past 53,000.
+const MAX_BLOCK_BASE_CHARS = 54_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
@@ -207,6 +208,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R110.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R111.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R112.'))).toHaveLength(16);
+    expect(steps.filter((s) => s.startsWith('R114.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R115.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
   });
