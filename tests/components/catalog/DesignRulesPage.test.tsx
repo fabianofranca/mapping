@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { designPtBR } from '../../../src/i18n/design';
 import { buildCatalog } from '../../../src/model';
@@ -192,5 +193,62 @@ describe('DesignRulesPage', () => {
     const { rerender } = page();
     rerender(<DesignRulesPage catalog={declared} />);
     expect(screen.getAllByRole('region').length).toBe(3);
+  });
+});
+
+describe('DesignRulesPage documents per topic (stage #3637, B3, decision 13)', () => {
+  const doc = (id: string, name: string, topics: string[]) => ({
+    id,
+    name,
+    docText: 'Text.',
+    docExternal: null,
+    topics,
+  });
+  const withDocs = {
+    ...declared,
+    documents: [
+      doc('rhythm', 'Rhythm guide', ['spacing', 'typography']),
+      doc('scale', 'Scale notes', ['spacing']),
+      doc('plain', 'Plain', []),
+    ],
+  };
+  const group = (topic: string) =>
+    screen.getByRole('list', {
+      name: t('catalog.design.topicDocuments', {
+        topic: t(`design.topic.${topic}` as never),
+      }),
+    });
+
+  it('lists under a topic the documents that speak about it', () => {
+    render(<DesignRulesPage catalog={withDocs} />);
+    expect(
+      within(group('spacing'))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Rhythm guide', 'Scale notes']);
+    expect(
+      within(group('typography'))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Rhythm guide']);
+  });
+
+  it('shows no list for a topic no document speaks about, and none for a document without topics', () => {
+    render(<DesignRulesPage catalog={withDocs} />);
+    expect(
+      screen.queryByRole('list', {
+        name: t('catalog.design.topicDocuments', { topic: t('design.topic.forms') }),
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Plain' })).toBeNull();
+  });
+
+  it('a click opens the document page', async () => {
+    const onOpenDocument = vi.fn();
+    render(<DesignRulesPage catalog={withDocs} onOpenDocument={onOpenDocument} />);
+    await userEvent
+      .setup()
+      .click(within(group('spacing')).getByRole('button', { name: 'Scale notes' }));
+    expect(onOpenDocument).toHaveBeenCalledWith('scale');
   });
 });

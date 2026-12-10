@@ -1,6 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
+import { Button } from '../controls/Button';
 import type { Catalog } from '../../model';
 import {
   type CatalogDesign,
@@ -22,6 +23,8 @@ import type {
 
 export interface DesignRulesPageProps {
   readonly catalog: Catalog;
+  /** Opens a library document's page (decision 13): the click on a document under a topic. */
+  readonly onOpenDocument?: (id: string) => void;
 }
 
 const ruleText = (id: string) => t(`design.rule.${id}` as TranslationKey);
@@ -166,13 +169,44 @@ function GenericRule({ item }: { readonly item: CatalogGenericRule }) {
   );
 }
 
-function GenericRules({ topics }: { readonly topics: CatalogDesign['topics'] }) {
+function TopicDocuments({
+  topic,
+  onOpen,
+}: {
+  readonly topic: CatalogDesign['topics'][number];
+  readonly onOpen: ((id: string) => void) | undefined;
+}) {
+  if (topic.documents.length === 0) return null;
+  return (
+    <ul
+      class="catalog-design-documents"
+      aria-label={t('catalog.design.topicDocuments', { topic: topicName(topic.id) })}
+    >
+      {topic.documents.map((document) => (
+        <li key={document.id}>
+          <Button size="sm" variant="ghost" onClick={() => onOpen?.(document.id)}>
+            {document.name}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GenericRules({
+  topics,
+  onOpenDocument,
+}: {
+  readonly topics: CatalogDesign['topics'];
+  readonly onOpenDocument: ((id: string) => void) | undefined;
+}) {
   return (
     <section class="catalog-section" aria-label={t('catalog.design.generic')}>
       <h3>{t('catalog.design.generic')}</h3>
       {topics.map((topic) => (
         <div key={topic.id}>
           <h4>{topicName(topic.id)}</h4>
+          <TopicDocuments topic={topic} onOpen={onOpenDocument} />
           <ul class="catalog-design-rules">
             {topic.rules.map((item) => (
               <GenericRule key={item.rule.id} item={item} />
@@ -184,7 +218,7 @@ function GenericRules({ topics }: { readonly topics: CatalogDesign['topics'] }) 
   );
 }
 
-export function DesignRulesPage({ catalog }: DesignRulesPageProps) {
+export function DesignRulesPage({ catalog, onOpenDocument }: DesignRulesPageProps) {
   // Computed when the page opens (and when the catalog changes): `buildCatalog` never does.
   const design = useMemo(() => catalogDesign(catalog), [catalog]);
   if (design === null) return null;
@@ -195,7 +229,7 @@ export function DesignRulesPage({ catalog }: DesignRulesPageProps) {
       </header>
       <Values values={design.values} />
       <OwnRules own={design.own} />
-      <GenericRules topics={design.topics} />
+      <GenericRules topics={design.topics} onOpenDocument={onOpenDocument} />
       <p class="muted">{t('catalog.design.closing')}</p>
     </article>
   );
