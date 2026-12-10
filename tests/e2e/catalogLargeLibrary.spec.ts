@@ -8,6 +8,9 @@ import {
   projectAction,
 } from './helpers';
 
+// The list's component buttons: the "Design rules" entry (`design:`) is not a component.
+const COMPONENT_BUTTONS = 'button[data-type-id]:not([data-type-id="design:"])';
+
 // Stage #4339 (the Catalog on a large library), phase CK3: the list shows before any drawing proof,
 // the validation line says the proofs are running until they finish, and the page opens meanwhile.
 // The CPU is throttled 4× by CDP so the proofs outlast the clicks; there are no timing asserts, only
@@ -44,7 +47,7 @@ test('Open library (home screen): the list shows while the drawings are checked,
   const validation = screen.getByRole('region', { name: 'Package validation' });
   const list = screen.getByRole('navigation', { name: 'Components' });
   // The list is there before the proofs end, and the line says they are running.
-  await expect(list.locator('button[data-type-id]')).toHaveCount(COMPONENTS);
+  await expect(list.locator(COMPONENT_BUTTONS)).toHaveCount(COMPONENTS);
   await expect(validation).toHaveAttribute('data-validating', 'true');
   await expect(validation.getByRole('status')).toHaveText(CHECKING);
   await expect(validation).not.toContainText('Valid package');
