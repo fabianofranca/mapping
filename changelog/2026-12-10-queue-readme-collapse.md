@@ -1,4 +1,4 @@
-# Queue store README: collapsed sections — [Não lançado] (épico `epic/queue-readme-collapse`, MCP unchanged, schema v30 unchanged)
+# Queue store README: collapsed sections — 2026-12-10 (épico `epic/queue-readme-collapse`, PR #4911, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 

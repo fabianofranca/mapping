@@ -1,4 +1,4 @@
-# Queue store README: collapsed sections — [Não lançado] (épico `epic/queue-readme-collapse`)
+# Queue store README: collapsed sections — 2026-12-10 (épico `epic/queue-readme-collapse`)
 
 ## Pendências
 
