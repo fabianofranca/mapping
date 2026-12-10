@@ -5,7 +5,7 @@
 - Stage in progress (#4300, with #4558 and #4537 absorbed): Relation arrows, inline text formats and the mention chip: integrated delivery of #4300, #4558 and #4537. The entries of each phase are added as the phases land.
 - The Kotlin library `version` and its `formatVersion` move with the Relation type (workstream A, A3).
 - The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4781 for the owner to review.
-- The `dist/index.html` ceiling rose 16 KiB, from 3784704 to 3801088, by the budget rule; above the limits, `bug` for the owner to review.
+- The `dist/index.html` ceiling rose 16 KiB, from 3784704 to 3801088, by the budget rule; above the limits, `bug` #4791 for the owner to review.
 
 ## Adicionado
 
