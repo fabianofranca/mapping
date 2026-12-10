@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Phase QS3 (stage #3402, sub-issue #3409, decision 9): standalone fetch adapter
 // for `.claude/skills/implementar-fila/painel/index.html` when `dash` is absent.
 import { readFileSync } from 'node:fs';

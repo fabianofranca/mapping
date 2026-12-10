@@ -3,13 +3,12 @@
 // freezes the baseline and keeps the canary's sessions, the `sem base` verdict, the cost per tested step and the
 // `xFalso` and `naoExec` signals. The panel's output is Portuguese (frozen vocabulary), so the file is a guard block.
 // portuguese-guard:begin expected panel output and session kinds, frozen vocabulary of decision 16 of #741
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SUBPROCESS_TIMEOUT = 30_000;
 
 let root = '';
@@ -19,12 +18,12 @@ let old = '';
 type Entry = Record<string, unknown>;
 
 function runAt(now: string, ...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', now, ...args]);
 }
 
 function tryRunAt(now: string, ...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  const r = painel(['--now', now, ...args]);
+  return { code: r.code, out: r.out, err: r.err };
 }
 
 function readJson(d: string, name: string): Entry[] {

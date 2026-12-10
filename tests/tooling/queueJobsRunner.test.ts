@@ -2,7 +2,8 @@
 // Phase RP2 (stage #3404, sub-issue #3527): `painel.py` additions for runner jobs — `config-check` rules for
 // `context_control`, `lease_ttl_minutes` and `runner` (decisions 13, 14 and 17), `brief` (decision 4), `emit --usage`
 // (decision 5), per-tool lease TTL (decision 14), pin scope (decision 2) and the `code_review` derivation (decision 19).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import {
   chmodSync,
   existsSync,
@@ -17,7 +18,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const LATER_20 = '2026-12-01T12:20:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -32,10 +32,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -559,11 +557,10 @@ describe('RP2: brief prints the job hand-off block (decision 4)', () => {
 
   it('is rejected inside apply', () => {
     const store = briefStore();
-    const res = spawnSync(
-      'python3',
-      [SCRIPT, '--now', NOW, 'apply', path.join(store, 'state'), '-'],
-      { encoding: 'utf8', input: 'brief x --tool y\n', timeout: SUBPROCESS_TIMEOUT },
-    );
+    const r = painel(['--now', NOW, 'apply', path.join(store, 'state'), '-'], {
+      input: 'brief x --tool y\n',
+    });
+    const res = { status: r.code, stdout: r.out, stderr: r.err };
     expect(res.status).toBe(2);
     expect(res.stderr).toContain('`brief`');
   });

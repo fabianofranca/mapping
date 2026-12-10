@@ -2,7 +2,7 @@
 // Phase MQ3 (stage #4476, issue #4546): Stage reservation (`take`, `renew`,
 // `drop`, `reservations`), 24 h TTL (`stage_reservation_ttl_hours`), row guard,
 // `show` lines, and README `Reservations` section.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
 const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-07T12:00:00Z';
@@ -24,10 +25,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -55,11 +54,8 @@ function runPainelAsync(
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {
