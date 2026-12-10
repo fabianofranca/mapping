@@ -412,6 +412,15 @@ interface Staging {
   readonly blobsWritten: number;
 }
 
+/** A change the dialog lists: all but a file whose blob is the index's own (only its line endings differ), and an intent-to-add placeholder is always listed. */
+function isListed(
+  change: StageChange,
+  old: GitIndexEntry | undefined,
+  hash: string,
+): boolean {
+  return change !== 'modified' || old?.intentToAdd === true || old?.hash !== hash;
+}
+
 /** The index entry of each file to stage (`deleted` ones have none) and what the dialog lists. */
 async function stageCandidates(
   request: StageRequest,
@@ -419,7 +428,7 @@ async function stageCandidates(
   actions: ReadonlyMap<string, EolAction>,
 ): Promise<GitWriteResult<Staging>> {
   const before = new Map(
-    request.index.entries.filter((e) => e.stage === 0).map((e) => [e.path, e.hash]),
+    request.index.entries.filter((e) => e.stage === 0).map((e) => [e.path, e]),
   );
   const entries: GitIndexEntry[] = [];
   const staged: StagedFile[] = [];
@@ -435,7 +444,7 @@ async function stageCandidates(
     const { newBlob, ...entry } = made.value;
     entries.push(entry);
     // Same blob as the index's (the file only differs by line endings): refresh the stat, stage nothing.
-    if (change !== 'modified' || before.get(path) !== entry.hash) {
+    if (isListed(change, before.get(path), entry.hash)) {
       staged.push({ path, change });
     }
     if (newBlob) blobsWritten++;

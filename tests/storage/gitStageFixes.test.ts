@@ -154,8 +154,11 @@ describe('P1: an empty intent-to-add file inside the project', () => {
     put(fixture.dir, { 'proj/images/empty.txt': '' });
     fixture.git('add', '-N', 'proj/images/empty.txt');
     const copy = copyOf(fixture);
-    const { committed } = await appCommit(fixture);
+    const { staged, committed } = await appCommit(fixture);
     expect(committed?.ok).toBe(true);
+    expect(staged.ok && staged.value.staged.map((f) => f.path)).toContain(
+      'proj/images/empty.txt',
+    );
     gitIn(copy, ['add', 'proj']);
     expect(fixture.git(...STAGED)).toBe(gitIn(copy, STAGED));
     expect(fixture.git('status', '--porcelain', '--', 'proj')).toBe('');
@@ -180,6 +183,13 @@ describe('P2: line endings when staging', () => {
     const fixture = build();
     fixture.git('config', 'core.autocrlf', 'true');
     put(fixture.dir, { 'proj/comments/c.json': CRLF });
+    await sameAsGitAdd(fixture);
+  });
+
+  it('a text file that ends with the DOS EOF byte (0x1a) is still text, as in git', async () => {
+    const fixture = build();
+    fixture.git('config', 'core.autocrlf', 'true');
+    put(fixture.dir, { 'proj/comments/c.json': 'a\r\nb\r\n\x1a' });
     await sameAsGitAdd(fixture);
   });
 

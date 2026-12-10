@@ -61,7 +61,8 @@ function gather(bytes: Uint8Array): Stats {
     else if (c < 32) countControl(stats, c);
     else stats.printable++;
   }
-  if (bytes.length > 0 && bytes[bytes.length - 1] === 0x1a) stats.nonprintable++;
+  // A trailing DOS EOF (^Z) is not counted as non-text, as git's `gather_stats` does.
+  if (bytes.length > 0 && bytes[bytes.length - 1] === 0x1a) stats.nonprintable--;
   return stats;
 }
 

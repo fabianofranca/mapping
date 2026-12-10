@@ -119,7 +119,12 @@ export function projectHistory(open: OpenProject): GitHistory | null {
     // `permission` and the window asks. Deferred, as this runs during render.
     const created = history;
     queueMicrotask(() => {
-      if (created.connection.peek().status === 'idle') void created.connect();
+      if (
+        histories.get(open) === created &&
+        created.connection.peek().status === 'idle'
+      ) {
+        void created.connect();
+      }
     });
   }
   return history;

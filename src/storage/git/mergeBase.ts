@@ -332,7 +332,9 @@ function waitsForCounted(
   ahead: ReadonlyMap<string, number>,
 ): boolean {
   if (ahead.size === 0) return false;
-  return frontier.waitsSince(Math.min(...ahead.values()));
+  let oldest = Infinity;
+  for (const date of ahead.values()) if (date < oldest) oldest = date;
+  return frontier.waitsSince(oldest);
 }
 
 /**

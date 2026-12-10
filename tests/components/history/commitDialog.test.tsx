@@ -4,7 +4,7 @@ import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import type { CommitOutcome, CommitPlan } from '../../../src/store/gitHistory';
 import { EditorContext } from '../../../src/ui/EditorContext';
-import { CommitDialog } from '../../../src/ui/history/CommitDialog';
+import { CommitDialog, commitRefusalMessage } from '../../../src/ui/history/CommitDialog';
 import { sampleProject } from '../../model/fixtures';
 import { createHarness } from '../harness';
 import { DEFAULT_PLAN, HASHES, fakeHistory } from './historyFake';
@@ -298,5 +298,22 @@ describe('both locales', () => {
     ] as const) {
       expect(t(key)).not.toBe(key);
     }
+  });
+});
+
+describe('the line-endings refusal', () => {
+  it('has its own sentence naming the file, in both languages', () => {
+    const refusal = {
+      kind: 'unsupported-write',
+      reason: 'line-endings',
+      path: 'proj/a.json',
+    } as const;
+    for (const language of ['en-US', 'pt-BR'] as const) {
+      locale.value = language;
+      const text = commitRefusalMessage(refusal);
+      expect(text).toContain('proj/a.json');
+      expect(text).not.toContain('line-endings');
+    }
+    locale.value = 'en-US';
   });
 });

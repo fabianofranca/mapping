@@ -198,6 +198,8 @@ export const historyEnUS = {
   'history.commit.fail.nothing-to-commit': 'No changes to commit.',
   'history.commit.fail.non-utf8-path':
     'The index has a path that is not UTF-8, which the app cannot keep. Commit from the terminal.',
+  'history.commit.fail.lineEndings':
+    'The app cannot convert the line endings of {path} the way git would (core.safecrlf or the ident attribute). Commit it from the terminal.',
   'history.commit.fail.path':
     'The app cannot commit {path} ({reason}). Commit it from the terminal.',
   'history.commit.fail.unsupported':
@@ -533,6 +535,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.commit.fail.nothing-to-commit': 'Nada para commitar.',
   'history.commit.fail.non-utf8-path':
     'O índice tem um caminho que não é UTF-8, e o app não consegue mantê-lo. Commite pelo terminal.',
+  'history.commit.fail.lineEndings':
+    'O app não consegue converter os fins de linha de {path} como o git faria (core.safecrlf ou o atributo ident). Commite pelo terminal.',
   'history.commit.fail.path':
     'O app não consegue commitar {path} ({reason}). Commite pelo terminal.',
   'history.commit.fail.unsupported':
