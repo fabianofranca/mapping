@@ -1137,6 +1137,10 @@ export const templatePtBR: {
     'A área de toque se sobrepõe à de um vizinho em {width} x {height} unidades.',
   'model.design.touch-target-overlap.hint':
     'Afaste os dois controles para que as áreas de toque não se encontrem.',
+  'model.design.overlap.message':
+    'O componente se sobrepõe a um irmão em {width} x {height} unidades, mais do que as {max} unidades permitidas.',
+  'model.design.overlap.hint':
+    'Afaste os dois componentes, ou faça um deles flutuar sobre os outros de propósito.',
   'model.design.accessible-label-missing.control':
     'O controle não tem nome acessível: o campo "{key}" está vazio.',
   'model.design.accessible-label-missing.part':

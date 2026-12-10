@@ -96,7 +96,7 @@ export const DOC_RESOURCES: readonly DocResource[] = [
     uri: 'mapping-docs://DESIGN-GUIDE.md',
     title: 'Design guide',
     description:
-      "The generic design guide: twelve topics and 52 rules (eight of them `must`, from WCAG 2.2), each with its sentence, why it matters, how to check it, a good and a bad example, its parameters and, on a `must` rule, its WCAG 2.2 criterion. `get_design_guidance` gives the same rules with the library's own values on top.",
+      "The generic design guide: twelve topics and 53 rules (eight of them `must`, from WCAG 2.2), each with its sentence, why it matters, how to check it, a good and a bad example, its parameters and, on a `must` rule, its WCAG 2.2 criterion. `get_design_guidance` gives the same rules with the library's own values on top.",
     text: renderDesignGuide(),
   },
 ];

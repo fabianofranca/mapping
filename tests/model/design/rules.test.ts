@@ -43,6 +43,7 @@ const IDS = [
   'layout.max-content-width',
   'layout.touch-target',
   'layout.scroll-and-fixed',
+  'layout.no-overlap',
   'components.right-type',
   'components.destructive-apart',
   'components.one-icon-set',
@@ -93,9 +94,9 @@ describe('DESIGN_TOPICS', () => {
 });
 
 describe('DESIGN_RULES', () => {
-  it('pins the 52 ids in order', () => {
+  it('pins the 53 ids in order', () => {
     expect(DESIGN_RULES.map((r) => r.id)).toEqual(IDS);
-    expect(DESIGN_RULES).toHaveLength(52);
+    expect(DESIGN_RULES).toHaveLength(53);
   });
   it('shapes the id as <topic>.<name> and starts it with the rule topic', () => {
     for (const r of DESIGN_RULES) {
@@ -115,7 +116,7 @@ describe('DESIGN_RULES', () => {
       'accessibility.reading-order',
       'accessibility.accessible-name',
     ]);
-    expect(DESIGN_RULES.filter((r) => r.severity === 'should')).toHaveLength(44);
+    expect(DESIGN_RULES.filter((r) => r.severity === 'should')).toHaveLength(45);
   });
   it('keeps the text word for word', () => {
     expect(rule('spacing.scale').text).toBe(
@@ -154,6 +155,7 @@ describe('DESIGN_RULES', () => {
       'color.non-text-contrast': { min: 3 },
       'layout.max-content-width': { maxWidth: 720 },
       'layout.touch-target': { min: 24 },
+      'layout.no-overlap': { tolerance: 1 },
       'components.max-actions-in-bar': { max: 3 },
       'navigation.destination-count': { min: 3, max: 5 },
     });
@@ -170,7 +172,7 @@ describe('DESIGN_RULES', () => {
       'forms.primary-at-end': ['actions.primary'],
     });
   });
-  it('pins the audit lists of the twelve checks', () => {
+  it('pins the audit lists of the thirteen checks', () => {
     const withAudit = DESIGN_RULES.filter((r) => r.audit.length > 0);
     expect(Object.fromEntries(withAudit.map((r) => [r.id, r.audit]))).toEqual({
       'spacing.scale': ['spacing-off-scale'],
@@ -184,6 +186,7 @@ describe('DESIGN_RULES', () => {
       'typography.max-sizes': ['type-scale'],
       'typography.roles-only': ['type-scale'],
       'layout.touch-target': ['touch-target-small', 'touch-target-overlap'],
+      'layout.no-overlap': ['overlap'],
       'accessibility.accessible-name': ['accessible-label-missing'],
     });
   });

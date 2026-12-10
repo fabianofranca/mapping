@@ -166,6 +166,7 @@ Marked **(checked)** or **(partly checked)** are the items `audit_container` che
 - Related items closer together than unrelated ones. **(checked: `spacing-proximity`, `spacing-inconsistent`)**
 - The same screen margin on every edge. **(partly checked: `edge-crowded` looks at the left and right edges)**
 - One start edge per column. **(partly checked: `alignment-near-miss` finds edges 1 to 3 units apart)**
+- Siblings do not overlap, unless one floats over the others on purpose. **(checked: `overlap`)**
 - One primary action per view. **(checked: `primary-action-count`)**
 - At most three text levels, and only the library's type roles. **(partly checked: `type-scale` counts the sizes against its `max`, and `text-too-small` the sizes under the minimum)**
 - Text contrast of at least 4.5:1 (3:1 for large text). **(checked: `contrast-low`, in each mode of the library)**
