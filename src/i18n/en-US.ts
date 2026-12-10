@@ -1861,6 +1861,12 @@ export const enUS = {
     'Drag the frame, or use the arrow keys to move it (Shift for larger steps) and + and - to zoom.',
   'spec.impact.skipped':
     'No migrations between versions {ranges}: those versions are checked against the applied copy.',
+  'container.design.title': 'Design',
+  'container.design.none': 'No design finding on this screen',
+  'container.design.findings': 'Design findings',
+  'container.design.select': '{message}. Select markings ({count})',
+  'container.design.skipped': 'Checks skipped',
+  'container.design.noInstances': 'No component instance to audit',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

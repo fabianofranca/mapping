@@ -1,18 +1,10 @@
 import { t } from '../../i18n';
 import { projectIndex, type DesignFinding, type Project } from '../../model';
 import type { ProposalDesignEntry } from '../../store/designAudit';
-import { Button } from '../controls/Button';
-import {
-  basisWord,
-  citesRule,
-  findingHint,
-  findingMessage,
-  ruleSentence,
-  severityWord,
-} from '../designFindingText';
+import { DesignFindingRow } from '../DesignFindingRow';
+import { citesRule, findingMessage } from '../designFindingText';
 import { Section } from '../DetailsSection';
 import { useEditor } from '../EditorContext';
-import { Icon } from '../icons';
 import { imageLabel, markingLabel } from '../labels';
 import { useReviewNavigate } from './useReview';
 
@@ -35,39 +27,22 @@ function FindingRow({
   const marking =
     first === undefined ? undefined : projectIndex(after).markings.get(first);
   const name = marking ? markingLabel(after, marking) : null;
-  const cited = description !== '' && citesRule(description, finding.rule);
   return (
-    <li class={`review-design-finding review-design-${finding.severity}`}>
-      <span class="review-design-head">
-        <Icon name={finding.severity === 'must' ? 'warning' : 'info'} />
-        <b class="review-design-severity">{severityWord(finding.severity)}</b>
-        {cited && <span class="muted">{t('review.design.cited')}</span>}
-      </span>
-      {first !== undefined && name !== null ? (
-        <Button
-          size="sm"
-          class="button-link review-design-message"
-          aria-label={t('review.design.select', {
-            message: findingMessage(finding),
-            name,
-          })}
-          onClick={() => navigate({ level: 'item', id: first })}
-        >
-          {findingMessage(finding)}
-        </Button>
-      ) : (
-        <span class="review-design-message">{findingMessage(finding)}</span>
-      )}
-      <span class="muted review-design-hint">{findingHint(finding)}</span>
-      <span class="muted review-design-rule">
-        {t('review.design.rule', {
-          id: finding.rule,
-          sentence: ruleSentence(finding.rule),
-        })}
-        {finding.basis !== undefined &&
-          ` · ${t('review.design.basis', { basis: basisWord(finding.basis) })}`}
-      </span>
-    </li>
+    <DesignFindingRow
+      finding={finding}
+      cited={description !== '' && citesRule(description, finding.rule)}
+      select={
+        first !== undefined && name !== null
+          ? {
+              label: t('review.design.select', {
+                message: findingMessage(finding),
+                name,
+              }),
+              onSelect: () => navigate({ level: 'item', id: first }),
+            }
+          : undefined
+      }
+    />
   );
 }
 
