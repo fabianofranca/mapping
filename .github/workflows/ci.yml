@@ -186,7 +186,7 @@ jobs:
       - run: npm run lint:ci
       - run: npm run typecheck
 
-  # Unit and component tests with coverage, in 4 shards balanced by time
+  # Unit and component tests with coverage, in 5 shards balanced by time
   # (tests/support/timedSequencer.ts; `npm run test:durations` regenerates the times); each one
   # uploads the blob with the coverage data, without generating a report (the `coverage` job merges and reports).
   test:
@@ -195,7 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -203,7 +203,7 @@ jobs:
       # Node, node_modules cache and `npm ci` (local action; refs older than phase 5.6 fall back to Node 22).
       - uses: ./.github/actions/setup-deps
       # `--project=!queue`: the queue tooling tests run in the `queue-tests` job (decision 18 of #4717).
-      - run: npx vitest run --coverage --project=!queue --shard=${{ matrix.shard }}/4 --reporter=blob
+      - run: npx vitest run --coverage --project=!queue --shard=${{ matrix.shard }}/5 --reporter=blob
         env:
           COVERAGE_REPORT: off
       - uses: actions/upload-artifact@v7
