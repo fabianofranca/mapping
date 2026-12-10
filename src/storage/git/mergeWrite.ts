@@ -600,17 +600,72 @@ async function writeIndexUnderLock(
   return bytesToHex(bytes.subarray(bytes.length - 20));
 }
 
-async function prepareUnderLock(
+/** What the `.git` files Prepare writes held before (`null`: absent), to put them back if it fails. */
+type MergeFileBackup = readonly [name: string, bytes: Uint8Array | null][];
+
+/** The state to put back when a write step throws: `.git`'s own files and the index as they were. */
+interface PrepareUndo {
+  readonly files: MergeFileBackup;
+  readonly index: Uint8Array | null;
+  /** The index file was replaced (the rollback writes the old bytes back). */
+  indexWritten: boolean;
+}
+
+const PREPARE_FILES = ['ORIG_HEAD', 'MERGE_MSG', 'MERGE_MODE'] as const;
+
+async function backupPrepare(git: DirectoryHandleLike): Promise<PrepareUndo> {
+  const files: [string, Uint8Array | null][] = [];
+  for (const name of PREPARE_FILES) files.push([name, await readGitFile(git, [name])]);
+  return { files, index: await readGitFile(git, ['index']), indexWritten: false };
+}
+
+/** Runs each undo step even when an earlier one fails: the original error is what the caller sees. */
+async function bestEffort(steps: readonly (() => Promise<unknown>)[]): Promise<void> {
+  for (const run of steps) await run().catch(() => undefined);
+}
+
+/**
+ * A write step threw (an I/O error such as the browser's `SecurityError` on a handle, not a refusal):
+ * the working files go back to `HEAD`'s content (or are removed), the index and `ORIG_HEAD`,
+ * `MERGE_MSG` and `MERGE_MODE` to what they held, and `MERGE_HEAD` goes, so a failed Prepare leaves
+ * the repository as it found it and the person can try again. Each step is best effort.
+ */
+async function rollbackPrepare(
   request: PrepareMergeRequest,
   ready: PrepareReady,
   dir: DirectoryHandleLike,
-): Promise<GitWriteResult<PreparedWrite>> {
-  const { plan, afterStep: hook } = request;
+  undo: PrepareUndo,
+): Promise<void> {
   const git = ready.state.repo.gitDir;
-  const changed = await checkUnchanged(request, ready);
-  if (changed) return { ok: false, refusal: changed };
-  const large = await checkSizes(ready.state.repo, ready.writes);
-  if (large) return { ok: false, refusal: large };
+  const head = request.plan.headHash;
+  const paths = [...ready.writes.map((t) => t.path), ...ready.removed];
+  await bestEffort([
+    ...paths.map((path) => async () => {
+      const entry = await entryAt(ready.state.repo, head, path);
+      await restoreFile(request, ready.state.repo, { path, entry });
+    }),
+    async () => {
+      if (undo.indexWritten && undo.index) await replaceFile(dir, 'index', undo.index);
+    },
+    () => removeGitFile(git, 'MERGE_HEAD'),
+    ...undo.files.map(
+      ([name, bytes]) =>
+        () =>
+          bytes === null ? removeGitFile(git, name) : writeGitFile(git, [name], bytes),
+    ),
+  ]);
+}
+
+/** The write steps, in order (see the module comment); `undo.indexWritten` tells the rollback about the index. */
+async function writeMerge(
+  request: PrepareMergeRequest,
+  ready: PrepareReady,
+  dir: DirectoryHandleLike,
+  undo: PrepareUndo,
+  hook: MergeStepHook | undefined,
+): Promise<GitWriteResult<PreparedWrite>> {
+  const { plan } = request;
+  const git = ready.state.repo.gitDir;
   const written = await writeWorktree(request, ready);
   await step(hook, 'worktree');
   const message = mergeMessage(request.branch, ready.current, plan.proposal?.id ?? null);
@@ -623,6 +678,7 @@ async function prepareUnderLock(
     const refusal = await gitFile(git, name, text, hook, after);
     if (refusal) return { ok: false, refusal };
   }
+  undo.indexWritten = true;
   const checksum = await writeIndexUnderLock(
     dir,
     mergedIndex(ready, plan, written),
@@ -639,6 +695,39 @@ async function prepareUnderLock(
   if (head) return { ok: false, refusal: head };
   const paths = [...ready.writes.map((t) => t.path), ...ready.removed];
   return { ok: true, value: { indexChecksum: checksum, paths } };
+}
+
+async function prepareUnderLock(
+  request: PrepareMergeRequest,
+  ready: PrepareReady,
+  dir: DirectoryHandleLike,
+): Promise<GitWriteResult<PreparedWrite>> {
+  const git = ready.state.repo.gitDir;
+  const changed = await checkUnchanged(request, ready);
+  if (changed) return { ok: false, refusal: changed };
+  const large = await checkSizes(ready.state.repo, ready.writes);
+  if (large) return { ok: false, refusal: large };
+  const undo = await backupPrepare(git);
+  // The test hook `afterStep` stands for a crash (nothing runs after it): its error is not rolled back.
+  let crash: unknown;
+  const hook: MergeStepHook | undefined = request.afterStep
+    ? async (name) => {
+        try {
+          await request.afterStep?.(name);
+        } catch (error) {
+          crash = error;
+          throw error;
+        }
+      }
+    : undefined;
+  try {
+    const result = await writeMerge(request, ready, dir, undo, hook);
+    if (!result.ok) await rollbackPrepare(request, ready, dir, undo);
+    return result;
+  } catch (error) {
+    if (error !== crash) await rollbackPrepare(request, ready, dir, undo);
+    throw error;
+  }
 }
 
 /**
@@ -746,7 +835,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 
 /** Puts `HEAD`'s content back in the working file, or removes the file `HEAD` does not have. */
 async function restoreFile(
-  request: DiscardMergeRequest,
+  request: { readonly root: DirectoryHandleLike },
   repo: GitRepo,
   { path, entry }: Restore,
 ): Promise<void> {
