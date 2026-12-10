@@ -1,4 +1,4 @@
-# The dist/index.html size never fails CI — [Não lançado]
+# The dist/index.html size never fails CI — [Não lançado] (épico `epic/dist-size-warning`)
 
 ## Pendências
 
