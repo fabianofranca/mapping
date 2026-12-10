@@ -286,31 +286,38 @@ function markingHandleAt(
   radius: number,
 ): Handle | null {
   const handles = handlesFor(ctx.resizeAxes?.get(markingId));
-  return handleAt(
-    rect,
-    c,
-    radius,
-    ctx.touch ? keepCenter(rect, radius, handles) : handles,
-  );
+  return ctx.touch
+    ? fingerHandleAt(rect, c, radius, handles)
+    : handleAt(rect, c, radius, handles);
 }
 
 /**
- * With a finger, a midpoint handle whose reach covers the rectangle's center is left out, so a
- * small marking keeps a move area there (the corners keep their finger-sized reach).
+ * With a finger, inside the rectangle a handle reaches at most half of the way to its center, so a small
+ * marking keeps a move area there: at Fit all a 21.6 x 7.3 px marking has every corner within the
+ * finger's 16 px of its center (R113.3). A press right on a handle still resizes.
  */
-function keepCenter(
+function fingerHandleAt(
   rect: Rect,
+  c: Point,
   radius: number,
   handles: readonly Handle[],
-): readonly Handle[] {
+): Handle | null {
   const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  return handles.filter((handle) => {
+  const inside = pointInRect(c, rect);
+  let best: Handle | null = null;
+  let bestDistance = Infinity;
+  for (const handle of handles) {
     const p = handlePoint(rect, handle);
-    const isMidpoint = p.x === center.x || p.y === center.y;
-    return (
-      !isMidpoint || Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y)) > radius
-    );
-  });
+    const toCenter = Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y));
+    const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y));
+    // Outside the rectangle there is no move to keep: the full reach applies.
+    const reach = inside ? Math.min(radius, toCenter / 2) : radius;
+    if (d <= reach && d < bestDistance) {
+      best = handle;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 function baseIntentAt(ctx: IntentContext, c: Point): Intent {
