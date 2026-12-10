@@ -7,6 +7,8 @@
 
 - T6 (#4740): the test script R113 ("Touch screen: canvas gestures and the Palette drag", 16 steps, in block 2 of the full round) and the cloud tester's touch helpers `touchTap`, `touchHold`, `touchDrag` and `touchPinch` in `scripts/testing/cloud.mjs` (CDP `Input.dispatchTouchEvent` on the app page; `touchHold` waits past the 500 ms long press). The range of the full round is now R0 to R113. No product code changed.
 
+- The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4971 for the owner to review.
+
 ## Adicionado
 
 - With a finger, the tool window dividers (the side ones and the Details/Conversation splitter) resize the windows: they take no browser touch gestures and their hit area is 16 px under a coarse pointer (the mouse keeps 8 px). The Help lists the touch alternatives (long press and drag, double tap, tap with two or more selected) and a new Context menu row. The docs name the Windows touch screen with Chrome or Edge as a supported device (T5, #4739).
