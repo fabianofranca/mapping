@@ -194,6 +194,18 @@ describe('the mention chip: runs', () => {
     expect(chips(node)[0]!.fontWeight).toBe(700);
   });
 
+  it('a mention right after an opening parenthesis is no mention, as in the app (no chip, no missing face)', () => {
+    // `$mentionFaces` lists the mentions the app's grammar finds (`extractMessageMentions`), and `(` does not open one.
+    const node = textNode(
+      NOTE,
+      noteValues('Owner (@[ana@example.com]) and @[bruno@example.com]', [BRUNO]),
+    );
+    expect(chips(node).map((r) => r.text)).toEqual(['Bruno Lima']);
+    expect((node.runs ?? []).map((r) => r.text).join('')).toContain(
+      '(@[ana@example.com])',
+    );
+  });
+
   it('private-use characters in the text neither shift nor fake a mention', () => {
     const node = textNode(
       NOTE,

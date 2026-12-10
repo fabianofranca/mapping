@@ -339,8 +339,8 @@ export async function loadDrawingPeople(
 
 const lastDrawingPeople = new Map<string, DrawingPeople>();
 
-/** A photo file name as a profile writes it (`<id>.webp` or `<id>.jpg`): no folder, no dots but the extension's. */
-const PHOTO_NAME = /^[A-Za-z0-9-]+\.(?:webp|jpg)$/;
+/** A photo file name as a profile writes it (`<id>.webp` or `<id>.jpg`, the id as `PERSON_ID_RE`): no folder, no leading dot. */
+const PHOTO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:webp|jpg)$/;
 
 /** The real folder the shared declaration leads to (inside the working directory), or `null`. */
 async function sharedPhotoFolder(

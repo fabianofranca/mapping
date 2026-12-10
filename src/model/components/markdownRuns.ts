@@ -76,11 +76,12 @@ const CLOSE = '\uE001';
 const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g');
 
 /**
- * The mention grammar, also after the opening mark of emphasis, a link label or a parenthesis (`**@[a@b.c]**`), where the
- * markdown reader would give the mention its own text node.
+ * The mention grammar, also after the opening mark of emphasis or a link label (`**@[a@b.c]**`), where the markdown
+ * reader would give the mention its own text node. Not after a parenthesis: there the reader keeps one text node,
+ * `extractMessageMentions` finds no mention, and `$mentionFaces` would lack its face.
  */
 const HIDE_RE = new RegExp(
-  MENTION_RE.source.replace('(?<![^\\s])', '(?<![^\\s*_\\[(])'),
+  MENTION_RE.source.replace('(?<![^\\s])', '(?<![^\\s*_\\[])'),
   'g',
 );
 

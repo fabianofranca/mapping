@@ -16,7 +16,8 @@ import { visibleArea, type Frame } from '../frame';
 import {
   arrowPathLength,
   arrowStrokes,
-  formatArrowMarkers,
+  countArrowMarkers,
+  formatMarkerCounts,
   isHollowMarker,
   type ArrowShape,
   type BodyGroup,
@@ -82,6 +83,30 @@ function dashedIn(shapes: readonly ArrowShape[]): number {
     dashedCounts.set(shapes, count);
   }
   return count;
+}
+
+const coloredCounts = new WeakMap<readonly ArrowShape[], number>();
+
+/** How many of the shapes have a look color, kept per array like `dashedIn` (pan and zoom frames repeat the arrays). */
+function coloredIn(shapes: readonly ArrowShape[]): number {
+  let count = coloredCounts.get(shapes);
+  if (count === undefined) {
+    count = shapes.filter((shape) => shape.look.color !== null).length;
+    coloredCounts.set(shapes, count);
+  }
+  return count;
+}
+
+const markerCounts = new WeakMap<readonly ArrowShape[], ReadonlyMap<string, number>>();
+
+/** The marker counts of the shapes, kept per array like `dashedIn`. */
+function markerCountsIn(shapes: readonly ArrowShape[]): ReadonlyMap<string, number> {
+  let counts = markerCounts.get(shapes);
+  if (counts === undefined) {
+    counts = countArrowMarkers(shapes);
+    markerCounts.set(shapes, counts);
+  }
+  return counts;
 }
 
 function sameShapes(a: readonly ArrowShape[], b: readonly ArrowShape[]): boolean {
@@ -496,15 +521,20 @@ export class ArrowRenderer {
 
   /** How many painted arrows have a look color, the drag group's included (the `data-arrows-colored`). */
   get colored(): number {
-    return [this.shapes, this.thinShapes, this.dragShapes, this.dragThin].reduce(
-      (n, list) => n + list.filter((shape) => shape.look.color !== null).length,
-      0,
+    return (
+      coloredIn(this.shapes) +
+      coloredIn(this.thinShapes) +
+      coloredIn(this.dragShapes) +
+      coloredIn(this.dragThin)
     );
   }
 
   /** The start and end markers of the whole arrows, as `<marker>:<count>` (the `data-arrows-markers`). */
   get markers(): string {
-    return formatArrowMarkers([...this.shapes, ...this.dragShapes]);
+    const counts = new Map(markerCountsIn(this.shapes));
+    for (const [marker, count] of markerCountsIn(this.dragShapes))
+      counts.set(marker, (counts.get(marker) ?? 0) + count);
+    return formatMarkerCounts(counts);
   }
 
   /** The arrows that move in a gesture, drawn in the drag group (empty outside it). */

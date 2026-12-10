@@ -13,7 +13,7 @@ import { addSpecIssue, specMsg } from './specIssueCode';
 // the declarative tables that map the tags of a marked-up text to a run style, an inline icon or literal text,
 // with the delimiters and the entity decoding of the syntax (custom HTML, BBCode or an own tag DSL). This module
 // holds the key's types and the shape checks; `spec.ts` gives the key and the call. The key is kept as written and
-// is outside the version contract (`diffSpecs` ignores it, `specLayoutChanges` marks it `none`). Expanding a text
+// is outside the version contract (`diffSpecs` ignores it); `specLayoutChanges` marks it `library`, because a changed format changes every tree that uses it. Expanding a text
 // through a format is a later phase. No browser APIs: reusable by the MCP server.
 
 /**

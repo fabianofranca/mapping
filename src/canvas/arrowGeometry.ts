@@ -849,12 +849,24 @@ export function arrowStrokes(
  * commas (`arrow:3,dot:2`); empty with none (`data-arrows-markers`).
  */
 export function formatArrowMarkers(shapes: readonly ArrowShape[]): string {
-  const counts = new Map<string, number>();
+  return formatMarkerCounts(countArrowMarkers(shapes));
+}
+
+/** How many ends of the shapes carry each marker (the `none` ones are not counted). */
+export function countArrowMarkers(
+  shapes: readonly ArrowShape[],
+  into: Map<string, number> = new Map(),
+): Map<string, number> {
   for (const { look } of shapes) {
     for (const marker of [look.start, look.end]) {
-      if (marker !== 'none') counts.set(marker, (counts.get(marker) ?? 0) + 1);
+      if (marker !== 'none') into.set(marker, (into.get(marker) ?? 0) + 1);
     }
   }
+  return into;
+}
+
+/** The counts as `<marker>:<count>` pairs sorted by marker name, comma-separated. */
+export function formatMarkerCounts(counts: ReadonlyMap<string, number>): string {
   return [...counts]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([marker, count]) => `${marker}:${count}`)

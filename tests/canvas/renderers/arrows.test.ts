@@ -326,6 +326,30 @@ describe('ArrowRenderer: relation looks (delivery #4300, A2)', () => {
     expect(renderer.markers).toBe('diamond:1,open-arrow:1');
   });
 
+  it('colored and markers are kept per painted arrays: pan and zoom frames read the looks once', () => {
+    const { renderer, render } = setup(rel('composition'));
+    render();
+    let reads = 0;
+    for (const shape of renderer.drawn) {
+      const look = shape.look;
+      Object.defineProperty(shape, 'look', {
+        get: () => {
+          reads += 1;
+          return look;
+        },
+      });
+    }
+    expect(renderer.colored).toBe(1);
+    expect(renderer.markers).toBe('diamond:1,open-arrow:1');
+    const first = reads;
+    expect(first).toBeGreaterThan(0);
+    for (let frame = 0; frame < 3; frame += 1) {
+      expect(renderer.colored).toBe(1);
+      expect(renderer.markers).toBe('diamond:1,open-arrow:1');
+    }
+    expect(reads).toBe(first);
+  });
+
   it('a dependency paints its colored body dashed and its start dot in the color', () => {
     const { renderer, render, paint } = setup(rel('dependency'));
     render();
