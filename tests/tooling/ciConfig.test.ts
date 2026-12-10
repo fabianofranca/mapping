@@ -483,9 +483,9 @@ describe('parallel check job and caches', () => {
     expect(block('static')).toContain('npm run lint:ci');
     expect(block('static')).toContain('npm run typecheck');
     expect(block('test')).toMatch(
-      /vitest run --coverage --project=!queue --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=blob/,
+      /vitest run --coverage --project=!queue --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=blob/,
     );
-    expect(block('test')).toMatch(/shard: \[1, 2, 3, 4\]/);
+    expect(block('test')).toMatch(/shard: \[1, 2, 3, 4, 5\]/);
     // Only the `coverage` job generates the report (on the merge); the shards carry the data in the blob.
     expect(block('test')).toContain('COVERAGE_REPORT: off');
     expect(block('coverage')).not.toContain('COVERAGE_REPORT');
@@ -929,16 +929,16 @@ describe('no workflow interpolates PR, input or event data in run:', () => {
 // Stage #1325, phase CA1 (decision 2): every ci.yml job has a timeout, close to double the longest
 // time measured on 2026-11-09, so the required check finishes instead of staying pending. The test
 // job was measured again on 2026-12-01 (shards up to 7.9 min): 15 min, then on 2026-12-09 (shard 1 up
-// to 14 min, bug #4767): 25 min. The build job: 12 min on 2026-12-03 (stage #3560), 20 min on
+// to 14 min, bug #4767): 25 min, then 17 min on 2026-12-10 (stage #4717: five shards, longest run 8.0 min). The build job: 12 min on 2026-12-03 (stage #3560), 20 min on
 // 2026-12-04 (bug #4007); the reasoning is in the ci.yml header.
 describe('timeout-minutes on every ci.yml job', () => {
   const table: Record<string, number> = {
     epic: 3,
     static: 4,
-    test: 25,
+    test: 17,
     'queue-paths': 3,
-    // Local `npm run test:queue` takes ~85 s; the PR of B3 (#4776) records the CI time (INT revisits it, decision 5).
-    'queue-tests': 5,
+    // Local `npm run test:queue` takes ~85 s and the CI job 1.3 to 1.5 min (stage #4717, decision 5): double, rounded up.
+    'queue-tests': 3,
     coverage: 3,
     build: 20,
     check: 2,

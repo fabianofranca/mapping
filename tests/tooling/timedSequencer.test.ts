@@ -17,7 +17,7 @@ const load = (shard: string[], d: Record<string, number>, fallback: number): num
   shard.reduce((sum, p) => sum + (d[p] ?? fallback), 0);
 
 describe('balanceShards', () => {
-  it.each([1, 2, 3, 4])(
+  it.each([1, 2, 3, 4, 5])(
     'with %i shards, the union is the whole set, without repetition',
     (n) => {
       const list = paths(23);

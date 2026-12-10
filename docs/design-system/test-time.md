@@ -2,4 +2,4 @@
 
 ## Pendências
 
-None yet.
+Sem impacto no DS: the epic only changes tests, CI and docs (no screen, component, token or icon). Nothing was written to the artifact.

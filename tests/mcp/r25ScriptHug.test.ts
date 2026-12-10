@@ -220,7 +220,7 @@ describe('R25.126 to R25.130: the test tooltip and the $anchor.* (R3)', () => {
     const original = await validate('m3-ancora');
     expect(original.data['valid']).toBe(true);
     expect(snapshot(ancoraDir)).toEqual(before);
-  });
+  }, 90_000);
 });
 
 describe('R25.134 to R25.135: a fill label in a hug frame (HC5)', () => {
