@@ -348,7 +348,7 @@ export function CatalogView({
   };
 
   const page = designOpen ? (
-    <DesignRulesPage catalog={catalog} />
+    <DesignRulesPage catalog={catalog} onOpenDocument={selectDocument} />
   ) : formatsOpen ? (
     <FormatsPage
       catalog={catalog}
