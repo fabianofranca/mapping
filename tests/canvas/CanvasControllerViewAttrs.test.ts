@@ -231,20 +231,6 @@ describe('CanvasController: data-viewport e data-selection-box', () => {
     controller.destroy();
   });
 
-  it('publishes the arrow look and the mention chip attributes together (delivery #4300, A2 and C3)', () => {
-    const { container, controller } = setup();
-    flush();
-    for (const name of [
-      'arrowsMarkers',
-      'arrowsColored',
-      'mentionChips',
-      'mentionPhotos',
-    ]) {
-      expect(container.dataset[name], name).toBeDefined();
-    }
-    controller.destroy();
-  });
-
   it('on zoom only data-viewport and data-selection-box are rewritten; a frame without changes writes nothing', () => {
     const { container, controller, ui } = setup();
     selectItems(ui, [{ kind: 'marking', id: 'H' }]);

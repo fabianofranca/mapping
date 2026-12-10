@@ -110,6 +110,6 @@ describe('the markup item and the mention chip in one text node', () => {
       color: '#ff0000',
     });
     expect(typeof tokens.withAlpha).toBe('function');
-    expect(tokens.withAlpha('#102030', 0.5)).toMatch(/^#|^rgba?\(/);
+    expect(tokens.withAlpha('#102030', 0.5)).toBe('#10203080');
   });
 });
