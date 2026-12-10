@@ -83,6 +83,7 @@ export type OverlayFrame = Pick<
   | 'arrows'
   | 'arrowDraft'
   | 'marquee'
+  | 'pressRing'
   | 'review'
   | 'viewport'
   | 'size'
@@ -122,6 +123,8 @@ export class OverlayRenderer {
     listening: false,
     fillEnabled: false,
   });
+  /** Ring of a recognized long press (touch), in screen size. */
+  readonly pressRing = new KonvaCircle({ visible: false, listening: false });
   /** Highlights of the items that drawing or resizing would absorb on release (one reused per item). */
   private readonly absorbRects: KonvaRect[] = [];
   /** Outlines of the selected items that are not the primary (one reused per item). */
@@ -176,6 +179,7 @@ export class OverlayRenderer {
       this.dropLine,
       this.marqueeHalo,
       this.marqueeRect,
+      this.pressRing,
     );
     for (const corner of CORNERS) {
       const handle = new KonvaRect({ visible: false });
@@ -248,6 +252,7 @@ export class OverlayRenderer {
     this.renderHoverLock(frame, placements);
     this.renderDropTarget(frame);
     this.renderMarquee(frame);
+    this.renderPressRing(frame);
   }
 
   /** The dashed outline of where a removed selected item was (After view); hidden with no rectangle. */
@@ -264,6 +269,23 @@ export class OverlayRenderer {
       stroke: tokens.reviewOut,
       strokeWidth: SELECTION_STROKE / zoom,
       dash: REVIEW_OUT_DASH.map((d) => d / zoom),
+    });
+  }
+
+  /** The ring where a long press was recognized: `color-accent`, `size-touch` across, constant on screen. */
+  private renderPressRing(frame: OverlayFrame): void {
+    const { pressRing, tokens, viewport } = frame;
+    if (!pressRing) {
+      this.pressRing.visible(false);
+      return;
+    }
+    const zoom = viewport.scale;
+    this.pressRing.setAttrs({
+      ...pressRing,
+      visible: true,
+      radius: tokens.pressRing.size / 2 / zoom,
+      stroke: tokens.pressRing.color,
+      strokeWidth: 3 / zoom,
     });
   }
 

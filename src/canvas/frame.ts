@@ -101,6 +101,8 @@ export interface InteractionState {
   readonly arrowDraft: Signal<ArrowDraft | null>;
   /** Rectangle of the Shift+drag selection (canvas); `null` outside the gesture. */
   readonly marquee: Signal<Rect | null>;
+  /** Where a finger's long press was recognized (canvas); `null` outside the held press. */
+  readonly pressRing: Signal<Point | null>;
 }
 
 /** Empty interaction signals (the canvas and the tests build the state from here). */
@@ -115,6 +117,7 @@ export function createInteractionState(): InteractionState {
     absorb: signal<readonly Rect[]>([]),
     arrowDraft: signal<ArrowDraft | null>(null),
     marquee: signal<Rect | null>(null),
+    pressRing: signal<Point | null>(null),
   };
 }
 
@@ -224,6 +227,8 @@ export interface Frame {
   readonly arrowDraft: ArrowDraft | null;
   /** Rectangle of the Shift+drag selection (canvas); `null` outside the gesture. */
   readonly marquee: Rect | null;
+  /** The ring of a recognized long press (canvas); `null` with none. */
+  readonly pressRing: Point | null;
   /**
    * What the canvas filter shows (`CanvasFilterFrame`), never `null`. The selection, hover, indicators,
    * draft and review marks show whatever it says. The same object while the five items do not change.
@@ -332,6 +337,7 @@ export const OVERLAY_KEYS = [
   'arrows',
   'arrowDraft',
   'marquee',
+  'pressRing',
   // The selected one's name label carries the strike-through of the proposed removal (`overlay.ts`).
   'review',
 ] as const;

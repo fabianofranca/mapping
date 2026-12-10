@@ -238,6 +238,28 @@ export function paletteDrag(
     waitMs?: number;
   },
 ): Promise<{ via: 'nativo' | 'sintetico' }>;
+export const TOUCH_HOLD_MS: number;
+export function touchTap(
+  page: unknown,
+  point: { x: number; y: number },
+  options?: { count?: number },
+): Promise<void>;
+export function touchHold(
+  page: unknown,
+  point: { x: number; y: number },
+  options?: { holdMs?: number; to?: { x: number; y: number }; steps?: number },
+): Promise<void>;
+export function touchDrag(
+  page: unknown,
+  de: { x: number; y: number },
+  to: { x: number; y: number },
+  options?: { steps?: number; holdMs?: number },
+): Promise<void>;
+export function touchPinch(
+  page: unknown,
+  center: { x: number; y: number },
+  options?: { from?: number; to?: number; steps?: number },
+): Promise<void>;
 export function drag(
   page: unknown,
   de: { x: number; y: number },

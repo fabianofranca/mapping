@@ -26,6 +26,19 @@ export const HOOK_FILES = [
   'scripts/ci/testerBatchTimes.mjs',
 ];
 
+/** CI and test infrastructure (#4926): a change on `main` also asks for a sync. Only what CI and the vitest configs load: all of `tests/support/` changes too often. */
+export const CI_FILES = [
+  '.github/workflows/ci.yml',
+  'tests/support/durations.json',
+  'tests/support/mcpVitePlugins.ts',
+  'tests/support/perfReport.ts',
+  'tests/support/queueTests.ts',
+  'tests/support/timedSequencer.ts',
+  'vite.config.ts',
+  'vitest.scale.config.ts',
+  'package.json',
+];
+
 const USAGE = 'Uso: node scripts/ci/hookSync.mjs <epic-ref> [--main <ref>]';
 
 /** `{ epic, main }` from the arguments, or `null` on a usage error. */
@@ -58,12 +71,13 @@ function git(args) {
   return { ok: true, out: r.stdout.trim() };
 }
 
-/** The hook files `main` changed since the merge base, or a reason when the base cannot be found. */
+/** The hook and CI files `main` changed since the merge base, or a reason when the base cannot be found. */
 export function hookChanges(epic, main) {
   const base = git(['merge-base', main, epic]);
   if (!base.ok || base.out === '')
     return { reason: base.ok ? 'empty merge base' : base.reason };
-  const diff = git(['diff', '--name-only', base.out, main, '--', ...HOOK_FILES]);
+  const watched = [...HOOK_FILES, ...CI_FILES];
+  const diff = git(['diff', '--name-only', base.out, main, '--', ...watched]);
   if (!diff.ok) return { reason: diff.reason };
   return { files: diff.out === '' ? [] : diff.out.split('\n') };
 }
