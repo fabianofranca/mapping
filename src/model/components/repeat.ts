@@ -439,7 +439,8 @@ export function expandRepeats(
     const result = markupRuns(text, format, (parts, attributes): TagParts => {
       const scope = `$m${n}_${occurrence++}`;
       const columns = referencedFields(parts);
-      for (const name of columns) extra[`${scope}:${name}`] = attributes[name] ?? null;
+      for (const name of columns)
+        extra[`${scope}:${name}`] = attributes[name.toLowerCase()] ?? null;
       return scoped(parts, columns, scope, new Set()) as TagParts;
     });
     for (const name of result.unknownTags)

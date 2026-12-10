@@ -23,7 +23,7 @@ export const MARKUP_PIECE_LIMIT = 1000;
 /** The most tags open at once; a deeper tag is ignored and its content drawn. */
 export const MARKUP_OPEN_TAG_LIMIT = 32;
 
-/** How far a tag may reach from its opening delimiter; a longer one is literal text (keeps the reader linear). */
+/** How far a tag may reach from its opening delimiter; a longer one is literal text, without a warning (keeps the reader linear). */
 const MAX_TAG_LENGTH = 4096;
 
 type Style = Readonly<Record<string, unknown>>;
@@ -183,8 +183,10 @@ class TagReader {
     if (this.atClose() || this.peek() === '/') return null;
     const key = this.name();
     if (key === undefined) return undefined;
+    this.skipSpaces();
     if (this.peek() !== '=') return [key.toLowerCase(), 'true'];
     this.at += 1;
+    this.skipSpaces();
     const value = this.value();
     return value === undefined ? undefined : [key.toLowerCase(), value];
   }
@@ -230,7 +232,11 @@ function readTag(
       ? { token: { kind: 'close', name: lower }, next: reader.at }
       : undefined;
   }
-  const attributes: Record<string, string> = {};
+  // No prototype: an attribute named `constructor` or `toString` is an attribute, not an inherited member.
+  const attributes: Record<string, string> = Object.create(null) as Record<
+    string,
+    string
+  >;
   const bb = reader.bbcodeValue();
   if (bb === undefined) return undefined;
   if (bb !== null) attributes.value = entities ? decodeEntities(bb) : bb;

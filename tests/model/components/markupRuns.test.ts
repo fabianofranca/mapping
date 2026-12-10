@@ -741,3 +741,28 @@ describe('parse of a markup item', () => {
     expect(parsed.ok).toBe(true);
   });
 });
+
+describe('markup: attribute edge cases', () => {
+  const format: SpecInlineFormat = {
+    id: 'f',
+    tags: {
+      a: { style: { color: { $field: 'constructor' }, size: { $field: 'dataId' } } },
+    },
+  };
+  it('an attribute named like an inherited member is an attribute', () => {
+    expect(pairs('<a constructor=x>y</a>', 'f', [format])).toEqual([
+      ['y', { color: 'x', size: null }],
+    ]);
+    expect(pairs('<a>y</a>', 'f', [format])).toEqual([
+      ['y', { color: null, size: null }],
+    ]);
+  });
+
+  it('a cited name is matched against the lowercased attribute names', () => {
+    expect(pairs('<a dataId=7>y</a>', 'f', [format])[0]![1]).toMatchObject({ size: '7' });
+  });
+
+  it('spaces around = are allowed', () => {
+    expect(pairs('<font color = "red">x</font>')).toEqual([['x', { color: 'red' }]]);
+  });
+});
