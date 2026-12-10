@@ -21,6 +21,8 @@ export const CI_JOBS = [
   'test (4)',
   'coverage',
   'build',
+  'queue-paths',
+  'queue-tests',
   'check',
   'e2e-shard (1)',
   'e2e-shard (2)',
