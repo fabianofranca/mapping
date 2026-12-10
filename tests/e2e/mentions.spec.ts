@@ -170,6 +170,52 @@ test('A reply that mentions Bruno stores @[email] in comments/<id>.json and draw
   ).toBeVisible();
 });
 
+// Stage #4752, phase B3 (R97.8a): Backspace on the space before a chip glues it to the text; the composer writes the
+// space back, so the chip stays a mention on disk.
+test('a chip glued to the text by Backspace is stored as a mention with a space before it (B3)', async ({
+  page,
+}) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Comment', exact: true }).first().click();
+  const box = await page.locator('.canvas-area canvas').first().boundingBox();
+  if (!box) throw new Error('canvas has no box');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const composer = page.getByRole('textbox', { name: /Comment as Ana Souza/ });
+  await expect(composer).toBeVisible();
+  await composer.focus();
+
+  await composer.pressSequentially('see @bru');
+  await expect(page.getByRole('option', { name: /Bruno Lima/ })).toBeVisible();
+  await composer.press('Enter');
+  await expect(composer.locator('.mention-editor-chip')).toContainText('Bruno Lima');
+  // The caret sits after the chip and its space: two steps left reach the chip, Backspace eats the space before it.
+  await composer.press('ArrowLeft');
+  await composer.press('ArrowLeft');
+  await composer.press('Backspace');
+  await composer.press('Control+Enter');
+
+  await expect
+    .poll(async () => {
+      const texts = await page.evaluate(async (folder) => {
+        const root = await navigator.storage.getDirectory();
+        const dir = await root.getDirectoryHandle(folder);
+        const comments = await dir.getDirectoryHandle('comments').catch(() => null);
+        const out: string[] = [];
+        if (!comments) return out;
+        for await (const [name, handle] of comments.entries()) {
+          if (handle.kind !== 'file' || !name.endsWith('.json')) continue;
+          out.push(await (await (handle as FileSystemFileHandle).getFile()).text());
+        }
+        return out;
+      }, FOLDER);
+      return texts.join('\n');
+    })
+    .toContain(`see @[${BRUNO_EMAIL}]`);
+  await expect(
+    page.locator('.mention-chip', { hasText: 'Bruno Lima' }).first(),
+  ).toBeVisible();
+});
+
 // Stage #4149, phase MN6: "Mentions to you". The folder was changed on disk while closed (a mention of Ana in the
 // Summary of the card and a conversation by Bruno that mentions her): opening it lists both, "Mark all as seen" empties
 // New and a later visit opens nothing.
