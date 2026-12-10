@@ -303,7 +303,15 @@ describe('attributes against git check-attr', () => {
 });
 
 describe('refusedAttribute', () => {
-  const none = { filter: null, workingTreeEncoding: null, merge: null };
+  const none = {
+    filter: null,
+    workingTreeEncoding: null,
+    merge: null,
+    text: null,
+    eol: null,
+    crlf: null,
+    ident: null,
+  };
   it('refuses a set or valued filter and working-tree-encoding', () => {
     expect(refusedAttribute({ ...none, filter: 'lfs' })).toBe('filter');
     expect(refusedAttribute({ ...none, filter: true })).toBe('filter');

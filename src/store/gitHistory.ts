@@ -1,6 +1,10 @@
 import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { changeType, computeChanges, type ChangeType, type Project } from '../model';
-import type { DirectoryHandleLike } from '../storage/folder';
+import {
+  ensurePermission,
+  isReopenable,
+  type DirectoryHandleLike,
+} from '../storage/folder';
 import type { GitUnsupportedReason } from '../storage/git/errors';
 import { readGitFile } from '../storage/git/gitFiles';
 import { parseMergeMessage } from '../storage/git/mergeWrite';
@@ -581,7 +585,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
    * project folder (everything in the open project is new); `null` when HEAD's cannot be read.
    */
   const headBase = async (open: Project): Promise<Project | null> => {
-    if (head === null) return null;
+    // An unborn branch (no commit yet) has no project: everything in the open project is new.
+    if (head === null) return branch.peek()?.hash === null ? emptyLike(open) : null;
     const base = await projectAt(head.id, head.tree);
     if (base.project !== null) return base.project;
     return head.tree === null ? emptyLike(open) : null;
@@ -612,7 +617,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
 
   const computeUncommitted = async (): Promise<void> => {
     const open = deps.openProject.peek();
-    if (repo === null || head === null || open === null) {
+    if (repo === null || open === null) {
       uncommitted.value = { status: 'none' };
       return;
     }
@@ -991,6 +996,22 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     }
   };
 
+  /**
+   * The write permission, asked inside the click: the stored handle of the connected folder
+   * (`allowWrite`) and then the handle the writer itself uses (`root`), when the browser can be asked
+   * about it, so the writes never meet a folder whose permission was not asked for.
+   */
+  const ensureWrite = async (): Promise<boolean> => {
+    if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle)))
+      return false;
+    if (root === null || !isReopenable(root)) return true;
+    try {
+      return await ensurePermission(root);
+    } catch {
+      return false;
+    }
+  };
+
   const commitPlan = async (): Promise<CommitPlanResult> => {
     const env = commitEnv();
     return env === null ? { status: 'error' } : planCommit(env);
@@ -1000,7 +1021,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const commit = async (request: CommitRequest): Promise<CommitOutcome> => {
     let outcome: CommitOutcome;
     try {
-      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+      if (!(await ensureWrite())) {
         return { status: 'permission' };
       }
       const env = commitEnv();
@@ -1021,7 +1042,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const createBranch = async (request: NewBranchRequest): Promise<NewBranchOutcome> => {
     let outcome: NewBranchOutcome;
     try {
-      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+      if (!(await ensureWrite())) {
         return { status: 'permission' };
       }
       if (root === null) return { status: 'error' };
@@ -1049,7 +1070,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const prepare = async (candidate: MergeCandidate): Promise<PrepareMergeResult> => {
     let outcome: PrepareMergeOutcome;
     try {
-      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+      if (!(await ensureWrite())) {
         return { status: 'permission' };
       }
       const env = mergeEnv();
@@ -1069,7 +1090,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const discard = async (): Promise<DiscardMergeResult> => {
     let outcome: DiscardMergeOutcome;
     try {
-      if (!(await deps.folders.allowWrite(deps.projectId, deps.projectHandle))) {
+      if (!(await ensureWrite())) {
         return { status: 'permission' };
       }
       const env = mergeEnv();
@@ -1090,8 +1111,15 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     ...rows.peek().map((r) => r.hash),
   ];
 
+  const workingHasProjectChanges = (): boolean => {
+    const state = uncommitted.peek();
+    return state.status === 'changes' && state.total > 0;
+  };
+
   const selectable = (key: string): boolean => {
     if (!rowKeys().includes(key)) return false;
+    // Files outside the project alone have no project comparison to open: Commit… stays.
+    if (key === WORKING_ID) return workingHasProjectChanges();
     return summaries.peek().get(key)?.status !== 'unreadable';
   };
 

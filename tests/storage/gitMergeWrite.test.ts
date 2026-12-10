@@ -19,6 +19,7 @@ import { inspectRepoForWrite } from '../../src/storage/git/repoState';
 import { readIndexChecksum } from '../../src/storage/git/gitFiles';
 import type { GitRepo } from '../../src/storage/git/repo';
 import { GitFixture } from '../support/gitFixture';
+import type { DirectoryHandleLike } from '../../src/storage/folder';
 import type { MemoryDirectory } from './memoryFs';
 
 // Prepare merge and Discard merge, the git side (stage #4763, GW5, decisions 25, 26, 31 and 33):
@@ -367,6 +368,20 @@ describe('prepareMergeWrite with no conflict', () => {
     expect(existsSync(join(fixture.dir, '.git', 'MERGE_HEAD'))).toBe(false);
   });
 
+  it('git merge --abort right after the app wrote the merge can say the entries are not up to date; git status first fixes it', async () => {
+    const b = await build(CLEAN);
+    expect((await prepare(b)).ok).toBe(true);
+    await b.fixture.fromMemory(b.root);
+    // The browser cannot write ctime/inode into the index stat, so git sees the entries as changed.
+    const direct = tryGit(b.fixture, 'merge', '--abort');
+    expect(direct.status, direct.out).not.toBe(0);
+    expect(direct.out).toMatch(/not uptodate|Could not reset index/);
+    const refreshed = tryGit(b.fixture, 'status', '--short');
+    expect(refreshed.status, refreshed.out).toBe(0);
+    const aborted = tryGit(b.fixture, 'merge', '--abort');
+    expect(aborted.status, aborted.out).toBe(0);
+  });
+
   it('git merge --abort works before the session has written anything', async () => {
     const b = await build(CLEAN);
     expect((await prepare(b)).ok).toBe(true);
@@ -443,6 +458,108 @@ describe('an interrupted Prepare', () => {
     await b.fixture.fromMemory(b.root);
     expect(existsSync(join(b.fixture.dir, '.git', 'MERGE_HEAD'))).toBe(false);
     expect(b.fixture.git('status', '--short')).toContain('new/deep/b.txt');
+  });
+});
+
+/**
+ * A folder handle whose `getFileHandle` fails like a Chrome `SecurityError` for the names `fails`
+ * picks (GWF, F1: "Could not prepare the merge" with `getFileHandle` raising a `SecurityError`).
+ */
+function failing(
+  dir: DirectoryHandleLike,
+  fails: (name: string, create: boolean) => boolean,
+): DirectoryHandleLike {
+  return new Proxy(dir, {
+    get(target, prop) {
+      if (prop === 'getFileHandle') {
+        return (name: string, options?: { create?: boolean }) => {
+          if (fails(name, options?.create === true)) {
+            return Promise.reject(
+              new DOMException(
+                'An attempt was made to break through the security policy of the user agent.',
+                'SecurityError',
+              ),
+            );
+          }
+          return target.getFileHandle(name, options);
+        };
+      }
+      if (prop === 'getDirectoryHandle') {
+        return async (name: string, options?: { create?: boolean }) =>
+          failing(await target.getDirectoryHandle(name, options), fails);
+      }
+      const value = Reflect.get(target, prop, target) as unknown;
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
+const MERGE_FILES = ['ORIG_HEAD', 'MERGE_MSG', 'MERGE_MODE', 'MERGE_HEAD'];
+
+describe('a Prepare that fails on a write (GWF, F1)', () => {
+  it.each(MERGE_FILES)(
+    'a SecurityError creating %s.lock leaves the working tree, the index and .git as they were',
+    async (name) => {
+      const b = await build(CLEAN);
+      const staged = (): string => b.fixture.git('ls-files', '-s');
+      await b.fixture.fromMemory(b.root);
+      const indexBefore = staged();
+      const result = prepareMergeWrite({
+        root: failing(b.root, (file, create) => create && file === `${name}.lock`),
+        plan: b.plan,
+        branch: BRANCH,
+        expectedIndexChecksum: b.checksum,
+        inflate,
+      });
+      await expect(result).rejects.toMatchObject({ name: 'SecurityError' });
+      await expectCleanRepo(b);
+      expect(staged()).toBe(indexBefore);
+      for (const file of [...MERGE_FILES, 'index.lock']) {
+        expect(existsSync(join(b.fixture.dir, '.git', file))).toBe(false);
+      }
+      expect(existsSync(join(b.fixture.dir, 'new/deep/b.txt'))).toBe(false);
+      expect(readFileSync(join(b.fixture.dir, 'other/a.txt'), 'utf8')).toBe('a\n');
+      // The refusal-free retry works: nothing the failed attempt left is in its way.
+      expect((await prepare(b)).ok).toBe(true);
+    },
+  );
+
+  it('a failure in a merge with a conflict also leaves the index as it was', async () => {
+    const b = await build(CONFLICT);
+    await b.fixture.fromMemory(b.root);
+    const indexBefore = b.fixture.git('ls-files', '-s');
+    const result = prepareMergeWrite({
+      root: failing(b.root, (file, create) => create && file === 'MERGE_HEAD.lock'),
+      plan: b.plan,
+      branch: BRANCH,
+      expectedIndexChecksum: b.checksum,
+      inflate,
+    });
+    await expect(result).rejects.toMatchObject({ name: 'SecurityError' });
+    await expectCleanRepo(b);
+    expect(b.fixture.git('ls-files', '-s')).toBe(indexBefore);
+    expect(b.fixture.git('ls-files', '-u')).toBe('');
+    expect(existsSync(join(b.fixture.dir, '.git', 'MERGE_HEAD'))).toBe(false);
+  });
+
+  it('puts back an ORIG_HEAD and a MERGE_MSG that were there before', async () => {
+    const b = await build(CLEAN);
+    b.root.put('.git/ORIG_HEAD', `${b.baseHash}\n`);
+    b.root.put('.git/MERGE_MSG', 'old message\n');
+    const result = prepareMergeWrite({
+      root: failing(b.root, (file, create) => create && file === 'MERGE_MODE.lock'),
+      plan: b.plan,
+      branch: BRANCH,
+      expectedIndexChecksum: b.checksum,
+      inflate,
+    });
+    await expect(result).rejects.toMatchObject({ name: 'SecurityError' });
+    await b.fixture.fromMemory(b.root);
+    expect(gitFile(b.fixture, 'ORIG_HEAD')).toBe(`${b.baseHash}\n`);
+    expect(gitFile(b.fixture, 'MERGE_MSG')).toBe('old message\n');
+    expect(existsSync(join(b.fixture.dir, '.git', 'MERGE_MODE'))).toBe(false);
   });
 });
 

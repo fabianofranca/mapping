@@ -54,6 +54,8 @@ export type GitWriteReason =
   // Attributes (decision 6).
   | 'filter'
   | 'working-tree-encoding'
+  // A conversion the staging cannot reproduce exactly (`core.safecrlf=true`, `ident`).
+  | 'line-endings'
   // The working tree (decision 8).
   | 'symlink'
   | 'submodule'

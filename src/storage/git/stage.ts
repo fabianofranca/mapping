@@ -13,6 +13,14 @@ import {
   type GitIndex,
   type GitIndexEntry,
 } from './gitIndex';
+import { attributesFor } from './attributes';
+import {
+  convertToGit,
+  eolActionFor,
+  NO_EOL_CONFIG,
+  type EolAction,
+  type EolConfig,
+} from './eol';
 import { hashObject, sha1 as nativeSha1 } from './hash';
 import { createIgnoreMatcher } from './ignore';
 import type { GitRepo } from './repo';
@@ -22,6 +30,7 @@ import {
   compareWorktree,
   loadAttributeSources,
   MAX_FILE_BYTES,
+  type WorktreeStatus,
 } from './worktree';
 import { writeObjects, type WriteObjectsOptions } from './writeObjects';
 
@@ -34,6 +43,13 @@ import { writeObjects, type WriteObjectsOptions } from './writeObjects';
  *   ignores it. Other new files (`backups/`, a `.DS_Store` that only a global ignore file excludes)
  *   stay out.
  * - A tracked file keeps its index mode; a new one is `100644`.
+ * - The bytes are what `git add` would store: `core.autocrlf` and the `text`, `eol` and `crlf`
+ *   attributes turn CRLF into LF (`eol.ts`); `core.safecrlf=true` on such a file, and the `ident`
+ *   attribute, are refused (`line-endings`), as are `filter` and `working-tree-encoding`.
+ * - The browser cannot read the global ignore file (`core.excludesFile`), so a new file with a
+ *   well-known OS junk name (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`) is never staged, as if
+ *   a global ignore listed it. This is the safest side: a junk file silently committed cannot be
+ *   taken back from the history. A file the index already tracks is always kept and followed.
  *
  * Nothing outside the project folder is touched: the commit's tree is the whole index, so what was
  * staged in the terminal goes in too, and the dialog lists it.
@@ -67,7 +83,9 @@ export interface StageRequest {
   readonly index: GitIndex;
   /** `core.filemode`. */
   readonly fileMode: boolean;
-  readonly repo: Pick<GitRepo, 'hasObject'>;
+  readonly repo: Pick<GitRepo, 'hasObject'> & Partial<Pick<GitRepo, 'readBlob'>>;
+  /** `core.autocrlf` and `core.safecrlf` (`ConfigSettings` has them); none when absent. */
+  readonly eol?: EolConfig;
   /** `lastModified` of `.git/index` (`readIndexModified`), for the racy-git check. */
   readonly indexLastModified: number | null;
   /** Write the blobs now (`true`), or only hash them: the plan the dialog shows. */
@@ -149,6 +167,18 @@ async function contentFiles(
   return out;
 }
 
+const JUNK_NAMES: ReadonlySet<string> = new Set([
+  '.DS_Store',
+  'Thumbs.db',
+  'desktop.ini',
+]);
+
+/** A well-known OS junk file (`.DS_Store`, `Thumbs.db`, `desktop.ini`, AppleDouble `._*`). */
+export function isOsJunk(path: string): boolean {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return JUNK_NAMES.has(name) || name.startsWith('._');
+}
+
 const refusal = (
   reason: 'too-large',
   path: string,
@@ -173,6 +203,18 @@ function compareOptions(request: StageRequest) {
   };
 }
 
+/**
+ * What staging does to a tracked file. An intent-to-add entry (`git add -N`) is only a placeholder:
+ * `git add` stages its file even when it still looks clean (an empty one).
+ */
+function trackedChange(
+  entry: GitIndexEntry,
+  status: WorktreeStatus | undefined,
+): StageChange | null {
+  if (status === 'modified' || status === 'deleted') return status;
+  return entry.intentToAdd && status === 'clean' ? 'modified' : null;
+}
+
 /** Tracked files under the project and new files of its content, with what changed. */
 async function findChanges(
   request: StageRequest,
@@ -191,28 +233,29 @@ async function findChanges(
   if (!compared.ok) return compared;
   const out: Candidate[] = [];
   for (const entry of tracked) {
-    const status = compared.value.get(entry.path);
-    if (status === 'modified' || status === 'deleted') {
-      out.push({ path: entry.path, mode: entry.mode, change: status });
-    }
+    const change = trackedChange(entry, compared.value.get(entry.path));
+    if (change) out.push({ path: entry.path, mode: entry.mode, change });
   }
   const known = new Set(index.entries.map((entry) => entry.path));
   const ignore = createIgnoreMatcher(root, gitDir);
   for (const path of await contentFiles(root, projectPath)) {
-    if (known.has(path) || (await ignore.isIgnored(path))) continue;
+    if (known.has(path) || isOsJunk(path) || (await ignore.isIgnored(path))) continue;
     out.push({ path, mode: 0o100644, change: 'added' });
   }
   return { ok: true, value: out };
 }
 
+/** How each file to stage has its line endings handled, or the refusal for the first it cannot honor. */
 async function checkCandidates(
   request: StageRequest,
   candidates: readonly Candidate[],
-): Promise<GitWriteRefusal | null> {
+): Promise<GitWriteResult<Map<string, EolAction>>> {
   const present = candidates.filter((c) => c.change !== 'deleted');
   const modes = checkWritePaths(present, request.fileMode);
-  if (modes) return modes;
+  if (modes) return { ok: false, refusal: modes };
+  const config = request.eol ?? NO_EOL_CONFIG;
   const cache = new Map();
+  const actions = new Map<string, EolAction>();
   for (const candidate of present) {
     const sources = await loadAttributeSources(
       request.root,
@@ -221,9 +264,21 @@ async function checkCandidates(
       cache,
     );
     const found = checkAttributePaths([candidate.path], sources);
-    if (found) return found;
+    if (found) return { ok: false, refusal: found };
+    const attrs = attributesFor(candidate.path, sources);
+    if (attrs.ident !== null && attrs.ident !== false) {
+      return {
+        ok: false,
+        refusal: {
+          kind: 'unsupported-write',
+          reason: 'line-endings',
+          path: candidate.path,
+        },
+      };
+    }
+    actions.set(candidate.path, eolActionFor(attrs, config));
   }
-  return null;
+  return { ok: true, value: actions };
 }
 
 /**
@@ -244,7 +299,8 @@ function dryHashes(root: object): Map<string, string> {
 interface BlobSource {
   readonly size: number;
   readonly lastModified?: number | undefined;
-  arrayBuffer(): Promise<ArrayBuffer>;
+  /** What `git add` stores for the file (line endings converted); `null`: a conversion it refuses. */
+  read(): Promise<Uint8Array | null>;
 }
 
 /** The blob's id, written to the repository unless this is a dry run (`newBlob`: it was not there). */
@@ -252,9 +308,13 @@ async function blobFor(
   request: StageRequest,
   path: string,
   file: BlobSource,
-): Promise<{ hash: string; newBlob: boolean }> {
-  if (!request.write) return { hash: await dryHash(request, path, file), newBlob: false };
-  const content = new Uint8Array(await file.arrayBuffer());
+): Promise<{ hash: string; newBlob: boolean } | null> {
+  if (!request.write) {
+    const hash = await dryHash(request, path, file);
+    return hash === null ? null : { hash, newBlob: false };
+  }
+  const content = await file.read();
+  if (content === null) return null;
   const written = await writeObjects(
     request.gitDir,
     request.repo,
@@ -268,39 +328,128 @@ async function dryHash(
   request: StageRequest,
   path: string,
   file: BlobSource,
-): Promise<string> {
+): Promise<string | null> {
   const digest = request.options?.sha1 ?? nativeSha1;
-  if (!file.lastModified) {
-    return hashObject('blob', new Uint8Array(await file.arrayBuffer()), digest);
-  }
+  const hashOf = async (): Promise<string | null> => {
+    const content = await file.read();
+    return content === null ? null : hashObject('blob', content, digest);
+  };
+  if (!file.lastModified) return hashOf();
   const cache = dryHashes(request.root);
-  const key = `${path}\0${file.size}\0${file.lastModified}`;
+  const eol = request.eol ?? NO_EOL_CONFIG;
+  const key = `${path}\0${file.size}\0${file.lastModified}\0${eol.autocrlf}${eol.safecrlf}`;
   let hash = cache.get(key);
   if (hash === undefined) {
-    hash = await hashObject('blob', new Uint8Array(await file.arrayBuffer()), digest);
-    cache.set(key, hash);
+    const computed = await hashOf();
+    if (computed === null) return null;
+    cache.set(key, (hash = computed));
   }
   return hash;
+}
+
+/** The working file's bytes as `git add` stores them (`indexBlob`: only read for an `auto` action). */
+async function gitBytes(
+  request: StageRequest,
+  candidate: Candidate,
+  action: EolAction,
+  file: Blob,
+): Promise<Uint8Array | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (action === 'binary') return bytes;
+  const indexed =
+    action === 'auto' && candidate.change === 'modified'
+      ? request.index.entries.find((e) => e.stage === 0 && e.path === candidate.path)
+      : undefined;
+  const indexBlob = indexed ? await request.repo.readBlob?.(indexed.hash) : null;
+  const converted = convertToGit({
+    bytes,
+    action,
+    config: request.eol ?? NO_EOL_CONFIG,
+    indexBlob,
+  });
+  return converted.ok ? converted.bytes : null;
 }
 
 async function entryFor(
   request: StageRequest,
   candidate: Candidate,
+  action: EolAction,
 ): Promise<GitWriteResult<GitIndexEntry & { readonly newBlob: boolean }>> {
   const file = await fileAtPath(request.root, candidate.path);
   if (!file) return { ok: false, refusal: { kind: 'index-changed' } };
   if (file.size > (request.options?.maxFileBytes ?? MAX_FILE_BYTES)) {
     return refusal('too-large', candidate.path);
   }
-  const { hash, newBlob } = await blobFor(request, candidate.path, file);
+  const source: BlobSource = {
+    size: file.size,
+    lastModified: file.lastModified,
+    read: () => gitBytes(request, candidate, action, file),
+  };
+  const blob = await blobFor(request, candidate.path, source);
+  if (blob === null) {
+    return {
+      ok: false,
+      refusal: {
+        kind: 'unsupported-write',
+        reason: 'line-endings',
+        path: candidate.path,
+      },
+    };
+  }
   const entry = makeEntry({
     path: candidate.path,
     mode: candidate.mode,
-    hash,
+    hash: blob.hash,
     size: file.size,
     lastModified: file.lastModified ?? 0,
   });
-  return { ok: true, value: { ...entry, newBlob } };
+  return { ok: true, value: { ...entry, newBlob: blob.newBlob } };
+}
+
+interface Staging {
+  readonly entries: GitIndexEntry[];
+  readonly staged: StagedFile[];
+  readonly blobsWritten: number;
+}
+
+/** A change the dialog lists: all but a file whose blob is the index's own (only its line endings differ), and an intent-to-add placeholder is always listed. */
+function isListed(
+  change: StageChange,
+  old: GitIndexEntry | undefined,
+  hash: string,
+): boolean {
+  return change !== 'modified' || old?.intentToAdd === true || old?.hash !== hash;
+}
+
+/** The index entry of each file to stage (`deleted` ones have none) and what the dialog lists. */
+async function stageCandidates(
+  request: StageRequest,
+  candidates: readonly Candidate[],
+  actions: ReadonlyMap<string, EolAction>,
+): Promise<GitWriteResult<Staging>> {
+  const before = new Map(
+    request.index.entries.filter((e) => e.stage === 0).map((e) => [e.path, e]),
+  );
+  const entries: GitIndexEntry[] = [];
+  const staged: StagedFile[] = [];
+  let blobsWritten = 0;
+  for (const candidate of candidates) {
+    const { path, change } = candidate;
+    if (change === 'deleted') {
+      staged.push({ path, change });
+      continue;
+    }
+    const made = await entryFor(request, candidate, actions.get(path) ?? 'binary');
+    if (!made.ok) return made;
+    const { newBlob, ...entry } = made.value;
+    entries.push(entry);
+    // Same blob as the index's (the file only differs by line endings): refresh the stat, stage nothing.
+    if (isListed(change, before.get(path), entry.hash)) {
+      staged.push({ path, change });
+    }
+    if (newBlob) blobsWritten++;
+  }
+  return { ok: true, value: { entries, staged, blobsWritten } };
 }
 
 /**
@@ -315,20 +464,11 @@ export async function stageProject(
     request.projectPath.length === 0 ? '' : `${request.projectPath.join('/')}/`;
   const found = await findChanges(request, prefix);
   if (!found.ok) return found;
-  const refused = await checkCandidates(request, found.value);
-  if (refused) return { ok: false, refusal: refused };
-  const entries: GitIndexEntry[] = [];
-  const staged: StagedFile[] = [];
-  let blobsWritten = 0;
-  for (const candidate of found.value) {
-    staged.push({ path: candidate.path, change: candidate.change });
-    if (candidate.change === 'deleted') continue;
-    const made = await entryFor(request, candidate);
-    if (!made.ok) return made;
-    const { newBlob, ...entry } = made.value;
-    entries.push(entry);
-    if (newBlob) blobsWritten++;
-  }
+  const checked = await checkCandidates(request, found.value);
+  if (!checked.ok) return checked;
+  const built = await stageCandidates(request, found.value, checked.value);
+  if (!built.ok) return built;
+  const { entries, staged, blobsWritten } = built.value;
   const gone = found.value.filter((c) => c.change === 'deleted').map((c) => c.path);
   const index = removeEntries(setEntries(request.index, entries), gone);
   staged.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

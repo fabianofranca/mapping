@@ -21,6 +21,10 @@ export interface ConfigSettings {
   gpgSign: boolean;
   /** `core.filemode`, true when absent. */
   fileMode: boolean;
+  /** `core.autocrlf`: `true`, `input` or `false` (absent or not a known value). */
+  autocrlf: 'true' | 'input' | 'false';
+  /** `core.safecrlf`: `true` makes git refuse a conversion it cannot reverse, `warn` only warns. */
+  safecrlf: 'true' | 'warn' | 'false';
   sparseCheckout: boolean;
   bare: boolean;
   logAllRefUpdates: boolean | 'always' | null;
@@ -269,6 +273,21 @@ function logAllRefUpdates(config: GitConfig): boolean | 'always' | null {
   return config.getBool('core', null, 'logAllRefUpdates');
 }
 
+function autocrlf(config: GitConfig): 'true' | 'input' | 'false' {
+  const raw = config.get('core', null, 'autocrlf');
+  if (typeof raw === 'string' && raw.toLowerCase() === 'input') return 'input';
+  return config.getBool('core', null, 'autocrlf') === true ? 'true' : 'false';
+}
+
+/** git's default is `warn`; an unset value is `warn`, any other boolean is `true` or `false`. */
+function safecrlf(config: GitConfig): 'true' | 'warn' | 'false' {
+  const raw = config.get('core', null, 'safecrlf');
+  if (typeof raw === 'string' && raw.toLowerCase() === 'warn') return 'warn';
+  const value = config.getBool('core', null, 'safecrlf');
+  if (value === null) return 'warn';
+  return value ? 'true' : 'false';
+}
+
 /** The keys the app reads, typed, with git's defaults. */
 export function readConfigSettings(text: string): ConfigSettings {
   const config = parseGitConfig(text);
@@ -281,6 +300,8 @@ export function readConfigSettings(text: string): ConfigSettings {
     userEmail: string('user', null, 'email'),
     gpgSign: config.getBool('commit', null, 'gpgsign') ?? false,
     fileMode: config.getBool('core', null, 'filemode') ?? true,
+    autocrlf: autocrlf(config),
+    safecrlf: safecrlf(config),
     sparseCheckout: config.getBool('core', null, 'sparseCheckout') ?? false,
     bare: config.getBool('core', null, 'bare') ?? false,
     logAllRefUpdates: logAllRefUpdates(config),

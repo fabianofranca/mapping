@@ -2,7 +2,8 @@ import { webcrypto } from 'node:crypto';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { inflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { updateRef } from '../../src/storage/git/gitFiles';
+import { replaceFile, updateRef } from '../../src/storage/git/gitFiles';
+import type { DirectoryHandleLike } from '../../src/storage/folder';
 import {
   createBranch,
   moveBranch,
@@ -468,9 +469,68 @@ describe('moveBranch and HEAD.lock', () => {
     expect(fixture.git('rev-parse', 'main').trim()).toBe(second);
   });
 
-  it('does not take HEAD.lock for a branch HEAD is not on', async () => {
-    const { repo, first, second } = await setup((f) => f.git('branch', 'other'));
-    await repo.gitDir.getFileHandle('HEAD.lock', { create: true });
+  it('reads HEAD only under HEAD.lock: a checkout between the first read and the lock still gets its logs/HEAD line', async () => {
+    const { fixture, root, repo, first, second } = await setup((f) => {
+      f.git('branch', 'other');
+      f.git('checkout', '-q', 'other');
+    });
+    // A terminal `git checkout main` lands after the app's first look at HEAD (HEAD was on `other`)
+    // or, when the app takes HEAD.lock first, as the lock appears.
+    let switched = false;
+    const switchHead = async (): Promise<void> => {
+      if (switched) return;
+      switched = true;
+      await replaceFile(
+        repo.gitDir,
+        'HEAD',
+        new TextEncoder().encode('ref: refs/heads/main\n'),
+      );
+    };
+    const real = repo.gitDir;
+    const hooked: DirectoryHandleLike = {
+      kind: 'directory',
+      name: real.name,
+      getDirectoryHandle: (n, o) => real.getDirectoryHandle(n, o),
+      removeEntry: (n, o) => real.removeEntry(n, o),
+      values: () => real.values(),
+      getFileHandle: async (n, o) => {
+        if (n === 'HEAD.lock' && o?.create) await switchHead();
+        const handle = await real.getFileHandle(n, o);
+        if (n !== 'HEAD' || o?.create) return handle;
+        return {
+          ...handle,
+          kind: 'file',
+          name: handle.name,
+          getFile: async () => {
+            const file = await handle.getFile();
+            const text = await file.text();
+            await switchHead();
+            return new File([text], 'HEAD');
+          },
+        } as typeof handle;
+      },
+    };
+    const result = await moveBranch(
+      hooked,
+      'refs/heads/main',
+      second,
+      first,
+      'reset: moving to first',
+      OPTIONS,
+    );
+    expect(result).toEqual({ ok: true, value: undefined });
+    await fixture.fromMemory(root);
+    expect(fixture.git('rev-parse', 'main').trim()).toBe(first);
+    expect(fixture.git('reflog', 'HEAD', '-1', '--format=%gs').trim()).toBe(
+      'reset: moving to first',
+    );
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('takes HEAD.lock also for a branch HEAD is not on (it reads HEAD under the lock), and logs only the branch', async () => {
+    const { fixture, root, repo, first, second } = await setup((f) =>
+      f.git('branch', 'other'),
+    );
     const result = await moveBranch(
       repo.gitDir,
       'refs/heads/other',
@@ -481,5 +541,25 @@ describe('moveBranch and HEAD.lock', () => {
     );
     expect(result).toEqual({ ok: true, value: undefined });
     expect(await readRefFresh(repo.gitDir, 'refs/heads/other')).toBe(first);
+    await fixture.fromMemory(root);
+    expect(fixture.git('reflog', 'HEAD', '-1', '--format=%gs').trim()).not.toBe(
+      'branch: Reset',
+    );
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('refuses locked when HEAD.lock exists, even for a branch HEAD is not on', async () => {
+    const { repo, first, second } = await setup((f) => f.git('branch', 'other'));
+    await repo.gitDir.getFileHandle('HEAD.lock', { create: true });
+    const result = await moveBranch(
+      repo.gitDir,
+      'refs/heads/other',
+      second,
+      first,
+      'branch: Reset',
+      OPTIONS,
+    );
+    expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
+    expect(await readRefFresh(repo.gitDir, 'refs/heads/other')).toBe(second);
   });
 });

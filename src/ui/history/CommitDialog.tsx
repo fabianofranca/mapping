@@ -49,6 +49,9 @@ function reasonMessage(reason: string, path: string | undefined): string {
   if (reason === 'unmerged' && path !== undefined) {
     return t('history.commit.fail.unmergedPath', { path });
   }
+  if (reason === 'line-endings' && path !== undefined) {
+    return t('history.commit.fail.lineEndings', { path });
+  }
   if (OWN_REASONS.has(reason)) {
     return t(`history.commit.fail.${reason}` as TranslationKey);
   }
@@ -184,7 +187,11 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
     setRunning(true);
     setFailure(null);
     void history
-      .commit({ message, author: { name, email } })
+      .commit({
+        message,
+        author: { name, email },
+        ...(plan.status === 'plan' ? { expectedHead: plan.plan.head } : {}),
+      })
       .then(finish, () => finish({ status: 'error' }));
   };
   return {

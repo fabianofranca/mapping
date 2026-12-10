@@ -198,6 +198,8 @@ export const historyEnUS = {
   'history.commit.fail.nothing-to-commit': 'No changes to commit.',
   'history.commit.fail.non-utf8-path':
     'The index has a path that is not UTF-8, which the app cannot keep. Commit from the terminal.',
+  'history.commit.fail.lineEndings':
+    'The app cannot convert the line endings of {path} the way git would (core.safecrlf or the ident attribute). Commit it from the terminal.',
   'history.commit.fail.path':
     'The app cannot commit {path} ({reason}). Commit it from the terminal.',
   'history.commit.fail.unsupported':
@@ -240,7 +242,7 @@ export const historyEnUS = {
   'history.merge.refused.detached':
     'HEAD is detached. Switch to a branch in the terminal first.',
   'history.merge.refused.inProgress':
-    'A merge is already in progress. Finish it or abort it in the terminal first.',
+    'A merge is already in progress. Finish it, or run git status and then git merge --abort, in the terminal first.',
   'history.merge.refused.dirty':
     'These files have uncommitted changes the merge would overwrite:',
   'history.merge.refused.dirtyProject':
@@ -284,7 +286,7 @@ export const historyEnUS = {
   'history.mergeNotice.fail.permission': 'Write permission was not granted.',
   'history.mergeNotice.fail.error': 'Could not discard the merge. Try again.',
   'history.mergeNotice.fail.notOwn':
-    'This merge was not started by the app. Abort it in the terminal.',
+    'This merge was not started by the app. Run git status, then abort it with git merge --abort in the terminal.',
   'history.mergeNotice.fail.incomplete':
     'The files went back, but one step did not finish: {step}. Discard the merge again.',
   'history.branch.mergeInProgress': 'merge in progress',
@@ -533,6 +535,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.commit.fail.nothing-to-commit': 'Nada para commitar.',
   'history.commit.fail.non-utf8-path':
     'O índice tem um caminho que não é UTF-8, e o app não consegue mantê-lo. Commite pelo terminal.',
+  'history.commit.fail.lineEndings':
+    'O app não consegue converter os fins de linha de {path} como o git faria (core.safecrlf ou o atributo ident). Commite pelo terminal.',
   'history.commit.fail.path':
     'O app não consegue commitar {path} ({reason}). Commite pelo terminal.',
   'history.commit.fail.unsupported':
@@ -575,7 +579,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.merge.refused.detached':
     'O HEAD está solto. Mude para uma branch no terminal primeiro.',
   'history.merge.refused.inProgress':
-    'Já existe uma mesclagem em andamento. Conclua ou aborte no terminal primeiro.',
+    'Já existe uma mesclagem em andamento. Conclua, ou rode git status e depois git merge --abort, no terminal primeiro.',
   'history.merge.refused.dirty':
     'Estes arquivos têm alterações não commitadas que a mesclagem sobrescreveria:',
   'history.merge.refused.dirtyProject':
@@ -622,7 +626,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.fail.error':
     'Não foi possível descartar a mesclagem. Tente de novo.',
   'history.mergeNotice.fail.notOwn':
-    'Esta mesclagem não foi iniciada pelo app. Aborte no terminal.',
+    'Esta mesclagem não foi iniciada pelo app. Rode git status e depois aborte com git merge --abort no terminal.',
   'history.mergeNotice.fail.incomplete':
     'Os arquivos voltaram, mas um passo não terminou: {step}. Descarte a mesclagem de novo.',
   'history.branch.mergeInProgress': 'merge em andamento',

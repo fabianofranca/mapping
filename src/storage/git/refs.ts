@@ -278,9 +278,9 @@ async function attachHead(
 /**
  * Moves an existing branch (`refs/heads/x`) to `newHash` if it still is `expectedOld`, with its
  * reflog line (and `logs/HEAD`'s when `HEAD` is on it): the commit and merge writes of GW3 and GW4.
- * When `HEAD` is on the branch, `HEAD.lock` is taken first (as `git` does for a write through
- * `HEAD`) so a terminal `git checkout` cannot interleave with the `logs/HEAD` append; a `HEAD.lock`
- * that exists refuses `locked` before anything is written.
+ * `HEAD.lock` is taken first and `HEAD` is read under it, so a terminal `git checkout` cannot change
+ * which branch `HEAD` is on between that read and the `logs/HEAD` append; a `HEAD.lock` that exists
+ * refuses `locked` before anything is written.
  */
 export async function moveBranch(
   git: DirectoryHandleLike,
@@ -291,11 +291,10 @@ export async function moveBranch(
   options: RefWriteOptions,
 ): Promise<GitWriteResult> {
   const line = reflogLine(expectedOld, newHash, options, message);
-  if ((await readHeadFresh(git)).ref !== refName) {
-    return moveLocked(git, refName, expectedOld, newHash, line, options, false);
-  }
+  // HEAD.lock first, then HEAD: a terminal `git checkout` cannot change it between the read and the
+  // `logs/HEAD` decision. A `HEAD.lock` that exists refuses `locked`, even for a branch HEAD is not on
+  // (git's own lock protocol for a write that may go through `HEAD`).
   return withLock<void>(git, ['HEAD'], async () => {
-    // Under HEAD.lock: HEAD must still be on the branch the log line is for.
     const onBranch = (await readHeadFresh(git)).ref === refName;
     return moveLocked(git, refName, expectedOld, newHash, line, options, onBranch);
   });

@@ -84,6 +84,8 @@ export interface CommitPlan {
   readonly gpgSign: boolean;
   /** Why a commit cannot be made now; `null` when it can. */
   readonly refusal: GitWriteRefusal | null;
+  /** The commit `HEAD` was at when the plan was read; the dialog hands it back as `expectedHead`. */
+  readonly head: string | null;
   /** Set while a merge is in progress: the commit is the merge commit. */
   readonly merge?: CommitMergePlan | null;
 }
@@ -94,6 +96,8 @@ export type CommitPlanResult =
 export interface CommitRequest {
   readonly message: string;
   readonly author: { readonly name: string; readonly email: string };
+  /** The `CommitPlan.head` the dialog was opened at: a `HEAD` elsewhere refuses `ref-moved`. */
+  readonly expectedHead?: string | null;
 }
 
 export type CommitOutcome =
@@ -250,6 +254,7 @@ async function stageFor(env: CommitEnv, state: RepoWriteState, write: boolean) {
     projectPath: env.projectPath,
     index: state.merge ? resolveMapping(env, index) : index,
     fileMode: state.config.fileMode,
+    eol: state.config,
     repo: state.repo,
     indexLastModified: await readIndexModified(state.repo.gitDir),
     write,
@@ -344,6 +349,7 @@ function planWithout(refusal: GitWriteRefusal | null): CommitPlanResult {
       author: authorPrefill({ userName: null, userEmail: null }),
       gpgSign: false,
       refusal,
+      head: null,
       merge: null,
     },
   };
@@ -364,6 +370,7 @@ function plan(
       author: authorPrefill(state.config),
       gpgSign: state.config.gpgSign,
       refusal,
+      head: state.head.hash,
       merge,
     },
   };
@@ -372,6 +379,17 @@ function plan(
 function invalidField(request: CommitRequest): 'message' | 'name' | 'email' | null {
   if (commitSubject(request.message) === '') return 'message';
   return authorError(request.author);
+}
+
+/** `ref-moved` when `HEAD` is not where the dialog was opened (`expectedHead`); else `null`. */
+function movedRefusal(
+  state: RepoWriteState,
+  request: CommitRequest,
+): GitWriteRefusal | null {
+  if (request.expectedHead === undefined || request.expectedHead === state.head.hash) {
+    return null;
+  }
+  return { kind: 'ref-moved', ref: state.head.ref ?? 'HEAD' };
 }
 
 /** Runs the commit: checks the input, flushes, stages, writes the objects, the index and the branch. */
@@ -389,6 +407,8 @@ export async function runCommit(
       : { status: 'refused', refusal: checked.refusal };
   }
   const { state } = checked;
+  const moved = movedRefusal(state, request);
+  if (moved) return { status: 'refused', refusal: moved };
   const staged = await stageFor(env, state, true);
   if (!staged.ok) return { status: 'refused', refusal: staged.refusal };
   const committed = await commitIndex({
@@ -407,15 +427,20 @@ export async function runCommit(
   });
   if (!committed.ok) return { status: 'refused', refusal: committed.refusal };
   rememberAuthor(request.author);
+  return committedOutcome(state, committed.value);
+}
+
+function committedOutcome(
+  state: RepoWriteState,
+  value: { readonly hash: string; readonly mergeCleanup?: 'failed' },
+): CommitOutcome {
   const ref = state.head.ref ?? '';
   return {
     status: 'committed',
-    hash: committed.value.hash,
+    hash: value.hash,
     branch: ref.slice(HEADS.length),
     merge: state.merge !== null,
-    ...(committed.value.mergeCleanup
-      ? { mergeCleanup: committed.value.mergeCleanup }
-      : {}),
+    ...(value.mergeCleanup ? { mergeCleanup: value.mergeCleanup } : {}),
   };
 }
 

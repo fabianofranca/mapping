@@ -36,14 +36,19 @@ interface Entry {
   readonly section: string | null;
 }
 
-/** The candidates of the branch list, local first, then one group per remote. */
-function entriesOf({ local, remotes }: BranchList): Entry[] {
-  const out: Entry[] = local.map((b) => ({
-    key: b.ref,
-    display: b.name,
-    section: null,
-    candidate: { name: b.name, ref: b.ref, hash: b.hash, remote: null },
-  }));
+/**
+ * The candidates of the branch list, local first, then one group per remote. The current branch
+ * (`currentRef`) is not one: merging it into itself is meaningless. Remote-tracking rows stay.
+ */
+function entriesOf({ local, remotes }: BranchList, currentRef: string | null): Entry[] {
+  const out: Entry[] = local
+    .filter((b) => b.ref !== currentRef)
+    .map((b) => ({
+      key: b.ref,
+      display: b.name,
+      section: null,
+      candidate: { name: b.name, ref: b.ref, hash: b.hash, remote: null },
+    }));
   for (const group of remotes) {
     for (const b of group.branches) {
       out.push({
@@ -55,6 +60,13 @@ function entriesOf({ local, remotes }: BranchList): Entry[] {
     }
   }
   return out;
+}
+
+/** The candidates of the connected repository, without its current branch. */
+function useEntries(history: GitHistory): Entry[] {
+  const all = history.branches.value;
+  const currentRef = history.branch.value?.ref ?? null;
+  return useMemo(() => entriesOf(all, currentRef), [all, currentRef]);
 }
 
 type Infos = ReadonlyMap<string, MergeRowInfo | null>;
@@ -465,8 +477,7 @@ export function MergeBranchDialog({
   readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
   readonly onClose: () => void;
 }) {
-  const all = history.branches.value;
-  const entries = useMemo(() => entriesOf(all), [all]);
+  const entries = useEntries(history);
   const infos = useRowInfos(history, entries);
   const [filter, setFilter] = useState('');
   const { state, pick, show } = useMergePlan(history);

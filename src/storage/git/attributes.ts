@@ -46,6 +46,11 @@ export interface PathAttributes {
   readonly filter: AttrValue;
   readonly workingTreeEncoding: AttrValue;
   readonly merge: AttrValue;
+  /** The line-ending attributes (`text`, `eol`, the legacy `crlf`) and `ident`. */
+  readonly text: AttrValue;
+  readonly eol: AttrValue;
+  readonly crlf: AttrValue;
+  readonly ident: AttrValue;
 }
 
 const BUILTIN_MACROS: ReadonlyMap<string, readonly AttrAssign[]> = new Map([
@@ -317,10 +322,15 @@ export function attributesFor(
   }
   const filled = new Map<string, AttrValue>();
   fill(assigns, macros, filled, 0);
+  const get = (name: string): AttrValue => filled.get(name) ?? null;
   return {
-    filter: filled.get('filter') ?? null,
-    workingTreeEncoding: filled.get('working-tree-encoding') ?? null,
-    merge: filled.get('merge') ?? null,
+    filter: get('filter'),
+    workingTreeEncoding: get('working-tree-encoding'),
+    merge: get('merge'),
+    text: get('text'),
+    eol: get('eol'),
+    crlf: get('crlf'),
+    ident: get('ident'),
   };
 }
 

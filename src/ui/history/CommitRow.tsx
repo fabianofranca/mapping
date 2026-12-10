@@ -186,14 +186,22 @@ export function UncommittedRow({
   selected,
   onSelect,
   onCommit,
+  disabled,
 }: RowProps & {
   readonly summary: string;
+  /** Changes only in files outside the project: nothing to compare, so the row is not selectable. */
+  readonly disabled?: boolean;
   /** The **Commit…** button at the end of the row; absent where the app cannot write (decision 17). */
   readonly onCommit?: () => void;
 }) {
   return (
     <li class="history-row" data-history-row>
-      <RowButton rowKey={rowKey} selected={selected} onSelect={onSelect}>
+      <RowButton
+        rowKey={rowKey}
+        selected={selected}
+        disabled={disabled === true}
+        onSelect={onSelect}
+      >
         <span class="history-row-subject">{t('history.uncommitted')}</span>
         <span class="history-row-summary">{summary}</span>
       </RowButton>

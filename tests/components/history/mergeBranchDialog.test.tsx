@@ -92,7 +92,7 @@ async function setup(infos: Record<string, MergeRowInfo | null> = {}) {
   );
   const onClose = vi.fn();
   render(<MergeBranchDialog history={history} onPrepared={vi.fn()} onClose={onClose} />);
-  await waitFor(() => expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(3));
   await flush();
   return { history, onClose };
 }
@@ -124,7 +124,7 @@ const CAND = (name: string, remote: string | null = null): MergeCandidate => ({
 describe('the branch list', () => {
   it('lists local and remote rows with their data attributes once loaded', async () => {
     await setup({ [HASH_X]: info({ ahead: 5, touchesProject: true }) });
-    expect(row('main')).not.toBeNull();
+    expect(row('main')).toBeNull(); // the current branch is not a candidate (F3)
     expect(row('feature/x').dataset.mergeAhead).toBe('5');
     expect(row('feature/x').dataset.mergeMerged).toBe('false');
     expect(row('origin/main')).not.toBeNull();

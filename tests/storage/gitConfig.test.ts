@@ -134,6 +134,8 @@ describe('readConfigSettings', () => {
       userEmail: null,
       gpgSign: false,
       fileMode: true,
+      autocrlf: 'false',
+      safecrlf: 'warn',
       sparseCheckout: false,
       bare: false,
       logAllRefUpdates: null,
@@ -164,12 +166,25 @@ describe('readConfigSettings', () => {
       userEmail: 'ana@example.com',
       gpgSign: true,
       fileMode: false,
+      autocrlf: 'false',
+      safecrlf: 'warn',
       sparseCheckout: true,
       bare: false,
       logAllRefUpdates: 'always',
       refStorage: 'reftable',
       mappingMergeDriver: 'mapping-merge %O %A %B',
     });
+  });
+
+  it('autocrlf is true, input or false; safecrlf is true, warn (the default) or false', () => {
+    const read = (text: string) => readConfigSettings(text);
+    expect(read('[core]\n\tautocrlf = true').autocrlf).toBe('true');
+    expect(read('[core]\n\tautocrlf = INPUT').autocrlf).toBe('input');
+    expect(read('[core]\n\tautocrlf = no').autocrlf).toBe('false');
+    expect(read('[core]\n\tsafecrlf = true').safecrlf).toBe('true');
+    expect(read('[core]\n\tsafecrlf = warn').safecrlf).toBe('warn');
+    expect(read('[core]\n\tsafecrlf = false').safecrlf).toBe('false');
+    expect(read('').safecrlf).toBe('warn');
   });
 
   it('logAllRefUpdates is a boolean or always', () => {
