@@ -333,7 +333,7 @@ export type SpecCodeMap = Record<string, SpecCode>;
 
 /**
  * Element of an external system that an annotation type corresponds to (v3), e.g.
- * `{ system: "figma", name: "DS/Button" }`. Has `id`, `name` or both. Up to v21 `slot` and
+ * `{ system: "design-tool", name: "DS/Button" }`. Has `id`, `name` or both. Up to v21 `slot` and
  * `ignore` (v4) only apply to a system declared in `origins`; from v22 they stand for any
  * system, as plain data for the file format plugins.
  */
@@ -353,7 +353,7 @@ export interface SpecTypeSource {
 }
 
 /**
- * Origin property of a field (v3), e.g. `{ system: "figma", name: "Style" }`.
+ * Origin property of a field (v3), e.g. `{ system: "design-tool", name: "Style" }`.
  * `values` (only on `enum`) translates the origin value into one of the `options`. In a system
  * declared in `origins` (v4 to v21), `path` applies (the path of the value in the external node's
  * `props`, required) and `name` is only the display name; in the others, `name` is required and
