@@ -149,11 +149,13 @@ describe('the branch list', () => {
       () => new Promise<MergeRowInfo>((r) => (release = r)),
     );
     history.spies.mergeRowInfo.mockImplementation(() => Promise.resolve(info()));
-    render(<MergeBranchDialog
+    render(
+      <MergeBranchDialog
         history={history}
         onPrepared={() => undefined}
         onClose={() => undefined}
-      />);
+      />,
+    );
     await flush();
     expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(1);
     release(info());

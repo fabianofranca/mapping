@@ -427,6 +427,34 @@ function PrepareButton({
 
 const ignore = (): void => undefined;
 
+/** The row the plan is for; `null` before one was picked. */
+function chosenOf(state: PlanState, entries: readonly Entry[]): Entry | null {
+  if (state.status === 'none') return null;
+  return entries.find((e) => e.key === state.key) ?? null;
+}
+
+function DialogActions({
+  plan,
+  prepare,
+  onPrepare,
+  onClose,
+}: {
+  readonly plan: MergePlan | null;
+  readonly prepare: PrepareState;
+  readonly onPrepare: () => void;
+  readonly onClose: () => void;
+}) {
+  return (
+    <>
+      <span class="muted merge-discard">{t('history.merge.discard')}</span>
+      <Button disabled={prepare.status === 'running'} onClick={onClose}>
+        {prepare.status === 'incomplete' ? t('common.close') : t('common.cancel')}
+      </Button>
+      <PrepareButton plan={plan} prepare={prepare} onPrepare={onPrepare} />
+    </>
+  );
+}
+
 export function MergeBranchDialog({
   history,
   onPrepared,
@@ -445,8 +473,7 @@ export function MergeBranchDialog({
   const prepare = usePrepareMerge(history, { onPrepared, onPlan: show });
   const needle = filter.trim().toLowerCase();
   const shown = entries.filter((e) => e.display.toLowerCase().includes(needle));
-  const chosen =
-    state.status === 'none' ? null : entries.find((e) => e.key === state.key);
+  const chosen = chosenOf(state, entries);
   const plan = state.status === 'done' ? state.plan : null;
   return (
     <Dialog
@@ -454,17 +481,12 @@ export function MergeBranchDialog({
       size="md"
       onCancel={prepare.state.status === 'running' ? ignore : onClose}
       actions={
-        <>
-          <span class="muted merge-discard">{t('history.merge.discard')}</span>
-          <Button disabled={prepare.state.status === 'running'} onClick={onClose}>
-            {prepare.state.status === 'incomplete' ? t('common.close') : t('common.cancel')}
-          </Button>
-          <PrepareButton
-            plan={plan}
-            prepare={prepare.state}
-            onPrepare={() => chosen && prepare.run(chosen.candidate)}
-          />
-        </>
+        <DialogActions
+          plan={plan}
+          prepare={prepare.state}
+          onPrepare={() => chosen && prepare.run(chosen.candidate)}
+          onClose={onClose}
+        />
       }
     >
       <div class="merge-dialog">

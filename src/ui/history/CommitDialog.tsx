@@ -137,7 +137,8 @@ function mergeMessage(merge: CommitMergePlan): string {
   const base = merge.message.trimEnd();
   const r = merge.resolved;
   if (r === null || r.total === 0) return base;
-  const key = r.total === 1 ? 'history.commit.mergeResolvedOne' : 'history.commit.mergeResolved';
+  const key =
+    r.total === 1 ? 'history.commit.mergeResolvedOne' : 'history.commit.mergeResolved';
   return `${base}\n\n${t(key, { count: r.total, theirs: r.theirs, ours: r.ours })}`;
 }
 
@@ -379,6 +380,10 @@ function Body({ form, id }: { readonly form: Form; readonly id: string }) {
 
 const ignore = (): void => undefined;
 
+/** The plan is the merge commit's (a merge is in progress). */
+const isMergeCommit = (plan: PlanState): boolean =>
+  plan.status === 'plan' && Boolean(plan.plan.merge);
+
 export function CommitDialog({
   history,
   onClose,
@@ -388,9 +393,8 @@ export function CommitDialog({
 }) {
   const id = useId();
   const form = useCommit(history, onClose);
-  const filled =
-    form.message.trim() !== '' && form.name.trim() !== '' && form.email.trim() !== '';
-  const merge = form.plan.status === 'plan' && form.plan.plan.merge ? true : false;
+  const filled = [form.message, form.name, form.email].every((v) => v.trim() !== '');
+  const merge = isMergeCommit(form.plan);
   return (
     <Dialog
       title={t(merge ? 'history.commit.mergeTitle' : 'history.commit.title')}

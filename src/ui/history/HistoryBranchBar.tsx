@@ -59,7 +59,13 @@ function WriteActions({
         <Icon name="branch" />
         {t('history.branch.new')}
       </Button>
-      <Button size="sm" disabled={blocked} title={title} data-history-merge onClick={onMerge}>
+      <Button
+        size="sm"
+        disabled={blocked}
+        title={title}
+        data-history-merge
+        onClick={onMerge}
+      >
         <Icon name="merge" />
         {t('history.branch.merge')}
       </Button>
@@ -79,11 +85,31 @@ function MergeBadge() {
 
 type BranchDialog = 'new' | 'merge' | 'commit' | null;
 
-export function HistoryBranchBar({ history }: { readonly history: GitHistory }) {
+function BranchDialogs({
+  history,
+  dialog,
+  prepared,
+  close,
+}: {
+  readonly history: GitHistory;
+  readonly dialog: BranchDialog;
+  readonly prepared: (noConflict: boolean, proposalId: string | null) => void;
+  readonly close: () => void;
+}) {
+  return (
+    <>
+      {dialog === 'new' && <NewBranchDialog history={history} onClose={close} />}
+      {dialog === 'merge' && (
+        <MergeBranchDialog history={history} onPrepared={prepared} onClose={close} />
+      )}
+      {dialog === 'commit' && <CommitDialog history={history} onClose={close} />}
+    </>
+  );
+}
+
+/** The open dialog; a merge with no conflict goes straight to the commit, one with conflicts to its review. */
+function useBranchDialog() {
   const [dialog, setDialog] = useState<BranchDialog>(null);
-  const branch = history.branch.value;
-  const blocked = history.branchActionsBlocked.value;
-  // Prepare merge: a merge with no conflict goes straight to the commit; one with conflicts opens its review.
   const prepared = (noConflict: boolean, proposalId: string | null): void => {
     if (noConflict) setDialog('commit');
     else {
@@ -91,6 +117,13 @@ export function HistoryBranchBar({ history }: { readonly history: GitHistory }) 
       if (proposalId !== null) openMergeReview(openProject.value, proposalId);
     }
   };
+  return { dialog, setDialog, prepared };
+}
+
+export function HistoryBranchBar({ history }: { readonly history: GitHistory }) {
+  const { dialog, setDialog, prepared } = useBranchDialog();
+  const branch = history.branch.value;
+  const blocked = history.branchActionsBlocked.value;
   return (
     <div
       class="history-branch-bar"
@@ -116,19 +149,12 @@ export function HistoryBranchBar({ history }: { readonly history: GitHistory }) 
           />
         )}
       </div>
-      {dialog === 'new' && (
-        <NewBranchDialog history={history} onClose={() => setDialog(null)} />
-      )}
-      {dialog === 'merge' && (
-        <MergeBranchDialog
-          history={history}
-          onPrepared={prepared}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'commit' && (
-        <CommitDialog history={history} onClose={() => setDialog(null)} />
-      )}
+      <BranchDialogs
+        history={history}
+        dialog={dialog}
+        prepared={prepared}
+        close={() => setDialog(null)}
+      />
     </div>
   );
 }

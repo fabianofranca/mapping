@@ -358,7 +358,9 @@ describe('the merge commit dialog', () => {
 
   it('uses the singular for one conflict and no line without a proposal', async () => {
     await open(mergePlan({ resolved: { total: 1, theirs: 0, ours: 1 } }));
-    expect(message().value).toContain('1 conflict resolved in Mapping (0 theirs, 1 ours)');
+    expect(message().value).toContain(
+      '1 conflict resolved in Mapping (0 theirs, 1 ours)',
+    );
     cleanup();
     await open(mergePlan({ resolved: null }));
     expect(message().value).toBe("Merge branch 'feature/x' into main");
@@ -367,7 +369,9 @@ describe('the merge commit dialog', () => {
   it('writes the pt-BR line', async () => {
     locale.value = 'pt-BR';
     await open();
-    expect(message().value).toContain('3 conflitos resolvidos no Mapping (2 deles, 1 nossos)');
+    expect(message().value).toContain(
+      '3 conflitos resolvidos no Mapping (2 deles, 1 nossos)',
+    );
   });
 
   it('notes the fast-forward the terminal would do', async () => {
@@ -401,7 +405,9 @@ describe('the merge commit dialog', () => {
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(history.spies.commit).toHaveBeenCalled();
-    expect(harness.context.ui.toast.value).toBe(`Merge committed ${HASHES[1].slice(0, 7)}`);
+    expect(harness.context.ui.toast.value).toBe(
+      `Merge committed ${HASHES[1].slice(0, 7)}`,
+    );
   });
 
   it('says which file is still in conflict', async () => {

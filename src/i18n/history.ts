@@ -619,7 +619,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.terminalWhy':
     'O app não consegue atualizar as estatísticas de arquivo do índice, então o git merge --abort pode dizer que há arquivos desatualizados até o git status rodar.',
   'history.mergeNotice.fail.permission': 'A permissão de escrita não foi concedida.',
-  'history.mergeNotice.fail.error': 'Não foi possível descartar a mesclagem. Tente de novo.',
+  'history.mergeNotice.fail.error':
+    'Não foi possível descartar a mesclagem. Tente de novo.',
   'history.mergeNotice.fail.notOwn':
     'Esta mesclagem não foi iniciada pelo app. Aborte no terminal.',
   'history.mergeNotice.fail.incomplete':

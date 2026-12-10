@@ -118,7 +118,9 @@ describe('Apply and commit…', () => {
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
     await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
-    await waitFor(() => expect(document.querySelector('[data-commit-merge]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
     expect(history.spies.commitPlan).toHaveBeenCalled();
     expect(history.spies.commit).not.toHaveBeenCalled();
   });
@@ -130,7 +132,9 @@ describe('Apply and commit…', () => {
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
     await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('rejected'));
-    await waitFor(() => expect(document.querySelector('[data-commit-merge]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
   });
 
   it('does not open the commit dialog when nothing was applied', async () => {
