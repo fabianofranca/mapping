@@ -22,7 +22,7 @@
 // Never: register `page.on('filechooser')` or `waitForEvent('filechooser')`, or use
 // `setInputFiles` as a shortcut (rule of the "Never" section of docs/TESTING-NUVEM.md); never send Enter to
 // a GTK file/folder picker or a "Save as" — only alt+o / alt+s / alt+c.
-/* global document, location, CSS, MutationObserver, DataTransfer, DragEvent -- only inside the functions that run on the page */
+/* global document, location, CSS, MutationObserver, PointerEvent -- only inside the functions that run on the page */
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -1709,10 +1709,12 @@ function paletteGroupsOf({ tipo }) {
 }
 
 /**
- * Fires the Palette drag through events (runs on the page): `dragstart`, `dragover`, `drop`,
- * `dragend`. Returns `{ ok: true }` or `{ motivo }`: "the item '<type>' disappeared from the
- * Palette" or "the point (x, y) does not fall on the canvas (<element>)" (no element at the point;
- * the check of being inside the `.canvas-host` is `onCanvas`'s, done by `paletteDrag` beforehand).
+ * Fires the Palette drag through pointer events (runs on the page): `pointerdown` on the item,
+ * a few `pointermove` toward the point (the first one past the 6 px threshold, so the drag
+ * starts) and `pointerup` under it. Returns `{ ok: true }` or `{ motivo }`: "the item '<type>'
+ * disappeared from the Palette" or "the point (x, y) does not fall on the canvas (<element>)" (no
+ * element at the point; the check of being inside the `.canvas-host` is `onCanvas`'s, done by
+ * `paletteDrag` beforehand).
  */
 function syntheticPaletteDrag({ tipo, to, grupo }) {
   const groups = grupo
@@ -1729,21 +1731,30 @@ function syntheticPaletteDrag({ tipo, to, grupo }) {
     return {
       motivo: `the point (${to.x}, ${to.y}) does not fall on the canvas (nothing)`,
     };
-  const data = new DataTransfer();
-  const fire = (el, type) =>
+  const box = item.getBoundingClientRect();
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const fire = (el, type, point) =>
     el.dispatchEvent(
-      new DragEvent(type, {
+      new PointerEvent(type, {
         bubbles: true,
         cancelable: true,
-        dataTransfer: data,
-        clientX: to.x,
-        clientY: to.y,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: 0,
+        clientX: point.x,
+        clientY: point.y,
       }),
     );
-  fire(item, 'dragstart');
-  fire(target, 'dragover');
-  fire(target, 'drop');
-  fire(item, 'dragend');
+  fire(item, 'pointerdown', from);
+  const steps = 5;
+  for (let i = 1; i <= steps; i += 1) {
+    fire(target, 'pointermove', {
+      x: from.x + ((to.x - from.x) * i) / steps,
+      y: from.y + ((to.y - from.y) * i) / steps,
+    });
+  }
+  fire(target, 'pointerup', to);
   return { ok: true };
 }
 
@@ -1773,10 +1784,10 @@ async function countMarkings(projectDir) {
  * Drags a type from the open Palette to a screen point (stage #1256, decision 7; #1533, decisions
  * 9 and 10). Finds the item by the `.library-type-name` with the exact text (two groups with the
  * same type: throws with the list of groups; `{ grupo }`, the `aria-label` of the
- * `section.library-group`, chooses), does the native drag through Playwright's mouse (`move` on
+ * `section.library-group`, chooses), does the drag through Playwright's mouse (`move` on
  * the item, `down`, `move` in `steps` steps to `to`, `up`) and checks that the project folder's
- * `mapping.json` gained a marking. Without a new marking, redoes it through events (`dragstart` on
- * the item; `dragover`, `drop` and `dragend` under the point, which must be on the `.canvas-host`);
+ * `mapping.json` gained a marking. Without a new marking, redoes it through pointer events (`pointerdown` on
+ * the item; `pointermove` steps and `pointerup` under the point, which must be on the `.canvas-host`);
  * if the native one created it, the synthetic one does not run. With none, throws "the Palette
  * drag did not create the instance"; a synthetic one that could not run throws the reason.
  * `projectDir` is required (in the `run` body, the `run` folder applies): without it throws
@@ -1846,6 +1857,95 @@ export async function paletteDrag(
   await settle(page);
   if (await markingsGrewTo(projectDir, before, waitMs)) return { via: 'sintetico' };
   throw new Error('the Palette drag did not create the instance');
+}
+
+/** How long `touchHold` keeps the finger down: past the app's 500 ms long press (`LONG_PRESS_MS`). */
+export const TOUCH_HOLD_MS = 700;
+
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs `body(send)` on a CDP session of the app page, where `send(type, points)` is one `Input.dispatchTouchEvent`. */
+async function withTouch(page, body) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type, points = []) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })),
+    });
+  try {
+    await body(send);
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
+/** The touch points of a straight move from `de` to `to` in `steps` steps (the last one is `to`). */
+function touchPath(de, to, steps) {
+  return Array.from({ length: steps }, (_, i) => ({
+    x: de.x + ((to.x - de.x) * (i + 1)) / steps,
+    y: de.y + ((to.y - de.y) * (i + 1)) / steps,
+  }));
+}
+
+/**
+ * A tap with a finger at the screen point (CDP `Input.dispatchTouchEvent`: `touchStart`, `touchEnd`).
+ * `count: 2` taps twice in a row, which the app reads as a double tap.
+ */
+export async function touchTap(page, point, { count = 1 } = {}) {
+  await withTouch(page, async (send) => {
+    for (let i = 0; i < count; i += 1) {
+      await send('touchStart', [point]);
+      await send('touchEnd');
+    }
+  });
+}
+
+/**
+ * A long press (`touchStart`, wait `holdMs`, `touchEnd`). With `to`, the finger then drags there
+ * in `steps` steps before lifting: the long press and drag that draws the selection rectangle.
+ */
+export async function touchHold(
+  page,
+  point,
+  { holdMs = TOUCH_HOLD_MS, to, steps = 10 } = {},
+) {
+  await withTouch(page, async (send) => {
+    await send('touchStart', [point]);
+    await sleepMs(holdMs);
+    if (to) for (const p of touchPath(point, to, steps)) await send('touchMove', [p]);
+    await send('touchEnd');
+  });
+}
+
+/**
+ * A finger drag from `de` to `to` in `steps` steps (`touchStart`, `touchMove`…, `touchEnd`);
+ * `holdMs` waits before the first move.
+ */
+export async function touchDrag(page, de, to, { steps = 10, holdMs = 0 } = {}) {
+  await withTouch(page, async (send) => {
+    await send('touchStart', [de]);
+    if (holdMs > 0) await sleepMs(holdMs);
+    for (const p of touchPath(de, to, steps)) await send('touchMove', [p]);
+    await send('touchEnd');
+  });
+}
+
+/**
+ * A two-finger pinch around `center`: the fingers start `from` px apart (horizontally) and end
+ * `to` px apart in `steps` steps. `to` larger than `from` zooms in.
+ */
+export async function touchPinch(page, center, { from = 40, to = 160, steps = 10 } = {}) {
+  const at = (gap) => [
+    { x: center.x - gap / 2, y: center.y },
+    { x: center.x + gap / 2, y: center.y },
+  ];
+  await withTouch(page, async (send) => {
+    await send('touchStart', at(from));
+    for (let i = 1; i <= steps; i += 1) {
+      await send('touchMove', at(from + ((to - from) * i) / steps));
+    }
+    await send('touchEnd');
+  });
 }
 
 /**
@@ -2604,6 +2704,11 @@ function exportsOf() {
     parseArrowHandles,
     parseContainerBoxes,
     paletteDrag,
+    touchTap,
+    touchHold,
+    touchDrag,
+    touchPinch,
+    TOUCH_HOLD_MS,
     setViewport,
     find,
     formatCandidates,
@@ -2746,6 +2851,26 @@ export const HELP = {
   paletteDrag: {
     sig: 'paletteDrag(page, tipo, to, { capture?, steps? = 10, grupo?, projectDir?, waitMs? })',
     desc: 'drags a type from the open Palette to a screen point and checks the new marking in mapping.json (projectDir; in run the run folder applies); grupo chooses between two groups with the same type; capture = PNG before dropping; returns { via: nativo | sintetico }',
+  },
+  touchTap: {
+    sig: 'touchTap(page, ponto, { count? = 1 })',
+    desc: 'a tap with a finger at a screen point (CDP Input.dispatchTouchEvent); count 2 is a double tap',
+  },
+  touchHold: {
+    sig: 'touchHold(page, ponto, { holdMs? = TOUCH_HOLD_MS, to?, steps? = 10 })',
+    desc: 'a long press with a finger (waits past the 500 ms long press); with to, drags there after the wait (the selection rectangle)',
+  },
+  touchDrag: {
+    sig: 'touchDrag(page, de, to, { steps? = 10, holdMs? = 0 })',
+    desc: 'a finger drag between two screen points (touchStart, touchMove, touchEnd); holdMs waits before the first move',
+  },
+  touchPinch: {
+    sig: 'touchPinch(page, centro, { from? = 40, to? = 160, steps? = 10 })',
+    desc: 'two fingers around a point, moving apart (to > from zooms in) or together (to < from zooms out)',
+  },
+  TOUCH_HOLD_MS: {
+    sig: 'TOUCH_HOLD_MS',
+    desc: 'the default wait of touchHold in ms (700, past the 500 ms long press)',
   },
   setViewport: {
     sig: 'setViewport(page, largura, altura)',

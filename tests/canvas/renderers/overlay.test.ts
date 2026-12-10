@@ -705,6 +705,21 @@ describe('OverlayRenderer: canvas markings', () => {
     expect(overlay.marqueeHalo.visible()).toBe(false);
   });
 
+  it('press ring: a circle at the point in screen size, with the accent color; hidden without it', () => {
+    const { overlay, render } = spatialSetup();
+    render({ pressRing: { x: 40, y: 60 }, viewport: { x: 0, y: 0, scale: 2 } });
+    expect(overlay.pressRing.getAttrs()).toMatchObject({
+      visible: true,
+      x: 40,
+      y: 60,
+      radius: TOKENS.pressRing.size / 2 / 2,
+      stroke: TOKENS.pressRing.color,
+    });
+    expect(overlay.pressRing.strokeWidth()).toBe(3 / 2);
+    render({ pressRing: null });
+    expect(overlay.pressRing.visible()).toBe(false);
+  });
+
   it('selection rectangle: cv-halo halo under the border, same stroke and no fill', () => {
     const { overlay, render } = spatialSetup();
     render({

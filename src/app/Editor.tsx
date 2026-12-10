@@ -25,7 +25,6 @@ import { useEditorDialogs } from './useEditorDialogs';
 import { useEditorNotices } from './useEditorNotices';
 import { useEditorShortcuts } from './useEditorShortcuts';
 import { useExternalChanges } from './useExternalChanges';
-import { useComponentDrop } from './useComponentDrop';
 import { ImageInputs, useImageIntake } from './useImageIntake';
 import { useProjectCommands } from './useProjectCommands';
 import { useReviewSync } from './useReviewSync';
@@ -107,7 +106,6 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
   const dialogs = useEditorDialogs();
   const notices = useEditorNotices();
   const intake = useImageIntake({ dialogs, notices, active: !hidden });
-  const componentDrop = useComponentDrop(notices);
   const commands = useProjectCommands(dialogs, notices);
   // With the editor hidden behind the notice, the keyboard does not act on what is not seen.
   useEditorShortcuts(dialogs, commands, shown.listening, notices.busy);
@@ -173,18 +171,9 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
               // Only the visible editor says what it shows: `snapshot`, `compare` or nothing (the open project).
               data-history-view={historyViewAttr(editor.open, hidden)}
               tabIndex={-1}
-              onDragOver={(e) => {
-                intake.dropHandlers.onDragOver(e);
-                componentDrop.onDragOver(e);
-              }}
-              onDragLeave={(e) => {
-                intake.dropHandlers.onDragLeave(e);
-                componentDrop.onDragLeave(e);
-              }}
-              onDrop={(e) => {
-                intake.dropHandlers.onDrop(e);
-                componentDrop.onDrop(e);
-              }}
+              onDragOver={intake.dropHandlers.onDragOver}
+              onDragLeave={intake.dropHandlers.onDragLeave}
+              onDrop={intake.dropHandlers.onDrop}
             >
               <CanvasHost />
               <CanvasNotices notices={notices} />

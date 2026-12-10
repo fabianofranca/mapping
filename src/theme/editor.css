@@ -264,6 +264,7 @@
   z-index: var(--z-toolwindow);
   height: var(--size-resize-hit);
   cursor: row-resize;
+  touch-action: none;
 }
 
 .tool-splitter:hover,
@@ -510,6 +511,7 @@
 .tool-resizer {
   position: absolute;
   z-index: var(--z-toolwindow);
+  touch-action: none;
 }
 
 .tool-resizer:hover,
@@ -539,6 +541,14 @@
   right: 0;
   height: var(--size-resize-hit);
   cursor: row-resize;
+}
+
+/* A finger needs a bigger divider (decision 17 of #4733); the mouse keeps the 8px one. */
+@media (any-pointer: coarse) {
+  .tool-resizer,
+  .tool-splitter {
+    --size-resize-hit: var(--size-resize-hit-coarse);
+  }
 }
 
 /* Breadcrumbs and canvas actions (32px) */

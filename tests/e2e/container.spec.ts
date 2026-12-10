@@ -100,66 +100,61 @@ test('dragging a type from the Palette to the canvas creates the instance where 
   const item = page.locator('li.library-type').filter({
     has: page.getByRole('button', { name: /^Add.*: Button$/ }),
   });
-  await expect(item).toHaveAttribute('draggable', 'true');
+  await expect(item).not.toHaveAttribute('draggable', /.*/);
   // Fit all: the only container (360 × 800, tall) sits in the center of the view, with empty space on the sides.
   await page.getByRole('button', { name: 'Fit all' }).click();
   const canvas = page.getByRole('main', { name: 'Project canvas' });
   const box = await canvas.boundingBox();
   if (!box) throw new Error('canvas has no size');
-
-  // Record the drag image the Palette sets (the browser draws it outside the page).
-  await page.evaluate(() => {
-    const w = window as unknown as { __dragImages: unknown[] };
-    w.__dragImages = [];
-    const original = DataTransfer.prototype.setDragImage;
-    DataTransfer.prototype.setDragImage = function (el: Element, x: number, y: number) {
-      const r = el.getBoundingClientRect();
-      w.__dragImages.push({
-        cls: el.className,
-        text: el.textContent,
-        connected: el.isConnected,
-        width: r.width,
-        height: r.height,
-        x,
-        y,
-      });
-      return original.call(this, el, x, y);
-    };
-  });
   const rowWidth = (await item.boundingBox())?.width ?? 0;
 
-  // Over the container (the center of the view, fitted): the instance is born in it.
-  await item.dragTo(canvas, { targetPosition: { x: box.width / 2, y: box.height / 2 } });
-  await expect(host).toHaveAttribute('data-components', /^[1-9]/);
-  const images = await page.evaluate(
-    () => (window as unknown as { __dragImages: Record<string, unknown>[] }).__dragImages,
-  );
-  expect(images).toHaveLength(1);
-  const image = images[0] as {
-    cls: string;
-    text: string;
-    connected: boolean;
-    width: number;
-    height: number;
-    x: number;
-    y: number;
+  // The pointer path: press on the row, move in steps (the chip follows), release over the canvas.
+  const dragToCanvas = async (
+    to: { x: number; y: number },
+    check?: () => Promise<void>,
+  ) => {
+    const row = await item.boundingBox();
+    if (!row) throw new Error('row has no size');
+    await page.mouse.move(row.x + 20, row.y + row.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 20 + 20, row.y + row.height / 2, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await check?.();
+    await page.mouse.up();
   };
-  expect(image).toMatchObject({
-    cls: 'palette-drag-ghost',
-    text: 'Button',
-    connected: true,
-  });
-  expect(image.width).toBeGreaterThan(0);
-  expect(image.width).toBeLessThan(rowWidth);
-  expect(image.x).toBeCloseTo(image.width / 2, 0);
-  expect(image.y).toBeCloseTo(image.height / 2, 0);
+
+  // Over the container (the center of the view, fitted): the instance is born in it.
+  await dragToCanvas(
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    async () => {
+      // The live chip is under the pointer while dragging.
+      const ghost = page.locator('.palette-drag-ghost');
+      await expect(ghost).toHaveCount(1);
+      await expect(ghost).toHaveText('Button');
+      const chip = await ghost.boundingBox();
+      if (!chip) throw new Error('chip has no size');
+      expect(chip.width).toBeGreaterThan(0);
+      expect(chip.width).toBeLessThan(rowWidth);
+      expect(chip.x + chip.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
+      expect(chip.y + chip.height / 2).toBeCloseTo(box.y + box.height / 2, 0);
+    },
+  );
+  await expect(host).toHaveAttribute('data-components', /^[1-9]/);
   await expect(page.locator('.palette-drag-ghost')).toHaveCount(0);
 
   // In the empty space, to the left of the container (far from the snap): canvas marking.
-  await item.dragTo(canvas, {
-    targetPosition: { x: 24, y: box.height / 2 },
-    force: true,
-  });
+  await dragToCanvas({ x: box.x + 24, y: box.y + box.height / 2 });
+  await expect(host).toHaveAttribute('data-components', '2');
+
+  // A release outside the canvas (over the Palette itself) writes nothing.
+  const row = await item.boundingBox();
+  if (!row) throw new Error('row has no size');
+  await page.mouse.move(row.x + 20, row.y + row.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(row.x + 20 + 30, row.y + row.height / 2, { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.palette-drag-ghost')).toHaveCount(0);
   await expect(host).toHaveAttribute('data-components', '2');
 
   const { mapping } = await exportMapping(page);
