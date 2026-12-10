@@ -23,7 +23,9 @@ export type KeyClass = 'library' | 'types' | 'none';
  *   `fields` (kinds, defaults, options) and `component`, and the layer that holds them (`nature.ts`); all of `layers`
  *   is compared by type, so any other key of a type counts too (never a miss, at worst a tree laid out for nothing);
  * - `tokens` (`componentForDrawing`, `projectNamedLookup`, `drawingAxes`), `fonts` (what a text measures with),
- *   `icons` (the icon set the components draw), `containerClasses` (`specContainerClasses`, read by
+ *   `icons` (the icon set the components draw), `inlineFormats` (the tags a `markup` item expands to: a changed format
+ *   changes every tree that uses it, and the types that do are not known without walking each component),
+ *   `containerClasses` (`specContainerClasses`, read by
  *   `containerValues`) and the identity of the library (`format`, `formatVersion`, `id`).
  * Everything else is documentation, tooling or an audit (`name`, `description`, `platforms`, `docRepos`, `origins`,
  * `migrations`, `fieldModels`, `accessibility`, `fileFormats`, `documents`, `design`, `patterns`, `catalogPage`) or a suggestion
@@ -54,7 +56,7 @@ export const SPEC_KEY_CLASS: Record<keyof Spec, KeyClass> = {
   design: 'none',
   patterns: 'none',
   catalogPage: 'none',
-  inlineFormats: 'none',
+  inlineFormats: 'library',
 };
 
 /** What changed in a library: all of it, or the ids of the changed types (possibly none). */
@@ -180,6 +182,7 @@ const CATALOG_KEYS: ReadonlySet<string> = new Set([
   'resolvedTokens',
   'tokenTables',
   'resolvedIcons',
+  'resolvedInlineFormats',
   'resolvedComponents',
   'preview',
 ]);
