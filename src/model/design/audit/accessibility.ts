@@ -198,3 +198,10 @@ export function accessibilityFindings(
   }
   return out;
 }
+
+/** The accessibility checks run through the adapter, not through a runner. */
+export const ACCESSIBILITY_CHECKS: ReadonlySet<string> = new Set([
+  'touch-target-small',
+  'touch-target-overlap',
+  'accessible-label-missing',
+]);
