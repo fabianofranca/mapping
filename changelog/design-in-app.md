@@ -4,6 +4,7 @@
 
 - Design rule and topic texts in pt-BR (`src/i18n/design.ts`), `catalogDesign(catalog)` (the library's values, own rules and the generic rules by topic with the library's changes) and `topics` on `CatalogDocument` (phase B1, #4834).
 - The audit's findings and skips carry their text as model messages (`messageText`, `hintText`, catalog `src/model/messages/design.ts`, pt-BR in `modelMessagesTemplatesPtBR.ts`); `message` and `hint` and every MCP answer stay byte-identical (phase A1, #4837).
+- On-demand design audits in the store (`src/store/designAudit.ts`, `design` in the editor context): the review's new findings per changed container and a container's full audit, run only when asked and memoized by the project objects they read (phase A3, #4839).
 
 ## Alterado
 
