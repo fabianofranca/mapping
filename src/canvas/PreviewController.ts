@@ -23,6 +23,8 @@ import {
   type RemoteImageSource,
 } from './components/remoteImages';
 import type { PackageImages } from '../storage/packageImages';
+import { personPhotoKey } from './components/mentionAvatar';
+import type { PersonPhotos } from '../storage/personPhotos';
 import { cancelFrame, FILTER_ALL, requestFrame, visibleArea, type Frame } from './frame';
 import { frameViewport, previewSelection, previewViewport } from './previewFrame';
 import { ArrowRenderer } from './renderers/arrows';
@@ -55,6 +57,8 @@ export interface PreviewControllerOptions {
   readonly remoteImages?: RemoteImageSource;
   /** The package images of the applied libraries (decision 18 of stage #1903); absent = placeholder. */
   readonly packageImages?: PackageImages;
+  /** The decoded photos of the mention chips (stage #4537, C3); absent = the initials. */
+  readonly personPhotos?: PersonPhotos;
   /**
    * Canvas rectangle to fit in the box instead of framing the item (the Before/After thumbnails of
    * the review share one, so they share the scale; stage #3206, RV6).
@@ -74,6 +78,7 @@ export class PreviewController {
   private readonly display: DisplayImages<ImageBitmap>;
   private readonly remoteImages: RemoteImageSource;
   private readonly packageImages: PackageImages | null;
+  private readonly personPhotos: PersonPhotos | null;
   /** Keys of the package images that finished since the last frame. */
   private readonly changedPackageKeys = new Set<string>();
   private project: Project;
@@ -118,6 +123,7 @@ export class PreviewController {
     this.display = options.display;
     this.remoteImages = options.remoteImages ?? sharedRemoteImageSource();
     this.packageImages = options.packageImages ?? null;
+    this.personPhotos = options.personPhotos ?? null;
     this.project = options.project;
     this.itemId = options.itemId;
     this.drawings = options.drawings;
@@ -196,6 +202,11 @@ export class PreviewController {
         this.changedPackageKeys.add(key);
         this.requestRender();
       }) ?? (() => undefined),
+      this.personPhotos?.subscribe((id) => {
+        if (this.destroyed) return;
+        this.changedPackageKeys.add(personPhotoKey(id));
+        this.requestRender();
+      }) ?? (() => undefined),
       this.observeSize(),
     );
     this.ensureBitmaps();
@@ -255,6 +266,12 @@ export class PreviewController {
         ? {
             packageImage: (specId: string, asset: string) =>
               this.packageImages?.resolve(specId, asset) ?? { state: 'loading' as const },
+          }
+        : {}),
+      ...(this.personPhotos
+        ? {
+            personPhoto: (id: string) =>
+              this.personPhotos?.resolve(id) ?? { state: 'none' as const },
           }
         : {}),
     });

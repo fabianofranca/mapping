@@ -58,10 +58,15 @@ import { tokenValue } from '../src/theme/tokens';
 import { loadViewerFonts, viewerFontsLoaded, viewerHostFonts } from './hostFonts';
 import type { TextMeasurer } from '../src/model/components/instantiate';
 import type { Box, Screen } from '../src/model/components/screen';
-import { type SourceResult, screenFromSource } from '../src/model/components/origin';
+import {
+  type SourceOptions,
+  type SourceResult,
+  screenFromSource,
+} from '../src/model/components/origin';
 import type { AllowOrigin } from './allowOrigin';
 import { createViewerRemoteImages } from './remoteImages';
 import { VIEWER_LABELS } from './labels';
+import { mentionValuesOf, screenWithMentions } from './mentionValues';
 import { createPackageImages } from '../src/storage/packageImages';
 import { konvaMeasurer } from '../src/canvas/components/konvaMeasurer';
 import {
@@ -459,7 +464,7 @@ export function createViewer(
   /** Recomputes the effective screen; with `source` and a library, reports `onSource`. */
   const resolveScreen = (): void => {
     if (source === undefined) {
-      screen = passedScreen;
+      screen = screenWithMentions(passedScreen, mentionValuesOf(library));
       return;
     }
     if (!library) {
@@ -471,6 +476,7 @@ export function createViewer(
       ...(direction !== undefined ? { direction } : {}),
       ...(classes !== undefined ? { classes } : {}),
       measure,
+      ...valuesOption(library),
       ...(drawingMode !== undefined
         ? { selection: selectionOf(library.tokens, drawingMode) }
         : {}),
@@ -695,4 +701,10 @@ export function createViewer(
       stage.destroy();
     },
   };
+}
+
+/** The `values` option of `screenFromSource`: the mentions of the library's types, when it has any. */
+function valuesOption(library: Library | undefined): Pick<SourceOptions, 'values'> {
+  const values = mentionValuesOf(library);
+  return values ? { values } : {};
 }

@@ -90,6 +90,8 @@ export interface FieldDef {
   /** The inner fields of an `object` field. */
   readonly fields?: readonly FieldDef[];
   readonly description?: string;
+  /** A `string` field whose text holds mentions (stage #4149, `mentions: true`). */
+  readonly mentions?: true;
   /** Origins of the field (`sources`); in an executable origin the `path` is the path inside `props`. */
   readonly sources: readonly FieldSource[];
 }
@@ -220,6 +222,11 @@ function readInnerFields(
     .filter((f): f is FieldDef => f !== undefined);
 }
 
+/** `mentions: true` of a `string` field (the other types ignore it; the spec validator reports it). */
+function mentionsOf(raw: Record<string, unknown>, type: FieldType): { mentions?: true } {
+  return type === 'string' && raw.mentions === true ? { mentions: true } : {};
+}
+
 function readField(
   raw: unknown,
   path: string,
@@ -275,6 +282,7 @@ function readField(
         ? readInnerFields(raw.fields, path, problems, systems)
         : undefined,
     description: typeof raw.description === 'string' ? raw.description : undefined,
+    ...mentionsOf(raw, type),
     sources,
   };
 }
