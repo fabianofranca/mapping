@@ -105,7 +105,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 **What you can see.**
 
 - The file format `sdui` (`fileFormats`, scope `container`): the plugin `plugins/sdui.js` reads an SDUI JSON into a container with the screen size and background, the components as markings, the children of a Column in its slot, a bottom bar anchored at the bottom and the FAB at its corner, and writes the container back as the same JSON. The example `examples/home.sdui.json` round-trips (`validate_library` checks it). A `modal` is left out with a warning (no sheet and no scrim).
-- The matches with the external system (`sources`): `slot` and `ignore` on the type, the `id` of a non-executable system (`figma`), and `path` and `values` on the fields and on a table column, as plain data the plugin reads.
+- The matches with the external system (`sources`): `slot` and `ignore` on the type, the `id` of a non-executable system (`design-tool`), and `path` and `values` on the fields and on a table column, as plain data the plugin reads.
 - The version contract (`migrations`): a migration from version 1 to 2 with the six steps (`rename-type`, `rename-field`, `map-values`, `fill-field`, `remove-field`, `remove-type` in `convert` and in `delete`).
 - The **Endpoint** type: `appliesTo: marking`, `linkedRef` (the response type text saves the link together), and a table with `number`, `date`, `enum` with an origin and `ref` that accepts `free` columns.
 - A container with `background` (`containers[].background`).
@@ -133,14 +133,14 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `examples/libraries/drawing-keys/`
 
-**What it is.** The example of the **drawing keys** that the format gained after the faithful components. Today it has five types, **Icon holes** (fields `icon` and `tint`), **Tag** (fields `label`, `tone` and `spacing`), **Pressed button** (fields `label` and `state`), **Flag** (fields `label` and `disabled`) and **Spinner** (field `size`), drawn with the icons file in `formatVersion` 3 (`icons/icons.json`: `ring`, `square-hole` and `star-evenodd`, written by hand, plus five icons that the MCP tool `import_icons` imported from `tests/fixtures/svg-icons/`: `icon-current-color`, `icon-figma-evenodd`, `icon-flag`, `icon-shapes` and `icon-stroked`).
+**What it is.** The example of the **drawing keys** that the format gained after the faithful components. Today it has five types, **Icon holes** (fields `icon` and `tint`), **Tag** (fields `label`, `tone` and `spacing`), **Pressed button** (fields `label` and `state`), **Flag** (fields `label` and `disabled`) and **Spinner** (field `size`), drawn with the icons file in `formatVersion` 3 (`icons/icons.json`: `ring`, `square-hole` and `star-evenodd`, written by hand, plus five icons that the MCP tool `import_icons` imported from `tests/fixtures/svg-icons/`: `icon-current-color`, `icon-evenodd-export`, `icon-flag`, `icon-shapes` and `icon-stroked`).
 
 **How to open.** **Specializations** › **Apply folder…** and pick the folder. Mark an Icon holes and change `icon` and `tint`.
 
 **What you can see.**
 
 - The `fillRule` of an icon path (icons file `formatVersion` 3): the three icons are `"fillRule": "evenodd"`, so the ring's inner circle, the square's hole and the middle of the self-intersecting star are cut out and the tile's gray shows through. The same icon with the default `nonzero` would be filled.
-- The icons that came in through `import_icons` (the SVG import, FG3): `icon-figma-evenodd` keeps its `evenodd` hole, `icon-current-color`, `icon-shapes` and `icon-stroked` follow the `tint` (one color), and `icon-flag` keeps its three literal colors and its own `viewBox`. Point the `icon` field at one of them in the file to see it.
+- The icons that came in through `import_icons` (the SVG import, FG3): `icon-evenodd-export` keeps its `evenodd` hole, `icon-current-color`, `icon-shapes` and `icon-stroked` follow the `tint` (one color), and `icon-flag` keeps its three literal colors and its own `viewBox`. Point the `icon` field at one of them in the file to see it.
 - The Tag (FG4): the letter spacing in percent (`"-1%"`, `"4%"`, `"8%"` from the `spacing` field), the `padding` items from a token (`tag-padding`) and the `sizing` height from a token (`tag-height`); change the drawing mode (`compact`/`comfortable`) and the tag changes size.
 - The Pressed button (FG5): `scale` 0.96 on the template root when `state` is `pressed`, an expression on the field. The drawing shrinks around the box center and the layout does not change; the embedded Flag (a `component` node) scales along with the root.
 - The Flag (FG5): `filter: { "grayscale": 1 }` on the root when `disabled` is `true`, so the whole flag draws gray (CSS `grayscale()`; drawing only).
@@ -384,7 +384,7 @@ To apply a loose file: **Specializations** › **Apply specialization…**. The 
 
 **What you can see.**
 
-- The proposal **Checkout from Figma**: creates the Events layer and the **Confirmation** image (with the **Success message** marking), swaps the Cart image, renames the **Header**, moves the **Pay button**, creates the **Coupon field** (with an Input annotation), removes the **Promotion banner** and touches annotations.
+- The proposal **Checkout from the design**: creates the Events layer and the **Confirmation** image (with the **Success message** marking), swaps the Cart image, renames the **Header**, moves the **Pay button**, creates the **Coupon field** (with an Input annotation), removes the **Promotion banner** and touches annotations.
 - The **Current** × **Proposed** view, the decision marks, the name conflict (rename before reviewing), the lock on the locked **Pay button**, the note to the agent, **Apply accepted** and the one-step undo.
 - **Export** with the proposal open and **Delete proposal…**.
 

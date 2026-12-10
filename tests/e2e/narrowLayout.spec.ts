@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureZip } from './proposalFixture';
+import { FIXTURE_PROPOSAL_TITLE, fixtureZip } from './proposalFixture';
 
 // Layout in a narrow window (1098 × 698, DPR 1.25, Tree and Details open): tabs,
 // actions and list rows must not overlap or produce horizontal scrolling.
@@ -149,7 +149,7 @@ test('Proposals window and review list without overlapping texts', async ({ page
     .first()
     .click();
   // pt-BR kept: shared fixture data (proposal title) asserted by tests/e2e/proposalFixture.ts
-  await page.getByRole('button', { name: 'Accept Checkout from Figma' }).click();
+  await page.getByRole('button', { name: `Accept ${FIXTURE_PROPOSAL_TITLE}` }).click();
   await page
     .getByRole('button', { name: /^Apply accepted/ })
     .first()
