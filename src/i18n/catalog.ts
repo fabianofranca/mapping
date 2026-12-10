@@ -72,6 +72,8 @@ export const catalogEnUS = {
   'catalog.design.change.notAudited': 'Not checked by the library: {reason}',
   'catalog.design.closing':
     'The agent reads the long text of each rule through get_design_guidance (MCP).',
+  'catalog.documentTopics': 'Design topics of the document',
+  'catalog.design.topicDocuments': 'Documents about {topic}',
 
   'catalog.view.search': 'Search components and documents',
   'catalog.view.empty': 'This package has no components.',
@@ -254,6 +256,8 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.design.change.notAudited': 'Não conferida pela biblioteca: {reason}',
   'catalog.design.closing':
     'O agente lê o texto longo de cada regra pelo get_design_guidance (MCP).',
+  'catalog.documentTopics': 'Tópicos de design do documento',
+  'catalog.design.topicDocuments': 'Documentos sobre {topic}',
 
   'catalog.view.search': 'Buscar componente ou documento',
   'catalog.view.empty': 'Este pacote não tem componentes.',

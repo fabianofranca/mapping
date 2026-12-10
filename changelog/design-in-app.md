@@ -14,4 +14,5 @@
 - The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4934 for the owner to review
 - The `dist/index.html` ceiling rose 32 KiB, from 3784704 to 3817472, by the budget rule; above the limits, `bug` #4952 for the owner to review
 - The containers a change touched and the new findings of each (`changedContainers`, `containerNews`, the plan's check list and order) live in the model (`src/model/design/audit/news.ts`); the MCP `design` key reads them and every answer stays byte-identical (phase A2, #4838).
+- A library document's page shows its design topics by name, and the Catalog's Design rules page lists under each topic the documents that speak about it and opens them; the Catalog search does not change (phase B3, #4836).
 - The `dist/index.html` ceiling rose 32 KiB, from 3817472 to 3850240, by the budget rule (phase A3, on top of B2's raise); above the limits, `bug` #4958 for the owner to review

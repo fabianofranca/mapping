@@ -155,3 +155,52 @@ describe('document page', () => {
     expect(links.some((a) => a.getAttribute('href') === URL_FILE)).toBe(true);
   });
 });
+
+describe('document topics (stage #3637, B3, decision 13)', () => {
+  const TOPIC_DOCS: readonly CatalogDocument[] = [
+    {
+      id: 'spacing-guide',
+      name: 'Spacing guide',
+      docText: 'Text.',
+      docExternal: null,
+      topics: ['spacing', 'typography'],
+    },
+    {
+      id: 'plain',
+      name: 'Plain',
+      docText: 'Text.',
+      docExternal: null,
+      topics: [],
+    },
+  ];
+
+  it('shows the topics of a document by their names in the UI language', async () => {
+    const { user } = view(TOPIC_DOCS);
+    await user.click(docButton('Spacing guide'));
+    const page = screen.getByRole('article', { name: 'Spacing guide' });
+    const topics = within(page).getByRole('list', { name: t('catalog.documentTopics') });
+    expect(
+      within(topics)
+        .getAllByRole('listitem')
+        .map((i) => i.textContent),
+    ).toEqual([t('design.topic.spacing'), t('design.topic.typography')]);
+  });
+
+  it('follows the language', async () => {
+    locale.value = 'pt-BR';
+    const { user } = view(TOPIC_DOCS);
+    await user.click(docButton('Spacing guide'));
+    const page = screen.getByRole('article', { name: 'Spacing guide' });
+    expect(page.textContent).toContain(t('design.topic.spacing'));
+    expect(t('design.topic.spacing')).not.toBe('Spacing');
+  });
+
+  it('shows nothing for a document without topics', async () => {
+    const { user } = view(TOPIC_DOCS);
+    await user.click(docButton('Plain'));
+    const page = screen.getByRole('article', { name: 'Plain' });
+    expect(
+      within(page).queryByRole('list', { name: t('catalog.documentTopics') }),
+    ).toBeNull();
+  });
+});
