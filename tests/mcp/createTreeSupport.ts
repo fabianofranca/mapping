@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { expect } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
@@ -310,3 +311,19 @@ export const tree_ = (
   tree,
   ...extra,
 });
+
+export const withTree = (tree: unknown, extra: Record<string, unknown> = {}) => [
+  ADD_CONTAINER,
+  tree_('$c', tree, extra),
+];
+
+export const codesByNode = (reply: TreePlan) =>
+  (reply.errors ?? []).map((e) => [e.node, e.code] as const);
+
+export const nothingCreated = (reply: TreePlan) => {
+  expect(reply.valid).toBe(false);
+  // Only the container of the batch: no marking and no annotation.
+  expect(reply.changes.markings?.created).toBe(0);
+  expect(reply.changes.annotations?.created).toBe(0);
+  expect(reply.created.filter((c) => c.kind !== 'container')).toEqual([]);
+};

@@ -3,13 +3,12 @@
 // `docs/PROCESS.md` ("Workflow") and the `supervisionar-fila` skill ("Diagnosing the queue") carry the terms that `painel.py` prints for an
 // integrated delivery and for merge-back. The terms come from a real run of the script (`phases to start:`, `stream out:`, `bring main:`,
 // `SM<k>=ok`), never from a regex over its source, as `queueEarlyStartText.test.ts` does.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-09T10:00:00Z';
 const TIMEOUT = 30_000;
 const NO = 'não';
@@ -45,12 +44,9 @@ function template(sub: string): string {
 
 let dir = '';
 const run = (...args: string[]): string => {
-  const r = spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
-  if (r.status !== 0) throw new Error(`exit ${r.status}: ${r.stderr}${r.stdout}`);
-  return r.stdout;
+  const r = painel(['--now', NOW, ...args]);
+  if (r.code !== 0) throw new Error(`exit ${r.code}: ${r.err}${r.out}`);
+  return r.out;
 };
 const lineOf = (text: string, prefix: string): string =>
   text.split('\n').find((l) => l.startsWith(prefix)) ?? '';

@@ -2,13 +2,12 @@
 // Phase GW1 (stage #2293): the waves of the queue graph apply the file and schema conflicts. Inside a round, a row enters
 // only if it has no file (`first_conflict`) and no schema (`changes_schema` on both) in common with the rows already placed in
 // that round; rows with `hold` or an incomplete ficha neither block nor are blocked; the slots do not cut a wave.
-import { execFileSync } from 'node:child_process';
+import { painelOk } from '../support/painel';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-12T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 
@@ -25,7 +24,7 @@ type GraphArrow = { de: string; para: string; tipo: string };
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function meta(): Record<string, unknown> {

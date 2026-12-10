@@ -1,13 +1,12 @@
 // @vitest-environment node
 // Phase FQ1 (stage #1791, decisions 3 to 7): `painel.py` for the fast track inside the queue: `phases=` validation, `ended` by
 // status, `end`/`runEnd`, the `via-rapida` kind, the `recusada` status, the session kind, `canario usar` and the `merge pedido ao dono:` line.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-10T10:00:00Z';
 const LATER = '2026-11-10T13:05:00Z';
 
@@ -16,7 +15,7 @@ type Entry = Record<string, unknown>;
 let dir = '';
 
 function runAt(now: string, ...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', now, ...args]);
 }
 
 function run(...args: string[]): string {
@@ -24,7 +23,8 @@ function run(...args: string[]): string {
 }
 
 function tryRun(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function json(name: string): Entry[] {

@@ -6,7 +6,7 @@
 // stopped phase's question against the closed list, and the panel separates "esperando o dono no
 // chat da fase" from "esperando o coordenador" (text of the `implementar-fila` skill and output of
 // `painel.py show`).
-import { execFileSync } from 'node:child_process';
+import { painelOk } from '../support/painel';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -131,7 +131,7 @@ const skill = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 describe('AF2 — painel.py: esperando o dono no chat da fase (#1602, decision 7)', () => {
   let dir = '';
   const run = (now: string, ...args: string[]): string =>
-    execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+    painelOk(['--now', now, ...args]);
 
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'painel-dono-'));
@@ -380,7 +380,7 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
 describe('CL1 — epic review fix (#1627)', () => {
   let dir = '';
   const run = (now: string, ...args: string[]): string =>
-    execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+    painelOk(['--now', now, ...args]);
   const phaseRow = (issue: string, ...pairs: string[]): void => {
     run('2026-11-11T10:00:00Z', 'row', dir, issue, ...pairs);
   };

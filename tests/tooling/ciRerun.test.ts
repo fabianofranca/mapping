@@ -40,6 +40,9 @@ describe('expected jobs, read from ci.yml', () => {
       'test (2)',
       'test (3)',
       'test (4)',
+      'test (5)',
+      'queue-paths',
+      'queue-tests',
       'coverage',
       'build',
       'check',
@@ -83,6 +86,9 @@ describe('rerun decision', () => {
       'test (1)',
       'test (2)',
       'test (4)',
+      'test (5)',
+      'queue-paths',
+      'queue-tests',
       'build',
       'e2e-shard (1)',
       'e2e-shard (2)',
@@ -172,6 +178,23 @@ describe('rerun decision', () => {
     expect(decision.rerun).toBe(false);
     expect(decision.abandoned).toEqual([]);
     expect(decision.reason).toBe('nenhum job abandonado');
+  });
+
+  it('a skipped queue-tests (queue-paths said run=false) is not a legitimate failure', () => {
+    const decision = decide({
+      expected,
+      jobs: replace(allOk, bad('queue-tests', 'skipped')),
+    });
+    expect(decision.rerun).toBe(false);
+    expect(decision.reason).toBe('nenhum job abandonado');
+  });
+
+  it('a failed queue-tests or queue-paths is a legitimate failure', () => {
+    for (const name of ['queue-tests', 'queue-paths']) {
+      const decision = decide({ expected, jobs: replace(allOk, bad(name)) });
+      expect(decision.rerun).toBe(false);
+      expect(decision.reason).toContain(name);
+    }
   });
 
   it('a skipped job is not a failure', () => {
