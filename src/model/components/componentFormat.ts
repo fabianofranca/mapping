@@ -16,7 +16,6 @@
 import type { IconSet } from './icons';
 import type { TokenTables } from './tokens';
 import type { AnchorAlign, AnchorSide } from '../anchorSides';
-import type { SpecInlineFormat } from '../inlineFormats';
 
 export const COMPONENT_FORMAT = 'mapping-component';
 /** Version in which components without `repeat` are written (the repository's generators write it). */
@@ -812,6 +811,23 @@ export interface MarkdownRunTemplate {
 /** The style objects of a `markdown` item, in the order the parser and the schema list them. */
 export const MARKDOWN_STYLE_KEYS = ['strong', 'em', 'code', 'link'] as const;
 
+/** A tag of an inline format as the drawing reads it (the shape `inlineFormats` declares: `src/model/inlineFormats.ts`). */
+export interface InlineTag {
+  readonly style?: Readonly<Record<string, unknown>>;
+  readonly before?: unknown;
+  readonly after?: unknown;
+  readonly hide?: true;
+  readonly icon?: Readonly<Record<string, unknown>>;
+}
+
+/** An inline text format as the drawing reads it, attached to a component by the catalog (`resolvedInlineFormats`). */
+export interface InlineFormat {
+  readonly id: string;
+  readonly delimiters?: readonly [string, string];
+  readonly entities?: boolean;
+  readonly tags: Readonly<Record<string, InlineTag>>;
+}
+
 /**
  * A `runs` item that holds marked-up text (v4, the `markup` run item): `{ "markup": <text expression>, "format":
  * "<id>" }` reads the text through the inline format `<id>` of the specialization (`inlineFormats`) and gives the
@@ -1364,7 +1380,7 @@ export interface ComponentFile {
    * The specialization's inline text formats (`inlineFormats`) that the `markup` run items read, set by the catalog
    * like `resolvedIcons`; the parser refuses the key in the file. Without one, a `markup` item draws its raw text.
    */
-  readonly resolvedInlineFormats?: readonly SpecInlineFormat[];
+  readonly resolvedInlineFormats?: readonly InlineFormat[];
   /**
    * The components that its `component` nodes draw (type id → the inner component and its fields),
    * set by the catalog like `resolvedIcons`; the parser refuses the key in the file. A type in a

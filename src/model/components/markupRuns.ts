@@ -14,8 +14,12 @@
  * is dropped and the tags still open at the end close there. An unknown tag draws its content in the outer style.
  * Pure: no DOM and no new dependency.
  */
-import type { SpecInlineFormat, SpecInlineTag } from '../inlineFormats';
-import type { TextRunText, TextRunTemplate } from './componentFormat';
+import type {
+  InlineFormat,
+  InlineTag,
+  TextRunText,
+  TextRunTemplate,
+} from './componentFormat';
 
 /** The most pieces (text stretches and tags) one item reads; the rest is dropped (`REPEAT_COUNT_LIMIT`). */
 export const MARKUP_PIECE_LIMIT = 1000;
@@ -29,9 +33,7 @@ const MAX_TAG_LENGTH = 4096;
 type Style = Readonly<Record<string, unknown>>;
 
 /** The parts of a tag that read its attributes: what `ScopeTag` renames. */
-export type TagParts = Partial<
-  Pick<SpecInlineTag, 'style' | 'before' | 'after' | 'icon'>
->;
+export type TagParts = Partial<Pick<InlineTag, 'style' | 'before' | 'after' | 'icon'>>;
 
 /**
  * Gives one tag occurrence its own attribute scope: the parts with their `$field` reads renamed to the occurrence's
@@ -251,7 +253,7 @@ function readTag(
 /** The text and tag pieces of the markup, at most `MARKUP_PIECE_LIMIT`; `limited` when the rest was dropped. */
 function tokenize(
   text: string,
-  format: SpecInlineFormat,
+  format: InlineFormat,
 ): { tokens: Token[]; limited: boolean } {
   const [open, close] = format.delimiters ?? ['<', '>'];
   const entities = format.entities === true;
@@ -337,7 +339,7 @@ interface OpenTag {
 
 const NO_STYLE: Style = {};
 
-function tagParts(tag: SpecInlineTag): TagParts {
+function tagParts(tag: InlineTag): TagParts {
   const parts: Record<string, unknown> = {};
   for (const key of ['style', 'before', 'after', 'icon'] as const)
     if (tag[key] !== undefined) parts[key] = tag[key];
@@ -353,7 +355,7 @@ class MarkupWriter {
   private counted = 0;
 
   constructor(
-    private readonly format: SpecInlineFormat,
+    private readonly format: InlineFormat,
     private readonly scopeTag: ScopeTag,
   ) {}
 
@@ -460,7 +462,7 @@ class MarkupWriter {
 
   private openStyled(
     token: Extract<Token, { kind: 'open' }>,
-    tag: SpecInlineTag,
+    tag: InlineTag,
     parts: TagParts,
   ): void {
     const style: Style = { ...this.style, ...parts.style };
@@ -486,7 +488,7 @@ class MarkupWriter {
  */
 export function markupRuns(
   text: string,
-  format: SpecInlineFormat,
+  format: InlineFormat,
   scopeTag: ScopeTag,
 ): MarkupResult {
   const { tokens, limited } = tokenize(text, format);
