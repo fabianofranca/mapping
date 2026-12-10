@@ -1,0 +1,28 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "row",
+  "name": "Row",
+  "size": { "width": 200, "height": 32 },
+  "preview": { "label": "Label", "value": "Value" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "row", "align": "center", "gap": 8 },
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": { "$field": "label", "default": "Label" },
+        "font": { "size": 14, "weight": 500 },
+        "width": "hug"
+      },
+      {
+        "type": "text",
+        "name": "value",
+        "text": { "$field": "value", "default": "Value" },
+        "font": { "size": 14, "weight": 400 },
+        "width": "hug"
+      }
+    ]
+  }
+}

@@ -477,6 +477,7 @@ function formatImportViews(
   return result.formatImports.map((step) => ({
     op: step.index,
     format: step.format,
+    ...(step.marking === undefined ? {} : { marking: refs.ref('m', step.marking) }),
     created: created.filter((c) => c.op === step.index).map((c) => c.ref ?? c.id),
     updated: step.updated
       .filter((item) => item.kind === 'm' || item.kind === 'a' || item.kind === 'i')

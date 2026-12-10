@@ -681,6 +681,14 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Limits.** As `create_tree`'s: 1,000 nodes and 32 levels per tree; every node counts in the batch budget (5,000 in `plan_changes` and the renders, 1,000 in `propose_changes` and `revise_proposal`).
 - **Compatibility.** A server earlier than 0.122.0 refuses the operation as unknown. No format changes: the proposal stores the operation as free JSON, the schema stays 30 and the plugin `contract` stays 1.
 
+### Change in 0.122.0 — `import_format` into one marking (stage #3609, workstream B)
+
+- **`import_format` gains `marking`**, for a file format of scope `marking`: a marking reference, `m/<code>`, a short code, an id, the `$alias` of an earlier operation or a name only one marking has. It follows the rules of `export_format`'s `marking`: `ambiguous-ref` (with `candidates`), `not-found` and `wrong-kind` (an arrow).
+- **`parse` gets the subtree.** With `marking`, the input is the projection of that marking and its descendants and `target` is `{ container, marking }`; a plugin that matches the items it finds (by a key of its own) emits `update_marking` and `update_annotation` for them, so the proposal shows **updates** on the same ids, never a `remove` plus a `create`. A new item is a `create_marking` (`inside` the target or anywhere); nothing is ever deleted, and an item that left the file stays (the plugin may say so in its `warnings`). The result may cite only what the input holds or mentions, as before.
+- **Without `marking`**, a `marking` format runs as it did: `target: null`, and the plugin creates what it reads. A `marking` on a format of scope `project` or `container` is ignored with the note "`marking` was ignored: <format> has scope <scope>"; a `container` on a `marking` format is still ignored with its note.
+- **The step.** Its description names the target (`Import <format> (<name>) into "<marking label>": …`) and the `imports` entry of `plan_changes` and `propose_changes` carries `marking`, the target's reference.
+- **Compatibility.** A server earlier than 0.122.0 has no `marking` on `import_format` and refuses it as an unknown key.
+
 ### Change in 0.120.0 — the `person` field type and `mentions` (stage #4149)
 
 - **Specialization `formatVersion` 39.** `validate_specialization`, `validate_library`, `plan_library_update`, `get_specialization` and the examples accept a field of `type: "person"` (an email, or with `multiple: true` a list of distinct emails) and `mentions: true` on a top-level `string` field; each key in an earlier version is `only allowed with formatVersion 39`. The warning `mentions-completion` appears when a `mentions` field also declares a `completion` rule that matches `@`.
@@ -692,7 +700,7 @@ A marking can be **decorative**: a child like any marking that is never a parent
 ### Change in 0.113.0 — export one marking (stage #4555, MX2)
 
 - **`export_format` gains `marking`**, for a file format of scope `marking` (`formatVersion` 37). It takes a marking reference, `m/<code>`, a short code, an id or a name only one marking has; the errors are `invalid-arguments` (scope `marking` without it), `not-found`, `ambiguous-ref` (with `candidates`) and `wrong-kind` (an arrow). `fileName` is `<marking name>.<extension>`. `marking` with scope `project` or `container`, and `container` with scope `marking`, are ignored with a warning.
-- **`import_format` of a `marking` format** runs with no target: `parse` gets `target: null` and the whole project; a `container` passed is ignored with the note "`container` was ignored: <format> has scope marking". The operation has no `marking` key.
+- **`import_format` of a `marking` format** runs with no target: `parse` gets `target: null` and the whole project; a `container` passed is ignored with the note "`container` was ignored: <format> has scope marking". The operation had no `marking` key until 0.122.0 (see "Change in 0.122.0").
 - **`get_project`'s `fileFormats[].scope`** can now be `project`, `container` or `marking`.
 - **Compatibility.** A server earlier than 0.113.0 does not know `marking` and ignores it; a `marking` format fails there as a `container` one with no container would.
 
