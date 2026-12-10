@@ -1122,6 +1122,7 @@ describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stag
     );
     expect(r.out).not.toContain('::error');
     expect(r.summary).toContain(`Margin: -1 bytes`);
+    expect(r.out).not.toContain('abaixo de 2 KiB');
   });
 
   it('without the JSON and with an old ci.yml: exits with 0 and the ::warning that says to bring in main', () => {
@@ -1142,6 +1143,7 @@ describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stag
     const r = runStep(() => undefined);
     expect(r.status).toBe(0);
     expect(r.out).toContain('::warning file=dist/index.html::Budget ceiling not found');
+    expect(r.summary).toContain(`${SIZE} bytes; no valid budget ceiling.`);
   });
 
   it('with an invalid JSON: exits with 0 and the ::warning of ceiling not found', () => {

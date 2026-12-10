@@ -338,6 +338,7 @@ jobs:
           case "$INDEX_HTML_MAX_BYTES" in
             '' | *[!0-9]* | 0)
               echo "::warning file=dist/index.html::Budget ceiling not found: no valid scripts/ci/dist-budget.json (ref older than stage #1614: bring in main)."
+              echo "### dist/index.html"$'\n'$'\n'"$(stat -c %s dist/index.html) bytes; no valid budget ceiling." >> "$GITHUB_STEP_SUMMARY"
               exit 0
               ;;
           esac
@@ -352,8 +353,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$size" -gt "$INDEX_HTML_MAX_BYTES" ]; then
             echo "::warning file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes."
-          fi
-          if [ "$margin" -lt 2048 ]; then
+          elif [ "$margin" -lt 2048 ]; then
             echo "::warning file=dist/index.html::Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes, abaixo de 2 KiB: enxugue antes de subir o teto."
           fi
 
