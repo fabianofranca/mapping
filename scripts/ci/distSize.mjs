@@ -71,15 +71,16 @@ function main(args) {
   const size = sizeOf(flags['--file']);
   if (size === undefined) return usage(`Cannot read ${flags['--file']}.`);
   let baseSize;
+  let baseMissing = flags['--base-missing'] ?? 'no base given';
   if (flags['--base-file'] !== undefined) {
     baseSize = sizeOf(flags['--base-file']);
-    if (baseSize === undefined) return usage(`Cannot read ${flags['--base-file']}.`);
+    if (baseSize === undefined) baseMissing = 'base file unreadable';
   }
   const { summary, warning } = report({
     size,
     baseSize,
     baseLabel: flags['--base-label'] ?? 'base',
-    baseMissing: flags['--base-missing'] ?? 'no base given',
+    baseMissing,
   });
   if (flags['--summary'] !== undefined)
     appendFileSync(flags['--summary'], `${summary}\n`);

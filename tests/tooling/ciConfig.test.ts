@@ -1157,9 +1157,8 @@ describe('step "dist/index.html size": run with bash', () => {
     expect(r.out).not.toContain('::warning');
   });
 
-  it('with a base 200 KiB smaller: ends 0 and the ::warning is in the output', () => {
-    // The temp `dist/index.html` is SIZE bytes; a base of 0 bytes gives a growth of SIZE, so the test
-    // inflates the file through a `git` stub that runs before the script reads it.
+  it('with a growth of 200 KiB over the base: ends 0 and the ::warning is in the output', () => {
+    // The base builds 0 bytes; the `git fetch` stub makes the PR's `dist/index.html` 200 KiB.
     const bins = stubs(0);
     bins.git = (bins.git ?? '').replace(
       'fetch) exit 0 ;;',

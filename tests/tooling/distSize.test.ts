@@ -142,6 +142,20 @@ describe('the CLI', () => {
     expect(r.stdout).toContain('Base: not measured (not a pull request).');
   });
 
+  it('an unreadable --base-file degrades to "not measured" and still writes the size', () => {
+    const dir = tmp();
+    const r = cli([
+      '--file',
+      file(dir, 'now.html', 10),
+      '--base-file',
+      join(dir, 'missing.html'),
+    ]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('10 bytes (0.0 KiB).');
+    expect(r.stdout).toContain('Base: not measured (base file unreadable).');
+    expect(r.stdout).not.toContain('::warning');
+  });
+
   it('a usage error exits 2: no --file, unknown flag, unreadable --file, --base-file with --base-missing', () => {
     const dir = tmp();
     const now = file(dir, 'now.html', 10);
