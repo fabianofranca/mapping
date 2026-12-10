@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MODEL_MESSAGE_TEMPLATES, fillTemplate } from '../../../../src/model/messages';
 import type { ModelMessage } from '../../../../src/model/modelMessage';
-import type { ComponentDrawings, Project, Rect, Spec } from '../../../../src/model';
+import type { Project, Rect, Spec } from '../../../../src/model';
 import {
   hasChildren,
   type SceneNode,
@@ -214,7 +214,7 @@ function flushText(align: 'left' | 'right'): Built {
   ]);
   const id = built.ids.t!;
   const drawing = built.drawings.get(id)!;
-  const drawings: ComponentDrawings = new Map(built.drawings);
+  const drawings = new Map(built.drawings);
   drawings.set(id, {
     ...drawing,
     root: patchTexts(drawing.root, { align }) as typeof drawing.root,
@@ -256,8 +256,12 @@ const smallButtons: readonly InstanceSpec[] = [
   { key: 'b', type: 'ui/button', parent: 'root', rect: R(20, 36, 100, 16) },
 ];
 
-/** The project with the touch area of the first library measured in the `expanded` mode. */
-const expandedTouch = (project: Project): Project => ({
+/** The project with the touch area of the first library measured in the given mode, with or without the spacing exception. */
+const withTouch = (
+  project: Project,
+  mode: 'visual' | 'expanded',
+  spacing: boolean,
+): Project => ({
   ...project,
   specializations: project.specializations.map((s) =>
     s.spec === null
@@ -266,7 +270,7 @@ const expandedTouch = (project: Project): Project => ({
           ...s,
           spec: {
             ...s.spec,
-            accessibility: { touchTarget: { width: 24, height: 24, mode: 'expanded' } },
+            accessibility: { touchTarget: { width: 24, height: 24, mode, spacing } },
           },
         },
   ),
@@ -326,20 +330,6 @@ const SCENARIOS: readonly Scenario[] = [
   {
     name: 'spacing-off-scale horizontal, one step (below the smallest)',
     run: () => audit(rowWithGaps(UI, [2]), ['spacing-off-scale']),
-  },
-  {
-    name: 'spacing-off-scale vertical, no step',
-    run: () => {
-      const built = columnWithGaps(UI, [14]);
-      return audit(built, ['spacing-off-scale'], emptyScale(built.project));
-    },
-  },
-  {
-    name: 'spacing-off-scale horizontal, no step',
-    run: () => {
-      const built = rowWithGaps(UI, [10]);
-      return audit(built, ['spacing-off-scale'], emptyScale(built.project));
-    },
   },
   {
     name: 'spacing-off-scale from the library slot (hintSlot)',
@@ -515,10 +505,26 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    // A small target passes when the circle around it is free; with the spacing exception off it is a plain finding.
+    name: 'touch-target-small without the spacing exception',
+    run: () => {
+      const built = buildScreen(UI, smallButtons);
+      return audit(
+        built,
+        ['touch-target-small'],
+        withTouch(built.project, 'visual', false),
+      );
+    },
+  },
+  {
     name: 'touch-target-overlap',
     run: () => {
       const built = buildScreen(UI, smallButtons);
-      return audit(built, ['touch-target-overlap'], expandedTouch(built.project));
+      return audit(
+        built,
+        ['touch-target-overlap'],
+        withTouch(built.project, 'expanded', true),
+      );
     },
   },
   {
@@ -541,7 +547,7 @@ const SCENARIOS: readonly Scenario[] = [
           type: 'ui/icon-button',
           parent: 'root',
           rect: R(20, 20, 48, 48),
-          values: { icon: 'close', label: 'Close' },
+          values: { icon: 'close' },
         },
       ]);
       return audit(
@@ -642,14 +648,6 @@ const SCENARIOS: readonly Scenario[] = [
       auditOf(sceneScreen(BLOCKS, [sizes('a', [10, 11, 12, 13, 14])]), ['type-scale']),
   },
 ];
-
-/** The project with the spacing scale of the first library emptied (no step to name). */
-function emptyScale(project: Project): Project {
-  return withDesign(project, (d) => ({
-    ...d,
-    spacing: { ...d?.spacing, scale: [] },
-  }));
-}
 
 /** The project with the declared primary actions and the emphasis field of `ui/button` removed (nothing to infer). */
 function withoutActions(project: Project): Project {

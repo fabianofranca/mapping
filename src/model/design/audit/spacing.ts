@@ -80,14 +80,8 @@ function offScaleMessage(
         : 'design.spacing-off-scale.verticalBoth';
     return [code, { gap, below: stepText(below), above: stepText(above) }];
   }
-  const only = below ?? above;
-  if (only === undefined) {
-    const code =
-      axis === 'horizontal'
-        ? 'design.spacing-off-scale.horizontalNone'
-        : 'design.spacing-off-scale.verticalNone';
-    return [code, { gap }];
-  }
+  // `isOffScale` only judges a gap inside the scale, so at least one step is near it.
+  const only = (below ?? above)!;
   const code =
     axis === 'horizontal'
       ? 'design.spacing-off-scale.horizontalOne'

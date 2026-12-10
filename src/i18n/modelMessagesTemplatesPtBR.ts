@@ -1047,14 +1047,10 @@ export const templatePtBR: {
     'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {below} e {above}.',
   'model.design.spacing-off-scale.horizontalOne':
     'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {step}.',
-  'model.design.spacing-off-scale.horizontalNone':
-    'O espaço horizontal de {gap} unidades não é um degrau da escala de espaçamento.',
   'model.design.spacing-off-scale.verticalBoth':
     'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {below} e {above}.',
   'model.design.spacing-off-scale.verticalOne':
     'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento; os degraus mais próximos são {step}.',
-  'model.design.spacing-off-scale.verticalNone':
-    'O espaço vertical de {gap} unidades não é um degrau da escala de espaçamento.',
   'model.design.spacing-off-scale.hintPlaced':
     'Mude o espaço para o degrau mais próximo da escala de espaçamento.',
   'model.design.spacing-off-scale.hintSlot':

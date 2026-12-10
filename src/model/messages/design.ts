@@ -10,14 +10,10 @@ export const designMessages = {
     'The horizontal gap of {gap} units is not a step of the spacing scale; the nearest steps are {below} and {above}.',
   'design.spacing-off-scale.horizontalOne':
     'The horizontal gap of {gap} units is not a step of the spacing scale; the nearest steps are {step}.',
-  'design.spacing-off-scale.horizontalNone':
-    'The horizontal gap of {gap} units is not a step of the spacing scale.',
   'design.spacing-off-scale.verticalBoth':
     'The vertical gap of {gap} units is not a step of the spacing scale; the nearest steps are {below} and {above}.',
   'design.spacing-off-scale.verticalOne':
     'The vertical gap of {gap} units is not a step of the spacing scale; the nearest steps are {step}.',
-  'design.spacing-off-scale.verticalNone':
-    'The vertical gap of {gap} units is not a step of the spacing scale.',
   'design.spacing-off-scale.hintPlaced':
     'Change the gap to the nearest step of the spacing scale.',
   'design.spacing-off-scale.hintSlot':
