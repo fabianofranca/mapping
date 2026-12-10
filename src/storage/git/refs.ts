@@ -211,12 +211,18 @@ async function writeBranch(
       return { ok: false, refusal: { kind: 'ref-moved', ref: refName } };
     }
     await replaceFile(dir, file, encoder.encode(`${hash}\n`));
-    await appendReflog(
-      git,
-      refName,
-      reflogLine(null, hash, options, `branch: Created from ${start}`),
-      options,
-    );
+    try {
+      await appendReflog(
+        git,
+        refName,
+        reflogLine(null, hash, options, `branch: Created from ${start}`),
+        options,
+      );
+    } catch (error) {
+      // No half-made branch: the ref is not there without its reflog line. The lock is still ours.
+      await dir.removeEntry(file).catch(() => undefined);
+      throw error;
+    }
     return { ok: true, value: undefined };
   });
 }
@@ -272,6 +278,9 @@ async function attachHead(
 /**
  * Moves an existing branch (`refs/heads/x`) to `newHash` if it still is `expectedOld`, with its
  * reflog line (and `logs/HEAD`'s when `HEAD` is on it): the commit and merge writes of GW3 and GW4.
+ * When `HEAD` is on the branch, `HEAD.lock` is taken first (as `git` does for a write through
+ * `HEAD`) so a terminal `git checkout` cannot interleave with the `logs/HEAD` append; a `HEAD.lock`
+ * that exists refuses `locked` before anything is written.
  */
 export async function moveBranch(
   git: DirectoryHandleLike,
@@ -282,14 +291,32 @@ export async function moveBranch(
   options: RefWriteOptions,
 ): Promise<GitWriteResult> {
   const line = reflogLine(expectedOld, newHash, options, message);
+  if ((await readHeadFresh(git)).ref !== refName) {
+    return moveLocked(git, refName, expectedOld, newHash, line, options, false);
+  }
+  return withLock<void>(git, ['HEAD'], async () => {
+    // Under HEAD.lock: HEAD must still be on the branch the log line is for.
+    const onBranch = (await readHeadFresh(git)).ref === refName;
+    return moveLocked(git, refName, expectedOld, newHash, line, options, onBranch);
+  });
+}
+
+async function moveLocked(
+  git: DirectoryHandleLike,
+  refName: string,
+  expectedOld: string | null,
+  newHash: string,
+  line: string,
+  options: RefWriteOptions,
+  logHead: boolean,
+): Promise<GitWriteResult> {
   return withLock<void>(git, refName.split('/'), async (dir, file) => {
     if ((await readRefFresh(git, refName)) !== expectedOld) {
       return { ok: false, refusal: { kind: 'ref-moved', ref: refName } };
     }
     await replaceFile(dir, file, encoder.encode(`${newHash}\n`));
     await appendReflog(git, refName, line, options);
-    const head = await readHeadFresh(git);
-    if (head.ref === refName) await appendReflog(git, 'HEAD', line, options);
+    if (logHead) await appendReflog(git, 'HEAD', line, options);
     return { ok: true, value: undefined };
   });
 }

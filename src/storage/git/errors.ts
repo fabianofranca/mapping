@@ -67,7 +67,12 @@ export type GitWriteReason =
   | 'merge-in-progress'
   // Commits but no `.git/index`: an empty index would commit the deletion of every other file.
   | 'missing-index'
-  | 'nothing-to-commit';
+  | 'nothing-to-commit'
+  // A merge (decisions 25 and 31): a path that is not a plain relative one (`..`, `.git`, empty),
+  // Discard with no merge in progress, and the folder holds no repository.
+  | 'unsafe-path'
+  | 'no-merge'
+  | 'no-repository';
 
 export type GitWriteRefusal =
   /** `<file>.lock` exists (decision 3); `file` is its path under `.git`, as `index.lock`. */

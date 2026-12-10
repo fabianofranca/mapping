@@ -283,3 +283,38 @@ describe('readIndexModified', () => {
     expect(await readIndexModified(new MemoryDirectory('.git'))).toBeNull();
   });
 });
+
+describe('a missing file, as the browser and Node report it', () => {
+  /** A rejection that is not an `Error` instance (a DOMException from another realm, jsdom's, Node's). */
+  const missing = (name: string) => ({ name, message: `${name} not found` });
+
+  function stub(failure: unknown): MemoryDirectory {
+    const dir = gitDir();
+    dir.getFileHandle = () => Promise.reject(failure);
+    dir.getDirectoryHandle = () => Promise.reject(failure);
+    return dir;
+  }
+
+  it('readGitFile answers null for a NotFoundError that is no Error instance', async () => {
+    expect(await readGitFile(stub(missing('NotFoundError')), ['MERGE_HEAD'])).toBeNull();
+    expect(await readGitFile(stub(missing('NotFoundError')), ['logs', 'HEAD'])).toBeNull();
+  });
+
+  it('readGitFile answers null for a TypeMismatchError, and rethrows anything else', async () => {
+    expect(await readGitFile(stub(missing('TypeMismatchError')), ['x'])).toBeNull();
+    await expect(readGitFile(stub(missing('NotAllowedError')), ['x'])).rejects.toEqual(
+      missing('NotAllowedError'),
+    );
+  });
+
+  it('withLock treats the missing lock as absent', async () => {
+    const dir = gitDir();
+    const real = dir.getFileHandle.bind(dir);
+    dir.getFileHandle = (name, options) =>
+      name === 'index.lock' && !options?.create
+        ? Promise.reject(missing('NotFoundError'))
+        : real(name, options);
+    const result = await withLock(dir, ['index'], async () => ({ ok: true, value: 1 }));
+    expect(result).toEqual({ ok: true, value: 1 });
+  });
+});
