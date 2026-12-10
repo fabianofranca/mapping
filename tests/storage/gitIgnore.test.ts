@@ -91,8 +91,8 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'a name with spaces and unicode',
-    ignores: { '': 'my file.txt\nação/\n' },
-    paths: ['my file.txt', 'a/my file.txt', 'ação/x.txt', 'acao/x.txt'],
+    ignores: { '': 'my file.txt\na\u00e7\u00e3o/\n' },
+    paths: ['my file.txt', 'a/my file.txt', 'a\u00e7\u00e3o/x.txt', 'acao/x.txt'],
   },
 ];
 
