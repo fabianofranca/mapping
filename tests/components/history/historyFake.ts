@@ -117,6 +117,7 @@ export function fakeHistory(
   const writeAccess = signal<WriteAccess>('prompt');
   const canWrite = signal(true);
   const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const endedMerges = signal<ReadonlySet<string>>(new Set());
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
@@ -159,6 +160,7 @@ export function fakeHistory(
     writeAccess,
     canWrite,
     mergeInProgress,
+    endedMerges,
     branchActionsBlocked,
     repo: () => null,
     idle: () => Promise.resolve(),
@@ -178,7 +180,13 @@ export function fakeHistory(
       branches: (v: BranchList) => (branches.value = v),
       writeAccess: (v: WriteAccess) => (writeAccess.value = v),
       canWrite: (v: boolean) => (canWrite.value = v),
-      mergeInProgress: (v: MergeInProgressState | null) => (mergeInProgress.value = v),
+      mergeInProgress: (v: MergeInProgressState | null) => {
+        const was = mergeInProgress.value?.proposalId ?? null;
+        if (was !== null && was !== (v?.proposalId ?? null)) {
+          endedMerges.value = new Set([...endedMerges.value, was]);
+        }
+        mergeInProgress.value = v;
+      },
     },
   } as unknown as FakeHistory;
 }

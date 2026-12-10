@@ -225,10 +225,11 @@ describe('the merge in progress and the review (stage #4763, GWF2: G1 to G3)', (
     proposalId: 'P1',
   };
 
-  function connect(merge: MergeInProgressState | null): void {
+  function connect(merge: MergeInProgressState | null) {
     const history = fakeHistory();
     history.set.mergeInProgress(merge);
     mocks.history = history;
+    return history;
   }
 
   async function applied() {
@@ -261,14 +262,21 @@ describe('the merge in progress and the review (stage #4763, GWF2: G1 to G3)', (
   });
 
   it('G2: once the merge is committed the notice goes away', async () => {
-    connect(null);
+    connect(OWN).set.mergeInProgress(null);
     await applied();
     expect(document.querySelector('.review-merge-end')).toBeNull();
     expect(screen.queryByText(/git add/)).toBeNull();
   });
 
-  it('G3: an open merge proposal whose merge was concluded says so and cannot be applied', async () => {
+  it('a merge proposal with no merge in progress that the app never saw (rebase, cherry-pick, stash) is not concluded', async () => {
     connect(null);
+    const { proposal, files } = mergeProposal(current());
+    await openLevel(proposal, files);
+    expect(screen.queryByText(t('review.merge.concluded'))).toBeNull();
+  });
+
+  it('G3: an open merge proposal whose merge was concluded says so and cannot be applied', async () => {
+    connect(OWN).set.mergeInProgress(null);
     const { proposal, files } = mergeProposal(current());
     const accepted = decided(
       proposal,

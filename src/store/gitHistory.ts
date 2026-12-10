@@ -205,6 +205,12 @@ export interface GitHistory {
    * stamp includes `MERGE_HEAD`, so Refresh and focus see one the terminal started or ended.
    */
   readonly mergeInProgress: ReadonlySignal<MergeInProgressState | null>;
+  /**
+   * The merge proposals of merges that were in progress while this History was open and are not any
+   * more (committed, discarded or aborted in the terminal). A merge proposal NOT in this set with no
+   * merge in progress is a rebase, cherry-pick or stash apply of the merge driver: it still applies.
+   */
+  readonly endedMerges: ReadonlySignal<ReadonlySet<string>>;
   /** A merge is in progress: New branch… and Merge branch… are disabled (decision 28). */
   readonly branchActionsBlocked: ReadonlySignal<boolean>;
   /** `granted` or `prompt` (a click can ask): the write actions show; otherwise they stay hidden. */
@@ -399,6 +405,15 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const branches = signal<BranchList>(NO_BRANCHES);
   const writeAccess = signal<WriteAccess>('unknown');
   const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const endedMerges = signal<ReadonlySet<string>>(new Set());
+  /** Sets the merge in progress; the proposal of one that ended is remembered in `endedMerges`. */
+  const setMerge = (next: MergeInProgressState | null): void => {
+    const was = mergeInProgress.peek()?.proposalId ?? null;
+    if (was !== null && was !== (next?.proposalId ?? null)) {
+      endedMerges.value = new Set([...endedMerges.peek(), was]);
+    }
+    mergeInProgress.value = next;
+  };
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const canWrite = computed(
     () => writeAccess.value === 'granted' || writeAccess.value === 'prompt',
@@ -679,7 +694,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = null;
       branches.value = NO_BRANCHES;
       writeAccess.value = 'unknown';
-      mergeInProgress.value = null;
+      setMerge(null);
     });
   };
 
@@ -704,7 +719,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = extras.branch;
       branches.value = extras.branches;
       writeAccess.value = extras.access;
-      mergeInProgress.value = extras.merge;
+      setMerge(extras.merge);
     });
   };
 
@@ -894,7 +909,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       branch.value = next.extras.branch;
       branches.value = next.extras.branches;
       writeAccess.value = next.extras.access;
-      mergeInProgress.value = next.extras.merge;
+      setMerge(next.extras.merge);
       selection.value = nextSelection;
       // Counts against the old HEAD are stale; they come back with the recomputation below.
       if (headMoved) uncommitted.value = { status: 'none' };
@@ -1239,6 +1254,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     branches,
     writeAccess,
     mergeInProgress,
+    endedMerges,
     branchActionsBlocked,
     canWrite,
     createBranch,

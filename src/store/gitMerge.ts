@@ -1248,35 +1248,56 @@ async function headProject(
   return read.ok ? read.project : null;
 }
 
-/** What theirs changed alone, recomputed from `HEAD` and `MERGE_HEAD` (decision 31, step 2). */
-async function takenSince(
+/** What the merge of `MERGE_HEAD` into `HEAD` wrote, recomputed (decision 31, step 2). */
+interface MergeTouch {
+  /** What theirs changed alone. */
+  readonly taken: readonly TakenPath[];
+  /** Theirs changed the project's `mapping.json` (so the merge wrote or staged it). */
+  readonly mapping: boolean;
+}
+
+async function mergeTouch(
   repo: GitRepo,
   headHash: string,
   mergeHead: string,
-): Promise<readonly TakenPath[]> {
+  mappingPath: string,
+): Promise<MergeTouch> {
   const base = await findMergeBase(repo, headHash, mergeHead);
-  if (base.kind !== 'base') return [];
-  const [b, o, t] = await Promise.all(
+  if (base.kind !== 'base') return { taken: [], mapping: true };
+  const [b, o, t] = (await Promise.all(
     [base.hash, headHash, mergeHead].map((hash) => readCommit(repo, hash)),
+  )) as [GitCommit, GitCommit, GitCommit];
+  const tree = await mergeTrees(repo, b.tree, o.tree, t.tree);
+  const [was, now] = await Promise.all(
+    [b.tree, t.tree].map((root) => entryAt(repo, root, mappingPath)),
   );
-  const tree = await mergeTrees(
-    repo,
-    (b as GitCommit).tree,
-    (o as GitCommit).tree,
-    (t as GitCommit).tree,
-  );
-  return tree.taken;
+  return {
+    taken: tree.taken,
+    mapping: was?.hash !== now?.hash || was?.mode !== now?.mode,
+  };
+}
+
+/** The session adopts `HEAD`'s project (`null`: the merge never touched the file); the outcome that stops Discard, or `null`. */
+async function adoptHead(
+  deps: MergeDeps,
+  project: Project | null,
+): Promise<DiscardMergeOutcome | null> {
+  if (project === null) return null;
+  const adopted = await deps.adoptProject(project);
+  return adopted.ok
+    ? null
+    : { status: 'incomplete', step: 'project', error: adopted.error };
 }
 
 async function finishDiscard(
   env: MergeEnv,
   deps: MergeDeps,
   proposalId: string | null,
-  project: Project,
+  project: Project | null,
   hooks: MergeHooks,
 ): Promise<DiscardMergeOutcome> {
-  const adopted = await deps.adoptProject(project);
-  if (!adopted.ok) return { status: 'incomplete', step: 'project', error: adopted.error };
+  const adopted = await adoptHead(deps, project);
+  if (adopted !== null) return adopted;
   await hooks.afterAdopt?.();
   if (proposalId !== null) {
     const removed = await deps.proposals.remove(proposalId, undefined, { open: true });
@@ -1319,6 +1340,17 @@ async function ownMerge(env: MergeEnv): Promise<
     : { state, merge, head: head.hash };
 }
 
+/** `HEAD`'s project when `wanted`; `null` when not wanted; `undefined` when it cannot be read. */
+async function headProjectIf(
+  wanted: boolean,
+  env: MergeEnv,
+  repo: GitRepo,
+  head: string,
+): Promise<Project | null | undefined> {
+  if (!wanted) return null;
+  return (await headProject(env, repo, head)) ?? undefined;
+}
+
 async function runDiscard(
   env: MergeEnv,
   deps: MergeDeps,
@@ -1327,14 +1359,17 @@ async function runDiscard(
   const found = await ownMerge(env);
   if ('end' in found) return found.end;
   const { state, merge, head } = found;
-  // Read first: a `HEAD` project that cannot be read leaves everything as it is.
-  const project = await headProject(env, state.repo, head);
-  if (project === null) return { status: 'error' };
   const folder = env.projectPath.length === 0 ? '' : `${env.projectPath.join('/')}/`;
+  const mappingPath = `${folder}${MAPPING_FILE}`;
+  const touch = await mergeTouch(state.repo, head, merge.mergeHead, mappingPath);
+  // Read first: a `HEAD` project that cannot be read leaves everything as it is. A merge that never
+  // touched the project's `mapping.json` has nothing to adopt: work on the file stays the person's.
+  const project = await headProjectIf(touch.mapping, env, state.repo, head);
+  if (project === undefined) return { status: 'error' };
   const restored = await discardMergeWrite({
     root: env.root,
-    taken: await takenSince(state.repo, head, merge.mergeHead),
-    mappingPath: `${folder}${MAPPING_FILE}`,
+    taken: touch.taken,
+    mappingPath: touch.mapping ? mappingPath : null,
     finish: false,
     ...(env.inflate ? { inflate: env.inflate } : {}),
     ...(hooks.write ? { afterStep: hooks.write } : {}),

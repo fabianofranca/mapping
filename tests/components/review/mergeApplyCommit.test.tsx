@@ -154,8 +154,14 @@ describe('Apply and commit…', () => {
     expect(document.querySelector('[data-commit-merge]')).toBeNull();
   });
 
-  it('G3: with the merge already concluded Apply accepted is disabled and the notice says why', async () => {
+  it('a merge proposal the app never saw a merge for (rebase, cherry-pick) keeps Apply accepted enabled', async () => {
     connect(null);
+    await open('accepted', true);
+    expect((plainApply() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('G3: with the merge already concluded Apply accepted is disabled and the notice says why', async () => {
+    connect(MERGE).set.mergeInProgress(null);
     await open('accepted', true);
     const button = plainApply() as HTMLButtonElement;
     expect(button.disabled).toBe(true);

@@ -163,8 +163,12 @@ export interface DiscardMergeRequest extends WriteTools {
   readonly root: DirectoryHandleLike;
   /** What theirs changed alone, recomputed from `HEAD` and `MERGE_HEAD` (decision 31, step 2). */
   readonly taken: readonly TakenPath[];
-  /** The project's `mapping.json`: its index entry goes back to `HEAD`'s, its working file is left to the session. */
-  readonly mappingPath: string;
+  /**
+   * The project's `mapping.json` when the merge touched it: its index entry goes back to `HEAD`'s, its
+   * working file is left to the session. `null` when theirs left it alone (the merge never wrote it,
+   * so uncommitted or staged work on it is the person's and stays).
+   */
+  readonly mappingPath: string | null;
   /**
    * `false`: stop after the index and the working tree, leaving `MERGE_HEAD`, `MERGE_MSG` and
    * `MERGE_MODE` for `finishMergeDiscard` (the caller adopts `HEAD`'s project and removes the merge
@@ -768,7 +772,9 @@ interface DiscardReady {
 /** Every path the merge touched: what theirs took, the project's `mapping.json` and the conflicted (unmerged) index entries. Other staged or edited work is the person's. */
 function touchedPaths(request: DiscardMergeRequest, state: RepoWriteState): string[] {
   const index = state.index as GitIndex;
-  const paths = new Set<string>([request.mappingPath]);
+  const paths = new Set<string>(
+    request.mappingPath === null ? [] : [request.mappingPath],
+  );
   for (const t of request.taken) paths.add(t.path);
   for (const entry of index.entries) if (entry.stage !== 0) paths.add(entry.path);
   return [...paths].sort();

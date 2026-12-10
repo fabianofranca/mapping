@@ -1570,6 +1570,27 @@ describe('discardMerge, decision 31', () => {
     expect(existsSync(join(b.fixture.dir, 'other/b.txt'))).toBe(true);
   });
 
+  it('a merge that never touched mapping.json leaves the project edits made before it alone', async () => {
+    const b = build({ theirsFiles: { 'docs/x.md': 'x\n' } });
+    const edited = '{"uncommitted":"work"}\n';
+    const { harness, outcome } = await prepared(b, {}, (root) =>
+      root.put(MAPPING, edited),
+    );
+    expect(outcome).toMatchObject({ status: 'prepared', noConflict: true });
+    expect(harness.adopted).toHaveLength(0);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const again = harnessOf(copy);
+    expect(await discardMerge(envOf(copy, [PROJECT]), again.deps)).toEqual({
+      status: 'discarded',
+    });
+    // The merge did not write the project: Discard neither adopts HEAD's project nor resets the file.
+    expect(again.adopted).toHaveLength(0);
+    await b.fixture.fromMemory(copy);
+    expect(readFileSync(join(b.fixture.dir, MAPPING), 'utf8')).toBe(edited);
+    expect(existsSync(join(b.fixture.dir, 'docs/x.md'))).toBe(false);
+  });
+
   it('refuses a merge made in the terminal: not-own, nothing changed', async () => {
     const b = build(CLEAN_MERGE);
     b.fixture.git('merge', '-q', '--no-ff', '--no-commit', 'theirs');
