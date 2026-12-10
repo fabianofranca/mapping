@@ -3,4 +3,9 @@
 ## Adicionado
 
 - Design rule and topic texts in pt-BR (`src/i18n/design.ts`), `catalogDesign(catalog)` (the library's values, own rules and the generic rules by topic with the library's changes) and `topics` on `CatalogDocument` (phase B1, #4834).
+- The audit's findings and skips carry their text as model messages (`messageText`, `hintText`, catalog `src/model/messages/design.ts`, pt-BR in `modelMessagesTemplatesPtBR.ts`); `message` and `hint` and every MCP answer stay byte-identical (phase A1, #4837).
 - The Catalog's "Design rules" page: a list entry next to "File formats" and a read-only page with the library's four values and their source, its own rules and the generic rules by topic with the library's changes and reasons, in both languages (phase B2, #4835; script R117).
+
+## Alterado
+
+- The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4934 for the owner to review

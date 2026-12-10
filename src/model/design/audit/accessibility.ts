@@ -11,7 +11,7 @@ import { projectIndex } from '../../projectIndex';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
 import { round1, type ActiveRule } from './scope';
-import type { DesignFinding } from './types';
+import { findingTexts, type DesignFinding } from './types';
 
 // The accessibility findings of the design audit (stage #3587, decision 17): `touch-target-small` and
 // `touch-target-overlap` (rule `layout.touch-target`) and `accessible-label-missing` (rule
@@ -43,9 +43,6 @@ function changedOf(
   return changed === undefined ? {} : { changed };
 }
 
-const sizeText = (s: { readonly width: number; readonly height: number }): string =>
-  `${s.width} x ${s.height}`;
-
 function smallFinding(
   f: TouchTargetSmallFinding,
   rules: Rules | undefined,
@@ -67,12 +64,20 @@ function smallFinding(
     },
     expected: { min: { width: f.min.width, height: f.min.height } },
     ...changedOf(rules, TOUCH_RULE),
-    message:
-      `The touch area is ${sizeText(size)} units, below the minimum ${sizeText(f.min)}` +
-      (blocker === undefined
-        ? '.'
-        : ', and a neighbor is in the way of the minimum circle around it.'),
-    hint: 'Make the control at least as large as the minimum, or give it room around it.',
+    ...findingTexts(
+      [
+        blocker === undefined
+          ? 'design.touch-target-small.message'
+          : 'design.touch-target-small.blocked',
+        {
+          width: size.width,
+          height: size.height,
+          minWidth: f.min.width,
+          minHeight: f.min.height,
+        },
+      ],
+      ['design.touch-target-small.hint', {}],
+    ),
   };
 }
 
@@ -102,8 +107,10 @@ function overlapFinding(
     expected: { overlap: 0 },
     ...changedOf(rules, TOUCH_RULE),
     discriminator: f.annotationId,
-    message: `The touch area overlaps a neighbor's by ${sizeText(overlap)} units.`,
-    hint: 'Move the two controls apart so their touch areas do not meet.',
+    ...findingTexts(
+      ['design.touch-target-overlap.message', overlap],
+      ['design.touch-target-overlap.hint', {}],
+    ),
   };
 }
 
@@ -123,8 +130,6 @@ function labelFinding(
   markingId: string,
   rules: Rules | undefined,
 ): DesignFinding {
-  const where =
-    issue.part === undefined ? 'The control' : `The part "${issue.part.name}"`;
   return {
     check: 'accessible-label-missing',
     rule: NAME_RULE,
@@ -135,8 +140,15 @@ function labelFinding(
     expected: { label: 'filled' },
     ...changedOf(rules, NAME_RULE),
     discriminator: [annotationId, issue.part?.id ?? '', issue.rowId ?? ''].join(':'),
-    message: `${where} has no accessible name: the field "${issue.key ?? ''}" is empty.`,
-    hint: 'Fill the label so a screen reader can say what the control does.',
+    ...findingTexts(
+      issue.part === undefined
+        ? ['design.accessible-label-missing.control', { key: issue.key ?? '' }]
+        : [
+            'design.accessible-label-missing.part',
+            { part: issue.part.name, key: issue.key ?? '' },
+          ],
+      ['design.accessible-label-missing.hint', {}],
+    ),
   };
 }
 
