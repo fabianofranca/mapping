@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../../src/i18n';
+import { designPtBR } from '../../../src/i18n/design';
 import { buildCatalog } from '../../../src/model';
 import { catalogDesign } from '../../../src/model/catalogDesign';
 import { designRule } from '../../../src/model/design/rules';
@@ -179,10 +180,10 @@ describe('DesignRulesPage', () => {
     locale.value = 'pt-BR';
     page();
     const rule = document.querySelector<HTMLElement>('[data-rule-id="spacing.scale"]')!;
-    expect(rule.textContent).toContain(
-      'Todo vão, preenchimento e margem é um valor da escala de espaçamento.',
-    );
-    expect(screen.getByRole('heading', { name: 'Espaçamento' })).toBeTruthy();
+    expect(rule.textContent).toContain(designPtBR['design.rule.spacing.scale']);
+    expect(
+      screen.getByRole('heading', { name: designPtBR['design.topic.spacing'] }),
+    ).toBeTruthy();
     expect(screen.getByRole('region', { name: t('catalog.design.values') })).toBeTruthy();
     expect(t('catalog.design.source.declared')).not.toBe('declared');
   });
