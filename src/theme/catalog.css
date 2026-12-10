@@ -845,3 +845,25 @@
   color: var(--color-text-muted);
   font: var(--t-text-small);
 }
+
+.catalog-design-values,
+.catalog-design-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-design-label {
+  font-weight: 600;
+}
+
+.catalog-design-rule p {
+  margin: var(--space-1) 0 0;
+}
+
+.catalog-design-change {
+  color: var(--color-text-muted);
+}
