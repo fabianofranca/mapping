@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { arrowHandles, arrowShape } from '../../src/canvas/arrowGeometry';
 import {
   formatArrowHandles,
+  formatArrowMarkers,
   formatContainerBoxes,
   formatQuickReview,
   formatSelection,
 } from '../../src/canvas/hostAttributes';
 import { setArrowRoute, setArrowStyle, type Placement } from '../../src/model';
 import { resolveSelection } from '../../src/store/ui';
-import { arrowProject } from '../model/arrowFixtures';
+import { arrowProject, withArrow } from '../model/arrowFixtures';
+import { withRel, withRelSpec } from '../model/arrowLookFixtures';
+import { visibleArrowShapes } from '../../src/canvas/arrowGeometry';
 
 // Text of the test attributes of `.canvas-host` (stage #1076): `data-selection`,
 // `data-arrow-handles` and `data-container-boxes`. Pure functions, without Konva.
@@ -100,6 +103,34 @@ describe('formatContainerBoxes', () => {
     const only = new Map([['B', { x: 2000, y: 0, scale: 2 }]]);
     expect(formatContainerBoxes(project.containers, only)).toBe('B 2000 0 1000 1000 2');
     expect(formatContainerBoxes(project.containers, new Map())).toBeNull();
+  });
+});
+
+describe('formatArrowMarkers', () => {
+  const shapes = (kinds: string[]) => {
+    let p = withRelSpec(arrowProject());
+    kinds.forEach((kind, i) => {
+      const id = i === 0 ? 'r1' : `r${i + 1}`;
+      if (i > 0) p = withArrow(p, id, 'a3', 'b2');
+      p = withRel(p, id, 'rel', kind);
+    });
+    return visibleArrowShapes(p, new Map());
+  };
+
+  it('counts the start and end markers other than none, sorted and joined by commas', () => {
+    expect(formatArrowMarkers(shapes(['composition', 'dependency']))).toBe(
+      'diamond:1,dot:1,open-arrow:2',
+    );
+  });
+
+  it('is empty without arrows or with only bare ones', () => {
+    expect(formatArrowMarkers([])).toBe('');
+  });
+
+  it('counts the default end as arrow', () => {
+    expect(formatArrowMarkers(visibleArrowShapes(arrowProject(), new Map()))).toBe(
+      'arrow:1',
+    );
   });
 });
 

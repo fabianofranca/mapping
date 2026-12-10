@@ -835,6 +835,8 @@ export class CanvasController {
   private drawnComponents = 0;
   private drawnArrows = 0;
   private drawnDashed = 0;
+  private drawnMarkers = '';
+  private drawnColored = 0;
   private countedProject: Project | null = null;
   private canvasMarkingCount = 0;
   /** What `publishHostAttributes` last wrote on the host, by attribute (`null`: absent); the DOM is never read back. */
@@ -1545,6 +1547,8 @@ export class CanvasController {
       ],
       ['arrows', String(this.drawnArrows)],
       ['arrowsDashed', String(this.drawnDashed)],
+      ['arrowsMarkers', this.drawnMarkers],
+      ['arrowsColored', String(this.drawnColored)],
       // The link boxes of the selected marking's drawing (stage #4150, RN4); 0 without a single selected marking.
       [
         'drawingLinks',
@@ -1618,6 +1622,8 @@ export class CanvasController {
     this.mark(this.layers.overlay, changes.drag);
     this.drawnArrows = this.arrows.painted;
     this.drawnDashed = this.arrows.dashed;
+    this.drawnMarkers = this.arrows.markers;
+    this.drawnColored = this.arrows.colored;
   }
 
   /** Dirties the layer if the renderer touched any of its nodes. */

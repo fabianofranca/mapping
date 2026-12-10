@@ -16,7 +16,11 @@ import { visibleArea, type Frame } from '../frame';
 import {
   arrowPathLength,
   arrowStrokes,
+  formatArrowMarkers,
+  isHollowMarker,
   type ArrowShape,
+  type BodyGroup,
+  type MarkerGroup,
   type ArrowStrokes,
 } from '../arrowGeometry';
 import { placementOfSpace } from '../markingGeometry';
@@ -60,6 +64,8 @@ const NO_STROKES: ArrowStrokes = {
   dashedCorners: [],
   heads: [],
   dots: [],
+  colorBodies: [],
+  markers: [],
 };
 
 /** The dashed look (decision 15 of stage #4150): 6 on and 4 off, in screen px. */
@@ -307,8 +313,32 @@ function isBare(strokes: ArrowStrokes): boolean {
     strokes.bodies.length === 0 &&
     strokes.corners.length === 0 &&
     strokes.dashedBodies.length === 0 &&
-    strokes.dashedCorners.length === 0
+    strokes.dashedCorners.length === 0 &&
+    strokes.colorBodies.length === 0
   );
+}
+
+/** The color groups of `a` and `b` together, one group per (color, line). */
+function mergeGroups(
+  a: readonly BodyGroup[],
+  b: readonly BodyGroup[],
+): readonly BodyGroup[] {
+  const out = new Map<string, BodyGroup>();
+  for (const group of [...a, ...b]) {
+    const key = `${group.color}|${group.line}`;
+    const prev = out.get(key);
+    out.set(
+      key,
+      prev
+        ? {
+            ...prev,
+            bodies: [...prev.bodies, ...group.bodies],
+            corners: [...prev.corners, ...group.corners],
+          }
+        : group,
+    );
+  }
+  return [...out.values()];
 }
 
 /** The bodies of `a` and `b` together, in the same stroke pass (the same object while both are). */
@@ -330,6 +360,8 @@ class BodiesMerge {
       dashedCorners: [...a.dashedCorners, ...b.dashedCorners],
       heads: a.heads,
       dots: a.dots,
+      colorBodies: mergeGroups(a.colorBodies, b.colorBodies),
+      markers: a.markers,
     };
     this.entry = { a, b, value };
     return value;
@@ -462,6 +494,19 @@ export class ArrowRenderer {
     );
   }
 
+  /** How many painted arrows have a look color, the drag group's included (the `data-arrows-colored`). */
+  get colored(): number {
+    return [this.shapes, this.thinShapes, this.dragShapes, this.dragThin].reduce(
+      (n, list) => n + list.filter((shape) => shape.look.color !== null).length,
+      0,
+    );
+  }
+
+  /** The start and end markers of the whole arrows, as `<marker>:<count>` (the `data-arrows-markers`). */
+  get markers(): string {
+    return formatArrowMarkers([...this.shapes, ...this.dragShapes]);
+  }
+
   /** The arrows that move in a gesture, drawn in the drag group (empty outside it). */
   get liftedDrawn(): readonly ArrowShape[] {
     return this.liftedJoin.get(this.dragShapes, this.dragThin);
@@ -591,6 +636,8 @@ export class ArrowRenderer {
       // The halos of the arrow look too (dashed bodies, dots), before any stroke: a halo never covers another arrow.
       paintDashedHalo(painter, strokes, tokens, zoom);
       paintDotsPass(painter, strokes.dots, tokens, zoom, 'halo');
+      paintColorBodies(painter, strokes.colorBodies, tokens, zoom, tokens.halo);
+      paintMarkers(painter, strokes.markers, tokens, zoom, 'halo');
     }
     // Stroke (of the whole and the short ones) and head in the arrow's color.
     const merged = caches.merge.get(strokes, slim);
@@ -604,6 +651,9 @@ export class ArrowRenderer {
     // The two extra passes of the arrow look (decision 15): the dashed bodies and the dots.
     paintDashedLine(painter, merged, tokens, zoom);
     paintDotsPass(painter, strokes.dots, tokens, zoom, 'fill');
+    // The colored bodies (one pass per color and line) and the markers (one per color and shape), decision 11 of #4300.
+    paintColorBodies(painter, merged.colorBodies, tokens, zoom, null);
+    paintMarkers(painter, strokes.markers, tokens, zoom, 'fill');
   }
 
   /** Keeps the painted arrows; the still ones keep the array if none changed. */
@@ -768,8 +818,9 @@ export class ArrowRenderer {
       width,
       height,
       fill: tokens.arrow.labelBg,
-      stroke: tokens.arrow.stroke,
-      strokeWidth: HALO_WIDTH,
+      // The border is in the arrow's look color, as wide as its stroke; without a color, today's border.
+      stroke: shape.look.color ?? tokens.arrow.stroke,
+      strokeWidth: shape.look.color === null ? HALO_WIDTH : tokens.arrow.width,
       cornerRadius: tokens.radius.sm,
     });
     node.group.setAttrs({
@@ -856,6 +907,60 @@ function paintDashedLine(
   strokeDashed(painter, bodies, tokens.arrow.stroke, tokens.arrow.width / zoom, zoom);
 }
 
+/** The bodies of the colored arrows: one pass per (color, line); `halo` paints them wider in the halo color. */
+function paintColorBodies(
+  painter: ArrowPainter,
+  groups: readonly BodyGroup[],
+  tokens: CanvasTokens,
+  zoom: number,
+  halo: string | null,
+): void {
+  const width = (tokens.arrow.width + (halo === null ? 0 : 2 * HALO_WIDTH)) / zoom;
+  for (const group of groups) {
+    const color = halo ?? group.color;
+    if (group.line === 'dashed') strokeDashed(painter, group, color, width, zoom);
+    else strokeBodies(painter, group, color, width);
+  }
+}
+
+/** The markers: filled ones fill, hollow and open ones outline; the halo is the wider outline in the halo color. */
+function paintMarkers(
+  painter: ArrowPainter,
+  groups: readonly MarkerGroup[],
+  tokens: CanvasTokens,
+  zoom: number,
+  pass: 'halo' | 'fill',
+): void {
+  for (const group of groups) {
+    const color = pass === 'halo' ? tokens.halo : (group.color ?? tokens.arrow.stroke);
+    if (group.marker === 'dot') {
+      paintDotsPass(painter, group.shapes, tokens, zoom, pass, color);
+      continue;
+    }
+    const outlined = isHollowMarker(group.marker) || group.marker === 'open-arrow';
+    const closed = group.marker !== 'open-arrow';
+    painter.beginPath();
+    for (const points of group.shapes) polyline(painter, points, closed);
+    painter.setAttr('lineJoin', 'round');
+    if (outlined) {
+      painter.setAttr('strokeStyle', color);
+      painter.setAttr(
+        'lineWidth',
+        (tokens.arrow.width + (pass === 'halo' ? 2 * HALO_WIDTH : 0)) / zoom,
+      );
+      painter.stroke();
+      continue;
+    }
+    painter.setAttr('fillStyle', color);
+    painter.fill();
+    if (pass === 'halo') {
+      painter.setAttr('strokeStyle', color);
+      painter.setAttr('lineWidth', (2 * HALO_WIDTH) / zoom);
+      painter.stroke();
+    }
+  }
+}
+
 /** The dots: a circle at each dot end, the halo ring in the halo pass and the filled one in the stroke pass. */
 function paintDotsPass(
   painter: ArrowPainter,
@@ -863,6 +968,7 @@ function paintDotsPass(
   tokens: CanvasTokens,
   zoom: number,
   pass: 'halo' | 'fill',
+  color?: string,
 ): void {
   if (dots.length === 0) return;
   painter.beginPath();
@@ -872,7 +978,10 @@ function paintDotsPass(
     painter.moveTo((x as number) + radius, y as number);
     painter.arc(x as number, y as number, radius, 0, 2 * Math.PI);
   }
-  painter.setAttr('fillStyle', pass === 'halo' ? tokens.halo : tokens.arrow.stroke);
+  painter.setAttr(
+    'fillStyle',
+    color ?? (pass === 'halo' ? tokens.halo : tokens.arrow.stroke),
+  );
   painter.fill();
 }
 
