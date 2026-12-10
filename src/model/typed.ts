@@ -1,5 +1,5 @@
 import { requireAnnotationOwner } from './arrows';
-import { fail } from './errors';
+import { fail, ModelError } from './errors';
 import { annotationWithLinked, checkRole } from './links';
 import { findById, moveItem, normalizeOptionalName, updateById } from './project';
 import { annotationOf, projectIndex } from './projectIndex';
@@ -213,6 +213,15 @@ export function addTypedAnnotation(
 export function withTypedAnnotation(p: Project, args: NewTypedAnnotationArgs): Project {
   if (projectIndex(p).annotations.has(args.id)) fail('duplicate-id', args.id);
   requireAnnotationOwner(p, args.markingId);
+  return { ...p, annotations: [...p.annotations, typedAnnotation(p, args)] };
+}
+
+/**
+ * The new typed annotation with its checks (layer, type, owner, role) and no id or marking check: the part of
+ * `withTypedAnnotation` that does not look for the annotation or its marking in `p`. A caller that builds one project
+ * with it (the placement's scratch annotation) is the one that knows the id is free and the marking exists.
+ */
+export function typedAnnotation(p: Project, args: NewTypedAnnotationArgs): Annotation {
   const layer = findById(p.layers, args.layerId);
   const resolved =
     findSpecType(p, args.type) ??
@@ -253,7 +262,7 @@ export function withTypedAnnotation(p: Project, args: NewTypedAnnotationArgs): P
     entries: [],
     ...(args.style === undefined ? {} : { style: args.style }),
   };
-  return { ...p, annotations: [...p.annotations, annotation] };
+  return annotation;
 }
 
 function updateValues(
@@ -472,18 +481,54 @@ export function setFieldValues(
   return updateValues(p, annotationId, (current, type, a) => {
     const next: Record<string, JsonValue> = { ...current };
     for (const [key, value] of Object.entries(values)) {
-      const path = toPath(key);
-      const checked = fieldValueOf(p, type, a.id, path, value);
-      const head = path[0] ?? key;
-      next[head] =
-        path.length === 1
-          ? followStyle(p, a, type, head, checked)
-          : writtenInside(p, a, type, next, path, checked);
-      const top = fieldOf(type, head);
-      if (top) assertUniqueRowIds(next[head], top);
+      writeFieldValue(p, a, type, next, key, value);
     }
     return next;
   });
+}
+
+/** Checks `value` for the field at `key` and writes it into `next` (the annotation's values being built). */
+function writeFieldValue(
+  p: Project,
+  a: Annotation,
+  type: SpecAnnotationType,
+  next: Record<string, JsonValue>,
+  key: string,
+  value: JsonValue,
+): void {
+  const path = toPath(key);
+  const checked = fieldValueOf(p, type, a.id, path, value);
+  const head = path[0] ?? key;
+  next[head] =
+    path.length === 1
+      ? followStyle(p, a, type, head, checked)
+      : writtenInside(p, a, type, next, path, checked);
+  const top = fieldOf(type, head);
+  if (top) assertUniqueRowIds(next[head], top);
+}
+
+/**
+ * The values of `annotation` (an annotation of `p`) after each `[key, value]` is set in order, one at a time with the
+ * rules of `setFieldValue`, and a value the field refuses (a `ModelError`) left out. The same values as a chain of
+ * `setFieldValue` calls that skips the refused ones, with no project version in between (the placement's defaults).
+ */
+export function acceptedFieldValues(
+  p: Project,
+  annotation: Annotation,
+  entries: Iterable<readonly [string, JsonValue]>,
+): TypedValues {
+  const type = requireType(p, annotation).type;
+  let current: Record<string, JsonValue> = { ...annotation.values };
+  for (const [key, value] of entries) {
+    const trial = { ...current };
+    try {
+      writeFieldValue(p, annotation, type, trial, key, value);
+      current = trial;
+    } catch (error) {
+      if (!(error instanceof ModelError)) throw error;
+    }
+  }
+  return current;
 }
 
 /** The top-level field a row operation works in: a `table`, or an `object` that holds tables (the key's first step). */

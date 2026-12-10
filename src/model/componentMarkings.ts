@@ -84,11 +84,14 @@ import { findSpecType, projectLayerFor } from './specLookup';
 import type { SlotReader } from './structure';
 import {
   addTypedAnnotation,
+  acceptedFieldValues,
   setFieldValue,
+  typedAnnotation,
   withTypedAnnotation,
   type NewTypedAnnotationArgs,
 } from './typed';
 import type {
+  JsonValue,
   Marking,
   MarkingAnchor,
   Project,
@@ -942,30 +945,47 @@ function initialValues(
     decorative: false,
     source: null,
   };
-  let next: Project = { ...p, markings: [...p.markings, scratch] };
-  next = withTypedAnnotation(next, {
+  // One write: the project with the scratch marking and its annotation (the checks of a `ref` field read both from
+  // the project). The preview and the given values are checked one at a time against it, in the order and with the
+  // rules `applyPreview` and `setFieldValue` had, and no project version is built for each value.
+  const annotation = typedAnnotation(p, {
     id: SCRATCH_ANNOTATION,
     markingId: SCRATCH_MARKING,
     layerId: layer.id,
     type: { specId: args.specId, typeId: args.typeId },
   });
-  next = applyPreview(
+  const next: Project = {
+    ...p,
+    markings: [...p.markings, scratch],
+    annotations: [...p.annotations, annotation],
+  };
+  const values = acceptedFieldValues(next, annotation, [
+    ...previewEntries(space.type, space.component, args.values, args.preview),
+    ...Object.entries(args.values ?? {}),
+  ]);
+  return drawingValues(
     next,
-    SCRATCH_ANNOTATION,
+    { ...annotation, values },
     space.type,
-    space.component,
-    args.values,
-    args.preview,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
+}
+
+/** The values `componentPlacement` measures with for a new instance (the tests compare them with the slow way). */
+export function initialPlacementValues(
+  p: Project,
+  catalog: ComponentCatalog,
+  args: PlacementArgs,
+  measure: TextMeasurer,
+  people?: PeopleLookup,
+): FieldValues | undefined {
+  return initialValues(
+    p,
+    placementSpace(p, catalog, args, measure, people),
+    args,
+    people,
   );
-  for (const [key, value] of Object.entries(args.values ?? {})) {
-    try {
-      next = setFieldValue(next, SCRATCH_ANNOTATION, key, value);
-    } catch (error) {
-      if (!(error instanceof ModelError)) throw error;
-    }
-  }
-  const annotation = annotationOf(next, SCRATCH_ANNOTATION);
-  return drawingValues(next, annotation, space.type, DEFAULT_LABEL_TEXTS, people).values;
 }
 
 /**
@@ -1521,18 +1541,31 @@ function applyPreview(
   mode: PreviewMode = 'all',
 ): Project {
   let next = p;
-  for (const field of type.fields) {
-    if (given !== undefined && field.key in given) continue;
-    if (!takesPreview(field, mode)) continue;
-    const preview = simplePreview(field, component);
-    if (preview === undefined) continue;
+  for (const [key, preview] of previewEntries(type, component, given, mode)) {
     try {
-      next = setFieldValue(next, annotationId, field.key, preview);
+      next = setFieldValue(next, annotationId, key, preview);
     } catch (error) {
       if (!(error instanceof ModelError)) throw error;
     }
   }
   return next;
+}
+
+/** The `[field key, preview value]` pairs a creation writes: the fields `mode` takes that the given values leave alone. */
+function previewEntries(
+  type: SpecAnnotationType,
+  component: ComponentFile,
+  given: TypedValues | undefined,
+  mode: PreviewMode = 'all',
+): (readonly [string, JsonValue])[] {
+  const entries: (readonly [string, JsonValue])[] = [];
+  for (const field of type.fields) {
+    if (given !== undefined && field.key in given) continue;
+    if (!takesPreview(field, mode)) continue;
+    const preview = simplePreview(field, component);
+    if (preview !== undefined) entries.push([field.key, preview]);
+  }
+  return entries;
 }
 
 /** How many times the creation measures with the anchor before it stops (decision 7 of #1893). */
