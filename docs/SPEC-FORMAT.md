@@ -62,7 +62,7 @@ Supporting files:
 - `examples/libraries/data-model/`: the **file formats** example (v20, no components): the `class` and `endpoint` types and two `fileFormats` with a `generate` and `parse` plugin each, an OpenAPI 3.0.3 YAML and a CSV of the attributes (see "File formats (`formatVersion` 20)").
 - `examples/libraries/sdui-backend/`: a small library package with a file format plugin (`fileFormats`, `sources` and `migrations`; see "Library: the package"). What each example shows is in `examples/README.md`.
 - `libraries/material3-compose/`: **ready-to-use** library (v26, not embedded: applied from the folder or the zip) of Material 3 for Jetpack Compose, with the composable of each type in `code` and `variants` where the variant switches the symbol; pinned to `compose.material3` 1.4.0.
-- `libraries/kotlin/`: **ready-to-use** library (v21, not embedded: the person applies it from the folder or the zip) of the Kotlin declarations, with eleven class, object and interface types, each with a component and a document, and a general `conventions` document (`documents`); the properties are reference targets with the `data-field` tag. The folders of `libraries/` are in [`libraries/README.md`](../libraries/README.md).
+- `libraries/kotlin/`: **ready-to-use** library (v40, not embedded: the person applies it from the folder or the zip) of the Kotlin declarations, with eleven class, object and interface types, each with a component and a document, and a general `conventions` document (`documents`); the properties are reference targets with the `data-field` tag. The folders of `libraries/` are in [`libraries/README.md`](../libraries/README.md).
 
 ## File format
 
