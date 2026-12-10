@@ -81,8 +81,8 @@ export function runOf(result: readonly DesignFinding[] | CheckRun): CheckRun {
 
 /**
  * The registered runners, by check code: the four spacing checks of DA2, the alignment and primary-action checks of
- * DA3 and the contrast, text-size and type-scale checks of DA4 and the overlap check of C1; the accessibility ones run through the adapter of
- * `accessibility.ts`, not here.
+ * DA3, the contrast, text-size and type-scale checks of DA4 and the overlap check of C1. The accessibility ones run
+ * through the adapter of `accessibility.ts`, not here.
  */
 export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map<string, CheckRunner>([
   ['spacing-off-scale', spacingOffScale],

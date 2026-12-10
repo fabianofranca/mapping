@@ -29,8 +29,9 @@ interface Box {
 
 /**
  * Does the library lay the members of the set out with overlap allowed? A slot with no layout of its own (absent or
- * `none`: each child keeps its own rectangle) or one taken out of the flow (`position: "absolute"`, decision 6 of
- * #2913) is the library saying the children may meet. The container itself and a set with no slot are not.
+ * `none`: each child keeps its own rectangle) is the library saying the children may meet. A slot taken out of the
+ * flow of its parent (`position: "absolute"`, decision 6 of #2913) still places its children by its own layout, so it
+ * is not exempt by that alone. The container itself and a set with no slot are not exempt either.
  */
 function overlapAllowed(
   project: Project,
@@ -40,7 +41,7 @@ function overlapAllowed(
 ): boolean {
   const slot = slotTemplateOf(project, set, drawings, catalog);
   if (slot === undefined) return false;
-  return slot.position === 'absolute' || (slot.layout?.type ?? 'none') === 'none';
+  return (slot.layout?.type ?? 'none') === 'none';
 }
 
 /** The length two spans `[a0, a1]` and `[b0, b1]` share (negative when apart). */

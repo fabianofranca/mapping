@@ -301,10 +301,19 @@ describe.each(SCREEN_LIBRARIES)('overlap, library $id', (lib: ScreenLibrary) => 
       expect(run(built, { catalog: explicit }).findings).toEqual([]);
     });
 
-    it('leaves out the members of a slot taken out of the flow (absolute)', () => {
+    it('still counts the members of a slot taken out of the flow that lays them out itself', () => {
       const built = inSlot();
       const absolute = withSlots(built.catalog, (slot) => ({
         ...slot,
+        position: 'absolute',
+      }));
+      expect(run(built, { catalog: absolute }).findings).toHaveLength(1);
+    });
+
+    it('leaves out the members of an absolute slot with no layout of its own', () => {
+      const built = inSlot();
+      const absolute = withSlots(built.catalog, (slot) => ({
+        ...withoutLayout(slot),
         position: 'absolute',
       }));
       expect(run(built, { catalog: absolute }).findings).toEqual([]);
