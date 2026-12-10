@@ -18,8 +18,10 @@ const DB_VERSION = 1;
 export interface GitRepoHandle extends DirectoryHandleLike {
   resolve(possibleDescendant: DirectoryHandleLike): Promise<string[] | null>;
   /** Absent on handles the browser cannot query: the read is attempted anyway. */
-  queryPermission?(descriptor: { mode: 'read' }): Promise<FolderPermission>;
-  requestPermission?(descriptor: { mode: 'read' }): Promise<FolderPermission>;
+  queryPermission?(descriptor: { mode: 'read' | 'readwrite' }): Promise<FolderPermission>;
+  requestPermission?(descriptor: {
+    mode: 'read' | 'readwrite';
+  }): Promise<FolderPermission>;
 }
 
 export type RepoFolderResult =
@@ -48,6 +50,17 @@ export interface GitRepoFolders {
   pick(projectId: string, project: DirectoryHandleLike): Promise<PickRepoFolderResult>;
   /** `requestPermission({ mode: 'read' })` (also only from a click); `true` if granted. */
   request(projectId: string): Promise<boolean>;
+  /**
+   * The write permission (`queryPermission({ mode: 'readwrite' })`): `granted` when the `.git` is in
+   * the project folder itself (the writer uses the project's handle, already `readwrite`);
+   * `unavailable` with no connected folder or a handle that cannot be queried or asked.
+   */
+  canWrite(
+    projectId: string,
+    project: DirectoryHandleLike,
+  ): Promise<'granted' | 'prompt' | 'denied' | 'unavailable'>;
+  /** `requestPermission({ mode: 'readwrite' })` (only from a click); `true` if granted. */
+  allowWrite(projectId: string, project: DirectoryHandleLike): Promise<boolean>;
 }
 
 /** The folders' database, behind a small interface for the tests. */
@@ -117,6 +130,17 @@ async function isGranted(handle: GitRepoHandle): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** A handle that can be queried and asked for the `readwrite` permission. */
+function canAskWrite(
+  handle: GitRepoHandle | null,
+): handle is GitRepoHandle &
+  Required<Pick<GitRepoHandle, 'queryPermission' | 'requestPermission'>> {
+  return (
+    typeof handle?.queryPermission === 'function' &&
+    typeof handle.requestPermission === 'function'
+  );
 }
 
 /** Checks a folder against the project folder: it must contain it and hold a `.git`. */
@@ -215,6 +239,28 @@ export function createGitRepoFolders(deps: GitRepoFolderDeps = {}): GitRepoFolde
       const checked = await checkRepo(handle, project);
       if (checked.status === 'ok') await remember(projectId, handle);
       return checked;
+    },
+
+    async canWrite(projectId, project) {
+      if (await inProject(project)) return 'granted';
+      const handle = await handleOf(projectId);
+      if (!canAskWrite(handle)) return 'unavailable';
+      try {
+        return await handle.queryPermission({ mode: 'readwrite' });
+      } catch {
+        return 'unavailable';
+      }
+    },
+
+    async allowWrite(projectId, project) {
+      if (await inProject(project)) return true;
+      const handle = await handleOf(projectId);
+      if (!canAskWrite(handle)) return false;
+      try {
+        return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted';
+      } catch {
+        return false;
+      }
     },
 
     async request(projectId) {

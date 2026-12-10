@@ -159,3 +159,70 @@ export function parseTree(content: Uint8Array): GitTreeEntry[] {
   }
   return entries;
 }
+
+// ------------------------------------------------------------------------------------ serializers
+
+const encoder = new TextEncoder();
+
+/** The bytes git compares in a tree: the name, with a `/` after a folder's. */
+function treeSortKey(entry: Pick<GitTreeEntry, 'mode' | 'name'>): Uint8Array {
+  const isFolder = entry.mode === '40000' || entry.mode === '040000';
+  return encoder.encode(isFolder ? `${entry.name}/` : entry.name);
+}
+
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return a.length - b.length;
+}
+
+/**
+ * A tree's content, entries sorted as git sorts them (a folder compares as `name/`), each as
+ * `<mode> <name>\0<20 bytes>`. A folder's mode is written without a leading zero (`40000`).
+ */
+export function serializeTree(
+  entries: readonly Pick<GitTreeEntry, 'mode' | 'name' | 'hash'>[],
+): Uint8Array {
+  const sorted = entries
+    .map((entry) => ({ entry, key: treeSortKey(entry) }))
+    .sort((a, b) => compareBytes(a.key, b.key));
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (const { entry } of sorted) {
+    const mode = entry.mode === '040000' ? '40000' : entry.mode;
+    const head = encoder.encode(`${mode} ${entry.name}\0`);
+    const part = new Uint8Array(head.length + 20);
+    part.set(head, 0);
+    part.set(hexToBytes(entry.hash), head.length);
+    parts.push(part);
+    total += part.length;
+  }
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out;
+}
+
+function identityLine(key: string, who: GitIdentity): string {
+  return `${key} ${who.name} <${who.email}> ${who.timestamp} ${who.timezone}\n`;
+}
+
+/**
+ * A commit's content: `tree`, the `parent`s, `author`, `committer`, a blank line and the message.
+ * A message that does not end with a newline gets one; an empty one writes only the blank line.
+ */
+export function serializeCommit(commit: GitCommit): Uint8Array {
+  let text = `tree ${commit.tree}\n`;
+  for (const parent of commit.parents) text += `parent ${parent}\n`;
+  text += identityLine('author', commit.author);
+  text += identityLine('committer', commit.committer);
+  const message = commit.message;
+  text += `\n${message === '' || message.endsWith('\n') ? message : `${message}\n`}`;
+  return encoder.encode(text);
+}
