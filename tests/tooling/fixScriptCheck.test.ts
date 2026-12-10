@@ -42,6 +42,16 @@ describe('SC1 — script check before a second product fix', () => {
     expect(scriptCheck()).toContain('"Defeitos pendentes"');
   });
 
+  it('the Severity paragraph does not send a low closed by the script check to a retest', () => {
+    const sev = between(fixPhase, '**Severity and retest', 'On the second failure');
+    expect(sev).toContain('the script check above does not close as `roteiro`');
+  });
+
+  it('the script check keeps the owner call and the all-esperado round without a retest', () => {
+    expect(scriptCheck()).toContain('still goes to that call');
+    expect(scriptCheck()).toContain('leads to the closing like an all-low round');
+  });
+
   it('the acceptance criterion names the script check line and "On the second failure" stays last', () => {
     expect(fixPhase).toContain(
       'each repeat or unreproduced finding has its `Script check:` line',
