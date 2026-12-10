@@ -856,7 +856,9 @@ describe('layout list: maximize (CP4, #4368)', () => {
     };
     const catalog: Catalog = {
       ...base,
-      documents: [{ id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null }],
+      documents: [
+        { id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null, topics: [] },
+      ],
       formats: [format],
     };
     const { user } = view({ layout: 'list' }, catalog);
