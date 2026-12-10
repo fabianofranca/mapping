@@ -1,7 +1,7 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
-import { accessibilityFindings } from './accessibility';
+import { ACCESSIBILITY_CHECKS, accessibilityFindings } from './accessibility';
 import {
   DESIGN_CHECKS,
   INPUT_SKIPS,
@@ -37,13 +37,6 @@ export * from './types';
 export * from './checks';
 export * from './scope';
 export * from './accessibility';
-
-/** The accessibility checks run through the adapter, not through a runner. */
-export const ACCESSIBILITY_CHECKS: ReadonlySet<string> = new Set([
-  'touch-target-small',
-  'touch-target-overlap',
-  'accessible-label-missing',
-]);
 
 /** The checks of the run: the codes of `context.checks` that exist, in the order of the list; all without `checks`. */
 function pickChecks(codes: readonly string[] | undefined): readonly DesignCheck[] {
@@ -213,3 +206,4 @@ export function auditContainer(
 
 export * from './siblings';
 export * from './texts';
+export * from './news';
