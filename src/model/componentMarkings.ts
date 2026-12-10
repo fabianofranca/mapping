@@ -1678,6 +1678,48 @@ export function slotReader(
 }
 
 /**
+ * The new component marking, with no named parent, is materialized (stage #3087): it already took the parent the geometry gives, of either
+ * nature (the creation rule, in `addTypedAnnotation`); the parent the caller named replaces it. The slot goes
+ * along when the parent has several: the one asked for, else the one the geometry gives.
+ */
+function storeStructure(
+  created: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  args: NewComponentArgs,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
+): Project {
+  const marking = markingOf(created, args.markingId);
+  const parentId = args.parentId ?? marking.parentId;
+  if (parentId === null) return created;
+  const parent = markingOf(created, parentId);
+  const staged: Project = {
+    ...created,
+    markings: created.markings.map((m) => (m.id === marking.id ? { ...m, parentId } : m)),
+  };
+  const keys = namedSlotsOf(staged, catalog, parent);
+  const asked = args.parentId === null ? undefined : args.slot;
+  if (asked !== undefined && keys.length > 0 && !keys.includes(asked)) {
+    fail('invalid-parent', asked);
+  }
+  const slot =
+    asked !== undefined && keys.length > 0
+      ? asked
+      : slotReader(catalog, measure, people)(staged, parentId, marking.id);
+  const stored: Project =
+    slot === undefined
+      ? staged
+      : {
+          ...staged,
+          markings: staged.markings.map((m) =>
+            m.id === marking.id ? { ...m, slot } : m,
+          ),
+        };
+  return settleFrom(created, stored);
+}
+
+/**
  * The new marking, appended with the named parent. A decorative one is born first among its siblings, which
  * today is decided at the observation stage (`createMarking`): that path keeps its first settle, so the order
  * stays the one it always had; the others skip it.
@@ -1857,7 +1899,13 @@ export function addComponentMarking(
   };
   let next =
     args.parentId === null
-      ? addTypedAnnotation(createMarking(p, newArgs, options), typed)
+      ? storeStructure(
+          addTypedAnnotation(createMarking(p, newArgs, options), typed),
+          catalog,
+          measure,
+          args,
+          people,
+        )
       : createInSlot(p, catalog, measure, args, newArgs, options, typed, people);
   next = applyPreview(
     next,
