@@ -14,12 +14,26 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPerson,
   personFilePath,
+  projectIndex,
   serialize,
   serializePerson,
+  type Project,
 } from '../../src/model';
+import { runBatch, type BatchIo } from '../../mcp/batch';
+import { projectSizeDifferences } from '../../mcp/drawings';
+import { Refs } from '../../mcp/items';
+import type { Operation } from '../../mcp/operations';
 import { createServer } from '../../mcp/server';
 import { Roots } from '../../mcp/paths';
 import { drawingKeyOfLoaded, findProject, loadProject } from '../../mcp/projects';
+import {
+  BAR_COMPONENT_JSON,
+  BAR_EMAIL,
+  BAR_MENTION,
+  BAR_SPEC,
+  BAR_SPEC_JSON,
+  barLibrary,
+} from '../support/barNamesLibrary';
 import { HUMAN, seedThread } from './threadSupport';
 import { peopleLibrary, SPEC_ID } from '../support/peopleMentionsLibrary';
 
@@ -195,5 +209,128 @@ describe('the drawing key follows the people', () => {
     expect(before).toBeDefined();
     expect(after).toBeDefined();
     expect(after).not.toBe(before);
+  });
+});
+
+// The batch and the tree read measure with the names (stage #4752, B1, decision 14): the `bar` component of
+// `tests/support/barNamesLibrary.ts` keeps a minimum width that follows the text it draws, and its note holds a long
+// address that the profile names `Ana`. A batch that moves it to the far edge of the image ends with the box flush
+// against that edge at the width of `@Ana`, never at the address's; the project then has no `size-differs`, and
+// `get_tree` reads the slot a child is in with the same names.
+describe('the batch and get_tree measure with the names', () => {
+  const names = join(base, 'names');
+  const IMAGE = 1000;
+  const io = (): BatchIo => ({
+    readSource: () => Promise.reject(new Error('no files')),
+    readSpecInput: () => Promise.reject(new Error('no spec input')),
+    takenImageFiles: new Set<string>(),
+    now: () => new Date(AT),
+  });
+  const op = (value: Record<string, unknown>): Operation => value as unknown as Operation;
+  const markingOf = (p: Project, id: string) => projectIndex(p).markings.get(id)!;
+
+  beforeAll(() => {
+    const specDir = join(names, 'specs', BAR_SPEC);
+    mkdirSync(join(specDir, 'components'), { recursive: true });
+    writeFileSync(join(specDir, `${BAR_SPEC}.spec.json`), JSON.stringify(BAR_SPEC_JSON));
+    writeFileSync(
+      join(specDir, 'components', 'bar.json'),
+      JSON.stringify(BAR_COMPONENT_JSON),
+    );
+    mkdirSync(join(names, 'images'), { recursive: true });
+    writeFileSync(join(names, 'images', 'screen.png'), Buffer.from([0]));
+    writeFileSync(join(names, 'mapping.json'), serialize(barLibrary().base));
+    const person = createPerson({
+      id: ID_ANA,
+      name: 'Ana',
+      email: BAR_EMAIL,
+      role: 'Designer',
+      at: AT,
+    });
+    mkdirSync(join(names, 'people'), { recursive: true });
+    writeFileSync(join(names, personFilePath(ID_ANA)), serializePerson(person));
+  });
+
+  const operations = (): Operation[] => [
+    op({
+      op: 'add_container',
+      as: '$screen',
+      width: IMAGE,
+      height: 600,
+      background: '#FFFFFF',
+    }),
+    op({
+      op: 'create_marking',
+      as: '$bar',
+      container: '$screen',
+      rect: { x: 20, y: 20, width: 10, height: 10 },
+      annotation: { type: `${BAR_SPEC}/bar`, values: { note: BAR_MENTION } },
+    }),
+    // Asked flush against the far edge: the box slides back by the width the layout gives it.
+    op({
+      op: 'update_marking',
+      marking: '$bar',
+      rect: { x: IMAGE - 5, y: 30, width: 10, height: 10 },
+    }),
+  ];
+
+  async function run() {
+    const roots = new Roots([base]);
+    const loaded = await loadProject(roots, await findProject(roots, 'names'));
+    expect(loaded.people?.get(BAR_EMAIL)).toBe('Ana');
+    const result = await runBatch(loaded, operations(), io());
+    expect(result.errors).toEqual([]);
+    return { loaded, result };
+  }
+
+  it('moves a component to the far edge with the width of @Ana and leaves no size-differs', async () => {
+    const { loaded, result } = await run();
+    const bar = result.project.markings.at(-1)!;
+    expect(bar.rect.x + bar.rect.width).toBe(IMAGE);
+    // The same batch with the emails (no lookup) gives a wider box: the names are what shrank it.
+    const bare = await runBatch({ ...loaded, people: undefined }, operations(), io());
+    expect(bare.errors).toEqual([]);
+    expect(bar.rect.width).toBeLessThan(bare.project.markings.at(-1)!.rect.width);
+    expect(projectSizeDifferences({ ...loaded, project: result.project }).size).toBe(0);
+  });
+
+  it('reads the slot of a child the way the names place it', async () => {
+    const { loaded, result } = await run();
+    const bar = result.project.markings.at(-1)!;
+    const child = {
+      ...bar,
+      id: 'K1',
+      parentId: bar.id,
+      rect: {
+        x: bar.rect.x + bar.rect.width - 25,
+        y: bar.rect.y + 5,
+        width: 10,
+        height: 10,
+      },
+    };
+    const { slot, ...unstored } = child as typeof child & { slot?: string };
+    void slot;
+    const annotation = result.project.annotations.find((a) => a.markingId === bar.id)!;
+    const withChild: Project = {
+      ...result.project,
+      markings: [...result.project.markings, unstored],
+      annotations: [
+        ...result.project.annotations,
+        { ...annotation, id: 'A_K1', markingId: 'K1', values: { note: 'x' } },
+      ],
+    };
+    writeFileSync(join(names, 'mapping.json'), serialize(withChild));
+    try {
+      const refs = new Refs({ ...loaded, project: withChild });
+      const out = await call<{ trees: { tree: unknown }[] }>('get_tree', {
+        project: 'names',
+        ref: refs.ref('m', bar.id),
+      });
+      expect(out.isError, JSON.stringify(out.data)).toBe(false);
+      expect(markingOf(withChild, 'K1').parentId).toBe(bar.id);
+      expect(JSON.stringify(out.data.trees[0]!.tree)).toContain('"slot":"after"');
+    } finally {
+      writeFileSync(join(names, 'mapping.json'), serialize(barLibrary().base));
+    }
   });
 });

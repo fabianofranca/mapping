@@ -123,6 +123,8 @@ export interface CanvasTokens {
     readonly glyphGap: number;
     readonly charWidth: number;
   };
+  /** Ring of a recognized long press: `color-accent` and the finger target `size-touch` (screen px). */
+  readonly pressRing: { readonly color: string; readonly size: number };
   /**
    * Ring of the markings that mention or assign the current person (stage #4149, MN7): the width
    * (`size-cv-mention-ring`, screen px) and the person colors (`color-avatar-<name>`).
@@ -234,6 +236,7 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
       glyphGap: number(read, '--size-cv-pin-glyph-gap'),
       charWidth: number(read, '--size-cv-pin-char'),
     },
+    pressRing: { color: read('--color-accent'), size: number(read, '--size-touch') },
     mentionRing: {
       width: number(read, '--size-cv-mention-ring'),
       colors: Object.fromEntries(

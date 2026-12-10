@@ -34,23 +34,24 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `libraries/kotlin/`
 
-**What it is.** Kotlin declarations as annotation types: class, data class, sealed class, enum class, value class, annotation class, object, data object, interface, sealed interface and fun interface. Each one is a modern class-diagram card (version 5), in light and dark.
+**What it is.** Kotlin declarations as annotation types: class, data class, sealed class, enum class, value class, annotation class, object, data object, interface, sealed interface and fun interface. Each one is a modern class-diagram card, in light and dark, and a **Relation** arrow type draws the relations between them (version 6).
 
-**How to open.** It is not embedded. **Specializations** › **Apply folder…** (or **Apply zip…** with a zip of the folder). Without a project: **Open library**. Already applied and with data: `examples/suggestions-kotlin.zip`.
+**How to open.** It is not embedded. **Specializations** › **Apply folder…** (or **Apply zip…** with a zip of the folder). Without a project: **Open library**. Already applied and with data: `examples/suggestions-kotlin.zip` and `examples/relations-kotlin.zip`.
 
 **What you can see.**
 
-- Two layers (`kotlin-classes` and `kotlin-interfaces`) with eleven types, each with a component, a document and an example.
+- Two layers (`kotlin-classes` and `kotlin-interfaces`) with eleven declaration types, each with a component, a document and an example, and the **Relation** arrow type (no component) in the first one.
+- The **Relation** type (`appliesTo: ["arrow"]`): one `kind` field (`extends`, `implements`, `composition`, `aggregation`, `association`, `dependency`) and `arrows.variants`, so the arrow takes its markers, line and color from the kind (`hollow-triangle` at the parent, `diamond` and `hollow-diamond` at the whole, `dot` and `open-arrow`, with the `accent-interface`, `accent-class` and `muted` tokens). The arrow's name is the label (`docs/relation.md`).
 - Two drawing modes, `light` and `dark`, declared as design tokens (`surface`, `card`, `card-border`, `ink`, `body`, `muted`, `soft`, `divider`, `footer`, `accent-class`, `accent-interface`, `shadow`): a project or container in dark mode draws dark cards, and the Catalog and `render_catalog` show both.
 - A fixed card width (240) with a `hug` height: the card follows its content, never overflows and never stretches to the image edge after an edit. Updating a project from version 4 is additive: no step, the cards are laid out again at 240 wide.
 - Multi-column tables: **Properties**, **Functions**, **Supertypes** and **Constants** (enum class), drawn by `repeat`, with the height measured by the number of rows.
 - References between declarations: the `outer` field (**Declared in**) and the `typeRef` column (**Mapped type**) are `ref` fields that accept the `kotlin-type` tag. Each **Properties** row is a reference target with the tags `data-field` and `kotlin-property`, named by the `name` column (`rowLabel`).
 - Text suggestions: the **Type** column of **Properties** has `suggestions` (`String`, `Int`, `List`…), which do not restrict the value.
 - Mapped targets in the list: `linkedRef` links the **Type** column to the **Mapped type** column; choosing a declaration saves the text and the reference together, in one undo entry.
-- One library document (`documents`): **Conventions**, with how the declarations are mapped, the `ref` fields that accept `kotlin-type` and how an agent reads them (`refs` and `backlinks`), listed under **Documents** in the Catalog.
+- One library document (`documents`): **Conventions**, with how the declarations are mapped, the `ref` fields that accept `kotlin-type`, how an agent reads them (`refs` and `backlinks`) and the **Relations** section; the type document `docs/relation.md` teaches the six kinds. Both are listed in the Catalog.
 - `enum` with a default value (visibility, modality) and components with `$switch`, `$if`, `$concat`, `$has` and `$field` with `default`, `$token` colors with `alpha` and a two-layer `shadow`.
 
-**Scripts.** R14.
+**Scripts.** R14, R100.
 
 ### `libraries/material3-compose/`
 
@@ -88,7 +89,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **What you can see.**
 
-- The type that only applies to an arrow (`appliesTo: arrow`): the **Transition** only shows up when an arrow is selected, with the **Condition** and **Event** fields. No other library has an arrow-only type.
+- The type that only applies to an arrow (`appliesTo: arrow`): the **Transition** only shows up when an arrow is selected, with the **Condition** and **Event** fields. The only other arrow-only type is the Kotlin library's **Relation**, which also declares the look of its arrows.
 - The **Event** is a floating marking with a component: a purple header with the event name and one row per property, drawn by the `repeat` node (the `properties` field).
 - One document per type (`docs/event.md`, `docs/transition.md`) and one named example on each.
 - A library document (`documents`, `docs/conventions.md`, `formatVersion` 21): the event conventions, listed under **Documents** in the Catalog and read by the MCP with `get_library_document`.
@@ -105,7 +106,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 **What you can see.**
 
 - The file format `sdui` (`fileFormats`, scope `container`): the plugin `plugins/sdui.js` reads an SDUI JSON into a container with the screen size and background, the components as markings, the children of a Column in its slot, a bottom bar anchored at the bottom and the FAB at its corner, and writes the container back as the same JSON. The example `examples/home.sdui.json` round-trips (`validate_library` checks it). A `modal` is left out with a warning (no sheet and no scrim).
-- The matches with the external system (`sources`): `slot` and `ignore` on the type, the `id` of a non-executable system (`figma`), and `path` and `values` on the fields and on a table column, as plain data the plugin reads.
+- The matches with the external system (`sources`): `slot` and `ignore` on the type, the `id` of a non-executable system (`design-tool`), and `path` and `values` on the fields and on a table column, as plain data the plugin reads.
 - The version contract (`migrations`): a migration from version 1 to 2 with the six steps (`rename-type`, `rename-field`, `map-values`, `fill-field`, `remove-field`, `remove-type` in `convert` and in `delete`).
 - The **Endpoint** type: `appliesTo: marking`, `linkedRef` (the response type text saves the link together), and a table with `number`, `date`, `enum` with an origin and `ref` that accepts `free` columns.
 - A container with `background` (`containers[].background`).
@@ -133,14 +134,14 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `examples/libraries/drawing-keys/`
 
-**What it is.** The example of the **drawing keys** that the format gained after the faithful components. Today it has five types, **Icon holes** (fields `icon` and `tint`), **Tag** (fields `label`, `tone` and `spacing`), **Pressed button** (fields `label` and `state`), **Flag** (fields `label` and `disabled`) and **Spinner** (field `size`), drawn with the icons file in `formatVersion` 3 (`icons/icons.json`: `ring`, `square-hole` and `star-evenodd`, written by hand, plus five icons that the MCP tool `import_icons` imported from `tests/fixtures/svg-icons/`: `icon-current-color`, `icon-figma-evenodd`, `icon-flag`, `icon-shapes` and `icon-stroked`).
+**What it is.** The example of the **drawing keys** that the format gained after the faithful components. Today it has five types, **Icon holes** (fields `icon` and `tint`), **Tag** (fields `label`, `tone` and `spacing`), **Pressed button** (fields `label` and `state`), **Flag** (fields `label` and `disabled`) and **Spinner** (field `size`), drawn with the icons file in `formatVersion` 3 (`icons/icons.json`: `ring`, `square-hole` and `star-evenodd`, written by hand, plus five icons that the MCP tool `import_icons` imported from `tests/fixtures/svg-icons/`: `icon-current-color`, `icon-evenodd-export`, `icon-flag`, `icon-shapes` and `icon-stroked`).
 
 **How to open.** **Specializations** › **Apply folder…** and pick the folder. Mark an Icon holes and change `icon` and `tint`.
 
 **What you can see.**
 
 - The `fillRule` of an icon path (icons file `formatVersion` 3): the three icons are `"fillRule": "evenodd"`, so the ring's inner circle, the square's hole and the middle of the self-intersecting star are cut out and the tile's gray shows through. The same icon with the default `nonzero` would be filled.
-- The icons that came in through `import_icons` (the SVG import, FG3): `icon-figma-evenodd` keeps its `evenodd` hole, `icon-current-color`, `icon-shapes` and `icon-stroked` follow the `tint` (one color), and `icon-flag` keeps its three literal colors and its own `viewBox`. Point the `icon` field at one of them in the file to see it.
+- The icons that came in through `import_icons` (the SVG import, FG3): `icon-evenodd-export` keeps its `evenodd` hole, `icon-current-color`, `icon-shapes` and `icon-stroked` follow the `tint` (one color), and `icon-flag` keeps its three literal colors and its own `viewBox`. Point the `icon` field at one of them in the file to see it.
 - The Tag (FG4): the letter spacing in percent (`"-1%"`, `"4%"`, `"8%"` from the `spacing` field), the `padding` items from a token (`tag-padding`) and the `sizing` height from a token (`tag-height`); change the drawing mode (`compact`/`comfortable`) and the tag changes size.
 - The Pressed button (FG5): `scale` 0.96 on the template root when `state` is `pressed`, an expression on the field. The drawing shrinks around the box center and the layout does not change; the embedded Flag (a `component` node) scales along with the root.
 - The Flag (FG5): `filter: { "grayscale": 1 }` on the root when `disabled` is `true`, so the whole flag draws gray (CSS `grayscale()`; drawing only).
@@ -384,7 +385,7 @@ To apply a loose file: **Specializations** › **Apply specialization…**. The 
 
 **What you can see.**
 
-- The proposal **Checkout from Figma**: creates the Events layer and the **Confirmation** image (with the **Success message** marking), swaps the Cart image, renames the **Header**, moves the **Pay button**, creates the **Coupon field** (with an Input annotation), removes the **Promotion banner** and touches annotations.
+- The proposal **Checkout from the design**: creates the Events layer and the **Confirmation** image (with the **Success message** marking), swaps the Cart image, renames the **Header**, moves the **Pay button**, creates the **Coupon field** (with an Input annotation), removes the **Promotion banner** and touches annotations.
 - The **Current** × **Proposed** view, the decision marks, the name conflict (rename before reviewing), the lock on the locked **Pay button**, the note to the agent, **Apply accepted** and the one-step undo.
 - **Export** with the proposal open and **Delete proposal…**.
 
@@ -413,6 +414,20 @@ To apply a loose file: **Specializations** › **Apply specialization…**. The 
 - The mapped targets in the list: **Address** shows up before the fixed suggestions, and choosing it saves the text and the **Mapped type** together, undone with one `Ctrl+Z`.
 
 **Scripts.** R14.
+
+### `examples/relations-kotlin.zip`
+
+**What it is.** The **Kotlin Relations** project: one container with a plain background (the `surface` token) and twelve Kotlin cards in six pairs, joined by six named arrows that carry the **Relation** annotation of the Kotlin library (version 6): `extends`, `implements`, `items · 1..*`, `players · 0..*`, `customer · 1` and `uses`.
+
+**How to open.** **Open zip** with the file. Select an arrow and open **Details** (`Ctrl+Shift+3`).
+
+**What you can see.**
+
+- Each arrow drawn with the look of its **Kind**: a solid line with a hollow triangle (`extends`), the same dashed (`implements`), a filled diamond (`composition`), a hollow diamond (`aggregation`), a dot with an open arrow (`association`) and the same dashed (`dependency`), in the red, purple and slate of the library's tokens.
+- The arrow's name as its label, with the chip border in the relation's color.
+- Changing the **Kind** of an arrow changes its look at once; the project's or the container's drawing mode (`light` or `dark`) changes the colors.
+
+**Scripts.** R100.
 
 ### `examples/material3-compose.zip`
 
@@ -445,45 +460,46 @@ When one exists, the example is from `libraries/`. The features of the file form
 
 ### Specialization
 
-| Feature                                                                           | Where to see it                                                                                                           |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `string`                                                                          | Note: `text` (`notes`); Class: `name` (`kotlin`)                                                                          |
-| `number`                                                                          | `surface.tonalElevation` (`material3-compose`); `endpoint.timeoutMs` (`data-model.json`)                                  |
-| `date`                                                                            | `class.reviewedAt` (`data-model.json`); `since` column of `endpoint.params` (`sdui-backend`)                              |
-| `enum` and boolean as `enum`                                                      | `button.enabled` and `button.style` (`material3-compose`); class visibility (`kotlin`)                                    |
-| `table`                                                                           | Note: `rows` (`notes`); Properties and Functions (`kotlin`); `action.parameters` (`sdui.json`)                            |
-| `ref` and `accepts`                                                               | `outer` and **Mapped type** (`kotlin`); `input.data` with `free` (`sdui.json`)                                            |
-| `color` field and `color` table column                                            | Tag `color` and the `legend` column `color` (`type-styles`)                                                               |
-| `icon` field and `icon` table column                                              | Tag `icon` and the `legend` column `icon` (`type-styles`)                                                                 |
-| `appearance` on a field (linked or copied)                                        | Tag `notes` (`type-styles`)                                                                                               |
-| `styles` on a type (example styles)                                               | Tag: **Success** and **Warning** (`type-styles`)                                                                          |
-| `$style.name` in a component                                                      | Tag, the text after the label (`type-styles`)                                                                             |
-| Tags (`tags`) and `rowLabel`                                                      | Properties with `data-field` and `kotlin-property` (`kotlin`); `class.attributes` (`data-model.json`)                     |
-| `suggestions`                                                                     | **Type** column of Properties (`kotlin`); icon fields (`material3-compose`)                                               |
-| `linkedRef`                                                                       | **Type** columns of Properties and Supertypes (`kotlin`); `examples/suggestions-kotlin.zip` shows the use                 |
-| Relations: `allowedChildren` and `requiresOwner`                                  | `button` and `action` (`sdui.json`)                                                                                       |
-| References between types                                                          | **Declared in** and **Supertypes** (`kotlin`); `input.data` points to the Data model (`sdui.json` with `data-model.json`) |
-| `platforms` and `repo` (`url`, `urlTemplate`, `ref`)                              | `compose` pinned to a commit (`material3-compose`); `android`, `ios` and `bff` (`sdui.json`)                              |
-| `code`: `symbol`, `path`, `params`, `values`, `notes`                             | All types (`material3-compose`); `button` and `input` on three platforms (`sdui.json`)                                    |
-| `variants` in `code`                                                              | `button.style` and 25 other types (`material3-compose`); the variants table in the Catalog                                |
-| `containers` (ready-made sizes)                                                   | Phone, Large phone, Tablet and Desktop (`material3-compose`); `background` on Phone (`sdui-backend`)                      |
-| `containerClasses` (chosen and computed sets) and `classes` on a ready-made size  | `platform` and `window`; Phone and Web desktop (`sdui-backend`)                                                           |
-| `appliesIn` (classes a type is meant for)                                         | Bottom sheet and FAB (`sdui-backend`)                                                                                     |
-| `$container.*` in a component                                                     | `sdui-column` padding by `$container.window` (`sdui-backend`)                                                             |
-| `documents` (library documents)                                                   | `docs/conventions.md` (`analytics`), under **Documents** in the Catalog                                                   |
-| `tokens` as named values (`$value` wrapper, alias) and `$tokens` in `suggestions` | The `events` group (`analytics`)                                                                                          |
-| `accessibility.variants` (role per case)                                          | `sdui-button` `mode` `link` (`sdui-backend`)                                                                              |
-| `fonts`                                                                           | Roboto 400 and 500 as `.woff2` (`material3-compose`)                                                                      |
-| Floating type (`floating`)                                                        | Note (`notes`); Event (`analytics`)                                                                                       |
-| `appliesTo`                                                                       | Transition, arrow only (`analytics`); Endpoint, marking only (`sdui-backend`)                                             |
-| `component`, `doc` and `examples` (library package)                               | All the folders in `libraries/` and `analytics`                                                                           |
-| `sources` (plain data for a plugin) and a file format with components             | `sdui-backend`                                                                                                            |
-| `dom` file format (measured layout)                                               | `measured`                                                                                                                |
-| `migrations`                                                                      | `sdui-backend`; `sdui.json` and `roles-migration.json` (role steps)                                                       |
-| `formatVersion` 1                                                                 | `data-model.json`                                                                                                         |
-| `formatVersion` 4 and 5                                                           | `sdui-backend` (4); `sdui.json` (5)                                                                                       |
-| `formatVersion` 6 to 9                                                            | `notes` and `analytics` (7); `kotlin` (8); `material3-compose` (9)                                                        |
-| `formatVersion` 2 and 3                                                           | No example of its own: the app accepts them, and a specialization 1 is a 2 without platforms                              |
+| Feature                                                                                 | Where to see it                                                                                                           |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `string`                                                                                | Note: `text` (`notes`); Class: `name` (`kotlin`)                                                                          |
+| `number`                                                                                | `surface.tonalElevation` (`material3-compose`); `endpoint.timeoutMs` (`data-model.json`)                                  |
+| `date`                                                                                  | `class.reviewedAt` (`data-model.json`); `since` column of `endpoint.params` (`sdui-backend`)                              |
+| `enum` and boolean as `enum`                                                            | `button.enabled` and `button.style` (`material3-compose`); class visibility (`kotlin`)                                    |
+| `table`                                                                                 | Note: `rows` (`notes`); Properties and Functions (`kotlin`); `action.parameters` (`sdui.json`)                            |
+| `ref` and `accepts`                                                                     | `outer` and **Mapped type** (`kotlin`); `input.data` with `free` (`sdui.json`)                                            |
+| `color` field and `color` table column                                                  | Tag `color` and the `legend` column `color` (`type-styles`)                                                               |
+| `icon` field and `icon` table column                                                    | Tag `icon` and the `legend` column `icon` (`type-styles`)                                                                 |
+| `appearance` on a field (linked or copied)                                              | Tag `notes` (`type-styles`)                                                                                               |
+| `styles` on a type (example styles)                                                     | Tag: **Success** and **Warning** (`type-styles`)                                                                          |
+| `$style.name` in a component                                                            | Tag, the text after the label (`type-styles`)                                                                             |
+| Tags (`tags`) and `rowLabel`                                                            | Properties with `data-field` and `kotlin-property` (`kotlin`); `class.attributes` (`data-model.json`)                     |
+| `suggestions`                                                                           | **Type** column of Properties (`kotlin`); icon fields (`material3-compose`)                                               |
+| `linkedRef`                                                                             | **Type** columns of Properties and Supertypes (`kotlin`); `examples/suggestions-kotlin.zip` shows the use                 |
+| Relations: `allowedChildren` and `requiresOwner`                                        | `button` and `action` (`sdui.json`)                                                                                       |
+| References between types                                                                | **Declared in** and **Supertypes** (`kotlin`); `input.data` points to the Data model (`sdui.json` with `data-model.json`) |
+| `platforms` and `repo` (`url`, `urlTemplate`, `ref`)                                    | `compose` pinned to a commit (`material3-compose`); `android`, `ios` and `bff` (`sdui.json`)                              |
+| `code`: `symbol`, `path`, `params`, `values`, `notes`                                   | All types (`material3-compose`); `button` and `input` on three platforms (`sdui.json`)                                    |
+| `variants` in `code`                                                                    | `button.style` and 25 other types (`material3-compose`); the variants table in the Catalog                                |
+| `containers` (ready-made sizes)                                                         | Phone, Large phone, Tablet and Desktop (`material3-compose`); `background` on Phone (`sdui-backend`)                      |
+| `containerClasses` (chosen and computed sets) and `classes` on a ready-made size        | `platform` and `window`; Phone and Web desktop (`sdui-backend`)                                                           |
+| `appliesIn` (classes a type is meant for)                                               | Bottom sheet and FAB (`sdui-backend`)                                                                                     |
+| `$container.*` in a component                                                           | `sdui-column` padding by `$container.window` (`sdui-backend`)                                                             |
+| `documents` (library documents)                                                         | `docs/conventions.md` (`analytics`), under **Documents** in the Catalog                                                   |
+| `tokens` as named values (`$value` wrapper, alias) and `$tokens` in `suggestions`       | The `events` group (`analytics`)                                                                                          |
+| `accessibility.variants` (role per case)                                                | `sdui-button` `mode` `link` (`sdui-backend`)                                                                              |
+| `fonts`                                                                                 | Roboto 400 and 500 as `.woff2` (`material3-compose`)                                                                      |
+| Floating type (`floating`)                                                              | Note (`notes`); Event (`analytics`)                                                                                       |
+| `appliesTo`                                                                             | Transition, arrow only (`analytics`); Endpoint, marking only (`sdui-backend`)                                             |
+| `arrows` on a type that applies to arrows (`line`, `start`, `end`, `color`, `variants`) | Relation (`kotlin`); `examples/relations-kotlin.zip`                                                                      |
+| `component`, `doc` and `examples` (library package)                                     | All the folders in `libraries/` and `analytics`                                                                           |
+| `sources` (plain data for a plugin) and a file format with components                   | `sdui-backend`                                                                                                            |
+| `dom` file format (measured layout)                                                     | `measured`                                                                                                                |
+| `migrations`                                                                            | `sdui-backend`; `sdui.json` and `roles-migration.json` (role steps)                                                       |
+| `formatVersion` 1                                                                       | `data-model.json`                                                                                                         |
+| `formatVersion` 4 and 5                                                                 | `sdui-backend` (4); `sdui.json` (5)                                                                                       |
+| `formatVersion` 6 to 9                                                                  | `notes` and `analytics` (7); `kotlin` (8); `material3-compose` (9)                                                        |
+| `formatVersion` 2 and 3                                                                 | No example of its own: the app accepts them, and a specialization 1 is a 2 without platforms                              |
 
 ### Component
 

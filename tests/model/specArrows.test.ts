@@ -50,9 +50,9 @@ const issuesOf = (value: Json) => {
 };
 
 describe('formatVersion 36: arrows on the type', () => {
-  it('36 is the version of `arrows` and is in the list (39, of mentions, is the current one)', () => {
+  it('36 is the version of `arrows` and is in the list (40, of the arrow looks, is the current one)', () => {
     expect(ARROWS_VERSION).toBe(36);
-    expect(SPEC_FORMAT_VERSION).toBe(39);
+    expect(SPEC_FORMAT_VERSION).toBe(40);
     expect(SPEC_FORMAT_VERSIONS).toContain(36);
   });
 
@@ -94,9 +94,9 @@ describe('formatVersion 36: arrows on the type', () => {
   });
 
   it('an unknown key is refused at its path', () => {
-    expect(
-      issuesOf(spec(V, { arrows: { line: 'dashed', color: 'red' } })),
-    ).toContainEqual(expect.objectContaining({ path: `${TYPE}.arrows.color` }));
+    expect(issuesOf(spec(V, { arrows: { line: 'dashed', zz: 'red' } }))).toContainEqual(
+      expect.objectContaining({ path: `${TYPE}.arrows.zz` }),
+    );
   });
 
   it('an unknown value is refused at its path', () => {
@@ -111,13 +111,16 @@ describe('formatVersion 36: arrows on the type', () => {
     );
   });
 
-  it('on an arrow-only type it is an error at the key', () => {
+  it('on an arrow-only type it is valid from the delivery version and an error below it', () => {
+    expect(
+      issuesOf(spec(40, { appliesTo: ['arrow'], arrows: { line: 'dashed' } })),
+    ).toEqual([]);
     expect(
       issuesOf(spec(V, { appliesTo: ['arrow'], arrows: { line: 'dashed' } })),
     ).toContainEqual(
       expect.objectContaining({
         path: `${TYPE}.arrows`,
-        message: 'an arrow-only type cannot have arrows',
+        message: 'only allowed with formatVersion 40',
       }),
     );
   });

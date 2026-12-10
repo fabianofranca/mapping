@@ -777,7 +777,7 @@ export interface Proposal {
   readonly id: string;
   readonly title: string;
   readonly description: string | null;
-  /** Where the data came from (free text, e.g. "Figma: Store v3 › Checkout"). */
+  /** Where the data came from (free text, e.g. "Design file: Store v3 › Checkout"). */
   readonly origin: string | null;
   readonly author: string | null;
   readonly createdAt: string;

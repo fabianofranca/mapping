@@ -33,7 +33,8 @@ import {
 } from './image/packageImages';
 import { createFontBook, type FontBook } from './image/textMeasurer';
 import { Roots, resolveProjectFile } from './paths';
-import { loadDrawingPeople } from './people';
+import { loadDrawingPeople, personPhotoLocator } from './people';
+import { loadPersonPhotos, type PersonPhotoResolver } from './image/personPhotos';
 
 /** How many folder levels discovery walks below each root. */
 const MAX_DEPTH = 16;
@@ -476,6 +477,19 @@ export function packageImageResolver(
 /** The resolver a drawing of `loaded` reads its package images with: the preview's (`packageImages`) or the project copy. */
 export function drawingImageResolver(roots: Roots, loaded: LoadedProject): ImageResolver {
   return loaded.packageImages ?? packageImageResolver(roots, loaded);
+}
+
+/**
+ * The resolver a drawing of `loaded` reads its people's photos with (stage #4537, C4): the files of the people folder
+ * of `loadProjectPeople`, decoded and cached by stamp. The previews of a batch or a proposal use it too, since the
+ * photos live in the project, not in the batch.
+ */
+export function drawingPhotoResolver(
+  roots: Roots,
+  loaded: LoadedProject,
+): PersonPhotoResolver {
+  const locate = personPhotoLocator(roots, loaded.location);
+  return (refs) => loadPersonPhotos(refs, locate);
 }
 
 /** The hash of each component file, by path, size and `mtime` (P4: `loadProject` no longer rereads every load). */

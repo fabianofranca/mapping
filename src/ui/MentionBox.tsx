@@ -32,7 +32,11 @@ export function MentionBox({ text, enabled, children }: MentionBoxProps) {
       }}
     >
       {children}
-      {chips && <MentionText text={text} decorative class="mention-box-view" />}
+      {chips && (
+        <div class="mention-box-view" aria-hidden="true">
+          <MentionText text={text} decorative />
+        </div>
+      )}
     </div>
   );
 }

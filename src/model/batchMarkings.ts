@@ -49,6 +49,7 @@ import type { Size } from './geometry';
 import { placedByLayout } from './fieldResize';
 import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
+import type { PeopleLookup } from './mentions';
 import { setImageSource, setMarkingSource } from './sources';
 import { findSpecType } from './specLookup';
 import { setMarkingParent } from './structure';
@@ -113,7 +114,7 @@ export function toExternalSource(
     : { system: input.system, id: input.id, url: input.url ?? null };
 }
 
-/** Short label of the source in the summaries: `source figma:3f2a` or `no source`. */
+/** Short label of the source in the summaries: `source design-tool:3f2a` or `no source`. */
 export function externalSourceLabel(source: ExternalSource | null): string {
   return source === null ? 'no source' : `source ${source.system}:${source.id}`;
 }
@@ -197,6 +198,11 @@ export interface MarkingContext {
    * gave: the note about the ignored width and height is not made (CL1, R32.14).
    */
   readonly fromFormat?: boolean;
+  /**
+   * The names the drawing reads (`drawingValues`): every size and layout read of the rules measures a mention as
+   * `@Name` and a person as the name, as the drawing shows them. None = the emails.
+   */
+  readonly people?: PeopleLookup | undefined;
 }
 
 export interface CreateMarkingArgs {
@@ -251,7 +257,7 @@ export interface SlotChildFit {
  * target's slot is read once, whatever the number of its children.
  */
 export function slotChildWarnings(
-  ctx: Pick<MarkingContext, 'catalog' | 'measurer' | 'refs'>,
+  ctx: Pick<MarkingContext, 'catalog' | 'measurer' | 'refs' | 'people'>,
   p: Project,
   children: readonly { readonly markingId: string; readonly fit: SlotChildFit }[],
 ): ReadonlyMap<string, string> {
@@ -270,7 +276,14 @@ export function slotChildWarnings(
   }
   const warnings = new Map<string, string>();
   for (const [targetId, group] of byTarget) {
-    const out = childrenOutOfTheirSlot(p, ctx.catalog, targetId, ctx.measurer, group);
+    const out = childrenOutOfTheirSlot(
+      p,
+      ctx.catalog,
+      targetId,
+      ctx.measurer,
+      group,
+      ctx.people,
+    );
     if (out.size === 0) continue;
     const target = ctx.refs.markingLabel(p, targetId);
     for (const id of out) {
@@ -513,7 +526,8 @@ function insideTarget(
   const observation = target !== undefined && natureOf(p, id) === 'observation';
   if (
     target === undefined ||
-    (!observation && !hasComponentSlot(p, ctx.catalog, id, ctx.measurer))
+    (!observation &&
+      !hasComponentSlot(p, ctx.catalog, id, ctx.measurer, undefined, ctx.people))
   ) {
     throw new ModelError(
       'invalid-parent',
@@ -678,6 +692,7 @@ function nearRectOf(
         ...initialValuesArg(args.annotation?.values),
       },
       ctx.measurer,
+      ctx.people,
     );
   return placeFloatingNear(p, near, size);
 }
@@ -709,6 +724,7 @@ function anchoredRect(
       anchorDefaults: typeAnchorDefaults(ctx.catalog, typeRef.specId, typeRef.typeId),
     },
     ctx.measurer,
+    ctx.people,
   );
   notes.push(...placed.warnings.map((w) => w.text));
   return placed.rect;
@@ -741,6 +757,7 @@ function observationInsideRect(
       ...initialValuesArg(args.annotation?.values),
     },
     ctx.measurer,
+    ctx.people,
   );
 }
 
@@ -766,6 +783,7 @@ function insideRect(
       ...initialValuesArg(args.annotation?.values),
     },
     ctx.measurer,
+    ctx.people,
   );
 }
 
@@ -790,6 +808,7 @@ function positionedRect(
       ...initialValuesArg(args.annotation?.values),
     },
     ctx.measurer,
+    ctx.people,
   );
   const image =
     target.containerId === null
@@ -826,6 +845,7 @@ function noteNoFreeSpace(
       rect: created.rect,
     },
     ctx.measurer,
+    ctx.people,
   );
   if (free) return;
   notes.push(
@@ -873,9 +893,16 @@ function refitToRows(
 ): Project {
   let next = p;
   try {
-    next = fitMarking(next, ctx.catalog, markingId, ctx.measurer, {
-      minSizeOf: (id) => componentMinSize(next, ctx.catalog, id),
-    });
+    next = fitMarking(
+      next,
+      ctx.catalog,
+      markingId,
+      ctx.measurer,
+      {
+        minSizeOf: (id) => componentMinSize(next, ctx.catalog, id, undefined, ctx.people),
+      },
+      ctx.people,
+    );
   } catch (error) {
     if (!(error instanceof ModelError)) throw error;
     return p;
@@ -918,6 +945,7 @@ function componentRect(
         ...initialValuesArg(args.annotation!.values),
       },
       ctx.measurer,
+      ctx.people,
     )
   );
 }
@@ -979,6 +1007,7 @@ function createComponentMarking(
           ...(target.anchor === null ? {} : { anchor: target.anchor }),
         },
         ctx.measurer,
+        ctx.people,
       ),
   );
   // Automatic placement only (no rect, near, inside or anchor; not a floating type): the "no free space" check
@@ -1012,7 +1041,7 @@ export function laidOutRect(
   const root = treeRootOf(p, markingId);
   if (root === null) return undefined;
   const laid = projectIndex(
-    layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project,
+    layoutTrees(p, ctx.catalog, ctx.measurer, [root], undefined, ctx.people).project,
   ).markings.get(markingId);
   return laid?.rect;
 }
@@ -1034,7 +1063,14 @@ function noteIgnoredCreateRect(
   const markingId = target.markingId;
   // The note quotes the size the layout gives (a `fill` or `hug` axis is not the one it was born at), CL1 5.6 and 5.13.
   const laid = laidOutRect(ctx, p, markingId);
-  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, laid ?? kept);
+  const note = ignoredSizeNote(
+    p,
+    ctx.catalog,
+    markingId,
+    asked,
+    laid ?? kept,
+    ctx.people,
+  );
   if (note !== null) notes.push(note);
 }
 
@@ -1257,7 +1293,8 @@ function minSizeOfAll(
   ctx: MarkingContext,
   p: Project,
 ): (markingId: string) => Size | null {
-  return (markingId) => componentMinSize(p, ctx.catalog, markingId);
+  return (markingId) =>
+    componentMinSize(p, ctx.catalog, markingId, undefined, ctx.people);
 }
 
 /** `container` + `rect`: the marking goes to another space (or the canvas). */
@@ -1275,7 +1312,7 @@ function changeSpace(
   }
   const target = args.container === null ? null : ctx.refs.container(args.container!, p);
   const { rect } = args;
-  const minSize = componentMinSize(p, ctx.catalog, id);
+  const minSize = componentMinSize(p, ctx.catalog, id, undefined, ctx.people);
   const project = ctx.refs.guardMinSize(minSize, `"${label}"`, () =>
     setMarkingSpace(p, id, target, rect, {
       ...(minSize ? { minSize } : {}),
@@ -1300,7 +1337,7 @@ function changeRect(
   rect: Rect,
   label: string,
 ): { project: Project; change: string } {
-  const minSize = componentMinSize(p, ctx.catalog, id);
+  const minSize = componentMinSize(p, ctx.catalog, id, undefined, ctx.people);
   const project = ctx.refs.guardMinSize(minSize, `"${label}"`, () =>
     setMarkingRect(p, id, rect, {
       ...(minSize ? { minSize } : {}),
@@ -1369,7 +1406,7 @@ function applyMoves(
     changes.push(`move (${args.move.dx}, ${args.move.dy}) with the children`);
   }
   if (args.floating !== undefined) {
-    const minSize = componentMinSize(project, ctx.catalog, id);
+    const minSize = componentMinSize(project, ctx.catalog, id, undefined, ctx.people);
     project = setMarkingFloating(project, id, args.floating, {
       ...(minSize ? { minSize } : {}),
       minSizeOf: minSizeOfAll(ctx, project),
@@ -1420,6 +1457,7 @@ function applyParent(
       minSizeOf: minSizeOfAll(ctx, p),
       ...(args.rect === undefined ? {} : { rect: args.rect }),
     },
+    ctx.people,
   );
   changes.push(
     parentId === null
@@ -1533,12 +1571,12 @@ function materializedRectArgs(
   if (markingComponent(p, ctx.catalog, id) === null) return args;
   const rest = withoutRect(args);
   const movesSpace = args.parent !== undefined || args.container !== undefined;
-  if (!movesSpace && placedByLayout(p, ctx.catalog, id)) {
+  if (!movesSpace && placedByLayout(p, ctx.catalog, id, ctx.people)) {
     notes.push(ignoredSlotRectNote(rect));
     return rest;
   }
   const kept = marking.rect;
-  const note = ignoredSizeNote(p, ctx.catalog, id, rect, kept);
+  const note = ignoredSizeNote(p, ctx.catalog, id, rect, kept, ctx.people);
   if (note !== null) notes.push(note);
   // Moved inside its own container the box takes at most the room to the image's far edge (the layout settles the rest).
   const image =
@@ -1547,7 +1585,12 @@ function materializedRectArgs(
       : projectIndex(p).containers.get(marking.containerId);
   return {
     ...rest,
-    rect: positionOnly(rect, kept, image, componentMinSize(p, ctx.catalog, id)),
+    rect: positionOnly(
+      rect,
+      kept,
+      image,
+      componentMinSize(p, ctx.catalog, id, undefined, ctx.people),
+    ),
   };
 }
 
