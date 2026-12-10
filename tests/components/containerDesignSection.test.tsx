@@ -187,7 +187,7 @@ describe('ContainerDesignSection', () => {
     answer([finding('must', ['M1'])]);
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Design/ }));
-    expect(screen.getByText('obrigatória')).toBeTruthy();
+    expect(screen.getByText(t('catalog.design.severity.must'))).toBeTruthy();
   });
 
   it('writes nothing to the project', async () => {
