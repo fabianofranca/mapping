@@ -240,7 +240,7 @@ The names in bold are the exact texts of the interface in English (en-US). Sever
 
 <!-- roteiros: R107 R84 -->
 
-**The strip writes** (R107; stage #4763): the branch button reads "Current branch · `<hash>`" or "Detached at `<hash>`" (`data-history-branch`, `data-history-head`); **New branch…** opens the **New branch** dialog (**Name**, **From** › **Current commit** or **Another commit…**, **Switch to the new branch**, **Create branch**; the first write asks the browser's permission on the repository folder), **Merge branch…** opens "Merge a branch into `<branch>`" (**Local** and **Remote · `<remote>`** sections, "N commits ahead", "already merged", a preview, **Prepare merge**), the **Uncommitted changes** row has **Commit…** (the **Commit** dialog: message, author, files; a merge opens **Commit merge** with the **Parents**), a merge the app cannot prepare opens "Merge `<branch>` in the terminal" with the commands and **Copy**, and while a merge is in progress the notice "The merge of `<branch>` is not committed yet" (`data-merge-notice`: **Commit merge…**, **Discard merge**), the status bar item **Merge in progress** and the review's **Apply and commit…** (`data-review-apply-commit`) show, and **New branch…** and **Merge branch…** are disabled ("Finish or discard the merge first.").
+**The strip writes** (R107): **New branch…** and **Merge branch…** open dialogs (the first write asks the browser for permission on the repository folder), **Commit…** is on the **Uncommitted changes** row, and while a merge is in progress the notice (`data-merge-notice`), the status bar item **Merge in progress** and the review's **Apply and commit…** show; R107 names each text.
 
 <!-- /roteiros -->
 
