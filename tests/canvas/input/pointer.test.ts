@@ -380,6 +380,28 @@ describe('PointerInput', () => {
     s.cleanup();
   });
 
+  it.each([0.144, 0.25])(
+    'touch: a drag from the center of a tiny selected marking moves it at %s (R113.3)',
+    (scale) => {
+      const base = createMarking(canvasProject(), {
+        id: 'R1',
+        containerId: 'I1',
+        rect: { x: 300, y: 300, width: 150, height: 51 },
+      });
+      const s = setup(false, base);
+      s.viewport.viewport.value = { x: 0, y: 0, scale };
+      s.ui.selection.value = { kind: 'marking', id: 'R1' };
+      const from: [number, number] = [375 * scale, 325.5 * scale];
+      s.drag(from, [from[0] + 30, from[1] + 15], { kind: 'touch' });
+      const rect = s.markingRect('R1');
+      expect(rect).toMatchObject({ width: 150, height: 51 });
+      expect(rect?.x).toBeCloseTo(300 + 30 / scale, 0);
+      expect(rect?.y).toBeCloseTo(300 + 15 / scale, 0);
+      expect(s.markingOf('R1')?.containerId).toBe('I1');
+      s.cleanup();
+    },
+  );
+
   it('touch: dragging over an unselected marking pans and does not select it', () => {
     const s = setup();
     s.drag([400, 400], [450, 430], { kind: 'touch' });

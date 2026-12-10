@@ -162,6 +162,31 @@ describe('a small marking keeps a move area at its center with a finger (R113.3)
     expect(intentAt(c, center)).toEqual({ kind: 'move-marking', markingId: 'S2' });
   });
 
+  // Register at Fit all 1280 x 720 (retest of #4794): 150 x 51 units at 0.144 is 21.6 x 7.3 px, so
+  // every corner sits within the finger's 16 px reach of the center.
+  it.each([0.144, 0.25])(
+    'a press at the center of a tiny marking moves it at %s',
+    (zoom) => {
+      const tiny = createMarking(project, {
+        id: 'S3',
+        containerId: 'I1',
+        rect: { x: 800, y: 300, width: 150, height: 51 },
+      });
+      const t = ctx({
+        project: tiny,
+        selection: { kind: 'marking', id: 'S3' },
+        zoom,
+        resizeAxes: new Map([['S3', { width: true, height: true }]]),
+      });
+      expect(intentAt(t, { x: 875, y: 325.5 })).toEqual({
+        kind: 'move-marking',
+        markingId: 'S3',
+      });
+      // A press right on a corner still resizes.
+      expect(intentAt(t, { x: 800, y: 300 })).toMatchObject({ kind: 'resize-marking' });
+    },
+  );
+
   it('the corners keep their reach and the mouse keeps the midpoint handles', () => {
     expect(intentAt(c, { x: 800, y: 300 })).toMatchObject({
       kind: 'resize-marking',
