@@ -220,3 +220,64 @@ export function iconFieldIssues(
   ]);
   return [...defaults, ...styleIssues(specPath, type, base, set)];
 }
+
+/** The `markup` items of a template, with the path of their `format` (through frames, `repeat`s and `slot` fallbacks). */
+function markupFormats(template: unknown, path = 'template'): NameLiteral[] {
+  if (!isRecord(template)) return [];
+  const out: NameLiteral[] = [];
+  if (template.type === 'text' && Array.isArray(template.runs))
+    template.runs.forEach((item: unknown, i) => {
+      if (isRecord(item) && 'markup' in item && typeof item.format === 'string')
+        out.push({ path: `${path}.runs[${i}].format`, value: item.format });
+    });
+  if (Array.isArray(template.children))
+    template.children.forEach((child: unknown, i) =>
+      out.push(...markupFormats(child, `${path}.children[${i}]`)),
+    );
+  if (template.type === 'repeat')
+    out.push(...markupFormats(template.template, `${path}.template`));
+  if (template.type === 'slot')
+    out.push(...markupFormats(template.fallback, `${path}.fallback`));
+  return out;
+}
+
+/**
+ * Level 2 (#4558, decision 16): the `format` of every `markup` item of a component is one the specialization declares
+ * (`inlineFormats`), so a component never draws raw text for a typo.
+ */
+export function markupFormatIssues(
+  file: string,
+  template: unknown,
+  declared: ReadonlySet<string>,
+): LibraryIssue[] {
+  return markupFormats(template)
+    .filter((item) => !declared.has(item.value))
+    .map((item) =>
+      libraryIssue('error', file, item.path, 'library.inlineFormatUnknown', {
+        id: item.value,
+      }),
+    );
+}
+
+/**
+ * Level 2 (#4558, decision 17): the literal `icon` of a tag of an inline format exists in the icon set, like an `icon`
+ * node's name. The error sits at `inlineFormats[i].tags.<name>.icon.icon`.
+ */
+export function inlineFormatIconIssues(
+  specPath: string,
+  formats: unknown,
+  set: IconSet | undefined,
+  iconsPath: string | undefined,
+): LibraryIssue[] {
+  if (!Array.isArray(formats)) return [];
+  const nodes: IconNodeRef[] = formats.flatMap((format: unknown, i) => {
+    const tags = isRecord(format) && isRecord(format.tags) ? format.tags : {};
+    return Object.entries(tags).flatMap(([name, tag]): IconNodeRef[] => {
+      const icon = isRecord(tag) && isRecord(tag.icon) ? tag.icon : undefined;
+      return icon === undefined || !('icon' in icon)
+        ? []
+        : [{ path: `inlineFormats[${i}].tags.${name}.icon.icon`, name: icon.icon }];
+    });
+  });
+  return iconLiteralIssues(specPath, nodes, set, iconsPath);
+}

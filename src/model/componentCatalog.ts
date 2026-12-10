@@ -1,7 +1,11 @@
 import { componentSlots } from './components/slots';
 import type { ComponentFile } from './components/componentFormat';
 import { parseIconsText, type IconSet } from './components/icons';
-import { resolvePathChecked } from './components/library';
+import {
+  drawingResources,
+  readInlineFormats,
+  resolvePathChecked,
+} from './components/library';
 import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { parseComponentText } from './components/parseComponent';
 import { createTokenTables, type HostFonts } from './components/tokens';
@@ -204,6 +208,7 @@ export function loadSpecComponents(
   if (spec.formatVersion >= 4) {
     const icons = loadIcons(spec, specFile, readText, problems);
     const resolvedIcons = icons.set;
+    const resolvedInlineFormats = readInlineFormats(spec.inlineFormats);
     iconsText = icons.text;
     for (const type of typesWithComponent(spec)) {
       const path = resolvePathChecked(specFile, type.component);
@@ -240,7 +245,7 @@ export function loadSpecComponents(
         ...parsed.component,
         resolvedTokens,
         tokenTables,
-        ...(resolvedIcons === undefined ? {} : { resolvedIcons }),
+        ...drawingResources(resolvedIcons, resolvedInlineFormats),
       });
     }
     nestComponents(spec, byType);

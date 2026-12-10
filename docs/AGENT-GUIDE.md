@@ -311,6 +311,7 @@ For a highlight inside a sentence (a bold word, a different color, a label with 
 
 - The node gives the base (`font`, `color`); the run overrides `weight`, `italic`, `family`, `size`, `decoration`, `decorationStyle` and `color`. `lineHeight`, `align`, `wrap`, `ellipsis` and `maxLines` stay on the node and apply to all runs. All the keys accept expressions, and the run's `text` accepts `$field`.
 - The wrapping is by word, like a single text; a chip that does not fit in the rest of the line goes whole to the next one. **Do not replace the label with spaces nor draw the chip on top with another node:** it would not follow the text.
+- **A tagged `string` field** (`Read <b>the terms</b>`, BBCode, a bit of HTML) is drawn with a `markup` item and a format the library declares in `inlineFormats`: `"runs": [{ "markup": { "$field": "body" }, "format": "html" }]` gives bold, color or an inline icon through the format's tags, and the same item draws the same in the app, `render_marking` and the viewer. A `format` the library does not declare is the `validate_library` error `unknown inline format: <id>` at `…runs[i].format`; do not hand-split the text into runs.
 - Errors: `text` and `runs` together (`text and runs together: use one or the other`), empty `runs` (`expected a non-empty list of runs`) and, in a component `formatVersion` lower than 4, `runs: only allowed with formatVersion 4`. `render_marking` and `get_marking_image` draw the rich text with real letters, the chip with background and radius.
 
 #### Baseline (component `formatVersion` 4)
