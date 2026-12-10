@@ -28,7 +28,15 @@ import {
   type NewBranchOutcome,
   type NewBranchRequest,
 } from './gitNewBranch';
-import type { MergeCandidate, MergePlan, MergeRowInfo } from './gitMerge';
+import {
+  createMergeRowReader,
+  planMergeSafely,
+  randomSuffix,
+  type MergeCandidate,
+  type MergeEnv,
+  type MergePlan,
+  type MergeRowInfo,
+} from './gitMerge';
 import {
   EMPTY_ID,
   WORKING_ID,
@@ -849,6 +857,53 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return run;
   };
 
+  /** The merge plan's environment, or `null` before the connection is ready. */
+  const mergeEnv = (): MergeEnv | null =>
+    root === null
+      ? null
+      : {
+          root,
+          projectPath: path,
+          inflate: deps.inflate,
+          flush: deps.flush ?? (() => Promise.resolve()),
+          now: () => new Date(),
+          suffix: randomSuffix,
+        };
+
+  /** What merging `candidate` would do: reads only, so no write permission is asked. */
+  const planMerge = async (candidate: MergeCandidate): Promise<MergePlan> => {
+    const env = mergeEnv();
+    return env === null
+      ? { status: 'error', candidate }
+      : planMergeSafely(env, candidate);
+  };
+
+  /** One row reader per repository and `HEAD`: its ahead counts are computed once each. */
+  let rowReader: {
+    readonly repo: GitRepo;
+    readonly head: string;
+    readonly read: (candidate: MergeCandidate) => Promise<MergeRowInfo | null>;
+  } | null = null;
+
+  const mergeRowInfo = async (
+    candidate: MergeCandidate,
+  ): Promise<MergeRowInfo | null> => {
+    const current = repo;
+    if (current === null) return null;
+    try {
+      const { hash } = await current.readHead();
+      if (hash === null) return null;
+      if (rowReader?.repo !== current || rowReader.head !== hash) {
+        const env = { repo: current, headHash: hash, projectPath: path };
+        rowReader = { repo: current, head: hash, read: createMergeRowReader(env) };
+      }
+      return await rowReader.read(candidate);
+    } catch (error) {
+      reportError('history.mergeRow', error);
+      return null;
+    }
+  };
+
   const commitPlan = async (): Promise<CommitPlanResult> => {
     const env = commitEnv();
     return env === null ? { status: 'error' } : planCommit(env);
@@ -1026,9 +1081,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     createBranch,
     commitPlan,
     commit,
-    // Filled in by GW4's plan (src/store/gitMerge.ts).
-    mergeRowInfo: () => Promise.resolve(null),
-    planMerge: (candidate) => Promise.resolve({ status: 'error', candidate }),
+    mergeRowInfo,
+    planMerge,
     rows,
     done,
     shallow,
