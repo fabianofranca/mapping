@@ -7,6 +7,7 @@
 - On-demand design audits in the store (`src/store/designAudit.ts`, `design` in the editor context): the review's new findings per changed container and a container's full audit, run only when asked and memoized by the project objects they read (phase A3, #4839).
 - The Catalog's "Design rules" page: a list entry next to "File formats" and a read-only page with the library's four values and their source, its own rules and the generic rules by topic with the library's changes and reasons, in both languages (phase B2, #4835; script R117).
 - New design check `overlap` and rule `layout.no-overlap` (`should`, `tolerance: 1`): two sibling components whose rectangles intersect by more than the tolerance on both axes are listed by `audit_container` and the plan; an anchored, decorative or floating one and the children of a slot with no layout of its own are not counted. MCP 0.121.0 (phase C1, #4842).
+- The proposal review's "Design" group: below the description, collapsed by default, the new design findings per changed container (severity, message and hint in both languages, rule sentence, basis, "cited in the description"), a click selects the marking; a finding's text lives in `src/ui/designFindingText.ts` (phase A4, #4840; script R116).
 
 ## Alterado
 
