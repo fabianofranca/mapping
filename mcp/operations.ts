@@ -1005,6 +1005,23 @@ export const operationSchema = z.discriminatedUnion('op', [
     .describe(
       'A whole screen (or a part of one) in one operation: a tree of instances with their values and children, created as the list of `create_marking` operations with `inside` would create it, with one layout for the whole tree. The aliases of the nodes (`as`, `annotationAs`) are usable by the following operations. At most 1,000 nodes and 32 levels per tree; 5,000 nodes per batch in `plan_changes` and the renders, 1,000 in `propose_changes` and `revise_proposal`.',
     ),
+  z
+    .object({
+      op: z.literal('update_tree'),
+      marking: markingItem,
+      tree: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe('Edited root node, with `ref` per updated node. `tree` OR `file`.'),
+      file: z
+        .string()
+        .optional()
+        .describe('A `.json` with the root node. `file` OR `tree`.'),
+    })
+    .strict()
+    .describe(
+      'Applies an edited tree to the subtree it was read from (`ref` updates an instance, no `ref` creates one, an uncited member is removed). See mapping-docs://TREE-FORMAT.md.',
+    ),
   z.object({
     op: z.literal('import_format'),
     format: z
