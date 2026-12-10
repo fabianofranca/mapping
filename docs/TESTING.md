@@ -114,6 +114,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 102 | R111 — Object fields | `REPO` built (`npm run build` and `npm run build:mcp`), the package `REPO/examples/libraries/composite-props/`, the generators `scripts/testing/applied-project.mjs` and `scripts/testing/composite-props-project.mjs`, the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `open_file`); with its own visual pass | 35 min |
 | 103 | R97 — Mentions and the person field | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/examples/full-example` (a folder copy with its `specs/` materialized), `REPO/tests/fixtures/people-mentions/`, the shell with `jq`, `python3` and ImageMagick, the MCP over stdio (no section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
 | 104 | R112 — The rich note | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/notes/`, the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 30 min |
+| 105 | R117 — The Catalog's design rules | `REPO` built (`npm run build` and `npm run build:mcp`), `REPO/libraries/notes/`, the shell, `jq`, `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`); with its own visual pass | 20 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -818,6 +819,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R112 -->
 
 - R112 uses a work folder `W112` with a workspace of its own and the project `nota-rica` (made by the MCP, with the notes library copied as `notes` in the `specializations` root), the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app. R112.1 and R112.2 run alone; R112.3 applies the proposal in the app and the steps after it read `nota-rica`. It depends on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R117 -->
+
+- R117 uses a work folder `W117` with the libraries `with` (the notes library with a `design` section) and `without` (the notes library as it is), the shell, `jq`, `sha256sum`, the MCP over stdio (no section 6), Playwright over CDP and the app. The steps run in sequence (R117.2 to R117.5 read the libraries R117.1 made) and depend on no other script.
 
 <!-- /roteiros -->
 <!-- roteiros: R81 -->
@@ -8144,6 +8150,38 @@ EOF
 | R112.16 | **Visual pass, 1280 × 720 and 900 × 720.** With the app open on `nota-rica`, for each viewport (`page.setViewportSize`) and for the light and the dark theme (**Settings** › **Theme**): **Fit all**, then take a crop of the canvas with **Rich** (light), then set **Card** `dark`, `compact` and `sticky` in turn (a crop each) and put it back to `light`; a crop of **Plain** and of the **Home** container. Go back to 1280 × 720 and the light theme at the end. | **Screen:** in both themes and both sizes the cards look the same (the canvas does not follow the app theme): no text is cut at the card's edge except the compact title's ellipsis, the chip and the stripe stay inside the card, the table columns do not overlap, the dotted leaders of the sticky note reach the values, the dashed arrow with a dot reads clearly over the **Home** container and the app chrome (Details, Tree) fits at 900 × 720 with no horizontal bar. |
 
 R112 leaves `W112` and its project; no other script uses them.
+
+### R117 — The Catalog's design rules
+
+**What it covers:** the stage "Design in the app" (#3637, B2): the Catalog of every loaded library has a **Design rules** entry in its list, next to **File formats**, and a read-only page with the library's four values (the spacing scale, the screen margin, the type roles and the primary actions), each with its `source` word, the library's own rules and the generic rules by topic with the library's changes and reasons (changed, turned off or not checked). The page speaks the app's language, and the guide's long text is not in the app (the agent reads it through `get_design_guidance`).
+
+**Setup.** The shell with `jq` and `sha256sum`, the MCP over stdio (appendix A; section 6 is not needed), Playwright over CDP and the app (`select_folder`, `accept_permission_prompt`), in **English (US)** at 1280×720, light theme. `REPO` is the Mapping clone at the commit under test, built (`npm run build` and `npm run build:mcp`). `W117` is a work folder of its own; the script depends on no other and leaves nothing for another. **The shell steps run once;** to redo R117, delete `W117` and run the script again.
+
+```bash
+export W117=<work folder>/r117 && rm -rf "$W117" && mkdir -p "$W117"
+cp -r "$REPO/libraries/notes" "$W117/with" && cp -r "$REPO/libraries/notes" "$W117/without"
+jq '.design = {
+  spacing: {scale: [4, 8, 16], screenMargin: 24},
+  rules: [
+    {id: "lib.note-gap", topic: "spacing", text: "Notes are 8 apart.", why: "Keeps the board calm."},
+    {overrides: "alignment.center-short-only", off: true, reason: "Empty states center."},
+    {overrides: "typography.max-sizes", params: {max: 5}, reason: "The overview adds a display size."},
+    {overrides: "spacing.vertical-rhythm", check: false, reason: "Not measurable here."}
+  ]
+}' "$REPO/libraries/notes/notes.spec.json" > "$W117/with/notes.spec.json"
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R117.1 | **Setup (shell).** Run the block above. Then `H=$(sha256sum "$W117/with/notes.spec.json" "$W117/without/notes.spec.json")` and, with the MCP client (appendix A), `validate_library` on `with` and on `without`. | **Disk:** `with/notes.spec.json` has `design` with 4 rules and `without/notes.spec.json` has none (`jq '.design' ` prints `null`). **`validate_library`:** `valid` `true` for both, with no `design-unknown-rule` or `design-unknown-param` warning. |
+| R117.2 | **The entry (app).** On the home screen **Open library** › `select_folder` `W117/with` (`accept_permission_prompt`). Read the list in the **Components** navigation, then click **Design rules**. Take a screenshot (visual pass). | **Screen:** the list has the entry **Design rules** (after the components, before **File formats** when the library has formats); after the click it is the current item (`aria-current` `true`) and the page titled **Design rules** opens (the article **Design rules of the library**). |
+| R117.3 | **The values and the own rules.** On the page read the section **The library's values** and the section **The library's own rules**. | **The library's values:** **Spacing scale** `4, 8, 16` with the word **declared**, **Screen margin** `24` with **declared**, and **Type roles** and **Primary actions** each with its source word (**from tokens**, **components**, **types**, **default** or **unknown**; an **unknown** value reads "unknown: the library can declare it in design"). **The library's own rules:** one rule, `lib.note-gap`, topic **Spacing**, **should**, "Notes are 8 apart." and "Why: Keeps the board calm.". |
+| R117.4 | **The generic rules by topic.** Read the section **Generic rules by topic**: its twelve headings and the rules `typography.max-sizes`, `alignment.center-short-only`, `spacing.vertical-rhythm` and `spacing.scale`. | **Screen:** twelve topic headings in this order: Spacing, Alignment, Hierarchy, Typography, Color and contrast, Layout and density, Components, Forms, States, Navigation, Content, Accessibility. Each rule shows its id, **must** or **should** and its sentence. `typography.max-sizes` reads "Changed by the library: max 4 → 5. The overview adds a display size."; `alignment.center-short-only` reads "Turned off by the library: Empty states center."; `spacing.vertical-rhythm` reads "Not checked by the library: Not measurable here."; `spacing.scale` has no line from the library. No text "How to check." anywhere, and the last line says the agent reads the long text through `get_design_guidance` (MCP). |
+| R117.5 | **A library with no `design` section.** Close the dialog or page, go back to the home screen and **Open library** › `W117/without`. Click **Design rules**. | **Screen:** the page opens the same way; the values show the inferred and `default` source words (never **declared**), the section **The library's own rules** says "The library declares no rules of its own.", and every generic rule shows no change line. |
+| R117.6 | **The language.** **Settings** › **Language** › **Português (Brasil)**, return to the Catalog of `without` and open the entry (**Regras de design**). Read the rule `spacing.scale` and the topic headings, then take a screenshot (visual pass). Go back to **English (US)** at the end. | **Screen:** the entry and the page are in Portuguese; `spacing.scale` reads "Todo vão, preenchimento e margem é um valor da escala de espaçamento." and the first topic heading is **Espaçamento**; the source words are in Portuguese (**padrão**, **declarado**…). Back in English the page is as in R117.5. |
+| R117.7 | **Reading writes nothing.** In the shell: `[ "$H" = "$(sha256sum "$W117/with/notes.spec.json" "$W117/without/notes.spec.json")" ] && echo same`. | **Shell:** prints `same`: neither library changed; the Catalog never writes. |
+
+R117 leaves `W117`; no other script uses it.
 
 ### On-demand scripts (manual)
 
