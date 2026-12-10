@@ -7,6 +7,7 @@ import {
   applySpecialization,
   approximateMeasurer,
   parseSpec,
+  type FormatInput,
   type FormatOutcome,
   type FormatResult,
   type Project,
@@ -21,7 +22,11 @@ import {
 } from '../../src/store/formatActions';
 import { NOW, emptyProject } from '../model/fixtures';
 import { viewOf } from './perspectiveHarness';
-import { formatProject, FORMAT_SPEC_ID } from '../model/formatFixtures';
+import {
+  formatProject,
+  markingFormatProject,
+  FORMAT_SPEC_ID,
+} from '../model/formatFixtures';
 
 // The Import action (stage #2035, AF4, decisions 4 and 12): the checked result of a preview is applied to
 // the current project through one store action, which is one undo entry, never runs the plugin again,
@@ -361,5 +366,121 @@ describe('previewImport, scope marking', () => {
     if (!outcome.ok) throw new Error('expected a preview');
     expect(outcome.preview.input.target).toBeNull();
     expect(outcome.preview.input.format.scope).toBe('marking');
+  });
+});
+
+// Scope `marking` with a target (stage #3609, B3, decision 27): the preview takes the marking, `parse` gets
+// `target: { container, marking }` and the checked result applies in one undo entry.
+describe('previewImport, scope marking with a target', () => {
+  const markingFormat = markingFormatProject;
+  const choice: FormatChoice = {
+    ref: 'data-model/tree',
+    specId: FORMAT_SPEC_ID,
+    specName: 'Data model',
+    formatId: 'tree',
+    name: 'Tree',
+    extension: 'json',
+    scope: 'marking',
+    plugin: 'function parse() {}',
+  };
+  const file = { name: 't.json', size: 2, text: async () => '{}' };
+  /** Updates the target's annotation and creates a marking in its container, citing what the input gives. */
+  const update = async (
+    _plugin: string,
+    _fn: string,
+    args: readonly unknown[],
+  ): Promise<FormatOutcome> => {
+    const input = args[1] as FormatInput;
+    const target = input.target as { container: string; marking: string } | null;
+    return {
+      ok: true,
+      value: {
+        operations: [
+          {
+            op: 'update_annotation',
+            annotation: input.annotations[0]!.ref,
+            values: { name: 'Renamed' },
+          },
+          {
+            op: 'create_marking',
+            container: target?.container ?? input.containers[0]!.ref,
+            rect: { x: 0, y: 0, width: 10, height: 10 },
+            annotation: { type: 'data-model/class', values: { name: 'Added' } },
+          },
+        ],
+      },
+    };
+  };
+  const depsOf = (p: Project, runner = vi.fn(update)): ImportInFormatDeps => ({
+    flush: async () => ({ ok: true }),
+    project: () => p,
+    run: runner,
+    catalog: () => EMPTY_CATALOG,
+    measure: () => approximateMeasurer,
+  });
+
+  it('runs parse with the marking as the target and its subtree', async () => {
+    const p = markingFormat();
+    const runner = vi.fn(update);
+    const outcome = await previewImport(depsOf(p, runner), choice, file, null, 'M3');
+    if (!outcome.ok) throw new Error('expected a preview');
+    expect(outcome.preview.input.target).toEqual({
+      container: expect.any(String),
+      marking: expect.any(String),
+    });
+    expect(outcome.preview.input.markings).toHaveLength(1);
+    expect(outcome.preview.updated.annotations).toBe(1);
+    expect(outcome.preview.created.markings).toBe(1);
+    expect(runner).toHaveBeenCalledTimes(1);
+  });
+
+  it('Import applies the targeted preview in one undo entry', async () => {
+    const p = markingFormat();
+    const { store, actions } = setup(p);
+    const outcome = await previewImport(depsOf(p), choice, file, null, 'M3');
+    if (!outcome.ok) throw new Error('expected a preview');
+    const before = project(store);
+    expect(actions.importFormat(outcome.preview.input, outcome.preview.result).ok).toBe(
+      true,
+    );
+    expect(project(store)).not.toBe(before);
+    store.undo();
+    expect(sameButTouched(project(store), before)).toBe(true);
+  });
+
+  it('"None" (no marking) runs with no target, as before', async () => {
+    const p = markingFormat();
+    for (const none of [null, undefined]) {
+      const outcome = await previewImport(depsOf(p), choice, file, null, none);
+      if (!outcome.ok) throw new Error('expected a preview');
+      expect(outcome.preview.input.target).toBeNull();
+    }
+  });
+
+  it('a marking the project no longer has is the error { kind: "marking" }, and the plugin does not run', async () => {
+    const p = markingFormat();
+    const runner = vi.fn(update);
+    const outcome = await previewImport(depsOf(p, runner), choice, file, null, 'gone');
+    expect(outcome).toEqual({ ok: false, error: { kind: 'marking' } });
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('an arrow is not a marking: the same error', async () => {
+    const outcome = await previewImport(
+      depsOf(markingFormat()),
+      choice,
+      file,
+      null,
+      'R1',
+    );
+    expect(outcome).toEqual({ ok: false, error: { kind: 'marking' } });
+  });
+
+  it('a container or project format ignores the marking', async () => {
+    const p = markingFormat();
+    const other: FormatChoice = { ...choice, scope: 'project' };
+    const outcome = await previewImport(depsOf(p), other, file, null, 'M3');
+    if (!outcome.ok) throw new Error('expected a preview');
+    expect(outcome.preview.input.target).toBeNull();
   });
 });
