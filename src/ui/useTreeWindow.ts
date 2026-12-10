@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useFocusedRow } from './useFocusedRow';
 import {
   drawnRange,
   rowOffsets,
@@ -19,6 +20,9 @@ export const TREE_WINDOW_FROM = 300;
 export const TREE_OVERSCAN = 12;
 /** Rows drawn before the first measurement (the first frame, and jsdom). */
 export const TREE_UNMEASURED_ROWS = 80;
+
+/** The row of a focused node in the tree. */
+const TREE_ROW_SELECTOR = 'li[data-key]';
 
 /** What the last measurement saw: the rows in view, the scroller's height and one row's height. */
 interface TreeView {
@@ -132,44 +136,6 @@ function sameView(a: TreeView, b: TreeView): boolean {
 }
 
 /**
- * Follows focus inside the list: while a row has focus, its key is kept (the window draws it even
- * outside the rows in view). Focus never falls to `body` because the window moved.
- */
-function useFocusedRow(
-  list: RefObject<HTMLUListElement | null>,
-  active: boolean,
-  measure: () => void,
-): { readonly focused: string | null; readonly clear: () => void } {
-  const [focused, setFocused] = useState<string | null>(null);
-  const clear = useRef(() => setFocused(null)).current;
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (!active || !el) {
-      setFocused(null);
-      return;
-    }
-    const rowOf = (node: Element | null) => node?.closest<HTMLElement>('li[data-key]');
-    const current = document.activeElement;
-    if (current && el.contains(current)) setFocused(rowOf(current)?.dataset.key ?? null);
-    const onIn = (e: FocusEvent) => {
-      setFocused(rowOf(e.target as Element | null)?.dataset.key ?? null);
-      // The browser scrolled the focused row into view: the window follows now, not a frame later.
-      measure();
-    };
-    const onOut = (e: FocusEvent) => {
-      if (!el.contains(e.relatedTarget as Node | null)) setFocused(null);
-    };
-    el.addEventListener('focusin', onIn);
-    el.addEventListener('focusout', onOut);
-    return () => {
-      el.removeEventListener('focusin', onIn);
-      el.removeEventListener('focusout', onOut);
-    };
-  }, [list, active, measure]);
-  return { focused, clear };
-}
-
-/**
  * The window of the tree: which rows to draw for the scroll position, kept as the first and last row in
  * view so a scroll inside the same rows does not render again.
  */
@@ -214,6 +180,7 @@ export function useTreeWindow(
     list,
     windowed,
     measureNow,
+    TREE_ROW_SELECTOR,
   );
   // A removed row sends no focusout: a key that is no longer in the list is dropped, so it does not come back
   // as focused when its ancestor opens again.

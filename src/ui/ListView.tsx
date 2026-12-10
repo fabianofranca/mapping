@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import {
   projectIndex,
@@ -6,6 +6,7 @@ import {
   type Annotation,
   type Arrow,
   type Layer,
+  type ListedImage,
   type ListedMarking,
   type Marking,
   type Project,
@@ -17,6 +18,9 @@ import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { arrowShort, arrowText, imageLabel, markingLabel } from './labels';
 import { annotationDisplayName } from './typedText';
+import { useRowsWindow } from './useRowsWindow';
+import { rowCounts, rowSegments, WindowedBodies, type RowAttrs } from './WindowedBodies';
+import { groupedRows, type DataRow, type FlatRow } from './windowedRows';
 
 interface ListViewProps {
   readonly onSelect: (selection: NonNullable<Selection>) => void;
@@ -161,6 +165,178 @@ function MentionFilters() {
   );
 }
 
+/** What a data row of the List needs: the marking (or arrow) it describes and the row's own part of it. */
+interface ListBodyRow {
+  readonly listed: ListedMarking;
+  /** The marking's id, or the arrow's in an arrow row. */
+  readonly ownerId: string;
+  readonly row: ListRow;
+  /** 0 for the first row of the marking (it carries the marking's button). */
+  readonly index: number;
+}
+
+type ListFlatRow = FlatRow<ListedImage, ListBodyRow>;
+
+/** The key of a group's `tbody`: the image id, or `canvas`. */
+const groupKeyOf = (group: ListedImage): string => group.image?.id ?? 'canvas';
+
+/** The data rows of an image's group, with today's `tr` keys. */
+function bodyRowsOf(group: ListedImage): DataRow<ListBodyRow>[] {
+  return group.markings.flatMap((listed) => {
+    // Arrow row: the owner is the arrow ("→ Destination", or its name).
+    const ownerId = listed.arrow?.id ?? listed.marking.id;
+    return rowsOf(listed).map((row, index) => ({
+      key: `${ownerId}:${row.kind === 'empty' ? '' : `${row.kind}:${row.annotation.id}`}`,
+      data: { listed, ownerId, row, index },
+    }));
+  });
+}
+
+interface ListBodyProps {
+  readonly project: Project;
+  readonly body: ListBodyRow;
+  readonly attrs: RowAttrs;
+  readonly selectedId: string | null;
+  readonly onSelect: (selection: NonNullable<Selection>) => void;
+}
+
+/** One data row of the table. */
+function ListBodyView({ project, body, attrs, selectedId, onSelect }: ListBodyProps) {
+  const { listed, ownerId, row, index } = body;
+  const { marking, path, arrow } = listed;
+  const label = arrow
+    ? arrowShort(project, arrow)
+    : path.map((m) => markingLabel(project, m)).join(t('marking.pathSeparator'));
+  return (
+    <tr
+      {...attrs}
+      class={index === 0 ? 'list-row list-row-first' : 'list-row'}
+      data-marking={index === 0 ? ownerId : undefined}
+      data-selected={selectedId === ownerId || undefined}
+      onClick={() => onSelect({ kind: arrow ? 'arrow' : 'marking', id: ownerId })}
+    >
+      <td class="list-cell list-cell-marking" data-label={t('list.col.marking')}>
+        {index === 0 && (
+          <MarkingCell
+            label={label}
+            name={t('list.select', { name: arrow ? arrowText(project, arrow) : label })}
+            arrow={arrow !== undefined}
+            current={selectedId === ownerId}
+            needsReview={marking.needsReview}
+          />
+        )}
+      </td>
+      {row.kind === 'empty' ? (
+        <td class="list-cell muted list-none" colSpan={3}>
+          {t('list.noAnnotations')}
+        </td>
+      ) : (
+        <>
+          <td class="list-cell list-cell-layer" data-label={t('list.col.layer')}>
+            <LayerCell layer={row.layer} />
+          </td>
+          <td class="list-cell" data-label={t('list.col.annotation')}>
+            <AnnotationCell project={project} row={row} />
+          </td>
+          <td class="list-cell list-cell-content" data-label={t('list.col.content')}>
+            <AnnotationLines
+              project={project}
+              annotation={row.annotation}
+              lineClass="list-entry"
+              keyClass="list-key"
+            />
+          </td>
+        </>
+      )}
+    </tr>
+  );
+}
+
+interface ListTableProps {
+  readonly project: Project;
+  readonly listing: readonly ListedImage[];
+  readonly selectedId: string | null;
+  readonly onSelect: (selection: NonNullable<Selection>) => void;
+}
+
+/**
+ * The table of the List, as flat rows: a header row per image and a row per annotation. Up to
+ * `ROWS_WINDOW_FROM` rows every row is drawn; above, only the ones in view (stage #4262).
+ */
+function ListTable({ project, listing, selectedId, onSelect }: ListTableProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const rows = useMemo(() => groupedRows(listing, groupKeyOf, bodyRowsOf), [listing]);
+  const keys = useMemo(() => rows.map((r) => r.key), [rows]);
+  const win = useRowsWindow(scroller, table, keys);
+  const segments = rowSegments(rows, win);
+  // The effect below runs on the selection changing, with the window and rows of that render.
+  const latest = useRef({ rows, win });
+  latest.current = { rows, win };
+
+  // Selection made on the canvas (or in the tree): keeps the list row in view. A windowed table finds the
+  // row by index (an undrawn row is not in the DOM); a plain one asks the browser.
+  useEffect(() => {
+    if (!selectedId) return;
+    const { rows: flat, win: current } = latest.current;
+    if (current.windowed) {
+      const index = flat.findIndex((r) => !r.header && r.data.ownerId === selectedId);
+      if (index >= 0) current.scrollToRow(index);
+      return;
+    }
+    const el = [
+      ...(scroller.current?.querySelectorAll<HTMLElement>('[data-marking]') ?? []),
+    ];
+    el.find((row) => row.dataset.marking === selectedId)?.scrollIntoView({
+      block: 'nearest',
+    });
+  }, [selectedId, listing.length]);
+
+  const renderRow = (row: ListFlatRow, attrs: RowAttrs) =>
+    row.header ? (
+      <tr class="list-image-row" {...attrs}>
+        <th scope="colgroup" colSpan={4}>
+          {row.data.image ? imageLabel(row.data.image) : t('canvas.name')}
+        </th>
+      </tr>
+    ) : (
+      <ListBodyView
+        project={project}
+        body={row.data}
+        attrs={attrs}
+        selectedId={selectedId}
+        onSelect={onSelect}
+      />
+    );
+
+  return (
+    <div class="list-scroll" ref={scroller}>
+      <table
+        class="list-table list-table-fixed"
+        aria-label={t('list.title')}
+        ref={table}
+        {...rowCounts(rows, segments)}
+      >
+        <thead>
+          <tr>
+            <th scope="col" class="list-col-marking">
+              {t('list.col.marking')}
+            </th>
+            <th scope="col" class="list-col-layer">
+              {t('list.col.layer')}
+            </th>
+            <th scope="col" class="list-col-annotation">
+              {t('list.col.annotation')}
+            </th>
+            <th scope="col">{t('list.col.content')}</th>
+          </tr>
+        </thead>
+        <WindowedBodies rows={rows} segments={segments} renderRow={renderRow} />
+      </table>
+    </div>
+  );
+}
+
 /**
  * List window (P7): table Marking | Layer | Annotation | Content, grouped by
  * image, with one row per annotation. Choosing a row selects the marking. The
@@ -177,21 +353,11 @@ export function ListView({ onSelect }: ListViewProps) {
   // The selected arrow highlights its row (arrow and marking ids do not repeat).
   const selectedId =
     selection?.kind === 'marking' || selection?.kind === 'arrow' ? selection.id : null;
-  const root = useRef<HTMLDivElement>(null);
-
-  // Selection made on the canvas (or in the tree): keeps the list row in view.
-  useEffect(() => {
-    if (!selectedId) return;
-    const el = [...(root.current?.querySelectorAll<HTMLElement>('[data-marking]') ?? [])];
-    el.find((row) => row.dataset.marking === selectedId)?.scrollIntoView({
-      block: 'nearest',
-    });
-  }, [selectedId, listing.length]);
 
   if (!project) return null;
 
   return (
-    <div class="list-view" ref={root}>
+    <div class="list-view">
       <div class="list-filters">
         <Choice
           checked={showEmpty}
@@ -218,99 +384,12 @@ export function ListView({ onSelect }: ListViewProps) {
           {t(incompleteOnly ? 'list.emptyIncomplete' : 'list.empty')}
         </p>
       ) : (
-        <div class="list-scroll">
-          <table class="list-table list-table-fixed" aria-label={t('list.title')}>
-            <thead>
-              <tr>
-                <th scope="col" class="list-col-marking">
-                  {t('list.col.marking')}
-                </th>
-                <th scope="col" class="list-col-layer">
-                  {t('list.col.layer')}
-                </th>
-                <th scope="col" class="list-col-annotation">
-                  {t('list.col.annotation')}
-                </th>
-                <th scope="col">{t('list.col.content')}</th>
-              </tr>
-            </thead>
-            {listing.map(({ image, markings }) => (
-              <tbody key={image?.id ?? 'canvas'}>
-                <tr class="list-image-row">
-                  <th scope="colgroup" colSpan={4}>
-                    {image ? imageLabel(image) : t('canvas.name')}
-                  </th>
-                </tr>
-                {markings.flatMap((listed) => {
-                  const { marking, path, arrow } = listed;
-                  // Arrow row: the owner is the arrow ("→ Destination", or its name).
-                  const ownerId = arrow?.id ?? marking.id;
-                  const label = arrow
-                    ? arrowShort(project, arrow)
-                    : path
-                        .map((m) => markingLabel(project, m))
-                        .join(t('marking.pathSeparator'));
-                  return rowsOf(listed).map((row, i) => (
-                    <tr
-                      key={`${ownerId}:${row.kind === 'empty' ? '' : `${row.kind}:${row.annotation.id}`}`}
-                      class={i === 0 ? 'list-row list-row-first' : 'list-row'}
-                      data-marking={i === 0 ? ownerId : undefined}
-                      data-selected={selectedId === ownerId || undefined}
-                      onClick={() =>
-                        onSelect({ kind: arrow ? 'arrow' : 'marking', id: ownerId })
-                      }
-                    >
-                      <td
-                        class="list-cell list-cell-marking"
-                        data-label={t('list.col.marking')}
-                      >
-                        {i === 0 && (
-                          <MarkingCell
-                            label={label}
-                            name={t('list.select', {
-                              name: arrow ? arrowText(project, arrow) : label,
-                            })}
-                            arrow={arrow !== undefined}
-                            current={selectedId === ownerId}
-                            needsReview={marking.needsReview}
-                          />
-                        )}
-                      </td>
-                      {row.kind === 'empty' ? (
-                        <td class="list-cell muted list-none" colSpan={3}>
-                          {t('list.noAnnotations')}
-                        </td>
-                      ) : (
-                        <>
-                          <td
-                            class="list-cell list-cell-layer"
-                            data-label={t('list.col.layer')}
-                          >
-                            <LayerCell layer={row.layer} />
-                          </td>
-                          <td class="list-cell" data-label={t('list.col.annotation')}>
-                            <AnnotationCell project={project} row={row} />
-                          </td>
-                          <td
-                            class="list-cell list-cell-content"
-                            data-label={t('list.col.content')}
-                          >
-                            <AnnotationLines
-                              project={project}
-                              annotation={row.annotation}
-                              lineClass="list-entry"
-                              keyClass="list-key"
-                            />
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  ));
-                })}
-              </tbody>
-            ))}
-          </table>
-        </div>
+        <ListTable
+          project={project}
+          listing={listing}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
       )}
     </div>
   );

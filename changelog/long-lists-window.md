@@ -2,3 +2,6 @@
 
 ## Adicionado
 
+## Alterado
+
+- The List draws only the rows in view on large projects (above 300 rows it keeps a few dozen in the DOM, with its header and the selection scroll working as before); a page switch with the List open no longer rebuilds thousands of rows (#4797).
