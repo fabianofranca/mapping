@@ -1039,7 +1039,7 @@ describe('OverlayRenderer: arrows', () => {
     hollow.render({ selection: { kind: 'arrow', id: 'r1' } });
     const [h] = hollow.overlay.arrowHighlightNodes().filter((n) => n.line.visible());
     expect(h?.tail.visible()).toBe(true);
-    expect(h?.tail.fill()).toBeUndefined();
+    expect(h?.tail.fill()).toBe('');
   });
 
   it('handles and highlight at screen size: they divide by the zoom', () => {

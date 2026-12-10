@@ -16,6 +16,7 @@ import { visibleArea, type Frame } from '../frame';
 import {
   arrowPathLength,
   arrowStrokes,
+  formatArrowMarkers,
   isHollowMarker,
   type ArrowShape,
   type BodyGroup,
@@ -25,7 +26,6 @@ import {
 import { placementOfSpace } from '../markingGeometry';
 import type { CanvasTokens } from '../theme';
 import { arrowDetail, type ArrowEnd } from './arrowDetail';
-import { formatArrowMarkers } from '../hostAttributes';
 import { HALO_WIDTH, fontStyle } from './metrics';
 
 /** Inner inset and maximum width of the label (screen px). */

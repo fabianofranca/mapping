@@ -10,6 +10,8 @@ import {
 } from '../model';
 import { resolveSelection, type Selection } from '../store/ui';
 import { arrowHandles, type ArrowHandle, type ArrowShape } from './arrowGeometry';
+
+export { formatArrowMarkers } from './arrowGeometry';
 import { round2 } from './selectionBox';
 import type { Viewport } from './viewport';
 
@@ -24,23 +26,6 @@ export function formatSelection(
 
 function handleName(handle: ArrowHandle): string {
   return handle.kind === 'end' ? handle.end : `${handle.kind}${handle.index}`;
-}
-
-/**
- * The start and end markers other than `none` of the arrows, as `<marker>:<count>` sorted by marker and joined by
- * commas (`arrow:3,dot:2`); empty with none (`data-arrows-markers`).
- */
-export function formatArrowMarkers(shapes: readonly ArrowShape[]): string {
-  const counts = new Map<string, number>();
-  for (const { look } of shapes) {
-    for (const marker of [look.start, look.end]) {
-      if (marker !== 'none') counts.set(marker, (counts.get(marker) ?? 0) + 1);
-    }
-  }
-  return [...counts]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([marker, count]) => `${marker}:${count}`)
-    .join(',');
 }
 
 /**

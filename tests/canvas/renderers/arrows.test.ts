@@ -312,10 +312,13 @@ describe('ArrowRenderer: relation looks (delivery #4300, A2)', () => {
     return p;
   };
 
+  const colorOf = (p: Project) => visibleArrowShapes(p, NONE)[0]?.look.color;
+
   it('paints the color body, the halo and the markers in the look color; publishes the counts', () => {
-    const { renderer, render, paint } = setup(rel('composition'));
+    const project = rel('composition');
+    const { renderer, render, paint } = setup(project);
     render();
-    const color = renderer.shapes[0]?.look.color as string;
+    const color = colorOf(project) as string;
     const calls = paint();
     expect(attr(calls, 'strokeStyle')).toContain(color);
     expect(attr(calls, 'fillStyle')).toContain(color);
@@ -335,10 +338,11 @@ describe('ArrowRenderer: relation looks (delivery #4300, A2)', () => {
   });
 
   it("the chip border takes the look color; without a color it keeps today's border", () => {
-    const colored = setup(rel('composition', 'Owns'));
+    const project = rel('composition', 'Owns');
+    const colored = setup(project);
     colored.render();
     const box = colored.renderer.label('r1')?.box;
-    expect(box?.stroke()).toBe(colored.renderer.shapes[0]?.look.color);
+    expect(box?.stroke()).toBe(colorOf(project));
     expect(box?.strokeWidth()).toBe(TOKENS.arrow.width);
     const plain = setup(setArrowName(arrowProject(), 'r1', 'Opens'));
     plain.render();

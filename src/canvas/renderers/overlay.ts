@@ -137,7 +137,7 @@ function showMarker(
     visible: true,
     points: marker === 'dot' ? dotPolygon(raw[0] ?? 0, raw[1] ?? 0, raw[2] ?? 0) : raw,
     closed: marker !== 'open-arrow',
-    fill: outline ? undefined : color,
+    fill: outline ? '' : color,
     stroke: color,
     strokeWidth: outline ? SELECTION_STROKE / zoom : 1 / zoom,
   });
