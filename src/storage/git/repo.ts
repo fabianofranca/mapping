@@ -66,6 +66,12 @@ export interface GitRepo {
    * An annotated tag gives the tag object's own hash (tags are not followed: the list starts at `HEAD`).
    */
   resolveRef(name: string): Promise<string | null>;
+  /**
+   * Every ref under `prefix` (`refs/heads/`), loose and packed, a loose one winning, as name → hash.
+   * A symbolic ref (`refs/remotes/origin/HEAD`) is listed with the commit it resolves to, and
+   * dropped when it dangles. Read once per reader, as `resolveRef` reads `packed-refs`.
+   */
+  listRefs(prefix: string): Promise<ReadonlyMap<string, string>>;
   /** The commits listed in `.git/shallow`: the history stops there. */
   readonly shallow: ReadonlySet<string>;
   /**
@@ -334,6 +340,25 @@ class Repo implements GitRepo {
     return this.resolveWith(name, () => this.loadPackedRefs());
   }
 
+  async listRefs(prefix: string): Promise<ReadonlyMap<string, string>> {
+    const found = new Map<string, string>();
+    const packed = await this.loadPackedRefs();
+    for (const name of packed.keys()) {
+      if (name.startsWith(prefix) && isSafeRefName(name)) found.set(name, '');
+    }
+    const folders = prefix.split('/').filter((part) => part !== '');
+    if (folders.every((part) => part !== '.' && part !== '..')) {
+      const start = await tryDir(this.git, ...folders);
+      if (start) await collectLooseRefs(start, folders.join('/'), found);
+    }
+    const refs = new Map<string, string>();
+    for (const name of [...found.keys()].sort()) {
+      const hash = await this.resolveRef(name);
+      if (hash !== null) refs.set(name, hash);
+    }
+    return refs;
+  }
+
   async stamp(): Promise<string> {
     const head = ((await readText(this.git, 'HEAD')) ?? '').trim();
     const packedText = (await readText(this.git, 'packed-refs')) ?? '';
@@ -563,8 +588,24 @@ function isSafeRefName(name: string): boolean {
   );
 }
 
+/** The names of the loose refs in `dir` and below it (a `.lock` file is not a ref). */
+async function collectLooseRefs(
+  dir: DirectoryHandleLike,
+  path: string,
+  into: Map<string, string>,
+): Promise<void> {
+  for await (const entry of dir.values()) {
+    const name = `${path}/${entry.name}`;
+    if (entry.kind === 'directory') {
+      await collectLooseRefs(entry, name, into);
+    } else if (!entry.name.endsWith('.lock') && isSafeRefName(name)) {
+      into.set(name, '');
+    }
+  }
+}
+
 /** `packed-refs`: `<hash> <ref>` lines; `#` comments and `^<hash>` (peeled tag) lines are skipped. */
-function parsePackedRefs(text: string | null): Map<string, string> {
+export function parsePackedRefs(text: string | null): Map<string, string> {
   const refs = new Map<string, string>();
   for (const line of (text ?? '').split('\n')) {
     if (line === '' || line.startsWith('#') || line.startsWith('^')) continue;

@@ -57,7 +57,7 @@ export async function readGitFile(
 }
 
 /** Replaces (or creates) the file in one `createWritable`; a failed write is aborted and rethrown. */
-async function replaceFile(
+export async function replaceFile(
   dir: DirectoryHandleLike,
   name: string,
   bytes: Uint8Array,
