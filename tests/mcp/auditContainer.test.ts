@@ -407,7 +407,7 @@ describe('audit_container, modes, checks and limit (rich library)', () => {
     expect(err.code).toBe('invalid-arguments');
     expect(err.message).toContain('nope');
     expect(err.checks).toEqual(CODES);
-    expect(CODES).toHaveLength(13);
+    expect(CODES).toHaveLength(14);
   });
 
   it('cuts the findings at limit and counts the rest in more, with counts over every finding', async () => {
@@ -500,7 +500,7 @@ describe('audit_container, the inputs it refuses', () => {
     });
     expect(a.findings).toEqual([]);
     expect(a.counts).toEqual({ must: 0, should: 0, checks: {} });
-    expect(a.skipped).toHaveLength(13);
+    expect(a.skipped).toHaveLength(14);
     expect(new Set(a.skipped.map((s) => s.reason))).toEqual(new Set(['no-instances']));
     expect(a.skipped.map((s) => s.check)).toEqual(CODES);
   });
@@ -592,5 +592,63 @@ describe('audit_container, the overlap check (stage #3637, C1)', () => {
       severity: 'should',
       audit: ['overlap'],
     });
+  });
+});
+
+describe('audit_container, the parts-contrast check (stage #3637, C2)', () => {
+  const lib = SCREEN_LIBRARIES[0]!;
+
+  /** A batch with one `ui/text-field` in a container of the given background. */
+  const field = (background: string): unknown[] => [
+    {
+      op: 'add_container',
+      as: '$pc',
+      name: 'Field',
+      width: 360,
+      height: 200,
+      background,
+    },
+    {
+      op: 'create_marking',
+      as: '$pc_f',
+      container: '$pc',
+      rect: { x: 16, y: 16, width: 328, height: 72 },
+      annotation: { type: 'ui/text-field', values: { label: 'Name' } },
+    },
+  ];
+
+  it('lists a field whose border is close to the background, with the ratio and the part', async () => {
+    const { name } = await projectWith(lib);
+    const a = await audit({
+      ref: '$pc',
+      project: name,
+      operationsFile: batchFile(field('#7C8090')),
+      checks: ['contrast-parts-low'],
+    });
+    expect(a.counts).toEqual({ must: 1, should: 0, checks: { 'contrast-parts-low': 1 } });
+    const [f] = a.findings;
+    expect(f).toMatchObject({
+      check: 'contrast-parts-low',
+      rule: 'color.non-text-contrast',
+      severity: 'must',
+      expected: { min: 3 },
+    });
+    expect(f!.markings.map((m) => m.alias)).toEqual(['$pc_f']);
+    const measured = f!.measured as { ratio: number; part: string; color: string };
+    expect(measured.part).toBe('border');
+    expect(measured.ratio).toBeLessThan(3);
+    expect(f!.message).toContain(`${measured.ratio}:1`);
+    expect(f!.drawingModes).toBeDefined();
+  });
+
+  it('gives nothing for the same field on a white background', async () => {
+    const { name } = await projectWith(lib);
+    const a = await audit({
+      ref: '$pc',
+      project: name,
+      operationsFile: batchFile(field('#FFFFFF')),
+      checks: ['contrast-parts-low'],
+    });
+    expect(a.findings).toEqual([]);
   });
 });

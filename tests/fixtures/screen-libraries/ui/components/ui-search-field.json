@@ -39,6 +39,12 @@
     "fill": {
       "$token": "surface-variant"
     },
+    "stroke": {
+      "color": {
+        "$token": "outline"
+      },
+      "width": 1
+    },
     "cornerRadius": {
       "$token": "radius-full"
     },
