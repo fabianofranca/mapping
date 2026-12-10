@@ -201,3 +201,4 @@ export * from './recentCaches';
 export * from './sharedFolder';
 // The move of a project's own people into the shared folder.
 export * from './peopleMove';
+export * from './inlineFormats';
