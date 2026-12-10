@@ -20,3 +20,4 @@
 - Ceiling of `dist/index.html` rose 32 KiB, from 3768320 to 3801088, by the budget rule; above the limits, `bug` #4895 for the owner to review.
 - Ceiling of `dist/index.html` rose 32 KiB, from 3801088 to 3833856, by the budget rule; above the limits, `bug` #4901 for the owner to review.
 - Ceiling of `dist/index.html` rose 48 KiB, from 3833856 to 3883008, by the budget rule; above the limits, `bug` #4903 for the owner to review.
+- Ceiling of `dist/index.html` rose 32 KiB, from 3883008 to 3915776, by the budget rule; above the limits, `bug` #4917 for the owner to review.
