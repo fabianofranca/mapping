@@ -92,7 +92,7 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(md).toContain('<summary>Canaries (0)</summary>');
     expect(md).toMatch(/<summary>Recent Log \(\d+\)<\/summary>/u);
     // Control Tower commands only appear in --tower output.
-    expect(md).not.toContain('## Owner Commands');
+    expect(md).not.toContain('<summary>Owner Commands');
   });
 
   it('renders active queue header, attention items, active table, rules, canaries, and honors --repo and auto_merge', () => {
