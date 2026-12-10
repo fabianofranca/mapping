@@ -62,6 +62,13 @@ function entriesOf({ local, remotes }: BranchList, currentRef: string | null): E
   return out;
 }
 
+/** The candidates of the connected repository, without its current branch. */
+function useEntries(history: GitHistory): Entry[] {
+  const all = history.branches.value;
+  const currentRef = history.branch.value?.ref ?? null;
+  return useMemo(() => entriesOf(all, currentRef), [all, currentRef]);
+}
+
 type Infos = ReadonlyMap<string, MergeRowInfo | null>;
 
 /** Reads the row info one row at a time, in order; a failed read leaves the row without counts. */
@@ -470,9 +477,7 @@ export function MergeBranchDialog({
   readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
   readonly onClose: () => void;
 }) {
-  const all = history.branches.value;
-  const currentRef = history.branch.value?.ref ?? null;
-  const entries = useMemo(() => entriesOf(all, currentRef), [all, currentRef]);
+  const entries = useEntries(history);
   const infos = useRowInfos(history, entries);
   const [filter, setFilter] = useState('');
   const { state, pick, show } = useMergePlan(history);

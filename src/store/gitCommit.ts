@@ -381,6 +381,17 @@ function invalidField(request: CommitRequest): 'message' | 'name' | 'email' | nu
   return authorError(request.author);
 }
 
+/** `ref-moved` when `HEAD` is not where the dialog was opened (`expectedHead`); else `null`. */
+function movedRefusal(
+  state: RepoWriteState,
+  request: CommitRequest,
+): GitWriteRefusal | null {
+  if (request.expectedHead === undefined || request.expectedHead === state.head.hash) {
+    return null;
+  }
+  return { kind: 'ref-moved', ref: state.head.ref ?? 'HEAD' };
+}
+
 /** Runs the commit: checks the input, flushes, stages, writes the objects, the index and the branch. */
 export async function runCommit(
   env: CommitEnv,
@@ -396,12 +407,8 @@ export async function runCommit(
       : { status: 'refused', refusal: checked.refusal };
   }
   const { state } = checked;
-  if (request.expectedHead !== undefined && request.expectedHead !== state.head.hash) {
-    return {
-      status: 'refused',
-      refusal: { kind: 'ref-moved', ref: state.head.ref ?? 'HEAD' },
-    };
-  }
+  const moved = movedRefusal(state, request);
+  if (moved) return { status: 'refused', refusal: moved };
   const staged = await stageFor(env, state, true);
   if (!staged.ok) return { status: 'refused', refusal: staged.refusal };
   const committed = await commitIndex({
@@ -420,15 +427,20 @@ export async function runCommit(
   });
   if (!committed.ok) return { status: 'refused', refusal: committed.refusal };
   rememberAuthor(request.author);
+  return committedOutcome(state, committed.value);
+}
+
+function committedOutcome(
+  state: RepoWriteState,
+  value: { readonly hash: string; readonly mergeCleanup?: 'failed' },
+): CommitOutcome {
   const ref = state.head.ref ?? '';
   return {
     status: 'committed',
-    hash: committed.value.hash,
+    hash: value.hash,
     branch: ref.slice(HEADS.length),
     merge: state.merge !== null,
-    ...(committed.value.mergeCleanup
-      ? { mergeCleanup: committed.value.mergeCleanup }
-      : {}),
+    ...(value.mergeCleanup ? { mergeCleanup: value.mergeCleanup } : {}),
   };
 }
 

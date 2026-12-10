@@ -30,6 +30,7 @@ import {
   compareWorktree,
   loadAttributeSources,
   MAX_FILE_BYTES,
+  type WorktreeStatus,
 } from './worktree';
 import { writeObjects, type WriteObjectsOptions } from './writeObjects';
 
@@ -202,6 +203,18 @@ function compareOptions(request: StageRequest) {
   };
 }
 
+/**
+ * What staging does to a tracked file. An intent-to-add entry (`git add -N`) is only a placeholder:
+ * `git add` stages its file even when it still looks clean (an empty one).
+ */
+function trackedChange(
+  entry: GitIndexEntry,
+  status: WorktreeStatus | undefined,
+): StageChange | null {
+  if (status === 'modified' || status === 'deleted') return status;
+  return entry.intentToAdd && status === 'clean' ? 'modified' : null;
+}
+
 /** Tracked files under the project and new files of its content, with what changed. */
 async function findChanges(
   request: StageRequest,
@@ -220,13 +233,8 @@ async function findChanges(
   if (!compared.ok) return compared;
   const out: Candidate[] = [];
   for (const entry of tracked) {
-    const status = compared.value.get(entry.path);
-    // An intent-to-add entry (`git add -N`) is only a placeholder: `git add` stages its file.
-    if (entry.intentToAdd && status === 'clean') {
-      out.push({ path: entry.path, mode: entry.mode, change: 'modified' });
-    } else if (status === 'modified' || status === 'deleted') {
-      out.push({ path: entry.path, mode: entry.mode, change: status });
-    }
+    const change = trackedChange(entry, compared.value.get(entry.path));
+    if (change) out.push({ path: entry.path, mode: entry.mode, change });
   }
   const known = new Set(index.entries.map((entry) => entry.path));
   const ignore = createIgnoreMatcher(root, gitDir);
