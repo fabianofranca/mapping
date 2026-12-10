@@ -166,6 +166,61 @@ describe.each(SCREEN_LIBRARIES)(
       }
     });
 
+    describe('nodeRefs', () => {
+      const walkRefs = (node: IntentNode, path: string, out: Record<string, unknown>) => {
+        out[path] = node.ref;
+        node.children?.forEach((c, i) => walkRefs(c, `${path}.children[${i}]`, out));
+        return out;
+      };
+
+      it('writes `ref` on every node, equal to the `refs` map', async () => {
+        const where = made.get('team')!;
+        const result = await read({
+          ref: where.container,
+          nodeRefs: true,
+          refs: true,
+        });
+        const entry = result.trees[0]!;
+        expect(walkRefs(entry.tree, 'tree', {})).toEqual(entry.refs);
+        expect(entry.tree.ref).toBe(where.root);
+      });
+
+      it('alone leaves the `refs` map out and adds nothing else', async () => {
+        const where = made.get('deep')!;
+        const plain = (await read({ ref: where.container })).trees[0]!;
+        const withNodeRefs = (await read({ ref: where.container, nodeRefs: true }))
+          .trees[0]!;
+        expect(withNodeRefs.refs).toBeUndefined();
+        const paths = Object.keys(walkRefs(withNodeRefs.tree, 'tree', {}));
+        expect(paths).toEqual(nodePaths(samples.deep));
+        const strip = (n: IntentNode): IntentNode => {
+          const { children, ...rest } = n;
+          delete (rest as { ref?: string }).ref;
+          return { ...rest, ...(children ? { children: children.map(strip) } : {}) };
+        };
+        expect(strip(withNodeRefs.tree)).toEqual(plain.tree);
+      });
+
+      it('is off by default and with `false`', async () => {
+        const where = made.get('team')!;
+        for (const args of [{}, { nodeRefs: false }]) {
+          const entry = (await read({ ref: where.container, ...args })).trees[0]!;
+          expect(entry.tree.ref).toBeUndefined();
+        }
+      });
+
+      it('reads the refs of a preview too', async () => {
+        const result = await read({
+          ref: '$c',
+          nodeRefs: true,
+          operations: [ADD_CONTAINER, tree_('$c', samples.team)],
+        });
+        const refs = Object.values(walkRefs(result.trees[0]!.tree, 'tree', {}));
+        expect(refs).toHaveLength(preOrder(samples.team).length);
+        expect(refs.every((r) => typeof r === 'string')).toBe(true);
+      });
+    });
+
     it('lists the trees of a container in the order of the markings', async () => {
       // Two small roots in a taller container: a root laid over another goes inside it.
       const { created } = await applyBatch(ws, [

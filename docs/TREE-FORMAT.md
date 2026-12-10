@@ -170,6 +170,7 @@ So the parents, the slots, the order among siblings, the values, the names, the 
   - `at`: the root's top-left corner, for a root with no stored parent, or one inside an observation marking;
   - `inside`: the marking that holds the root, for a root or subtree whose stored parent is a marking;
   - `refs` (only with `refs: true`): each node path (`tree`, `tree.children[0]`) mapped to its marking's reference, to change an instance with the other operations;
+  - `nodeRefs: true` writes `ref` on each node of `tree` instead: the reference of its marking, taken from the entry's node paths (so the tree carries it and no map is needed; `refs: true` still adds its map). The tree read with `nodeRefs` is `update_tree`'s input, and a read without it stays `create_tree`'s (decision 8 of #3609). It works in a preview too (`operations`, `proposal`);
   - `omittedMore`: how many omissions the cap of 50 left out (see "What a tree does not carry");
   - `warning`: a tree above 1,000 nodes or 32 levels comes whole (a screen built with several trees `inside` one another can be bigger or deeper than one tree holds), with a warning that it must be split to be created again.
 - **The tree is valid input.** `tree` uses only the keys of "The node" and never carries aliases: a node has its `type`, and `name`, `values`, `slot` and `children` only when there is something to say. A node with no value to list has no `values` key, and a node without a name has no `name`. The children come in the stored order among siblings.
