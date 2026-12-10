@@ -289,6 +289,14 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     [],
   ),
   /* @__PURE__ */ rule(
+    'layout.no-overlap',
+    'should',
+    'Sibling components do not overlap, unless one floats over the others on purpose.',
+    { tolerance: 1 },
+    [],
+    ['overlap'],
+  ),
+  /* @__PURE__ */ rule(
     'components.right-type',
     'should',
     'Each job uses the type made for it: an action, a navigation and a selection are different types, and none is restyled to look like another.',

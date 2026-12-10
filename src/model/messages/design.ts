@@ -110,6 +110,11 @@ export const designMessages = {
     "The touch area overlaps a neighbor's by {width} x {height} units.",
   'design.touch-target-overlap.hint':
     'Move the two controls apart so their touch areas do not meet.',
+  // overlap
+  'design.overlap.message':
+    'The component overlaps a sibling by {width} x {height} units, more than the {max} units allowed.',
+  'design.overlap.hint':
+    'Move the two components apart, or make one of them float over the others on purpose.',
   // accessible-label-missing: the control or one part of it
   'design.accessible-label-missing.control':
     'The control has no accessible name: the field "{key}" is empty.',
