@@ -294,8 +294,22 @@ function commitObject(request: CommitRequest, tree: string, parent: string): Git
   };
 }
 
+/** A merge commit is made even when its tree equals `HEAD`'s; a plain one is not. */
+const isNothing = (
+  request: CommitRequest,
+  parentTree: string | undefined,
+  tree: string,
+) => request.mergeHead === undefined && parentTree === tree;
+
+const reflogMessage = (request: CommitRequest): string =>
+  `${request.mergeHead === undefined ? 'commit' : 'commit (merge)'}: ${commitSubject(request.message)}`;
+
 /** `MERGE_HEAD` first, so an interruption never leaves a merge that points at a commit already merged. */
-async function endMerge(git: DirectoryHandleLike): Promise<void> {
+async function endMerge(
+  git: DirectoryHandleLike,
+  mergeHead: string | undefined,
+): Promise<void> {
+  if (mergeHead === undefined) return;
   for (const name of ['MERGE_HEAD', 'MERGE_MODE', 'MERGE_MSG']) {
     await git.removeEntry(name).catch((error: unknown) => {
       const kind = (error as { name?: string } | null)?.name;
@@ -321,7 +335,7 @@ export async function commitIndex(
   const writeOptions: WriteObjectsOptions = request.options ?? {};
   const trees = await writeIndexTrees(repo.gitDir, repo, index, writeOptions);
   const parent = await repo.readCommit(head.hash);
-  if (request.mergeHead === undefined && parent?.tree === trees.rootHash) {
+  if (isNothing(request, parent?.tree, trees.rootHash)) {
     return {
       ok: false,
       refusal: { kind: 'unsupported-write', reason: 'nothing-to-commit' },
@@ -346,10 +360,10 @@ export async function commitIndex(
     head.ref,
     head.hash,
     hash,
-    `${request.mergeHead === undefined ? 'commit' : 'commit (merge)'}: ${commitSubject(request.message)}`,
+    reflogMessage(request),
     request.refOptions,
   );
   if (!moved.ok) return moved;
-  if (request.mergeHead !== undefined) await endMerge(repo.gitDir);
+  await endMerge(repo.gitDir, request.mergeHead);
   return { ok: true, value: { hash, treesWritten: trees.treesWritten } };
 }

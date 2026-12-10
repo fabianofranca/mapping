@@ -207,21 +207,31 @@ const CLEAN: Options = {
 describe('MERGE_MSG', () => {
   it('writes git’s first line for a local branch and for a remote-tracking one', () => {
     expect(mergeMessage({ name: 'feature/x', remote: null }, 'main', null)).toBe(
-      "Merge branch 'feature/x' into main\n",
+      "Merge branch 'feature/x' into main\n\n# Mapping merge: app\n",
     );
     expect(mergeMessage({ name: 'dev', remote: 'origin' }, 'main', null)).toBe(
-      "Merge remote-tracking branch 'origin/dev' into main\n",
+      "Merge remote-tracking branch 'origin/dev' into main\n\n# Mapping merge: app\n",
     );
   });
 
   it('adds the proposal comment line, and parseMergeMessage reads both back', () => {
     const text = mergeMessage({ name: 'a', remote: null }, 'main', 'merge-1-abcd');
     expect(text).toBe(
-      "Merge branch 'a' into main\n\n# Mapping merge proposal: merge-1-abcd\n",
+      "Merge branch 'a' into main\n\n# Mapping merge: app\n# Mapping merge proposal: merge-1-abcd\n",
     );
     expect(parseMergeMessage(text)).toEqual({
       subject: "Merge branch 'a' into main",
       proposalId: 'merge-1-abcd',
+      own: true,
+    });
+  });
+
+  it('marks the app’s own merge even with no proposal, which a terminal merge never has', () => {
+    const text = mergeMessage({ name: 'a', remote: null }, 'main', null);
+    expect(parseMergeMessage(text)).toEqual({
+      subject: "Merge branch 'a' into main",
+      proposalId: null,
+      own: true,
     });
   });
 
@@ -229,8 +239,9 @@ describe('MERGE_MSG', () => {
     expect(parseMergeMessage("Merge branch 'x'\n\n# Conflicts:\n#\tfile\n")).toEqual({
       subject: "Merge branch 'x'",
       proposalId: null,
+      own: false,
     });
-    expect(parseMergeMessage('')).toEqual({ subject: '', proposalId: null });
+    expect(parseMergeMessage('')).toEqual({ subject: '', proposalId: null, own: false });
   });
 });
 
@@ -263,6 +274,7 @@ describe('prepareMergeWrite with a conflict in the project', () => {
     expect(parseMergeMessage(gitFile(b.fixture, 'MERGE_MSG'))).toEqual({
       subject: "Merge branch 'theirs' into main",
       proposalId: 'merge-20261203-120000-abcd',
+      own: true,
     });
     expect(existsSync(join(b.fixture.dir, '.git', 'index.lock'))).toBe(false);
   });

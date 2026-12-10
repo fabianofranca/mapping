@@ -1,9 +1,10 @@
 import { webcrypto } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { inflateSync } from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Proposal } from '../../src/model';
 import {
   commitSafely,
   planCommit,
@@ -137,16 +138,6 @@ describe('planCommit', () => {
     const plan = planOf(await planCommit(await envFor(fixture)));
     expect(plan.refusal).toEqual({ kind: 'unsupported-write', reason: 'detached-head' });
     expect(plan.files).toEqual([]);
-  });
-
-  it('refuses while a merge is in progress', async () => {
-    const fixture = build();
-    writeFileSync(join(fixture.dir, '.git', 'MERGE_HEAD'), `${'a'.repeat(40)}\n`);
-    const plan = planOf(await planCommit(await envFor(fixture)));
-    expect(plan.refusal).toEqual({
-      kind: 'unsupported-write',
-      reason: 'merge-in-progress',
-    });
   });
 
   it('refuses an index with conflict stages', async () => {
@@ -381,5 +372,230 @@ describe('an index path that is not UTF-8 (GW1 defect, decision 16)', () => {
       status: 'refused',
       refusal: { kind: 'unsupported-write', reason: 'non-utf8-path' },
     });
+  });
+});
+
+// ------------------------------------------------------------------ the merge commit (GW5, decision 29)
+
+interface MergeCase {
+  readonly fixture: GitFixture;
+  readonly mainSha: string;
+  readonly otherSha: string;
+}
+
+/** `main` and `other` both changed the repository; `conflicts` makes both change `files`. */
+function mergeable(conflicting: readonly string[] = []): MergeCase {
+  const fixture = build();
+  fixture.git('checkout', '-q', '-b', 'other');
+  const otherFiles: Record<string, string> = {
+    'proj/comments/c2.json': '{"c":2}\n',
+    ...Object.fromEntries(conflicting.map((f) => [f, 'other\n'])),
+  };
+  put(fixture, otherFiles);
+  fixture.git('add', '-A');
+  const otherSha = fixture.commit('other');
+  fixture.git('checkout', '-q', 'main');
+  put(fixture, {
+    'ours-only.txt': 'o\n',
+    ...Object.fromEntries(conflicting.map((f) => [f, 'main\n'])),
+  });
+  fixture.commit('main change');
+  return { fixture, mainSha: fixture.git('rev-parse', 'HEAD').trim(), otherSha };
+}
+
+const merging = (c: MergeCase): void => {
+  try {
+    c.fixture.git('merge', '-q', '--no-ff', '--no-commit', 'other');
+  } catch {
+    // A conflict leaves the merge in progress all the same.
+  }
+};
+
+const MARKED = '# Mapping merge: app\n';
+const gitPath = (f: GitFixture, name: string) => join(f.dir, '.git', name);
+
+describe('planCommit during a merge', () => {
+  it('is the merge commit: two parents, the message without comment lines, a plain commit allowed', async () => {
+    const c = mergeable();
+    merging(c);
+    const plan = planOf(await planCommit(await envFor(c.fixture)));
+    expect(plan.refusal).toBeNull();
+    expect(plan.merge).toMatchObject({
+      parents: [c.mainSha, c.fixture.git('rev-parse', 'other').trim()],
+      message: "Merge branch 'other'",
+      own: false,
+      proposalId: null,
+      resolved: null,
+      fastForward: false,
+    });
+    expect(plan.files.map((f) => f.path)).toContain('proj/comments/c2.json');
+  });
+
+  it('reports the proposal decisions as "N conflicts resolved (a theirs, b ours)"', async () => {
+    const c = mergeable();
+    merging(c);
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`,
+    );
+    const proposal = {
+      id: 'merge-1-abcd',
+      status: 'applied',
+      changes: [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }],
+      decisions: {
+        c1: { state: 'accepted' },
+        c2: { state: 'rejected' },
+        c3: { state: 'accepted' },
+      },
+    } as unknown as Proposal;
+    const env = { ...(await envFor(c.fixture)), proposal: () => proposal };
+    const plan = planOf(await planCommit(env));
+    expect(plan.refusal).toBeNull();
+    expect(plan.merge).toMatchObject({
+      own: true,
+      proposalId: 'merge-1-abcd',
+      resolved: { total: 3, theirs: 2, ours: 1 },
+    });
+  });
+
+  it('is a merge commit even when the tree equals HEAD’s (git merge -s ours)', async () => {
+    const c = mergeable();
+    c.fixture.git('merge', '-q', '--no-ff', '--no-commit', '-s', 'ours', 'other');
+    const plan = planOf(await planCommit(await envFor(c.fixture)));
+    expect(plan.files).toEqual([]);
+    expect(plan.refusal).toBeNull();
+    expect(plan.merge).not.toBeNull();
+  });
+
+  it('flags a tip that descends from HEAD: git would fast-forward', async () => {
+    const fixture = build();
+    fixture.git('checkout', '-q', '-b', 'other');
+    fixture.commit('ahead', { 'proj/comments/c2.json': '{"c":2}\n' });
+    fixture.git('checkout', '-q', 'main');
+    fixture.git('merge', '-q', '--no-ff', '--no-commit', 'other');
+    const plan = planOf(await planCommit(await envFor(fixture)));
+    expect(plan.merge?.fastForward).toBe(true);
+  });
+});
+
+describe('the merge commit refuses (decision 29)', () => {
+  it('names another file that is still in conflict', async () => {
+    const c = mergeable(['README.md']);
+    merging(c);
+    const refusal = { kind: 'unsupported-write', reason: 'unmerged', path: 'README.md' };
+    expect(planOf(await planCommit(await envFor(c.fixture))).refusal).toEqual(refusal);
+    const outcome = await commitSafely(await envFor(c.fixture), {
+      message: 'm',
+      author: AUTHOR,
+    });
+    expect(outcome).toEqual({ status: 'refused', refusal });
+    expect(existsSync(gitPath(c.fixture, 'MERGE_HEAD'))).toBe(true);
+  });
+
+  it('names the project’s mapping.json for a merge made in the terminal', async () => {
+    const c = mergeable(['proj/mapping.json']);
+    merging(c);
+    const plan = planOf(await planCommit(await envFor(c.fixture)));
+    expect(plan.refusal).toEqual({
+      kind: 'unsupported-write',
+      reason: 'unmerged',
+      path: 'proj/mapping.json',
+    });
+  });
+
+  it('refuses while the merge proposal is open, and commits once it is applied', async () => {
+    const c = mergeable(['proj/mapping.json']);
+    merging(c);
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`,
+    );
+    // What the session writes for the project: the resolved file.
+    put(c.fixture, { 'proj/mapping.json': '{"v":"resolved"}\n' });
+    let status = 'open';
+    const proposal = () =>
+      ({ id: 'merge-1-abcd', status, changes: [], decisions: {} }) as unknown as Proposal;
+    const env = { ...(await envFor(c.fixture)), proposal };
+    const open = { kind: 'unsupported-write', reason: 'merge-proposal-open' };
+    expect(planOf(await planCommit(env)).refusal).toEqual(open);
+    expect(await commitSafely(env, { message: 'm', author: AUTHOR })).toEqual({
+      status: 'refused',
+      refusal: open,
+    });
+    status = 'applied';
+    const outcome = await commitSafely(env, { message: 'Merge other\n', author: AUTHOR });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    await c.fixture.fromMemory(env.root as never);
+    c.fixture.git('fsck', '--strict');
+    expect(c.fixture.git('ls-files', '-u')).toBe('');
+    expect(c.fixture.git('show', 'HEAD:proj/mapping.json')).toBe('{"v":"resolved"}\n');
+  });
+
+  it('refuses an own merge whose mapping.json conflict has no proposal: Prepare did not finish', async () => {
+    const c = mergeable(['proj/mapping.json']);
+    merging(c);
+    writeFileSync(
+      gitPath(c.fixture, 'MERGE_MSG'),
+      `Merge branch 'other' into main\n\n${MARKED}`,
+    );
+    const plan = planOf(await planCommit(await envFor(c.fixture)));
+    expect(plan.refusal).toEqual({
+      kind: 'unsupported-write',
+      reason: 'unmerged',
+      path: 'proj/mapping.json',
+    });
+  });
+});
+
+describe('commitSafely for the merge commit', () => {
+  it('writes two parents and the message, ends the merge, and git agrees', async () => {
+    const c = mergeable();
+    merging(c);
+    const env = await envFor(c.fixture);
+    const outcome = await commitSafely(env, {
+      message: "Merge branch 'other'\n",
+      author: AUTHOR,
+    });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    expect(outcome.merge).toBe(true);
+    await c.fixture.fromMemory(env.root as never);
+    c.fixture.git('fsck', '--strict');
+    expect(c.fixture.git('rev-parse', 'HEAD').trim()).toBe(outcome.hash);
+    expect(c.fixture.git('log', '-1', '--format=%P').trim()).toBe(
+      `${c.mainSha} ${c.fixture.git('rev-parse', 'other').trim()}`,
+    );
+    expect(c.fixture.git('log', '--graph', '--format=%s', '-3')).toContain('|\\');
+    for (const name of ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE']) {
+      expect(existsSync(gitPath(c.fixture, name))).toBe(false);
+    }
+    expect(existsSync(gitPath(c.fixture, 'ORIG_HEAD'))).toBe(true);
+    c.fixture.git('status', '--porcelain=v2');
+    expect(c.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(c.fixture.git('reflog', '-1', '--format=%gs').trim()).toBe(
+      "commit (merge): Merge branch 'other'",
+    );
+  });
+
+  it('the tree equals the one git commit makes', async () => {
+    const c = mergeable();
+    merging(c);
+    const reference = mergeable();
+    merging(reference);
+    reference.fixture.git('commit', '-q', '--no-edit');
+    const env = await envFor(c.fixture);
+    const outcome = await commitSafely(env, { message: 'Merge', author: AUTHOR });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    await c.fixture.fromMemory(env.root as never);
+    expect(c.fixture.git('rev-parse', 'HEAD^{tree}')).toBe(
+      reference.fixture.git('rev-parse', 'HEAD^{tree}'),
+    );
+  });
+
+  it('a merge whose tree equals HEAD’s commits', async () => {
+    const c = mergeable();
+    c.fixture.git('merge', '-q', '--no-ff', '--no-commit', '-s', 'ours', 'other');
+    const env = await envFor(c.fixture);
+    const outcome = await commitSafely(env, { message: 'Merge ours', author: AUTHOR });
+    expect(outcome.status).toBe('committed');
   });
 });

@@ -856,10 +856,25 @@ export async function stageMergedMapping(
   if (!state.index) return refused('missing-index');
   const staged = findEntries(state.index, request.mappingPath);
   if (!staged.some((entry) => entry.stage !== 0)) return { ok: true, value: undefined };
+  const made = await workingEntry(request, state, staged);
+  if (!made.ok) return made;
+  const result = await writeIndex(
+    state.repo.gitDir,
+    setEntries(state.index, [made.value]),
+    request.sha1 ?? nativeSha1,
+  );
+  return result.ok ? { ok: true, value: undefined } : result;
+}
+
+/** The stage 0 entry for the working `mapping.json`: its blob is written now; its mode is ours'. */
+async function workingEntry(
+  request: StageMappingRequest,
+  state: RepoWriteState,
+  staged: readonly GitIndexEntry[],
+): Promise<GitWriteResult<GitIndexEntry>> {
   const file = await fileAt(request.root, request.mappingPath);
   if (file === null) return { ok: false, refusal: { kind: 'index-changed' } };
   if (file.size > MAX_FILE_BYTES) return refused('too-large', request.mappingPath);
-  const mode = staged.find((entry) => entry.stage === 2)?.mode ?? 0o100644;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const written = await writeObjects(
     state.repo.gitDir,
@@ -869,17 +884,12 @@ export async function stageMergedMapping(
   );
   const entry = makeEntry({
     path: request.mappingPath,
-    mode,
+    mode: staged.find((e) => e.stage === 2)?.mode ?? 0o100644,
     hash: written.hashes[0] ?? '',
     size: bytes.length,
     lastModified: file.lastModified ?? 0,
   });
-  const result = await writeIndex(
-    state.repo.gitDir,
-    setEntries(state.index, [entry]),
-    request.sha1 ?? nativeSha1,
-  );
-  return result.ok ? { ok: true, value: undefined } : result;
+  return { ok: true, value: entry };
 }
 
 /**

@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   parseProposalText,
   renameMarking,
+  type Proposal,
   replaceContainer,
   serialize,
   serializeProposal,
@@ -29,13 +30,19 @@ import { createAheadCounter } from '../../src/storage/git/mergeBase';
 import { openGitRepo, type GitObject, type GitRepo } from '../../src/storage/git/repo';
 import {
   computeMergePlan,
+  discardMerge,
   mergeRowInfoOf,
   planMergeSafely,
+  prepareMerge,
   type MergeCandidate,
+  type MergeDeps,
   type MergeEnv,
+  type MergeHooks,
   type MergePlan,
   type PreparedMerge,
 } from '../../src/store/gitMerge';
+import { commitSafely } from '../../src/store/gitCommit';
+import { parseMergeMessage } from '../../src/storage/git/mergeWrite';
 import { GitFixture } from '../support/gitFixture';
 import { sampleProject } from '../model/fixtures';
 import { addStructured, structureBase } from '../support/structureLibrary';
@@ -1149,5 +1156,419 @@ describe('the plan writes nothing', () => {
     const before = await snapshotOf(root);
     await computeMergePlan(envOf(root, [PROJECT]), theirsOf(b));
     expect(await snapshotOf(root)).toEqual(before);
+  });
+});
+
+// ------------------------------------------------------------ Prepare and Discard (GW5, decisions 25 to 32)
+
+const AUTHOR = { name: 'Bia Lima', email: 'bia@example.com' };
+
+interface Harness {
+  readonly root: MemoryDirectory;
+  readonly deps: MergeDeps;
+  readonly created: Proposal[];
+  readonly adopted: Project[];
+  readonly removed: string[];
+  readonly createdFiles: string[];
+}
+
+/** The session's adoptProject and the proposal store, as far as the merge needs: they write into the folder copy. */
+function harnessOf(root: MemoryDirectory, options: { adopt?: 'conflict' } = {}): Harness {
+  const created: Proposal[] = [];
+  const adopted: Project[] = [];
+  const removed: string[] = [];
+  const createdFiles: string[] = [];
+  const deps: MergeDeps = {
+    adoptProject: async (project) => {
+      if (options.adopt === 'conflict') return { ok: false, error: 'conflict' };
+      root.put(MAPPING, serialize(project));
+      adopted.push(project);
+      return { ok: true, revision: project.revision };
+    },
+    proposals: {
+      create: async (proposal, files) => {
+        created.push(proposal);
+        createdFiles.push(...(files?.keys() ?? []));
+        root.put(
+          `${PROJECT}/proposals/${proposal.id}/proposal.json`,
+          serializeProposal(proposal),
+        );
+        return { ok: true, proposal };
+      },
+      remove: async (id) => {
+        removed.push(id);
+        if ((await root.read(`${PROJECT}/proposals/${id}/proposal.json`)) === null) {
+          return { ok: false, error: 'unknown-proposal' };
+        }
+        const folder = (await root.getDirectoryHandle(PROJECT)) as MemoryDirectory;
+        const proposals = (await folder.getDirectoryHandle(
+          'proposals',
+        )) as MemoryDirectory;
+        await proposals.removeEntry(id);
+        return { ok: true, proposal: created.find((p) => p.id === id) as Proposal };
+      },
+    },
+  };
+  return { root, deps, created, adopted, removed, createdFiles };
+}
+
+const CONFLICT_MERGE: BuildOptions = {
+  ours: rename('M1', 'Ours'),
+  theirs: rename('M1', 'Theirs'),
+};
+const CLEAN_MERGE: BuildOptions = {
+  ours: rename('M1', 'Ours door'),
+  theirs: (p) => setMarkingRect(p, 'M4', { x: 10, y: 10, width: 50, height: 50 }),
+  oursFiles: { 'ours-only.txt': 'o\n' },
+  theirsFiles: { 'docs/new.md': 'new\n', 'other/b.txt': null },
+};
+
+async function prepared(
+  b: Built,
+  hooks: MergeHooks = {},
+  tweak: (root: MemoryDirectory) => Promise<void> | void = () => undefined,
+) {
+  const root = await b.fixture.toMemory();
+  await tweak(root);
+  const harness = harnessOf(root);
+  const outcome = await prepareMerge(
+    envOf(root, [PROJECT]),
+    theirsOf(b),
+    harness.deps,
+    hooks,
+  );
+  return { harness, outcome };
+}
+
+async function toDisk(b: Built, h: Harness): Promise<void> {
+  await b.fixture.fromMemory(h.root);
+}
+
+const gitText = (b: Built, name: string): string =>
+  readFileSync(join(b.fixture.dir, '.git', name), 'utf8');
+const hasGitFile = (b: Built, name: string): boolean =>
+  existsSync(join(b.fixture.dir, '.git', name));
+
+/** `git status` refreshes the index (the browser knows no ctime or inode: its entries look stat-dirty). */
+function refreshed(b: Built): void {
+  b.fixture.git('status', '--porcelain=v2');
+}
+
+describe('prepareMerge, decision 25', () => {
+  it('with conflicts: writes the merge, the proposal and the merged project; git sees unmerged paths', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness, outcome } = await prepared(b);
+    expect(outcome).toEqual({
+      status: 'prepared',
+      conflicts: 1,
+      proposalId: 'merge-20261203-120000-abcd',
+      noConflict: false,
+      fastForward: false,
+    });
+    expect(harness.created.map((p) => p.id)).toEqual(['merge-20261203-120000-abcd']);
+    expect(harness.adopted).toHaveLength(1);
+    await toDisk(b, harness);
+    b.fixture.git('fsck', '--strict', '--no-dangling');
+    expect(b.fixture.git('status')).toContain('You have unmerged paths');
+    expect(b.fixture.git('ls-files', '-u').trim().split('\n')).toHaveLength(3);
+    expect(gitText(b, 'MERGE_HEAD').trim()).toBe(b.theirsSha);
+    expect(gitText(b, 'ORIG_HEAD').trim()).toBe(b.oursSha);
+    expect(parseMergeMessage(gitText(b, 'MERGE_MSG'))).toMatchObject({
+      own: true,
+      proposalId: 'merge-20261203-120000-abcd',
+    });
+    // The merged project keeps ours for the conflict.
+    const project = JSON.parse(
+      readFileSync(join(b.fixture.dir, MAPPING), 'utf8'),
+    ) as Project;
+    expect(project.markings.find((m) => m.id === 'M1')?.name).toBe('Ours');
+  });
+
+  it('git merge --abort restores HEAD after a conflicting Prepare', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    refreshed(b);
+    const aborted = spawnSync('git', ['merge', '--abort'], {
+      cwd: b.fixture.dir,
+      encoding: 'utf8',
+    });
+    expect(aborted.status, aborted.stderr).toBe(0);
+    expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
+    expect(
+      b.fixture
+        .git('status', '--porcelain=v2')
+        .split('\n')
+        .filter((l) => !l.includes('proposals/') && l !== ''),
+    ).toEqual([]);
+  });
+
+  it('with no conflict: no proposal, mapping.json staged at stage 0, noConflict', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness, outcome } = await prepared(b);
+    expect(outcome).toMatchObject({
+      status: 'prepared',
+      conflicts: 0,
+      proposalId: null,
+      noConflict: true,
+    });
+    expect(harness.created).toEqual([]);
+    await toDisk(b, harness);
+    b.fixture.git('fsck', '--strict', '--no-dangling');
+    expect(b.fixture.git('ls-files', '-u')).toBe('');
+    expect(b.fixture.git('ls-files', '-s', MAPPING).trim().split(/\s+/)[2]).toBe('0');
+    expect(parseMergeMessage(gitText(b, 'MERGE_MSG'))).toMatchObject({
+      own: true,
+      proposalId: null,
+    });
+    // git itself can finish it.
+    refreshed(b);
+    b.fixture.git('commit', '-q', '--no-edit');
+    expect(b.fixture.git('log', '-1', '--format=%P').trim().split(' ')).toEqual([
+      b.oursSha,
+      b.theirsSha,
+    ]);
+  });
+
+  it('passes a terminal, refused or failed plan through and writes nothing', async () => {
+    const terminalCase = build({
+      oursFiles: { 'README.md': 'o\n' },
+      theirsFiles: { 'README.md': 't\n' },
+    });
+    const t = await prepared(terminalCase);
+    expect(t.outcome).toMatchObject({ status: 'plan', plan: { status: 'terminal' } });
+    const dirty = build({ theirsFiles: { 'README.md': 't\n' } });
+    const d = await prepared(dirty, {}, (root) => root.put('README.md', 'local\n'));
+    expect(d.outcome).toMatchObject({
+      status: 'plan',
+      plan: { status: 'refused', refusal: { kind: 'dirty' } },
+    });
+    await toDisk(dirty, d.harness);
+    expect(hasGitFile(dirty, 'MERGE_HEAD')).toBe(false);
+    expect(d.harness.adopted).toEqual([]);
+  });
+
+  it('refuses ref-moved when HEAD moves between the plan and the write: nothing written', async () => {
+    const b = build(CONFLICT_MERGE);
+    const root = await b.fixture.toMemory();
+    const harness = harnessOf(root);
+    // The merge id is drawn while the plan is made: a commit in the terminal lands right then.
+    const env: MergeEnv = {
+      ...envOf(root, [PROJECT]),
+      suffix: () => {
+        root.put('.git/refs/heads/main', `${b.baseSha}\n`);
+        return 'abcd';
+      },
+    };
+    const outcome = await prepareMerge(env, theirsOf(b), harness.deps);
+    expect(outcome).toEqual({
+      status: 'refused',
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/main' },
+    });
+    expect(harness.created).toEqual([]);
+    expect(harness.adopted).toEqual([]);
+    expect(await root.read('.git/MERGE_HEAD')).toBeNull();
+  });
+
+  it('an adopt that fails leaves the merge in progress and says which step', async () => {
+    const b = build(CLEAN_MERGE);
+    const root = await b.fixture.toMemory();
+    const harness = harnessOf(root, { adopt: 'conflict' });
+    const outcome = await prepareMerge(envOf(root, [PROJECT]), theirsOf(b), harness.deps);
+    expect(outcome).toEqual({
+      status: 'incomplete',
+      step: 'project',
+      proposalId: null,
+      error: 'conflict',
+    });
+    await toDisk(b, harness);
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
+    expect(b.fixture.git('ls-files', '-u').trim().split('\n')).toHaveLength(3);
+  });
+
+  it('a throw anywhere is the error outcome', async () => {
+    const b = build(CLEAN_MERGE);
+    const { outcome } = await prepared(b, {
+      write: () => {
+        throw new Error('disk');
+      },
+    });
+    expect(outcome).toEqual({ status: 'error' });
+  });
+});
+
+describe('prepare, then the app commits the merge (decisions 29 and 32)', () => {
+  it('a merge commit with two parents, a clean repository and the tree git merge --no-ff makes', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness } = await prepared(b);
+    const commit = await commitSafely(
+      {
+        root: harness.root,
+        projectPath: [PROJECT],
+        inflate,
+        flush: () => Promise.resolve(),
+      },
+      { message: "Merge branch 'theirs' into main\n", author: AUTHOR },
+    );
+    if (commit.status !== 'committed') throw new Error(JSON.stringify(commit));
+    expect(commit.merge).toBe(true);
+    await toDisk(b, harness);
+    b.fixture.git('fsck', '--strict');
+    expect(b.fixture.git('log', '--graph', '--format=%s').split('\n')[0]).toContain('*');
+    expect(b.fixture.git('log', '-1', '--format=%P').trim().split(' ')).toEqual([
+      b.oursSha,
+      b.theirsSha,
+    ]);
+    refreshed(b);
+    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    for (const name of ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE'])
+      expect(hasGitFile(b, name)).toBe(false);
+    expect(hasGitFile(b, 'ORIG_HEAD')).toBe(true);
+    expect(b.fixture.git('reflog', '-1', '--format=%gs').trim()).toBe(
+      "commit (merge): Merge branch 'theirs' into main",
+    );
+
+    const reference = build(CLEAN_MERGE);
+    reference.fixture.git('merge', '-q', '--no-ff', '-m', 'x', 'theirs');
+    const tree = (x: Built) =>
+      x.fixture
+        .git('ls-tree', '-r', 'HEAD')
+        .trim()
+        .split('\n')
+        .filter((l) => !l.endsWith(MAPPING));
+    expect(tree(b)).toEqual(tree(reference));
+    const mapping = (x: Built) => {
+      const project = JSON.parse(x.fixture.git('show', `HEAD:${MAPPING}`)) as Project;
+      return { ...project, revision: 0 };
+    };
+    expect(mapping(b)).toEqual(mapping(reference));
+  });
+});
+
+describe('an interrupted Prepare (decision 25, last paragraph)', () => {
+  const STEPS = [
+    'worktree',
+    'orig-head',
+    'merge-msg',
+    'merge-mode',
+    'index',
+    'merge-head',
+    'proposal',
+    'adopt',
+  ] as const;
+
+  it.each(STEPS)(
+    'after %s the repository is one git understands, and Discard (or git) clears it',
+    async (step) => {
+      const b = build(CONFLICT_MERGE);
+      const stop = (): never => {
+        throw new Error('interrupted');
+      };
+      const hooks: MergeHooks =
+        step === 'proposal'
+          ? { afterProposal: stop }
+          : step === 'adopt'
+            ? { afterAdopt: stop }
+            : { write: (name) => (name === step ? stop() : undefined) };
+      const { harness, outcome } = await prepared(b, hooks);
+      expect(outcome).toEqual({ status: 'error' });
+      await toDisk(b, harness);
+      b.fixture.git('fsck', '--strict', '--no-dangling');
+      refreshed(b);
+      if (!hasGitFile(b, 'MERGE_HEAD')) {
+        // No merge yet: staged changes `git reset --hard` undoes.
+        b.fixture.git('reset', '-q', '--hard');
+        expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+        return;
+      }
+      const copy = await b.fixture.toMemory();
+      const fresh = harnessOf(copy);
+      for (const proposal of harness.created) fresh.created.push(proposal);
+      const discarded = await discardMerge(envOf(copy, [PROJECT]), fresh.deps);
+      expect(discarded).toEqual({ status: 'discarded' });
+      await b.fixture.fromMemory(copy);
+      refreshed(b);
+      expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+      expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
+      expect(hasGitFile(b, 'MERGE_HEAD')).toBe(false);
+    },
+  );
+});
+
+describe('discardMerge, decision 31', () => {
+  it('brings the working tree, the index and mapping.json back to HEAD and removes the proposal', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const again = harnessOf(copy);
+    again.created.push(harness.created[0] as Proposal);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), again.deps);
+    expect(outcome).toEqual({ status: 'discarded' });
+    expect(again.removed).toEqual(['merge-20261203-120000-abcd']);
+    expect(again.adopted).toHaveLength(1);
+    await b.fixture.fromMemory(copy);
+    refreshed(b);
+    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
+    expect(b.fixture.git('ls-files', '-u')).toBe('');
+    expect(
+      existsSync(join(b.fixture.dir, PROJECT, 'proposals', 'merge-20261203-120000-abcd')),
+    ).toBe(false);
+    for (const name of ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE'])
+      expect(hasGitFile(b, name)).toBe(false);
+    b.fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('with no conflict it also discards: the marker line makes the merge the app’s own', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), harnessOf(copy).deps);
+    expect(outcome).toEqual({ status: 'discarded' });
+    await b.fixture.fromMemory(copy);
+    refreshed(b);
+    expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(existsSync(join(b.fixture.dir, 'docs/new.md'))).toBe(false);
+    expect(existsSync(join(b.fixture.dir, 'other/b.txt'))).toBe(true);
+  });
+
+  it('refuses a merge made in the terminal: not-own, nothing changed', async () => {
+    const b = build(CLEAN_MERGE);
+    b.fixture.git('merge', '-q', '--no-ff', '--no-commit', 'theirs');
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
+    const root = await b.fixture.toMemory();
+    const before = await snapshotOf(root);
+    const outcome = await discardMerge(envOf(root, [PROJECT]), harnessOf(root).deps);
+    expect(outcome).toEqual({ status: 'not-own' });
+    expect(await snapshotOf(root)).toEqual(before);
+  });
+
+  it('refuses when no merge is in progress', async () => {
+    const b = build(CLEAN_MERGE);
+    const root = await b.fixture.toMemory();
+    expect(await discardMerge(envOf(root, [PROJECT]), harnessOf(root).deps)).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'no-merge' },
+    });
+  });
+
+  it('a session that cannot adopt HEAD’s project leaves the merge in progress, and Discard can run again', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy, { adopt: 'conflict' });
+    const first = await discardMerge(envOf(copy, [PROJECT]), failing.deps);
+    expect(first).toEqual({ status: 'incomplete', step: 'project', error: 'conflict' });
+    await b.fixture.fromMemory(copy);
+    expect(hasGitFile(b, 'MERGE_HEAD')).toBe(true);
+    const copy2 = await b.fixture.toMemory();
+    const again = harnessOf(copy2);
+    again.created.push(harness.created[0] as Proposal);
+    expect(await discardMerge(envOf(copy2, [PROJECT]), again.deps)).toEqual({
+      status: 'discarded',
+    });
   });
 });

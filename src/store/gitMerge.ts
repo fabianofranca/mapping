@@ -48,6 +48,7 @@ import type { GitRepo } from '../storage/git/repo';
 import {
   inspectRepoForWrite,
   requireBorn,
+  type MergeInProgress,
   type RepoWriteInspection,
   type RepoWriteState,
 } from '../storage/git/repoState';
@@ -952,6 +953,19 @@ function readyPlan(
   return { plan, prepared: preparedOf(cx, commits, tree, merged) };
 }
 
+const indexChecksumOf = (cx: Ctx): string | null => cx.state.index?.checksum ?? null;
+
+function mergedFields(
+  merged: MergedProject | null,
+): Pick<PreparedMerge, 'project' | 'result' | 'proposal' | 'proposalFiles'> {
+  return {
+    project: merged?.project ?? null,
+    result: merged?.result ?? null,
+    proposal: merged?.proposal ?? null,
+    proposalFiles: merged?.files ?? NO_FILES,
+  };
+}
+
 function preparedOf(
   cx: Ctx,
   commits: SideCommits,
@@ -962,11 +976,8 @@ function preparedOf(
     headHash: cx.headHash,
     theirsHash: commits.theirs.hash,
     baseHash: commits.base.hash,
-    indexChecksum: cx.state.index?.checksum ?? null,
-    project: merged?.project ?? null,
-    result: merged?.result ?? null,
-    proposal: merged?.proposal ?? null,
-    proposalFiles: merged?.files ?? NO_FILES,
+    indexChecksum: indexChecksumOf(cx),
+    ...mergedFields(merged),
     taken: tree.taken,
     mappingPath: cx.mappingPath,
   };
@@ -1108,31 +1119,52 @@ const incomplete = (
   error: string,
 ): PrepareMergeOutcome => ({ status: 'incomplete', step, proposalId, error });
 
-/** Steps 3 and 4 of decision 25 after the `.git` write; `null` when both went through. */
-async function finishPrepare(
+/** Step 3 of decision 25: the merge proposal, created with theirs' files; `null` when it went through. */
+async function createMergeProposal(
+  prepared: PreparedMerge,
+  deps: MergeDeps,
+): Promise<PrepareMergeOutcome | null> {
+  const proposal = prepared.proposal;
+  if (proposal === null) return null;
+  const created = await deps.proposals.create(
+    proposal,
+    proposalBlobs(prepared, proposal.id),
+  );
+  return created.ok ? null : incomplete('proposal', proposal.id, created.error);
+}
+
+/** Step 4 of decision 25: the session adopts the merged project; with no proposal the index stages its file. */
+async function adoptMerged(
   env: MergeEnv,
   prepared: PreparedMerge,
   deps: MergeDeps,
   hooks: MergeHooks,
 ): Promise<PrepareMergeOutcome | null> {
-  const proposal = prepared.proposal;
-  const id = proposal?.id ?? null;
-  if (proposal !== null) {
-    const created = await deps.proposals.create(proposal, proposalBlobs(prepared, proposal.id));
-    if (!created.ok) return incomplete('proposal', id, created.error);
-  }
-  await hooks.afterProposal?.();
   if (prepared.project === null) return null;
+  const id = prepared.proposal?.id ?? null;
   const adopted = await deps.adoptProject(prepared.project);
   if (!adopted.ok) return incomplete('project', id, adopted.error);
   await hooks.afterAdopt?.();
-  if (proposal !== null) return null;
+  if (id !== null) return null;
   const staged = await stageMergedMapping({
     root: env.root,
     mappingPath: prepared.mappingPath,
     ...(env.inflate ? { inflate: env.inflate } : {}),
   });
   return staged.ok ? null : incomplete('stage', id, staged.refusal.kind);
+}
+
+/** Steps 3 and 4 after the `.git` write; `null` when both went through. */
+async function finishPrepare(
+  env: MergeEnv,
+  prepared: PreparedMerge,
+  deps: MergeDeps,
+  hooks: MergeHooks,
+): Promise<PrepareMergeOutcome | null> {
+  const unproposed = await createMergeProposal(prepared, deps);
+  if (unproposed !== null) return unproposed;
+  await hooks.afterProposal?.();
+  return adoptMerged(env, prepared, deps, hooks);
 }
 
 async function runPrepare(
@@ -1261,36 +1293,55 @@ async function finishDiscard(
   return done.ok ? { status: 'discarded' } : { status: 'refused', refusal: done.refusal };
 }
 
+/** The merge in progress, when it is the app's own, with `HEAD`'s hash; else the outcome that ends Discard. */
+async function ownMerge(env: MergeEnv): Promise<
+  | {
+      readonly state: RepoWriteState;
+      readonly merge: MergeInProgress;
+      readonly head: string;
+    }
+  | { readonly end: DiscardMergeOutcome }
+> {
+  const inspected = await inspectSafely(env);
+  if (inspected.status === 'none') return { end: { status: 'error' } };
+  if (inspected.status === 'refused') {
+    return { end: { status: 'refused', refusal: inspected.refusal } };
+  }
+  const { state } = inspected;
+  const { merge, head } = state;
+  if (merge === null) {
+    const refusal: GitWriteRefusal = { kind: 'unsupported-write', reason: 'no-merge' };
+    return { end: { status: 'refused', refusal } };
+  }
+  if (!parseMergeMessage(merge.message ?? '').own) return { end: { status: 'not-own' } };
+  return head.hash === null
+    ? { end: { status: 'error' } }
+    : { state, merge, head: head.hash };
+}
+
 async function runDiscard(
   env: MergeEnv,
   deps: MergeDeps,
   hooks: MergeHooks,
 ): Promise<DiscardMergeOutcome> {
-  const inspected = await inspectSafely(env);
-  if (inspected.status === 'none') return { status: 'error' };
-  if (inspected.status === 'refused') return { status: 'refused', refusal: inspected.refusal };
-  const { state } = inspected;
-  if (state.merge === null) {
-    return { status: 'refused', refusal: { kind: 'unsupported-write', reason: 'no-merge' } };
-  }
-  const parsed = parseMergeMessage(state.merge.message ?? '');
-  const headHash = state.head.hash;
-  if (!parsed.own) return { status: 'not-own' };
-  if (headHash === null) return { status: 'error' };
+  const found = await ownMerge(env);
+  if ('end' in found) return found.end;
+  const { state, merge, head } = found;
   // Read first: a `HEAD` project that cannot be read leaves everything as it is.
-  const project = await headProject(env, state.repo, headHash);
+  const project = await headProject(env, state.repo, head);
   if (project === null) return { status: 'error' };
   const folder = env.projectPath.length === 0 ? '' : `${env.projectPath.join('/')}/`;
   const restored = await discardMergeWrite({
     root: env.root,
-    taken: await takenSince(state.repo, headHash, state.merge.mergeHead),
+    taken: await takenSince(state.repo, head, merge.mergeHead),
     mappingPath: `${folder}${MAPPING_FILE}`,
     finish: false,
     ...(env.inflate ? { inflate: env.inflate } : {}),
     ...(hooks.write ? { afterStep: hooks.write } : {}),
   });
   if (!restored.ok) return { status: 'refused', refusal: restored.refusal };
-  return finishDiscard(env, deps, parsed.proposalId, project, hooks);
+  const proposalId = parseMergeMessage(merge.message ?? '').proposalId;
+  return finishDiscard(env, deps, proposalId, project, hooks);
 }
 
 /**
