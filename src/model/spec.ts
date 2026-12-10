@@ -205,6 +205,11 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
 // component page of the Catalog), the `notes` section id and `catalogPage.notesTitle`, all kept as written
 // and outside the version contract too (see `catalogPage.ts`).
+// version 39 is 38 plus the `person` field type and `mentions` on a top-level `string` field (stage #4149).
+// version 40 is 39 plus two additions of the delivery #4300, both drawing only and outside the version contract:
+// the arrow look on a type that applies to arrows (`arrows` with `start`, the new markers, `color` and `variants`;
+// see `specArrows.ts`, `ARROW_LOOKS_VERSION`) and `inlineFormats` at the root (the tag tables of a marked-up text;
+// see `inlineFormats.ts`, `INLINE_FORMATS_VERSION`, an alias of the same number).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
