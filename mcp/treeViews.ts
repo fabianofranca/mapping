@@ -125,6 +125,7 @@ export async function treeResponse(
       catalog: refs.loaded.catalog,
       measurer: measurerFor(refs.loaded.fonts ?? builtinFontBook()),
       annotationRef: (annotationId) => refs.ref('a', annotationId),
+      people: refs.loaded.people,
     },
     { kind: kind === 'i' ? 'container' : 'marking', id },
   );

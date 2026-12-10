@@ -4,6 +4,7 @@ import { bornValues, slotAssignment } from './componentMarkings';
 import type { TextMeasurer } from './components/instantiate';
 import type { IntentNode } from './intentTree';
 import { nodePath, ROOT_PATH } from './intentTree';
+import type { PeopleLookup } from './mentions';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import { resolvedPlain } from './styleResolve';
@@ -47,6 +48,8 @@ export interface TreeReadContext {
   readonly measurer: TextMeasurer;
   /** The `mapping://` reference of an annotation, for a reference value. */
   readonly annotationRef: (annotationId: string) => string;
+  /** The names the drawing reads (`drawingValues`): the slot a child is in is read with the widths they give. */
+  readonly people?: PeopleLookup | undefined;
 }
 
 /** What to read: every tree in a container, or the trees at a marking (see `readTrees`). */
@@ -226,12 +229,18 @@ function valuesOf(
 // slots and omissions
 
 function slotInfoOf(walk: Walk, parentId: string): SlotInfo {
-  const flows = slotFlows(walk.p, walk.ctx.catalog, parentId);
+  const flows = slotFlows(walk.p, walk.ctx.catalog, parentId, walk.ctx.people);
   if (flows.size <= 1) return { flows, assigned: new Map(), placement: [] };
   const mc = markingComponent(walk.p, walk.ctx.catalog, parentId);
   return {
     flows,
-    assigned: slotAssignment(walk.p, walk.ctx.catalog, walk.ctx.measurer, parentId),
+    assigned: slotAssignment(
+      walk.p,
+      walk.ctx.catalog,
+      walk.ctx.measurer,
+      parentId,
+      walk.ctx.people,
+    ),
     placement: mc === null ? [] : typeSlots(walk.p, mc.specId, mc.typeId, mc.component),
   };
 }

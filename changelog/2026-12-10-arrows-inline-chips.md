@@ -3,7 +3,6 @@
 ## Alterado
 
 - The Kotlin library moves to `version` 6 and `formatVersion` 40 with the Relation type (workstream A, A3); the update from version 5 is additive (one new type, no migration step); `examples/suggestions-kotlin.zip` is regenerated with it.
-- The `dist/index.html` ceiling rose 32 KiB, from 3784704 to 3817472 (on top of the ceiling of `main`, after the merge), by the budget rule; above the limits, `bug` #4993 for the owner to review (it replaces the two raises of #4781 and #4791 the epic made before `main` was brought in).
 - Fix phase CL1 of the directed round: a profile photo or color that changes without a name change now reaches the mention chips (the people lookup compares the faces too); a changed `inlineFormats` lays the library out again, an attached `resolvedInlineFormats` is not read as the component's own `$tokenNamed`, and the proof drawing of `validate_library` carries the inline formats; the chips view of a multi-line mention field flows in the text instead of piling up.
 - Closing review fixes: the MCP renders find the photo of a profile whose id has `_` or `.` (the photo name follows the app's id grammar); a mention right after `(` is no mention in a note's drawing, as in the app, instead of a chip with the email and no photo; the canvas keeps the `data-arrows-colored` and `data-arrows-markers` counts per painted arrays, so pan and zoom frames no longer rescan every arrow.
 

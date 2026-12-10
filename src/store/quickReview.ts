@@ -151,6 +151,7 @@ export function createQuickReview(deps: QuickReviewDeps): QuickReviewState {
     return c
       ? previewProject(c.project, c.proposal, {
           catalog: session.components.catalog.value,
+          people: session.peopleLookup.value,
         }).project
       : null;
   });

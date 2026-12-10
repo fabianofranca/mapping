@@ -10,6 +10,7 @@ import {
   type RevisionDropped,
 } from './proposal';
 import type { ComponentCatalog } from './componentCatalog';
+import type { PeopleLookup } from './mentions';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import { computeChanges } from './proposalChanges';
@@ -447,6 +448,8 @@ export interface ReviseArgs {
   readonly operations?: readonly JsonValue[];
   /** The components of the catalog the batch started from: the settles keep a component's size in units (stage #2335). */
   readonly catalog?: ComponentCatalog;
+  /** The names the drawing reads (stage #4752): the settles measure a component with them. */
+  readonly people?: PeopleLookup;
 }
 
 export interface ReviseSummary {
