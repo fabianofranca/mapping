@@ -53,15 +53,18 @@ export interface DesignAuditStore {
    * review. Empty with no proposal open.
    */
   proposalDesign(): ProposalDesign;
-  /** A container's full audit on the project in view, with the plan's checks in its effective mode; `null` with no project. */
+  /** A container's full audit on the project in view, with the plan's checks (`PLAN_DESIGN_CHECKS`) in the effective drawing mode of the project; `null` with no project. */
   containerDesign(containerId: string): DesignAudit | null;
 }
 
 type ByContainer = Map<string, DesignAudit>;
 
 export function createDesignAudit(sources: DesignAuditSources): DesignAuditStore {
-  // project -> drawings -> container -> audit. WeakMaps: a project or drawings that nobody holds is dropped with its audits.
-  const audits = new WeakMap<Project, WeakMap<ComponentDrawings, ByContainer>>();
+  // project -> drawings -> catalog -> container -> audit. WeakMaps: a project or drawings that nobody holds is dropped with its audits.
+  const audits = new WeakMap<
+    Project,
+    WeakMap<ComponentDrawings, WeakMap<ComponentCatalog, ByContainer>>
+  >();
   const planAudit = (
     project: Project,
     drawings: ComponentDrawings,
@@ -70,8 +73,10 @@ export function createDesignAudit(sources: DesignAuditSources): DesignAuditStore
   ): DesignAudit => {
     let byDrawings = audits.get(project);
     if (byDrawings === undefined) audits.set(project, (byDrawings = new WeakMap()));
-    let byContainer = byDrawings.get(drawings);
-    if (byContainer === undefined) byDrawings.set(drawings, (byContainer = new Map()));
+    let byCatalog = byDrawings.get(drawings);
+    if (byCatalog === undefined) byDrawings.set(drawings, (byCatalog = new WeakMap()));
+    let byContainer = byCatalog.get(catalog);
+    if (byContainer === undefined) byCatalog.set(catalog, (byContainer = new Map()));
     const hit = byContainer.get(containerId);
     if (hit !== undefined) return hit;
     const audit = auditContainer(project, containerId, {
@@ -118,12 +123,21 @@ export function createDesignAudit(sources: DesignAuditSources): DesignAuditStore
     const before = sources.committed.value;
     const after = sources.preview.value?.project;
     const catalog = sources.catalog.value;
-    if (sources.proposalId.value === null || !before || !after) return NO_DESIGN;
-    const dBefore = sources.drawingsOf(before);
-    const dAfter = sources.drawingsOf(after);
-    const key = [before, after, dBefore, dAfter, catalog];
+    if (sources.proposalId.value === null || !before || !after) {
+      last = undefined; // Nothing is held once the review is closed.
+      return NO_DESIGN;
+    }
+    // The key is the projects and the catalog, not their drawings: the drawing cache holds one project at a time,
+    // so asking it for drawings on every read could hand back new objects and miss the memo.
+    const key = [before, after, catalog];
     if (last && sameKey(last.key, key)) return last.design;
-    const design = newsOfProposal(before, after, dBefore, dAfter, catalog);
+    const design = newsOfProposal(
+      before,
+      after,
+      sources.drawingsOf(before),
+      sources.drawingsOf(after),
+      catalog,
+    );
     last = { key, design };
     return design;
   }
