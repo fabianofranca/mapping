@@ -13,6 +13,8 @@ import {
   createMarking,
   loadSpecComponents,
   parseSpec,
+  reorderMarking,
+  setNewMarkingAnchor,
   settleFrom,
   slotReader,
   type ComponentCatalog,
@@ -29,15 +31,28 @@ interface Library {
   readonly project: () => Project;
 }
 
-function specOf(dir: string, name: string) {
-  const parsed = parseSpec(JSON.parse(readFileSync(join(dir, name), 'utf8')));
+function specOf(
+  dir: string,
+  name: string,
+  tweak?: (raw: Record<string, unknown>) => void,
+) {
+  const raw = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  tweak?.(raw);
+  const parsed = parseSpec(raw);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   return parsed.spec;
 }
 
-function library(folder: string, specId: string): Library {
+function library(
+  folder: string,
+  specId: string,
+  tweak?: (raw: Record<string, unknown>) => void,
+): Library {
   const dir = `tests/fixtures/${folder}`;
-  const spec = specOf(dir, `${specId}.spec.json`);
+  const spec = specOf(dir, `${specId}.spec.json`, tweak);
   const texts = new Map(
     readdirSync(join(dir, 'components')).map((name) => [
       `specs/${specId}/components/${name}`,
@@ -68,6 +83,16 @@ function library(folder: string, specId: string): Library {
 }
 
 const slots = library('slots', 'slots');
+// A test-local library: the slots fixture with the pin type made decorative (formatVersion 25).
+const decorativePins = library('slots', 'slots', (raw) => {
+  raw.formatVersion = Math.max(Number(raw.formatVersion), 25);
+  const layers = raw.layers as {
+    annotationTypes: { id: string; decorative?: boolean }[];
+  }[];
+  for (const layer of layers)
+    for (const type of layer.annotationTypes)
+      if (type.id === 'pin') type.decorative = true;
+});
 const sizes = library('materialized-size', 'materialized-size');
 
 function args(
@@ -93,7 +118,12 @@ const add = (lib: Library, p: Project, a: NewComponentArgs): Project =>
   addComponentMarking(p, lib.catalog, a, approximateMeasurer);
 
 /** The path as it was: the geometric parent first, then the named one over it, then one settle. */
-function reference(lib: Library, p: Project, a: NewComponentArgs): Project {
+function reference(
+  lib: Library,
+  p: Project,
+  a: NewComponentArgs,
+  decorative = false,
+): Project {
   const layerId = addComponentMarking(
     p,
     lib.catalog,
@@ -104,7 +134,9 @@ function reference(lib: Library, p: Project, a: NewComponentArgs): Project {
     id: a.markingId,
     containerId: a.containerId,
     rect: a.rect!,
+    ...(decorative ? { decorative: true } : {}),
   });
+  if (decorative) next = reorderMarking(next, a.markingId, 0);
   next = addTypedAnnotation(next, {
     id: a.annotationId,
     markingId: a.markingId,
@@ -127,7 +159,8 @@ function reference(lib: Library, p: Project, a: NewComponentArgs): Project {
             m.id === a.markingId ? { ...m, slot } : m,
           ),
         };
-  return settleFrom(next, stored);
+  const settled = settleFrom(next, stored);
+  return a.anchor ? setNewMarkingAnchor(settled, a.markingId, a.anchor) : settled;
 }
 
 const shape = (p: Project) =>
@@ -136,6 +169,8 @@ const shape = (p: Project) =>
     parentId: m.parentId,
     slot: m.slot,
     rect: m.rect,
+    decorative: m.decorative,
+    anchor: m.anchor,
   }));
 
 describe('addComponentMarking with a named parent: same result as the geometric pass', () => {
@@ -226,5 +261,58 @@ describe('addComponentMarking with a named parent: same result as the geometric 
       },
     );
     expect(() => add(slots, bar, a)).toThrow(/invalid-parent|nope/);
+  });
+
+  it('a decorative type, born first among its siblings', () => {
+    const lib = decorativePins;
+    let p = add(
+      lib,
+      lib.project(),
+      args(lib, 'B', 'bar', { x: 100, y: 100, width: 360, height: 56 }),
+    );
+    p = add(
+      lib,
+      p,
+      args(
+        lib,
+        'P0',
+        'pin',
+        { x: 300, y: 110, width: 24, height: 24 },
+        { parentId: 'B' },
+      ),
+    );
+    const a = args(
+      lib,
+      'P1',
+      'pin',
+      { x: 110, y: 110, width: 24, height: 24 },
+      { parentId: 'B' },
+    );
+    const got = add(lib, p, a);
+    expect(got.markings.find((m) => m.id === 'P1')!.decorative).toBe(true);
+    expect(shape(got)).toEqual(shape(reference(lib, p, a, true)));
+  });
+
+  it('an anchored creation keeps the anchor setNewMarkingAnchor applies', () => {
+    let p = add(
+      slots,
+      slots.project(),
+      args(slots, 'B', 'bar', { x: 100, y: 100, width: 360, height: 56 }),
+    );
+    p = createMarking(p, {
+      id: 'OBS',
+      containerId: 'I1',
+      rect: { x: 600, y: 100, width: 100, height: 50 },
+    });
+    const a = args(
+      slots,
+      'P',
+      'pin',
+      { x: 110, y: 110, width: 24, height: 24 },
+      { parentId: 'B', anchor: { to: 'OBS' } },
+    );
+    const got = add(slots, p, a);
+    expect(got.markings.find((m) => m.id === 'P')!.anchor).toEqual({ to: 'OBS' });
+    expect(shape(got)).toEqual(shape(reference(slots, p, a)));
   });
 });

@@ -7,3 +7,4 @@
 ## Corrigido
 
 - A creation inside a named parent no longer runs the geometric creation parent for the new marking, which cost O(markings of the container) per creation (#4874).
+- A creation inside a slot stages one project and settles once, instead of three times with three whole-list copies (#4875).
