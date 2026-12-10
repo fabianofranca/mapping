@@ -178,13 +178,14 @@ The operations of `plan_changes` and `propose_changes` (layers, specializations,
 
 **A creation `inside` a component's slot is blind** (stage #3596): like the other blind operations, it only marks its tree as pending, so a batch of them costs what its creations cost, not the square of the tree. Its summary line cites no position, only the size the marking has once the batch is laid out: `Create the marking "<label>" (<w>×<h>, placed by the slot's layout[, initial size of the component][, <source>]) with the annotation <spec>/<type>` (the size it was born with when a later operation deleted the marking). Its `ignored-argument` warning "the marking did not fit in the slot of …: enlarge the component" is decided at the same moment, on the creation's `op` (and `node`, for a node of a `create_tree`): the marking did not fit when it ends outside its slot. The other notes of the creation (a `rect` ignored, "the stored parent is not it") need no layout and stay at the creation. Read the position of a child with `get_marking` or a render once the plan is applied or proposed.
 
-### Intent trees (`create_tree`)
+### Intent trees (`create_tree`, `update_tree`)
 
 `create_tree` creates a whole screen in one batch operation: a tree of instances of the types that have a component, given by `container` or `inside`, an optional `at` and `tree` (an inline root node) or `file` (a `.json` in the roots or the scratch folder). Its format is in [`TREE-FORMAT.md`](TREE-FORMAT.md), published as `mapping-docs://TREE-FORMAT.md`.
 
 - **Limits.** A tree holds at most 1,000 nodes and 32 levels. The trees of one batch hold at most 5,000 nodes in `plan_changes` and the renders and previews, and at most 1,000 in `propose_changes` and `revise_proposal`; an operation over the limit gets `invalid-arguments` with the count and the limit, and nothing of it is created.
 - **Errors by node.** Each problem is one entry of `errors` with the `node` of the node that has it (`tree.children[1].children[0]`); an entry about the operation's own arguments has no `node`. At most 100 are listed per tree.
 - **Report.** `created` has one entry per marking and annotation of the tree, with its `node`, `ref` and `alias`; `summary` has one line per tree.
+- **Updating a tree (`update_tree`).** `update_tree` applies an edited tree to the subtree it was read from: `marking` (the root, a materialized marking) and `tree` or `file`, and no other key. A node with `ref` updates that instance and keeps its marking and annotation ids, conversations and code links; a node without `ref` creates a new instance; a member no node cites is removed with its descendants. The proposal shows each kept instance as an update (and a position), never a removal plus a creation. Its problems come by node as `create_tree`'s do, a failed update defines no alias, every node counts in the batch's budget of nodes, and the report has the `treeUpdates` key (per operation: the instances `updated`, with what `changed`, the `removed` ones with their `descendants` and `omitted` counts, and `unchanged`). The rules are in [`TREE-FORMAT.md`](TREE-FORMAT.md), "Updating a tree".
 - **The way back (`get_tree`).** The read-only tool that returns a screen as the entries that create it again: `ref` is a container, a materialized marking or an observation marking (`canvas-marking` and `arrow` are refused), `refs: true` adds each node path's marking reference, and `omitted` lists what a tree does not carry (`observation`, `outside-slot`, `position`, `annotations`, `properties`, `reference`). It takes the preview arguments of `get_perspective`. The reading rules are in [`TREE-FORMAT.md`](TREE-FORMAT.md#reading-a-tree).
 
 ### Design guidance (`get_design_guidance`, stage #3585)
@@ -670,6 +671,15 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **`wrap_items`** takes a decorative marking like any other member.
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
+
+### Change in 0.122.0 — update a subtree from its edited tree (stage #3609)
+
+- **New batch operation `update_tree`** (`plan_changes`, `propose_changes`, `revise_proposal`, `render_container`, `render_marking` and `get_perspective`): `marking` (the root of the subtree, a materialized marking) and `tree` or `file`. It applies an edited intent tree to the subtree it was read from, matching nodes to instances by the new node key `ref`.
+- **Identity.** A node with `ref` updates its instance (ids, conversations, code links, other annotations and the properties `get_tree` omits stay); a node without `ref` creates one; a member no node cites is removed with its descendants. The proposal shows every kept instance as an update, never as a removal plus a creation.
+- **Node key `ref`.** Valid only in `update_tree`; in `create_tree` it is `invalid-arguments` at that node.
+- **Report.** `plan_changes`, `propose_changes` and `revise_proposal` gain `treeUpdates` when the batch has an `update_tree`: per operation, `updated` (`ref`, `node`, `changed`), `removed` (`ref`, `name`, `type`, `descendants`, `omitted`) and `unchanged`. The summary line is `Update the tree "<path>" (<u> updated, <c> created, <r> removed, <k> unchanged)`.
+- **Limits.** As `create_tree`'s: 1,000 nodes and 32 levels per tree; every node counts in the batch budget (5,000 in `plan_changes` and the renders, 1,000 in `propose_changes` and `revise_proposal`).
+- **Compatibility.** A server earlier than 0.122.0 refuses the operation as unknown. No format changes: the proposal stores the operation as free JSON, the schema stays 30 and the plugin `contract` stays 1.
 
 ### Change in 0.120.0 — the `person` field type and `mentions` (stage #4149)
 

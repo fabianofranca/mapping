@@ -9,6 +9,7 @@ import { MAX_FILE_OPERATIONS, MAX_WRITE_OPERATIONS } from './operationsFile';
 // failure that carries every problem of the tree at once. The tree's format and rules are in `docs/TREE-FORMAT.md`.
 
 export type CreateTreeOp = Extract<Operation, { op: 'create_tree' }>;
+export type UpdateTreeOp = Extract<Operation, { op: 'update_tree' }>;
 
 /** The most nodes the trees of one batch have together in the read-only tools (`plan_changes`, the renders). */
 export const MAX_BATCH_TREE_NODES = MAX_FILE_OPERATIONS;

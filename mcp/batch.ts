@@ -39,12 +39,17 @@ import {
   quotedLabel as quoted,
   toExternalSource as toSource,
   updateBatchMarking,
+  componentTypeName,
   type MarkingContext,
   type CreatedTreeNode,
   type TreeContext,
+  type RemovedTreeMember,
   type TreeOutcome,
   type TreeProblem,
+  type TreeUpdateOutcome,
+  type UpdatedTreeNode,
   createBatchTreeSteps,
+  updateBatchTreeSteps,
   hasComponentSlot,
   NOTICE_KINDS,
   createPage,
@@ -200,6 +205,7 @@ import {
   levelsOf,
   requireTreePlace,
   type CreateTreeOp,
+  type UpdateTreeOp,
 } from './treeOps';
 import { applyIconPackOp, type IconPackInput } from './iconPackOps';
 import { applyPerspectiveOp, type PerspectiveContext } from './perspectiveOps';
@@ -283,6 +289,15 @@ type AliasTarget =
     }
   | RowAliasTarget;
 
+/** One `update_tree` step's record: the root it updated, the instances it changed and removed, and how many stayed. */
+export interface TreeUpdateRecord {
+  readonly index: number;
+  readonly root: string;
+  readonly updated: readonly UpdatedTreeNode[];
+  readonly removed: readonly RemovedTreeMember[];
+  readonly unchanged: number;
+}
+
 type CreatedKind = 'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | ItemKind;
 
 export interface CreatedItem {
@@ -323,6 +338,8 @@ export interface BatchResult {
   readonly libraryWarnings: readonly LibraryWarning[];
   /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
   readonly treeNodes: number;
+  /** What each `update_tree` did to the instances it cites (decision 17 of #3609): the report's `treeUpdates`. */
+  readonly treeUpdates: readonly TreeUpdateRecord[];
   /** Old operations accepted with a warning (e.g. `add_blank_image` → `add_container`). */
   readonly deprecations: readonly {
     readonly index: number;
@@ -446,10 +463,61 @@ interface Step {
   readonly slotChildren?: readonly SlotChildStep[];
   /** Warnings of a tree's nodes: they go to the response's `warnings` with the node. */
   readonly treeNotes?: readonly { node: string; message: string }[];
+  /** The `update_tree` step's record of what it updated and removed. */
+  readonly treeUpdate?: Omit<TreeUpdateRecord, 'index'>;
   readonly rowAliases?: readonly [string, RowAliasTarget][];
   readonly imageFiles?: readonly [string, Uint8Array][];
   /** The `import_format` step: what it updated and the warnings of the plugin. */
   readonly imported?: Omit<FormatImportResult, 'index'>;
+}
+
+/** What a step that created tree nodes carries: their `created` entries, notes and slot children (decision 13 of #3590). */
+function treeStepParts(
+  created: readonly CreatedTreeNode[],
+  extraNotes: readonly { node: string; message: string }[],
+): Pick<Step, 'created' | 'treeNotes' | 'slotChildren'> {
+  const treeNotes = [
+    ...extraNotes,
+    ...created.flatMap((made) =>
+      made.notes.map((message) => ({ node: made.node, message })),
+    ),
+  ];
+  const slotChildren = created.flatMap((made) =>
+    made.slotChild === undefined
+      ? []
+      : [
+          {
+            markingId: made.markingId,
+            fit: made.slotChild,
+            node: made.node,
+            born: made.marking.rect,
+          },
+        ],
+  );
+  return {
+    ...(treeNotes.length > 0 ? { treeNotes } : {}),
+    ...(slotChildren.length > 0 ? { slotChildren } : {}),
+    created: created.flatMap((made) => [
+      {
+        kind: 'm' as const,
+        id: made.markingId,
+        node: made.node,
+        ...(made.alias === undefined ? {} : { alias: made.alias }),
+      },
+      ...(made.annotationId === null
+        ? []
+        : [
+            {
+              kind: 'a' as const,
+              id: made.annotationId,
+              node: made.node,
+              ...(made.annotationAlias === undefined
+                ? {}
+                : { alias: made.annotationAlias }),
+            },
+          ]),
+    ]),
+  };
 }
 
 const KIND_LABEL: Record<CreatedKind, string> = {
@@ -609,6 +677,7 @@ class Batch {
   private failedAliases = new Map<string, number>();
   /** The nodes of the trees created so far (the batch's sum limit). */
   private treeNodes = 0;
+  private readonly treeUpdates: TreeUpdateRecord[] = [];
   private readonly imageFiles = new Map<string, Uint8Array>();
   private readonly packageFiles = new Map<string, Uint8Array>();
   private readonly libraryWarnings: LibraryWarning[] = [];
@@ -740,6 +809,9 @@ class Batch {
         }
         if (step.roleCleared) this.rolesCleared.push({ index, ...step.roleCleared });
         this.takeImport(index, op.op, step);
+        if (step.treeUpdate !== undefined) {
+          this.treeUpdates.push({ index, ...step.treeUpdate });
+        }
         for (const child of step.slotChildren ?? []) {
           this.slotChildren.push({ ...child, index, op: op.op });
         }
@@ -806,6 +878,7 @@ class Batch {
       libraryWarnings: this.libraryWarnings,
       deprecations: this.deprecations,
       treeNodes: this.treeNodes,
+      treeUpdates: this.treeUpdates,
       rolesCleared: this.rolesCleared,
       formatImports: this.formatImports,
       invariantIssues,
@@ -1649,6 +1722,8 @@ class Batch {
         return this.importMeasuredOp(op);
       case 'create_tree':
         return this.createTreeOp(op);
+      case 'update_tree':
+        return this.updateTreeOp(op);
       case 'import_format':
         return this.importFormatOp(op);
       case 'move_marking': {
@@ -2414,26 +2489,67 @@ class Batch {
    * problem creates nothing; its aliases become unavailable for the following operations, like a failed operation's.
    */
   private async createTreeOp(op: CreateTreeOp): Promise<Step> {
-    const index = this.current;
     const rowAliases = this.definingRowAliases();
-    const budget = this.treeNodes;
-    // What the tree declares, as far as it could be read: an operation refused before that fails its inline aliases too.
-    let tree: unknown = op.tree;
+    const guard = this.treeGuard(rowAliases, op.tree);
     try {
       requireTreePlace(op);
-      tree = await measuredTree(op, this.io);
+      const tree = await measuredTree(op, this.io);
+      guard.read(tree);
       return await this.growTree(op, tree, rowAliases);
     } catch (error) {
-      if (isCancelled(error)) throw error;
-      // A tree that creates nothing leaves the batch's budget of nodes as it found it.
-      this.treeNodes = budget;
-      const names = [...declaredAliases(tree), ...rowAliases.map(([name]) => name)];
-      for (const [name] of rowAliases) this.aliases.delete(name);
-      for (const name of names) {
-        if (!this.aliases.has(name)) this.failedAliases.set(name, index);
-      }
-      throw error;
+      return guard.failed(error);
     }
+  }
+
+  /**
+   * `update_tree` (#3609, decisions 6 to 19): the edited tree applied to the subtree it was read from
+   * (`updateBatchTreeSteps`), with the batch's references and aliases. As the creation: every problem is one error of the
+   * batch, by node, a tree with a problem changes nothing, and its aliases become unavailable for the following operations.
+   */
+  private async updateTreeOp(op: UpdateTreeOp): Promise<Step> {
+    const rowAliases = this.definingRowAliases();
+    const guard = this.treeGuard(rowAliases, op.tree);
+    try {
+      const tree = await measuredTree(op, this.io);
+      guard.read(tree);
+      this.takeTreeBudget(countTreeNodes(tree));
+      const before = this.p;
+      const rootId = this.item(op.marking, 'm', before);
+      const outcome = await this.driveTree(
+        updateBatchTreeSteps(this.treeContext(rowAliases), before, {
+          marking: op.marking,
+          tree,
+        }),
+      );
+      if (!outcome.ok) throw this.treeFailure(outcome.problems, outcome.omitted, op.op);
+      return this.updateStep(rootId, outcome, rowAliases);
+    } catch (error) {
+      return guard.failed(error);
+    }
+  }
+
+  /**
+   * What a tree operation needs to fail cleanly: the tree as far as it could be read, the batch's budget of nodes and
+   * the row aliases as they were. `failed` gives them back (a tree that changes nothing leaves the budget as it found it,
+   * and its declared aliases become unavailable, like a failed operation's) and rethrows the error.
+   */
+  private treeGuard(rowAliases: RowAliases, inline: unknown) {
+    const index = this.current;
+    const budget = this.treeNodes;
+    let tree: unknown = inline;
+    return {
+      read: (read: unknown) => void (tree = read),
+      failed: (error: unknown): never => {
+        if (isCancelled(error)) throw error;
+        this.treeNodes = budget;
+        const names = [...declaredAliases(tree), ...rowAliases.map(([name]) => name)];
+        for (const [name] of rowAliases) this.aliases.delete(name);
+        for (const name of names) {
+          if (!this.aliases.has(name)) this.failedAliases.set(name, index);
+        }
+        throw error;
+      },
+    };
   }
 
   /** The row aliases of a tree join the batch's at once: a later node of the tree can cite an earlier one's. */
@@ -2462,7 +2578,7 @@ class Batch {
         tree,
       }),
     );
-    if (!outcome.ok) throw this.treeFailure(outcome.problems, outcome.omitted);
+    if (!outcome.ok) throw this.treeFailure(outcome.problems, outcome.omitted, op.op);
     return this.treeStep(op, outcome, atNote, rowAliases);
   }
 
@@ -2491,9 +2607,9 @@ class Batch {
   }
 
   /** Runs the model's creation to its end, giving the event loop back and honoring a cancellation between the nodes. */
-  private async driveTree(
-    steps: Generator<unknown, TreeOutcome, undefined>,
-  ): Promise<TreeOutcome> {
+  private async driveTree<T extends TreeOutcome | TreeUpdateOutcome>(
+    steps: Generator<unknown, T, undefined>,
+  ): Promise<T> {
     for (let next = steps.next(); ; next = steps.next()) {
       if (next.done === true) return next.value;
       await checkpoint(this.io.signal);
@@ -2529,9 +2645,13 @@ class Batch {
   }
 
   /** One error of the batch per problem of the tree, the way each would be reported for `create_marking`. */
-  private treeFailure(problems: readonly TreeProblem[], omitted: number): TreeFailure {
+  private treeFailure(
+    problems: readonly TreeProblem[],
+    omitted: number,
+    op: 'create_tree' | 'update_tree',
+  ): TreeFailure {
     const index = this.current;
-    const errors = problems.map((problem) => this.treeProblemError(index, problem));
+    const errors = problems.map((problem) => this.treeProblemError(index, problem, op));
     if (omitted > 0) {
       const last = errors[errors.length - 1];
       if (last !== undefined) errors[errors.length - 1] = { ...last, omitted };
@@ -2539,13 +2659,17 @@ class Batch {
     return new TreeFailure(errors);
   }
 
-  private treeProblemError(index: number, problem: TreeProblem): OperationError {
+  private treeProblemError(
+    index: number,
+    problem: TreeProblem,
+    op: 'create_tree' | 'update_tree',
+  ): OperationError {
     const { cause, node } = problem;
     const placed = node === undefined ? {} : { node };
     if (cause instanceof BatchRuleError) {
       return {
         index,
-        op: 'create_tree',
+        op,
         ...placed,
         code: cause.code,
         message: cause.message,
@@ -2553,11 +2677,11 @@ class Batch {
       };
     }
     if (cause instanceof ModelError || cause instanceof ToolError) {
-      return { ...this.describeError(index, 'create_tree', cause), ...placed };
+      return { ...this.describeError(index, op, cause), ...placed };
     }
     return {
       index,
-      op: 'create_tree',
+      op,
       ...placed,
       code: problem.code,
       message: problem.message,
@@ -2588,53 +2712,54 @@ class Batch {
   ): Step {
     const { project, created } = outcome;
     const root = created[0]!;
-    const treeNotes = [
-      ...(atNote === null ? [] : [{ node: root.node, message: atNote }]),
-      ...created.flatMap((made) =>
-        made.notes.map((message) => ({ node: made.node, message })),
-      ),
-    ];
     const label = this.treeRootLabel(project, root);
     const levels = levelsOf(created.map((made) => made.node));
-    const slotChildren = created.flatMap((made) =>
-      made.slotChild === undefined
-        ? []
-        : [
-            {
-              markingId: made.markingId,
-              fit: made.slotChild,
-              node: made.node,
-              born: made.marking.rect,
-            },
-          ],
-    );
     return {
       project,
-      ...(treeNotes.length > 0 ? { treeNotes } : {}),
-      ...(slotChildren.length > 0 ? { slotChildren } : {}),
+      ...treeStepParts(
+        created,
+        atNote === null ? [] : [{ node: root.node, message: atNote }],
+      ),
       description: `Create the tree "${label}" (${created.length} instance${created.length === 1 ? '' : 's'}, ${levels} level${levels === 1 ? '' : 's'})`,
-      created: created.flatMap((made) => [
-        {
-          kind: 'm' as const,
-          id: made.markingId,
-          node: made.node,
-          ...(made.alias === undefined ? {} : { alias: made.alias }),
-        },
-        ...(made.annotationId === null
-          ? []
-          : [
-              {
-                kind: 'a' as const,
-                id: made.annotationId,
-                node: made.node,
-                ...(made.annotationAlias === undefined
-                  ? {}
-                  : { alias: made.annotationAlias }),
-              },
-            ]),
-      ]),
       rowAliases,
     };
+  }
+
+  /**
+   * The step of a tree updated: one line with the counts, the instances the nodes without `ref` created (as a creation
+   * reports them) and the record of what was updated and removed, which the report's `treeUpdates` carries.
+   */
+  private updateStep(
+    rootId: string,
+    outcome: Extract<TreeUpdateOutcome, { ok: true }>,
+    rowAliases: RowAliases,
+  ): Step {
+    const { project, created, updated, removed, unchanged } = outcome;
+    const label = this.updatedRootLabel(project, rootId);
+    return {
+      project,
+      ...treeStepParts(created, []),
+      description: `Update the tree "${label}" (${updated.length} updated, ${created.length} created, ${removed.length} removed, ${unchanged} unchanged)`,
+      rowAliases,
+      treeUpdate: { root: rootId, updated, removed, unchanged },
+    };
+  }
+
+  /** The label of the updated root for the summary: where it is and its name, or its type's name when it has none. */
+  private updatedRootLabel(project: Project, rootId: string): string {
+    const marking = projectIndex(project).markings.get(rootId)!;
+    const typed = (projectIndex(project).annotationsByMarking.get(rootId) ?? []).find(
+      (annotation) => annotation.type !== null,
+    );
+    const name =
+      marking.name ??
+      (typed?.type == null ? null : componentTypeName(project, typed.type)) ??
+      'Marking';
+    const place =
+      marking.parentId === null
+        ? this.refs(project).imageLabelNoIndex(marking.containerId)
+        : this.markingLabel(project, marking.parentId);
+    return `${place} › ${name}`;
   }
 
   /** The plugin text: a file the batch itself brings (a specialization applied in it) or the project's copy. */
