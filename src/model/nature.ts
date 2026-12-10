@@ -1,4 +1,5 @@
 import { diffItems } from './indexDerive';
+import { layeredSet } from './layeredSet';
 import type { Annotation, Project, ProjectSpecialization } from './types';
 
 // The nature of a marking (stage #3087, decision 1): a marking whose own annotation has a type that
@@ -98,7 +99,7 @@ const isComponentAnnotation = (a: Annotation, types: ReadonlySet<string>): boole
 /**
  * The ids of `annotations` from those of a recent list that differs only by replaced annotations (none changes whether
  * it is a component annotation or its marking) and appended ones: the same set when no appended annotation makes a
- * marking materialized, else a copy with those markings (recorded as a growth). `null` for any other change (the caller reads them all).
+ * marking materialized, else a layered set with those markings (recorded as a growth). `null` for any other change (the caller reads them all).
  */
 function deriveMaterialized(
   base: readonly Annotation[],
@@ -118,8 +119,7 @@ function deriveMaterialized(
     if (isComponentAnnotation(a, types) && !ids.has(a.markingId)) added.add(a.markingId);
   }
   if (added.size === 0) return ids;
-  const out = new Set(ids);
-  for (const id of added) out.add(id);
+  const out = layeredSet(ids, added);
   growths = [{ from: ids, to: out, added }, ...growths].slice(0, GROWTH_RING);
   return out;
 }
