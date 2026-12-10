@@ -43,6 +43,7 @@ const IDS = [
   'layout.max-content-width',
   'layout.touch-target',
   'layout.scroll-and-fixed',
+  'layout.no-overlap',
   'components.right-type',
   'components.destructive-apart',
   'components.one-icon-set',
@@ -93,9 +94,9 @@ describe('DESIGN_TOPICS', () => {
 });
 
 describe('DESIGN_RULES', () => {
-  it('pins the 52 ids in order', () => {
+  it('pins the 53 ids in order', () => {
     expect(DESIGN_RULES.map((r) => r.id)).toEqual(IDS);
-    expect(DESIGN_RULES).toHaveLength(52);
+    expect(DESIGN_RULES).toHaveLength(53);
   });
   it('shapes the id as <topic>.<name> and starts it with the rule topic', () => {
     for (const r of DESIGN_RULES) {
@@ -115,7 +116,7 @@ describe('DESIGN_RULES', () => {
       'accessibility.reading-order',
       'accessibility.accessible-name',
     ]);
-    expect(DESIGN_RULES.filter((r) => r.severity === 'should')).toHaveLength(44);
+    expect(DESIGN_RULES.filter((r) => r.severity === 'should')).toHaveLength(45);
   });
   it('keeps the text word for word', () => {
     expect(rule('spacing.scale').text).toBe(

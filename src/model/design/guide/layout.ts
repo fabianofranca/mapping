@@ -77,5 +77,23 @@ export const LAYOUT_GUIDE: TopicGuide = {
         '  ui/nav-bar (slot bottom; items Home, Team, Settings; active Team)',
       ),
     },
+    'layout.no-overlap': {
+      why: 'When two siblings cover part of each other, the one underneath is cut off, its text is hidden and a tap may reach the wrong control. It also looks like a mistake, because the layout no longer shows which part belongs where. A part that must sit over others, such as a floating action, is placed over them on purpose and kept apart from the flow.',
+      check:
+        'Compare the rectangles of the components that share a parent and a slot, in the units of the container. Two siblings overlap when their rectangles intersect by more than 1 unit (the `tolerance` the library can change) on both axes: a touch of 1 unit passes. Run `audit_container`: `overlap` lists each pair with the size of the intersection. A component that floats over the others on purpose is anchored or decorative and is not counted, and neither are the children of a slot the library lays out with no layout of its own. Move the pair apart, or shrink one, until the codes are gone.',
+      good: lines(
+        'ui/screen (Phone 360 x 800)',
+        '  ui/list (slot content; Team members)',
+        '    ui/list-item "Amara Okafor" (y 0, 56 tall)',
+        '    ui/list-item "Bruno Lima" (y 56, 56 tall)',
+        '  ui/floating-action (floats over the content on purpose; icon add, label "Invite member")',
+      ),
+      bad: lines(
+        'ui/screen (Phone 360 x 800)',
+        '  ui/list (slot content; Team members)',
+        '    ui/list-item "Amara Okafor" (y 0, 56 tall)',
+        '    ui/list-item "Bruno Lima" (y 40, 56 tall; covers the last 16 units of the first row)',
+      ),
+    },
   },
 };
