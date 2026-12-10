@@ -134,3 +134,42 @@ describe('tab, shortcut and status bar', () => {
     expect(harness.context.derived.incompleteCount.value).toBe(0);
   });
 });
+
+describe('Notices window rows window (stage #4262)', () => {
+  /** An accessibility world with `n` small buttons: `n` warnings at least (touch-target-small). */
+  const manyWarnings = (n: number) => {
+    let project = a11yWorld(3);
+    for (let i = 0; i < n; i++) {
+      project = a11yPut(project, 'button', `B${i}`, SMALL, { label: `Buy ${i}` });
+    }
+    return project;
+  };
+  const mountTable = (n: number) => {
+    const harness = createHarness(manyWarnings(n));
+    withContext(harness, <NoticesView onGoToAnnotation={vi.fn()} />);
+    const table = screen.getByRole('table', { name: t('notices.title') });
+    return { table, attr: (name: string) => Number(table.getAttribute(name)) };
+  };
+
+  it('with 100 rows draws every row, the header row first and no spacer', () => {
+    const { table, attr } = mountTable(99);
+    const rows = attr('data-rows');
+    expect(rows).toBeGreaterThanOrEqual(100);
+    expect(rows).toBeLessThanOrEqual(300);
+    expect(attr('data-drawn')).toBe(rows);
+    expect(table.querySelectorAll('tr[data-row]')).toHaveLength(rows);
+    expect(table.querySelector('.list-spacer')).toBeNull();
+    const head = table.querySelector('tr.notices-group-row')?.textContent ?? '';
+    expect(head).toContain(t('notices.accessibility.title'));
+  });
+
+  it('with more than 300 rows data-rows counts them all and 80 are drawn', () => {
+    const { table, attr } = mountTable(320);
+    expect(attr('data-rows')).toBeGreaterThan(300);
+    expect(attr('data-drawn')).toBe(80);
+    expect(table.querySelectorAll('tr[data-row]')).toHaveLength(80);
+    expect(table.querySelector('tr[data-row]')?.matches('tr.notices-group-row')).toBe(
+      true,
+    );
+  });
+});
