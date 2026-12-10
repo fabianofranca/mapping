@@ -26,7 +26,13 @@ import {
   type TokenKind,
   type WholeObject,
 } from './components/tokens';
-import { iconFieldIssues, iconLiteralIssues, iconOptionIssues } from './libraryIcons';
+import {
+  iconFieldIssues,
+  iconLiteralIssues,
+  iconOptionIssues,
+  inlineFormatIconIssues,
+  markupFormatIssues,
+} from './libraryIcons';
 import {
   parseSpecText,
   type Spec,
@@ -1355,11 +1361,16 @@ function level2(
     });
   });
 
+  out.issues.push(
+    ...inlineFormatIconIssues(pkg.specPath, spec.inlineFormats, pkg.icons, pkg.iconsPath),
+  );
+  const declaredFormats = new Set((spec.inlineFormats ?? []).map((format) => format.id));
   for (const [path, json] of pkg.componentJson) {
     const template = isRecord(json) ? json.template : undefined;
     const from = out.issues.length;
     out.issues.push(
       ...iconLiteralIssues(path, iconNodes(template), pkg.icons, pkg.iconsPath),
+      ...markupFormatIssues(path, template, declaredFormats),
     );
     remapIssues(pkg, path, out.issues, from);
   }

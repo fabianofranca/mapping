@@ -181,6 +181,7 @@ export const templatePtBR: {
   'model.library.patternSlotFull': 'o slot "{slot}" de "{typeId}" aceita no máximo {max}',
   'model.library.iconMissing':
     'o ícone "{name}" não existe no conjunto de ícones ({path})',
+  'model.library.inlineFormatUnknown': 'formato inline desconhecido: {id}',
   'model.library.iconUnverifiable':
     'o ícone "{name}" não pode ser conferido: a especialização não declara icons',
   'model.library.iconOptionMissing':
