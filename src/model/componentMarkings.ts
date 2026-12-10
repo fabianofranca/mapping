@@ -1817,12 +1817,19 @@ export function addComponentMarking(
       minSize: componentFileMinSize(component, effectiveDensity(p, args.containerId)),
     },
   );
-  next = addTypedAnnotation(next, {
-    id: args.annotationId,
-    markingId: args.markingId,
-    layerId: layer.id,
-    type: { specId: args.specId, typeId: args.typeId },
-  });
+  next = addTypedAnnotation(
+    next,
+    {
+      id: args.annotationId,
+      markingId: args.markingId,
+      layerId: layer.id,
+      type: { specId: args.specId, typeId: args.typeId },
+    },
+    // A named parent is stored right after (`storeStructure`): no geometric creation parent for it.
+    args.parentId === null
+      ? undefined
+      : { knownParents: new Map([[args.markingId, args.parentId]]) },
+  );
   next = storeStructure(next, catalog, measure, args, people);
 
   next = applyPreview(

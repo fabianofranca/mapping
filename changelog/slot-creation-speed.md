@@ -3,3 +3,7 @@
 ## Adicionado
 
 - `npm run perf:batch` times R75.13's batch over stdio (`--runs`, `--profile`, `--response`), and the stdio client lets a profiled server write its CPU profile: it closes the server's stdin and waits for it to exit (#4873).
+
+## Corrigido
+
+- A creation inside a named parent no longer runs the geometric creation parent for the new marking, which cost O(markings of the container) per creation (#4874).
