@@ -2869,6 +2869,7 @@ class Batch {
         setValues: (p, annotationId, values) =>
           setBatchValues(this.annotationRefs(), p, annotationId, values, rowAliases),
       },
+      people: this.people,
     };
   }
 

@@ -385,6 +385,7 @@ class ResultApplier {
           setBatchValues(res, p, annotationId, values, rowAliases),
       },
       fromFormat: true,
+      people: this.options.people,
     };
   }
 
