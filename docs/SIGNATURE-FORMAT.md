@@ -1,6 +1,6 @@
 # Signature sheet format (`mapping-signature`, `formatVersion` 1)
 
-The **signature sheet** is a JSON file that describes, in a neutral form, the signature of **one thing that gets instantiated**: the parameters of a `@Composable` function, the `init` of a SwiftUI view, the properties of a Figma component. It is **derived**: whoever writes it reads the source (the agent, or, in a later stage, an extractor) and the result lives in the library package, next to the specialization, in `signatures/<tipo>.<plataforma>.json` (for a variant, `signatures/<tipo>.<caso>.<plataforma>.json`). The **MCP server never reads code**: what it reads, to say what is left to map, is only this JSON.
+The **signature sheet** is a JSON file that describes, in a neutral form, the signature of **one thing that gets instantiated**: the parameters of a `@Composable` function, the `init` of a SwiftUI view, the properties of a design-tool component. It is **derived**: whoever writes it reads the source (the agent, or, in a later stage, an extractor) and the result lives in the library package, next to the specialization, in `signatures/<tipo>.<plataforma>.json` (for a variant, `signatures/<tipo>.<caso>.<plataforma>.json`). The **MCP server never reads code**: what it reads, to say what is left to map, is only this JSON.
 
 The schema is in [`signature.schema.json`](signature.schema.json). Mapping's validation is the same as the import's and `validate_library`'s, with the exact path of each error (`params[3].factory.params[0].factory`).
 
@@ -17,13 +17,13 @@ The sheet stores nothing about the solution or the project; it only records what
 
 **Strict** object: an unknown key is an error (`unknown property: "x"`).
 
-| Key             | Required | Description                                                                                                       |
-| --------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `format`        | yes      | Always `"mapping-signature"`.                                                                                     |
-| `formatVersion` | yes      | `1`. It is the version **of the sheet**, independent of the specialization, library and project versions.         |
-| `source`        | yes      | Where the signature came from (below).                                                                            |
-| `params`        | yes      | List of parameters, **in source order**. A repeated name is an error (`parameter "x" is repeated`). May be empty. |
-| `doc`           | no       | Documentation per parameter: parameter name → text (KDoc's `@param`, Swift's `///`, Figma's `description`).       |
+| Key             | Required | Description                                                                                                         |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `format`        | yes      | Always `"mapping-signature"`.                                                                                       |
+| `formatVersion` | yes      | `1`. It is the version **of the sheet**, independent of the specialization, library and project versions.           |
+| `source`        | yes      | Where the signature came from (below).                                                                              |
+| `params`        | yes      | List of parameters, **in source order**. A repeated name is an error (`parameter "x" is repeated`). May be empty.   |
+| `doc`           | no       | Documentation per parameter: parameter name → text (KDoc's `@param`, Swift's `///`, a design tool's `description`). |
 
 A platform, language or system name appears **only in `source`**; the rest of the sheet describes parameters.
 
@@ -47,13 +47,13 @@ It has two formats, depending on `kind`.
 
 **`kind: "design"`** (a component of a design system):
 
-| Key         | Required | Description                       |
-| ----------- | -------- | --------------------------------- |
-| `kind`      | yes      | `"design"`.                       |
-| `system`    | yes      | The design system (`figma`).      |
-| `id`        | yes      | The component's id in the system. |
-| `name`      | yes      | The component's name.             |
-| `extractor` | yes      | As in `code`.                     |
+| Key         | Required | Description                             |
+| ----------- | -------- | --------------------------------------- |
+| `kind`      | yes      | `"design"`.                             |
+| `system`    | yes      | The design system (e.g. `design-tool`). |
+| `id`        | yes      | The component's id in the system.       |
+| `name`      | yes      | The component's name.                   |
+| `extractor` | yes      | As in `code`.                           |
 
 ## `params`
 
@@ -63,7 +63,7 @@ Each parameter is a strict object:
 | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`     | yes      | The parameter's name in the source.                                                                                                                                 |
 | `label`    | no       | The external label, in Swift (`func f(_ text: String)` has `label: "_"`). `_` means **positional**: it is what the `#n` of the specialization's `params` addresses. |
-| `id`       | no       | The parameter's id in the source (the `#<id>` suffix of a Figma property's name).                                                                                   |
+| `id`       | no       | The parameter's id in the source (the `#<id>` suffix of a design-tool property's name).                                                                             |
 | `role`     | yes      | What the parameter is for the screen (below).                                                                                                                       |
 | `type`     | yes      | The type text in the source, normalized only in whitespace (`Boolean`, `() -> Unit`, `@Composable RowScope.() -> Unit`).                                            |
 | `default`  | no       | The default's text in the source (`Modifier`, `ButtonDefaults.buttonColors()`).                                                                                     |
@@ -86,16 +86,16 @@ Each parameter is a strict object:
 
 Strict object: `kind`, `default?` and `options?`.
 
-| `kind`      | The data is…                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `text`      | a text.                                                                                                      |
-| `boolean`   | true or false.                                                                                               |
-| `number`    | any number.                                                                                                  |
-| `integer`   | an integer.                                                                                                  |
-| `dimension` | a measure, **in component units**: 1 dp in Compose, 1 pt in SwiftUI, 1 CSS px at 1x in Figma and on the web. |
-| `enum`      | one option among constants; `options` is **required** and lists the constants as written in the source.      |
-| `color`     | a color.                                                                                                     |
-| `opaque`    | something the format does not represent (a shape, an object): the sheet only records that it exists.         |
+| `kind`      | The data is…                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `text`      | a text.                                                                                                             |
+| `boolean`   | true or false.                                                                                                      |
+| `number`    | any number.                                                                                                         |
+| `integer`   | an integer.                                                                                                         |
+| `dimension` | a measure, **in component units**: 1 dp in Compose, 1 pt in SwiftUI, 1 CSS px at 1x in design tools and on the web. |
+| `enum`      | one option among constants; `options` is **required** and lists the constants as written in the source.             |
+| `color`     | a color.                                                                                                            |
+| `opaque`    | something the format does not represent (a shape, an object): the sheet only records that it exists.                |
 
 `default` is the **literal** default that can be represented (text, number or `true`/`false`); a default that is an expression (`ButtonDefaults.shape`) stays only in the parameter's `default`, as text. `options` outside `enum` is an error.
 
