@@ -120,7 +120,10 @@ function compareView(
   to: Json | string,
   args: Pick<ProjectAtArgs, 'limit' | 'offset'>,
 ): Json {
-  const changes = computeChanges(at.project, other.project, { catalog: at.catalog });
+  const changes = computeChanges(at.project, other.project, {
+    catalog: at.catalog,
+    ...(at.people && { people: at.people }),
+  });
   // The commit's own references first: an item on both sides is cited as it is at `commit`, and only a created
   // item (it is on the other side only) takes the other side's.
   const labels = ProposalLabels.ofRefs(new Refs(at), new Refs(other));

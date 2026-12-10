@@ -1,3 +1,4 @@
+import type { PeopleLookup } from './mentions';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
 import { isSameAspect, scaleRect } from './containers';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
@@ -690,11 +691,15 @@ export interface PatchOptions {
    * component and the size on screen is kept, as before.
    */
   readonly catalog?: ComponentCatalog;
+  /** The names the drawing reads (stage #4752): the settle measures a component with them, as the layout does. */
+  readonly people?: PeopleLookup;
 }
 
 /** The catalog an entry point of the proposal flow reads to tell which markings draw a component. */
 export interface CatalogOptions {
   readonly catalog?: ComponentCatalog;
+  /** The names the drawing reads (stage #4752): the settles measure a component with them. */
+  readonly people?: PeopleLookup;
 }
 
 /** The patch options of a proposal: before formatVersion 15 the creation rule decides the parent. */
@@ -711,7 +716,11 @@ function patchOptionsWith(
 ): PatchOptions {
   return options.catalog === undefined
     ? patchOptionsOf(p)
-    : { ...patchOptionsOf(p), catalog: options.catalog };
+    : {
+        ...patchOptionsOf(p),
+        catalog: options.catalog,
+        ...(options.people && { people: options.people }),
+      };
 }
 
 /**
@@ -872,10 +881,12 @@ export function patchProject(
     };
     // The patched specializations and annotations are in `toSettle`, so a marking the proposal creates with its
     // typed annotation counts as a component; the minimum is read in the space the marking comes from.
-    const { catalog } = options;
+    const { catalog, people } = options;
     const settled = settleHierarchy(
       toSettle,
-      catalog && { minSizeOf: (id) => componentMinSize(toSettle, catalog, id) },
+      catalog && {
+        minSizeOf: (id) => componentMinSize(toSettle, catalog, id, undefined, people),
+      },
     );
     markings = [...settled.markings];
     if (legacy !== null) markings = ruleParents(settled, legacy);
@@ -1088,6 +1099,7 @@ let lastOutcome: {
   pending: readonly Change[];
   creationRule: boolean;
   catalog: ComponentCatalog | undefined;
+  people: PeopleLookup | undefined;
   outcome: Outcome;
 } | null = null;
 
@@ -1109,6 +1121,7 @@ function validateOutcome(
     last.project === project &&
     last.creationRule === (options.creationRule === true) &&
     last.catalog === options.catalog &&
+    last.people === options.people &&
     last.pending.length === pending.length &&
     last.pending.every((c, i) => c === pending[i])
   ) {
@@ -1142,6 +1155,7 @@ function validateOutcome(
     pending,
     creationRule: options.creationRule === true,
     catalog: options.catalog,
+    people: options.people,
     outcome,
   };
   return outcome;

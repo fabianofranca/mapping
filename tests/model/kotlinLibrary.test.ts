@@ -1,5 +1,6 @@
 // Kotlin library (`libraries/kotlin/`, ready to use and applied by the person): eleven declaration types (class,
-// object and interface), each with a component and a document; the properties are reference targets.
+// object and interface), each with a component and a document; the properties are reference targets. The
+// Relation arrow type (version 6) has no component.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,11 +12,17 @@ import { walk, type SceneNode } from '../../src/model/components/scene';
 import type { FieldValues } from '../../src/model/components/componentFormat';
 import {
   addTableRow,
+  addTypedAnnotation,
+  arrowLook,
+  createArrow,
+  diffSpecs,
   layoutAfterOperation,
   loadSpecComponents,
   setFieldValue,
+  setProjectDrawingAxis,
   setTableCell,
   type ComponentCatalog,
+  type Project,
 } from '../../src/model';
 import {
   ANNOTATION_IDS,
@@ -66,6 +73,7 @@ describe('Kotlin library', () => {
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
         'docs/conventions.md',
+        'docs/relation.md',
       ].sort(),
     );
   });
@@ -77,9 +85,9 @@ describe('Kotlin library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 11,
+      types: 12,
       components: 11,
-      docs: 12,
+      docs: 13,
     });
   });
 
@@ -101,11 +109,11 @@ describe('Kotlin library', () => {
     expect(readme).toContain('kotlin/docs/conventions.md');
   });
 
-  it('the specialization is formatVersion 21 with two layers and the properties as targets', () => {
+  it('the specialization is formatVersion 40, version 6, with two layers and the properties as targets', () => {
     const parsed = parseSpecText(text(SPEC_FILE));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.spec).toMatchObject({ formatVersion: 21, id: 'kotlin', version: 5 });
+    expect(parsed.spec).toMatchObject({ formatVersion: 40, id: 'kotlin', version: 6 });
     expect(parsed.spec.documents).toEqual([
       { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
     ]);
@@ -113,12 +121,16 @@ describe('Kotlin library', () => {
       'kotlin-classes',
       'kotlin-interfaces',
     ]);
-    expect(parsed.spec.layers[0]?.annotationTypes.map((t) => t.id)).toEqual(CLASS_TYPES);
+    expect(parsed.spec.layers[0]?.annotationTypes.map((t) => t.id)).toEqual([
+      ...CLASS_TYPES,
+      'relation',
+    ]);
     expect(parsed.spec.layers[1]?.annotationTypes.map((t) => t.id)).toEqual(
       INTERFACE_TYPES,
     );
     for (const layer of parsed.spec.layers) {
       for (const type of layer.annotationTypes) {
+        if (type.id === 'relation') continue;
         const props = type.fields.find((f) => f.key === 'properties');
         expect(props?.type).toBe('table');
         expect(props).toMatchObject({ rowLabel: 'name' });
@@ -184,6 +196,7 @@ describe('Kotlin library', () => {
     let checked = 0;
     for (const layer of parsed.spec.layers) {
       for (const type of layer.annotationTypes) {
+        if (type.id === 'relation') continue;
         expect(suggestionsOf(type.fields, 'properties', 'type'), type.id).toEqual(
           KOTLIN_SUGGESTIONS,
         );
@@ -214,6 +227,7 @@ describe('Kotlin library', () => {
     };
     for (const layer of parsed.spec.layers) {
       for (const type of layer.annotationTypes) {
+        if (type.id === 'relation') continue;
         expect(linkedOf(type.fields, 'properties', 'type'), type.id).toBe('typeRef');
         if (type.fields.some((f) => f.key === 'supertypes')) {
           expect(linkedOf(type.fields, 'supertypes', 'type'), type.id).toBe('typeRef');
@@ -273,12 +287,12 @@ const solid = (node: SceneNode | undefined): string | undefined => {
   return paint?.type === 'solid' ? paint.color.toUpperCase() : undefined;
 };
 
-describe('Kotlin library version 5: the modern cards', () => {
+describe('Kotlin library: the modern cards', () => {
   it('declares the light and dark modes and exactly the 12 tokens', () => {
     const parsed = parseSpecText(text(SPEC_FILE));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.spec.version).toBe(5);
+    expect(parsed.spec.version).toBe(6);
     expect(parsed.spec.tokens?.modes).toEqual(['light', 'dark']);
     expect(Object.keys(parsed.spec.tokens?.values ?? {}).sort()).toEqual(
       [...TOKEN_NAMES].sort(),
@@ -358,5 +372,157 @@ describe('Kotlin library version 5: the modern cards', () => {
     const taller = layoutAfterOperation(laid.project, more, catalog, approximateMeasurer);
     expect(user(taller.project).width).toBe(240);
     expect(user(taller.project).height).toBeGreaterThan(user(laid.project).height);
+  });
+});
+
+// The Relation arrow type (delivery #4300, A3; decisions 14 and 15): one type for the six kinds of relation between
+// two declarations, drawn by the look of its `kind`.
+const KINDS = [
+  'extends',
+  'implements',
+  'composition',
+  'aggregation',
+  'association',
+  'dependency',
+] as const;
+const MUTED = { light: '#64748B', dark: '#94A3B8' } as const;
+const RELATION_LOOKS = {
+  extends: ['solid', 'none', 'hollow-triangle', 'interface'],
+  implements: ['dashed', 'none', 'hollow-triangle', 'interface'],
+  composition: ['solid', 'diamond', 'open-arrow', 'class'],
+  aggregation: ['solid', 'hollow-diamond', 'open-arrow', 'class'],
+  association: ['solid', 'dot', 'open-arrow', 'muted'],
+  dependency: ['dashed', 'dot', 'open-arrow', 'muted'],
+} as const;
+
+function colorOf(token: 'interface' | 'class' | 'muted', mode: 'light' | 'dark'): string {
+  return token === 'muted' ? MUTED[mode] : ACCENT[token][mode];
+}
+
+/** The project of the example with an arrow from the user to the address, carrying a Relation of `kind`. */
+function relationProject(kind: string | null): Project {
+  let p = createArrow(project(), { id: 'AR1', from: 'M_USER', to: 'M_ADDRESS' });
+  const layer = p.layers.find(
+    (l) => l.spec?.specId === 'kotlin' && l.spec.layerId === 'kotlin-classes',
+  );
+  p = addTypedAnnotation(p, {
+    id: 'REL1',
+    markingId: 'AR1',
+    layerId: layer!.id,
+    type: { specId: 'kotlin', typeId: 'relation' },
+  });
+  return kind === null ? p : setFieldValue(p, 'REL1', 'kind', kind);
+}
+
+describe('Kotlin library: the Relation arrow type', () => {
+  const relation = () => {
+    const parsed = parseSpecText(text(SPEC_FILE));
+    if (!parsed.ok) throw new Error('kotlin.spec.json does not parse');
+    const type = parsed.spec.layers
+      .flatMap((l) => l.annotationTypes)
+      .find((t) => t.id === 'relation');
+    if (type === undefined) throw new Error('no relation type');
+    return { spec: parsed.spec, type };
+  };
+
+  it('lists docs/relation.md in the package and the type points to it', () => {
+    expect(files.map((f) => f.path)).toContain('docs/relation.md');
+    expect(relation().type).toMatchObject({
+      name: 'Relation',
+      doc: 'docs/relation.md',
+    });
+  });
+
+  it('applies only to arrows, has no component and one required `kind` with the six options', () => {
+    const { type } = relation();
+    expect(type.appliesTo).toEqual(['arrow']);
+    expect(type.component).toBeUndefined();
+    expect(type.fields.map((f) => f.key)).toEqual(['kind']);
+    const kind = type.fields[0];
+    expect(kind).toMatchObject({ label: 'Kind', type: 'enum', required: true });
+    expect(kind?.type === 'enum' && kind.options).toEqual([...KINDS]);
+    expect(kind?.type === 'enum' && kind.default).toBeFalsy();
+    expect(kind?.description?.length).toBeGreaterThan(100);
+    for (const k of KINDS) expect(kind?.description, k).toContain(k);
+  });
+
+  it('the base look is a solid muted open arrow', () => {
+    expect(relation().type.arrows).toMatchObject({
+      line: 'solid',
+      end: 'open-arrow',
+      color: { $token: 'muted' },
+    });
+  });
+
+  it.each(KINDS.flatMap((k) => MODES.map((mode) => [k, mode] as const)))(
+    'an arrow with the kind %s draws the look of its kind in %s',
+    (kind, mode) => {
+      const [line, start, end, token] = RELATION_LOOKS[kind];
+      let p = relationProject(kind);
+      p = setProjectDrawingAxis(p, 'mode', mode);
+      const arrow = p.arrows.find((a) => a.id === 'AR1')!;
+      expect(arrowLook(p, arrow)).toEqual({
+        line,
+        start,
+        end,
+        color: colorOf(token, mode),
+      });
+    },
+  );
+
+  it('an arrow whose kind is still empty draws the base look', () => {
+    const p = relationProject(null);
+    const arrow = p.arrows.find((a) => a.id === 'AR1')!;
+    expect(arrowLook(p, arrow)).toEqual({
+      line: 'solid',
+      start: 'none',
+      end: 'open-arrow',
+      color: MUTED.light,
+    });
+  });
+
+  it('the update from version 5 only adds the type', () => {
+    const { spec } = relation();
+    const previous = {
+      ...spec,
+      version: 5,
+      layers: spec.layers.map((layer) => ({
+        ...layer,
+        annotationTypes: layer.annotationTypes.filter((t) => t.id !== 'relation'),
+      })),
+    };
+    const changes = diffSpecs(previous, spec);
+    expect(changes.map((c) => [c.kind, c.code, c.typeId])).toEqual([
+      ['additive', 'added-type', 'relation'],
+    ]);
+  });
+
+  it('docs/relation.md teaches the six kinds, the direction and the naming of the label', () => {
+    const body = text('docs/relation.md');
+    for (const needle of [
+      ...KINDS.map((k) => `\`${k}\``),
+      'hollow-triangle',
+      '`items · 1..*`',
+      '`players · 0..*`',
+      '`customer · 1`',
+      '`uses`',
+      '`from`',
+    ])
+      expect(body, needle).toContain(needle);
+    expect(body).toContain('```kotlin');
+  });
+
+  it('conventions has a Relations section: the kind is a choice and the typeRef only hints', () => {
+    const body = text('docs/conventions.md');
+    expect(body).toContain('## Relations');
+    for (const needle of [
+      'composition',
+      'aggregation',
+      'hint',
+      'create_arrow',
+      '`supertypes`',
+      '`typeRef`',
+    ])
+      expect(body, needle).toContain(needle);
   });
 });

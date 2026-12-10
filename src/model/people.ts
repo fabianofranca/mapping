@@ -33,6 +33,8 @@ export const PERSON_COLORS = [
 ] as const;
 export type PersonColor = (typeof PERSON_COLORS)[number];
 
+export { PERSON_DRAWING_COLORS } from './personDrawingColors';
+
 export interface Person {
   readonly format: typeof PERSON_FORMAT;
   readonly formatVersion: typeof PERSON_FORMAT_VERSION;

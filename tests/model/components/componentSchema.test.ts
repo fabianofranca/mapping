@@ -384,6 +384,33 @@ describe('component.schema.json', () => {
       }
     });
 
+    it('accepts the markup run item and agrees with parseComponent on what it refuses', () => {
+      const runs = (item: unknown) =>
+        v4({ children: [{ type: 'text', runs: [{ text: 'a ' }, item] }] });
+      for (const ok of [
+        { markup: 'a <b>b</b>', format: 'html' },
+        { markup: { $field: 'body' }, format: 'bb-code' },
+        { markup: 12, format: 'h1' },
+      ]) {
+        const c = runs(ok);
+        expect(checkSchema(schema, c), JSON.stringify(ok)).toEqual([]);
+        expect(parseComponent(c).ok, JSON.stringify(ok)).toBe(true);
+      }
+      for (const bad of [
+        { markup: 'x' },
+        { format: 'html' },
+        { markup: 'x', format: 'html', text: 'y' },
+        { markup: 'x', format: 'html', weight: 700 },
+        { markup: 'x', format: { $field: 'f' } },
+        { markup: 'x', format: 'Bad Id' },
+        { markup: ['x'], format: 'html' },
+      ]) {
+        const c = runs(bad);
+        expect(checkSchema(schema, c).length, JSON.stringify(bad)).toBeGreaterThan(0);
+        expect(parseComponent(c).ok, JSON.stringify(bad)).toBe(false);
+      }
+    });
+
     it('accepts a number $token in sizing, alone and in a $switch', () => {
       for (const width of [
         token('size-48'),

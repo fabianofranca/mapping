@@ -27,7 +27,7 @@ import type { ImageResult, ImageSource } from './imageTools';
 import type { ImageServer } from './imageServer';
 import type { Refs } from './items';
 import type { Roots } from './paths';
-import { drawingImageResolver } from './projects';
+import { drawingImageResolver, drawingPhotoResolver } from './projects';
 
 // `render_marking` and `render_container` (decision 32): the components' drawing as PNG, with real
 // text, at the requested zoom and mode. It is the server's drawing, not a capture of the app.
@@ -177,6 +177,7 @@ async function drawRegion(
       fonts: refs.loaded.fonts,
       people: refs.loaded.people,
       images: drawingImageResolver(roots, refs.loaded),
+      personPhotos: drawingPhotoResolver(roots, refs.loaded),
     },
     container.id,
     {

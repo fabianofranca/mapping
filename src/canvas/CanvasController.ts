@@ -88,6 +88,8 @@ import {
 import type { PackageImages } from '../storage/packageImages';
 import type { ReadonlySignal } from '@preact/signals';
 import { AvatarBitmaps } from './avatarBitmaps';
+import { personPhotoKey } from './components/mentionAvatar';
+import { personPhotosOf, type PersonPhotos } from '../storage/personPhotos';
 import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
@@ -311,6 +313,8 @@ export class CanvasController {
   });
   /** Keys of the package images that finished since the last frame (the frame redoes only their markings). */
   private readonly changedPackageKeys = new Set<string>();
+  /** The decoded photos of the mention chips (stage #4537, C3); `null` without a people store. */
+  private readonly personPhotos: PersonPhotos | null;
   /** URLs whose images changed since the last frame (the frame redoes only their markings). */
   private readonly changedImageUrls = new Set<string>();
   /** The consent or a switch changed: the frame redoes all markings with an image. */
@@ -834,6 +838,8 @@ export class CanvasController {
   private drawnComponents = 0;
   private drawnArrows = 0;
   private drawnDashed = 0;
+  private drawnMarkers = '';
+  private drawnColored = 0;
   private countedProject: Project | null = null;
   private canvasMarkingCount = 0;
   /** What `publishHostAttributes` last wrote on the host, by attribute (`null`: absent); the DOM is never read back. */
@@ -858,6 +864,7 @@ export class CanvasController {
     this.remoteImages = options.remoteImages ?? sharedRemoteImageSource();
     this.packageImages = optional.packageImages;
     this.people = optional.people;
+    this.personPhotos = optional.people ? personPhotosOf(optional.people) : null;
     this.mentions = optional.mentions;
     this.onLink = options.onLink ?? null;
 
@@ -1005,6 +1012,12 @@ export class CanvasController {
       this.packageImages?.subscribe((key) => {
         if (this.destroyed) return;
         this.changedPackageKeys.add(key);
+        this.requestRender();
+      }) ?? (() => undefined),
+      // A person's photo arrives, changes or goes away: redoes only the markings whose chips cite them.
+      this.personPhotos?.subscribe((id) => {
+        if (this.destroyed) return;
+        this.changedPackageKeys.add(personPhotoKey(id));
         this.requestRender();
       }) ?? (() => undefined),
       // Consent or a switch changed: all markings with a remote image are redone.
@@ -1237,6 +1250,12 @@ export class CanvasController {
         ? {
             packageImage: (specId: string, asset: string) =>
               this.packageImages?.resolve(specId, asset) ?? { state: 'loading' as const },
+          }
+        : {}),
+      ...(this.personPhotos
+        ? {
+            personPhoto: (id: string) =>
+              this.personPhotos?.resolve(id) ?? { state: 'none' as const },
           }
         : {}),
     });
@@ -1530,8 +1549,23 @@ export class CanvasController {
       ['images', String(this.readyImages)],
       ['components', String(this.drawnComponents)],
       ['canvasMarkings', String(canvasMarkings)],
+      // The mention chips of the component drawings, and how many show a photo (stage #4537, C3).
+      [
+        'mentionChips',
+        String(
+          this.componentLayer.mentionChipCount + this.floatingLayer.mentionChipCount,
+        ),
+      ],
+      [
+        'mentionPhotos',
+        String(
+          this.componentLayer.mentionPhotoCount + this.floatingLayer.mentionPhotoCount,
+        ),
+      ],
       ['arrows', String(this.drawnArrows)],
       ['arrowsDashed', String(this.drawnDashed)],
+      ['arrowsMarkers', this.drawnMarkers],
+      ['arrowsColored', String(this.drawnColored)],
       // The link boxes of the selected marking's drawing (stage #4150, RN4); 0 without a single selected marking.
       [
         'drawingLinks',
@@ -1605,6 +1639,8 @@ export class CanvasController {
     this.mark(this.layers.overlay, changes.drag);
     this.drawnArrows = this.arrows.painted;
     this.drawnDashed = this.arrows.dashed;
+    this.drawnMarkers = this.arrows.markers;
+    this.drawnColored = this.arrows.colored;
   }
 
   /** Dirties the layer if the renderer touched any of its nodes. */
@@ -1636,6 +1672,7 @@ export class CanvasController {
     }
     // The pin nodes now hold the current bitmaps: the replaced ones can be closed.
     this.avatars.flushRetired();
+    this.personPhotos?.flushRetired();
     if (redo(ARRIVAL_KEYS) || this.arrivalsStale) {
       this.arrivalsStale = false;
       this.arrivalLayer.render(frame);

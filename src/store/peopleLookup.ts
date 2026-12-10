@@ -1,5 +1,6 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import {
+  mentionFaceOf,
   peopleDirectory,
   peopleLookupOf,
   type PeopleLookup,
@@ -24,9 +25,23 @@ export interface PeopleLookupSources {
   readonly threads: ReadonlySignal<readonly Thread[]>;
 }
 
+/** The face a mention chip draws for the email: what a change of it must redraw (CL1, F6: a photo given later). */
+function sameFace(a: PeopleLookup, b: PeopleLookup, email: string): boolean {
+  const x = mentionFaceOf(a, email);
+  const y = mentionFaceOf(b, email);
+  return (
+    x.color === y.color &&
+    x.initials === y.initials &&
+    x.person === y.person &&
+    x.photo === y.photo
+  );
+}
+
 function sameLookup(a: PeopleLookup, b: PeopleLookup): boolean {
   if (a.size !== b.size) return false;
-  for (const [email, name] of a) if (b.get(email) !== name) return false;
+  for (const [email, name] of a) {
+    if (b.get(email) !== name || !sameFace(a, b, email)) return false;
+  }
   return true;
 }
 
