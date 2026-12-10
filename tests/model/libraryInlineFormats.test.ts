@@ -61,6 +61,8 @@ interface Setup {
   readonly runs?: unknown;
   readonly formatVersion?: number;
   readonly tagIcon?: string;
+  /** The `body` field's default, so the proof drawing has markup to expand. */
+  readonly bodyDefault?: string;
 }
 
 function files(setup: Setup = {}): { path: string; text: string }[] {
@@ -86,7 +88,15 @@ function files(setup: Setup = {}): { path: string; text: string }[] {
             id: 'decorated-text',
             name: 'Decorated text',
             component: 'components/decorated-text.json',
-            fields: [{ key: 'body', type: 'string' }],
+            fields: [
+              {
+                key: 'body',
+                type: 'string',
+                ...(setup.bodyDefault === undefined
+                  ? {}
+                  : { default: setup.bodyDefault }),
+              },
+            ],
           },
           {
             id: 'outer',
@@ -199,6 +209,12 @@ describe('validate_library level 2: inline formats', () => {
 
   it('a component citing a declared format passes', () => {
     expect(run().errors).toEqual([]);
+  });
+
+  it('the proof drawing carries the formats: a markup item is not an unknown inline format (CL1, P3)', () => {
+    const report = run({ bodyDefault: 'a <b>b</b> c' });
+    const texts = [...report.errors, ...report.warnings].map((i) => i.message);
+    expect(texts.filter((m) => m.includes('unknown inline format'))).toEqual([]);
   });
 
   it('a format that is not declared is an error at runs[i].format', () => {
