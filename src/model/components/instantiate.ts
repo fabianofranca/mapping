@@ -93,11 +93,13 @@ import type {
   StrokeSide,
   StrokeSpec,
   TemplateNode,
+  MentionRunFace,
   TextRunTemplate,
   TextRunText,
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
+import { PERSON_DRAWING_COLORS } from '../personDrawingColors';
 import {
   BLEND_MODES,
   IMAGE_FITS_V4,
@@ -184,6 +186,7 @@ import {
   type NamedTokenLookup,
   type ResolvedTokens,
   type TokenSelection,
+  withAlpha,
 } from './tokens';
 import {
   alignInCell,
@@ -217,6 +220,7 @@ import {
   type RichRun,
   type RunLayout,
   dropLastChar,
+  mentionChipGeometry,
 } from './richText';
 import {
   type CornerRadius,
@@ -658,6 +662,49 @@ export function normalizePadding(
 interface ResolvedRun {
   readonly scene: SceneTextRun;
   readonly inline?: { readonly width: number; readonly height: number };
+  /** A mention chip: the padding after the name (the leading box is the run's horizontal `padding`). */
+  readonly trail?: number;
+}
+
+/** The look of a mention chip (stage #4537, decision 5) for a run of `fontSize` px in `color`. */
+interface MentionChip {
+  readonly background: string;
+  readonly radius: number;
+  readonly padding: readonly [number, number];
+  readonly trail: number;
+  readonly weight: number;
+  readonly avatar: NonNullable<SceneTextRun['avatar']>;
+}
+
+const MENTION_BACKGROUND_ALPHA = 0.12;
+
+function mentionChip(
+  face: MentionRunFace,
+  weight: number,
+  fontSize: number,
+  color: string,
+  font: MeasureFont,
+): MentionChip {
+  const lineHeight =
+    font.size > 0 ? (font.lineHeight * fontSize) / font.size : font.lineHeight;
+  const g = mentionChipGeometry(lineHeight);
+  const drawing = Object.hasOwn(PERSON_DRAWING_COLORS, face.color)
+    ? (PERSON_DRAWING_COLORS as Readonly<Record<string, string>>)[face.color]
+    : undefined;
+  return {
+    background: withAlpha(color, MENTION_BACKGROUND_ALPHA),
+    radius: g.radius,
+    padding: [1, g.nameX],
+    trail: g.trail,
+    weight: weight >= 700 ? 700 : 600,
+    avatar: {
+      initials: face.initials,
+      color: drawing ?? PERSON_DRAWING_COLORS.blue,
+      diameter: g.diameter,
+      person: face.person,
+      photo: face.photo,
+    },
+  };
 }
 
 type Axis = 'w' | 'h';
@@ -1285,6 +1332,33 @@ function createEngine(
     return { scene: { ...scene, icon }, inline: { width, height: size } };
   };
 
+  /** A mention chip run (stage #4537): the name in a pill with the avatar's box ahead of it. */
+  const resolveMentionRun = (
+    run: TextRunText,
+    face: MentionRunFace,
+    node: TextTemplate,
+    font: MeasureFont,
+  ): ResolvedRun => {
+    const fontSize = Math.max(0, num(run.size, font.size));
+    const color = str(run.color, str(node.color, '#000000'));
+    const chip = mentionChip(face, num(run.weight, font.weight), fontSize, color, font);
+    const shift = baselineShiftOf(run.baselineShift, fontSize);
+    const scene: SceneTextRun = {
+      text: typeof run.text === 'string' ? run.text : evaluateText(run.text, values, ''),
+      fontFamily: str(run.family, font.family, familyContext),
+      fontSize,
+      fontWeight: chip.weight,
+      italic: bool(run.italic, font.italic),
+      color,
+      ...(shift === 0 ? {} : { baselineShift: shift }),
+      background: chip.background,
+      radius: chip.radius,
+      padding: chip.padding,
+      avatar: chip.avatar,
+    };
+    return { scene, trail: chip.trail };
+  };
+
   /** The resolved style of a run: what it declares over the node's `font` and `color`. */
   const resolveRun = (
     run: TextRunTemplate,
@@ -1294,6 +1368,7 @@ function createEngine(
     ownerId: string,
   ): ResolvedRun => {
     if (run.icon !== undefined) return resolveIconRun(run, node, font, index, ownerId);
+    if (run.mention !== undefined) return resolveMentionRun(run, run.mention, node, font);
     const decoration = oneOf(
       run.decoration ?? node.font?.decoration,
       ['none', 'underline', 'line-through'],
@@ -1336,7 +1411,7 @@ function createEngine(
       return resolveRun(run, node, font, i, ownerId);
     });
     const scene = resolved.map((r) => r.scene);
-    const runs = resolved.map(({ scene: run, inline }): RichRun => ({
+    const runs = resolved.map(({ scene: run, inline, trail }): RichRun => ({
       text: run.text,
       font: {
         family: run.fontFamily,
@@ -1347,7 +1422,9 @@ function createEngine(
         lineHeight: font.lineHeight,
         letterSpacing: font.letterSpacing,
       },
-      ...(run.padding ? { chip: { padding: run.padding } } : {}),
+      ...(run.padding
+        ? { chip: { padding: run.padding, ...(trail === undefined ? {} : { trail }) } }
+        : {}),
       ...(inline ? { inline } : {}),
     }));
     return { scene, runs };
