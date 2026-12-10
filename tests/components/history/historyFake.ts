@@ -1,12 +1,15 @@
 import { signal } from '@preact/signals';
 import { vi } from 'vitest';
 import type { HistoryEntry } from '../../../src/storage/git/history';
+import type { BranchList } from '../../../src/storage/git/branches';
 import type {
+  CurrentBranch,
   GitHistory,
   HistoryConnection,
   HistorySelection,
   RowSummary,
   UncommittedState,
+  WriteAccess,
 } from '../../../src/store/gitHistory';
 
 // A `GitHistory` made of signals and spies, for the History window tests: the window only reads
@@ -55,6 +58,10 @@ export interface FakeHistory extends GitHistory {
     summaries(value: ReadonlyMap<string, RowSummary>): void;
     uncommitted(value: UncommittedState): void;
     selection(value: HistorySelection): void;
+    branch(value: CurrentBranch | null): void;
+    branches(value: BranchList): void;
+    writeAccess(value: WriteAccess): void;
+    canWrite(value: boolean): void;
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
@@ -65,6 +72,7 @@ export interface FakeHistory extends GitHistory {
     select: ReturnType<typeof vi.fn>;
     selectChanges: ReturnType<typeof vi.fn>;
     clearSelection: ReturnType<typeof vi.fn>;
+    createBranch: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -79,6 +87,14 @@ export function fakeHistory(
   const uncommitted = signal<UncommittedState>({ status: 'none' });
   const selection = signal<HistorySelection>({ kind: 'none' });
   const refreshing = signal(false);
+  const branch = signal<CurrentBranch | null>({
+    ref: 'refs/heads/main',
+    name: 'main',
+    hash: HASHES[0],
+  });
+  const branches = signal<BranchList>({ local: [], remotes: [] });
+  const writeAccess = signal<WriteAccess>('prompt');
+  const canWrite = signal(true);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
     refresh: vi.fn(() => Promise.resolve()),
@@ -88,6 +104,9 @@ export function fakeHistory(
     select: vi.fn(() => true),
     selectChanges: vi.fn(() => true),
     clearSelection: vi.fn(),
+    createBranch: vi.fn(() =>
+      Promise.resolve({ status: 'created', name: 'x', switched: true }),
+    ),
   };
   return {
     connection,
@@ -99,6 +118,10 @@ export function fakeHistory(
     selection,
     target: signal(null),
     refreshing,
+    branch,
+    branches,
+    writeAccess,
+    canWrite,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -113,6 +136,10 @@ export function fakeHistory(
       summaries: (v: ReadonlyMap<string, RowSummary>) => (summaries.value = v),
       uncommitted: (v: UncommittedState) => (uncommitted.value = v),
       selection: (v: HistorySelection) => (selection.value = v),
+      branch: (v: CurrentBranch | null) => (branch.value = v),
+      branches: (v: BranchList) => (branches.value = v),
+      writeAccess: (v: WriteAccess) => (writeAccess.value = v),
+      canWrite: (v: boolean) => (canWrite.value = v),
     },
   } as unknown as FakeHistory;
 }

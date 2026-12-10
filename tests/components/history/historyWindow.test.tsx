@@ -7,10 +7,7 @@ import { historyView, restoreStatus } from '../../../src/app/historyView';
 import { t } from '../../../src/i18n';
 import { restoreHistoryVersion } from '../../../src/store/historyRestore';
 import { locale } from '../../../src/store/settings';
-import {
-  HistoryRefreshButton,
-  HistoryWindow,
-} from '../../../src/ui/history/HistoryWindow';
+import { HistoryWindow } from '../../../src/ui/history/HistoryWindow';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { formatFullDate } from '../../../src/ui/review/format';
 import { sampleProject } from '../../model/fixtures';
@@ -495,13 +492,40 @@ describe('the focus never falls on body (stage #3742, CL1, F2)', () => {
   });
 });
 
-describe('the Refresh header action (decision 5)', () => {
-  it('shows only when ready, forces a refresh, and is disabled while one runs', () => {
+describe('the branch strip (stage #4763, GW2)', () => {
+  const button = () =>
+    document.querySelector<HTMLButtonElement>('[data-history-refresh]');
+  const strip = () => document.querySelector<HTMLElement>('[data-history-branch]');
+  const byText = (text: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes(text),
+    );
+
+  it('shows the branch name and the full head hash', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(strip()?.getAttribute('data-history-branch')).toBe('main');
+    expect(strip()?.getAttribute('data-history-head')).toBe(HASHES[0]);
+    expect(strip()?.textContent).toContain('main');
+    expect(strip()?.textContent).toContain(HASHES[0].slice(0, 7));
+  });
+
+  it('says Detached at <hash> when HEAD is detached', () => {
     const history = readyHistory();
-    render(<HistoryRefreshButton history={history} />);
-    const button = () =>
-      document.querySelector<HTMLButtonElement>('[data-history-refresh]');
-    expect(button()).toBeTruthy();
+    history.set.branch({ ref: null, name: null, hash: HASHES[1] });
+    render(<HistoryWindow history={history} />);
+    expect(strip()?.getAttribute('data-history-branch')).toBe('detached');
+    expect(strip()?.getAttribute('data-history-head')).toBe(HASHES[1]);
+    expect(strip()?.textContent).toContain(`Detached at ${HASHES[1].slice(0, 7)}`);
+  });
+
+  it('is absent while the repository is not ready', () => {
+    render(<HistoryWindow history={fakeHistory({ connection: { status: 'error' } })} />);
+    expect(strip()).toBeNull();
+  });
+
+  it('Refresh forces a refresh and is disabled while one runs', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
     fireEvent.click(button() as HTMLButtonElement);
     expect(history.spies.refresh).toHaveBeenCalledWith({ force: true });
     act(() => history.set.refreshing(true));
@@ -510,6 +534,22 @@ describe('the Refresh header action (decision 5)', () => {
     expect(button()?.disabled).toBe(false);
     act(() => history.set.connection({ status: 'error' }));
     expect(button()).toBeNull();
+  });
+
+  it('New branch… shows only with write access and opens the dialog', () => {
+    const history = readyHistory();
+    history.set.canWrite(false);
+    render(<HistoryWindow history={history} />);
+    expect(byText('New branch')).toBeUndefined();
+    expect(byText('Merge branch')).toBeUndefined();
+    act(() => history.set.canWrite(true));
+    fireEvent.click(byText('New branch') as HTMLButtonElement);
+    expect(document.querySelector('[data-new-branch]')).toBeTruthy();
+  });
+
+  it('Merge branch… is disabled until a later stage', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(byText('Merge branch')?.disabled).toBe(true);
   });
 });
 
