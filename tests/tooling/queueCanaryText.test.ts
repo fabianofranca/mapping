@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Stage #2165: canary A (retest on Haiku) was promoted. #2354: canary C (tester on Haiku) was promoted too.
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
@@ -68,9 +68,7 @@ describe('implementar-fila: retest and tester on Haiku, canaries A and C promote
   });
 
   it('the `canario` help and the painel.py docstring name canaries B and C and list `testador` in `usar`', () => {
-    const help = execFileSync('python3', [PAINEL, 'canario', '--help'], {
-      encoding: 'utf8',
-    });
+    const help = painelOk(['canario', '--help']);
     const docstring = readFileSync(PAINEL, 'utf8').split('"""')[1] ?? '';
     for (const raw of [help, docstring]) {
       const text = raw.replace(/\s+/g, ' ');

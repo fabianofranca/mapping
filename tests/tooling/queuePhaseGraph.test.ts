@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-02T10:00:00Z';
@@ -15,10 +16,8 @@ type Row = Record<string, unknown>;
 let dir = '';
 
 function run(args: string[], input?: string) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function ok(...args: string[]): string {

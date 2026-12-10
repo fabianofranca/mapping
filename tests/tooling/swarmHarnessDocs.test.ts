@@ -2,9 +2,9 @@
 // Stage #4565 (SW1): guards for the shared-board swarm harness operating model in
 // docs/HARNESSES.md, its cross-references in docs/FLOW.md and the workflow skills,
 // dynamic painel.py CLI validation, and third-party neutrality.
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const HARNESSES_PATH = 'docs/HARNESSES.md';
@@ -12,7 +12,6 @@ const FLOW_PATH = 'docs/FLOW.md';
 const DETALHAR_PATH = '.agents/skills/detalhar-backlog/SKILL.md';
 const IMPLEMENTAR_PATH = '.agents/skills/implementar-fila/SKILL.md';
 const SUPERVISIONAR_PATH = '.agents/skills/supervisionar-fila/SKILL.md';
-const PAINEL_PY = '.agents/skills/implementar-fila/painel/painel.py';
 
 const TOUCHED_DOCS = [
   HARNESSES_PATH,
@@ -356,9 +355,7 @@ describe('shared-board swarm harness documentation (#4565, SW1)', () => {
     }
 
     for (const [subcommand, flags] of cited) {
-      const help = execFileSync('python3', [PAINEL_PY, subcommand, '--help'], {
-        encoding: 'utf8',
-      });
+      const help = painelOk([subcommand, '--help']);
       for (const flag of flags) {
         expect(
           hasHelpFlag(help, flag),

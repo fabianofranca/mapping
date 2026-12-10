@@ -3,11 +3,12 @@
 // a pattern outside the rule, a whole document with sections and an anchor outside the form give
 // `ficha incompleta (toca: <citation>)`; the command `painel.py toca "<citations>"` checks a list. Phase TA2
 // (decisions 10 and 12): the skill and doc texts state the rule only in the sections of the "Toca em:".
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
@@ -18,11 +19,12 @@ const SUBPROCESS_TIMEOUT = 60_000;
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function slots(): string {
@@ -226,11 +228,8 @@ describe('painel.py toca "<citations>" (TA1, decision 7)', () => {
   it('the folder and the document are read at the repository root, not in the current directory', () => {
     const cwd = mkdtempSync(path.join(tmpdir(), 'toca-cwd-'));
     try {
-      const script = path.resolve(SCRIPT);
-      const r = spawnSync('python3', [script, 'toca', 'src/model, CLAUDE.md'], {
-        cwd,
-        encoding: 'utf8',
-      });
+      const p = painel(['toca', 'src/model, CLAUDE.md'], { cwd });
+      const r = { status: p.code, stdout: p.out, stderr: p.err };
       expect(r.stdout.split('\n').filter(Boolean)).toEqual([
         'inválida: src/model — pasta',
         'inválida: AGENTS.md — documento inteiro',
@@ -245,10 +244,8 @@ describe('painel.py toca "<citations>" (TA1, decision 7)', () => {
     dir = mkdtempSync(path.join(tmpdir(), 'toca-'));
     try {
       run('init', dir);
-      const r = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-        input: 'toca "src/a.ts"\n',
-        encoding: 'utf8',
-      });
+      const p = painel(['apply', dir, '-'], { input: 'toca "src/a.ts"\n' });
+      const r = { status: p.code, stdout: p.out, stderr: p.err };
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('linha 1');
       expect(r.stderr).toContain('`toca` não entra no lote');

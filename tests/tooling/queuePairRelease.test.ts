@@ -3,11 +3,11 @@
 // --checking) [evidence="…"]` records, in `meta.conflictPairs`, that a shared citation of two stages is (or is not) a real conflict. A
 // `free` citation frees exactly that pair in every reader of the panel (`vagas:`, `começar agora:`, the graph and `conflito`); a third
 // stage that shares the same citation still holds; a change of a ficha's `toca=` voids the verdicts of its row.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-04T10:00:00Z';
@@ -37,7 +37,8 @@ let dir = '';
 let other = '';
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {
@@ -225,19 +226,19 @@ describe('painel.py pair — the pair verdict (FC2, #4097)', () => {
     () => {
       started('#10', C);
       stage('#20', C);
-      const ok = spawnSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-        encoding: 'utf8',
+      const okRun = painel(['--now', NOW, 'apply', dir, '-'], {
         input: `log "before the verdict"\npair '#20' '#10' free=${C} evidence="only new cases"\n`,
       });
+      const ok = { status: okRun.code, stdout: okRun.out, stderr: okRun.err };
       expect(ok.status, ok.stderr).toBe(0);
       expect(line(ok.stdout, STARTS_LINE)).toBe(`${STARTS_LINE} #20`);
       expect(logTexts()).toContain(`pair #20 #10 free: ${C} — only new cases`);
 
       const before = snapshot();
-      const bad = spawnSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-        encoding: 'utf8',
+      const badRun = painel(['--now', NOW, 'apply', dir, '-'], {
         input: `log "never written"\npair '#20' '#99' free=${C}\n`,
       });
+      const bad = { status: badRun.code, stdout: badRun.out, stderr: badRun.err };
       expect(bad.status).toBe(2);
       expect(bad.stderr).toContain(`${LINE_WORD} 2`);
       expect(snapshot()).toEqual(before);

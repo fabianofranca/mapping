@@ -1,11 +1,10 @@
 // @vitest-environment node
 // Phase PP5 (stage #3536): `docs/FLOW.md` ("Orchestrator — step by step" and item 6 of "For the phase session") carries the rules
 // for phases that run in parallel. The generated-file list comes from a real run of `painel.py phase-plan --help`.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
 
 /** The text of a `## <title>` section (up to the next `## `). */
@@ -76,9 +75,8 @@ describe('FLOW: item 6 of "For the phase session"', () => {
   });
 
   it('lists every REGENERATED path of painel.py with its generator command', () => {
-    const help = spawnSync('python3', [SCRIPT, 'phase-plan', '--help'], {
-      encoding: 'utf8',
-    });
+    const r = painel(['phase-plan', '--help']);
+    const help = { error: undefined, status: r.code, stdout: r.out };
     expect(help.error).toBeUndefined();
     expect(help.status).toBe(0);
     const paths = help.stdout

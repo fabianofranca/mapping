@@ -1,13 +1,12 @@
 // @vitest-environment node
 // Phase EA1 (stage #2373): `painel.py` starts a stage early when its only blockers are file conflicts with stages already in
 // their tester (or closing), marks it with `cedo`, waits for the holders in the status `esperando entrega` and says when it can sync.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-20T20:00:00Z';
 // Tests that spawn dozens of painel.py subprocesses: headroom for CI under load.
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -25,11 +24,12 @@ type GraphArrow = { de: string; para: string; tipo: string };
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function read(name: string, folder = dir): Row[] {

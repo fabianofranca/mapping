@@ -1,25 +1,23 @@
 // @vitest-environment node
 // Phase QT1 (stage #2070, decisions 4 and 5): the coordinator's in-run questions to the owner live in the panel
 // (`painel.py pergunta`, `meta.perguntas`) and show in the `perguntas ao dono:` line of `show`.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const T0 = '2026-11-19T10:00:00Z';
 const T3H = '2026-11-19T13:05:00Z';
 
 let dir = '';
 
 function runAt(now: string, ...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', now, ...args]);
 }
 
 function tryRun(now: string, ...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(['--now', now, ...args]);
 }
 
 type Entry = Record<string, unknown>;

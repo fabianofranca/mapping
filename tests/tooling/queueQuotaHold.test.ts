@@ -3,13 +3,12 @@
 // session hold (no new stage and no new phase or sync), that `show` prints in the `quota hold:` line and applies to
 // `começar agora:`, `vagas:`, `phases to start:` and `pode sincronizar:`; the owner notices of `quota`; `--credits-ok`; the
 // optional `max_sessions` of `config/queue.json`; and the `Quota hold` bullet of `render-md`.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-06T15:04:00Z';
 // One minute after the five_hour reset (16:10Z).
 const AFTER_FIVE_HOUR = '2026-12-06T16:11:00Z';
@@ -32,7 +31,8 @@ let root = '';
 let dir = '';
 
 function runAt(now: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', now, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {
@@ -42,12 +42,9 @@ function run(...args: string[]): string {
 }
 
 function runInput(input: string, ...args: string[]): string {
-  const r = spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-  });
-  if (r.status !== 0) throw new Error(`${args.join(' ')}: ${r.stderr}${r.stdout}`);
-  return r.stdout;
+  const r = painel(['--now', NOW, ...args], { input });
+  if (r.code !== 0) throw new Error(`${args.join(' ')}: ${r.err}${r.out}`);
+  return r.out;
 }
 
 type Quota = {
