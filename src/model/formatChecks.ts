@@ -20,6 +20,7 @@ import type {
 import { checkFormatResult, formatResultProblemText } from './formatResult';
 import type { LibraryFile, LibraryIssue, LibraryReport } from './library';
 import { createProject } from './project';
+import { computeChanges } from './proposalChanges';
 import type { Spec } from './spec';
 import { applySpecialization } from './specializations';
 import type { Project } from './types';
@@ -316,13 +317,20 @@ const failed = (
   ...(failure === undefined ? {} : { failure }),
 });
 
-/** Applies the example text with `parse` on an empty project; the project, or why it failed. */
+/** A project and the projection `parse` is given with it: the empty one by default, a marking's subtree for a re-read. */
+interface ParseBase {
+  readonly project: Project;
+  readonly input: FormatInput;
+}
+
+/** Applies the example text with `parse` on an empty project (or on `base`); the project, or why it failed. */
 async function applyExample(
   memory: Memory,
   found: Found,
   text: string,
+  base?: ParseBase,
 ): Promise<ExampleApplied> {
-  const input = emptyInput(memory, found);
+  const input = base?.input ?? emptyInput(memory, found);
   const run = await callPlugin(memory, found, 'parse', [text, input]);
   if (!run.ok) {
     const { failure } = run;
@@ -333,7 +341,7 @@ async function applyExample(
     const first = checked.problems[0]!;
     return failed(first.code, formatResultProblemText(first));
   }
-  const outcome = applyFormatResult(memory.project, checked.result, {
+  const outcome = applyFormatResult(base?.project ?? memory.project, checked.result, {
     input,
     catalog: memory.catalog,
     measure: memory.deps.measure,
@@ -391,16 +399,50 @@ function generated(memory: Memory, project: Project, found: Found): Promise<stri
   return generateText(memory, found, projectionOf(memory, project, found, target));
 }
 
+/** One finding of an example: an error (the library is not valid) or a warning (it stays valid). */
+interface Finding {
+  readonly message: string;
+  readonly severity: 'error' | 'warning';
+}
+
+const errorOf = (message: string): Finding => ({ message, severity: 'error' });
+
+/**
+ * The re-read of a `marking` format's example (stage #3609, decision 25): `parse` again on the example's
+ * text, now with the projection of the marking the first parse built (`target: { container, marking }`),
+ * and the result applied to that project. A plugin that matches the target's items changes nothing; one
+ * that ignores them (it creates again what is there) changes the project, and that is a warning. A second
+ * `parse` that fails is a warning too. `null` when the re-read changes nothing.
+ */
+async function rereadWarning(
+  memory: Memory,
+  found: Found,
+  text: string,
+  project: Project,
+): Promise<string | null> {
+  const marking = generateTarget(memory, project, 'marking').marking;
+  const input = projectionOf(memory, project, found, { marking });
+  const again = await applyExample(memory, found, text, { project, input });
+  if (!again.ok) return `re-reading it into its own marking fails: ${again.text}`;
+  const changes = computeChanges(project, again.project).length;
+  return changes === 0
+    ? null
+    : `re-reading it into its own marking changes the project (${changes} change(s)): parse does not match the items of input.target`;
+}
+
 async function roundTrip(
   memory: Memory,
   found: Found,
   text: string,
-): Promise<string | null> {
+): Promise<Finding | null> {
   const applied = await applyExample(memory, found, text);
-  if (!applied.ok) return `parse: ${applied.text}`;
+  if (!applied.ok) return errorOf(`parse: ${applied.text}`);
   const back = await generated(memory, applied.project, found);
   const difference = firstDifference(text, back);
-  return difference === null ? null : `it does not round-trip: ${difference}`;
+  if (difference !== null) return errorOf(`it does not round-trip: ${difference}`);
+  if (found.format.scope !== 'marking') return null;
+  const warning = await rereadWarning(memory, found, text, applied.project);
+  return warning === null ? null : { message: warning, severity: 'warning' };
 }
 
 async function fromProjection(
@@ -434,26 +476,36 @@ interface ExampleContext {
 async function exampleProblem(
   ctx: ExampleContext,
   example: NonNullable<SpecFileFormat['examples']>[number],
-): Promise<string | null> {
+): Promise<Finding | null> {
   const { pkg, read, memory, found, defined } = ctx;
   const text = await read(resolvePath(pkg.specPath, example.file));
   if (text === null) return null; // level 1 already says the file is missing
   if (example.input !== undefined) {
-    if (!defined.generate)
-      return 'the example has an `input`, but the plugin defines no generate';
+    if (!defined.generate) {
+      return errorOf('the example has an `input`, but the plugin defines no generate');
+    }
     const input = await read(resolvePath(pkg.specPath, example.input));
-    return input === null ? null : fromProjection(memory, found, input, text);
+    const problem =
+      input === null ? null : await fromProjection(memory, found, input, text);
+    return problem === null ? null : errorOf(problem);
   }
   if (defined.parse && defined.generate) return roundTrip(memory, found, text);
   if (defined.parse) {
     const applied = await applyExample(memory, found, text);
-    return applied.ok ? null : `parse: ${applied.text}`;
+    return applied.ok ? null : errorOf(`parse: ${applied.text}`);
   }
-  return 'a format that only generates needs `input` in the example (the projection `generate` receives)';
+  return errorOf(
+    'a format that only generates needs `input` in the example (the projection `generate` receives)',
+  );
 }
 
-function issue(pkg: FormatCheckPackage, path: string, message: string): LibraryIssue {
-  return { file: pkg.specPath, path, message, severity: 'error' };
+function issue(
+  pkg: FormatCheckPackage,
+  path: string,
+  message: string,
+  severity: 'error' | 'warning' = 'error',
+): LibraryIssue {
+  return { file: pkg.specPath, path, message, severity };
 }
 
 /** Runs the examples of a format; the problems, each at `fileFormats[i].examples[j]`. */
@@ -464,19 +516,20 @@ async function exampleIssues(
 ): Promise<LibraryIssue[]> {
   const issues: LibraryIssue[] = [];
   for (const [ej, example] of (format.examples ?? []).entries()) {
-    let problem: string | null;
+    let problem: Finding | null;
     try {
       problem = await exampleProblem(ctx, example);
     } catch (error) {
       if (!(error instanceof CheckError)) throw error;
-      problem = codedText(error.code, error.message);
+      problem = errorOf(codedText(error.code, error.message));
     }
     if (problem !== null) {
       issues.push(
         issue(
           ctx.pkg,
           `fileFormats[${fi}].examples[${ej}]`,
-          `example "${example.name}": ${problem}`,
+          `example "${example.name}": ${problem.message}`,
+          problem.severity,
         ),
       );
     }
@@ -587,8 +640,9 @@ export function specFileOf(
 /**
  * The report with the file formats' problems added: level 2 (the plugin loads and defines a function)
  * and, when the report reached level 3, the examples. Only for a package that passed level 1 and
- * reached the level they belong to; a problem is an error, so `ok` turns false. `specPath` is the
- * specialization file in the package (`specFileOf` finds it).
+ * reached the level they belong to; a problem is an error, so `ok` turns false, and a warning (the
+ * re-read of a `marking` format's example, stage #3609) goes in `warnings` and leaves `ok` alone.
+ * `specPath` is the specialization file in the package (`specFileOf` finds it).
  */
 export async function reportWithFormatChecks(
   report: LibraryReport,
@@ -602,11 +656,14 @@ export async function reportWithFormatChecks(
   }
   const extra = await check({ spec: report.spec, specPath }, read, level === 2 ? 2 : 3);
   if (extra.length === 0) return report;
+  const errors = extra.filter((i) => i.severity === 'error');
+  const warnings = extra.filter((i) => i.severity === 'warning');
   return {
     ...report,
-    ok: false,
+    ok: errors.length === 0,
     issues: [...report.issues, ...extra],
-    errors: [...report.errors, ...extra],
+    errors: [...report.errors, ...errors],
+    warnings: [...report.warnings, ...warnings],
   };
 }
 
