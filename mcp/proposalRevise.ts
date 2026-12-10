@@ -175,8 +175,8 @@ async function compute(
     signal,
     treeNodeLimit: MAX_WRITE_TREE_NODES,
     ...(await revisionReserve(roots, location, current.id)),
-    startFrom: (project, catalog) => {
-      const prep = prepareRevision(project, current, drop, { catalog });
+    startFrom: (project, catalog, people) => {
+      const prep = prepareRevision(project, current, drop, { catalog, people });
       if (!prep.ok) throw toToolError(prep.error);
       return prep.proposed;
     },
@@ -207,6 +207,7 @@ async function compute(
     at: new Date(now()).toISOString(),
     operations: storedOperations(operations),
     catalog: loaded.catalog,
+    people: loaded.people,
   });
   if (!revised.ok) throw toToolError(revised.error);
   const labels = ProposalLabels.ofRefs(prepared.refs, new Refs(loaded));

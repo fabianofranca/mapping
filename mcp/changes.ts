@@ -10,6 +10,7 @@ import {
   projectIndex,
   type Change,
   type ComponentCatalog,
+  type PeopleLookup,
   type Project,
   type ProjectContainer,
   firstPageId,
@@ -198,7 +199,11 @@ export interface PrepareOptions {
    * Project the batch starts from, given the one read from the folder (the proposal review starts
    * from the whole proposed project). It may refuse by throwing a `ToolError`. Without it, the batch starts from the project.
    */
-  readonly startFrom?: (project: Project, catalog: ComponentCatalog) => Project;
+  readonly startFrom?: (
+    project: Project,
+    catalog: ComponentCatalog,
+    people: PeopleLookup | undefined,
+  ) => Project;
   /**
    * Component catalog the batch starts from, given the project it starts from (a render preview over a
    * proposal that brings a library package reads that package's components from the proposal folder).
@@ -286,7 +291,8 @@ export async function prepareBatch(
     signal: options.signal,
     maxTreeNodes: options.treeNodeLimit,
   };
-  const base = options.startFrom?.(loaded.project, loaded.catalog) ?? loaded.project;
+  const base =
+    options.startFrom?.(loaded.project, loaded.catalog, loaded.people) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
   const startLoaded = await loadedAt(loaded, start, base, options, io);
   const ran = await runBatch(startLoaded, operations, io);
@@ -303,6 +309,7 @@ export async function prepareBatch(
     changes: () =>
       (changes ??= computeChanges(result.before, result.project, {
         catalog: loaded.catalog,
+        ...(loaded.people && { people: loaded.people }),
       })),
     valid: result.errors.length === 0 && result.invariantIssues.length === 0,
   };

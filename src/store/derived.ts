@@ -1196,6 +1196,8 @@ export interface ReviewSources {
    * uses. It is not `components.catalog`, which is built from the preview itself (reading it there is a cycle).
    */
   readonly settleCatalog?: ReadonlySignal<ComponentCatalog>;
+  /** The people's names the settles measure a component with (stage #4752): `session.peopleLookup`, beside `settleCatalog`. */
+  readonly settlePeople?: ReadonlySignal<PeopleLookup>;
 }
 
 /** Counts of the open proposal (the review strip and the Proposals window). */
@@ -1518,6 +1520,12 @@ function conflictsOf(p: Proposal, project: Project): ReadonlySet<string> {
   return ids;
 }
 
+/** The `people` option of the settles (stage #4752): the session's names, or nothing without them. */
+function settlePeopleOption(sources: ReviewSources): { people?: PeopleLookup } {
+  const people = sources.settlePeople?.value;
+  return people === undefined ? {} : { people };
+}
+
 /**
  * Derived state of the proposal review: levels, counts, conflicts, "as it would be",
  * accepted awaiting application and superseded proposal. Memoized by the project version
@@ -1708,7 +1716,10 @@ export function createReviewDerived(
     ) {
       return { ok: true, changeIds: NO_IDS, issues: [], project: current };
     }
-    return validateAccepted(current, p, { catalog: sources.settleCatalog?.value });
+    return validateAccepted(current, p, {
+      catalog: sources.settleCatalog?.value,
+      ...settlePeopleOption(sources),
+    });
   });
 
   const validation = computed((): AcceptedValidation | null => {
@@ -1848,6 +1859,7 @@ export function createReviewDerived(
       void formatVersionOf.value;
       const current = project.value;
       const catalog = sources.settleCatalog?.value;
+      const people = settlePeopleOption(sources);
       if (!p || !changes || !current) return null;
       // Nothing to preview: the committed project itself, with no patch and no layout.
       if (ids.length === 0) return { project: current, problems: [] };
@@ -1859,7 +1871,7 @@ export function createReviewDerived(
           changes: changes.filter((c) => chosen.has(c.id)),
           decisions: NO_DECISIONS,
         },
-        { catalog },
+        { catalog, ...people },
       );
     },
     () => [previewIds.value],
@@ -1942,6 +1954,7 @@ export function createReviewDerived(
     unappliedIds.value,
     formatVersionOf.value,
     sources.settleCatalog?.value,
+    sources.settlePeople?.value,
     sources.components
       ? (sources.components.layoutCatalog ?? sources.components.catalog).value
       : null,
@@ -1959,7 +1972,7 @@ export function createReviewDerived(
     const full = previewProject(
       current,
       { ...p, decisions: NO_DECISIONS },
-      { catalog: sources.settleCatalog?.value },
+      { catalog: sources.settleCatalog?.value, ...settlePeopleOption(sources) },
     ).project;
     const components = sources.components;
     return components
