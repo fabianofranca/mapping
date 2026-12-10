@@ -15,7 +15,13 @@ import { Image as KonvaImage } from 'konva/lib/shapes/Image';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { IDENTITY_PLACEMENT, type Placement, type Rect } from '../../model';
 import { type LayerDrawing, ComponentLayerRenderer } from './componentLayer';
-import type { PackageImageResult, RemoteImageResult, RenderPalette } from './renderScene';
+import { personPhotoKey, type PersonPhotoResolver } from './mentionAvatar';
+import type {
+  PackageImageResult,
+  PersonPhotoResult,
+  RemoteImageResult,
+  RenderPalette,
+} from './renderScene';
 
 /** How long the export waits for the remote and package images the region cites (decision 10). */
 export const IMAGE_WAIT_MS = 10_000;
@@ -40,6 +46,10 @@ export interface DrawnExportRequest {
   readonly remoteImage?: (url: string) => RemoteImageResult;
   /** The package image resolver (`session.components.images`). */
   readonly packageImage?: (specId: string, asset: string) => PackageImageResult;
+  /** The mention chips' photo resolver (`personPhotosOf(session.people)`); absent = the initials. */
+  readonly personPhoto?: PersonPhotoResolver;
+  /** Notifies (with the profile id) when a person's photo changes state: `PersonPhotos.subscribe`. */
+  readonly subscribePersonPhoto?: (listener: (id: string) => void) => () => void;
   /** The placeholder palette, from the canvas theme tokens. */
   readonly palette?: Partial<RenderPalette>;
   /** Notifies (with the URL) when a remote image changes state: `RemoteImageSource.subscribe`. */
@@ -88,6 +98,7 @@ export async function renderDrawnExport(
       // Without a resolver `renderScene` has its own answer (`invalid`, a final placeholder): only wrap the given ones.
       ...(request.remoteImage ? { remoteImage: tracker.remote } : {}),
       ...(request.packageImage ? { packageImage: tracker.package } : {}),
+      ...(request.personPhoto ? { personPhoto: tracker.person } : {}),
       // An embedded `data:` image finished decoding: its node is already updated, the wait can look again.
       onImageLoaded: () => tracker.wake(),
       embeddedLoad: tracker.embedded,
@@ -147,6 +158,7 @@ async function addBackground(
 interface ImageTracker {
   readonly remote: (url: string) => RemoteImageResult;
   readonly package: (specId: string, asset: string) => PackageImageResult;
+  readonly person: (id: string) => PersonPhotoResult;
   /** Some image is still `loading` (remote or package) or an embedded one is still decoding. */
   pending(): boolean;
   /** An image is still pending or is `opaque`: it is drawn as the placeholder (or not yet drawn). */
@@ -176,10 +188,16 @@ function trackImages(request: DrawnExportRequest): ImageTracker {
     states.set(`package\u0000${specId}\u0000${asset}`, result.state);
     return result;
   };
+  const person = (id: string): PersonPhotoResult => {
+    const result = request.personPhoto!(id);
+    states.set(`person\u0000${id}`, result.state);
+    return result;
+  };
   const pending = (): boolean => inFlight > 0 || [...states.values()].includes('loading');
   const tracker: ImageTracker = {
     remote,
     package: packaged,
+    person,
     pending,
     leftOut: () => pending() || [...states.values()].includes('opaque'),
     embedded: {
@@ -228,5 +246,10 @@ function waitForImages(
       check();
     });
     if (packaged) stops.push(packaged);
+    const photos = request.subscribePersonPhoto?.((id) => {
+      layer.refreshPackageImages(new Set([personPhotoKey(id)]));
+      check();
+    });
+    if (photos) stops.push(photos);
   });
 }

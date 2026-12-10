@@ -31,6 +31,7 @@ import { Line as KonvaLine } from 'konva/lib/shapes/Line';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { PixelRect } from './pixelRect';
+import { avatarShapes, type PersonPhotoResolver } from './mentionAvatar';
 import type { Context, SceneContext } from 'konva/lib/Context';
 import { Shape as KonvaShape } from 'konva/lib/Shape';
 import { Text as KonvaText, type TextConfig } from 'konva/lib/shapes/Text';
@@ -71,6 +72,7 @@ import type { RemoteImageView, RemoteImageViewState } from './remoteImageTypes';
 const DATA_URL = /^data:/i;
 
 export { DEFAULT_PALETTE, type RenderPalette };
+export type { PersonPhotoResult } from './mentionAvatar';
 export type { RenderWarning, RenderWarningCode };
 
 /** What the remote image function returns: the full view or just the state (placeholder). */
@@ -94,6 +96,11 @@ export interface RenderOptions {
    * consent and the URL policy: the bytes are local. Without it, the placeholder.
    */
   readonly packageImage?: (specId: string, asset: string) => PackageImageResult;
+  /**
+   * Resolves the photo of a mention chip's person by profile id (stage #4537, C3): the host answers with
+   * the state and the decoded bitmap. Without it, or while it decodes, the chip draws the initials.
+   */
+  readonly personPhoto?: PersonPhotoResolver;
   /**
    * `true` when the result will be read back (`toDataURL`, `toBlob`, `getImageData`):
    * an `opaque` image (loaded without CORS) is not drawn, the placeholder takes its place.
@@ -129,6 +136,8 @@ export interface RenderResult {
   readonly imageUrls: readonly string[];
   /** Keys (`packageImageKey`) of the package images the scene cites, without repeats. */
   readonly packageImages: readonly string[];
+  /** Profile ids whose photo a mention chip of the scene shows or waits for, without repeats. */
+  readonly people: readonly string[];
 }
 
 /** What the host knows about a package image: still decoding, failed, or the decoded bitmap. */
@@ -175,6 +184,7 @@ class Renderer {
   private readonly warned = new Map<string, RenderWarning>();
   readonly imageUrls = new Set<string>();
   readonly packageKeys = new Set<string>();
+  readonly peopleCited = new Set<string>();
 
   private readonly palette: RenderPalette;
 
@@ -589,6 +599,11 @@ class Renderer {
         if (!run || piece.inline) continue;
         const top = pieceTop(line, piece, run, shift);
         if (piece.chip) shapes.push(chipShape(piece, run, top));
+        if (run.avatar) {
+          shapes.push(
+            ...avatarShapes(piece, run, top, this.options.personPhoto, this.peopleCited),
+          );
+        }
         shapes.push(runTextShape(node, run, piece, top));
         if (node.stroke) {
           // As in plain text: the fill and the outline are separate shapes.
@@ -1877,6 +1892,7 @@ export function renderScene(scene: Scene, options: RenderOptions = {}): RenderRe
     warnings: renderer.warnings,
     imageUrls: [...renderer.imageUrls],
     packageImages: [...renderer.packageKeys],
+    people: [...renderer.peopleCited],
   };
 }
 
