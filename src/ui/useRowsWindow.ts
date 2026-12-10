@@ -61,8 +61,8 @@ interface HeightStore {
   width: number;
   /** Bumped at each change, so the offsets are built again. */
   version: number;
-  /** A scroll to a row still settling: its key and index and the measurements left to settle it. */
-  target: { index: number; passes: number } | null;
+  /** A scroll to a row still settling: its index and key and the measurements left to settle it. */
+  target: { index: number; key: string; passes: number } | null;
 }
 
 /** Offsets of the last `keys` and heights, so a scroll does not rebuild them. */
@@ -94,7 +94,8 @@ function readHeights(table: HTMLElement, store: HeightStore): boolean {
   let changed = false;
   const first = table.querySelector<HTMLElement>('tr[data-row]:not([data-group])');
   const base = first ? first.getBoundingClientRect().height : 0;
-  if (base > 0 && Math.abs(base - store.base) >= HEIGHT_EPSILON) {
+  // The base is set once per width: moving it with the first row drawn would shift every row not measured.
+  if (base > 0 && store.base <= 0) {
     store.base = base;
     changed = true;
   }
@@ -158,6 +159,11 @@ function settleTarget(
 ): void {
   const target = store.target;
   if (!target) return;
+  if (keys[target.index] !== target.key) {
+    // The rows changed under the scroll (a filter, a page switch): the row it aimed at is gone.
+    store.target = null;
+    return;
+  }
   const next = scrollTopToShow(
     offsets,
     target.index,
@@ -269,19 +275,20 @@ export function useRowsWindow(
   }
   const offsets = windowed ? offsetsFor(cache, keys, store) : NO_OFFSETS;
 
-  // New rows drawn (a scroll, a page switch, a filter): measure again.
+  // New rows drawn (a scroll, a page switch, a filter) or new content in them (`keys` follows the listing):
+  // measure again.
   const firstKey = keys[range.start];
   const lastKey = keys[range.end - 1];
   useLayoutEffect(
     () => measureNow(),
-    [count, range.start, range.end, firstKey, lastKey, measureNow],
+    [keys, count, range.start, range.end, firstKey, lastKey, measureNow],
   );
 
   const scrollToRow = (index: number) => {
     const scrollerEl = scroller.current;
     const tableEl = table.current;
     if (!windowed || !scrollerEl || !tableEl) return;
-    store.target = { index, passes: SCROLL_PASSES };
+    store.target = { index, key: keysRef.current[index] ?? '', passes: SCROLL_PASSES };
     const viewport = rowsViewport(scrollerEl, tableEl);
     if (store.base > 0 && viewport.viewHeight > 0) {
       const all = offsetsFor(cache, keysRef.current, store);

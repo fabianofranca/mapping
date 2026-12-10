@@ -290,7 +290,7 @@ function ListTable({ project, listing, selectedId, onSelect }: ListTableProps) {
     el.find((row) => row.dataset.marking === selectedId)?.scrollIntoView({
       block: 'nearest',
     });
-  }, [selectedId, listing.length]);
+  }, [selectedId, listing.length, win.windowed]);
 
   const renderRow = (row: ListFlatRow, attrs: RowAttrs) =>
     row.header ? (
