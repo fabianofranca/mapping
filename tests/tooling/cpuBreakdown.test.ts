@@ -48,8 +48,8 @@ describe('cpuBreakdown', () => {
       ['(garbage collector)', 1],
       ['idInUse', 0],
     ]);
-    expect(rows[0].share).toBe(1);
-    expect(rows[1].share).toBeCloseTo(0.6);
+    expect(rows[0]?.share).toBe(1);
+    expect(rows[1]?.share).toBeCloseTo(0.6);
   });
 
   it('gives the k largest self times, largest first', () => {
@@ -58,6 +58,6 @@ describe('cpuBreakdown', () => {
       ['run', 3],
       ['settleFrom', 1],
     ]);
-    expect(top[0].share).toBeCloseTo(0.6);
+    expect(top[0]?.share).toBeCloseTo(0.6);
   });
 });
