@@ -23,19 +23,20 @@ npm run dev       # development server
 npm run build     # generates dist/index.html
 npm test          # vitest
 npm run test:coverage # vitest with a coverage report
-npm run test:durations # regenerates tests/support/durations.json (balances the 4 CI shards)
-npm run test:perf # only the performance budgets (CI runs it separately)
-npm run test:scale # growth tests (n and 4n markings, ratio < 6×), outside npm test
-npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, run like `test:e2e`
+npm run test:durations # regenerates tests/support/durations.json (balances the CI shards)
+npm run test:queue # only the queue tooling tests
+npm run test:perf # only the performance budgets
+npm run test:scale # growth tests (n and 4n markings, ratio < 6×)
+npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, like `test:e2e`
 npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
 npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
 npm run perf:catalog # like perf:app; needs `build`
-npm run test:e2e  # Playwright against dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
+npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
 npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server)
 npm run dev:viewer # viewer demo (viewer/demo)
-npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js and types/)
-npm run build:example # generates examples/full-example.zip and its specs/
-npm run build:guide # generates public/guide/index.html (the interactive guide; `build` runs it)
+npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js, types/)
+npm run build:example # generates examples/full-example.zip and examples/full-example/specs/
+npm run build:guide # generates public/guide/index.html (the guide; `build` runs it)
 npm run lint      # eslint + prettier --check
 npm run lint:ci   # lint with a cache in .cache/ (CI only)
 npm run typecheck # tsc --noEmit (app and mcp/); types are only checked here: `build` and `build:mcp` do not run `tsc`
@@ -56,7 +57,7 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
 - A free layer lives only while it has annotations: `dropEmptiedLayers` runs in `store.apply` and at the end of the MCP batch, never on load, undo or redo.
 - **A specialization's code only runs isolated:** format plugins in QuickJS (`mcp/pluginRunner.ts`) or, in the app and the viewer, in a sandbox iframe and Worker (`src/app/formatRunner.ts`, `viewer/formatSandbox.ts`); never `eval`, `new Function` or `node:vm` on it.
 - `mapping.json` is only written by the session (`src/store/session.ts`): it checks the file (`revision` and content) before writing and writes `revision + 1`; no other code writes to the project storage. `people/` too (`src/store/people.ts`), with `shared.json` and the shared `people/` (`store/sharedFolder.ts`). The one exception is the git merge driver (`mcp/mergeDriver.ts`): it writes only git's result file (`%A`) and a new `proposals/<id>/`. External changes (MCP, editor) become a reload or the "Project changed outside the app" dialog.
-- **Git writer** (`src/storage/git/`): browser-only; `.git` writes follow git's lock protocol; never `mapping.json`; refusals are typed (`docs/ARCHITECTURE.md`).
+- **Git writer** (`src/storage/git/`): browser-only; git's lock protocol; never `mapping.json` (`docs/ARCHITECTURE.md`).
 - The canvas draws at most once per frame (`requestAnimationFrame`); pan and zoom do not recompute data that depends only on the project.
 - A gesture (drag/resize) produces **one** undo history entry.
 - Konva is isolated in `src/canvas/` (imperative `CanvasController`). Preact components do not import Konva, except `CanvasHost`. Do not use `react-konva`.
@@ -72,7 +73,7 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
   - the service worker is only registered when `location.protocol === 'https:'`;
   - detect features at runtime (`showDirectoryPicker`, IndexedDB, `navigator.canShare`) and degrade gracefully;
   - the `dist/index.html` carries a **CSP** in a `<meta>` generated at build time (`pwa/csp.ts`; hashes of the embedded blocks, no `'unsafe-inline'`/`'unsafe-eval'`, `connect-src 'none'`). Hence: no `style=""` or inline handlers in the HTML, no `eval`/`new Function`, no `setAttribute('style')`, no `fetch`/XHR/WebSocket (dynamic style only through JS: `el.style.x`, Preact's `style` object). The app's CSP also allows `https:`/`http:` in `img-src`, `worker-src blob:` and the sandbox bootstrap hash (generated), and requires Trusted Types: no `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`dangerouslySetInnerHTML` with content and no `script.src` (build the DOM with JSX or `textContent`), and an image by URL only through the loader in `src/canvas/components/` (or `src/storage/` for `blob:`; lint rule). The guide uses `static` (no remote image or Trusted Types); the viewer demo, `viewer` (`static` + sandbox). Never write the CSP by hand (`docs/ARCHITECTURE.md`).
-- **Desktop only**: minimum window of 900×720 px (tokens `size-app-min` and `size-app-min-height`), mouse and keyboard; simple touch works (click, drag, scroll and pinch), phone gestures do not. Below 900 px wide or 720 px tall the app shows the "Open in a larger window" notice in place of the screen, without unmounting anything (the project stays open). There is no phone layout. On an Android tablet (900×720+) it works without guarantee.
+- **Desktop only**: minimum window of 900×720 px (tokens `size-app-min` and `size-app-min-height`), mouse and keyboard, plus a finger on a Windows touch screen (Chrome or Edge, all gestures). Below 900 px wide or 720 px tall the app shows the "Open in a larger window" notice in place of the screen, without unmounting anything (the project stays open). There is no phone layout. An Android tablet (900×720+) works without guarantee; the iPad is out.
 - Wrap every `localStorage`/IndexedDB access in try/catch.
 
 ## Code

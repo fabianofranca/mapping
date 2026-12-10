@@ -1,5 +1,7 @@
 import { Fragment } from 'preact';
-import { COMPONENT_DRAG_MIME, setDraggedComponent } from '../app/componentDrag';
+import { useEffect, useState } from 'preact/hooks';
+import { cancelPaletteDrag, startPaletteDragPress } from '../app/paletteDrag';
+import { useComponentDrop } from '../app/useComponentDrop';
 import { t } from '../i18n';
 import {
   findSpecType,
@@ -11,7 +13,6 @@ import {
 import { ContainerMark } from './ContainerMark';
 import { useEditor } from './EditorContext';
 import { Button } from './controls';
-import { clearPaletteDragGhost, setPaletteDragImage } from './PaletteDragGhost';
 import { useAddComponent } from './useAddComponent';
 import { TypeNoticeBadge } from './NoticeBadge';
 import { stylesOfType } from './offeredTypes';
@@ -83,7 +84,12 @@ interface LibraryPaletteProps {
 }
 
 export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
-  const { derived, review, store, canvas, ui } = useEditor();
+  const { derived, review, store, ui } = useEditor();
+  // A drop that fails (the library refused it) is told in the Palette, where the drag started.
+  const [dropError, setDropError] = useState<string | null>(null);
+  const dropHost = useComponentDrop({ setMessage: setDropError });
+  // A drag never outlives the Palette that started it (the window closed, History or review opened).
+  useEffect(() => cancelPaletteDrag, []);
   const draggable =
     !store.locked.value && ui.editing.value && review.proposalId.value === null;
   const { add, labelFor, disabledReason, error } = useAddComponent();
@@ -100,9 +106,9 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
         </div>
       ) : (
         <div class="library-list">
-          {error && (
+          {(error ?? dropError) && (
             <p class="field-error" role="alert">
-              {error}
+              {error ?? dropError}
             </p>
           )}
           {groupTypes(project, types).map((group) => (
@@ -116,23 +122,13 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
                       <Fragment key={type.typeId}>
                         <li
                           class="library-type"
-                          draggable={draggable}
                           title={draggable ? t('library.dragHint') : undefined}
-                          onDragStart={(e) => {
-                            if (!e.dataTransfer) return;
-                            const dragged = { specId: type.specId, typeId: type.typeId };
-                            e.dataTransfer.setData(
-                              COMPONENT_DRAG_MIME,
-                              JSON.stringify(dragged),
-                            );
-                            e.dataTransfer.effectAllowed = 'copy';
-                            setDraggedComponent(dragged);
-                            setPaletteDragImage(e.dataTransfer, type);
-                          }}
-                          onDragEnd={() => {
-                            setDraggedComponent(null);
-                            clearPaletteDragGhost();
-                            canvas.current?.setDropTarget(null);
+                          onPointerDown={(e) => {
+                            // Not from the Add button: it only clicks.
+                            if (e.target instanceof Element && e.target.closest('button'))
+                              return;
+                            setDropError(null);
+                            startPaletteDragPress(e, type, dropHost);
                           }}
                         >
                           <span class="library-type-main">

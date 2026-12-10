@@ -1,26 +1,24 @@
 // @vitest-environment node
 // Phase FM5 (stage #1532, decisions 9 and 10): the supervisor requests (`SUP-n`, `sup`, `requests`) and the
 // rules in force (`rule`) live in the panel (`meta.requests` and `meta.rules`), in the `show`, in the page and in the skill.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { section } from '../support/textSlice';
 
 const BASE = '.claude/skills/implementar-fila';
-const SCRIPT = `${BASE}/painel/painel.py`;
 const T0 = '2026-11-11T10:00:00Z';
 
 let dir = '';
 
 function runAt(now: string, ...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', now, ...args]);
 }
 
 function tryRun(now: string, ...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(['--now', now, ...args]);
 }
 
 type Entry = Record<string, unknown>;
@@ -143,10 +141,10 @@ describe('painel.py sup (FM5, decision 9)', () => {
   });
 
   it('goes into apply and marks meta.json as unpublished', () => {
-    const r = spawnSync('python3', [SCRIPT, '--now', T0, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const p = painel(['--now', T0, 'apply', dir, '-'], {
       input: "sup SUP-1 tipo=A pedido='confira a #3' estado=enviado\n",
     });
+    const r = { status: p.code, stdout: p.out, stderr: p.err };
     expect(r.status).toBe(0);
     expect(requests()).toHaveLength(1);
     expect((meta().unpublished as { files: string[] }).files).toContain('meta.json');
@@ -333,10 +331,10 @@ describe('painel.py requests and the show line (FM5, decision 9)', () => {
     it("without --desde the output is today's and requests stays out of apply", () => {
       seed();
       expect(runAt(NOW, 'requests', dir).trimEnd().split('\n')).toHaveLength(6);
-      const r = spawnSync('python3', [SCRIPT, '--now', T0, 'apply', dir, '-'], {
-        encoding: 'utf8',
+      const p = painel(['--now', T0, 'apply', dir, '-'], {
         input: `requests --desde ${SINCE}\n`,
       });
+      const r = { status: p.code, stdout: p.out, stderr: p.err };
       expect(r.status).toBe(2);
     });
   });
@@ -359,10 +357,10 @@ describe('painel.py requests and the show line (FM5, decision 9)', () => {
   });
 
   it('requests reads only the meta and does not go into apply', () => {
-    const r = spawnSync('python3', [SCRIPT, '--now', T0, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const p = painel(['--now', T0, 'apply', dir, '-'], {
       input: 'requests\n',
     });
+    const r = { status: p.code, stdout: p.out, stderr: p.err };
     expect(r.status).toBe(2);
   });
 });
@@ -444,10 +442,10 @@ describe('painel.py rule (FM5, decision 10)', () => {
   });
 
   it('goes into apply, along with other commands', () => {
-    const r = spawnSync('python3', [SCRIPT, '--now', T0, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const p = painel(['--now', T0, 'apply', dir, '-'], {
       input: "rule add 'No merge on Friday' origem=dono\nlog 'regra gravada'\n",
     });
+    const r = { status: p.code, stdout: p.out, stderr: p.err };
     expect(r.status).toBe(0);
     expect(rules()).toHaveLength(1);
   });

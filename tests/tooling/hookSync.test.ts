@@ -15,11 +15,15 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error .mjs module without type declarations
-import { HOOK_FILES as hookFilesUntyped } from '../../scripts/ci/hookSync.mjs';
+import {
+  CI_FILES as ciFilesUntyped,
+  HOOK_FILES as hookFilesUntyped,
+  // @ts-expect-error .mjs module without type declarations
+} from '../../scripts/ci/hookSync.mjs';
 import { between, section } from '../support/textSlice';
 
 const HOOK_FILES = hookFilesUntyped as string[];
+const CI_FILES = ciFilesUntyped as string[];
 const SCRIPT = resolve('scripts/ci/hookSync.mjs');
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
@@ -197,6 +201,41 @@ describe('hookSync.mjs (decision 1)', () => {
   );
 });
 
+describe('CI_FILES (#4926)', () => {
+  it(
+    'a CI or test-infrastructure file changed on main: bring main, exit 1',
+    () => {
+      const dir = repo();
+      commit(dir, 'ci edit on main', {
+        '.github/workflows/ci.yml': 'v2\n',
+        'tests/support/durations.json': '{}\n',
+        'src/a.ts': 'a\n',
+      });
+      const r = run(dir, 'epic', '--main', 'main');
+      expect(r.code).toBe(1);
+      expect(r.out).toBe(
+        'bring main: .github/workflows/ci.yml, tests/support/durations.json',
+      );
+    },
+    TIMEOUT,
+  );
+
+  it('the CI list names the workflow, the test support and the build configs', () => {
+    expect(CI_FILES).toContain('.github/workflows/ci.yml');
+    expect(CI_FILES.filter((f) => !existsSync(f))).toEqual([]);
+  });
+
+  it('the docs say a timeout or perf-budget red compares the epic with main before a rerun', () => {
+    for (const [name, text] of [
+      ['FLOW', FLOW],
+      ['skill', SKILL],
+    ] as const) {
+      expect(text, name).toContain('hook or CI files');
+    }
+    expect(FLOW).toContain('before a rerun, a `durations.json` rebalance or a new limit');
+  });
+});
+
 describe('HOOK_FILES (decision 1)', () => {
   const settings = JSON.parse(readFileSync('.claude/settings.json', 'utf8')) as {
     hooks: Record<string, { hooks: { command: string }[] }[]>;
@@ -368,7 +407,7 @@ describe('texts (decisions 2 to 4)', () => {
     });
 
     it('gives the reason as the hook files changed on main', () => {
-      expect(body).toContain('the hook files changed on main: <files of hookSync>');
+      expect(body).toContain('the hook or CI files changed on main: <files of hookSync>');
     });
 
     it('carries the same notice as the early start', () => {

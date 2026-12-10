@@ -189,9 +189,7 @@ if [ "$RESTART_CHROME" -eq 1 ]; then
   exit 0
 fi
 
-# The start of "ambiente" is read now and written after `npm ci`: `cloud.mjs` imports `playwright`, which a fresh
-# checkout only has once `npm ci` ran (the same line `cloud.mjs mark ambiente start` appends).
-AMBIENTE_START=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
+ensure_packages
 
 cd "$REPO_DIR"
 BUILD_LOG="$S/build.log"
@@ -209,10 +207,8 @@ run_logged() {
   fi
 }
 run_logged npm ci
-printf 'ambiente start %s\n' "$AMBIENTE_START" >>"$S/tempos.log"
-
-ensure_packages
-
+# `cloud.mjs` imports playwright, which only exists after `npm ci` (a fresh checkout has no `node_modules`).
+node "$REPO_DIR/scripts/testing/cloud.mjs" mark ambiente start
 run_logged npm run build
 
 # The redirection goes on the whole group: the subshell that waits for the server also lets go of the pipe of whoever

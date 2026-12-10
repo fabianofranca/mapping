@@ -433,9 +433,14 @@ export function arrowHandles(shape: ArrowShape, zoom: number): ArrowHandle[] {
  * The middle-segment handle of an `elbow` arrow under `c`: the whole segment catches the touch (not
  * only the middle handle), the closest first; a zero-length segment does not catch it.
  */
-function segmentHandleAt(shape: ArrowShape, c: Point, zoom: number): ArrowHandle | null {
+function segmentHandleAt(
+  shape: ArrowShape,
+  c: Point,
+  zoom: number,
+  tolerance: number,
+): ArrowHandle | null {
   const points = shape.route.points;
-  const reach = ARROW_HIT_TOLERANCE / zoom;
+  const reach = tolerance / zoom;
   let best: ArrowHandle | null = null;
   let bestDistance = Infinity;
   shape.route.lanes.forEach((lane, index) => {
@@ -476,6 +481,7 @@ export function arrowHandleAt(
   c: Point,
   zoom: number,
   radius = ARROW_HANDLE_HIT_RADIUS,
+  segmentTolerance = ARROW_HIT_TOLERANCE,
 ): ArrowHandle | null {
   const reach = radius / zoom;
   let best: ArrowHandle | null = null;
@@ -488,7 +494,8 @@ export function arrowHandleAt(
       bestDistance = distance;
     }
   }
-  if (!best && shape.arrow.style === 'elbow') return segmentHandleAt(shape, c, zoom);
+  if (!best && shape.arrow.style === 'elbow')
+    return segmentHandleAt(shape, c, zoom, segmentTolerance);
   return best;
 }
 
@@ -501,8 +508,13 @@ export function linkHandlePoint(rect: Rect, zoom: number): Point {
 }
 
 /** Is point `c` on the rectangle's link handle? */
-export function isOnLinkHandle(rect: Rect, c: Point, zoom: number): boolean {
-  return dist(c, linkHandlePoint(rect, zoom)) <= ARROW_HANDLE_HIT_RADIUS / zoom;
+export function isOnLinkHandle(
+  rect: Rect,
+  c: Point,
+  zoom: number,
+  radius = ARROW_HANDLE_HIT_RADIUS,
+): boolean {
+  return dist(c, linkHandlePoint(rect, zoom)) <= radius / zoom;
 }
 
 /**

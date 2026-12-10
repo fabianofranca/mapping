@@ -2,22 +2,22 @@
 // Stage #1532, phase FM4 (decisions 7 and 8): the panel records the current session of each role
 // (coordinator, supervisor and, since #4010, spawner), the coordinator switch happens above an absolute context limit and only registered ids are
 // archived.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-10T10:00:00Z';
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 function meta(): Record<string, unknown> {
   return (
@@ -138,20 +138,15 @@ describe('painel.py role / roles (decision 7)', () => {
     run('role', dir, 'coordenador', 'session_a');
     run('role', dir, 'coordenador', 'session_b');
     const before = readFileSync(path.join(dir, 'meta.json'), 'utf8');
-    const out = execFileSync(
-      'python3',
-      [
-        SCRIPT,
-        '--now',
-        '2026-11-10T11:00:00Z',
-        'role',
-        dir,
-        'coordenador',
-        'session_b',
-        'link=https://x/outro',
-      ],
-      { encoding: 'utf8' },
-    );
+    const out = painelOk([
+      '--now',
+      '2026-11-10T11:00:00Z',
+      'role',
+      dir,
+      'coordenador',
+      'session_b',
+      'link=https://x/outro',
+    ]);
     expect(
       (meta().roles as Record<string, Record<string, unknown>>).coordenador,
     ).toMatchObject({ id: 'session_b', n: 2, previous: 'session_a' });

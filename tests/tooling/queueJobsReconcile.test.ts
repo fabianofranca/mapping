@@ -2,7 +2,7 @@
 // Phase JL4 (stage #3403, issue #3448): `reconcile` — owner guard, board-off preview, `paralelo` sync,
 // event inbox -> state transitions, rejected/stale archiving, A4/A5 stale lease expiry, retries, README/tower,
 // single-transaction atomicity, idempotence, and `apply` rejection.
-import { spawnSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import {
   existsSync,
   mkdirSync,
@@ -16,11 +16,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const PAST = '2026-12-01T11:00:00Z';
 const FUTURE = '2026-12-01T13:00:00Z';
-const SUBPROCESS_TIMEOUT = 30_000;
 const NO_WORD = 'n' + '\u00e3' + 'o';
 const STAGE_CORRECTION = 'Corre' + '\u00e7\u00e3' + 'o';
 
@@ -29,10 +27,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -40,11 +36,8 @@ function runPainel(...args: string[]) {
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function readJson<T = unknown>(filePath: string): T {
@@ -238,7 +231,9 @@ describe('JL4: reconcile owner guard, board off, paralelo sync, README/tower and
     expect(log.some((e) => e.text.includes('paralelo=5'))).toBe(true);
     expect(existsSync(path.join(store, 'README.md'))).toBe(true);
     expect(existsSync(towerPath)).toBe(true);
-    expect(readFileSync(towerPath, 'utf8')).toContain('## Owner Commands');
+    expect(readFileSync(towerPath, 'utf8')).toContain(
+      '<summary>Owner Commands</summary>',
+    );
 
     const readmeBefore = readFileSync(path.join(store, 'README.md'), 'utf8');
     const logBefore = readFileSync(path.join(store, 'state', 'log.json'), 'utf8');

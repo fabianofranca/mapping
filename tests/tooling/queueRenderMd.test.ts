@@ -1,7 +1,6 @@
 // @vitest-environment node
 // Phase QS2 (stage #3402, issue #3408): Mobile Markdown renderer (`render-md`) for
 // `README.md` and Control Tower in `painel.py`, plus `apply` batch exclusion.
-import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,8 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-30T12:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const HOLD_PAUSED = 'pausada pelo dono';
@@ -25,18 +24,13 @@ const CANARY_EVAL = 'em avaliação';
 let root = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function writeJson(filePath: string, data: unknown) {
@@ -88,11 +82,11 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(md).toContain('## Active & Waiting Queue');
     expect(md).toContain('<details>');
     expect(md).toContain('<summary>Completed (0)</summary>');
-    expect(md).toContain('## Rules in Force');
-    expect(md).toContain('## Canaries');
-    expect(md).toContain('## Recent Log');
+    expect(md).toContain('<summary>Rules in Force (0)</summary>');
+    expect(md).toContain('<summary>Canaries (0)</summary>');
+    expect(md).toMatch(/<summary>Recent Log \(\d+\)<\/summary>/u);
     // Control Tower commands only appear in --tower output.
-    expect(md).not.toContain('## Owner Commands');
+    expect(md).not.toContain('<summary>Owner Commands');
   });
 
   it('renders active queue header, attention items, active table, rules, canaries, and honors --repo and auto_merge', () => {
@@ -349,14 +343,16 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     );
 
     // Rules in Force & Canaries checks
-    const rulesSection = md.split('## Rules in Force')[1]?.split('## Canaries')[0] ?? '';
+    const rulesSection =
+      md.split('<summary>Rules in Force')[1]?.split('<summary>Canaries')[0] ?? '';
     expect(rulesSection).toContain('R1');
     expect(rulesSection).toContain('Drain current epics before starting exclusive stage');
     expect(rulesSection).toContain('owner resumes normal queue');
     expect(rulesSection).not.toContain('R2');
     expect(rulesSection).not.toContain('Retired rule');
 
-    const canarySection = md.split('## Canaries')[1]?.split('## Recent Log')[0] ?? '';
+    const canarySection =
+      md.split('<summary>Canaries')[1]?.split('<summary>Recent Log')[0] ?? '';
     expect(canarySection).toContain('**B**');
     expect(canarySection).toContain('Sonnet high');
     expect(canarySection).toContain('Sonnet medium');
@@ -364,6 +360,70 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(canarySection).toContain('1/2');
     expect(canarySection).toContain(CANARY_EVAL);
     expect(canarySection).toContain('sem base');
+  });
+
+  it('collapses Rules in Force, Canaries, Recent Log and Owner Commands in their own <details>, keeping the Active table open', () => {
+    const stateDir = path.join(root, 'state');
+    writeJson(path.join(stateDir, 'queue.json'), [
+      {
+        order: 1,
+        issue: '#101',
+        title: 'Stage 101',
+        kind: 'etapa',
+        status: 'em andamento',
+        phases: 'A1',
+        done: 0,
+      },
+    ]);
+    writeJson(path.join(stateDir, 'meta.json'), [
+      {
+        current: 'Running',
+        updatedAt: NOW,
+        rules: [{ id: 'R1', texto: 'A rule', origem: 'dono', at: NOW }],
+        canarios: [
+          {
+            id: 'B',
+            papel: 'fase',
+            de: 'Sonnet high',
+            n: 5,
+            volta: 2,
+            estado: CANARY_EVAL,
+          },
+        ],
+      },
+    ]);
+    writeJson(path.join(stateDir, 'log.json'), [
+      { at: NOW, text: 'one' },
+      { at: NOW, text: 'two' },
+    ]);
+    const towerPath = path.join(root, 'tower.md');
+    expect(runPainel('render-md', stateDir, '--tower', towerPath).status).toBe(0);
+    const md = readFileSync(towerPath, 'utf8');
+
+    const blocks = [
+      ...md.matchAll(
+        /<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/gu,
+      ),
+    ];
+    expect(blocks.map((b) => b[1])).toEqual([
+      'Completed (0)',
+      'Rules in Force (1)',
+      'Canaries (1)',
+      'Recent Log (2)',
+      'Owner Commands',
+    ]);
+    expect(md.match(/<details>/gu)).toHaveLength(5);
+    expect(md.match(/<\/details>/gu)).toHaveLength(5);
+    expect(blocks[1]?.[2]).toContain('**R1**');
+    expect(blocks[2]?.[2]).toContain('**B**');
+    expect(blocks[3]?.[2]).toContain('- `');
+    expect(blocks[4]?.[2]).toContain('| Command | Action |');
+    expect(md).not.toMatch(/^## (Rules in Force|Canaries|Recent Log|Owner Commands)/mu);
+
+    // The Active & Waiting Queue table stays outside every <details>.
+    const outside = md.replace(/<details>[\s\S]*?<\/details>/gu, '');
+    expect(outside).toContain('## Active & Waiting Queue');
+    expect(outside).toContain('Stage 101');
   });
 
   it('PP3: the Phases cell lists every open phase as `<done>/<total> (open: P2, P3)`, and only `<done>/<total>` with none open', () => {
@@ -543,7 +603,7 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     const res = runPainel('render-md', stateDir);
     expect(res.status).toBe(0);
 
-    const logSection = res.stdout.split('## Recent Log')[1] ?? '';
+    const logSection = res.stdout.split('<summary>Recent Log')[1] ?? '';
     const bulletLines = logSection
       .split('\n')
       .filter((line) => line.trim().startsWith('- '));
@@ -596,10 +656,10 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
 
     expect(readmeMd).toContain('Vagas 0/6');
     expect(readmeMd).toContain('`manual`');
-    expect(readmeMd).not.toContain('## Owner Commands');
+    expect(readmeMd).not.toContain('<summary>Owner Commands');
 
     expect(towerMd).toContain('## Active & Waiting Queue');
-    expect(towerMd).toContain('## Owner Commands');
+    expect(towerMd).toContain('<summary>Owner Commands</summary>');
     expect(towerMd).toContain('`mesclar #<n>`');
     expect(towerMd).toContain('`ainda não #<n>`');
     expect(towerMd).toContain('`mesclar=auto`');

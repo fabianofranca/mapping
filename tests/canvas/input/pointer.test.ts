@@ -368,12 +368,46 @@ describe('PointerInput', () => {
     s.cleanup();
   });
 
-  it('touch: dragging over the selected marking pans, without moving it', () => {
+  it('touch: dragging over the selected marking moves it, with one undo entry', () => {
     const s = setup();
     s.ui.selection.value = { kind: 'marking', id: 'M1' };
     s.drag([400, 400], [450, 430], { kind: 'touch' });
+    expect(s.markingRect('M1')).toEqual({ x: 150, y: 130, width: 600, height: 500 });
+    expect(s.viewport.viewport.value).toMatchObject({ x: 0, y: 0, scale: 1 });
+    expect(s.store.undo()).toBe(true);
+    expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it.each([0.144, 0.25])(
+    'touch: a drag from the center of a tiny selected marking moves it at %s (R113.3)',
+    (scale) => {
+      const base = createMarking(canvasProject(), {
+        id: 'R1',
+        containerId: 'I1',
+        rect: { x: 300, y: 300, width: 150, height: 51 },
+      });
+      const s = setup(false, base);
+      s.viewport.viewport.value = { x: 0, y: 0, scale };
+      s.ui.selection.value = { kind: 'marking', id: 'R1' };
+      const from: [number, number] = [375 * scale, 325.5 * scale];
+      s.drag(from, [from[0] + 30, from[1] + 15], { kind: 'touch' });
+      const rect = s.markingRect('R1');
+      expect(rect).toMatchObject({ width: 150, height: 51 });
+      expect(rect?.x).toBeCloseTo(300 + 30 / scale, 0);
+      expect(rect?.y).toBeCloseTo(300 + 15 / scale, 0);
+      expect(s.markingOf('R1')?.containerId).toBe('I1');
+      s.cleanup();
+    },
+  );
+
+  it('touch: dragging over an unselected marking pans and does not select it', () => {
+    const s = setup();
+    s.drag([400, 400], [450, 430], { kind: 'touch' });
     expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
     expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30, scale: 1 });
+    expect(s.ui.selection.value).toBeNull();
     s.cleanup();
   });
 
@@ -1509,12 +1543,16 @@ describe('PointerInput: multiple selection', () => {
       s.cleanup();
     });
 
-    it('touch: dragging over the multiple selection pans, without moving anything', () => {
+    it('touch: dragging over the multiple selection moves the set, with one undo entry', () => {
       const s = groupSetup();
       selectItems(s.ui, [im('I1'), im('I2')]);
       s.drag([1300, 300], [1350, 330], { kind: 'touch' });
+      expect(s.containerOf('I2')?.placement).toEqual({ x: 1150, y: 30, scale: 1 });
+      expect(s.containerOf('I1')?.placement).toEqual({ x: 50, y: 30, scale: 1 });
+      expect(s.viewport.viewport.value).toMatchObject({ x: 0, y: 0, scale: 1 });
+      expect(s.store.undo()).toBe(true);
       expect(s.containerOf('I2')?.placement).toEqual({ x: 1100, y: 0, scale: 1 });
-      expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30, scale: 1 });
+      expect(s.store.canUndo.value).toBe(false);
       s.cleanup();
     });
 
@@ -1749,12 +1787,17 @@ describe('PointerInput: multiple selection', () => {
       s.cleanup();
     });
 
-    it('a finger touch (not a mouse) or review does not select the content', () => {
+    it('a finger touch selects the content (double tap), the browser dblclick adds nothing, and review does not', () => {
+      vi.useFakeTimers();
       const s = groupSetup();
       s.click(1050, 300, { kind: 'touch' });
       s.click(1050, 300, { kind: 'touch' });
+      const after = ids(s);
+      expect(after).toEqual(expect.arrayContaining(['marking:C']));
+      expect(after.length).toBeGreaterThan(1);
       s.container.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      expect(ids(s)).toEqual(['marking:C']);
+      expect(ids(s)).toEqual(after);
+      vi.useRealTimers();
       const t = groupSetup();
       t.setReviewing(true);
       t.doubleClick(1050, 300);

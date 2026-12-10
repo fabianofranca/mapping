@@ -76,6 +76,8 @@ describe('deploy.yml runs the same as ci.yml before publishing', () => {
       'test',
       'coverage',
       'build',
+      'queue-paths',
+      'queue-tests',
       'check',
       'e2e-shard',
       'e2e',
@@ -371,14 +373,22 @@ describe('one validation per commit', () => {
       expect(on).not.toContain('edited,');
     });
 
-    it.each(['epic', 'static', 'test', 'coverage', 'build', 'e2e-shard', 'e2e', 'check'])(
-      'the %s job does not look at github.event.action or changes.base',
-      (name) => {
-        const text = job(ci, name);
-        expect(text).not.toContain('github.event.action');
-        expect(text).not.toContain('changes.base');
-      },
-    );
+    it.each([
+      'epic',
+      'static',
+      'test',
+      'coverage',
+      'build',
+      'queue-paths',
+      'queue-tests',
+      'e2e-shard',
+      'e2e',
+      'check',
+    ])('the %s job does not look at github.event.action or changes.base', (name) => {
+      const text = job(ci, name);
+      expect(text).not.toContain('github.event.action');
+      expect(text).not.toContain('changes.base');
+    });
 
     it('the check always runs and the epic only on pull_request', () => {
       expect(job(ci, 'check')).toContain('if: ${{ always() }}');
@@ -473,9 +483,9 @@ describe('parallel check job and caches', () => {
     expect(block('static')).toContain('npm run lint:ci');
     expect(block('static')).toContain('npm run typecheck');
     expect(block('test')).toMatch(
-      /vitest run --coverage --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=blob/,
+      /vitest run --coverage --project=!queue --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=blob/,
     );
-    expect(block('test')).toMatch(/shard: \[1, 2, 3, 4\]/);
+    expect(block('test')).toMatch(/shard: \[1, 2, 3, 4, 5\]/);
     // Only the `coverage` job generates the report (on the merge); the shards carry the data in the blob.
     expect(block('test')).toContain('COVERAGE_REPORT: off');
     expect(block('coverage')).not.toContain('COVERAGE_REPORT');
@@ -494,12 +504,91 @@ describe('parallel check job and caches', () => {
     }
   });
 
-  it('the check aggregates the four jobs, always, and fails if any is not success', () => {
+  it('the check aggregates the six jobs, always, and fails if any is not success', () => {
     const check = block('check');
-    expect(check).toMatch(/needs: \[static, test, coverage, build\]/);
+    expect(check).toMatch(
+      /needs: \[static, test, coverage, build, queue-paths, queue-tests\]/,
+    );
     expect(check).toContain('if: ${{ always() }}');
     expect(check).toContain('!= "success"');
     expect(check).toContain('exit 1');
+  });
+
+  // Decision 19 of #4717: a skipped `queue-tests` passes only after `queue-paths` `success` with `run` `false`.
+  it('the check accepts a skipped queue-tests only with queue-paths success and run=false', () => {
+    const check = block('check');
+    expect(check).toContain(
+      '[ "$QUEUE_TESTS_RESULT" = "skipped" ] && [ "$QUEUE_PATHS_RESULT" = "success" ] && [ "$QUEUE_RUN" = "false" ]',
+    );
+    expect(check).toContain('QUEUE_RUN: ${{ needs.queue-paths.outputs.run }}');
+    // The aggregator loop covers all six results, so anything else that is not success turns it red.
+    expect(check).toContain(
+      'for r in "$STATIC" "$TEST" "$COVERAGE" "$BUILD" "$QUEUE_PATHS_RESULT" "$QUEUE_TESTS_RESULT"',
+    );
+  });
+
+  it('the check script behaves as the rule says, over each combination', () => {
+    const script = block('check')
+      .match(/run: \|\n((?: {10}.*\n|\n)+)/)![1]!
+      .replace(/^ {10}/gm, '');
+    const result = (env: Record<string, string>): number | null =>
+      spawnSync('bash', ['-c', script], {
+        env: { PATH: process.env.PATH, ...env },
+        encoding: 'utf8',
+      }).status;
+    const ok = {
+      STATIC: 'success',
+      TEST: 'success',
+      COVERAGE: 'success',
+      BUILD: 'success',
+      QUEUE_PATHS_RESULT: 'success',
+      QUEUE_RUN: 'true',
+      QUEUE_TESTS_RESULT: 'success',
+    };
+    expect(result(ok)).toBe(0);
+    expect(result({ ...ok, QUEUE_RUN: 'false', QUEUE_TESTS_RESULT: 'skipped' })).toBe(0);
+    expect(result({ ...ok, QUEUE_RUN: 'true', QUEUE_TESTS_RESULT: 'skipped' })).toBe(1);
+    expect(result({ ...ok, QUEUE_RUN: '', QUEUE_TESTS_RESULT: 'skipped' })).toBe(1);
+    expect(
+      result({
+        ...ok,
+        QUEUE_PATHS_RESULT: 'failure',
+        QUEUE_RUN: '',
+        QUEUE_TESTS_RESULT: 'skipped',
+      }),
+    ).toBe(1);
+    expect(result({ ...ok, QUEUE_TESTS_RESULT: 'failure' })).toBe(1);
+    expect(result({ ...ok, QUEUE_TESTS_RESULT: 'cancelled' })).toBe(1);
+    expect(result({ ...ok, TEST: 'cancelled' })).toBe(1);
+  });
+
+  it('queue-paths and queue-tests: timeouts, needs, if and the command (decision 19)', () => {
+    const paths = block('queue-paths');
+    expect(paths).toContain('timeout-minutes: 3');
+    expect(paths).not.toContain('setup-deps');
+    expect(paths).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(paths).toContain('--paginate');
+    expect(paths).toContain('node scripts/ci/queuePaths.mjs');
+    expect(paths).toContain('$GITHUB_OUTPUT');
+    const queue = block('queue-tests');
+    expect(queue).toContain('needs: queue-paths');
+    expect(queue).toContain("if: needs.queue-paths.outputs.run == 'true'");
+    expect(queue).toContain('./.github/actions/setup-deps');
+    expect(queue).toContain('run: npm run test:queue');
+    expect(queue).not.toContain('--coverage');
+    expect(queue).toMatch(/timeout-minutes: \d+/);
+    expect(pkg.scripts['test:queue']).toBe('vitest run --project queue');
+  });
+
+  it('no PR data is interpolated into a run: of queue-paths or check (it goes through env:)', () => {
+    for (const name of ['queue-paths', 'check']) {
+      // The job's `outputs: run: ${{ … }}` is not a step; only the `run:` steps are checked.
+      for (const body of runBodies(block(name)).filter(
+        (text) => !text.startsWith('${{'),
+      )) {
+        expect(body, name).not.toMatch(/\$\{\{/);
+      }
+    }
   });
 
   it('every new job keeps the ref and Node 22 without .nvmrc; artifacts carry shard and label', () => {
@@ -562,9 +651,9 @@ describe('parallel check job and caches', () => {
 
 // Stage #971, phase 4 (item 73): the Node and dependencies setup block is a composite action.
 describe('setup-deps composite action', () => {
-  const jobs = ['static', 'test', 'coverage', 'build', 'e2e-shard'];
+  const jobs = ['static', 'test', 'queue-tests', 'coverage', 'build', 'e2e-shard'];
 
-  it('the five jobs use it after the checkout, and none repeats setup-node or npm ci', () => {
+  it('the six jobs use it after the checkout, and none repeats setup-node or npm ci', () => {
     for (const name of jobs) {
       const job = jobOf(ci, name);
       expect(job, name).toContain('uses: ./.github/actions/setup-deps');
@@ -574,7 +663,7 @@ describe('setup-deps composite action', () => {
       expect(job, name).not.toContain('actions/setup-node');
       expect(job, name).not.toMatch(/run: npm ci/);
     }
-    expect(ci.match(/uses: \.\/\.github\/actions\/setup-deps/g)).toHaveLength(5);
+    expect(ci.match(/uses: \.\/\.github\/actions\/setup-deps/g)).toHaveLength(6);
   });
 
   it('the action is composite, keeps the cache keys and does not restore the npm cache for nothing', () => {
@@ -840,13 +929,16 @@ describe('no workflow interpolates PR, input or event data in run:', () => {
 // Stage #1325, phase CA1 (decision 2): every ci.yml job has a timeout, close to double the longest
 // time measured on 2026-11-09, so the required check finishes instead of staying pending. The test
 // job was measured again on 2026-12-01 (shards up to 7.9 min): 15 min, then on 2026-12-09 (shard 1 up
-// to 14 min, bug #4767): 25 min. The build job: 12 min on 2026-12-03 (stage #3560), 20 min on
+// to 14 min, bug #4767): 25 min, then 17 min on 2026-12-10 (stage #4717: five shards, longest run 8.0 min). The build job: 12 min on 2026-12-03 (stage #3560), 20 min on
 // 2026-12-04 (bug #4007); the reasoning is in the ci.yml header.
 describe('timeout-minutes on every ci.yml job', () => {
   const table: Record<string, number> = {
     epic: 3,
     static: 4,
-    test: 25,
+    test: 17,
+    'queue-paths': 3,
+    // Local `npm run test:queue` takes ~85 s and the CI job 1.3 to 1.5 min (stage #4717, decision 5): double, rounded up.
+    'queue-tests': 3,
     coverage: 3,
     build: 20,
     check: 2,
@@ -911,7 +1003,9 @@ describe('e2e in shards behind an e2e aggregator (stage #4525)', () => {
   });
 
   it('check does not wait for the e2e (they stay parallel; the Deploy requires both)', () => {
-    expect(jobOf(ci, 'check')).toMatch(/needs: \[static, test, coverage, build\]/);
+    expect(jobOf(ci, 'check')).toMatch(
+      /needs: \[static, test, coverage, build, queue-paths, queue-tests\]/,
+    );
   });
 
   it('the header comment records the shards, the measured times and #3259', () => {

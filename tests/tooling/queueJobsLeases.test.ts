@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Phase JL3 (stage #3403, issue #3447): Leases with Git optimistic lock (`claim`, `heartbeat`,
 // `release`), stale lease + late result (amendment A4), event inbox (`emit`), and `apply` rejection.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { painel } from '../support/painel';
 import {
   existsSync,
   mkdtempSync,
@@ -44,10 +45,8 @@ function runPainelAsync(
 }
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -55,11 +54,8 @@ function runPainel(...args: string[]) {
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {

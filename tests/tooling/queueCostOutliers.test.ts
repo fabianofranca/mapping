@@ -1,11 +1,11 @@
 // @vitest-environment node
 // Phase CC2 (stage #1937, decisions 3 to 11): `painel.py outliers` flags the stages whose cost per planned
 // phase is above twice the median of their group (product or process), with the cause. Read-only.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const AT = '2026-11-12T10:00:00Z';
@@ -17,12 +17,16 @@ vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', AT, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', AT, ...args]);
+}
+
+function applyShape(input: string) {
+  const r = painel(['apply', dir, '-'], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function tryRun(...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', AT, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(['--now', AT, ...args]);
 }
 
 const PRODUCT_TOCA = 'src/model/x.ts,tests/model/x.test.ts';
@@ -331,10 +335,7 @@ describe('painel.py outliers: --desde and read-only (decisions 3 and 4)', () => 
     const out = run('outliers', dir);
     expect(out).not.toContain('alterados:');
     expect(files()).toEqual(before);
-    const bad = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      input: `outliers ${dir}\n`,
-      encoding: 'utf8',
-    });
+    const bad = applyShape(`outliers ${dir}\n`);
     expect(bad.status).toBe(2);
     expect(files()).toEqual(before);
   });
@@ -449,10 +450,7 @@ describe('painel.py outliers --encerradas-desde (stage #2635, decisions 11 and 1
   it('is rejected inside an apply, like the other read-only commands', () => {
     withOutlier('2026-11-12T09:00:00Z');
     const before = files();
-    const bad = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      input: `outliers --encerradas-desde ${WINDOW} ${dir}\n`,
-      encoding: 'utf8',
-    });
+    const bad = applyShape(`outliers --encerradas-desde ${WINDOW} ${dir}\n`);
     expect(bad.status).toBe(2);
     expect(files()).toEqual(before);
   });

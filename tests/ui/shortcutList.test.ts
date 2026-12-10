@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { reviewShortcutFor, shortcutFor } from '../../src/app/shortcuts';
 import { t } from '../../src/i18n';
+import { enUS } from '../../src/i18n/en-US';
+import { ptBR } from '../../src/i18n/pt-BR';
 import { TOOL_WINDOWS, WINDOW_NUMBER } from '../../src/store/toolWindows';
 import { comboText, shortcutGroups } from '../../src/ui/shortcutList';
 import { toolWindowShortcut } from '../../src/ui/toolWindowMeta';
@@ -122,6 +124,33 @@ describe('Help shortcut list (P10)', () => {
     );
     expect(row).toBeDefined();
     expect(row?.label).toBe(t('shortcuts.selectRect'));
+  });
+
+  it('lists the touch alternatives next to the mouse ones (decision 18 of #4733)', () => {
+    const edit = shortcutGroups().find((g) => g.id === 'edit');
+    const rowOf = (label: string) => edit?.rows.find((r) => r.label === label);
+    const texts = (label: string) => rowOf(label)?.combos.map(comboText);
+    expect(texts(t('shortcuts.selectRect'))).toContain(t('shortcuts.key.longPressDrag'));
+    expect(texts(t('shortcuts.doubleClick'))).toContain(t('shortcuts.key.doubleTap'));
+    expect(texts(t('shortcuts.shiftClick'))).toContain(t('shortcuts.key.tapWithMulti'));
+    expect(texts(t('shortcuts.contextMenu'))).toEqual([
+      t('shortcuts.key.rightButton'),
+      t('shortcuts.key.longPress'),
+    ]);
+  });
+
+  it('has the touch labels in both locales', () => {
+    for (const key of [
+      'shortcuts.key.longPressDrag',
+      'shortcuts.key.longPress',
+      'shortcuts.key.doubleTap',
+      'shortcuts.key.tapWithMulti',
+      'shortcuts.key.rightButton',
+      'shortcuts.contextMenu',
+    ] as const) {
+      expect(enUS[key]).toBeTruthy();
+      expect(ptBR[key]).toBeTruthy();
+    }
   });
 
   it('lists the wheel, pan and pointer-zoom rows in the view group', () => {

@@ -2,14 +2,13 @@
 // Phase DL6 (stage #4639): the `implementar-fila` skill carries the integrated delivery and merge-back. The terms come from a real run of
 // `painel.py` (`stream out:`, `bring main:`, `phases to start:`, the `--merge-back` flag), never from a regex over its source, and the
 // skill names them exactly as the script prints them. The skill grows by at most 4 lines (decision 25) and stays under 625.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-09T10:00:00Z';
 const TIMEOUT = 30_000;
 const NO = 'n\u00e3o';
@@ -19,12 +18,7 @@ const BASE_LINES = 620; // `split('\n')` items before stage #4639
 
 let dir = '';
 const run = (...args: string[]): string => {
-  const r = spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: TIMEOUT,
-  });
-  if (r.status !== 0) throw new Error(`exit ${r.status}: ${r.stderr}${r.stdout}`);
-  return r.stdout;
+  return painelOk(['--now', NOW, ...args]);
 };
 const lineOf = (text: string, prefix: string): string =>
   text.split('\n').find((l) => l.startsWith(prefix)) ?? '';
@@ -60,18 +54,13 @@ beforeAll(() => {
     'status=conclu\u00edda',
   );
   seen.bring = lineOf(run('merged', dir, '#9'), 'bring main:');
-  const plan = spawnSync(
-    'python3',
-    [SCRIPT, 'phase-plan', '--streams', 'A:#1,B:#2', '-'],
-    {
-      encoding: 'utf8',
-      input:
-        'A1 | sub=#20 | effort=high | after=none | toca=src/a.ts\n' +
-        'B1 | sub=#21 | effort=high | after=none | toca=src/b.ts\n' +
-        'INT | sub=#23 | effort=high | after=A1,B1 | toca=src/c.ts\n',
-    },
-  );
-  seen.plan = plan.stdout;
+  const plan = painel(['phase-plan', '--streams', 'A:#1,B:#2', '-'], {
+    input:
+      'A1 | sub=#20 | effort=high | after=none | toca=src/a.ts\n' +
+      'B1 | sub=#21 | effort=high | after=none | toca=src/b.ts\n' +
+      'INT | sub=#23 | effort=high | after=A1,B1 | toca=src/c.ts\n',
+  });
+  seen.plan = plan.out;
 }, TIMEOUT);
 
 afterAll(() => {

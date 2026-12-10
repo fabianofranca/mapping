@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Phase QS1 (stage #3402, issue #3407): Git store bootstrap (`init-store`), optimistic sync
 // (`pull`/`push`), store migration (`migrate-store`), and `apply` batch exclusion in `painel.py`.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -13,8 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SIBLING_DASHBOARD = '.claude/skills/implementar-fila/painel/index.html';
 const NOW = '2026-11-30T12:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -26,18 +26,13 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {

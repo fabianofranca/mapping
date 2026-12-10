@@ -1864,4 +1864,10 @@ export const ptBR: Dictionary = {
     'Arraste a moldura, ou use as setas para movê-la (Shift para passos maiores) e + e - para o zoom.',
   'spec.impact.skipped':
     'Sem migrações entre as versões {ranges}: essas versões são conferidas contra a cópia aplicada.',
+  'shortcuts.key.longPressDrag': 'toque longo e arrasto',
+  'shortcuts.key.longPress': 'toque longo',
+  'shortcuts.key.doubleTap': 'toque duplo',
+  'shortcuts.key.tapWithMulti': 'toque, com dois ou mais selecionados',
+  'shortcuts.key.rightButton': 'botão direito',
+  'shortcuts.contextMenu': 'Abrir o menu de contexto do canvas',
 };
