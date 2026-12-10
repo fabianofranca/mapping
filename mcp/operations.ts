@@ -1029,6 +1029,10 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         'Container the file is about (reference, id, name or alias `$name`): required by a format with scope `container`, ignored with a warning by one with scope `project`.',
       ),
+    marking: z
+      .string()
+      .optional()
+      .describe('Marking a `marking` format is read into (reference, `$alias` or name).'),
     page: page
       .optional()
       .describe(

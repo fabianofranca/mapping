@@ -1,0 +1,44 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 39,
+  "id": "marking-import",
+  "name": "Marking import",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "UI",
+      "color": "#3F51B5",
+      "annotationTypes": [
+        {
+          "id": "card",
+          "name": "Card",
+          "component": "components/card.json",
+          "fields": [{ "key": "title", "type": "string" }],
+          "slots": [{ "id": "rows", "name": "Rows", "accepts": ["row"] }]
+        },
+        {
+          "id": "row",
+          "name": "Row",
+          "component": "components/row.json",
+          "fields": [
+            { "key": "label", "type": "string" },
+            { "key": "value", "type": "string" }
+          ]
+        }
+      ]
+    }
+  ],
+  "fileFormats": [
+    {
+      "id": "card-json",
+      "name": "Card JSON",
+      "extension": "json",
+      "plugin": "plugins/card.js",
+      "contract": 1,
+      "scope": "marking",
+      "description": "One card and its rows as JSON: { title, rows: [{ label, value }] }. Re-reading into a card updates the rows it matches by label.",
+      "examples": [{ "name": "profile", "file": "examples/profile.json" }]
+    }
+  ]
+}
