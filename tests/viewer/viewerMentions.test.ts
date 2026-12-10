@@ -104,6 +104,22 @@ afterEach(() => {
 });
 
 describe('createViewer: mentions', () => {
+  it('a screen without any mention keeps its identity', () => {
+    const plain = {
+      ...screen,
+      instances: [{ ...screen.instances[0]!, values: { text: 'no mention' } }],
+    } as Screen;
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const viewer = createViewer(el, {
+      measure: approximateMeasurer,
+      library: libraryWith(true),
+      screen: plain,
+    });
+    mounted.push(viewer);
+    expect(viewer.screen()).toBe(plain);
+  });
+
   it('a mentions field draws a chip with the email and its initials', () => {
     draw(libraryWith(true));
     const avatars = Konva.stages.flatMap((s) => s.find('.mention-avatar'));

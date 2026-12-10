@@ -37,9 +37,17 @@ export function screenWithMentions(
   let changed = false;
   const instances = screen.instances.map((instance) => {
     const next = values(instance.typeId, instance.values);
-    if (next === instance.values) return instance;
+    if (sameValues(next, instance.values)) return instance;
     changed = true;
     return { ...instance, values: next };
   });
   return changed ? { ...screen, instances } : screen;
+}
+
+/** Do the two values hold the same keys with the same values (a list by identity)? */
+function sameValues(a: FieldValues, b: FieldValues): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length && keys.every((k) => Object.is(a[k], b[k]))
+  );
 }

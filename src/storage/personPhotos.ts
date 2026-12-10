@@ -24,7 +24,7 @@ export interface PersonPhotos {
   resolve(id: string): PersonPhotoView;
   /** Notifies (with the profile id) when a person's photo arrives, changes, fails or goes away. */
   subscribe(listener: (id: string) => void): () => void;
-  /** Closes the replaced and removed bitmaps; the canvas calls it once its drawings hold the current ones. */
+  /** Closes the replaced and removed bitmaps (the second flush after they went); the canvas calls it after each frame. */
   flushRetired(): void;
 }
 
@@ -66,7 +66,10 @@ function createPersonPhotos(
   const onError = deps.onError ?? ((e: unknown) => reportError('canvas.personPhoto', e));
   const entries = new Map<string, Entry>();
   const listeners = new Set<(id: string) => void>();
-  const retired: ImageBitmap[] = [];
+  // Two generations: a bitmap is closed on the second flush after it was retired, so a consumer that was
+  // notified has had a frame to redraw with the new one before the old is closed.
+  let retired: ImageBitmap[] = [];
+  let aging: ImageBitmap[] = [];
   let watching = false;
 
   const notify = (id: string): void => {
@@ -130,11 +133,13 @@ function createPersonPhotos(
       const have = entries.get(id);
       if (have !== undefined && have.key === key) return have.view;
       retire(have);
-      const blob = key === null ? null : store.photoBlob(id);
-      if (key === null || blob === null) {
+      if (key === null) {
         entries.set(id, { key, view: NONE });
         return NONE;
       }
+      const blob = store.photoBlob(id);
+      // The URL can show before the bytes do (both are signals): not stored, so the next ask looks again.
+      if (blob === null) return LOADING;
       return start(id, key, blob).view;
     },
     subscribe(listener) {
@@ -142,7 +147,9 @@ function createPersonPhotos(
       return () => listeners.delete(listener);
     },
     flushRetired() {
-      for (const bitmap of retired.splice(0)) bitmap.close();
+      for (const bitmap of aging) bitmap.close();
+      aging = retired;
+      retired = [];
     },
   };
 }

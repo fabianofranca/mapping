@@ -94,6 +94,7 @@ describe('personPhotosOf', () => {
     t.photos.resolve('a');
     await t.settle();
     t.photos.flushRetired();
+    t.photos.flushRetired();
     expect(t.decode).toHaveBeenCalledTimes(2);
     expect(t.decoded[0]?.closed).toBe(true);
     expect(t.decoded[1]?.closed).toBe(false);
@@ -107,6 +108,7 @@ describe('personPhotosOf', () => {
     await t.settle();
     t.setPhoto('a', null);
     t.ids.value = [];
+    t.photos.flushRetired();
     t.photos.flushRetired();
     expect(t.decoded[0]?.closed).toBe(true);
     expect(t.photos.resolve('a')).toEqual({ state: 'none' });
@@ -123,6 +125,18 @@ describe('personPhotosOf', () => {
     t.photos.resolve('a');
     await t.settle();
     expect(t.decode).toHaveBeenCalledTimes(2);
+    expect(t.photos.resolve('a').state).toBe('ready');
+  });
+
+  it('does not cache a missing photo when the URL shows before the bytes', async () => {
+    const t = setup();
+    t.setPhoto('a', 'blob:1');
+    const real = t.store.photoBlob;
+    (t.store as { photoBlob: typeof real }).photoBlob = () => null;
+    expect(t.photos.resolve('a')).toEqual({ state: 'loading' });
+    (t.store as { photoBlob: typeof real }).photoBlob = real;
+    t.photos.resolve('a');
+    await t.settle();
     expect(t.photos.resolve('a').state).toBe('ready');
   });
 

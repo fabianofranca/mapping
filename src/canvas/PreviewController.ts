@@ -381,7 +381,6 @@ export class PreviewController {
     this.stage.setAttrs({ x: v.x, y: v.y, scaleX: v.scale, scaleY: v.scale });
     this.refreshRemoteImages();
     this.refreshPackageImages();
-    this.personPhotos?.flushRetired();
 
     const placements = this.images.render(frame);
     this.rebuildOnThemeChange(frame);
