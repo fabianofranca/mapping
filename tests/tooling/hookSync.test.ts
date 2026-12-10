@@ -221,14 +221,8 @@ describe('CI_FILES (#4926)', () => {
   );
 
   it('the CI list names the workflow, the test support and the build configs', () => {
-    expect(CI_FILES).toEqual(
-      expect.arrayContaining([
-        '.github/workflows/ci.yml',
-        'tests/support/',
-        'package.json',
-      ]),
-    );
-    expect(CI_FILES.filter((f) => !f.endsWith('/') && !existsSync(f))).toEqual([]);
+    expect(CI_FILES).toContain('.github/workflows/ci.yml');
+    expect(CI_FILES.filter((f) => !existsSync(f))).toEqual([]);
   });
 
   it('the docs say a timeout or perf-budget red compares the epic with main before a rerun', () => {

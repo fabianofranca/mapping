@@ -26,10 +26,14 @@ export const HOOK_FILES = [
   'scripts/ci/testerBatchTimes.mjs',
 ];
 
-/** CI and test infrastructure (#4926): a change on `main` also asks for a sync (a directory is a git pathspec). */
+/** CI and test infrastructure (#4926): a change on `main` also asks for a sync. Only what CI and the vitest configs load: all of `tests/support/` changes too often. */
 export const CI_FILES = [
   '.github/workflows/ci.yml',
-  'tests/support/',
+  'tests/support/durations.json',
+  'tests/support/mcpVitePlugins.ts',
+  'tests/support/perfReport.ts',
+  'tests/support/queueTests.ts',
+  'tests/support/timedSequencer.ts',
   'vite.config.ts',
   'vitest.scale.config.ts',
   'package.json',
