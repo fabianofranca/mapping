@@ -368,6 +368,20 @@ describe('prepareMergeWrite with no conflict', () => {
     expect(existsSync(join(fixture.dir, '.git', 'MERGE_HEAD'))).toBe(false);
   });
 
+  it('git merge --abort right after the app wrote the merge can say the entries are not up to date; git status first fixes it', async () => {
+    const b = await build(CLEAN);
+    expect((await prepare(b)).ok).toBe(true);
+    await b.fixture.fromMemory(b.root);
+    // The browser cannot write ctime/inode into the index stat, so git sees the entries as changed.
+    const direct = tryGit(b.fixture, 'merge', '--abort');
+    expect(direct.status, direct.out).not.toBe(0);
+    expect(direct.out).toMatch(/not uptodate|Could not reset index/);
+    const refreshed = tryGit(b.fixture, 'status', '--short');
+    expect(refreshed.status, refreshed.out).toBe(0);
+    const aborted = tryGit(b.fixture, 'merge', '--abort');
+    expect(aborted.status, aborted.out).toBe(0);
+  });
+
   it('git merge --abort works before the session has written anything', async () => {
     const b = await build(CLEAN);
     expect((await prepare(b)).ok).toBe(true);

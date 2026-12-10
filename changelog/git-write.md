@@ -23,3 +23,18 @@
 - Ceiling of `dist/index.html` rose 48 KiB, from 3833856 to 3883008, by the budget rule; above the limits, `bug` #4903 for the owner to review.
 - Ceiling of `dist/index.html` rose 32 KiB, from 3883008 to 3915776, by the budget rule; above the limits, `bug` #4917 for the owner to review.
 - R84 now says the History view only reads the repository and the strip's actions write it (R107); R84.3 reads the strip, and its visual pass has the strip with **Refresh**, **New branch…** and **Merge branch…**.
+
+## Corrigido
+
+- **Prepare merge** that fails on a write (for example the browser refusing a file handle with a `SecurityError`) now puts everything back: the working files, the index, `ORIG_HEAD`, `MERGE_MSG` and `MERGE_MODE` are as they were and no `MERGE_HEAD` is left, so trying again works; the write permission is also asked on the folder handle the writer uses.
+- Commit dialog: it refuses with "The branch moved; nothing was committed" when `HEAD` moved after the dialog was opened, instead of committing on top of the new `HEAD`.
+- Merge branch: "N commits ahead" is 0 ("already merged") for branches already contained in the current branch when the commits share a timestamp, and every count equals `git rev-list --count`; the Local list no longer shows the current branch.
+- Committing from the app no longer writes files marked with `git add -N` (intent-to-add) outside the project into the commit as empty blobs; they stay intent-to-add in the index, as with `git commit`, and an empty `-N` file inside the project is staged like `git add`.
+- Staging applies `core.autocrlf` and the `text`, `eol` and `crlf` attributes like `git add` (CRLF becomes LF in the blob, and files that only differ by line endings are not listed as changed); `core.safecrlf=true` on a file it would convert, and the `ident` attribute, are refused with a clear message.
+- Files that only a global ignore file would exclude (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`) are no longer committed by accident when new; files already tracked are kept.
+- History: the "Uncommitted changes" row is no longer selectable, and no longer opens an empty comparison, when only files outside the project changed; **Commit…** stays available.
+- History: Uncommitted changes appear in a repository with no commits yet (an unborn branch), with everything listed as new, so a first commit is possible.
+- The "Merge in progress" status item and the review's **Apply and commit…** button show right after reopening a project, without opening the History window.
+- Branch updates by the app take `HEAD.lock` before reading `HEAD`, so a terminal `git checkout` at the same moment can no longer make the app skip the `logs/HEAD` reflog line.
+- The messages for a merge not started by the app, or one already in progress, tell the person to run `git status` before `git merge --abort` (the app cannot refresh the index stats, so the abort could fail with "not uptodate").
+- Test scripts: R107.7 (a commit does not change the revision), R107.9 (restore the README first), R65.4 (the current `schemaVersion`), R84.2 and R84.15 (the container is **Sign up**, and the delete is confirmed).
