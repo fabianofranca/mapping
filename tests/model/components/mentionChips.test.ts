@@ -183,6 +183,53 @@ describe('the mention chip: runs', () => {
     expect(textNode(NOTE, marked).runs).toEqual(textNode(NOTE, plain).runs);
   });
 
+  it('a mention inside bold, italic or a link label is a chip too', () => {
+    const node = textNode(
+      NOTE,
+      noteValues(
+        'a **@[ana@example.com]** b _@[bruno@example.com]_ c [@[ana@example.com]](https://x.y)',
+      ),
+    );
+    expect(chips(node).map((r) => r.text)).toEqual(['Ana', 'Bruno Lima', 'Ana']);
+    expect(chips(node)[0]!.fontWeight).toBe(700);
+  });
+
+  it('private-use characters in the text neither shift nor fake a mention', () => {
+    const node = textNode(
+      NOTE,
+      noteValues('\uE000 hi @[ana@example.com] \uE0000\uE001 end'),
+    );
+    expect(chips(node).map((r) => r.text)).toEqual(['Ana']);
+    expect((node.runs ?? []).map((r) => r.text).join('')).toBe('hi Ana 0 end');
+  });
+
+  it('a repeat row column named like the note field draws its own text', () => {
+    const rows = [{ text: 'row @Zed' }];
+    const file = component(NOTE);
+    const frame = file.template as unknown as { children: Raw[] };
+    frame.children = [
+      {
+        type: 'repeat',
+        field: 'rows',
+        template: { type: 'frame', children: [frame.children[0]] },
+      },
+    ];
+    const values = {
+      ...noteValues('top @[ana@example.com]'),
+      rows,
+    } as unknown as FieldValues;
+    const options = { measure: approximateMeasurer };
+    const { root } = instantiate(
+      file,
+      values,
+      { x: 0, y: 0, width: 300, height: 60 },
+      options,
+    );
+    const texts = [...walk(root)].filter((n): n is TextNode => n.type === 'text');
+    expect(texts.flatMap((n) => n.runs ?? []).filter((r) => r.avatar)).toEqual([]);
+    expect(texts.map((n) => n.text).join('|')).toBe('row @Zed');
+  });
+
   it('markdownRuns without faces never makes a chip', () => {
     const runs = markdownRuns('@[ana@example.com]', {}, 'mono');
     expect(runs.map((r) => r.text).join('')).toBe('@[ana@example.com]');

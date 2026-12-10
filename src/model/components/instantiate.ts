@@ -688,7 +688,9 @@ function mentionChip(
   const lineHeight =
     font.size > 0 ? (font.lineHeight * fontSize) / font.size : font.lineHeight;
   const g = mentionChipGeometry(lineHeight);
-  const drawing = (PERSON_DRAWING_COLORS as Readonly<Record<string, string>>)[face.color];
+  const drawing = Object.hasOwn(PERSON_DRAWING_COLORS, face.color)
+    ? (PERSON_DRAWING_COLORS as Readonly<Record<string, string>>)[face.color]
+    : undefined;
   return {
     background: withAlpha(color, MENTION_BACKGROUND_ALPHA),
     radius: g.radius,

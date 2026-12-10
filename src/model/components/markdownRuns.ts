@@ -21,7 +21,8 @@ import {
   type MarkdownListItem,
 } from '../markdown';
 import type { MarkdownRunTemplate, TextRunText } from './componentFormat';
-import { extractMentions } from '../mentionGrammar';
+import { MENTION_RE } from '../mentionGrammar';
+import { isEmailAddress } from '../personValue';
 import type { MentionFace } from '../mentions';
 import { nameInitials, normalizeEmail } from '../threadUsers';
 
@@ -74,23 +75,35 @@ const OPEN = '\uE000';
 const CLOSE = '\uE001';
 const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g');
 
+/**
+ * The mention grammar, also after the opening mark of emphasis, a link label or a parenthesis (`**@[a@b.c]**`), where the
+ * markdown reader would give the mention its own text node.
+ */
+const HIDE_RE = new RegExp(
+  MENTION_RE.source.replace('(?<![^\\s])', '(?<![^\\s*_\\[(])'),
+  'g',
+);
+
 /** The text with each mention swapped for a placeholder, and the mentions' emails and source text by index. */
 function hideMentions(text: string): {
   text: string;
   emails: string[];
   sources: string[];
 } {
+  const clean = text.replace(/[\uE000\uE001]/g, '');
   const emails: string[] = [];
   const sources: string[] = [];
   let out = '';
   let at = 0;
-  for (const mention of extractMentions(text.replace(/[\uE000\uE001]/g, ''))) {
-    out += `${text.slice(at, mention.start)}${OPEN}${emails.length}${CLOSE}`;
-    emails.push(mention.email);
-    sources.push(text.slice(mention.start, mention.end));
-    at = mention.end;
+  for (const match of clean.matchAll(HIDE_RE)) {
+    const email = match[1] ?? '';
+    if (!isEmailAddress(email)) continue;
+    out += `${clean.slice(at, match.index)}${OPEN}${emails.length}${CLOSE}`;
+    emails.push(email);
+    sources.push(match[0]);
+    at = match.index + match[0].length;
   }
-  return { text: out + text.slice(at), emails, sources };
+  return { text: out + clean.slice(at), emails, sources };
 }
 
 /** The face of an email `$mentionFaces` lacks (it never does: the drawing values list every mention). */

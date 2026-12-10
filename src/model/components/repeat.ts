@@ -282,9 +282,12 @@ export interface ExpandedComponent {
 function mentionSource(
   expr: unknown,
   scope: Readonly<Record<string, FieldValue>>,
+  row: Readonly<Record<string, FieldValue>>,
 ): { text: string; faces: MentionFaces } | undefined {
   const key = onlyFieldKey(expr);
-  const text = key === undefined ? undefined : scope[`${MENTION_TEXT_PREFIX}${key}`];
+  // A repeat row's column of the same name shadows the top-level field: it holds no mentions.
+  const text =
+    key === undefined || key in row ? undefined : scope[`${MENTION_TEXT_PREFIX}${key}`];
   if (typeof text !== 'string') return undefined;
   const faces = new Map<string, MentionFace>();
   const rows = scope[MENTION_FACES_FIELD];
@@ -422,7 +425,7 @@ export function expandRepeats(
    */
   const expandMarkdown = (item: MarkdownRunTemplate): TextRunItem[] => {
     const scope = { ...values, ...extra };
-    const mention = mentionSource(item.markdown, scope);
+    const mention = mentionSource(item.markdown, scope, extra);
     return markdownRuns(
       mention?.text ?? evaluateText(item.markdown, scope, ''),
       item,
