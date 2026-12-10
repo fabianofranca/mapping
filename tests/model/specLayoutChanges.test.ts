@@ -81,6 +81,7 @@ describe('the table of the keys of Spec', () => {
         'formatVersion',
         'icons',
         'id',
+        'inlineFormats',
         'tokens',
       ].sort(),
     );
@@ -394,6 +395,19 @@ describe('the whole library', () => {
     expect(sorted(specLayoutChanges(spec, spec, a, { ...a }))).toEqual([]);
   });
 
+  it('a different `inlineFormats` (CL1, P1): a changed format lays out the types that use it again', () => {
+    const formats = {
+      ...spec,
+      inlineFormats: [{ id: 'html', tags: { b: { style: { weight: 700 } } } }],
+    } as unknown as Spec;
+    expect(specLayoutChanges(spec, formats, components, components)).toBe('library');
+    expect(specLayoutChanges(formats, spec, components, components)).toBe('library');
+    // The same formats on both sides change nothing.
+    expect(
+      sorted(specLayoutChanges(formats, { ...formats }, components, components)),
+    ).toEqual([]);
+  });
+
   it('a different `tokens` or `fonts`', () => {
     const tokens = { ...spec, tokens: { sample: 1 } } as unknown as Spec;
     const fonts = { ...spec, fonts: [{ sample: 1 }] } as unknown as Spec;
@@ -545,6 +559,17 @@ describe('readsTokenByName', () => {
       resolvedTokens: { x: { $tokenNamed: 'y' } },
     } as unknown as ComponentFile;
     expect(readsTokenByName(withTables)).toBe(false);
+  });
+
+  it('does not read the inline formats the catalog attaches (CL1, P2)', () => {
+    const base = handmade('formats', []) as unknown as Record<string, unknown>;
+    const attached = {
+      ...base,
+      resolvedInlineFormats: [
+        { id: 'html', tags: { b: { style: { color: { $tokenNamed: 'brand' } } } } },
+      ],
+    } as unknown as ComponentFile;
+    expect(readsTokenByName(attached)).toBe(false);
   });
 
   it('answers once per component object', () => {

@@ -6,10 +6,12 @@ import { IDENTITY_PLACEMENT, type Placement, type Rect } from '../../model';
 import type { ScreenAnchor } from '../../model/components/componentFormat';
 import type { ClipShape } from '../../model/componentDrawings';
 import type { CornerRadius, FrameNode } from '../../model/components/scene';
+import { personPhotoKey, type PersonPhotoResolver } from './mentionAvatar';
 import {
   type PackageImageResult,
   type RemoteImageResult,
   type RenderPalette,
+  type RenderOptions,
   renderScene,
 } from './renderScene';
 
@@ -68,6 +70,8 @@ export interface ComponentLayerOptions {
   readonly remoteImage?: (url: string) => RemoteImageResult;
   /** Resolves a package image `(specId, asset)` (the library's bytes, decoded); see `renderScene`. */
   readonly packageImage?: (specId: string, asset: string) => PackageImageResult;
+  /** Resolves the photo of a mention chip's person by profile id; see `renderScene`. */
+  readonly personPhoto?: PersonPhotoResolver;
   /**
    * The layer will be read back as pixels (the image export): an `opaque` remote image (loaded without CORS,
    * which taints the canvas) is drawn as the placeholder. Default `false`: the canvas draws it.
@@ -89,6 +93,9 @@ interface Mounted {
   readonly packageKeys: readonly string[];
   /** How many images (`Konva.Image`) the drawing actually has (the placeholder does not count). */
   readonly images: number;
+  /** How many mention chips the drawing has, and how many of them show a photo (stage #4537, C3). */
+  readonly chips: number;
+  readonly chipPhotos: number;
 }
 
 type Parent = Konva.Group | Konva.Layer;
@@ -149,6 +156,20 @@ export class ComponentLayerRenderer {
   get imageCount(): number {
     let total = 0;
     for (const entry of this.mounted.values()) total += entry.images;
+    return total;
+  }
+
+  /** How many mention chips the mounted drawings have (e2e test hook, `data-mention-chips`). */
+  get mentionChipCount(): number {
+    let total = 0;
+    for (const entry of this.mounted.values()) total += entry.chips;
+    return total;
+  }
+
+  /** How many of those chips show a photo (`data-mention-photos`). */
+  get mentionPhotoCount(): number {
+    let total = 0;
+    for (const entry of this.mounted.values()) total += entry.chipPhotos;
     return total;
   }
 
@@ -517,14 +538,25 @@ export class ComponentLayerRenderer {
     return parent === group ? TOUCHED_GROUP : TOUCHED_MIRROR;
   }
 
+  /** The package image and person photo resolvers the host gave, for `renderScene`. */
+  private imageResolvers(): Pick<RenderOptions, 'packageImage' | 'personPhoto'> {
+    const { packageImage, personPhoto } = this.options;
+    return {
+      ...(packageImage ? { packageImage } : {}),
+      ...(personPhoto ? { personPhoto } : {}),
+    };
+  }
+
   private draw(drawing: LayerDrawing): {
     node: Konva.Group;
     overlay: Konva.Group | undefined;
     imageUrls: readonly string[];
     packageKeys: readonly string[];
     images: number;
+    chips: number;
+    chipPhotos: number;
   } {
-    const { root, overlay, imageUrls, packageImages } = renderScene(
+    const { root, overlay, imageUrls, packageImages, people } = renderScene(
       { root: drawing.root, warnings: [] },
       {
         palette: this.options.placeholder,
@@ -537,7 +569,7 @@ export class ComponentLayerRenderer {
         overlay: 'apart',
         ...(this.options.remoteImage ? { remoteImage: this.options.remoteImage } : {}),
         ...(drawing.specId === undefined ? {} : { specId: drawing.specId }),
-        ...(this.options.packageImage ? { packageImage: this.options.packageImage } : {}),
+        ...this.imageResolvers(),
       },
     );
     root.listening(false);
@@ -554,8 +586,10 @@ export class ComponentLayerRenderer {
       node,
       overlay: over,
       imageUrls,
-      packageKeys: packageImages,
+      // A cited person's photo redraws the drawing like a package image does: by key.
+      packageKeys: citedKeys(packageImages, people),
       images: root.find('Image').length + (overlay?.find('Image').length ?? 0),
+      ...mentionCounts(root, overlay),
     };
   }
 }
@@ -794,4 +828,34 @@ function sortChildren(
   if (wanted.every((node, index) => children[index] === node)) return false;
   wanted.forEach((node, index) => node.zIndex(index));
   return true;
+}
+
+/** How many nodes with this name a drawing and its overlay hold. */
+function countNamed(
+  root: Konva.Group,
+  overlay: Konva.Group | undefined,
+  name: string,
+): number {
+  return root.find(`.${name}`).length + (overlay?.find(`.${name}`).length ?? 0);
+}
+
+/** The keys a drawing is redone by: its package images and, as `personPhotoKey`, the people whose photo it shows. */
+function citedKeys(
+  packageImages: readonly string[],
+  people: readonly string[],
+): readonly string[] {
+  return people.length === 0
+    ? packageImages
+    : [...packageImages, ...people.map(personPhotoKey)];
+}
+
+/** The mention chips of a drawing and how many of them show a photo. */
+function mentionCounts(
+  root: Konva.Group,
+  overlay: Konva.Group | undefined,
+): { chips: number; chipPhotos: number } {
+  return {
+    chips: countNamed(root, overlay, 'mention-avatar'),
+    chipPhotos: countNamed(root, overlay, 'mention-photo'),
+  };
 }

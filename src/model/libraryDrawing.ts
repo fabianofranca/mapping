@@ -11,7 +11,13 @@ import { readPath } from './components/expressions';
 import { isDirectionSensitive } from './components/direction';
 import { containerReads, type InstanceContainer } from './components/container';
 import type { SpecContainerClassSet } from './containerClasses';
-import { type Library, type TextFile, loadLibrary } from './components/library';
+import {
+  type Library,
+  type TextFile,
+  drawingResources,
+  loadLibrary,
+  readInlineFormats,
+} from './components/library';
 import { type Origin, screenFromSource } from './components/origin';
 import type { IconSet } from './components/icons';
 import { fitComponentSize, resolveSizing, resolveWeight } from './components/sizing';
@@ -675,7 +681,7 @@ function createRun(ctx: DrawingContext): DrawingRun {
   };
 }
 
-/** The type's component as the proof draws it: composed, with the icon set of the specialization. */
+/** The type's component as the proof draws it: composed, with the icon set and the inline formats of the specialization. */
 function drawnComponent(
   ctx: DrawingContext,
   run: DrawingRun,
@@ -684,8 +690,13 @@ function drawnComponent(
   const cached = run.drawn.get(componentPath);
   if (cached !== undefined) return cached;
   const loaded = run.nested.get(componentPath) as ComponentFile;
+  // The icon set and the inline formats the catalog attaches to a loaded component (a `markup` item needs its format).
+  const resources = drawingResources(
+    ctx.icons,
+    readInlineFormats(ctx.spec.inlineFormats),
+  );
   const drawn =
-    ctx.icons === undefined ? loaded : { ...loaded, resolvedIcons: ctx.icons };
+    Object.keys(resources).length === 0 ? loaded : { ...loaded, ...resources };
   run.drawn.set(componentPath, drawn);
   return drawn;
 }

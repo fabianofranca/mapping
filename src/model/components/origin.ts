@@ -217,6 +217,11 @@ export interface SourceOptions {
    * preview and the drawing proof (decision 17 of #1901).
    */
   readonly container?: 'screen' | 'none';
+  /**
+   * Rewrites each instance's values before the layout measures them (the viewer applies the mentions this way,
+   * stage #4537, decision 8). Absent = the values as the origin gave them.
+   */
+  readonly values?: (typeId: string, values: FieldValues) => FieldValues;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1433,7 +1438,10 @@ export function screenFromSource(
     };
   }
   try {
-    const laid = layoutScreen(translated.layout, library, options.measure);
+    const layout = options.values
+      ? withValues(translated.layout, options.values)
+      : translated.layout;
+    const laid = layoutScreen(layout, library, options.measure);
     const messages = mergeMessages(translated.messages, laid.messages);
     return { screen: laid.screen, warnings: textsOf(messages), messages };
   } catch (error) {
@@ -1443,4 +1451,17 @@ export function screenFromSource(
       error: messageOf(error),
     };
   }
+}
+
+/** The layout with each node's values rewritten by `fn` (children included); the rest is shared. */
+function withValues(
+  layout: LayoutScreen,
+  fn: (typeId: string, values: FieldValues) => FieldValues,
+): LayoutScreen {
+  const node = (n: LayoutNode): LayoutNode => ({
+    ...n,
+    values: fn(n.typeId, n.values),
+    children: n.children.map(node),
+  });
+  return { ...layout, roots: layout.roots.map((r) => ({ ...r, node: node(r.node) })) };
 }

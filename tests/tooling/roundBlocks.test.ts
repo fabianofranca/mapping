@@ -71,8 +71,11 @@ const MAX_BLOCK_GUIDE_CHARS = 328_000;
 // Closing of #4525 (second merge of main into the epic) raised it by 1,000 (51,000 -> 52,000): R111 (from main, 16 steps) in block 3 and the `**Automated:**` bullet in every base together took block 3's base to 51,337.
 // GW6 of #4763 raised it by 1,000 (52,000 -> 53,000): the new script R107 (21 steps) went to block 2, the lightest, and its guide items (the setup bullet and the interface-map paragraph of the History strip) belong to the base, which measures 52,790.
 // T6 of #4733 raised it by 2,000 (52,000 -> 54,000): R113 (from the epic, 16 steps) in block 2, the lightest (about 233,500 of 326,000 characters), and the touch recipe of appendix A in every base took block 2 to 53,070.
-// Closing of #4763 (merge of main into the epic) raised it by 1,000 (54,000 -> 55,000): R113 (from main) and R107 (from the epic) both in block 2, the lightest, took its base to 54,327.
-const MAX_BLOCK_BASE_CHARS = 55_000;
+// A4 of #4300 raised it by 1,000 (52,000 -> 53,000): R100 (14 steps) in block 2, the lightest, took the base to 52,720.
+// B4 of #4300 raised it by 1,000 again (53,000 -> 54,000): R109 (10 steps) in block 2, still the lightest, took the base to 53,590.
+// Closing of #4300 (merge of main into the epic) raised it by 2,000 (54,000 -> 56,000): the epic's R100 and R109 (24 steps) and main's R113 (16 steps) both live in block 2, the lightest, which took the base to 55,127.
+// Closing of #4763 (merge of main into the epic) raised it by 1,000 (56,000 -> 57,000): the epic's R107 (21 steps) joins main's R100, R109 and R113 in block 2, still the lightest, which took the base to 56,207.
+const MAX_BLOCK_BASE_CHARS = 57_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
@@ -201,7 +204,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R83.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
     expect(steps.filter((s) => s.startsWith('R96.'))).toHaveLength(18);
-    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(21);
+    expect(steps.filter((s) => s.startsWith('R97.'))).toHaveLength(23);
     expect(steps.filter((s) => s.startsWith('R102.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R104.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R94.'))).toHaveLength(17);
@@ -210,6 +213,9 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R111.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R112.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R107.'))).toHaveLength(21);
+    expect(steps.filter((s) => s.startsWith('R100.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R109.'))).toHaveLength(10);
+    expect(steps.filter((s) => s.startsWith('R108.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R113.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
   });

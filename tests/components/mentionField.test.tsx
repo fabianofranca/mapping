@@ -130,6 +130,21 @@ describe('the chips view of a mentions field', () => {
     expect(input.value).toBe('Hi @[ana@example.com] and welcome');
   });
 
+  it('the text sits in a block of its own inside the view, so the chips flow in the text (CL1, F14)', async () => {
+    await setupField('summary', {
+      values: {
+        summary: 'Hi @[ana@example.com], @[bruno@example.com] and @[ana@example.com] too',
+      },
+    });
+    // The view is the absolutely placed box and `.mention-text` its child: when both classes sit on one element
+    // the box's `display: flex` lays each chip and each piece of text in a row that does not wrap, and the chips pile up.
+    const view = document.querySelector('.mention-box-view');
+    expect(view).not.toBeNull();
+    expect(view?.classList.contains('mention-text')).toBe(false);
+    expect(document.querySelector('.mention-box-view > .mention-text')).not.toBeNull();
+    expect(view?.querySelectorAll('.mention-chip')).toHaveLength(3);
+  });
+
   it('an unknown email shows the email in its chip', async () => {
     await setupField('summary', { values: { summary: '@[carla@example.com] ping' } });
     expect(chipsOf()).toEqual([expect.stringContaining('carla@example.com')]);

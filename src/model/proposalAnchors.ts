@@ -55,10 +55,12 @@ export function simulateApplied(
     markings: placeCreatedMarkings([...kept, ...created], anchors),
     arrows: [],
   };
-  const { catalog } = options;
+  const { catalog, people } = options;
   return settleHierarchy(
     toSettle,
-    catalog && { minSizeOf: (id) => componentMinSize(toSettle, catalog, id) },
+    catalog && {
+      minSizeOf: (id) => componentMinSize(toSettle, catalog, id, undefined, people),
+    },
   );
 }
 
