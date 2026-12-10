@@ -105,6 +105,13 @@ function withSlots(
   );
 }
 
+/** A slot with no `layout` of its own. */
+function withoutLayout(slot: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...slot };
+  delete rest.layout;
+  return rest;
+}
+
 describe.each(SCREEN_LIBRARIES)('overlap, library $id', (lib: ScreenLibrary) => {
   const k = kindsOf(lib);
 
@@ -285,7 +292,7 @@ describe.each(SCREEN_LIBRARIES)('overlap, library $id', (lib: ScreenLibrary) => 
 
     it('leaves out the members of a slot with no layout of its own', () => {
       const built = inSlot();
-      const none = withSlots(built.catalog, ({ layout: _layout, ...slot }) => slot);
+      const none = withSlots(built.catalog, withoutLayout);
       expect(run(built, { catalog: none }).findings).toEqual([]);
       const explicit = withSlots(built.catalog, (slot) => ({
         ...slot,
@@ -305,7 +312,7 @@ describe.each(SCREEN_LIBRARIES)('overlap, library $id', (lib: ScreenLibrary) => 
 
     it('still counts the top-level siblings when the slots allow overlap', () => {
       const built = leaves(lib, { a: R(10, 10, 100, 40), b: R(60, 30, 100, 40) });
-      const none = withSlots(built.catalog, ({ layout: _layout, ...slot }) => slot);
+      const none = withSlots(built.catalog, withoutLayout);
       expect(run(built, { catalog: none }).findings).toHaveLength(1);
     });
 
