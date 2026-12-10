@@ -103,6 +103,7 @@ import {
   IMAGE_FITS_V4,
   STROKE_SIDES,
   isMarkdownItem,
+  isMarkupItem,
   isRunsTable,
 } from './componentFormat';
 import { clipBoxOf } from './clipBox';
@@ -1331,7 +1332,7 @@ function createEngine(
   ): { scene: SceneTextRun[]; runs: RichRun[] } => {
     // `expandRepeats` already replaced every runs table with the rows' runs: it never gets here.
     const resolved = (node.runs ?? []).map((run, i) => {
-      if (isRunsTable(run) || isMarkdownItem(run))
+      if (isRunsTable(run) || isMarkdownItem(run) || isMarkupItem(run))
         throw new Error('runs item not expanded');
       return resolveRun(run, node, font, i, ownerId);
     });

@@ -16,6 +16,7 @@
 import type { IconSet } from './icons';
 import type { TokenTables } from './tokens';
 import type { AnchorAlign, AnchorSide } from '../anchorSides';
+import type { SpecInlineFormat } from '../inlineFormats';
 
 export const COMPONENT_FORMAT = 'mapping-component';
 /** Version in which components without `repeat` are written (the repository's generators write it). */
@@ -799,6 +800,19 @@ export interface MarkdownRunTemplate {
 export const MARKDOWN_STYLE_KEYS = ['strong', 'em', 'code', 'link'] as const;
 
 /**
+ * A `runs` item that holds marked-up text (v4, the `markup` run item): `{ "markup": <text expression>, "format":
+ * "<id>" }` reads the text through the inline format `<id>` of the specialization (`inlineFormats`) and gives the
+ * runs its tags stand for: a style for the content, an inline icon or literal text. `format` is a literal id. The
+ * expansion (`expandRepeats`) replaces the item with the runs before the engine, which only sees literal runs, so
+ * it mixes with fixed runs, a runs table and a `markdown` item, and inside a `repeat` it reads the row. It is not a
+ * run: a runs table's `template` cannot be one.
+ */
+export interface MarkupRunTemplate {
+  readonly markup: Expr<string | number>;
+  readonly format: string;
+}
+
+/**
  * A `runs` item that comes from a `table` field of the type (v4): `{ "field", "template" }` gives
  * one run per row, between the fixed runs, with the words of the `repeat` node. The `template` is
  * ONE run (text or icon) that reads the row's columns with `$field`, `$index` being the row's
@@ -857,6 +871,8 @@ export function runItemRuns(item: unknown, at: string): { run: unknown; at: stri
       run: item[key],
       at: `${at}.${key}`,
     }));
+  // A `markup` item holds no run: the icons of its tags are the format's (`inlineFormats`), checked there.
+  if (isMarkupItem(item)) return [];
   if (!isRunsTable(item)) return [{ run: item, at }];
   return runsTableBranches(item.template).map((branch) => ({
     run: branch.run,
@@ -892,8 +908,9 @@ function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
   return [...fromCases, ...named];
 }
 
-/** An item of `runs`: a run, a runs table (`field` + `template`) or a `markdown` item. */
-export type TextRunItem = TextRunTemplate | RunsTableTemplate | MarkdownRunTemplate;
+/** An item of `runs`: a run, a runs table (`field` + `template`), a `markdown` item or a `markup` item. */
+export type TextRunItem =
+  TextRunTemplate | RunsTableTemplate | MarkdownRunTemplate | MarkupRunTemplate;
 
 /**
  * Does the value under this key hold rows items: the list of a text node's `runs` (where the runs tables live) or
@@ -925,6 +942,13 @@ export function isMarkdownItem(item: unknown): item is MarkdownRunTemplate {
     item !== null &&
     !Array.isArray(item) &&
     'markdown' in item
+  );
+}
+
+/** Is the `runs` item a `markup` item (`{ markup, format }`)? */
+export function isMarkupItem(item: unknown): item is MarkupRunTemplate {
+  return (
+    typeof item === 'object' && item !== null && !Array.isArray(item) && 'markup' in item
   );
 }
 
@@ -1323,6 +1347,11 @@ export interface ComponentFile {
   readonly tokenTables?: TokenTables;
   /** Icon set of the specialization (`icons`), set by the catalog; never comes from the file. */
   readonly resolvedIcons?: IconSet;
+  /**
+   * The specialization's inline text formats (`inlineFormats`) that the `markup` run items read, set by the catalog
+   * like `resolvedIcons`; the parser refuses the key in the file. Without one, a `markup` item draws its raw text.
+   */
+  readonly resolvedInlineFormats?: readonly SpecInlineFormat[];
   /**
    * The components that its `component` nodes draw (type id → the inner component and its fields),
    * set by the catalog like `resolvedIcons`; the parser refuses the key in the file. A type in a

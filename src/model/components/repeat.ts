@@ -25,7 +25,9 @@
  * A `text` node's `runs` item `{ "field", "template" }` (`formatVersion` 4) is expanded the same
  * way: one scoped copy of its `template` (a run) per row, in place of the item, with the same
  * `$r<n>_<i>:` scope, so that the engine only sees literal runs. A `markdown` item
- * (`{ "markdown": <text> }`) is expanded in the same place, into the runs of its text.
+ * (`{ "markdown": <text> }`) is expanded in the same place, into the runs of its text, and so is a `markup` item
+ * (`{ "markup": <text>, "format": "<id>" }`), through the inline format the component carries: each tag occurrence
+ * reads its attributes through a `$m<n>_<i>:` scope, copied like a row's.
  */
 import type {
   ComponentFile,
@@ -37,13 +39,25 @@ import type {
   LayoutSpec,
   RepeatTemplate,
   MarkdownRunTemplate,
+  MarkupRunTemplate,
   RunsTableTemplate,
   TemplateNode,
   TextRunItem,
   TextRunTemplate,
 } from './componentFormat';
-import { isBranchingTemplate, isMarkdownItem, isRunsTable } from './componentFormat';
+import {
+  isBranchingTemplate,
+  isMarkdownItem,
+  isMarkupItem,
+  isRunsTable,
+} from './componentFormat';
 import { markdownRuns } from './markdownRuns';
+import {
+  MARKUP_OPEN_TAG_LIMIT,
+  MARKUP_PIECE_LIMIT,
+  markupRuns,
+  type TagParts,
+} from './markupRuns';
 import { defaultMonoFamily, type ResolvedTokens } from './tokens';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
@@ -152,9 +166,9 @@ function rowSize(
   return column ? { height: copy.height ?? fallback } : { width: copy.width ?? fallback };
 }
 
-/** A `runs` item that `expandRepeats` replaces with runs: a runs table or a `markdown` item. */
+/** A `runs` item that `expandRepeats` replaces with runs: a runs table, a `markdown` item or a `markup` item. */
 function isExpandedRunsItem(item: unknown): boolean {
-  return isRunsTable(item) || isMarkdownItem(item);
+  return isRunsTable(item) || isMarkdownItem(item) || isMarkupItem(item);
 }
 
 /** Does the template have any `repeat` node? */
@@ -396,11 +410,58 @@ export function expandRepeats(
       defaultMonoFamily(tokens),
     );
 
+  /** The warnings of the `markup` items, each once per drawing (an unknown tag or format name, the limits). */
+  const markupWarned = new Set<string>();
+  const warnMarkupOnce = (key: string, message: ModelMessage): void => {
+    if (markupWarned.has(key)) return;
+    markupWarned.add(key);
+    messages.push(message);
+  };
+
+  /**
+   * A `markup` item: the runs of its text through the format the component carries, read in the scope of the row it
+   * sits in. Each tag occurrence is its own attribute scope (`$m<n>_<i>:<attribute>`), copied like a runs-table row's,
+   * so a tag's expressions read only its own attributes (one not carried is empty), never the type's fields.
+   */
+  const expandMarkup = (item: MarkupRunTemplate, nodeName: string): TextRunItem[] => {
+    const text = evaluateText(item.markup, { ...values, ...extra }, '');
+    if (text === '') return [];
+    const format = component.resolvedInlineFormats?.find((f) => f.id === item.format);
+    if (format === undefined) {
+      warnMarkupOnce(
+        `format:${item.format}`,
+        templateMessage('engine.inlineFormatUnknown', { id: item.format }),
+      );
+      return [{ text }];
+    }
+    const n = counter++;
+    let occurrence = 0;
+    const result = markupRuns(text, format, (parts, attributes): TagParts => {
+      const scope = `$m${n}_${occurrence++}`;
+      const columns = referencedFields(parts);
+      for (const name of columns) extra[`${scope}:${name}`] = attributes[name] ?? null;
+      return scoped(parts, columns, scope, new Set()) as TagParts;
+    });
+    for (const name of result.unknownTags)
+      warnMarkupOnce(`tag:${name}`, templateMessage('engine.inlineTagUnknown', { name }));
+    if (result.limited)
+      warnMarkupOnce(
+        'limited',
+        templateMessage('engine.markupLimited', {
+          pieces: MARKUP_PIECE_LIMIT,
+          depth: MARKUP_OPEN_TAG_LIMIT,
+          name: nodeName,
+        }),
+      );
+    return result.runs;
+  };
+
   const expandRuns = (node: TemplateNode): TemplateNode => {
     if (node.type !== 'text' || !(node.runs ?? []).some(isExpandedRunsItem)) return node;
     const runs = (node.runs ?? []).flatMap(
       (item: TextRunItem): readonly TextRunItem[] => {
         if (isMarkdownItem(item)) return expandMarkdown(item);
+        if (isMarkupItem(item)) return expandMarkup(item, node.name ?? 'text');
         return isRunsTable(item) ? expandRunsTable(item) : [item];
       },
     );
