@@ -2,29 +2,32 @@
 // Phase FM3 (stage #1532, decisions 5, 6 and 26): the panel keeps the cost, the context, the model and the
 // effort of each session of the queue (`session kind=`, `cost`, `costs`, `custo:` line of `show`, card
 // "Queue cost"), and the child sessions are born with the table's effort, checked after creation.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 import { between, section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const BASE = '.claude/skills/implementar-fila';
 
 let dir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
+  return painelOk(args);
 }
 
 function runAt(now: string, ...args: string[]): string {
   return run('--now', now, ...args);
 }
 
+function applyShape(input: string) {
+  const r = painel(['apply', dir, '-'], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
+}
+
 function tryRun(...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(args);
 }
 
 type Entry = Record<string, unknown>;
@@ -187,15 +190,9 @@ describe('painel.py cost (FM3, decision 5)', () => {
   });
 
   it('goes in an apply, and costs does not', () => {
-    const ok = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: 'cost sess_e usd=1 ctx=50000 kind=coordenador\n',
-    });
+    const ok = applyShape('cost sess_e usd=1 ctx=50000 kind=coordenador\n');
     expect(ok.status).toBe(0);
-    const bad = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: 'costs\n',
-    });
+    const bad = applyShape('costs\n');
     expect(bad.status).toBe(2);
   });
 });
@@ -494,10 +491,7 @@ describe('painel.py cost and upgrade (findings of the closing review)', () => {
   });
 
   it('an upgrade with no change inside apply does not print alterados: twice', () => {
-    const r = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: 'upgrade\nlog "x"\n',
-    });
+    const r = applyShape('upgrade\nlog "x"\n');
     expect(r.stdout.match(/alterados:/g)).toHaveLength(1);
   });
 });
@@ -541,10 +535,7 @@ describe('painel.py: the tester ceiling of 300 thousand (TC2, decision 9 of #163
   });
 
   it('the warning comes out inside an apply, without preventing the write', () => {
-    const r = spawnSync('python3', [SCRIPT, 'apply', dir, '-'], {
-      encoding: 'utf8',
-      input: 'cost sess_e usd=1 ctx=350000 kind=testador\n',
-    });
+    const r = applyShape('cost sess_e usd=1 ctx=350000 kind=testador\n');
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/acima do teto do testador \(300 mil\): sess_e 350000/);
     expect((sessions()[0]!.cost as Entry).ctx).toBe(350000);

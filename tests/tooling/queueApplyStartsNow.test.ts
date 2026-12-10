@@ -2,26 +2,21 @@
 // Stage #2480: the writes that can free a start (`apply`, and a lone `row` that changes `stage` or `status`, or `merged`) print the
 // `começar agora:` line of `show`, computed on the state after the write, so the coordinator starts the stage in the same cycle
 // without remembering a second command. The line is printed only when it is not `nenhuma`.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-21T18:42:22Z';
 const TIMEOUT = 30_000;
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 
 let dir = '';
 
-const run = (...args: string[]): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+const run = (...args: string[]): string => painelOk(['--now', NOW, ...args]);
 const apply = (batch: string): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-    encoding: 'utf8',
-    input: batch,
-  });
+  painelOk(['--now', NOW, 'apply', dir, '-'], { input: batch });
 const line = (text: string): string =>
   text.split('\n').find((l) => l.startsWith('começar agora:')) ?? '';
 

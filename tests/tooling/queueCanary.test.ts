@@ -4,13 +4,11 @@
 // `canários:` line of `show` and the candidates that leave out a role under a canary. The panel's output is
 // Portuguese (frozen vocabulary), so the file is a guard block.
 // portuguese-guard:begin expected panel output and session kinds, frozen vocabulary of decision 16 of #741
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
+import { painel, painelOk } from '../support/painel';
 
 // Each test spawns `painel.py` several times: under the full suite's load the 5 s default is too short.
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -19,12 +17,12 @@ vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT 
 let dir = '';
 
 function runAt(now: string, ...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', now, ...args]);
 }
 
 function tryRunAt(now: string, ...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  const r = painel(['--now', now, ...args]);
+  return { code: r.code, out: r.out, err: r.err };
 }
 
 type Entry = Record<string, unknown>;

@@ -3,13 +3,12 @@
 // with `contextUsage.mjs` and writes the tokens and the limit (`min(350000, n - 80000)`) with the source; the by-hand tokens are
 // still accepted (source `manual`, or `get_session`), and `show` states the source, flags the context above the limit, the
 // by-hand measure and the stale measure (over 70 min).
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-10T10:00:00Z';
 const THRESHOLD = '367000';
 const MEDIR = ['--medir', '--threshold', THRESHOLD];
@@ -30,10 +29,8 @@ function runAt(
   const clean: NodeJS.ProcessEnv = { ...process.env };
   delete clean.CLAUDE_CODE_SESSION_ID;
   delete clean.CLAUDE_CONFIG_DIR;
-  return spawnSync('python3', [SCRIPT, '--now', now, ...args], {
-    encoding: 'utf8',
-    env: { ...clean, ...env },
-  });
+  const r = painel(['--now', now, ...args], { env: { ...clean, ...env } });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 /** Runs with the fixture transcript and the `abc` session; `sessao: false` removes the session variable. */

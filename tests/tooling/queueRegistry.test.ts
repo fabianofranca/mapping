@@ -2,7 +2,7 @@
 // Phase MQ1 (stage #4476, issue #4544): Queue registry by key (`config/queues.json`),
 // `queue-add`, `queues`, store root lookup, README per queue, `show` queue line,
 // default push paths (`queues`, `reservations`), and `pin` guard in guest folders.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,8 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-07T12:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 
@@ -24,18 +24,13 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainel(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {

@@ -2,14 +2,13 @@
 // Phase MQ4 (stage #4476, issue #4547): Slot rules across all registered queues
 // (files, `(append)`, `APPEND_ONLY`, `pair`, `formato=`, schema, exclusive, early start,
 // `dep=`), `pair` and `conflito --pasta` across queues, and `show`'s `other queues:` line.
-import { spawnSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appendOnlyList } from '../support/appendOnly';
 
-const SCRIPT = '.agents/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-07T12:00:00Z';
 const EXPIRES = '2026-12-08T12:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -19,10 +18,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {

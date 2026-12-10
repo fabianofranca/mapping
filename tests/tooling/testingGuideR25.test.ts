@@ -191,7 +191,7 @@ describe('R25.43 and R25.44: the screen folders of the guide', () => {
         .map((path) => `components/divider.json:${path}:${msg}`)
         .sort(),
     );
-  });
+  }, 30_000);
 
   it('m3-tela-st: one error, the structural type with a component', () => {
     expect(issues(st)).toEqual([

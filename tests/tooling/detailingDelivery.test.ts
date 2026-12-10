@@ -2,18 +2,19 @@
 // Phase DL5 (stage #4639): `detalhar-backlog` asks whether a group is one integrated delivery or separate stages, defaults to the
 // delivery, and plans it as workstreams (`A1`, `B1`, ..., `INT`) checked by `phase-plan --streams`. The names of the script's field,
 // flag and phase code come from a real run of `painel.py`, never from a regex over its source, so the text and the script stay in sync.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 import { PROTOCOL_TERMS } from './portugueseAllowlist';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SKILL_PATH = '.agents/skills/detalhar-backlog/SKILL.md';
 const SKILL = readFileSync(SKILL_PATH, 'utf8');
 const TIMEOUT = 30_000;
 
-const run = (args: string[], input?: string) =>
-  spawnSync('python3', [SCRIPT, ...args], { encoding: 'utf8', input });
+const run = (args: string[], input?: string) => {
+  const r = painel(args, { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
+};
 
 /** The text between two markers (the first occurrence of each). */
 function between(doc: string, from: string, to: string): string {

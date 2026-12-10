@@ -2,13 +2,12 @@
 // Phase EA2 (stage #2373): the queue skill ("Stage ficha", "3. Per stage", "Parallel", "Panel") and `docs/FLOW.md` ("For the owner,
 // in the three chats", "For the tester") carry the terms that `painel.py` prints for the early start. The terms come from a real
 // run of the script (`show`, the `meta` notes and the graph), never from a regex over its source.
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-11-20T20:00:00Z';
 const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
@@ -37,10 +36,11 @@ function subsection(doc: string, title: string): string {
 }
 
 let dir = '';
-const run = (...args: string[]): string =>
-  execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
-const raw = (...args: string[]) =>
-  spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+const run = (...args: string[]): string => painelOk(['--now', NOW, ...args]);
+const raw = (...args: string[]) => {
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
+};
 const read = (name: string): Row[] =>
   JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as Row[];
 const lineOf = (text: string, prefix: string): string =>
@@ -379,10 +379,10 @@ describe('early start in the same cycle and the `toca=` note rule (#2427)', () =
   });
 
   it('the rule is what `painel.py conflito` does: neither a standalone `(novo)` item nor a note after its path conflicts (#2428)', () => {
-    const conflito = (a: string, b: string) =>
-      spawnSync('python3', [SCRIPT, 'conflito', a, '--com', `#1=${b}`], {
-        encoding: 'utf8',
-      });
+    const conflito = (a: string, b: string) => {
+      const r = painel(['conflito', a, '--com', `#1=${b}`]);
+      return { status: r.code, stdout: r.out, stderr: r.err };
+    };
     const standalone = conflito('src/a.ts,(novo)', 'src/b.ts,(novo)');
     expect(standalone.status).toBe(0);
     expect(standalone.stdout.trim()).toBe('livre');
