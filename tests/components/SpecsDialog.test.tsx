@@ -1432,7 +1432,7 @@ describe('SpecsDialog: update to the built-in version', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
     return applySpecialization(emptyProject(), parsed.spec, { newId: () => 'LN' });
   };
-  const BUTTON = 'Update to the built-in version (v9)';
+  const BUTTON = 'Update to the built-in version (v10)';
   const setupBundled = (project: Project, readOnly = false) => {
     const harness: Harness = createHarness(project, readOnly);
     const view = renderLive(harness, (p) => (
@@ -1450,12 +1450,12 @@ describe('SpecsDialog: update to the built-in version', () => {
     const { harness, user } = setupBundled(v4Project());
     await user.click(screen.getByRole('button', { name: BUTTON }));
     const dialog = await dialogTitled('Package "Notes"', 30_000);
-    expect(within(dialog).getByText('From version 4 to 9.')).toBeTruthy();
+    expect(within(dialog).getByText('From version 4 to 10.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Update' }));
-    await screen.findByText(/updated to version 9/);
+    await screen.findByText(/updated to version 10/);
     const entry = harness.project().specializations[0];
     expect(entry?.id).toBe('notes');
-    expect(entry?.version).toBe(9);
+    expect(entry?.version).toBe(10);
     expect(
       entry?.spec?.layers.flatMap((l) => l.annotationTypes.map((x) => x.id)),
     ).toContain('text');

@@ -1335,7 +1335,16 @@ export interface ComponentFile {
 export interface ResolvedComponentField {
   readonly key: string;
   readonly type:
-    'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'table' | 'ref' | 'object';
+    | 'string'
+    | 'number'
+    | 'date'
+    | 'enum'
+    | 'color'
+    | 'icon'
+    | 'person'
+    | 'table'
+    | 'ref'
+    | 'object';
   readonly required: boolean;
   /** The field's `default`: what the inner drawing gets when the node's `values` does not give it. */
   readonly default?: FieldValue;

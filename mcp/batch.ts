@@ -83,6 +83,7 @@ import {
   loadSpecComponents,
   type ComponentCatalog,
   type ComponentType,
+  type PeopleLookup,
   type TextMeasurer,
   reorderMarking,
   isBackgroundContainer,
@@ -634,6 +635,8 @@ class Batch {
    * what the text measures replaces it (stage #2966, decision 5).
    */
   private measurer: TextMeasurer;
+  /** The project's people names the drawing reads (`LoadedProject.people`), so the layout measures `@Name`, not the email. */
+  private readonly people: PeopleLookup | undefined;
   /**
    * The measurer `laidOut` was laid out with (stage #2966, decision 6): the start one, and `measurer` whenever a flush
    * sets `laidOut`. A flush with another measurer lays out every tree: the delta compares projects, not font books.
@@ -658,6 +661,7 @@ class Batch {
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.laidOutCatalog = this.catalog;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
+    this.people = loaded.people;
     this.laidOutMeasurer = this.measurer;
   }
 
@@ -857,6 +861,7 @@ class Batch {
             this.measurer,
             true,
             this.laidOutMeasurer,
+            this.people,
           )
         : layoutAfterOperationSteps(
             this.laidOut,
@@ -865,6 +870,7 @@ class Batch {
             this.measurer,
             true,
             this.laidOutCatalog,
+            this.people,
           );
       for (;;) {
         await checkpoint(this.io.signal);
@@ -2102,9 +2108,10 @@ class Batch {
       { file: image.file, width: image.width, height: image.height },
       {
         confirmAspectChange: op.confirmAspectChange === true,
-        minSizeOf: (markingId) => componentMinSize(p, this.catalog, markingId),
+        minSizeOf: (markingId) =>
+          componentMinSize(p, this.catalog, markingId, undefined, this.people),
         minSizeAt: (markingId, density) =>
-          componentMinSize(p, this.catalog, markingId, density),
+          componentMinSize(p, this.catalog, markingId, density, this.people),
       },
     );
     if (op.source !== undefined) {
@@ -2123,7 +2130,8 @@ class Batch {
 
   /** The minimum of any marking of `p` that draws a component (`null` for a plain one), for the settle (stage #2210). */
   private minSizeOf(p: Project): (markingId: string) => Size | null {
-    return (markingId) => componentMinSize(p, this.catalog, markingId);
+    return (markingId) =>
+      componentMinSize(p, this.catalog, markingId, undefined, this.people);
   }
 
   /**
@@ -2142,8 +2150,10 @@ class Batch {
       id,
       this.measurer,
       {
-        minSizeOf: (markingId) => componentMinSize(p, this.catalog, markingId),
+        minSizeOf: (markingId) =>
+          componentMinSize(p, this.catalog, markingId, undefined, this.people),
       },
+      this.people,
     );
     const notes = warnings.map((w) => w.text);
     const rectText = (r: Rect): string => `${r.width}×${r.height} px at (${r.x}, ${r.y})`;
@@ -2473,7 +2483,10 @@ class Batch {
     if (op.at === undefined || op.inside === undefined) return null;
     const id = this.item(op.inside, 'm');
     if (natureOf(this.p, id) === 'observation') return null;
-    if (!hasComponentSlot(this.p, this.catalog, id, this.measurer)) return null;
+    if (
+      !hasComponentSlot(this.p, this.catalog, id, this.measurer, undefined, this.people)
+    )
+      return null;
     return ignoredAtNote(this.markingLabel(this.p, id));
   }
 

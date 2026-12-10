@@ -30,6 +30,8 @@ import {
 import { contentDependentAxes } from './components/sizing';
 import { resolveSizing } from './components/sizingResolve';
 import { anchorValues, drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { effectiveDensity, unitSpaceOf, unitsToPixels } from './density';
 import { slotInputsOf } from './componentSlotInputs';
 import { withContainer } from './components/container';
@@ -309,6 +311,8 @@ function sceneOfSlots(
   drawings: ComponentDrawings | undefined,
   /** `false`: the caller reads only the boxes, so the children are not assigned (`kids` comes back empty). */
   withKids = true,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): SlotScene {
   // A `screen` component takes its children whole (the drawing has no slot plan for it): no slot box.
   if (drawn.component.screen !== undefined)
@@ -339,7 +343,13 @@ function sceneOfSlots(
       kids: new Map(known.slots.map((slot) => [slot.id, []])),
     };
   }
-  const values = drawingValues(p, mc.annotation, mc.type).values;
+  const values = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
   const space = unitSpaceOf(container.rect, effectiveDensity(p, container.containerId));
   const options = { measure, idPrefix: container.id, ...drawOptions(drawn) };
   const { root } = instantiate(drawn.component, values, space.box, options);
@@ -448,6 +458,8 @@ function slotArea(
   typeId?: string,
   /** `false`: only the area and `hasSlot` are read, not `kids` (the children are not assigned). */
   withKids = true,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): SlotBox {
   const container = markingOf(p, containerId);
   const none = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -479,13 +491,14 @@ function slotArea(
     measure,
     drawings,
     withKids,
+    people,
   );
   const key = slotToUse(p, mc, scene, slotId, typeId);
   const slot = componentSlots(drawn.component).find((s) => slotKey(s) === key);
   const box =
     key === undefined ? undefined : (scene.boxes.get(key) ?? scene.revealed.get(key));
   if (slot === undefined || box === undefined) return whole;
-  return slotBoxOf(p, container, mc, drawn, slot, box, scene) ?? whole;
+  return slotBoxOf(p, container, mc, drawn, slot, box, scene, people) ?? whole;
 }
 
 /** The `SlotBox` of one slot of a drawn component (`null` when less than a pixel of it is left). */
@@ -497,12 +510,14 @@ function slotBoxOf(
   slot: ReturnType<typeof componentSlots>[number],
   box: Rect,
   scene: SlotScene,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): SlotBox | null {
   const hug = slotHugAxes(slot);
   const area = wholePixels(hugged(box, hug, container.rect), container.rect);
   if (area === null) return null;
   const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type).values,
+    drawingValues(p, mc.annotation, mc.type, DEFAULT_LABEL_TEXTS, people).values,
     drawn.container,
   );
   const density = effectiveDensity(p, container.containerId);
@@ -599,8 +614,10 @@ export function placementFitsSlot(
   measure: TextMeasurer,
   slotId?: string,
   typeId?: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): boolean {
-  const { slot, outer } = slotRoom(p, catalog, targetId, measure, slotId, typeId);
+  const { slot, outer } = slotRoom(p, catalog, targetId, measure, slotId, typeId, people);
   if (!slot.hasSlot) return false;
   // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
   if (!containsRect(hugRoom(slot, outer), rect)) return false;
@@ -621,13 +638,15 @@ function slotRoom(
   measure: TextMeasurer,
   slotId: string | undefined,
   typeId: string | undefined,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { slot: SlotBox; outer: Rect } {
   const target = markingOf(p, targetId);
   const image =
     target.containerId === null ? null : findById(p.containers, target.containerId);
   const slot = growWithContent(
-    slotArea(p, catalog, targetId, measure, slotId, undefined, typeId),
-    parentHugAxes(p, catalog, target),
+    slotArea(p, catalog, targetId, measure, slotId, undefined, typeId, true, people),
+    parentHugAxes(p, catalog, target, people),
     image,
   );
   return { slot, outer: target.rect };
@@ -654,6 +673,8 @@ export function childrenOutOfTheirSlot(
   targetId: string,
   measure: TextMeasurer,
   children: readonly SlotChildRef[],
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ReadonlySet<string> {
   const out = new Set<string>();
   const markings = projectIndex(p).markings;
@@ -665,6 +686,7 @@ export function childrenOutOfTheirSlot(
       measure,
       slotId,
       group[0]!.typeId,
+      people,
     );
     const order = new Map(slot.kids.map((kid, i) => [kid.id, i] as const));
     for (const child of group) {
@@ -718,6 +740,8 @@ export function hasComponentSlot(
   targetId: string,
   measure: TextMeasurer,
   slotId?: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): boolean {
   // The children only matter to a slot with a `max` (the count of a full slot): without one they are not assigned.
   const mc = markingComponent(p, catalog, targetId);
@@ -726,8 +750,17 @@ export function hasComponentSlot(
     typeSlots(p, mc.specId, mc.typeId, mc.component).some(
       (slot) => slot.max !== undefined,
     );
-  return slotArea(p, catalog, targetId, measure, slotId, undefined, undefined, counted)
-    .hasSlot;
+  return slotArea(
+    p,
+    catalog,
+    targetId,
+    measure,
+    slotId,
+    undefined,
+    undefined,
+    counted,
+    people,
+  ).hasSlot;
 }
 
 type PlacementArgs = Pick<
@@ -770,6 +803,8 @@ function placementSpace(
   catalog: ComponentCatalog,
   args: PlacementArgs,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): PlacementSpace {
   const { component, type, layerId } = resolveType(p, catalog, args.specId, args.typeId);
   const image =
@@ -781,8 +816,18 @@ function placementSpace(
     parent === null
       ? null
       : growWithContent(
-          slotArea(p, catalog, parent.id, measure, args.slot, args.drawings, args.typeId),
-          parentHugAxes(p, catalog, parent),
+          slotArea(
+            p,
+            catalog,
+            parent.id,
+            measure,
+            args.slot,
+            args.drawings,
+            args.typeId,
+            true,
+            people,
+          ),
+          parentHugAxes(p, catalog, parent, people),
           image,
         );
   // Without an image (canvas) and without a slot, there is no limit.
@@ -838,10 +883,18 @@ function parentHugAxes(
   p: Project,
   catalog: ComponentCatalog,
   parent: Marking | null,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { readonly width: boolean; readonly height: boolean } {
   const mc = parent === null ? null : markingComponent(p, catalog, parent.id);
   if (mc === null) return { width: false, height: false };
-  const { values } = drawingValues(p, mc.annotation, mc.type);
+  const { values } = drawingValues(
+    p,
+    mc.annotation,
+    mc.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   return contentDependentAxes(resolveSizing(mc.component, values));
 }
 
@@ -859,6 +912,8 @@ function initialValues(
   p: Project,
   space: PlacementSpace,
   args: PlacementArgs,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): FieldValues | undefined {
   const layer = projectLayerFor(p, args.specId, space.layerId);
   if (layer === null) return undefined;
@@ -898,7 +953,7 @@ function initialValues(
     }
   }
   const annotation = annotationOf(next, SCRATCH_ANNOTATION);
-  return drawingValues(next, annotation, space.type).values;
+  return drawingValues(next, annotation, space.type, DEFAULT_LABEL_TEXTS, people).values;
 }
 
 /**
@@ -955,6 +1010,8 @@ function wantedSize(
   space: PlacementSpace,
   args: PlacementArgs,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Size {
   if (args.size !== undefined) return args.size;
   const { component, density } = space;
@@ -964,7 +1021,7 @@ function wantedSize(
     height: unitsToPixels(component.size.height, density),
   };
   if (component.sizing === undefined) return nominal;
-  const values = initialValues(p, space, args);
+  const values = initialValues(p, space, args, people);
   if (values === undefined) return nominal;
   // Component with a slot and an axis that follows the content: the content is the children, which do not
   // exist yet (born at `size`; Arrange adjusts it after they come in). With no such axis (the Material 3
@@ -1043,9 +1100,11 @@ export function componentSize(
     | 'instanceAnchor'
   >,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Size {
-  const space = placementSpace(p, catalog, args, measure);
-  return fitSize(space, wantedSize(p, space, args, measure));
+  const space = placementSpace(p, catalog, args, measure, people);
+  return fitSize(space, wantedSize(p, space, args, measure, people));
 }
 
 /** R0 outside a slot: the size centered on `center` (default, the image center), clamped to the image. */
@@ -1352,9 +1411,11 @@ export function componentPlacement(
   catalog: ComponentCatalog,
   args: PlacementArgs,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Rect {
-  const space = placementSpace(p, catalog, args, measure);
-  const size = fitSize(space, wantedSize(p, space, args, measure));
+  const space = placementSpace(p, catalog, args, measure, people);
+  const size = fitSize(space, wantedSize(p, space, args, measure, people));
   const { parent, slot } = space;
   if (parent === null || slot === null) {
     const r0 = centeredRect(space, size, args.center);
@@ -1398,8 +1459,10 @@ export function placementIsFree(
     readonly rect: Rect;
   },
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): boolean {
-  const { slot, parent } = placementSpace(p, catalog, args, measure);
+  const { slot, parent } = placementSpace(p, catalog, args, measure, people);
   const target =
     parent === null || slot === null ? undefined : { parent, area: slot.area };
   return isFreeInLevel(
@@ -1488,6 +1551,8 @@ export function componentAnchoredPlacement(
     | 'pageId'
   > & { readonly anchor: MarkingAnchor },
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { readonly rect: Rect; readonly warnings: readonly ModelMessage[] } {
   const target = checkAnchorTarget(
     p,
@@ -1516,7 +1581,7 @@ export function componentAnchoredPlacement(
   // at most `ANCHOR_MEASURES` times (decision 7 of #1893). A size that depends on `$anchor.side`, `.width` and
   // `.height` converges at once; one that depends on `.x`/`.y` is born at the box it draws at, or, if it
   // never settles, at the box of the last measure.
-  let size = componentSize(p, catalog, args, measure);
+  let size = componentSize(p, catalog, args, measure, people);
   let placed = snap(size);
   for (let measured = 0; measured < ANCHOR_MEASURES; measured++) {
     const instanceAnchor = anchorValues({
@@ -1526,7 +1591,7 @@ export function componentAnchoredPlacement(
       defaults: { side: resolved.side },
       density,
     });
-    const next = componentSize(p, catalog, { ...args, instanceAnchor }, measure);
+    const next = componentSize(p, catalog, { ...args, instanceAnchor }, measure, people);
     if (next.width === size.width && next.height === size.height) break;
     size = next;
     placed = snap(size);
@@ -1559,6 +1624,8 @@ export function slotAssignment(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   parentId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): ReadonlyMap<string, string> {
   const out = new Map<string, string>();
   const parent = projectIndex(p).markings.get(parentId);
@@ -1568,7 +1635,17 @@ export function slotAssignment(
   if (mc === null || drawn === null || namedSlotsOf(p, catalog, parent).length === 0) {
     return out;
   }
-  const scene = sceneOfSlots(p, catalog, parent, mc, drawn, measure, undefined);
+  const scene = sceneOfSlots(
+    p,
+    catalog,
+    parent,
+    mc,
+    drawn,
+    measure,
+    undefined,
+    undefined,
+    people,
+  );
   for (const [key, kids] of scene.kids) for (const kid of kids) out.set(kid.id, key);
   return out;
 }
@@ -1578,9 +1655,14 @@ export function slotAssignment(
  * one to read; `undefined` otherwise. The structure operations write it
  * along with the parent when the catalog is at hand (stage #3087, decision 2).
  */
-export function slotReader(catalog: ComponentCatalog, measure: TextMeasurer): SlotReader {
+export function slotReader(
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
+): SlotReader {
   return (p, parentId, childId) =>
-    slotAssignment(p, catalog, measure, parentId).get(childId);
+    slotAssignment(p, catalog, measure, parentId, people).get(childId);
 }
 
 /**
@@ -1593,6 +1675,8 @@ function storeStructure(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   args: NewComponentArgs,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const marking = markingOf(created, args.markingId);
   const parentId = args.parentId ?? marking.parentId;
@@ -1610,7 +1694,7 @@ function storeStructure(
   const slot =
     asked !== undefined && keys.length > 0
       ? asked
-      : slotReader(catalog, measure)(staged, parentId, marking.id);
+      : slotReader(catalog, measure, people)(staged, parentId, marking.id);
   const stored: Project =
     slot === undefined
       ? staged
@@ -1637,6 +1721,8 @@ export function addComponentMarking(
   catalog: ComponentCatalog,
   args: NewComponentArgs,
   measure: TextMeasurer,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): Project {
   const { component, type, layerId } = resolveType(p, catalog, args.specId, args.typeId);
   const layer =
@@ -1667,6 +1753,7 @@ export function addComponentMarking(
         ...(args.preview ? { preview: args.preview } : {}),
       },
       measure,
+      people,
     );
   if (floating && (args.containerId !== null || args.parentId !== null)) {
     fail('invalid-space', args.typeId);
@@ -1676,8 +1763,13 @@ export function addComponentMarking(
   const rect =
     args.rect ??
     (args.anchor
-      ? componentAnchoredPlacement(p, catalog, { ...args, anchor: args.anchor }, measure)
-          .rect
+      ? componentAnchoredPlacement(
+          p,
+          catalog,
+          { ...args, anchor: args.anchor },
+          measure,
+          people,
+        ).rect
       : null) ??
     (near ? placeFloatingNear(p, near, defaultSize()) : null) ??
     componentPlacement(
@@ -1696,6 +1788,7 @@ export function addComponentMarking(
         ...(args.drawings ? { drawings: args.drawings } : {}),
       },
       measure,
+      people,
     );
   if (args.parentId !== null) {
     const parent = markingOf(p, args.parentId);
@@ -1730,7 +1823,7 @@ export function addComponentMarking(
     layerId: layer.id,
     type: { specId: args.specId, typeId: args.typeId },
   });
-  next = storeStructure(next, catalog, measure, args);
+  next = storeStructure(next, catalog, measure, args, people);
 
   next = applyPreview(
     next,
@@ -1744,7 +1837,7 @@ export function addComponentMarking(
     next = setFieldValue(next, args.annotationId, key, value);
   }
   // A new instance whose library declares size fields starts with them written (stage #3136, decision 15).
-  next = writeEmptySizeFields(next, catalog, [args.markingId]);
+  next = writeEmptySizeFields(next, catalog, [args.markingId], people);
   // The settle may have put the new one in a different space than the target: the anchor is released, the creation does not fail.
   return args.anchor ? setNewMarkingAnchor(next, args.markingId, args.anchor) : next;
 }

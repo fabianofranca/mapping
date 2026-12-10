@@ -3,11 +3,11 @@
 // a "Toca em:" against the folder's started and unmerged stages, the ones the `show` lists in `começar agora:`
 // and each `--com`, with the same calculation as the queue. Read-only: `livre` (0), `conflito: … com #N (…)` (1) or
 // `inválida: <citation> — <reason>` (2).
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 import { appendOnlyList } from '../support/appendOnly';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
@@ -19,7 +19,8 @@ const SECTION = 'docs/FLOW.md#ci-and-preview';
 let dir = '';
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {
@@ -244,10 +245,10 @@ describe('painel.py conflito (VR1, #1864)', () => {
 
   it('apply refuses conflito like the other read-only ones', () => {
     stage('#7', 'src/a.ts');
-    const r = spawnSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const p = painel(['--now', NOW, 'apply', dir, '-'], {
       input: 'conflito "src/a.ts"\n',
     });
+    const r = { status: p.code, stderr: p.err };
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('`conflito` não entra no lote');
   });

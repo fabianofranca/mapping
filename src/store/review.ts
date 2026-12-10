@@ -458,6 +458,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
           proposedComponents.value?.fontsEpoch.value ??
           session.components.fontsEpoch.value,
       ),
+      people: session.peopleLookup,
     },
   });
 
@@ -467,6 +468,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     view,
     shown: derived.proposedBase,
     read: (path) => session.readImage(path),
+    people: session.peopleLookup,
   });
   proposedComponents.value = components;
 

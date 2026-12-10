@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Phase JL1 (stage #3403, issue #3445): Config validation (`config-check`, `render-md`), job schema,
 // tier/effort/capability table, `jobs` derivation, `claude-design` check, design wait, and `apply` rejection.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { painel } from '../support/painel';
 import {
   existsSync,
   mkdirSync,
@@ -14,7 +15,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const LATER = '2026-12-01T13:30:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -28,10 +28,8 @@ type JsonObj = Record<string, unknown>;
 let root = '';
 
 function runPainelWithNow(nowIso: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', nowIso, ...args], {
-    encoding: 'utf8',
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', nowIso, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function runPainel(...args: string[]) {
@@ -39,11 +37,8 @@ function runPainel(...args: string[]) {
 }
 
 function runPainelWithInput(input: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input,
-    timeout: SUBPROCESS_TIMEOUT,
-  });
+  const r = painel(['--now', NOW, ...args], { input });
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function git(cwd: string, ...args: string[]): string {

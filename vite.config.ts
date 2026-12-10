@@ -14,6 +14,7 @@ import {
   referenceArchiveBytes,
   wasmBytes,
 } from './tests/support/mcpVitePlugins';
+import { QUEUE_TESTS } from './tests/support/queueTests';
 import TimedSequencer from './tests/support/timedSequencer';
 
 /** `VITE_CHANNEL=preview` in the build of the branch published at /preview/ (deploy.yml). */
@@ -188,6 +189,20 @@ export default defineConfig({
         },
       },
       {
+        // The queue tooling tests (`painel.py`, the queue skills' text; decision 18 of #4717): pure Node, in their own
+        // job (`queue-tests`), which CI skips on a PR that touches no queue or process file. The `app` project
+        // excludes the same list, so every file runs once. A file that needs the DOM starts with
+        // `// @vitest-environment jsdom`.
+        test: {
+          name: 'queue',
+          environment: 'node',
+          env: testEnv,
+          include: QUEUE_TESTS,
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
+      {
         // `wasm:` ids resolve here too: `tests/viewer/formatScreenSdui.test.ts` runs the real plugin in QuickJS.
         plugins: [wasmBytes()],
         test: {
@@ -207,6 +222,8 @@ export default defineConfig({
             'tests/signature/**',
             'tests/build/**',
             'tests/viewer/react*.test.tsx',
+            // Runs in the `queue` project.
+            ...QUEUE_TESTS,
             ...perfAppFiles,
           ],
           ...defaultTestTimeout,

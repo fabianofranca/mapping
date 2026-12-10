@@ -6,6 +6,8 @@ import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { parseComponentText } from './components/parseComponent';
 import { createTokenTables, type HostFonts } from './components/tokens';
 import { drawingValues } from './componentValues';
+import { DEFAULT_LABEL_TEXTS } from './refs';
+import type { PeopleLookup } from './mentions';
 import { resolveSizing, resolveWeightLimits } from './components/sizingResolve';
 import { effectiveDensity, unitsToPixels } from './density';
 import { componentForDrawing, measuringAnchor } from './drawingMode';
@@ -351,13 +353,21 @@ export function componentMinSize(
   catalog: ComponentCatalog,
   markingId: string,
   density?: number,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { width: number; height: number } | null {
   const drawn = markingComponent(p, catalog, markingId);
   if (drawn === null) return null;
   const marking = projectIndex(p).markings.get(markingId);
   const containerId = marking?.containerId ?? null;
   const scale = density ?? effectiveDensity(p, containerId);
-  const { values } = drawingValues(p, drawn.annotation, drawn.type);
+  const { values } = drawingValues(
+    p,
+    drawn.annotation,
+    drawn.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   // The same tokens (drawing mode) and reserved values (`$anchor`, direction, `$container`) the layout reads.
   const space = componentForDrawing(
     p,
@@ -392,11 +402,19 @@ export function markingHugAxes(
   p: Project,
   catalog: ComponentCatalog,
   markingId: string,
+  /** The names the drawing reads (`drawingValues`). */
+  people?: PeopleLookup,
 ): { width: boolean; height: boolean } | null {
   const drawn = markingComponent(p, catalog, markingId);
   if (drawn === null) return null;
   const marking = projectIndex(p).markings.get(markingId);
-  const { values } = drawingValues(p, drawn.annotation, drawn.type);
+  const { values } = drawingValues(
+    p,
+    drawn.annotation,
+    drawn.type,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  );
   const space = componentForDrawing(
     p,
     drawn.component,

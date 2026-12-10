@@ -2,14 +2,13 @@
 // Phase FM7 (stage #1532, decisions 17 and 25): hot switch on the existing panel (`upgrade`) and optional migration
 // to a new panel (`import`, `importar=`). The old folder is built here, in the format of the current panel (the three JSON
 // files with no new field: no `exclusive` on the rows and no `sessions`, `requests`, `rules`, `roles` or `unpublished`).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { painel, painelOk } from '../support/painel';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { section } from '../support/textSlice';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const SKILL = '.claude/skills/implementar-fila/SKILL.md';
 const NOW = '2026-11-11T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
@@ -22,11 +21,12 @@ let oldDir = '';
 let newDir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function runRaw(...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', NOW, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function json(dir: string, name: string): Row[] {

@@ -3,6 +3,7 @@ import {
   type DrawingModeMap,
   type ComponentCatalog,
   type ComponentDrawing,
+  type PeopleLookup,
   type Project,
   type ReadingDirection,
 } from '../../src/model';
@@ -21,6 +22,8 @@ export interface DrawingSource {
   readonly project: Project;
   readonly catalog: ComponentCatalog;
   readonly fonts?: FontBook;
+  /** The people's names the drawing reads (`LoadedProject.people`): a mention draws `@Name`. */
+  readonly people?: PeopleLookup;
   /** Finds and decodes the package images the drawings cite; absent = every package image is the placeholder. */
   readonly images?: ImageResolver;
 }
@@ -107,7 +110,15 @@ function selectDrawings(
     options.direction === undefined ? moded : withDirection(moded, options.direction);
   // Only this container's drawings are built (stage #3560, decision 10): a render does not pay for its siblings.
   const selected = [
-    ...cache(project, source.catalog, measure, 0, undefined, containerId).values(),
+    ...cache(
+      project,
+      source.catalog,
+      measure,
+      0,
+      undefined,
+      containerId,
+      source.people,
+    ).values(),
   ].filter(
     (d) =>
       d.containerId === containerId &&

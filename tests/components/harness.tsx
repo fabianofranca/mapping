@@ -33,12 +33,16 @@ export function createHarness(
     readonly libraryIssues?: LibraryIssues;
     /** The editing state: `true` (Edit, where the tests exercise the gestures) unless asked. */
     readonly editing?: boolean;
+    /** The project copy (where per-device memory is kept); a test that reads it asks for its own. */
+    readonly copyId?: string;
   } = {},
 ): Harness {
   const session = openSession({
     // `copyId`: every session receives the copy (8.4); without it the review logs in the Diagnostics.
     // pt-BR kept: shared fixture data asserted by tests/components (folder name 'projeto')
-    storage: createFolderStorage(new MemoryDirectory('projeto'), { copyId: 'harness' }),
+    storage: createFolderStorage(new MemoryDirectory('projeto'), {
+      copyId: extra.copyId ?? 'harness',
+    }),
     project,
     readOnly,
     ...(extra.libraryIssues ? { libraryIssues: extra.libraryIssues } : {}),

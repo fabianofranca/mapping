@@ -5,6 +5,7 @@ import type {
   ComponentDrawings,
   MarkingVisibility,
   Placement,
+  PersonColor,
   Project,
   Rect,
   ResizeAxes,
@@ -160,6 +161,12 @@ export interface RemovedGhost {
   readonly drawings: ComponentDrawings;
 }
 
+/** The markings that get a mention ring and the current person's color name (stage #4149, MN7). */
+export interface MentionRingFrame {
+  readonly markings: readonly string[];
+  readonly color: PersonColor;
+}
+
 /** Everything a frame draws. Changing any item schedules a new frame. */
 export interface Frame {
   readonly project: Project | null;
@@ -243,6 +250,11 @@ export interface Frame {
    * The same object while the project does not change: pan and zoom do not recompute it.
    */
   readonly arrivals?: ArrivalMarks | null;
+  /**
+   * The rings of the markings with a new mention or assignment (stage #4149, MN7); `null` or absent when there is none.
+   * Derived only from the project, the inbox and the view, so pan and zoom do not change it.
+   */
+  readonly mentionRings?: MentionRingFrame | null;
   /**
    * Quick review (stage #1932, QR2); `null` or absent without one. Derived only from the quick
    * review and the committed project, so pan and zoom do not change it.

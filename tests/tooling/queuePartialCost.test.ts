@@ -1,15 +1,15 @@
+// @vitest-environment jsdom
 // Phase GW5 (stage #2293, decisions 12 to 14): the cost of an imported stage is partial (`meta.partialCost`, written by
 // `import`), `costs` marks it, the per-stage medians and `outliers` leave it out, the page shows `(partial)`, and
 // `painel.py cost` refuses a `ctx` in thousands. The panel's output is Portuguese (frozen vocabulary), so the file is a
 // guard block.
 // portuguese-guard:begin expected panel output and session kinds, frozen vocabulary of decision 16 of #741
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { painel, painelOk } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const PAGE = '.claude/skills/implementar-fila/painel/index.html';
 const NOW = '2026-11-12T10:00:00Z';
 const TOKENS = 150000;
@@ -25,15 +25,11 @@ let dir = '';
 let oldDir = '';
 
 function run(...args: string[]): string {
-  return execFileSync('python3', [SCRIPT, '--now', NOW, ...args], { encoding: 'utf8' });
+  return painelOk(['--now', NOW, ...args]);
 }
 
 function tryRun(...args: string[]) {
-  const r = spawnSync('python3', [SCRIPT, '--now', NOW, ...args], {
-    encoding: 'utf8',
-    input: '',
-  });
-  return { code: r.status, out: r.stdout, err: r.stderr };
+  return painel(['--now', NOW, ...args], { input: '' });
 }
 
 function json(where: string, name: string): Row[] {
@@ -366,10 +362,10 @@ describe('painel.py cost refuses a ctx in thousands (decision 14)', () => {
 
   it('inside apply it is an Erro with the line number and writes nothing', () => {
     const before = readFileSync(path.join(dir, 'meta.json'), 'utf8');
-    const r = spawnSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-      encoding: 'utf8',
+    const applied = painel(['--now', NOW, 'apply', dir, '-'], {
       input: 'log ok\ncost s1 usd=1 ctx=324\n',
     });
+    const r = { status: applied.code, stdout: applied.out, stderr: applied.err };
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/linha 2\b/);
     expect(r.stderr).toContain('not thousands: 324');

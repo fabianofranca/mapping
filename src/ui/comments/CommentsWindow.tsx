@@ -27,6 +27,7 @@ import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { navigateTo } from '../pageNavigation';
 import { anchorLabel } from './anchorLabel';
 import { Icon } from '../icons';
+import { MentionsDialog } from '../MentionsDialog';
 import { BulkDeleteDialog } from './BulkDeleteDialog';
 import { summaryText } from './commentsText';
 import { relativeTime } from './relativeTime';
@@ -77,13 +78,38 @@ function anchorOfSelection(selection: Selection): ThreadAnchor | null {
     : { kind: selection.kind, id: selection.id };
 }
 
-/** New thread and the ⋯ menu (Delete threads…), in the window header. */
+/**
+ * The Mentions button (stage #4149, MN6, decision 22): the count of new items, and it opens "Mentions to you". Hidden
+ * with no current person (nobody to mention) and where the device keeps no memory.
+ */
+function MentionsButton() {
+  const { mentions } = useEditor();
+  const [open, setOpen] = useState(false);
+  if (mentions.email.value === null) return null;
+  const count = mentions.newCount.value;
+  return (
+    <>
+      <Button
+        size="sm"
+        aria-label={count > 0 ? t('mentions.buttonCount', { count }) : undefined}
+        onClick={() => setOpen(true)}
+      >
+        {t('mentions.button')}
+        {count > 0 && <span class="comments-mentions-count">{count}</span>}
+      </Button>
+      {open && <MentionsDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Mentions, New thread and the ⋯ menu (Delete threads…), in the window header. */
 export function CommentsHeaderActions() {
   const { ui, review, session } = useEditor();
   const access = useAccess();
   const [bulk, setBulk] = useState(false);
   const project = review.derived.shownProject.value;
-  if (!project || access.reviewing) return null;
+  if (!project) return null;
+  if (access.reviewing) return <MentionsButton />;
   // An item of another page (the selection survives a page switch) is not in the shown project.
   const selected = resolveSelection(project, ui.selection.value) !== null;
   const anchor = selected ? anchorOfSelection(ui.selection.value) : null;
@@ -91,6 +117,7 @@ export function CommentsHeaderActions() {
   const newTitle = access.readOnly ? t('comments.error.readOnly') : hint;
   return (
     <>
+      <MentionsButton />
       <Button
         size="sm"
         disabled={anchor === null || access.readOnly}

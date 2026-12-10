@@ -14,6 +14,7 @@ import {
   type AnchorResolution,
   type CitationContext,
   type CitationProposal,
+  type PeopleLookup,
   type PinGroup,
   type Project,
   type Thread,
@@ -54,6 +55,11 @@ export interface ThreadSources {
    * only shows while that page is open. Without it, no page filters the pins.
    */
   readonly pageId?: ReadonlySignal<string | undefined>;
+  /**
+   * The people's current names (`session.peopleLookup`, stage #4149, MN5): the text filter of the Comments window
+   * finds a mention by the `@Name` the message shows. Without it, by `@email`.
+   */
+  readonly people?: ReadonlySignal<PeopleLookup>;
 }
 
 export interface ThreadDerived {
@@ -206,6 +212,7 @@ export function createThreadDerived(
         status: ui.commentsStatus.value,
         ...(user === '' ? {} : { user }),
         text: ui.commentsText.value,
+        ...(sources.people === undefined ? {} : { people: sources.people.value }),
         ...(selected === null
           ? {}
           : { selection: { itemId: selected.id, cites: citesByThread.value } }),

@@ -3,13 +3,12 @@
 // the coordinator's classifier must check (a candidate held only by file, `show` and the outputs of `apply`, `row` and `merged`), never
 // one it cannot free and never again a pair already judged `real` (or still being checked); and the `freed` field of a row that started
 // because of a marker or a release.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { painel } from '../support/painel';
 
-const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-04T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const C = 'tests/x.test.ts';
@@ -28,7 +27,8 @@ type Entry = { free?: string[]; real?: string[]; checkingAt?: string };
 let dir = '';
 
 function runAt(now: string, ...args: string[]) {
-  return spawnSync('python3', [SCRIPT, '--now', now, ...args], { encoding: 'utf8' });
+  const r = painel(['--now', now, ...args]);
+  return { status: r.code, stdout: r.out, stderr: r.err };
 }
 
 function run(...args: string[]): string {
@@ -246,11 +246,10 @@ describe('painel.py — where check conflicts: is printed (FC3, #4097)', () => {
       started('#10', C);
       stage('#20', C);
 
-      const batch = (input: string) =>
-        spawnSync('python3', [SCRIPT, '--now', NOW, 'apply', dir, '-'], {
-          encoding: 'utf8',
-          input,
-        });
+      const batch = (input: string) => {
+        const r = painel(['--now', NOW, 'apply', dir, '-'], { input });
+        return { status: r.code, stdout: r.out, stderr: r.err };
+      };
       const applied = batch('log "a cycle"\n');
       expect(applied.status, applied.stderr).toBe(0);
       expect(line(applied.stdout, CHECK_LINE)).toBe(`${CHECK_LINE} #20 with #10: ${C}`);

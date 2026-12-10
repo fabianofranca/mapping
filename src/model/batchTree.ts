@@ -226,7 +226,7 @@ function simpleProblem(
   field: SpecSimpleColumn,
   value: JsonValue,
 ): TreeProblem | null {
-  if (isEmptyValue(value)) return null;
+  if (isEmptyValue(value, field)) return null;
   const bad = checkSimpleValue(field, value);
   if (bad === null) return null;
   return problemAt(

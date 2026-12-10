@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { between, section } from '../support/textSlice';
 import {
   GATILHO,
@@ -37,6 +37,9 @@ import {
 } from '../../scripts/ci/contextGuard.mjs';
 // @ts-expect-error .mjs module without type declarations
 import { AUTOCOMPACT_MARGIN } from '../../scripts/ci/contextUsage.mjs';
+
+// Most cases spawn `scripts/ci/contextGuard.mjs`: under the full suite's load the 5 s default is too short.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const TRIGGER = GATILHO as number;
 const HANDOVER = HANDOVER_LIMIT as number;

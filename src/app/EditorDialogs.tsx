@@ -32,11 +32,13 @@ import { FormatExportDialog } from './FormatExportDialog';
 import { FormatImportDialog } from './FormatImportDialog';
 import { runFormat } from './formatRunner';
 import {
+  useMentionsOpener,
   useWhoAreYouOpener,
   type EditorDialog,
   type EditorDialogs as Dialogs,
 } from './useEditorDialogs';
 import { PeopleDialog, ProfileDialog } from '../ui/people/PeopleDialog';
+import { MentionsDialog } from '../ui/MentionsDialog';
 import { WhoAreYouDialog } from '../ui/people/WhoAreYouDialog';
 import { Button } from '../ui/controls';
 import { ExitReviewDialog } from '../ui/review/ExitReviewDialog';
@@ -135,6 +137,8 @@ function renderDialog(
       );
     case 'whoAreYou':
       return <WhoAreYouDialog onClose={close} />;
+    case 'mentions':
+      return <MentionsDialog onClose={close} />;
     case 'people':
       return (
         <PeopleDialog
@@ -465,6 +469,7 @@ export function EditorDialogs(props: EditorDialogsProps) {
   // A "Move to page" that cut arrows or anchors (right-click menu, Details): the dialog lists them.
   const refusal = ctx.moveRefusal.value;
   useWhoAreYouOpener(props.dialogs);
+  useMentionsOpener(props.dialogs);
   useEffect(() => {
     if (refusal === null) return;
     ctx.moveRefusal.value = null;
