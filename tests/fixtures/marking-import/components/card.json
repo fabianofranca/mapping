@@ -1,0 +1,28 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "card",
+  "name": "Card",
+  "size": { "width": 300, "height": 200 },
+  "preview": { "title": "Card" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Card" },
+        "font": { "size": 16, "weight": 500 },
+        "width": "hug",
+        "anchors": { "left": 8, "top": 8 }
+      },
+      {
+        "type": "slot",
+        "id": "rows",
+        "anchors": { "left": 0, "right": 0, "top": 36, "bottom": 0 },
+        "layout": { "type": "column", "padding": 8, "gap": 8, "align": "start" }
+      }
+    ]
+  }
+}

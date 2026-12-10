@@ -187,7 +187,7 @@ import {
 import { prepareImage } from './imagePrepare';
 import { isBlindOperation, isPlainCreation } from './batchLayoutFlush';
 import { Refs } from './items';
-import { containersNamed } from './markingList';
+import { containersNamed, findMarking } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
 import { measuredTree, planMeasured } from './importMeasured';
 import {
@@ -215,6 +215,8 @@ import {
   findFileFormat,
   formatProjection,
   parseFormat,
+  type FormatTarget,
+  type FoundFormat,
   type PluginReader,
 } from './formatTools';
 import { containerClassIssueView } from './views';
@@ -354,6 +356,8 @@ export interface FormatImportResult {
   readonly format: string;
   readonly updated: readonly { readonly kind: CreatedKind; readonly id: string }[];
   readonly warnings: readonly string[];
+  /** The id of the marking the file was read into (`import_format` with `marking`). */
+  readonly marking?: string;
 }
 
 /** Role cleared by the owner change in `update_annotation`: becomes the `role-cleared` warning. */
@@ -2654,12 +2658,12 @@ class Batch {
   ): Promise<Step> {
     const found = findFileFormat(this.p, op.format);
     const notes: string[] = [];
-    const containerId = this.formatTarget(op, found.format.scope ?? 'project', notes);
+    const target = this.formatTarget(op, found, notes);
     const text = await importText(op, found.format.extension, this.io);
     const input = formatProjection(
       { ...this.loaded, project: this.p, catalog: this.catalog },
       found,
-      containerId === undefined ? {} : { container: containerId },
+      target,
       true,
     );
     const result = await parseFormat(found, text, input, this.readPlugin);
@@ -2675,6 +2679,10 @@ class Batch {
     );
     const made = (kind: CreatedKind) =>
       applied.created.filter((c) => c.kind === kind).length;
+    const into =
+      target.marking === undefined
+        ? ''
+        : ` into "${this.markingLabel(this.p, target.marking)}"`;
     return {
       project: applied.project,
       notes: [...notes, ...applied.notes],
@@ -2683,26 +2691,43 @@ class Batch {
         format: found.ref,
         updated: applied.updated,
         warnings: result.warnings ?? [],
+        ...(target.marking === undefined ? {} : { marking: target.marking }),
       },
-      description: `Import ${found.ref} (${found.format.name}): ${made('i')} container(s), ${made('m')} marking(s) and ${made('a')} annotation(s) created, ${applied.updated.length} updated`,
+      description: `Import ${found.ref} (${found.format.name})${into}: ${made('i')} container(s), ${made('m')} marking(s) and ${made('a')} annotation(s) created, ${applied.updated.length} updated`,
     };
   }
 
-  /** The target container of a format with scope `container` (optional: without it `parse` creates one); a `container` given to scope `project` is ignored with a note. */
+  /**
+   * The target of an `import_format`: the container of a format with scope `container` (optional: without it `parse`
+   * creates one) or the marking of one with scope `marking` (optional too: without it `parse` creates what it reads).
+   * An argument the scope does not use is ignored with a note.
+   */
   private formatTarget(
     op: Extract<Operation, { op: 'import_format' }>,
-    scope: FileFormatScope,
+    found: FoundFormat,
     notes: string[],
-  ): string | undefined {
+  ): FormatTarget {
+    const scope: FileFormatScope = found.format.scope ?? 'project';
+    if (op.marking !== undefined && scope !== 'marking') {
+      notes.push(`\`marking\` was ignored: ${found.ref} has scope ${scope}`);
+    }
     if (scope === 'container') {
-      // Without `container` the plugin gets `target: null` and creates the container it reads.
-      return op.container === undefined ? undefined : this.containerItem(op.container);
+      return op.container === undefined
+        ? {}
+        : { container: this.containerItem(op.container) };
     }
     if (op.container !== undefined) {
-      // Scope `marking` runs with no target (`parse` gets `target: null`); scope `project` exports the whole project.
       notes.push(`\`container\` was ignored: ${op.format} has scope ${scope}`);
     }
-    return undefined;
+    return scope === 'marking' && op.marking !== undefined
+      ? { marking: this.markingTarget(op.marking) }
+      : {};
+  }
+
+  /** A marking by reference, code, id, alias or a name only one marking has (the rules of `export_format`); an arrow is `wrong-kind`. */
+  private markingTarget(text: string): string {
+    if (text.trim().startsWith('$')) return this.item(text, 'm');
+    return this.rules(() => findMarking(this.refs(), text).id);
   }
 
   /**

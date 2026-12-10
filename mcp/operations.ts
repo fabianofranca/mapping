@@ -1029,6 +1029,12 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         'Container the file is about (reference, id, name or alias `$name`): required by a format with scope `container`, ignored with a warning by one with scope `project`.',
       ),
+    marking: z
+      .string()
+      .optional()
+      .describe(
+        'Marking the file is read into (reference, code, id, alias `$name` of an earlier operation, or a name only one marking has), for a format with scope `marking`: its `parse` gets that marking and its descendants as `target` and updates what it matches. Without it the plugin creates what it reads (`target: null`). Ignored with a warning by a format with another scope. An arrow is `wrong-kind`, a shared name `ambiguous-ref`.',
+      ),
     page: page
       .optional()
       .describe(
