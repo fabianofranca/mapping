@@ -1141,6 +1141,14 @@ export const templatePtBR: {
     'O componente se sobrepõe a um irmão em {width} x {height} unidades, mais do que as {max} unidades permitidas.',
   'model.design.overlap.hint':
     'Afaste os dois componentes, ou faça um deles flutuar sobre os outros de propósito.',
+  'model.design.contrast-parts-low.border':
+    'A borda do controle tem contraste de {ratio}:1 ({color} sobre {background}), abaixo dos {min}:1 que a regra pede.',
+  'model.design.contrast-parts-low.fill':
+    'O preenchimento do controle tem contraste de {ratio}:1 ({color} sobre {background}), abaixo dos {min}:1 que a regra pede.',
+  'model.design.contrast-parts-low.icon':
+    'O ícone do controle tem contraste de {ratio}:1 ({color} sobre {background}), abaixo dos {min}:1 que a regra pede.',
+  'model.design.contrast-parts-low.hint':
+    'Escureça a borda ou o ícone, ou preencha o controle, até a razão contra o que está ao redor chegar ao mínimo; a regra não cobre controles inativos nem decoração pura, então, se for o caso, diga isso na justificativa.',
   'model.design.accessible-label-missing.control':
     'O controle não tem nome acessível: o campo "{key}" está vazio.',
   'model.design.accessible-label-missing.part':
@@ -1156,6 +1164,10 @@ export const templatePtBR: {
     '{count} texto fica sobre um gradiente, uma imagem ou um modo de mesclagem, então a cor atrás dele é desconhecida e o contraste dele não foi avaliado.',
   'model.design.skip.backdrop-unknown.many':
     '{count} textos ficam sobre um gradiente, uma imagem ou um modo de mesclagem, então a cor atrás deles é desconhecida e o contraste deles não foi avaliado.',
+  'model.design.skip.parts-backdrop-unknown.one':
+    '{count} controle fica sobre um gradiente, uma imagem ou um modo de mesclagem (ou pinta a borda ou o ícone com um), então o contraste dele contra o que está ao redor não foi avaliado.',
+  'model.design.skip.parts-backdrop-unknown.many':
+    '{count} controles ficam sobre um gradiente, uma imagem ou um modo de mesclagem (ou pintam a borda ou o ícone com um), então o contraste deles contra o que está ao redor não foi avaliado.',
   'model.design.skip.unknown-input.actions':
     'As ações primárias da biblioteca são desconhecidas: ela não declara {input} e nenhuma pode ser inferida dos seus tipos. Declare {input} na especialização; {tool} com {draft} a escreve.',
   'model.design.skip.unknown-input.roles':

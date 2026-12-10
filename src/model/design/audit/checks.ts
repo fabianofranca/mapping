@@ -5,6 +5,7 @@ import { alignmentNearMiss } from './alignment';
 import { contrastLow } from './contrast';
 import { edgeCrowded } from './margin';
 import { overlap } from './overlap';
+import { contrastPartsLow } from './partsContrast';
 import type { ActiveRule, DesignLibrary } from './scope';
 import { spacingInconsistent, spacingOffScale, spacingProximity } from './spacing';
 import { textTooSmall, typeScale } from './typography';
@@ -40,6 +41,7 @@ export const DESIGN_CHECKS: readonly DesignCheck[] = [
   { code: 'touch-target-overlap', rules: ['layout.touch-target'] },
   { code: 'accessible-label-missing', rules: ['accessibility.accessible-name'] },
   { code: 'overlap', rules: ['layout.no-overlap'] },
+  { code: 'contrast-parts-low', rules: ['color.non-text-contrast'] },
 ];
 
 /** The check of a code, or `undefined`. */
@@ -81,7 +83,7 @@ export function runOf(result: readonly DesignFinding[] | CheckRun): CheckRun {
 
 /**
  * The registered runners, by check code: the four spacing checks of DA2, the alignment and primary-action checks of
- * DA3, the contrast, text-size and type-scale checks of DA4 and the overlap check of C1. The accessibility ones run
+ * DA3, the contrast, text-size and type-scale checks of DA4 and the overlap check of C1 and the parts-contrast check of C2. The accessibility ones run
  * through the adapter of `accessibility.ts`, not here.
  */
 export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map<string, CheckRunner>([
@@ -95,6 +97,7 @@ export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map<string, CheckRunn
   ['text-too-small', textTooSmall],
   ['type-scale', typeScale],
   ['overlap', overlap],
+  ['contrast-parts-low', contrastPartsLow],
 ]);
 
 /** A check's reading of the library values it needs: the skip when one is `unknown`, `undefined` when it can run. */

@@ -175,7 +175,7 @@ function judgeMode(
 }
 
 /** The modes the check reads: the effective one first, then the context's other modes without repeats. */
-function modesOf(
+export function modesOf(
   input: CheckInput,
 ): readonly { mode: DrawingMode; drawings: ComponentDrawings; pinned?: DrawingMode }[] {
   const effective = effectiveDrawingMode(input.project, input.containerId) ?? {};
@@ -189,7 +189,7 @@ function modesOf(
 }
 
 /** The ratio as people read it: two decimals, never rounded up to the minimum it is under. */
-function shownRatio(ratio: number, min: number): number {
+export function shownRatio(ratio: number, min: number): number {
   const rounded = Math.round(ratio * 100) / 100;
   return rounded >= min ? Math.floor(ratio * 100) / 100 : rounded;
 }

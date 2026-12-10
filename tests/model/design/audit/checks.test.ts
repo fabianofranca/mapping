@@ -24,7 +24,7 @@ const finding = (over: Partial<DesignFinding> = {}): DesignFinding => ({
 });
 
 describe('DESIGN_CHECKS', () => {
-  it('has the thirteen codes in the order of decision 2 and decision 14 of #3637', () => {
+  it('has the fourteen codes in the order of decision 2 and decisions 14 and 15 of #3637', () => {
     expect(DESIGN_CHECKS.map((c) => c.code)).toEqual([
       'spacing-off-scale',
       'spacing-inconsistent',
@@ -39,6 +39,7 @@ describe('DESIGN_CHECKS', () => {
       'touch-target-overlap',
       'accessible-label-missing',
       'overlap',
+      'contrast-parts-low',
     ]);
   });
 
@@ -86,6 +87,7 @@ describe('DESIGN_CHECKS', () => {
       'text-too-small',
       'type-scale',
       'overlap',
+      'contrast-parts-low',
     ]);
   });
 });

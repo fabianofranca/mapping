@@ -115,6 +115,15 @@ export const designMessages = {
     'The component overlaps a sibling by {width} x {height} units, more than the {max} units allowed.',
   'design.overlap.hint':
     'Move the two components apart, or make one of them float over the others on purpose.',
+  // contrast-parts-low
+  'design.contrast-parts-low.border':
+    'The border of the control has a contrast of {ratio}:1 ({color} on {background}), below the {min}:1 the rule asks for.',
+  'design.contrast-parts-low.fill':
+    'The fill of the control has a contrast of {ratio}:1 ({color} on {background}), below the {min}:1 the rule asks for.',
+  'design.contrast-parts-low.icon':
+    'The icon of the control has a contrast of {ratio}:1 ({color} on {background}), below the {min}:1 the rule asks for.',
+  'design.contrast-parts-low.hint':
+    'Darken the border or the icon, or fill the control, until the ratio against what is around it reaches the minimum; the rule does not cover inactive controls or pure decoration, so if that is what this is, say so in the rationale.',
   // accessible-label-missing: the control or one part of it
   'design.accessible-label-missing.control':
     'The control has no accessible name: the field "{key}" is empty.',
@@ -131,6 +140,10 @@ export const designMessages = {
     '{count} text sits over a gradient, an image or a blend mode, so the color behind it is unknown and its contrast was not judged.',
   'design.skip.backdrop-unknown.many':
     '{count} texts sit over a gradient, an image or a blend mode, so the color behind them is unknown and their contrast was not judged.',
+  'design.skip.parts-backdrop-unknown.one':
+    '{count} control sits over a gradient, an image or a blend mode (or paints its border or icon with one), so its contrast against what is around it was not judged.',
+  'design.skip.parts-backdrop-unknown.many':
+    '{count} controls sit over a gradient, an image or a blend mode (or paint their border or icon with one), so their contrast against what is around them was not judged.',
   'design.skip.unknown-input.actions':
     'The primary actions of the library are unknown: it declares no {input} and none can be inferred from its types. Declare {input} in the specialization; {tool} with {draft} writes it.',
   'design.skip.unknown-input.roles':

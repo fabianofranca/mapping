@@ -172,7 +172,7 @@ describe('DESIGN_RULES', () => {
       'forms.primary-at-end': ['actions.primary'],
     });
   });
-  it('pins the audit lists of the thirteen checks', () => {
+  it('pins the audit lists of the fourteen checks', () => {
     const withAudit = DESIGN_RULES.filter((r) => r.audit.length > 0);
     expect(Object.fromEntries(withAudit.map((r) => [r.id, r.audit]))).toEqual({
       'spacing.scale': ['spacing-off-scale'],
@@ -182,6 +182,7 @@ describe('DESIGN_RULES', () => {
       'alignment.near-miss': ['alignment-near-miss'],
       'hierarchy.one-primary-action': ['primary-action-count'],
       'color.text-contrast': ['contrast-low'],
+      'color.non-text-contrast': ['contrast-parts-low'],
       'typography.min-size': ['text-too-small'],
       'typography.max-sizes': ['type-scale'],
       'typography.roles-only': ['type-scale'],

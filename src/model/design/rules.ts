@@ -230,7 +230,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'The parts that identify a control or its state, and meaningful graphics, have a contrast of at least 3:1 against what is next to them.',
     { min: 3 },
     [],
-    [],
+    ['contrast-parts-low'],
   ),
   /* @__PURE__ */ rule(
     'color.not-only-signal',
