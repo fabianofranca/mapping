@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { shortHash } from '../../storage/git/history';
 import type { GitHistory } from '../../store/gitHistory';
-import { Button, IconButton, Tooltip } from '../controls';
+import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
+import { MergeBranchDialog } from './MergeBranchDialog';
 import { NewBranchDialog } from './NewBranchDialog';
 
 // The branch strip of the History window (stage #4763, GW2): the branch `HEAD` is on, Refresh and
@@ -35,26 +36,30 @@ function BranchInfo({ history }: { readonly history: GitHistory }) {
   );
 }
 
-/** New branch… and Merge branch… (GW4 enables it): only where the app can write. */
-function WriteActions({ onNew }: { readonly onNew: () => void }) {
+/** New branch… and Merge branch…: only where the app can write. */
+function WriteActions({
+  onNew,
+  onMerge,
+}: {
+  readonly onNew: () => void;
+  readonly onMerge: () => void;
+}) {
   return (
     <>
       <Button size="sm" onClick={onNew}>
         <Icon name="branch" />
         {t('history.branch.new')}
       </Button>
-      <Tooltip label={t('history.branch.mergeLater')}>
-        <Button size="sm" disabled>
-          <Icon name="merge" />
-          {t('history.branch.merge')}
-        </Button>
-      </Tooltip>
+      <Button size="sm" data-history-merge onClick={onMerge}>
+        <Icon name="merge" />
+        {t('history.branch.merge')}
+      </Button>
     </>
   );
 }
 
 export function HistoryBranchBar({ history }: { readonly history: GitHistory }) {
-  const [dialog, setDialog] = useState(false);
+  const [dialog, setDialog] = useState<'new' | 'merge' | null>(null);
   const branch = history.branch.value;
   return (
     <div
@@ -71,9 +76,19 @@ export function HistoryBranchBar({ history }: { readonly history: GitHistory }) 
           data-history-refresh
           onClick={() => void history.refresh({ force: true })}
         />
-        {history.canWrite.value && <WriteActions onNew={() => setDialog(true)} />}
+        {history.canWrite.value && (
+          <WriteActions
+            onNew={() => setDialog('new')}
+            onMerge={() => setDialog('merge')}
+          />
+        )}
       </div>
-      {dialog && <NewBranchDialog history={history} onClose={() => setDialog(false)} />}
+      {dialog === 'new' && (
+        <NewBranchDialog history={history} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'merge' && (
+        <MergeBranchDialog history={history} onClose={() => setDialog(null)} />
+      )}
     </div>
   );
 }

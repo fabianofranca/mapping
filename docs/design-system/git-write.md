@@ -10,3 +10,8 @@
 - **Commit…** button (`Button`, `size="sm"`, `data-commit-open`, class `history-row-commit`) at the end of the Uncommitted changes row, shown only where the app can write.
 - **"N files"** summary on the Uncommitted changes row when only files changed (`filesSummary`).
 - CSS in `src/theme/panels.css` for `.history-row-commit`, `.commit-files`, `.commit-file*`, `.commit-outside` and `.commit-author`, tokens only.
+- **`MergeBranchDialog`** (new, `src/ui/history/MergeBranchDialog.tsx`, `size="md"`): the steps strip (`ol`, `aria-current="step"`), a `TextField` filter, a `group` of rows (`role="button"`, `aria-pressed` for the picked one) grouped by `group` (Local, then Remote · `<remote>`; empty sections omitted), the preview panel and the footer (discard note, `Button` Cancel, primary `Button` Prepare merge, inside a `Tooltip` when the plan is ready). Row info loads one row at a time. `data-merge-branch` (display name), `data-merge-ahead`, `data-merge-capped` and `data-merge-merged` on each row; `data-merge-preview` with `data-merge-status` (`ready|terminal|refused|error`), `data-merge-direct`, `data-merge-conflicts` and `data-merge-outside` on the preview; `data-merge-prepare` on Prepare merge.
+- **`MergeInTerminalDialog`** (new, `src/ui/history/MergeInTerminalDialog.tsx`, `size="md"`): the reasons list and four steps with `pre` command blocks, each with a `Button` Copy (`data-merge-copy`, label becomes "Copied"); `data-merge-terminal` on the root; Close `Button` only.
+- **Merge branch…** button enabled wherever **New branch…** is (`data-history-merge`); it opens `MergeBranchDialog`.
+- **Icon** `commit` is now used on the **Commit…** button of the Uncommitted changes row.
+- CSS in `src/theme/panels.css` for `.merge-*`, tokens only.

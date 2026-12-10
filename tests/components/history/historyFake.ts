@@ -87,6 +87,8 @@ export interface FakeHistory extends GitHistory {
     createBranch: ReturnType<typeof vi.fn>;
     commitPlan: ReturnType<typeof vi.fn>;
     commit: ReturnType<typeof vi.fn>;
+    mergeRowInfo: ReturnType<typeof vi.fn>;
+    planMerge: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -124,6 +126,10 @@ export function fakeHistory(
     commitPlan: vi.fn(() => Promise.resolve(DEFAULT_PLAN)),
     commit: vi.fn(() =>
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
+    ),
+    mergeRowInfo: vi.fn(() => Promise.resolve(null)),
+    planMerge: vi.fn((candidate: unknown) =>
+      Promise.resolve({ status: 'error', candidate }),
     ),
   };
   return {

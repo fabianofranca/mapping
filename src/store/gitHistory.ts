@@ -29,6 +29,15 @@ import {
   type NewBranchRequest,
 } from './gitNewBranch';
 import {
+  createMergeRowReader,
+  planMergeSafely,
+  randomSuffix,
+  type MergeCandidate,
+  type MergeEnv,
+  type MergePlan,
+  type MergeRowInfo,
+} from './gitMerge';
+import {
   EMPTY_ID,
   WORKING_ID,
   emptyLike,
@@ -40,6 +49,7 @@ import {
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
 export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
+export type { MergeCandidate, MergePlan, MergeRowInfo } from './gitMerge';
 export type {
   CommitFile,
   CommitOutcome,
@@ -149,6 +159,13 @@ export interface GitHistory {
    * the list after a write, so the new commit is on top and Uncommitted changes is gone.
    */
   commit(request: CommitRequest): Promise<CommitOutcome>;
+  /**
+   * What a row of the Merge branch list shows about its tip (decision 19): the commits ahead (capped), whether
+   * it is already merged and whether it touches the project. Reads commits only; `null` when the tip cannot be read.
+   */
+  mergeRowInfo(candidate: MergeCandidate): Promise<MergeRowInfo | null>;
+  /** The plan of merging `candidate` into the current branch (decisions 19 to 24). Writes nothing. */
+  planMerge(candidate: MergeCandidate): Promise<MergePlan>;
   /** The repository once `connection` is `ready`. */
   repo(): GitRepo | null;
   /** The listed rows, newest first; "Load more" appends. */
@@ -840,6 +857,57 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return run;
   };
 
+  /** The merge plan's environment, or `null` before the connection is ready. */
+  const mergeEnv = (): MergeEnv | null =>
+    root === null
+      ? null
+      : {
+          root,
+          projectPath: path,
+          inflate: deps.inflate,
+          flush: deps.flush ?? (() => Promise.resolve()),
+          now: () => new Date(),
+          suffix: randomSuffix,
+        };
+
+  /**
+   * What merging `candidate` would do: nothing is written to the repository, so no write
+   * permission is asked. The open project is saved first, as a commit does, so the plan reads
+   * what the merge would work on; a failed save is an `error` plan.
+   */
+  const planMerge = async (candidate: MergeCandidate): Promise<MergePlan> => {
+    const env = mergeEnv();
+    return env === null
+      ? { status: 'error', candidate }
+      : planMergeSafely(env, candidate);
+  };
+
+  /** One row reader per repository and `HEAD`: its ahead counts are computed once each. */
+  let rowReader: {
+    readonly repo: GitRepo;
+    readonly head: string;
+    readonly read: (candidate: MergeCandidate) => Promise<MergeRowInfo | null>;
+  } | null = null;
+
+  const mergeRowInfo = async (
+    candidate: MergeCandidate,
+  ): Promise<MergeRowInfo | null> => {
+    const current = repo;
+    if (current === null) return null;
+    try {
+      const { hash } = await current.readHead();
+      if (hash === null) return null;
+      if (rowReader?.repo !== current || rowReader.head !== hash) {
+        const env = { repo: current, headHash: hash, projectPath: path };
+        rowReader = { repo: current, head: hash, read: createMergeRowReader(env) };
+      }
+      return await rowReader.read(candidate);
+    } catch (error) {
+      reportError('history.mergeRow', error);
+      return null;
+    }
+  };
+
   const commitPlan = async (): Promise<CommitPlanResult> => {
     const env = commitEnv();
     return env === null ? { status: 'error' } : planCommit(env);
@@ -1017,6 +1085,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     createBranch,
     commitPlan,
     commit,
+    mergeRowInfo,
+    planMerge,
     rows,
     done,
     shallow,
