@@ -279,7 +279,7 @@ describe('prepareMergeWrite with a conflict in the project', () => {
     expect(readFileSync(at(MAPPING), 'utf8')).toBe(OURS_JSON);
     // Theirs' paths are staged as git stages them: the diff to HEAD is what the merge brings.
     const staged = b.fixture.git('diff', '--cached', '--name-status').trim().split('\n');
-    expect(staged.filter((l) => !l.includes('mapping.json'))).toEqual(
+    expect(staged.filter((l) => !l.includes('mapping.json')).sort()).toEqual(
       ['D\tother/gone/x.txt', 'M\tother/a.txt', 'A\tproj/images/new.png'].sort(),
     );
   });
@@ -288,6 +288,9 @@ describe('prepareMergeWrite with a conflict in the project', () => {
     const b = await build(CONFLICT);
     expect((await prepare(b)).ok).toBe(true);
     await b.fixture.fromMemory(b.root);
+    // The browser knows no inode or ctime, so git sees the files the app wrote as stat-dirty until
+    // it refreshes the index (any `git status`); `merge --abort` itself does not refresh first.
+    expect(b.fixture.git('status', '--porcelain=v2')).toContain('proj/mapping.json');
     const aborted = tryGit(b.fixture, 'merge', '--abort');
     expect(aborted.status, aborted.out).toBe(0);
     expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
@@ -349,7 +352,7 @@ describe('prepareMergeWrite with no conflict', () => {
     const b = await build(CLEAN);
     expect((await prepare(b)).ok).toBe(true);
     await b.fixture.fromMemory(b.root);
-    console.log(b.fixture.git('status','--porcelain=v2'), b.fixture.git('ls-files','-s','--debug','other/a.txt'), b.fixture.git('diff', '--stat'));
+    b.fixture.git('status', '--short');
     const aborted = tryGit(b.fixture, 'merge', '--abort');
     expect(aborted.status, aborted.out).toBe(0);
     expect(b.fixture.git('status', '--porcelain=v2')).toBe('');
@@ -401,6 +404,8 @@ describe('an interrupted Prepare', () => {
         // No merge yet: plain changes, which `reset --hard` takes back.
         const reset = tryGit(fixture, 'reset', '--hard', '-q');
         expect(reset.status, reset.out).toBe(0);
+        // The files theirs added stay as untracked ones until they are cleaned.
+        expect(tryGit(fixture, 'clean', '-fdq').status).toBe(0);
       }
       expect(fixture.git('status', '--porcelain=v2')).toBe('');
       expect(fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursHash);

@@ -297,7 +297,9 @@ describe('a missing file, as the browser and Node report it', () => {
 
   it('readGitFile answers null for a NotFoundError that is no Error instance', async () => {
     expect(await readGitFile(stub(missing('NotFoundError')), ['MERGE_HEAD'])).toBeNull();
-    expect(await readGitFile(stub(missing('NotFoundError')), ['logs', 'HEAD'])).toBeNull();
+    expect(
+      await readGitFile(stub(missing('NotFoundError')), ['logs', 'HEAD']),
+    ).toBeNull();
   });
 
   it('readGitFile answers null for a TypeMismatchError, and rethrows anything else', async () => {
