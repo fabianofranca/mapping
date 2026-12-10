@@ -1,0 +1,66 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 40,
+  "id": "inline-format",
+  "name": "Test inline formats",
+  "version": 1,
+  "icons": "icons/icons.json",
+  "inlineFormats": [
+    {
+      "id": "html",
+      "name": "Tagged text",
+      "entities": true,
+      "tags": {
+        "b": { "style": { "weight": 700 } },
+        "i": { "style": { "italic": true } },
+        "a": { "style": { "color": "#1565C0", "decoration": "underline" } },
+        "font": { "style": { "color": { "$field": "color" } } },
+        "br": { "before": "\n" },
+        "li": { "before": "• ", "after": "\n" },
+        "img": { "icon": { "icon": { "$field": "name" }, "size": 14 } },
+        "script": { "hide": true }
+      }
+    },
+    {
+      "id": "bbcode",
+      "name": "BBCode",
+      "delimiters": ["[", "]"],
+      "tags": {
+        "b": { "style": { "weight": 700 } },
+        "color": { "style": { "color": { "$field": "value" } } }
+      }
+    }
+  ],
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "decorated-text",
+          "name": "Decorated text",
+          "description": "A text drawn from a tagged string.",
+          "component": "components/decorated-text.json",
+          "fields": [
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "default": "Read <b>the</b> terms"
+            }
+          ]
+        },
+        {
+          "id": "hand-runs",
+          "name": "Hand runs",
+          "description": "The twin of decorated-text: the same runs written by hand.",
+          "component": "components/hand-runs.json",
+          "fields": [
+            { "key": "text", "label": "Text", "type": "string", "default": "twin" }
+          ]
+        }
+      ]
+    }
+  ]
+}
