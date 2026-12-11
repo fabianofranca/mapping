@@ -63,7 +63,7 @@ describe('migration v11 → v12 (containers)', () => {
     expect(result.project).toEqual(p);
 
     const saved = JSON.parse(serialize(result.project)) as Record<string, unknown>;
-    expect(saved.schemaVersion).toBe(30);
+    expect(saved.schemaVersion).toBe(31);
     expect(saved.images).toBeUndefined();
     expect(saved.containers).toEqual(
       (JSON.parse(serialize(p)) as { containers: unknown }).containers,
@@ -135,7 +135,7 @@ describe('migration v11 → v12 (containers)', () => {
     };
     const result = load(v1);
     expect(result.migratedFrom).toBe(1);
-    expect(result.project.schemaVersion).toBe(30);
+    expect(result.project.schemaVersion).toBe(31);
     expect(result.project.containers.map((c) => c.id)).toEqual(
       original.images.map((i) => i.id),
     );
@@ -144,15 +144,15 @@ describe('migration v11 → v12 (containers)', () => {
     );
     const saved = JSON.parse(serialize(result.project)) as Record<string, unknown>;
     expect(saved.images).toBeUndefined();
-    expect(saved.schemaVersion).toBe(30);
+    expect(saved.schemaVersion).toBe(31);
   });
 });
 
 describe('schema v12', () => {
   it('the new project writes the current version with containers', () => {
-    expect(emptyProject().schemaVersion).toBe(30);
+    expect(emptyProject().schemaVersion).toBe(31);
     expect(JSON.parse(serialize(emptyProject()))).toMatchObject({
-      schemaVersion: 30,
+      schemaVersion: 31,
       containers: [],
     });
   });

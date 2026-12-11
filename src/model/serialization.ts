@@ -1,6 +1,7 @@
 import { validateProject, type InvariantIssue } from './invariants';
 import { settleHierarchy } from './hierarchySettle';
 import { isRecord } from './isRecord';
+import type { AuthorStamp } from './authorship';
 import {
   discardedOnMigrationTo11,
   discardedOnMigrationTo13,
@@ -44,6 +45,25 @@ function canonicalAnchor(a: MarkingAnchor): MarkingAnchor {
   };
 }
 
+/** The authorship stamp with the keys always in the same order (`by` then `at`, `name` then `email`). */
+function canonicalStamp(s: AuthorStamp): AuthorStamp {
+  return {
+    ...(s.by === undefined ? {} : { by: { name: s.by.name, email: s.by.email } }),
+    at: s.at,
+  };
+}
+
+/** `created` then `edited`, only the present ones (v31): written last on the marking and on the arrow. */
+function canonicalAuthorship(x: {
+  readonly created?: AuthorStamp;
+  readonly edited?: AuthorStamp;
+}): { created?: AuthorStamp; edited?: AuthorStamp } {
+  return {
+    ...(x.created == null ? {} : { created: canonicalStamp(x.created) }),
+    ...(x.edited == null ? {} : { edited: canonicalStamp(x.edited) }),
+  };
+}
+
 /**
  * The marking with the keys always in the same order. `slot` is written only when set, right after `parentId`. `decorative` is written only when `true`,
  * right after `floating` (absent reads as `false`), so the object is typed as the marking it reads
@@ -64,6 +84,7 @@ function canonicalMarking(m: Marking): Marking {
     ...(m.decorative ? { decorative: true } : {}),
     source: m.source && { system: m.source.system, id: m.source.id, url: m.source.url },
     ...(m.anchor == null ? {} : { anchor: canonicalAnchor(m.anchor) }),
+    ...canonicalAuthorship(m),
   } as Marking;
 }
 
@@ -105,6 +126,7 @@ function canonicalArrow(a: Arrow): Arrow {
     style: a.style,
     name: a.name,
     locked: a.locked,
+    ...canonicalAuthorship(a),
   };
 }
 
