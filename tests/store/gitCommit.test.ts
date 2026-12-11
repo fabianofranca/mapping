@@ -105,6 +105,20 @@ describe('planCommit', () => {
     expect(plan.files.map((f) => f.path)).toEqual(['proj/mapping.json']);
   });
 
+  it('lists a new .gitignore and shared.json of the project, not a temporary', async () => {
+    const fixture = build();
+    put(fixture, {
+      'proj/.gitignore': 'backups/\n',
+      'proj/shared.json': '{}\n',
+      'proj/comments/.c2.json.0123456789ab.tmp': 'x',
+    });
+    const plan = planOf(await planCommit(await envFor(fixture)));
+    expect(plan.files).toEqual([
+      { path: 'proj/.gitignore', change: 'added', outside: false },
+      { path: 'proj/shared.json', change: 'added', outside: false },
+    ]);
+  });
+
   it('writes nothing: no object, no index change', async () => {
     const fixture = build();
     put(fixture, { 'proj/mapping.json': '{"v":2}\n' });
@@ -533,7 +547,10 @@ describe('the merge commit refuses (decision 29)', () => {
       `Merge branch 'other' into main\n\n${MARKED}# Mapping merge proposal: merge-1-abcd\n`,
     );
     // What the session writes for the project: the resolved file.
-    put(c.fixture, { 'proj/mapping.json': '{"v":"resolved"}\n' });
+    put(c.fixture, {
+      'proj/mapping.json': '{"v":"resolved"}\n',
+      'proj/proposals/merge-1-abcd/proposal.json': '{"id":"merge-1-abcd"}\n',
+    });
     let status = 'open';
     const proposal = () =>
       ({ id: 'merge-1-abcd', status, changes: [], decisions: {} }) as unknown as Proposal;
@@ -545,12 +562,18 @@ describe('the merge commit refuses (decision 29)', () => {
       refusal: open,
     });
     status = 'applied';
+    expect(planOf(await planCommit(env)).files.map((f) => f.path)).toContain(
+      'proj/proposals/merge-1-abcd/proposal.json',
+    );
     const outcome = await commitSafely(env, { message: 'Merge other\n', author: AUTHOR });
     if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
     await c.fixture.fromMemory(env.root as never);
     c.fixture.git('fsck', '--strict');
     expect(c.fixture.git('ls-files', '-u')).toBe('');
     expect(c.fixture.git('show', 'HEAD:proj/mapping.json')).toBe('{"v":"resolved"}\n');
+    expect(c.fixture.git('ls-tree', '-r', '--name-only', 'HEAD')).toContain(
+      'proj/proposals/merge-1-abcd/proposal.json',
+    );
   });
 
   it('refuses an own merge whose mapping.json conflict has no proposal: Prepare did not finish', async () => {

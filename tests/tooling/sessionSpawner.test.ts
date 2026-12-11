@@ -10,6 +10,10 @@ const SKILL = readFileSync('.agents/skills/session-spawner/SKILL.md', 'utf8');
 const QUEUE = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
 const SUPERVISOR = readFileSync('.agents/skills/supervisionar-fila/SKILL.md', 'utf8');
 const FLOW = readFileSync('docs/FLOW.md', 'utf8');
+const skillMd = (n: string) => readFileSync(`.agents/skills/${n}/SKILL.md`, 'utf8');
+/** The plain sentence every spawn message opens with (`create_session` refuses a prompt that starts with `/`). */
+const plain = (n: string) =>
+  `Run the repository skill ${n} (.agents/skills/${n}/SKILL.md) with these arguments:`;
 
 /** The requester writes its own id as `<this session's id>`; the spawner reads it as `anterior=<id>`. */
 function normalized(text: string): string {
@@ -24,6 +28,7 @@ const CONTEXT_NOTICE =
   'Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.';
 const WHITELIST = [
   'store=fabianofranca/mapping-queue',
+  'fila=<key>',
   'paralelo=<1-20>',
   'phase-slots=<1-4>',
   'sem-confirmar',
@@ -51,7 +56,7 @@ describe('skill session-spawner: frontmatter and layout (decision 1)', () => {
     );
   });
 
-  it('maps only the six actions it uses', () => {
+  it('maps only the seven actions it uses', () => {
     const mapping = section(SKILL, '### Harness mapping');
     const actions = [...mapping.matchAll(/^\| `([a-z-]+)`/gm)].map((m) => m[1]);
     expect(actions.sort()).toEqual(
@@ -61,6 +66,7 @@ describe('skill session-spawner: frontmatter and layout (decision 1)', () => {
         'name-session',
         'notify-owner',
         'read-session',
+        'schedule-wakeup',
         'spawn-session',
       ].sort(),
     );
@@ -120,7 +126,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(accepted).toMatch(/positive integer/);
   });
 
-  it('whitelists the five tokens and nothing else, as the coordinator does', () => {
+  it('whitelists the six tokens and nothing else, as the coordinator does', () => {
     const list = section(SKILL, '## Args whitelist');
     const tokens = [...list.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
     expect(tokens).toEqual(WHITELIST);
@@ -129,18 +135,38 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(list).toMatch(/match the list exactly/);
     expect(list).toMatch(/outside its range/);
     expect(list).toMatch(/repeated/);
+    expect(list).toContain('`painel.py queues <store> --key <key>`');
+    expect(list).toMatch(/`fila=` key that `queues <store> --key` does not resolve/);
+    // the clone is refreshed first, and the key is checked as plain characters before any command runs
+    expect(list).toContain('`painel.py pull <store>`');
+    expect(list).toContain('`[A-Za-z0-9_-]+`');
+    expect(list).toMatch(/one quoted argument/);
+    expect(normalized(section(SKILL, '## Small context'))).toContain(
+      '`painel.py pull <store>`',
+    );
     const paragraph = QUEUE.split('\n').find((l) =>
       l.startsWith('**Through the spawner**'),
     )!;
     for (const token of WHITELIST) expect(paragraph).toContain(`\`${token}\``);
   });
 
+  it('a late successor with `fila=` stops on the lock held by a live session other than `anterior`', () => {
+    const creation = normalized(section(SKILL, '## Creation'));
+    expect(creation).toMatch(
+      /late `SPAWNED`\)[^.]*`fila=<key>`[^.]*lock held by a live session other than `anterior`[^.]*`locked:`[^.]*`roles.coordenador`[^.]*without acting/,
+    );
+  });
+
   it('creates the coordinator and the supervisor with the old path messages', () => {
     const creation = section(SKILL, '## Creation');
     expect(creation).toContain('https://github.com/fabianofranca/mapping');
     expect(creation).toContain('`source_revision` `main`');
-    expect(creation).toContain('`/implementar-fila retomar anterior=<anterior> <args>`');
-    expect(creation).toContain('`/supervisionar-fila retomar anterior=<anterior>`');
+    expect(creation).toContain(
+      `\`${plain('implementar-fila')} retomar anterior=<anterior> <args>\``,
+    );
+    expect(creation).toContain(
+      `\`${plain('supervisionar-fila')} retomar anterior=<anterior>\``,
+    );
     expect(creation).toContain('`Fila — coordenador <n> · linhagem <depth + 1>/<limit>`');
     expect(creation).toContain('` · último da linhagem`');
     expect(creation).toContain('`depth + 1 + 2 > limit`');
@@ -149,8 +175,12 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(creation).toContain('`high`');
     expect(creation).toContain('`Supervisor <n>`');
     // the old path's messages (the requesters' own checks)
-    expect(normalized(QUEUE)).toContain('/implementar-fila retomar anterior=<id> <args>');
-    expect(normalized(SUPERVISOR)).toContain('/supervisionar-fila retomar anterior=<id>');
+    expect(normalized(QUEUE)).toContain(
+      `${plain('implementar-fila')} retomar anterior=<id> <args>`,
+    );
+    expect(normalized(SUPERVISOR)).toContain(
+      `${plain('supervisionar-fila')} retomar anterior=<id>`,
+    );
     expect(QUEUE).toContain('"Fila — coordenador <n> · linhagem <d>/<limit>"');
     expect(QUEUE).toContain('" · último da linhagem"');
     expect(SUPERVISOR).toContain('title "Supervisor <n>"');
@@ -162,6 +192,34 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(creation).toMatch(/repeated kind and `<n>`/);
     expect(creation).toContain('the id already created');
     expect(creation).toContain('`SPAWN recusado: create_session <short reason>`');
+  });
+
+  it('#5064: a spawn message opens with words, and the receiving skills accept that form', () => {
+    for (const n of ['implementar-fila', 'supervisionar-fila', 'detalhar-backlog']) {
+      expect(section(skillMd(n), '## Arguments'), n).toContain(plain(n));
+    }
+    expect(section(skillMd('via-rapida'), '## Arguments, model and mode')).toContain(
+      plain('via-rapida'),
+    );
+    for (const text of [SKILL, QUEUE, SUPERVISOR]) {
+      expect(text).not.toMatch(
+        /\b(?:message|the message|message only|prompt) (?:\*\*only\*\* )?`\/[a-z-]+/,
+      );
+    }
+  });
+
+  it('#5064: a classifier denial asks the owner in the chat, retries once, never rewords', () => {
+    const creation = section(SKILL, '## Creation');
+    expect(creation).toContain('**Denied by the Auto mode classifier:**');
+    expect(creation).toContain(
+      'Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.',
+    );
+    expect(creation).toContain(
+      '`SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)`',
+    );
+    for (const text of [QUEUE, SUPERVISOR]) expect(text).toContain('"aprovo SPAWN ');
+    for (const text of [SKILL, QUEUE, SUPERVISOR])
+      expect(text).toContain('`SPAWN pending: owner approval`');
   });
 });
 

@@ -1514,6 +1514,16 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
+    term: 'Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.',
+    source: '.agents/skills/session-spawner/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
+    term: 'SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)',
+    source: '.agents/skills/session-spawner/SKILL.md',
+    group: 'session-notices',
+  },
+  {
     term: 'Arquivamento: <k> sessões concluídas esperam (o modo Auto negou). Responda "pode arquivar" para eu arquivar estas e as próximas desta sessão.',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'owner-chat',
@@ -3302,6 +3312,20 @@ export interface LineException {
 }
 
 export const PORTUGUESE_LINES: readonly LineException[] = [
+  // Stage #3658, B3: script R120 (decision 28).
+  {
+    path: 'docs/TESTING.md',
+    pattern: /Para a ação principal da tela, como Salvar|AÇÃO principal|acao principal/,
+    reason:
+      "the Portuguese `usage.when` that R120 writes into a copy of the `ui` fixture and the Portuguese questions that must find it: the script's declared fixture for decision 26 of #3658 (the Catalog search reads the library's own text in any language)",
+  },
+  // Stage #3658, B2: the language test of the Catalog search (decision 26).
+  {
+    path: 'tests/model/catalogSearch.test.ts',
+    pattern: /Botão que dispara uma ação|Para a ação principal da tela|AÇÃO principal/,
+    reason:
+      "a library whose own text (description, usage.when) is Portuguese and the Portuguese question that must find it: the test's declared fixture for decision 26 of #3658 (the search reads the library's text in any language)",
+  },
   {
     path: 'src/i18n/en-US.ts',
     pattern: /'language\.pt-BR': 'Português \(Brasil\)'/,

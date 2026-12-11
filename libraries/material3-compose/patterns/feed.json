@@ -1,0 +1,76 @@
+{
+  "tree": {
+    "type": "scaffold",
+    "children": [
+      {
+        "type": "top-app-bar",
+        "slot": "topBar",
+        "values": {
+          "title": "Discover"
+        }
+      },
+      {
+        "type": "lazy-vertical-grid",
+        "slot": "content",
+        "values": {
+          "width": "fill",
+          "height": "fill",
+          "verticalSpacing": 16,
+          "horizontalSpacing": 16,
+          "contentPadding": 16,
+          "minColumnWidth": 160
+        },
+        "children": [
+          {
+            "type": "card",
+            "values": {
+              "title": "Morning run",
+              "supportingText": "A 5 km loop along the river, good for a Sunday.",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "card",
+            "values": {
+              "title": "Sourdough basics",
+              "supportingText": "Starter, flour and patience: the first loaf.",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "card",
+            "values": {
+              "title": "Weekend market",
+              "supportingText": "Seasonal fruit, cheese and fresh flowers.",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "card",
+            "values": {
+              "title": "Night sky guide",
+              "supportingText": "Five constellations to find before midnight.",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "card",
+            "values": {
+              "title": "Pocket garden",
+              "supportingText": "Herbs that grow well on a sunny balcony.",
+              "width": "fill"
+            }
+          },
+          {
+            "type": "card",
+            "values": {
+              "title": "Train notes",
+              "supportingText": "Three slow routes through the mountains.",
+              "width": "fill"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

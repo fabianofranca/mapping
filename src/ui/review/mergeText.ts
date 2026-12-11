@@ -42,6 +42,8 @@ export type MergeWorded =
   | 'diff.before'
   | 'diff.after'
   | 'pop.proposed'
+  | 'pop.decidedBy.accepted'
+  | 'pop.decidedBy.rejected'
   | 'pop.overwrite'
   | 'pop.keepCurrent'
   | 'pop.acceptConflict'

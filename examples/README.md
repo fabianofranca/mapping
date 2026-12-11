@@ -62,6 +62,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 **What you can see.**
 
 - The Button, with the variants table in the Catalog (`variants` in `code`): the `style` field switches the composable (`Button`, `OutlinedButton`, `TextButton`, `FilledTonalButton`, `ElevatedButton`). Twenty-six types have variants.
+- Three screen patterns (`patterns`, `formatVersion` 32; library `version` 22): List-detail, Supporting pane and Feed, in `patterns/`. `list_patterns` lists them by the `path` of the folder and `get_pattern` returns the tree to create.
 - The complete `code` of each type on the Compose platform: `symbol`, `path` in the androidx repository (with `repo` pinned to a commit and `urlTemplate`), `params`, `values` (the translation of the options into the code expression) and `notes`.
 - The size by option: on the 22 types with **Width**/**Height** (`wrap`, `fill`, `fixed`), `wrap` hugs the content, `fill` fills and `fixed` reads **Fixed width (dp)**/**Fixed height (dp)** (`fixedWidth`/`fixedHeight`), which dragging the marking's edge writes.
 - The four ready-made container sizes (`containers`): Phone, Large phone, Tablet and Desktop, in the **New container** dialog, each filled with the `background` token (`#FEF7FF` in the light theme). With the package applied, a container's Details shows its **Window** class (`containerClasses`): Compact, Medium or Expanded by width.
@@ -492,6 +493,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | Floating type (`floating`)                                                              | Note (`notes`); Event (`analytics`)                                                                                       |
 | `appliesTo`                                                                             | Transition, arrow only (`analytics`); Endpoint, marking only (`sdui-backend`)                                             |
 | `arrows` on a type that applies to arrows (`line`, `start`, `end`, `color`, `variants`) | Relation (`kotlin`); `examples/relations-kotlin.zip`                                                                      |
+| `patterns` (screen patterns: a pattern file and a document each, `appliesIn`)           | `list-detail`, `supporting-pane` and `feed` (`material3-compose`)                                                         |
 | `component`, `doc` and `examples` (library package)                                     | All the folders in `libraries/` and `analytics`                                                                           |
 | `sources` (plain data for a plugin) and a file format with components                   | `sdui-backend`                                                                                                            |
 | `dom` file format (measured layout)                                                     | `measured`                                                                                                                |

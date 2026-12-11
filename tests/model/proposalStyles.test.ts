@@ -4,6 +4,7 @@ import {
   PROPOSAL_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_PERSPECTIVES_FORMAT_VERSION,
+  PROPOSAL_REVIEWERS_FORMAT_VERSION,
   PROPOSAL_STYLES_FORMAT_VERSION,
   addPackIcons,
   applyAccepted,
@@ -103,10 +104,10 @@ function acceptAll(base: Project, proposal: Proposal): Proposal {
 }
 
 describe('format version of a proposal with styles', () => {
-  it('18 is the newest readable version, listed, and goes first', () => {
+  it('18 is listed and only 19 (the reviewers) comes after it', () => {
     expect(PROPOSAL_STYLES_FORMAT_VERSION).toBe(18);
     expect(PROPOSAL_FORMAT_VERSIONS).toContain(18);
-    expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(18);
+    expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(PROPOSAL_REVIEWERS_FORMAT_VERSION);
     expect(PROPOSAL_PERSPECTIVES_FORMAT_VERSION).toBe(17);
   });
 

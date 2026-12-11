@@ -212,6 +212,8 @@ describe('dictionaries', () => {
       'review.value.backgroundToken',
       // "{set}: {class}": two parameters and a colon, the same in both languages (variants section, #2034).
       'variants.classEntry',
+      // "{place}: {words}": two parameters and a colon, the same in both languages (the reason line of a Catalog search result, B2 of #3658).
+      'catalog.view.why',
       // "{name} · {slot}": two parameters and a separator, the same in both languages (stored parent, MS5 of #3087).
       'review.value.parent',
       // "{a} → {b}": two parameters and an arrow, the same in both languages (the History view's synthetic proposal title, #3219).
@@ -228,6 +230,9 @@ describe('dictionaries', () => {
       'library.styleAdd',
       // "{file}: {message}": two parameters and a colon, the same in both languages (icon import errors, #4147 TS8).
       'iconWin.errorLine',
+      // "{name} ({count})" and "+{count}": only parameters and symbols, the same in both languages (deciders' faces, #4168 DB4).
+      'review.deciders.person',
+      'review.deciders.more',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

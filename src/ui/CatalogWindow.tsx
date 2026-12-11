@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import type { FormatRunner } from '../model';
+import { effectiveContainerClasses, type FormatRunner, type Project } from '../model';
 import type { LibraryReport } from '../model/library';
 import type { ProjectCatalog } from '../store/projectCatalogs';
 import { CatalogView } from './catalog/CatalogView';
 import { catalogModeAxes, initialCatalogMode } from './catalog/catalogMode';
+import type { NewPatternScreenArgs, NewPatternScreenResult } from '../store/project';
+import type { NewScreenOutcome } from './catalog/NewPatternScreenDialog';
 import { Button, Select, Tabs, type TabItem } from './controls';
-import { useEditor } from './EditorContext';
+import { useEditor, type EditorContextValue } from './EditorContext';
 import { LibraryPalette } from './LibraryPalette';
 import { ToolWindow } from './ToolWindow';
+import { componentTarget } from './componentTarget';
 import { useAddComponent } from './useAddComponent';
 
 // Catalog window (stage Library, B5), on the left: the Components tab shows the catalog
@@ -55,7 +58,8 @@ export function CatalogWindow({ onOpenSpecs, formatRunner }: CatalogWindowProps)
 }
 
 function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
-  const { session, review, ui } = useEditor();
+  const editor = useEditor();
+  const { session, review, ui } = editor;
   const { add, disabledReason, error } = useAddComponent();
   const [specId, setSpecId] = useState<string | null>(null);
   // The key changes with the applied versions; the stamp, when the files may have changed.
@@ -70,6 +74,8 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   useProveShown(current);
   const project = review.derived.shownProject.value;
   const view = ui.viewDrawingMode.peek();
+  const classes = useContainerClasses(editor, project);
+  const newScreen = useNewScreen(editor);
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
       <div class="library-empty">
@@ -102,13 +108,82 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
         project={project}
         initialMode={initialCatalogMode(catalogModeAxes(current.catalog), project, view)}
         layout="list"
+        {...(classes === undefined ? {} : { containerClasses: classes })}
         {...proofProps(current)}
         {...(formatRunner === undefined ? {} : { formatRunner })}
         onAddToScreen={(typeId) => add(current.specId, typeId)}
         {...(disabledReason === undefined ? {} : { addDisabledReason: disabledReason })}
+        {...newScreen}
       />
     </>
   );
+}
+
+/**
+ * "New screen" from a pattern (stage #3658, A4): the store action, then the created screen becomes selected and is
+ * brought into view. A refusal or a problem of the model comes back as the text the dialog shows; the reason the button
+ * is disabled is the one `importFormat` refuses for (read-only, in review, an "Only me" perspective open).
+ */
+function useNewScreen(editor: EditorContextValue): {
+  readonly onNewScreen: (args: NewPatternScreenArgs) => NewScreenOutcome;
+  readonly newScreenDisabledReason?: string;
+} {
+  const { actions, canvas, ui, store, session } = editor;
+  const reason = store.readOnly.value
+    ? t('library.readOnly')
+    : store.reviewing.value
+      ? t('review.readOnly')
+      : session.perspective.id.value !== null
+        ? t('catalog.pattern.newScreen.principalOnly')
+        : undefined;
+  const newScreen = (args: NewPatternScreenArgs): NewScreenOutcome => {
+    const result = actions.newScreenFromPattern(args);
+    if (!result.ok) return { ok: false, message: newScreenError(result) };
+    const [main] = result.value.containerIds;
+    if (main !== undefined) {
+      ui.selection.value = { kind: 'image', id: main };
+      canvas.current?.centerSelection();
+    }
+    return { ok: true };
+  };
+  return {
+    onNewScreen: newScreen,
+    ...(reason === undefined ? {} : { newScreenDisabledReason: reason }),
+  };
+}
+
+function newScreenError(
+  result: Extract<NewPatternScreenResult, { readonly ok: false }>,
+): string {
+  if (result.error === 'pattern-screen') {
+    const [first] = result.problems;
+    const problem =
+      first === undefined
+        ? ''
+        : first.node === undefined
+          ? first.message
+          : `${first.node}: ${first.message}`;
+    return t('catalog.pattern.newScreen.problem', { problem });
+  }
+  if (result.error === 'principal-only')
+    return t('catalog.pattern.newScreen.principalOnly');
+  if (result.error === 'read-only') return t('library.readOnly');
+  if (result.error === 'reviewing') return t('review.readOnly');
+  return t('catalog.pattern.newScreen.problem', { problem: result.error });
+}
+
+/**
+ * The effective classes of the container in view (the selection first, as "Add"): they sort the screen patterns.
+ * `undefined` without a project, a container in view or any class.
+ */
+function useContainerClasses(
+  editor: EditorContextValue,
+  project: Project | null,
+): Readonly<Record<string, string>> | undefined {
+  const inView = componentTarget(editor)?.containerId ?? null;
+  if (project === null || inView === null) return undefined;
+  const classes = effectiveContainerClasses(project, inView);
+  return Object.keys(classes).length === 0 ? undefined : classes;
 }
 
 /** The entry on show: the chosen one, else the first. */

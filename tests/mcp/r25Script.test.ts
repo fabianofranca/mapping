@@ -95,7 +95,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['warnings']).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 50, components: 50 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(26);
+    expect(spec['formatVersion']).toBe(40);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',
@@ -136,10 +136,11 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
+    expect(by(32)).toBe(1);
     // The list is capped at 100: the format 16 errors beyond the cap are the `moreErrors`.
     expect(old.errors).toHaveLength(100);
-    expect(old.data['moreErrors']).toBe(261);
-    const known = [15, 17, 18, 21, 23, 26].reduce((sum, v) => sum + by(v), 0);
+    expect(old.data['moreErrors']).toBe(262);
+    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(100);
     expect(100 + (old.data['moreErrors'] as number) - known).toBe(276);
     expect(snapshot(dir)).toEqual(before);
@@ -271,8 +272,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
     expect(by(21)).toBe(2);
     expect(by(23)).toBe(4);
     expect(by(26)).toBe(43);
+    expect(by(32)).toBe(1);
     // The cap of 100 hides the rest: every visible error is one of the listed versions.
-    const known = [15, 17, 18, 21, 23, 26].reduce((sum, v) => sum + by(v), 0);
+    const known = [15, 17, 18, 21, 23, 26, 32].reduce((sum, v) => sum + by(v), 0);
     expect(known + by(16)).toBe(old.errors.length);
     expect(old.errors.length + (old.data['moreErrors'] as number) - known).toBe(276);
     expect(snapshot(tela)).toEqual(beforeTela);
