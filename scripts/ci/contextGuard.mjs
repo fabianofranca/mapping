@@ -135,12 +135,13 @@ export const MARCADOR = 'Você é o agente da fase ';
 export const MARCADOR_FILA = /^Fase \S+ — .* da etapa #\d+ \(sub-issue #\d+\)/;
 /**
  * The coordinator's initial prompt: the text, after `trimStart`, starts with `/implementar-fila`
- * followed by whitespace or the end (what `create_session` sends to the successor), or it starts with
+ * followed by whitespace or the end, or with `Run the repository skill implementar-fila ` (what
+ * `create_session` sends to the successor: it refuses a prompt that starts with `/`), or it starts with
  * the form Claude Code records for a typed slash command (an optional `<command-message>` first). Both
  * are anchored to the start of the block: a prompt that only quotes the tag is not a coordinator.
  */
 export const MARCADOR_COORDENADOR =
-  /^(?:\/implementar-fila(?:\s|$)|(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/implementar-fila<\/command-name>)/;
+  /^(?:\/implementar-fila(?:\s|$)|Run the repository skill implementar-fila\s|(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/implementar-fila<\/command-name>)/;
 /**
  * The resume line the coordinator adds to a successor phase (`docs/FLOW.md`, item 3 of "For the phase
  * session"): `Retomada por contexto (<k> de <N>)`.

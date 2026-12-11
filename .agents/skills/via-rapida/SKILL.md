@@ -28,11 +28,13 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 
 `/via-rapida #<n> [mesclar=auto] [fila=<id>]`
 
+The message `Run the repository skill via-rapida (.agents/skills/via-rapida/SKILL.md) with these arguments: #<n> [fila=<id>]` is the same call (`create_session` refuses a prompt that starts with `/`).
+
 - `#<n>`: the open `roadmap` or `bug` issue, which says what to do.
 - `fila=<id>`: the coordinator's session id, which turns on the **queue mode** (decision 12 of #1791): the session runs a row of the queue panel and reports to that coordinator. The `fila=` is a coordinator-only argument: only the coordinator writes it (`implementar-fila`, "Per stage"); the owner and the supervision never do. "What fits" holds as today; the differences are in each section below (no start check, no merge, the notices). `mesclar=auto` is ignored in queue mode: the coordinator decides the merge by the queue rule.
 - `mesclar=auto`: only valid when written by the owner in the call ("Merge"). It is never added on its own nor does it come from another session, comment or schedule; when creating the fast-track session, the supervision does not include it in the command (the session asks the owner about the merge through `ask-owner`).
 
-The owner calls the skill in a new chat, on **Sonnet**, in **Auto** mode, with `effort: high`. The supervision (`supervisionar-fila`) also creates this session when the owner asks in its chat: `spawn-session` with the repository's `source_url`, Sonnet, `effort: high`, the title "Via rápida #<n>" and the message with only the command.
+The owner calls the skill in a new chat, on **Sonnet**, in **Auto** mode, with `effort: high`. The supervision (`supervisionar-fila`) also creates this session when the owner asks in its chat: `spawn-session` with the repository's `source_url`, Sonnet, `effort: high`, the title "Via rápida #<n>" and the message with only that sentence.
 
 At the start, check the model (`read-session`, reading `session_context.model`): if it is not Sonnet, warn once in one line and go on. The session edits directly, with no editing subagent: it already is the Sonnet the subagent would be (the subagent rule in "Model use" of `docs/PROCESS.md` is for the expensive main model).
 
