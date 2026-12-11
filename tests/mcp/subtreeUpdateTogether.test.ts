@@ -123,12 +123,12 @@ const importInto = () => ({
   ),
 });
 
-const ORDERS: [string, () => unknown[]][] = [
-  ['update_tree then import_format', () => [updateTree(), importInto()]],
-  ['import_format then update_tree', () => [importInto(), updateTree()]],
+const ORDERS: [string, 'tree-first' | 'import-first', () => unknown[]][] = [
+  ['update_tree then import_format', 'tree-first', () => [updateTree(), importInto()]],
+  ['import_format then update_tree', 'import-first', () => [importInto(), updateTree()]],
 ];
 
-describe.each(ORDERS)('one batch: %s', (_name, build) => {
+describe.each(ORDERS)('one batch: %s', (_name, order, build) => {
   it('is valid and the response has both treeUpdates and imports', async () => {
     const planned = ok(
       await mcp.call<Planned>('plan_changes', { project: PROJECT, operations: build() }),
@@ -144,9 +144,17 @@ describe.each(ORDERS)('one batch: %s', (_name, build) => {
   it('the proposal shows every kept instance as update or position only, with the same ids', async () => {
     const proposed = await propose(mcp, PROJECT, build());
     expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
+    const response = proposed as unknown as Planned;
+    expect(response.treeUpdates).toHaveLength(1);
+    expect(response.imports).toHaveLength(1);
     const changes = readProposal(dir, proposed.proposal.id).changes;
     const touching = changes.filter((c) => keptIds.has(c.entityId));
     expect(touching.length).toBeGreaterThan(0);
+    // The tree's Role value is always there. The Name value is the last operation's: the import writes 'Grace',
+    // and a later `update_tree` takes the whole instance from its node (Name 'Ada') and puts it back.
+    const text = JSON.stringify(changes);
+    expect(text).toContain('Staff Engineer');
+    expect(text.includes('Grace')).toBe(order === 'tree-first');
     expect(touching.filter((c) => c.kind !== 'update')).toEqual([]);
     expect(touching.some((c) => c.field === 'position')).toBe(true);
     // Nothing new is created, nothing is removed, and no kept id disappears or appears.
