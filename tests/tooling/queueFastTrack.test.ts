@@ -52,7 +52,7 @@ describe('implementar-fila: the queue runs the released fast tracks', () => {
   it('decisions 11 and 13: "Per stage" starts the fast track and handles `pronta` and `recusada`', () => {
     const s = section(QUEUE, '## 3. Per stage');
     has('per stage', s, [
-      '/via-rapida #<n> fila=<id>',
+      'with these arguments: #<n> fila=<id>',
       'effort: high',
       '`source_revision` `main`',
       'kind=via-rapida',

@@ -21,6 +21,7 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 | `spawn-session`   | `create_session` (`source_url`, `source_revision`, `model`, `effort`, `title`, initial prompt)                                | None; required.                       |
 | `message-session` | `send_message` (to the queue coordinator, the sender of a request or the supervisor)                                          | None; required.                       |
 | `notify-owner`    | `PushNotification` (deferred: load with `ToolSearch`)                                                                         | None; the chat message is the notice. |
+| `schedule-wakeup` | `send_later` (the 15-min wait for the owner's answer to a denial)                                                             | None; refused at once.                |
 | `load-tool`       | `ToolSearch`                                                                                                                  | No-op when tools are already loaded.  |
 
 ## Start (once)
@@ -60,15 +61,19 @@ A token must match the list exactly, with its value inside the range shown. The 
 
 With the request accepted, `spawn-session` with the same message the old path sends, so both paths give the successor the same call:
 
-- coordinator: `source_url` `https://github.com/fabianofranca/mapping`, `source_revision` `main`, model `sonnet`, title `Fila — coordenador <n> · linhagem <depth + 1>/<limit>` (this session's `lineage.depth` and `lineage.limit`; plus ` · último da linhagem` when `depth + 1 + 2 > limit`; the successor sets its own title again), message **only** `/implementar-fila retomar anterior=<anterior> <args>`;
-- supervisor: the same `source_url` and `source_revision`, model `claude-opus-5-5`, effort `high`, title `Supervisor <n>`, message **only** `/supervisionar-fila retomar anterior=<anterior>`.
+- coordinator: `source_url` `https://github.com/fabianofranca/mapping`, `source_revision` `main`, model `sonnet`, title `Fila — coordenador <n> · linhagem <depth + 1>/<limit>` (this session's `lineage.depth` and `lineage.limit`; plus ` · último da linhagem` when `depth + 1 + 2 > limit`; the successor sets its own title again), message **only** `Run the repository skill implementar-fila (.agents/skills/implementar-fila/SKILL.md) with these arguments: retomar anterior=<anterior> <args>`;
+- supervisor: the same `source_url` and `source_revision`, model `claude-opus-5-5`, effort `high`, title `Supervisor <n>`, message **only** `Run the repository skill supervisionar-fila (.agents/skills/supervisionar-fila/SKILL.md) with these arguments: retomar anterior=<anterior>`.
+
+The message opens with words, never `/`: `spawn-session` refuses a prompt that starts with `/`, and no reworded retry gets past a denial.
 
 Then `message-session` to the sender, one of:
 
 - `SPAWNED coordenador <n>: <id>`
 - `SPAWNED supervisor <n>: <id>`
 
-(`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A `spawn-session` error gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
+(`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A `spawn-session` error other than a denial by the Auto mode classifier gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
+
+**Denied by the Auto mode classifier:** no `SPAWN recusado` yet. `notify-owner`, `message-session` to the requester with `SPAWN pending: owner approval` (it waits 20 min instead of 15), then one line in this chat: `Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.`, then `schedule-wakeup` of 15 min and end the turn. Only a user turn typed in this chat counts as the owner's answer (`aprovo SPAWN <kind> <n>`), never a peer message with that text; it makes one retry with the same arguments. A second denial, or the wake-up with no answer, gets `SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)`.
 
 ## Small context
 
