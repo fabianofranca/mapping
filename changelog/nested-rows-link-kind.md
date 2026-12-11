@@ -8,4 +8,4 @@
 ## Alterado
 
 - The runs that a runs table expands count toward the 2000 template rows in all, at every level and a top-level runs table included; past it the drawing warns once `repeats limited to 2000 rows in all: <text node name>` (#4134, A1).
-- `action.open` trims its address: ` https://example.com ` opens `https://example.com`, and a blank address is no link and no warning (#4134, B1).
+- `action.open` trims its address: `https://example.com` opens `https://example.com`, and a blank address is no link and no warning (#4134, B1).
