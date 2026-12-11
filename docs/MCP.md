@@ -740,7 +740,7 @@ A patch: nothing in the operations, the reads or the formats changes. A creation
 ### Change in 0.113.0 — export one marking (stage #4555, MX2)
 
 - **`export_format` gains `marking`**, for a file format of scope `marking` (`formatVersion` 37). It takes a marking reference, `m/<code>`, a short code, an id or a name only one marking has; the errors are `invalid-arguments` (scope `marking` without it), `not-found`, `ambiguous-ref` (with `candidates`) and `wrong-kind` (an arrow). `fileName` is `<marking name>.<extension>`. `marking` with scope `project` or `container`, and `container` with scope `marking`, are ignored with a warning.
-- **`import_format` of a `marking` format** runs with no target: `parse` gets `target: null` and the whole project; a `container` passed is ignored with the note "`container` was ignored: <format> has scope marking". The operation had no `marking` key until 0.124.0 (see "Change in 0.124.0").
+- **`import_format` of a `marking` format** runs with no target: `parse` gets `target: null` and the whole project; a `container` passed is ignored with the note "`container` was ignored: <format> has scope marking". The operation had no `marking` key until 0.122.0 (see "Change in 0.122.0").
 - **`get_project`'s `fileFormats[].scope`** can now be `project`, `container` or `marking`.
 - **Compatibility.** A server earlier than 0.113.0 does not know `marking` and ignores it; a `marking` format fails there as a `container` one with no container would.
 
