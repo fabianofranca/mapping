@@ -95,7 +95,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R121), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R124), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -188,7 +188,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R121 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R124 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -232,9 +232,11 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
     // R121 (who decided, #4168 DB5): 12 steps, in block 8.
     expect(steps.filter((s) => s.startsWith('R121.'))).toHaveLength(12);
+    // R124 (authorship of markings, #4196): 12 steps, in block 1 (the lightest, 341,668 characters with it).
+    expect(steps.filter((s) => s.startsWith('R124.'))).toHaveLength(12);
   });
 
-  it('every step from R0 to R121 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R124 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
