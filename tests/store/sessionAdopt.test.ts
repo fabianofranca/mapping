@@ -193,4 +193,20 @@ describe('session.adoptProject', () => {
     expect(disk.project.name).toBe('Edited after');
     expect(h.session.conflict.value).toBeNull();
   });
+
+  // CL1 (#5080), finding 3 of #5054: Prepare merge adopts the merged project and Discard merge adopts
+  // HEAD's again. Every adopt is a write of `mapping.json` and the revision counts the writes
+  // (docs/FORMAT.md, docs/ARCHITECTURE.md): after Prepare and Discard the file has HEAD's content and
+  // a revision that moved +1 per adopt, never back to HEAD's (the report expected 9, it reads 11).
+  it('after Prepare and Discard the file is HEAD plus one revision bump per adopt', async () => {
+    const h = start({ revision: 9 });
+    const head = h.project;
+    await h.session.adoptProject(named(head, 'Merged', 0)); // Prepare merge
+    expect((await diskProject(h.root)).revision).toBe(10);
+    await h.session.adoptProject(head); // Discard merge: HEAD's project
+    const disk = await diskProject(h.root);
+    expect(disk.revision).toBe(11);
+    expect(disk.revision).toBeGreaterThan(head.revision);
+    expect(serialize({ ...disk, revision: head.revision })).toBe(serialize(head));
+  });
 });
