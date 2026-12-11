@@ -145,12 +145,25 @@ describe('runDelete', () => {
 });
 
 describe('runUndo', () => {
+  it('a tip this repository does not have (another repository) is an error, nothing written', async () => {
+    const h = await harness(() => undefined);
+    expect(
+      await runUndo(h.env, { name: 'gone', tip: 'a'.repeat(40), section: null }),
+    ).toEqual({ status: 'error' });
+    await h.fixture.fromMemory(h.root);
+    expect(h.fixture.git('for-each-ref', 'refs/heads/gone').trim()).toBe('');
+  });
+
   it('a name taken meanwhile is invalid (New branch rule), and a folder clash too', async () => {
     const h = await harness((f) => {
       f.git('branch', 'x', 'HEAD');
       f.git('branch', 'feature', 'HEAD');
     });
-    const deleted = { name: 'x', tip: 'a'.repeat(40), section: null };
+    const deleted = {
+      name: 'x',
+      tip: h.fixture.git('rev-parse', 'HEAD').trim(),
+      section: null,
+    };
     expect(await runUndo(h.env, deleted)).toMatchObject({
       status: 'invalid',
       error: { rule: 'exists' },

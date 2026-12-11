@@ -1186,7 +1186,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       reportError('history.deleteBranch', error);
       return { status: 'error' };
     }
-    if (outcome.status === 'deleted' || outcome.status === 'refused') {
+    const stale = ['deleted', 'refused', 'missing', 'unreached'];
+    if (stale.includes(outcome.status)) {
       if (!disposed) await reloadAfterWrite();
     }
     return outcome;

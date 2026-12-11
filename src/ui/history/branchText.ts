@@ -141,7 +141,9 @@ export function deleteRefusalText(
 export function undoFailureText(outcome: UndoOutcome): string {
   switch (outcome.status) {
     case 'refused':
-      return deleteRefusalText(outcome.refusal, '').reason;
+      return outcome.refusal.kind === 'locked'
+        ? t('history.switch.refusal.locked', { file: outcome.refusal.file })
+        : t('history.delete.undoFail.error');
     case 'permission':
       return t('history.switch.fail.permission');
     default:

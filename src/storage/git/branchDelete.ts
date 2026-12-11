@@ -119,7 +119,10 @@ async function trackedRemote(
     name,
     'remote',
   );
-  return value === undefined || value === null || value === '' ? null : value;
+  // `.` is a local upstream: there is no remote branch to delete.
+  return value === undefined || value === null || value === '' || value === '.'
+    ? null
+    : value;
 }
 
 /**
@@ -263,7 +266,7 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
   const git = inspected.state.repo.gitDir;
   const { name, tip, section } = request.deleted;
   return withLock<void>(git, ['index'], async () => {
-    const locked = await lockedFile(git, [['config.lock']]);
+    const locked = section === null ? null : await lockedFile(git, [['config.lock']]);
     if (locked) return { ok: false, refusal: locked };
     if ((await readRefFresh(git, `${HEADS}${name}`)) !== null) {
       return { ok: false, refusal: { kind: 'ref-moved', ref: `${HEADS}${name}` } };
@@ -278,6 +281,9 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
     });
     if (!made.ok || section === null) return made;
     const text = withRestoredSection(config ? decoder.decode(config) : '', name, section);
-    return writeConfigUnder(git, config, encoder.encode(text));
+    const written = await writeConfigUnder(git, config, encoder.encode(text));
+    // No half-made undo: the branch is not there without its tracking section.
+    if (!written.ok) await deleteRef(git, `${HEADS}${name}`, tip).catch(() => undefined);
+    return written;
   });
 }

@@ -146,6 +146,8 @@ export async function runUndo(
     return { status: 'refused', refusal: inspected.refusal };
   const unborn = requireBorn(inspected.state);
   if (unborn !== null) return { status: 'refused', refusal: unborn };
+  // The notice outlives the project: a tip this repository does not have is another repository's.
+  if ((await inspected.state.repo.readCommit(deleted.tip)) === null) return ERROR;
   const list = await listBranches(inspected.state.repo);
   const clash = branchNameError(
     deleted.name,
