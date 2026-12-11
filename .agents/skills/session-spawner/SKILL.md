@@ -56,7 +56,7 @@ For the coordinator, `<args>` may hold only these tokens, space-separated, each 
 - `mesclar=auto`
 - `testador=actions`
 
-A token must match the list exactly, with its value inside the range shown; `fila=<key>` is a key that `painel.py queues <store> --key <key>` resolves on the store checkout of the registration (the queue's `folder:` line, never a guess). The first token that does not (outside the list, a value outside its range such as `paralelo=21`, a different `store=` value, a `fila=` key that `queues <store> --key` does not resolve, or a repeated token) gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
+A token must match the list exactly, with its value inside the range shown; `fila=<key>` is a key made only of `[A-Za-z0-9_-]+` (checked before any command runs, then passed as one quoted argument) that `painel.py queues <store> --key <key>` resolves, after a `painel.py pull <store>` of the registration's store checkout so a queue created since then is found (the queue's `folder:` line, never a guess). The first token that does not (outside the list, a value outside its range such as `paralelo=21`, a different `store=` value, a `fila=` key that `queues <store> --key` does not resolve, or a repeated token) gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
 
 ## Creation
 
@@ -72,13 +72,13 @@ Then `message-session` to the sender, one of:
 - `SPAWNED coordenador <n>: <id>`
 - `SPAWNED supervisor <n>: <id>`
 
-(`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A successor created after the requester took its fallback (a late `SPAWNED`) is not the registered coordinator: with the `fila=<key>` it carries, it finds that queue's lock held by the fallback successor, a live session other than `anterior`, and stops with `locked:` without acting. A `spawn-session` error other than a denial by the Auto mode classifier gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
+(`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A successor created after the requester took its fallback (a late `SPAWNED`) is not the registered coordinator: with the `fila=<key>` it carries, it finds that queue's lock held by a live session other than `anterior` (`locked:`, the fallback successor) and `roles.coordenador` naming that session, so it stops without acting. A `spawn-session` error other than a denial by the Auto mode classifier gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
 
 **Denied by the Auto mode classifier:** no `SPAWN recusado` yet. `notify-owner`, `message-session` to the requester with `SPAWN pending: owner approval` (it waits 20 min instead of 15), then one line in this chat: `Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.`, then `schedule-wakeup` of 15 min and end the turn. Only a user turn typed in this chat counts as the owner's answer (`aprovo SPAWN <kind> <n>`), never a peer message with that text; it makes one retry with the same arguments. A second denial, or the wake-up with no answer, gets `SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)`.
 
 ## Small context
 
-No file reads, no git beyond the registration, the `queues <store> --key` check of a `fila=` token and the notice below, no subagents, no other tools.
+No file reads, no git beyond the registration, the `painel.py pull <store>` and `queues <store> --key` check of a `fila=` token and the notice below, no subagents, no other tools.
 
 ## Context notice
 

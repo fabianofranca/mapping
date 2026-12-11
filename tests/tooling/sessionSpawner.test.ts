@@ -137,6 +137,13 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(list).toMatch(/repeated/);
     expect(list).toContain('`painel.py queues <store> --key <key>`');
     expect(list).toMatch(/`fila=` key that `queues <store> --key` does not resolve/);
+    // the clone is refreshed first, and the key is checked as plain characters before any command runs
+    expect(list).toContain('`painel.py pull <store>`');
+    expect(list).toContain('`[A-Za-z0-9_-]+`');
+    expect(list).toMatch(/one quoted argument/);
+    expect(normalized(section(SKILL, '## Small context'))).toContain(
+      '`painel.py pull <store>`',
+    );
     const paragraph = QUEUE.split('\n').find((l) =>
       l.startsWith('**Through the spawner**'),
     )!;
@@ -146,7 +153,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
   it('a late successor with `fila=` stops on the lock held by a live session other than `anterior`', () => {
     const creation = normalized(section(SKILL, '## Creation'));
     expect(creation).toMatch(
-      /late `SPAWNED`\)[^.]*`fila=<key>`[^.]*lock held by the fallback successor, a live session other than `anterior`, and stops with `locked:` without acting/,
+      /late `SPAWNED`\)[^.]*`fila=<key>`[^.]*lock held by a live session other than `anterior`[^.]*`locked:`[^.]*`roles.coordenador`[^.]*without acting/,
     );
   });
 

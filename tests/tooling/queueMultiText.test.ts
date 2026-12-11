@@ -408,6 +408,7 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     expect(lineage).toContain(
       "`fila=<key>` of this session's own queue after `store=<store>`",
     );
+    expect(lineage).toMatch(/legacy Artifact mode[^.]*`fila=<key>`[^.]*left out/);
     expect(lineStarting(sw, '**Through the spawner**')).toContain('`fila=<key>`');
     expect(sw).toContain('`painel.py show <folder>`');
     expect(sw).toContain('`painel.py upgrade <folder>`');
