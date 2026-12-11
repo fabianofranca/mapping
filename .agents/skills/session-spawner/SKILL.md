@@ -1,12 +1,12 @@
 ---
 name: session-spawner
-description: Runs the session spawner of the fabianofranca/mapping development queue. The owner opens a chat from the app (Haiku, effort low, Auto) and sends `/session-spawner`; the chat names itself, registers with the queue coordinator and from then on only creates the successor of the coordinator or of the supervisor on request, so every successor is born at lineage 1. Use when the owner asks for the session spawner, or runs /session-spawner.
+description: Runs the session spawner of the fabianofranca/mapping development queue. The owner opens a chat from the app (Haiku, effort low, Auto) and sends `/session-spawner [fila=<key>]`; the chat names itself, registers with the coordinator of its queue (the `fila=<key>` one, else the default) and from then on only creates the successor of the coordinator or of the supervisor on request, so every successor is born at lineage 1. Use when the owner asks for the session spawner, or runs /session-spawner.
 compatibility: Requires git, gh (REST API via gh api) and Python 3 (to read the queue panel with painel.py); session actions are required. Primary queue state uses fabianofranca/mapping-queue. A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.
 ---
 
 # Session spawner
 
-This session does one thing: it creates the successor of the queue coordinator ([`implementar-fila`](../implementar-fila/SKILL.md)) or of the supervisor ([`supervisionar-fila`](../supervisionar-fila/SKILL.md)) when asked. Each successor created by the coordinator or by the supervisor itself goes one lineage level deeper (`lineage.depth`, limit 8); the owner opens this chat from the app, at depth 0, so what it creates is born at depth 1. It never talks to the owner except as written below, and it does nothing else.
+This session does one thing: it creates the successor of the coordinator of **its queue** ([`implementar-fila`](../implementar-fila/SKILL.md)) or of the supervisor ([`supervisionar-fila`](../supervisionar-fila/SKILL.md)) when asked. Each successor created by the coordinator or by the supervisor itself goes one lineage level deeper (`lineage.depth`, limit 8); the owner opens this chat from the app, at depth 0, so what it creates is born at depth 1. It never talks to the owner except as written below, and it does nothing else.
 
 Run this chat on **Haiku, `effort: low`, in Auto mode**, opened from the app by the owner, who sends `/session-spawner`.
 
@@ -34,11 +34,13 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 
 The coordinator is the only writer of the panel's `state/`, so this session registers by asking it, and never writes the store.
 
-1. Attach `fabianofranca/mapping-queue` read-only, clone it into the scratchpad, `git switch main`, and run `python3 .agents/skills/implementar-fila/painel/painel.py roles <store>/state` from this repository's checkout.
-2. With `spawner` already this session's id, skip the request.
-3. Otherwise `message-session` to `roles.coordenador` with the single line `SPAWNER register <id>` (`<id>` = this session's id; the coordinator applies it only when the sender is `<id>`).
-4. With no coordinator registered, or the delivery failing: one line in the chat ("no queue coordinator to register with; run `/session-spawner` again once the queue runs") and end.
-5. The turn ends with one line: `Spawner ready: <id> at <depth>/<limit>`.
+1. Attach `fabianofranca/mapping-queue` read-only, clone it into the scratchpad, `git switch main` and run `painel.py pull <store>`.
+2. Resolve the **served queue**: the `fila=<key>` of the call (`/session-spawner fila=<key>`; the plain sentence `Run the repository skill session-spawner (.agents/skills/session-spawner/SKILL.md) with these arguments: fila=<key>`; or a word of the owner's first message that `queues <store> --key <word>` resolves, otherwise ignored), checked as in "Args whitelist" (`[A-Za-z0-9_-]+`, then `painel.py queues <store> --key <key>`, whose `folder:` line is the `<folder>`). An explicit `fila=<key>` that does not resolve: one line (`no queue <key>`) and end. Without a key the served queue is the default one (key `default`, `<folder>` = `<store>/state`), as before. This session keeps `<key>` for as long as it runs.
+3. Run `python3 .agents/skills/implementar-fila/painel/painel.py roles <folder>` from this repository's checkout.
+4. With `spawner` already this session's id, skip the request.
+5. Otherwise `message-session` to `roles.coordenador` with the single line `SPAWNER register <id>` (`<id>` = this session's id; the coordinator applies it only when the sender is `<id>`).
+6. With no coordinator registered, or the delivery failing: one line in the chat ("no queue coordinator to register with; run `/session-spawner` again once the queue runs, with the same `fila=<key>` unless it is `default`") and end.
+7. The turn ends with one line: `Spawner ready: <id> at <depth>/<limit> for queue <key>`.
 
 ## Accepted messages
 
@@ -57,6 +59,8 @@ For the coordinator, `<args>` may hold only these tokens, space-separated, each 
 - `testador=actions`
 
 A token must match the list exactly, with its value inside the range shown; `fila=<key>` is a key made only of `[A-Za-z0-9_-]+` (checked before any command runs, then passed as one quoted argument) that `painel.py queues <store> --key <key>` resolves, after a `painel.py pull <store>` of the registration's store checkout so a queue created since then is found (the queue's `folder:` line, never a guess). The first token that does not (outside the list, a value outside its range such as `paralelo=21`, a different `store=` value, a `fila=` key that `queues <store> --key` does not resolve, or a repeated token) gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
+
+**Only its queue:** this session serves the queue it registered with (`<key>`, "Registration"). A coordinator request whose `fila=` names another queue (an absent `fila=` and `fila=default` both mean `default`), gets `SPAWN recusado: fila` and nothing is created. The `fila=` of the successor's message is the request's, checked against `<key>`, so it never names another queue. The supervisor's request names no queue and is not checked.
 
 ## Creation
 
@@ -78,12 +82,12 @@ Then `message-session` to the sender, one of:
 
 ## Small context
 
-No file reads, no git beyond the registration, the `painel.py pull <store>` and `queues <store> --key` check of a `fila=` token and the notice below, no subagents, no other tools.
+No file reads, no git beyond the registration, the `painel.py pull <store>`, `queues <store> --key` and `roles <folder>` calls of the registration and of a `fila=` token, and the notice below, no subagents, no other tools.
 
 ## Context notice
 
-After each `SPAWNED`, `read-session` without `session_id`. When `used_tokens` passes `min(300000, threshold − 80000)` (`threshold` = `autocompact_state.threshold` of `external_metadata`, else `max_tokens`; the same margin as the coordinator's and the supervisor's limits, so a 367 thousand threshold gives 287 thousand), say it **once**: `painel.py pull <store>` and `roles`, then `message-session` to `roles.supervisor`:
+After each `SPAWNED`, `read-session` without `session_id`. When `used_tokens` passes `min(300000, threshold − 80000)` (`threshold` = `autocompact_state.threshold` of `external_metadata`, else `max_tokens`; the same margin as the coordinator's and the supervisor's limits, so a 367 thousand threshold gives 287 thousand), say it **once**: `painel.py pull <store>` and `roles` on the served queue's `<folder>`, then `message-session` to `roles.supervisor`:
 
 `Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.`
 
-With no supervisor registered, `notify-owner` with the same text. The spawner keeps serving until a new spawner registers (from then on nobody asks it).
+With no supervisor registered, `notify-owner` with the same text. When `<key>` is not `default`, the supervisor is the project's: read `roles` of the default queue's folder (`<store>/state`) for it, and add `Use fila=<key>.` to the notice. The spawner keeps serving until a new spawner registers (from then on nobody asks it).
