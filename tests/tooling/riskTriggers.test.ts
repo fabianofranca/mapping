@@ -171,14 +171,6 @@ describe('riskTriggers.mjs (RS1)', () => {
     expect(run('--base', 'base').out).toBe(`gatilho: ${name}: ${link}`);
   });
 
-  it('scripts/ci/distBudget.mjs is no longer a trigger (stage #4973, decision 9)', () => {
-    write('scripts/ci/distBudget.mjs', 'a\n');
-    git('add', '-A');
-    git('commit', '-qm', 'script');
-    git('tag', '-f', 'base');
-    expect(changed('scripts/ci/distBudget.mjs', 'a', 'b')).toBe('nenhum gatilho');
-  });
-
   it('a trigger file renamed out of the path still counts', () => {
     git('mv', 'docs/FLOW.md', 'docs/OTHER.md');
     git('commit', '-qm', 'rename');

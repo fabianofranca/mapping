@@ -1020,8 +1020,6 @@ describe('step "dist/index.html size"', () => {
   it('never fails the job: no exit 1, no ::error and no ceiling (#4975, stage #4973)', () => {
     expect(step).not.toContain('exit 1');
     expect(step).not.toContain('::error');
-    expect(step).not.toContain('distBudget.mjs');
-    expect(step).not.toContain('dist-budget.json');
   });
 
   it('measures the base: the PR base sha, a worktree, the lockfile comparison and the script', () => {

@@ -32,7 +32,7 @@
           "doc": "docs/card.md",
           "notes": "notes/card.md",
           "notices": [{ "kind": "pending", "message": "The dark surface is not final." }],
-          "sources": [{ "system": "figma", "name": "Card" }],
+          "sources": [{ "system": "design-tool", "name": "Card" }],
           "fields": [
             { "key": "title", "label": "Title", "type": "string", "default": "Card" }
           ],

@@ -14,14 +14,14 @@ import { styleDeclarations, type XmlElement } from './svgXml';
  * SVG `clipPath` → the icon's `clip` (stage #2847, decision 9).
  *
  * `ClipResolver.reference(element)` reads the `clip-path` of a `g` or of a shape and returns the id
- * of its non-trivial clip (Figma's full-`viewBox` wrapper is dropped, `undefined`). The walk keeps
+ * of its non-trivial clip (the full-`viewBox` wrapper that design tools export is dropped, `undefined`). The walk keeps
  * each painted shape's chain of those ids, and `settle(chains)` turns them into the one clip of the
  * whole icon, or names why they cannot be one (a clip inside another, a clip over only part of the
  * icon).
  *
  * A `clipPath` is read only when something references it: it holds one shape (`path`, `rect`,
  * `circle`, `ellipse`, `polygon` or `polyline`, closed by the clip) in `userSpaceOnUse`, with no
- * `transform`. The paint properties of that shape are ignored (Figma writes `fill="white"`), and
+ * `transform`. The paint properties of that shape are ignored (design tools write `fill="white"`), and
  * `clip-rule` becomes `fillRule`.
  *
  * Pure functions, no DOM: it runs in Node (the `import_icons` tool) and in the browser.
@@ -56,7 +56,7 @@ const NEUTRAL_ATTRIBUTES: ReadonlySet<string> = new Set(['id', 'class', 'style']
 const isXmlns = (name: string): boolean => name === 'xmlns' || name.startsWith('xmlns:');
 
 // ---------------------------------------------------------------------------------------------
-// Figma's wrapper: a clip that is a `rect` over the whole `viewBox`
+// The design-tool wrapper: a clip that is a `rect` over the whole `viewBox`
 
 const FULL_RECT_ATTRIBUTES = ['x', 'y', 'width', 'height', 'fill', 'id'];
 
@@ -212,7 +212,7 @@ export class ClipResolver {
 
   /**
    * The id of the non-trivial clip that `element`'s `clip-path` points at; `undefined` without a
-   * `clip-path`, with `none`, with Figma's full-`viewBox` clip, or after reporting a bad reference.
+   * `clip-path`, with `none`, with the full-`viewBox` clip of design tools, or after reporting a bad reference.
    */
   reference(element: XmlElement): string | undefined {
     const value = element.attributes.get('clip-path')?.trim();
