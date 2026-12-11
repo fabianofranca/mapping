@@ -4075,12 +4075,16 @@
           "description": "A bound of the range mapped to the node's box (a number or an expression); omitted: the extreme of the data.",
           "$ref": "#/$defs/expr_number"
         },
+        "range": {
+          "description": "own (default): an undeclared bound is the extreme of this polyline's points. shared, inside a repeat's template: the extreme of this polyline's points over every row of the nearest enclosing repeat, so the series of one chart share a scale (a declared bound stays). A literal, never an expression; outside a repeat it draws as own.",
+          "enum": ["own", "shared"]
+        },
         "curve": {
           "description": "The line between points (literal or expression): linear (default, straight segments) or smooth (the monotone cubic in x, no overshoot). An expression that gives another value draws linear with a warning.",
           "$ref": "#/$defs/expr_curve"
         }
       },
-      "description": "formatVersion 4: a line (an open polyline) drawn from the rows of a table field of the type: field names the table, y (and optionally x) are columns of its rows, like a chart series. The points are laid out by the range (xMin/xMax/yMin/yMax, otherwise the data extremes) in the node's box; a row with no number in x or y leaves a gap in the line. fill closes the line against the baseline (an area), stroke draws it. No hug or intrinsic size (the data does not size the node). Not valid on a repeat's template. In a lower formatVersion, parseComponent refuses; an old app or MCP says unknown node type."
+      "description": "formatVersion 4: a line (an open polyline) drawn from the rows of a table field of the type: field names the table, y (and optionally x) are columns of its rows, like a chart series. The points are laid out by the range (xMin/xMax/yMin/yMax, otherwise the data extremes) in the node's box; a row with no number in x or y leaves a gap in the line. fill closes the line against the baseline (an area), stroke draws it. No hug or intrinsic size (the data does not size the node). Valid in a repeat's template, where it reads the current row's sub-table (not a slot). In a lower formatVersion, parseComponent refuses; an old app or MCP says unknown node type."
     },
     "node_slot": {
       "type": "object",

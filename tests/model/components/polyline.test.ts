@@ -11,7 +11,11 @@ import {
   instantiate,
 } from '../../../src/model/components/instantiate';
 import { parseComponent } from '../../../src/model/components/parseComponent';
-import { polylineGeometry } from '../../../src/model/components/polyline';
+import {
+  dataRangeOf,
+  polylineGeometry,
+  polylinePointsOf,
+} from '../../../src/model/components/polyline';
 import type { FrameNode, GroupNode, PathNode } from '../../../src/model/components/scene';
 import { resolveTokens } from '../../../src/model/components/tokens';
 
@@ -469,5 +473,44 @@ describe('polyline: curve smooth (decision 12)', () => {
     const odd = run(template, { rows: ROWS, shape: 'step' });
     expect(odd.warnings).toEqual(['invalid value in curve: step']);
     expect(odd.stroke?.d).toBe('M0 50 L50 0 L100 25');
+  });
+});
+
+describe('polylinePointsOf and dataRangeOf (stage #4134, the reading shared with the expansion)', () => {
+  const rows = [
+    { day: 0, value: 4 },
+    { day: 1, value: null },
+    { day: 2, value: 8 },
+  ];
+
+  it('reads one point per row, a gap where x or y gives no number', () => {
+    const points = polylinePointsOf(
+      { field: 'rows', x: { $field: 'day' }, y: { $field: 'value' } },
+      { rows },
+    );
+    expect(points).toEqual([p(0, 4), undefined, p(2, 8)]);
+  });
+
+  it('x is the row’s index without `x`, and a column shadows a type field', () => {
+    const points = polylinePointsOf(
+      { field: 'rows', y: { $mul: [{ $field: 'value' }, { $field: 'k' }] } },
+      { rows, value: 100, k: 2 },
+    );
+    expect(points).toEqual([p(0, 8), undefined, p(2, 16)]);
+  });
+
+  it('reads no point from a field that is not a table', () => {
+    expect(polylinePointsOf({ field: 'nope', y: 1 }, {})).toEqual([]);
+  });
+
+  it('the data range is the minimum and maximum of every valid point of every list', () => {
+    expect(
+      dataRangeOf([[p(0, 0), undefined, p(2, 10)], [p(1, 50), p(3, 100)], []]),
+    ).toEqual({ xMin: 0, xMax: 3, yMin: 0, yMax: 100 });
+  });
+
+  it('has no data range without a valid point', () => {
+    expect(dataRangeOf([])).toBeUndefined();
+    expect(dataRangeOf([[], [undefined]])).toBeUndefined();
   });
 });

@@ -183,3 +183,84 @@ describe('validateLibrary with a polyline', () => {
     expect(report.errors).toEqual([]);
   });
 });
+
+describe('validateLibrary with a polyline inside a repeat (stage #4134)', () => {
+  const rowsComponent = (line: Raw = {}): Raw => ({
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'chart',
+    name: 'Chart',
+    size: { width: 200, height: 100 },
+    preview: {
+      series: [{ name: 'A', color: '#f00', points: [{ day: 0, value: 1 }] }],
+    },
+    template: {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [
+        {
+          type: 'repeat',
+          field: 'series',
+          template: {
+            type: 'frame',
+            children: [
+              {
+                type: 'polyline',
+                field: 'points',
+                x: { $field: 'day' },
+                y: { $field: 'value' },
+                range: 'shared',
+                width: 100,
+                height: 50,
+                stroke: { color: { $field: 'color' }, width: 1 },
+                ...line,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  const nestedSpec = (raw: Raw): void => {
+    raw.formatVersion = 34;
+    raw.layers[0].annotationTypes[0].fields = [
+      {
+        key: 'series',
+        type: 'table',
+        columns: [
+          { key: 'name', type: 'string' },
+          { key: 'color', type: 'string' },
+          {
+            key: 'points',
+            type: 'table',
+            columns: [
+              { key: 'day', type: 'number' },
+              { key: 'value', type: 'number' },
+            ],
+          },
+        ],
+      },
+    ];
+  };
+  const AT_ROW = 'template.children[0].template.children[0]';
+
+  it('a polyline over a sub-table of the row passes, reading its own and the row’s columns', () => {
+    expect(validate(rowsComponent(), nestedSpec).errors).toEqual([]);
+  });
+
+  it('a column that is not a table is library.polylineNotTable, at the polyline field', () => {
+    const report = validate(rowsComponent({ field: 'name' }), nestedSpec);
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.polylineNotTable',
+      `${AT_ROW}.field`,
+    ]);
+  });
+
+  it('a name that is neither a column nor a field is library.repeatRowUnknownColumn, in y', () => {
+    const report = validate(rowsComponent({ y: { $field: 'nope' } }), nestedSpec);
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.repeatRowUnknownColumn',
+      `${AT_ROW}.y.$field`,
+    ]);
+  });
+});

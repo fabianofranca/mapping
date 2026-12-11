@@ -326,36 +326,43 @@ jobs:
       # `--if-present`: the deploy runs this ci.yml (the branch's) also against `main`
       # (`checks-main`), which may not have the viewer script yet (phase L1).
       - run: npm run build:viewer --if-present
-      # Last step of the job (stage #1325, decision 7). The size only measures (#4975): above the ceiling
-      # or with no valid ceiling it writes a `::warning` and never fails the job.
-      # The ceiling lives in `scripts/ci/dist-budget.json` (stage #1614).
-      - name: Tamanho do dist/index.html
+      # Last step of the job (stage #4973, decisions 4 to 7). It only measures: the size and the PR's growth over
+      # its base go to the job summary and a growth above 100 KiB is a `::warning`. It never fails the job: a base
+      # that cannot be built is "not measured", and the script's own failure becomes a warning too.
+      - name: dist/index.html size
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          INDEX_HTML_MAX_BYTES=
-          if [ -f scripts/ci/dist-budget.json ]; then
-            INDEX_HTML_MAX_BYTES=$(node scripts/ci/distBudget.mjs ceiling) || INDEX_HTML_MAX_BYTES=
+          base_fail=""
+          if [ -z "$BASE_SHA" ]; then
+            base_fail="not a pull request"
+          else
+            base_dir="${RUNNER_TEMP:-/tmp}/dist-base"
+            rm -rf "$base_dir"
+            if ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+              base_fail="fetch of the base failed"
+            elif ! git worktree add --detach "$base_dir" "$BASE_SHA"; then
+              base_fail="worktree of the base failed"
+            elif git diff --quiet "$BASE_SHA" HEAD -- package-lock.json; then
+              ln -s "$PWD/node_modules" "$base_dir/node_modules" || base_fail="node_modules link failed"
+            else
+              (cd "$base_dir" && npm ci) || base_fail="npm ci of the base failed"
+            fi
+            if [ -z "$base_fail" ]; then
+              (cd "$base_dir" && npm run build) || base_fail="build of the base failed"
+            fi
+            if [ -z "$base_fail" ] && [ ! -f "$base_dir/dist/index.html" ]; then
+              base_fail="the base build has no dist/index.html"
+            fi
           fi
-          case "$INDEX_HTML_MAX_BYTES" in
-            '' | *[!0-9]* | 0)
-              echo "::warning file=dist/index.html::Budget ceiling not found: no valid scripts/ci/dist-budget.json (ref older than stage #1614: bring in main)."
-              echo "### dist/index.html"$'\n'$'\n'"$(stat -c %s dist/index.html) bytes; no valid budget ceiling." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-              ;;
-          esac
-          size=$(stat -c %s dist/index.html)
-          margin=$((INDEX_HTML_MAX_BYTES - size))
-          {
-            echo "### dist/index.html"
-            echo ""
-            echo "$size bytes ($((size / 1024)) KiB) of $INDEX_HTML_MAX_BYTES bytes ($((INDEX_HTML_MAX_BYTES / 1024)) KiB) of the budget."
-            echo ""
-            echo "Margin: $margin bytes ($((margin / 1024)) KiB)."
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$size" -gt "$INDEX_HTML_MAX_BYTES" ]; then
-            echo "::warning file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes."
-          elif [ "$margin" -lt 2048 ]; then
-            echo "::warning file=dist/index.html::Margem de $margin bytes até o orçamento de $INDEX_HTML_MAX_BYTES bytes, abaixo de 2 KiB: enxugue antes de subir o teto."
+          if [ -n "$base_fail" ]; then
+            base_args=(--base-missing "$base_fail")
+          else
+            base_args=(--base-file "$base_dir/dist/index.html" --base-label "${BASE_SHA:0:7}")
           fi
+          node scripts/ci/distSize.mjs --file dist/index.html "${base_args[@]}" --summary "$GITHUB_STEP_SUMMARY" || echo "::warning file=dist/index.html::distSize.mjs failed (exit $?)"
 
   # Aggregator: the required check `check` fails if any of the six jobs did not end in success. The one
   # exception is `queue-tests` `skipped`, accepted only when `queue-paths` ended `success` with `run` `false`

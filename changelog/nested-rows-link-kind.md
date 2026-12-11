@@ -4,6 +4,7 @@
 
 - A `$join` and a runs table inside a `repeat`'s `template`, at any level, read the sub-table of the current row (or of an enclosing row, or a top-level `table` field), the inner columns first; the runs of runs tables count toward the 2000 rows in all, and `$join cannot be nested` and `$join is not allowed inside a polyline` still refuse (#4134, A1).
 - `{ "$valueKind": [<text>, "link"] }`: true when the trimmed text is a link that opens (not exclusive: a link is still `text`) (#4134, B1).
+- A `polyline` inside a `repeat`'s `template`, at any level, draws the sub-table of the current row, and the new `range` key (the literal `"own"` or `"shared"`) puts the series of one `repeat` on one scale: each bound it does not declare is the minimum or maximum over every row of the nearest enclosing `repeat`. `slot` stays refused in a `repeat` (#4134, A2).
 
 ## Alterado
 

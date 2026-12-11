@@ -65,7 +65,6 @@ import type {
   Direction,
   Expr,
   FieldObject,
-  FieldRow,
   FieldValue,
   FieldValues,
   FillSpec,
@@ -127,12 +126,10 @@ import {
   evaluateBoolean,
   evaluateText,
   DIRECTION_FIELD,
-  fillRowScope,
   linesCitations,
   linesKey,
   linesNodeName,
   providedKey,
-  readPath,
   referencedFields,
   sizeKey,
   toNumber,
@@ -170,9 +167,9 @@ import { collectFramePins, pinAt, type FramePins } from './drawingPins';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
-import { polylineGeometry, type PolylinePoint } from './polyline';
+import { polylineGeometry, polylinePointsOf, type PolylinePoint } from './polyline';
 import { linkBoxesOf, linkOf, type LinkBox } from './nodeAction';
-import { columnsOf, expandRepeats, rowsOf } from './repeat';
+import { expandRepeats } from './repeat';
 import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
@@ -4376,32 +4373,9 @@ function createEngine(
     };
   };
 
-  /** The columns of a `polyline`'s table: the keys of its rows, and the names `x` and `y` cite that are no type field. */
-  const polylineColumns = (
-    node: PolylineTemplate,
-    rows: readonly FieldRow[],
-  ): string[] => {
-    const columns = new Set(columnsOf(rows));
-    if (rows.length > 0)
-      for (const key of referencedFields([node.x, node.y]))
-        if (!(key in values)) columns.add(key);
-    return [...columns];
-  };
-
   /** The points of a `polyline`, one per row; a row with no number in `x` or `y` is a gap (`undefined`). */
-  const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] => {
-    const rows = rowsOf(readPath(values, node.field));
-    const columns = polylineColumns(node, rows);
-    const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
-      toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));
-    const base: Record<string, FieldValue> = { ...values };
-    return rows.map((row, i) => {
-      const scope = fillRowScope(base, row, i, columns);
-      const x = node.x === undefined ? i : read(node.x, scope);
-      const y = read(node.y, scope);
-      return x === undefined || y === undefined ? undefined : { x, y };
-    });
-  };
+  const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] =>
+    polylinePointsOf(node, values, colorContext);
 
   /** A bound of the range (instance scope): a number, or none (the data's bound applies, with no warning). */
   const polylineBound = (expr: Expr<number> | undefined): number | undefined =>

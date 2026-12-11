@@ -1043,7 +1043,7 @@ export interface PathTemplate extends TemplateNodeBase {
  * minimum or maximum of the valid points. The node becomes a scene `group` with the area (`fill`,
  * closed down to the bottom edge of the box) and the line (`stroke`). `width` and `height`
  * default to `fill`; `hug` and the intrinsic measures are refused (the layout never depends on the
- * data). It cannot sit inside a `repeat`.
+ * data). Inside a `repeat`'s `template` it reads the current row's sub-table.
  */
 export interface PolylineTemplate extends TemplateNodeBase {
   readonly type: 'polyline';
@@ -1057,6 +1057,12 @@ export interface PolylineTemplate extends TemplateNodeBase {
   readonly xMax?: Expr<number>;
   readonly yMin?: Expr<number>;
   readonly yMax?: Expr<number>;
+  /**
+   * `"own"` (the default): the undeclared bounds come from this polyline's points. `"shared"`, inside a `repeat`'s
+   * `template`: from the points of every row of the nearest enclosing `repeat` (stage #4134). A literal, never an
+   * expression; outside a `repeat` it draws as `"own"`.
+   */
+  readonly range?: 'own' | 'shared';
   /** `"linear"` (the default): straight segments; `"smooth"`: the monotone cubic in x (decision 12 of #3436). */
   readonly curve?: Expr<'linear' | 'smooth'>;
   /** Mirrors the drawing horizontally when the node's direction is `rtl` (default `false`). */
