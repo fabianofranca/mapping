@@ -70,6 +70,12 @@ const BUDGET_1000_BOXES_MS = 20_000;
  */
 const BUDGET_1000_BOXES_10K_MS = 20_000;
 /**
+ * Stage #4508 (SC6), decision 16: 2,000 creations inside 20 Boxes that the same batch creates in a new container of the
+ * project of 10,000 materialized markings (R75.13's shape at half size). Measured on one machine (median of 3 batches after a warm-up): 11,761 ms on `main` before the stage, 7,278 ms on
+ * the epic after SC1 to SC5. The cap is 10 s: below `main`'s measurement, so the case fails there, and within 3× the epic's.
+ */
+const BUDGET_2000_NEW_BOXES_10K_MS = 10_000;
+/**
  * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): `plan_changes` of 4,000 creations `inside` 80
  * boxes in a project of 2,500 markings, ~27 s measured locally (~75 s on BL2's code in the cloud); cap = 3× the measurement.
  */
@@ -833,6 +839,60 @@ describe('MCP batch at scale', () => {
             `budget · 1,000 creations inside 40 Boxes of 10,000 materialized markings: ${ms.toFixed(0)} ms (cap ${BUDGET_1000_BOXES_10K_MS} ms)`,
           );
           expect(ms).toBeLessThan(BUDGET_1000_BOXES_10K_MS);
+        },
+      );
+
+      // Stage #4508 (SC6), decision 16: the named parent skips the geometric creation parent, the batch settles once and the
+      // placement and the materialized set do not copy the project per creation.
+      budgetIt(
+        '2,000 creations inside 20 new Boxes of a project of 10,000 materialized markings under budget',
+        OPTIONS,
+        async () => {
+          const operations = () => [
+            {
+              op: 'add_container',
+              name: 'A',
+              width: 6000,
+              height: 2400,
+              background: '#FFFFFF',
+              as: '$A',
+            },
+            ...Array.from({ length: 20 }, (_, i) => ({
+              op: 'create_marking',
+              container: '$A',
+              rect: { x: 10, y: 10 + 100 * i, width: 300, height: 80 },
+              annotation: { type: 'materialized-size/box' },
+              as: `$b${i}`,
+            })),
+            ...Array.from({ length: 2000 }, (_, i) => ({
+              op: 'create_marking',
+              inside: `$b${i % 20}`,
+              annotation: {
+                type: 'materialized-size/label',
+                values: { text: `L${i}` },
+              },
+            })),
+          ];
+          const run = async () => {
+            const start = performance.now();
+            const result = await runBatch(
+              loaded,
+              operations() as never,
+              BATCH_IO as never,
+            );
+            const ms = performance.now() - start;
+            expect(result.errors).toEqual([]);
+            expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(2020);
+            return ms;
+          };
+          await run(); // warm-up
+          const times: number[] = [];
+          for (let i = 0; i < 3; i++) times.push(await run());
+          const ms = median(times);
+          console.info(
+            `budget · 2,000 creations inside 20 new Boxes of 10,000 materialized markings: ${ms.toFixed(0)} ms (cap ${BUDGET_2000_NEW_BOXES_10K_MS} ms)`,
+          );
+          expect(ms).toBeLessThan(BUDGET_2000_NEW_BOXES_10K_MS);
         },
       );
 

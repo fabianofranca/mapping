@@ -31,6 +31,10 @@ function expectIndexToMatchArrays(p: Project): void {
   expect(index.canvasRoots).toEqual(canvasRoots);
   expect(sorted(index.anchoredBy)).toEqual(sorted(anchoredBy));
   expect(sorted(index.anchorOf)).toEqual(sorted(anchorOf));
+  const bySpace = new Map<string | null, Marking[]>();
+  for (const m of p.markings)
+    bySpace.set(m.containerId, [...(bySpace.get(m.containerId) ?? []), m]);
+  expect(sorted(index.markingsBySpace)).toEqual(sorted(bySpace));
 
   const byMarking = new Map<string, unknown[]>();
   for (const a of p.annotations) {

@@ -22,6 +22,7 @@
     "perf:app": "node scripts/perf/app.mjs",
     "perf:catalog": "node scripts/perf/catalog.mjs",
     "perf:mcp": "node scripts/perf/mcp.mjs",
+    "perf:batch": "node scripts/perf/batch.mjs",
     "lint": "eslint . && prettier --check .",
     "lint:ci": "eslint . --cache --cache-location .cache/eslint/ && prettier --check . --cache --cache-location .cache/prettier",
     "format": "prettier --write .",

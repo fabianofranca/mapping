@@ -161,7 +161,7 @@ describe('example library drawing-keys', () => {
     const imported = Object.keys(parsed.set.icons).slice(3);
     expect(imported).toEqual([
       'icon-current-color',
-      'icon-figma-evenodd',
+      'icon-evenodd-export',
       'icon-flag',
       'icon-shapes',
       'icon-stroked',
@@ -175,7 +175,7 @@ describe('example library drawing-keys', () => {
       expect(result.ok, name).toBe(true);
       if (result.ok) expect(parsed.set.icons[name], name).toEqual(result.icon);
     }
-    expect(parsed.set.icons['icon-figma-evenodd']!.paths[0]!.fillRule).toBe('evenodd');
+    expect(parsed.set.icons['icon-evenodd-export']!.paths[0]!.fillRule).toBe('evenodd');
     expect(parsed.set.icons['icon-flag']!.viewBox).toEqual([24, 16]);
     expect(Object.keys(parsed.set.icons)).not.toContain('icon-transform');
   });

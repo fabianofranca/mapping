@@ -28,8 +28,8 @@ import { projectWithLayer } from '../support/projectWithLayer';
 // with the model functions, so the proposal is exactly what the MCP would write.
 
 const NOW = '2026-10-09T12:00:00.000Z';
-export const FIXTURE_PROPOSAL_ID = 'checkout-figma';
-export const FIXTURE_PROPOSAL_TITLE = 'Checkout from Figma';
+export const FIXTURE_PROPOSAL_ID = 'checkout-design';
+export const FIXTURE_PROPOSAL_TITLE = 'Checkout from the design';
 
 const WIDTH = 390;
 const HEIGHT = 844;
@@ -134,7 +134,7 @@ export function fixtureProject(): Project {
 }
 
 /**
- * The proposal "Checkout from Figma": renames the header, moves the locked button,
+ * The proposal "Checkout from the design": renames the header, moves the locked button,
  * changes the button style, removes the banner, creates the coupon field, a new layer with the
  * button event, the confirmation screen (new image) and replaces the cart image.
  */
@@ -188,7 +188,7 @@ export function fixtureProposal(base: Project = fixtureProject()): Proposal {
     id: FIXTURE_PROPOSAL_ID,
     title: FIXTURE_PROPOSAL_TITLE,
     description: 'Screens of the Checkout page of the Store v3 file.',
-    origin: 'Figma: Store v3 › Checkout',
+    origin: 'Design file: Store v3 › Checkout',
     author: 'Claude Code',
     createdAt: NOW,
   });

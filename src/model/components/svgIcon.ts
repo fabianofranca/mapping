@@ -36,7 +36,7 @@ import { parseXml, styleDeclarations, type XmlElement } from './svgXml';
  * applies the color rule (a single color follows the `icon` node; several are kept as written).
  * A `fill="url(#id)"` that points at a linear or radial gradient becomes the icon's gradient
  * `fill` (`svgGradient.ts`, stage #2847), and a `clip-path` to a `clipPath` of one shape becomes the
- * icon's `clip` (`svgClip.ts`; Figma's full-`viewBox` wrapper is dropped).
+ * icon's `clip` (`svgClip.ts`; the full-`viewBox` wrapper that design tools export is dropped).
  *
  * What it does not support is an error that names it (`unsupported in SVG: <element>
  * <attribute>`), never a silent loss: `transform`, a gradient on a `stroke`, the gradients that

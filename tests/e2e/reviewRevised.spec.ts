@@ -12,6 +12,7 @@ import {
 } from '../../src/model';
 import {
   FIXTURE_IMAGES,
+  FIXTURE_PROPOSAL_TITLE,
   fixtureFiles,
   fixtureProject,
   fixtureProposal,
@@ -104,7 +105,7 @@ test('agent revision in the app: badge, filter, before the revision and note of 
 
   // The note of the withdrawn change moved up to the proposal notes (the tree root row).
   await page
-    .getByRole('treeitem', { name: /^Checkout from Figma/ })
+    .getByRole('treeitem', { name: new RegExp('^' + FIXTURE_PROPOSAL_TITLE) })
     .first()
     .click();
   await expect(

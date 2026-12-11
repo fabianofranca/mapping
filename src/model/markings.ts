@@ -139,6 +139,25 @@ export function createMarking(
   args: NewMarkingArgs,
   options?: RectOptions,
 ): Project {
+  const marking = newMarking(p, args, options);
+  const created = settled(
+    p,
+    { ...p, markings: [...p.markings, marking] },
+    args.id,
+    options,
+  );
+  return bornFirstIf(created, args.id, marking.decorative);
+}
+
+/**
+ * Checks the arguments of a new marking against `p` and builds it (no parent, not appended, not settled):
+ * `createMarking` and the creation inside a slot (`addComponentMarking`) share it.
+ */
+export function newMarking(
+  p: Project,
+  args: NewMarkingArgs,
+  options?: RectOptions,
+): Marking {
   // Markings, arrows and containers share the id space.
   if (idInUse(p, args.id)) fail('duplicate-id', args.id);
   const floating = args.floating ?? false;
@@ -150,7 +169,7 @@ export function createMarking(
   if (container && !containsRect(imagePixelRect(container), args.rect)) {
     fail('rect-out-of-image');
   }
-  const marking: Marking = {
+  return {
     id: args.id,
     containerId: args.containerId,
     parentId: null,
@@ -168,13 +187,6 @@ export function createMarking(
     decorative,
     source: null,
   };
-  const created = settled(
-    p,
-    { ...p, markings: [...p.markings, marking] },
-    args.id,
-    options,
-  );
-  return bornFirstIf(created, args.id, decorative);
 }
 
 /** A decorative marking is born first among its siblings, so it is drawn below them. */

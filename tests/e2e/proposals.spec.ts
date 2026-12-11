@@ -8,7 +8,7 @@ import {
 
 // Stage 4 (phase 4.4): review and partially apply a proposal.
 // The example zip (the same as examples/proposal-example.zip) brings the project "Store" with
-// the proposal "Checkout from Figma"; nothing here depends on the agent.
+// the proposal "Checkout from the design"; nothing here depends on the agent.
 
 const NOTE = 'The old header name was right.';
 
