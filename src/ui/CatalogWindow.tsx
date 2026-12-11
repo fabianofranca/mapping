@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import type { FormatRunner } from '../model';
+import { effectiveContainerClasses, type FormatRunner, type Project } from '../model';
 import type { LibraryReport } from '../model/library';
 import type { ProjectCatalog } from '../store/projectCatalogs';
 import { CatalogView } from './catalog/CatalogView';
 import { catalogModeAxes, initialCatalogMode } from './catalog/catalogMode';
 import { Button, Select, Tabs, type TabItem } from './controls';
-import { useEditor } from './EditorContext';
+import { useEditor, type EditorContextValue } from './EditorContext';
 import { LibraryPalette } from './LibraryPalette';
 import { ToolWindow } from './ToolWindow';
+import { componentTarget } from './componentTarget';
 import { useAddComponent } from './useAddComponent';
 
 // Catalog window (stage Library, B5), on the left: the Components tab shows the catalog
@@ -55,7 +56,8 @@ export function CatalogWindow({ onOpenSpecs, formatRunner }: CatalogWindowProps)
 }
 
 function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
-  const { session, review, ui } = useEditor();
+  const editor = useEditor();
+  const { session, review, ui } = editor;
   const { add, disabledReason, error } = useAddComponent();
   const [specId, setSpecId] = useState<string | null>(null);
   // The key changes with the applied versions; the stamp, when the files may have changed.
@@ -70,6 +72,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   useProveShown(current);
   const project = review.derived.shownProject.value;
   const view = ui.viewDrawingMode.peek();
+  const classes = useContainerClasses(editor, project);
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
       <div class="library-empty">
@@ -102,6 +105,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
         project={project}
         initialMode={initialCatalogMode(catalogModeAxes(current.catalog), project, view)}
         layout="list"
+        {...(classes === undefined ? {} : { containerClasses: classes })}
         {...proofProps(current)}
         {...(formatRunner === undefined ? {} : { formatRunner })}
         onAddToScreen={(typeId) => add(current.specId, typeId)}
@@ -109,6 +113,20 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
       />
     </>
   );
+}
+
+/**
+ * The effective classes of the container in view (the selection first, as "Add"): they sort the screen patterns.
+ * `undefined` without a project, a container in view or any class.
+ */
+function useContainerClasses(
+  editor: EditorContextValue,
+  project: Project | null,
+): Readonly<Record<string, string>> | undefined {
+  const inView = componentTarget(editor)?.containerId ?? null;
+  if (project === null || inView === null) return undefined;
+  const classes = effectiveContainerClasses(project, inView);
+  return Object.keys(classes).length === 0 ? undefined : classes;
 }
 
 /** The entry on show: the chosen one, else the first. */

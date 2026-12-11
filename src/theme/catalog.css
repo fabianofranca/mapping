@@ -918,3 +918,13 @@
   display: inline-block;
   margin-inline-end: var(--space-3);
 }
+
+/* The "Screen patterns" group (stage #3658, A3): the patterns that do not apply sit under their own heading. */
+.catalog-layer-apart {
+  margin-block-start: var(--space-2);
+}
+
+.catalog-pattern-applies {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+}

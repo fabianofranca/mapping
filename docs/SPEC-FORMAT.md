@@ -1906,7 +1906,7 @@ The entry is a strict object (`unknown property: "<k>"`):
 - **The files are cited package files:** level 1 of the package validation checks each `file` and `doc` (`file not found: patterns/ui-team-list.json`, at `patterns[i].file` or `patterns[i].doc`), they are read as text, an empty `.md` is the warning `empty document`, and a file that an entry cites is no longer "file not referenced by the specialization". Level 1 then reads the pattern file itself (see "The pattern file" below). A specialization with `patterns` is a package, not an isolated file.
 - **Outside the version contract:** the key is kept as written and written back unchanged; adding, changing or removing an entry is compatible and never requires a migration (`diffSpecs` produces no difference).
 - **Older apps and MCP servers:** one from before 32 reads the file as a newer version and does not apply it, as with every version raise.
-- **Who reads them:** the tools of this stage. The app validates (with the same checks as `validate_library`), keeps the key and the files and shows nothing of them; `validate_library` and `validate_specialization` count the entries in `patterns` in their `spec` block.
+- **Who reads them:** the tools of this stage. The app validates (with the same checks as `validate_library`), keeps the key and the files and shows them in the Catalog (a "Screen patterns" group in the list and a page per pattern with its drawings; "New screen" creates a screen from one, stage #3658); `validate_library` and `validate_specialization` count the entries in `patterns` in their `spec` block.
 
 #### The pattern file
 
