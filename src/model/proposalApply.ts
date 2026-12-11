@@ -43,6 +43,7 @@ import {
   type Change,
   type ChangeEntity,
   type Proposal,
+  type ProposalPerson,
 } from './proposal';
 import { proposalIndex } from './proposalReview';
 import { isRecord } from './refs';
@@ -703,15 +704,17 @@ export interface CatalogOptions {
 }
 
 /** The patch options of a proposal: before formatVersion 15 the creation rule decides the parent. */
-export function patchOptionsOf(p: Pick<Proposal, 'formatVersion'>): PatchOptions {
-  return p.formatVersion < PROPOSAL_STRUCTURE_FORMAT_VERSION
+export function patchOptionsOf(
+  p: Pick<Proposal, 'formatVersion' | 'creationRule'>,
+): PatchOptions {
+  return p.formatVersion < PROPOSAL_STRUCTURE_FORMAT_VERSION || p.creationRule === true
     ? { creationRule: true }
     : {};
 }
 
 /** The patch options of a proposal, with the catalog the caller has (absent: the settle knows no component). */
 function patchOptionsWith(
-  p: Pick<Proposal, 'formatVersion'>,
+  p: Pick<Proposal, 'formatVersion' | 'creationRule'>,
   options: CatalogOptions,
 ): PatchOptions {
   return options.catalog === undefined
@@ -1326,13 +1329,14 @@ export function applyAccepted(
   p: Proposal,
   at: string,
   options: CatalogOptions = {},
+  by?: ProposalPerson,
 ): ApplyAcceptedResult {
   const validation = validateAccepted(project, p, options);
   if (!validation.ok) return { ok: false, issues: validation.issues };
   const ids = new Set(validation.changeIds);
   const applied = p.changes.filter((c) => ids.has(c.id));
   const appliedMap = { ...p.applied };
-  for (const c of applied) appliedMap[c.id] = { at };
+  for (const c of applied) appliedMap[c.id] = by === undefined ? { at } : { at, by };
   const done = p.changes.every(
     (c) =>
       p.decisions[c.id] !== undefined &&

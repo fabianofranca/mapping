@@ -228,6 +228,9 @@ describe('dictionaries', () => {
       'library.styleAdd',
       // "{file}: {message}": two parameters and a colon, the same in both languages (icon import errors, #4147 TS8).
       'iconWin.errorLine',
+      // "{name} ({count})" and "+{count}": only parameters and symbols, the same in both languages (deciders' faces, #4168 DB4).
+      'review.deciders.person',
+      'review.deciders.more',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

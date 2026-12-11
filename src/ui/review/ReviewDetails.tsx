@@ -10,6 +10,7 @@ import { expandSections } from '../../store/ui';
 import { locale } from '../../store/settings';
 import { DetailsIdentity } from '../DetailsIdentity';
 import { useEditor } from '../EditorContext';
+import { ReviewedBy } from './DeciderFaces';
 import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import {
   entityFieldLabel,
@@ -169,6 +170,7 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
             {header.level === 'proposal' && !isMergeProposal(p) && p.description && (
               <p class="review-description">{p.description}</p>
             )}
+            {header.level === 'proposal' && <ReviewedBy proposal={p} />}
             {header.level === 'proposal' && <ReviewDesign />}
             <ReviewHeader target={header} />
             <OtherChangesSection ids={ids} />
