@@ -106,21 +106,6 @@ describe('deploy.yml runs the same as ci.yml before publishing', () => {
     expect(job).toMatch(/^ {4}if: .*!cancelled\(\).*needs\.build\.result == 'success'/m);
     expect(job).toContain('deploy-pages');
   });
-
-  it('the dist/index.html budget in a single place, with the size in the job summary', () => {
-    // Stage #1614 (decisions 1 and 2): the ceiling lives in `scripts/ci/dist-budget.json`, which
-    // `distBudget.mjs raise --write` raises without touching `.github/`. The number is not fixed here.
-    const data = JSON.parse(read('scripts/ci/dist-budget.json')) as {
-      indexHtmlMaxBytes: number;
-      history: string[];
-    };
-    expect(data.indexHtmlMaxBytes).toBeGreaterThan(0);
-    expect(data.indexHtmlMaxBytes % (16 * 1024)).toBe(0);
-    expect(data.history.length).toBeGreaterThan(0);
-    expect(ci).not.toMatch(/^\s*INDEX_HTML_MAX_BYTES: \d+/m);
-    expect(jobOf(ci, 'build')).not.toMatch(/^ {4}env:/m);
-    expect(ci).toContain('GITHUB_STEP_SUMMARY');
-  });
 });
 
 describe('Node pinned in the repository', () => {
@@ -496,7 +481,7 @@ describe('parallel check job and caches', () => {
     for (const step of [
       'npm run test:perf',
       'npm run build\n',
-      'INDEX_HTML_MAX_BYTES',
+      'scripts/ci/distSize.mjs',
       'npm run build:mcp',
       'npm run build:viewer --if-present',
     ]) {
@@ -1019,10 +1004,10 @@ describe('e2e in shards behind an e2e aggregator (stage #4525)', () => {
   });
 });
 
-// Stage #1325, phase CA1 (decisions 6 and 7): dist/index.html margin in the summary, at the end of the build.
-describe('passo "Tamanho do dist/index.html"', () => {
+// Stage #4973, phase DM1 (decisions 4 to 6): the `dist/index.html size` step measures and never fails.
+describe('step "dist/index.html size"', () => {
   const build = jobOf(ci, 'build');
-  const stepAt = build.indexOf('- name: Tamanho do dist/index.html');
+  const stepAt = build.indexOf('- name: dist/index.html size');
   const step = build.slice(stepAt);
 
   it('is the last step of the build job', () => {
@@ -1032,33 +1017,39 @@ describe('passo "Tamanho do dist/index.html"', () => {
     expect(step.match(/^ {6}- /gm)).toBeNull();
   });
 
-  it('writes the margin to the summary and warns below 2,048 bytes', () => {
-    expect(step).toContain('GITHUB_STEP_SUMMARY');
-    expect(step).toContain('margin=$((INDEX_HTML_MAX_BYTES - size))');
-    expect(step).toContain('-lt 2048');
-    expect(step).toContain('::warning file=dist/index.html::');
-    expect(step).toContain('abaixo de 2 KiB: enxugue antes de subir o teto');
+  it('never fails the job: no exit 1, no ::error and no ceiling (#4975, stage #4973)', () => {
+    expect(step).not.toContain('exit 1');
+    expect(step).not.toContain('::error');
   });
 
-  it('never fails the job: no ::error and no exit 1 (#4975)', () => {
-    expect(step).not.toContain('::error');
-    expect(step).not.toContain('exit 1');
-    expect(step).toContain(
-      '::warning file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes.',
+  it('cannot turn the job red by itself: continue-on-error and its own timeout (code review of #4973)', () => {
+    const head = step.slice(0, step.indexOf('        run: |'));
+    expect(head).toContain('        continue-on-error: true');
+    expect(head).toMatch(/^ {8}timeout-minutes: \d+$/m);
+  });
+
+  it('measures the base: the PR base sha, a worktree, the lockfile comparison and the script', () => {
+    expect(step).toContain('${{ github.event.pull_request.base.sha }}');
+    expect(step).toContain('git worktree add --detach');
+    expect(step).toContain('git diff --quiet "$BASE_SHA" HEAD -- package-lock.json');
+    expect(step).toContain('ln -s "$PWD/node_modules"');
+    expect(step).toContain('npm ci');
+    expect(step).toMatch(
+      /node scripts\/ci\/distSize\.mjs .* \|\| echo "::warning file=dist\/index\.html::distSize\.mjs failed \(exit \$\?\)"/,
     );
   });
 
-  it('reads the ceiling through `node scripts/ci/distBudget.mjs ceiling` (stage #1614, decision 2)', () => {
-    expect(step).toContain('node scripts/ci/distBudget.mjs ceiling');
-    expect(step).toContain('scripts/ci/dist-budget.json');
+  it('cites stage #4973 and says it never fails', () => {
+    const above = build.slice(0, stepAt);
+    expect(above.slice(above.lastIndexOf('# Last step of the job'))).toContain('#4973');
+    expect(above).toContain('never fails the job');
   });
 });
 
-// Stage #1614 (decision 2) and stage #1594 (decision 5): the step's `run:`, extracted from ci.yml and run
-// with `bash`, finds the ceiling only in the JSON; above it, without it or with it invalid, it warns and exits 0 (#4975).
-describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stage #1614)', () => {
+// The step's `run:`, extracted from ci.yml and run with `bash` on a temp folder with `git` and `npm` stubs.
+describe('step "dist/index.html size": run with bash', () => {
   const build = jobOf(ci, 'build');
-  const stepAt = build.indexOf('- name: Tamanho do dist/index.html');
+  const stepAt = build.indexOf('- name: dist/index.html size');
   const lines = build.slice(stepAt).split('\n');
   const runAt = lines.findIndex((l) => /^ {8}run: \|$/.test(l));
   const body = lines
@@ -1067,92 +1058,119 @@ describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stag
     .map((l) => l.replace(/^ {10}/, ''))
     .join('\n');
   const SIZE = 1000;
-  const JSON_CEILING = 1500;
+
+  const stubs = (baseBytes: number | null, lockSame = true): Record<string, string> => ({
+    git: [
+      '#!/bin/sh',
+      'case "$1" in',
+      '  fetch) exit 0 ;;',
+      '  worktree) mkdir -p "$4"; exit 0 ;;',
+      `  diff) exit ${lockSame ? 0 : 1} ;;`,
+      'esac',
+      'exit 0',
+    ].join('\n'),
+    npm: [
+      '#!/bin/sh',
+      `if [ "$1" = run ] && [ "$2" = build ]; then`,
+      baseBytes === null
+        ? '  exit 1'
+        : `  mkdir -p dist && head -c ${baseBytes} /dev/zero > dist/index.html; exit 0`,
+      'fi',
+      'echo "npm $*" >> "$STUB_LOG"',
+      'exit 0',
+    ].join('\n'),
+  });
 
   const runStep = (
-    setup: (dir: string) => void,
-  ): { status: number; out: string; summary: string } => {
+    baseSha: string,
+    bins: Record<string, string>,
+  ): { status: number; out: string; summary: string; log: string } => {
     const dir = mkdtempSync(path.join(tmpdir(), 'dist-step-'));
     try {
       mkdirSync(path.join(dir, 'dist'), { recursive: true });
+      mkdirSync(path.join(dir, 'scripts/ci'), { recursive: true });
+      mkdirSync(path.join(dir, 'bin'));
       writeFileSync(path.join(dir, 'dist/index.html'), 'x'.repeat(SIZE));
-      setup(dir);
+      copyFileSync('scripts/ci/distSize.mjs', path.join(dir, 'scripts/ci/distSize.mjs'));
+      for (const [name, text] of Object.entries(bins)) {
+        writeFileSync(path.join(dir, 'bin', name), text, { mode: 0o755 });
+      }
       const summary = path.join(dir, 'summary.md');
+      const log = path.join(dir, 'stub.log');
       writeFileSync(summary, '');
+      writeFileSync(log, '');
       writeFileSync(path.join(dir, 'step.sh'), body);
       const r = spawnSync('bash', ['-e', '-o', 'pipefail', 'step.sh'], {
         cwd: dir,
         encoding: 'utf8',
-        env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+        env: {
+          ...process.env,
+          PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`,
+          GITHUB_STEP_SUMMARY: summary,
+          RUNNER_TEMP: dir,
+          STUB_LOG: log,
+          BASE_SHA: baseSha,
+        },
       });
       return {
         status: r.status ?? -1,
         out: r.stdout,
         summary: readFileSync(summary, 'utf8'),
+        log: readFileSync(log, 'utf8'),
       };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   };
 
-  const withJson = (ceiling: number) => (dir: string) => {
-    mkdirSync(path.join(dir, 'scripts/ci'), { recursive: true });
-    copyFileSync(
-      'scripts/ci/distBudget.mjs',
-      path.join(dir, 'scripts/ci/distBudget.mjs'),
+  it('with no base (not a pull request): ends 0 and the summary says it was not measured', () => {
+    const r = runStep('', stubs(SIZE));
+    expect(r.status).toBe(0);
+    expect(r.summary).toContain(`${SIZE} bytes (1.0 KiB).`);
+    expect(r.summary).toContain('Base: not measured (not a pull request).');
+    expect(r.out).not.toContain('::warning');
+  });
+
+  it('with a base build that fails: ends 0, not measured, no warning', () => {
+    const r = runStep('abcdef1234567', stubs(null));
+    expect(r.status).toBe(0);
+    expect(r.summary).toContain('Base: not measured (build of the base failed).');
+    expect(r.out).not.toContain('::warning');
+  });
+
+  it('with a base bigger than the PR (a shrink): ends 0, negative growth, no warning', () => {
+    const r = runStep('abcdef1234567', stubs(SIZE + 200 * 1024));
+    expect(r.status).toBe(0);
+    expect(r.summary).toContain('Base abcdef1:');
+    expect(r.summary).toContain('growth -204800 bytes');
+    expect(r.out).not.toContain('::warning');
+  });
+
+  it('with a growth of 200 KiB over the base: ends 0 and the ::warning is in the output', () => {
+    // The base builds 0 bytes; the `git fetch` stub makes the PR's `dist/index.html` 200 KiB.
+    const bins = stubs(0);
+    bins.git = (bins.git ?? '').replace(
+      'fetch) exit 0 ;;',
+      `fetch) head -c ${200 * 1024} /dev/zero > dist/index.html; exit 0 ;;`,
     );
-    writeFileSync(
-      path.join(dir, 'scripts/ci/dist-budget.json'),
-      `${JSON.stringify({ indexHtmlMaxBytes: ceiling, history: ['x'] }, null, 2)}\n`,
-    );
-  };
-
-  it('with dist-budget.json and distBudget.mjs in the checkout: uses the JSON ceiling', () => {
-    const r = runStep(withJson(JSON_CEILING));
+    const r = runStep('abcdef1234567', bins);
     expect(r.status).toBe(0);
-    expect(r.summary).toContain(`${SIZE} bytes (0 KiB) of ${JSON_CEILING} bytes`);
-    expect(r.summary).toContain(`Margin: ${JSON_CEILING - SIZE} bytes`);
+    expect(
+      r.out.match(/::warning file=dist\/index\.html::dist\/index\.html grew/g),
+    ).toHaveLength(1);
+    expect(r.summary).toContain('growth +204800 bytes (+200.0 KiB).');
   });
 
-  it('with the JSON, above the ceiling: exits with 0 and the ::warning with the size and the ceiling', () => {
-    const r = runStep(withJson(SIZE - 1));
+  it('with a changed package-lock.json: runs `npm ci` in the base worktree', () => {
+    const r = runStep('abcdef1234567', stubs(SIZE, false));
     expect(r.status).toBe(0);
-    expect(r.out).toContain(
-      `::warning file=dist/index.html::${SIZE} bytes, acima do orçamento de ${SIZE - 1} bytes.`,
-    );
-    expect(r.out).not.toContain('::error');
-    expect(r.summary).toContain(`Margin: -1 bytes`);
-    expect(r.out).not.toContain('abaixo de 2 KiB');
+    expect(r.log).toContain('npm ci');
   });
 
-  it('without the JSON and with an old ci.yml: exits with 0 and the ::warning that says to bring in main', () => {
-    const r = runStep((dir) => {
-      mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
-      writeFileSync(
-        path.join(dir, '.github/workflows/ci.yml'),
-        'jobs:\n  build:\n    env:\n      # Budget.\n      INDEX_HTML_MAX_BYTES: 2500\n',
-      );
-    });
+  it('with an unchanged package-lock.json: no `npm ci`', () => {
+    const r = runStep('abcdef1234567', stubs(SIZE, true));
     expect(r.status).toBe(0);
-    expect(r.out).toContain('::warning file=dist/index.html::');
-    expect(r.out).toContain('ref older than stage #1614: bring in main');
-    expect(r.summary).not.toContain('2500');
-  });
-
-  it('without the JSON and without the old ci.yml: exits with 0 and the ::warning of ceiling not found', () => {
-    const r = runStep(() => undefined);
-    expect(r.status).toBe(0);
-    expect(r.out).toContain('::warning file=dist/index.html::Budget ceiling not found');
-    expect(r.summary).toContain(`${SIZE} bytes; no valid budget ceiling.`);
-  });
-
-  it('with an invalid JSON: exits with 0 and the ::warning of ceiling not found', () => {
-    const r = runStep((dir) => {
-      withJson(JSON_CEILING)(dir);
-      writeFileSync(path.join(dir, 'scripts/ci/dist-budget.json'), '{}');
-    });
-    expect(r.status).toBe(0);
-    expect(r.out).toContain('::warning file=dist/index.html::Budget ceiling not found');
+    expect(r.log).not.toContain('npm ci');
   });
 });
 
