@@ -154,13 +154,10 @@ export function useImageIntake({
   useEffect(() => {
     /** `text/plain` equal to the tab's copy pastes it; any other text is the browser's. */
     const pasteItems = (e: ClipboardEvent) => {
-      const copy = pastedTabCopy(e);
-      if (!copy) return;
+      if (!pastedTabCopy(e)) return;
       if (!store.project.peek() || store.locked.peek() || busyRef.current) return;
-      // View and another project's copy only get their toast, which `pasteTabCopy` shows.
-      if (ui.editing.peek() && copy.projectId === store.project.peek()?.project.id) {
-        e.preventDefault();
-      }
+      // View only gets its toast, which `pasteTabCopy` shows; in Edit the copy is taken whatever its project.
+      if (ui.editing.peek()) e.preventDefault();
       void pasteTabCopy(editor);
     };
     const onPaste = (e: ClipboardEvent) => {

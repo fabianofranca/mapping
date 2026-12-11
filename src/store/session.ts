@@ -226,7 +226,8 @@ export interface PasteProgress {
  * `locked`, `rect-out-of-image`, `image-overlap`, `spec-missing`…), `image-missing` (a file of the copy could not be
  * read) or `failed` (a file could not be written; the cause is in Diagnostics).
  */
-export type PasteError = StoreErrorCode | 'image-missing' | 'failed';
+/** `source-missing`: the project a copy came from cannot be opened (stage #3869, decision 2; raised when opening the source). */
+export type PasteError = StoreErrorCode | 'image-missing' | 'source-missing' | 'failed';
 
 /** The roots a paste or a duplicate created, or why nothing was pasted. */
 export type PasteOutcome =

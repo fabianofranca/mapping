@@ -5,7 +5,14 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { addImage, canvasPoint, enterEdit } from './helpers';
+import { join } from 'node:path';
+import {
+  addImage,
+  applySpecialization,
+  canvasPoint,
+  enterEdit,
+  exportMapping,
+} from './helpers';
 import {
   filesFromZip,
   listFolder,
@@ -845,21 +852,45 @@ test('R89.15 — another project', async () => {
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await enterEdit(page);
 
-  await key('Control+V');
-  await expect(toast('Paste it in the project it was copied from.')).toBeVisible();
-  // The empty-place Paste is disabled, with that text as its tooltip.
+  // The empty-place Paste is enabled: the copy of the other project is known (stage #3869).
   await addImage(page);
   const middle = await canvasPoint(page, 0.5);
   await page.mouse.click(middle.x - 250, middle.y, { button: 'right' });
   const menu = page.getByRole('menu', { name: 'Canvas item menu' });
   await expect(menu).toBeVisible();
-  const paste = menu.getByRole('menuitem', { name: /^Paste/ });
-  await expect(paste).toBeDisabled();
-  await expect(paste).toHaveAttribute(
-    'title',
-    'Paste it in the project it was copied from.',
-  );
+  await expect(menu.getByRole('menuitem', { name: /^Paste/ })).toBeEnabled();
   await page.keyboard.press('Escape');
-  // Nothing was written, in either project.
+
+  // Ctrl+V takes the copy, and the new project lacks the specialization it uses: refused, naming it, nothing written.
+  await key('Control+V');
+  await expect(toast('Apply SDUI in this project first.')).toBeVisible();
+  await expect(toast('Paste it in the project it was copied from.')).toHaveCount(0);
+  expect((await exportMapping(page)).mapping.markings).toHaveLength(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // Apply it, then paste again: the copy lands in the new project with its annotations, in one undo entry.
+  await applySpecialization(page, join(process.cwd(), 'examples', 'specs', 'sdui.json'));
+  // Nothing selected: it lands on the canvas, as in R89.4 (the selected image would be the target).
+  await key('Escape');
+  await key('Control+V');
+  await expect
+    .poll(async () => {
+      const { mapping } = await exportMapping(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      return mapping.markings.length;
+    })
+    .toBe(1);
+  await key('Control+Z');
+  await expect
+    .poll(async () => {
+      const { mapping } = await exportMapping(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      return mapping.markings.length;
+    })
+    .toBe(0);
+  // The source project was never written.
   expect((await estado()).text).toBe(disk);
 });

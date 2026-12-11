@@ -3,12 +3,14 @@
 // applies it in one undo entry; this file only decides what the keyboard asks of them.
 import { t, type TranslationKey } from '../i18n';
 import type { CopyRef } from '../model/copySnapshot';
+import type { CrossProjectNeed } from '../model/crossProjectPaste';
 import type { PasteTarget } from '../model/pasteItems';
 import type { PasteError, PasteOutcome, PasteProgress } from '../store/session';
 import { hideToast, selectItems, showToast, type SelectionItem } from '../store/ui';
 import type { EditorContextValue } from '../ui/EditorContext';
 import { reportError } from '../utils/report';
-import { copyableRefs, tabCopy } from './itemClipboard';
+import { copySourceOf } from './copySource';
+import { copyableRefs, isSameProject, tabCopy } from './itemClipboard';
 
 /** The model's and the session's refusals that have a text of their own; the rest is `paste.failed`. */
 const REFUSAL_TEXTS: Readonly<Partial<Record<PasteError, TranslationKey>>> = {
@@ -17,7 +19,22 @@ const REFUSAL_TEXTS: Readonly<Partial<Record<PasteError, TranslationKey>>> = {
   'spec-missing': 'paste.specMissing',
   'principal-only': 'paste.principalOnly',
   'image-missing': 'paste.imageMissing',
+  'source-missing': 'paste.sourceMissing',
 };
+
+/** A cross-project refusal's toast with the names of what the target lacks (decisions 5 and 12). */
+function needToast(need: CrossProjectNeed): string {
+  switch (need.code) {
+    case 'spec-missing':
+      return t('paste.applySpec', { spec: need.spec });
+    case 'type-missing':
+      return t('paste.specLacks', { spec: need.spec, item: need.item });
+    case 'icon-pack-missing':
+      return t('paste.addIconPack', { pack: need.pack });
+    case 'style-missing':
+      return t('paste.createStyle', { style: need.style, type: need.type });
+  }
+}
 
 // One paste or duplicate at a time: a second key press while the files are copied would paste twice.
 let running = false;
@@ -75,6 +92,10 @@ function finish(editor: EditorContextValue, outcome: PasteOutcome): boolean {
     selectPasted(editor, outcome.value);
     return true;
   }
+  if (outcome.need) {
+    showToast(editor.ui, needToast(outcome.need));
+    return false;
+  }
   const key = REFUSAL_TEXTS[outcome.error];
   if (!key) reportError('paste', new Error(`paste refused: ${outcome.error}`));
   showToast(editor.ui, t(key ?? 'paste.failed'));
@@ -105,7 +126,7 @@ async function run(
 }
 
 /**
- * Pastes the tab's copy (decision 3). `false` when nothing was pasted; another project's copy only gets its toast.
+ * Pastes the tab's copy (decision 3), also into another project (stage #3869). `false` when nothing was pasted.
  */
 export async function pasteTabCopy(
   editor: EditorContextValue,
@@ -115,15 +136,13 @@ export async function pasteTabCopy(
   const copy = tabCopy();
   const project = editor.store.project.peek();
   if (!copy || !project) return false;
-  if (copy.projectId !== project.project.id) {
-    showToast(editor.ui, t('paste.otherProject'));
-    return false;
-  }
   if (!canAct(editor, 'paste.editToPaste')) return false;
   const target = menuTarget ?? pasteTargetOf(editor);
   if (!target) return false;
+  // Same project and copy: today's path. Anything else reads the files from the source (decisions 1 and 2).
+  const source = isSameProject(copy, editor) ? undefined : copySourceOf(copy.source);
   return run(editor, (onProgress) =>
-    editor.session.pasteItems(copy.snapshot, target, onProgress),
+    editor.session.pasteItems(copy.snapshot, target, onProgress, source),
   );
 }
 
@@ -138,12 +157,9 @@ export async function duplicateSelection(
   return run(editor, (onProgress) => editor.session.duplicateItems(refs, onProgress));
 }
 
-/** Why the menu's Paste is disabled, or `null` when the tab's copy can be pasted here (decision 16). */
+/** Why the menu's Paste is disabled, or `null` when a copy is known (decision 16; any project's, #3869). */
 export function pasteBlockedKey(
   editor: Pick<EditorContextValue, 'store'>,
 ): TranslationKey | null {
-  const copy = tabCopy();
-  const project = editor.store.project.value;
-  if (!copy || !project) return 'paste.nothing';
-  return copy.projectId === project.project.id ? null : 'paste.otherProject';
+  return tabCopy() && editor.store.project.value ? null : 'paste.nothing';
 }
