@@ -11,6 +11,15 @@ import {
   translateRect,
 } from './geometry';
 import { copiedContainer } from './containerCopy';
+import {
+  crossProjectNeeds,
+  failNeed,
+  mappedLayers,
+  mappedStyles,
+  pairKey,
+  remappedValues,
+  type CopyMaps,
+} from './crossProjectPaste';
 import { slotForPlacement, type PlacementSlot } from './components/slots';
 import { creationParents } from './creationRule';
 import { fail } from './errors';
@@ -88,6 +97,11 @@ export interface PasteOptions extends CopyOptions {
    * slot is no candidate). `null`: unknown. Without it a paste on a materialized marking goes beside it.
    */
   readonly slotsFor?: (p: Project, parentId: string) => readonly PlacementSlot[] | null;
+  /**
+   * The copy came from another project (stage #3869, decisions 5 to 8 and 10): the paste refuses what the target lacks
+   * (`crossProjectNeeds`), maps the layers, styles and references to the target's, and never detaches a style.
+   */
+  readonly foreign?: boolean;
 }
 
 export interface PasteResult {
@@ -112,11 +126,28 @@ interface Copies {
   readonly containers: readonly ProjectContainer[];
   /** The copied markings of those containers: they belong to no root's block. */
   readonly extra: readonly Marking[];
+  /** The old-to-new ids of the annotations, entries and rows (decision 10): the references of a foreign paste follow them. */
+  readonly maps: CopyMaps;
+}
+
+/** The entry and row maps `copiedAnnotation` fills while it makes the new ids (keys: `pairKey(annotation, old id)`). */
+interface IdRecord {
+  readonly entries: Map<string, string>;
+  readonly rows: Map<string, string>;
 }
 
 /** The table rows of typed values, nested rows included, get new ids (references to the originals stay as they are). */
-function withNewRowIds(values: TypedValues | null, ids: CopyIds): TypedValues | null {
+function withNewRowIds(
+  values: TypedValues | null,
+  ids: CopyIds,
+  onRow: (oldId: string, newId: string) => void,
+): TypedValues | null {
   if (values === null) return null;
+  const renewed = (old: JsonValue): string => {
+    const id = ids.newId();
+    onRow(String(old), id);
+    return id;
+  };
   const fresh = (v: JsonValue): JsonValue => {
     if (
       !Array.isArray(v) ||
@@ -127,7 +158,7 @@ function withNewRowIds(values: TypedValues | null, ids: CopyIds): TypedValues | 
     return v.map((row) => {
       const cells = Object.entries(row as { readonly [k: string]: JsonValue }).map(
         ([column, cell]) =>
-          [column, column === '_id' ? ids.newId() : fresh(cell)] as const,
+          [column, column === '_id' ? renewed(cell) : fresh(cell)] as const,
       );
       return Object.fromEntries(cells);
     });
@@ -157,14 +188,21 @@ function copiedAnnotation(
   marking: ReadonlyMap<string, string>,
   annotation: ReadonlyMap<string, string>,
   ids: CopyIds,
+  record: IdRecord,
 ): Annotation {
   return {
     ...a,
     id: annotation.get(a.id) as string,
     markingId: marking.get(a.markingId) as string,
     parentAnnotationId: annotation.get(a.parentAnnotationId ?? '') ?? null,
-    entries: a.entries.map((e) => ({ ...e, id: ids.newId() })),
-    values: withNewRowIds(a.values, ids),
+    entries: a.entries.map((e) => {
+      const id = ids.newId();
+      record.entries.set(pairKey(a.id, e.id), id);
+      return { ...e, id };
+    }),
+    values: withNewRowIds(a.values, ids, (old, id) =>
+      record.rows.set(pairKey(a.id, old), id),
+    ),
   };
 }
 
@@ -240,13 +278,16 @@ function copiesOf(
   const extra = placed
     .filter((m) => !inBlock.has(m.id))
     .map((m) => copiedMarking(m, rootIds, marking));
+  const record: IdRecord = { entries: new Map(), rows: new Map() };
+  const annotations = snapshot.annotations.map((a) =>
+    copiedAnnotation(a, marking, annotation, ids, record),
+  );
   return {
     blocks,
     extra,
     containers: [],
-    annotations: snapshot.annotations.map((a) =>
-      copiedAnnotation(a, marking, annotation, ids),
-    ),
+    annotations,
+    maps: { annotations: annotation, ...record },
   };
 }
 
@@ -787,6 +828,48 @@ function withLiveStyle(
   return { ...rest, values: valuesDetached(rest.values, found.type, source, ids.newId) };
 }
 
+/** The target with the copy's free layers recreated, and the annotations of a paste inside the project they came from. */
+function sameProjectAnnotations(
+  p: Project,
+  snapshot: CopySnapshot,
+  copies: Copies,
+  ids: CopyIds,
+): { project: Project; annotations: Annotation[] } {
+  const project = withLayers(p, snapshot);
+  return {
+    project,
+    annotations: copies.annotations.map((a) => withLiveStyle(project, snapshot, a, ids)),
+  };
+}
+
+/**
+ * The annotations of a paste from another project (decisions 6 to 8): each in the target's layer and linked to the
+ * target's style, with its references pointing to the copy, or kept, or cleared. The target's free layers the copy
+ * needs are created. `crossProjectNeeds` already said the target has the rest.
+ */
+function foreignAnnotations(
+  p: Project,
+  snapshot: CopySnapshot,
+  copies: Copies,
+  ids: CopyIds,
+): { project: Project; annotations: Annotation[] } {
+  const { project, map } = mappedLayers(p, snapshot, ids.newId);
+  const styles = mappedStyles(project, snapshot);
+  const annotations = copies.annotations.map((a): Annotation => {
+    const { style, ...rest } = a;
+    const linked = style === undefined ? undefined : styles.get(style);
+    const type = a.type === null ? null : (findSpecType(project, a.type)?.type ?? null);
+    return {
+      ...rest,
+      layerId: map.get(a.layerId) ?? a.layerId,
+      values:
+        a.values === null ? null : remappedValues(project, type, a.values, copies.maps),
+      ...(linked === undefined ? {} : { style: linked }),
+    };
+  });
+  return { project, annotations };
+}
+
 /** The project with the copies inserted, structured and settled. */
 function inserted(
   p: Project,
@@ -798,7 +881,9 @@ function inserted(
   options: PasteOptions,
   ids: CopyIds,
 ): Project {
-  const layered = withLayers(p, snapshot);
+  const { project: layered, annotations } = options.foreign
+    ? foreignAnnotations(p, snapshot, copies, ids)
+    : sameProjectAnnotations(p, snapshot, copies, ids);
   const provisional = {
     ...layered,
     containers: [...layered.containers, ...copies.containers],
@@ -807,10 +892,7 @@ function inserted(
       ...copies.blocks.flatMap((b) => b.markings),
       ...copies.extra,
     ],
-    annotations: [
-      ...layered.annotations,
-      ...copies.annotations.map((a) => withLiveStyle(layered, snapshot, a, ids)),
-    ],
+    annotations: [...layered.annotations, ...annotations],
   };
   const joining = joiningOf(
     p,
@@ -845,6 +927,10 @@ export function pasteItems(
   files: ReadonlyMap<string, string>,
   options: PasteOptions = {},
 ): PasteResult {
+  if (options.foreign) {
+    const need = crossProjectNeeds(p, snapshot);
+    if (need !== null) failNeed(need);
+  }
   if (snapshot.kind !== 'one-space') {
     const where = groupWhere(p, snapshot, target);
     return pastedGroup(p, snapshot, where, ids, files, options);
