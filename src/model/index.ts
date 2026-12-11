@@ -206,4 +206,3 @@ export * from './peopleMove';
 export * from './inlineFormats';
 // The screen from a Catalog pattern (stage #3658, A1).
 export * from './patternApply';
-export * from './batchContext';

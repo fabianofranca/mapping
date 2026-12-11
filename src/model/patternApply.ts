@@ -40,7 +40,7 @@ export interface PatternScreenArgs {
 export interface PatternScreenContext {
   readonly catalog: ComponentCatalog;
   readonly measure: TextMeasurer;
-  /** A new id for each container and for the variant group. */
+  /** A new id for each container and for the variant group (the markings and annotations get theirs from the batch rules). */
   readonly newId: () => string;
   readonly people?: PeopleLookup | undefined;
   readonly labels?: BatchLabels | undefined;
@@ -65,24 +65,28 @@ interface Frame {
 function framesOf(
   pattern: CatalogPattern,
   states: boolean,
-): readonly Frame[] | TreeProblem {
+): { readonly frames: readonly Frame[] } | { readonly problem: TreeProblem } {
   const { file } = pattern;
   if (file === null) {
     return {
-      code: 'invalid-arguments',
-      message: `the pattern "${pattern.pattern.id}" has no readable file${pattern.problem === undefined ? '' : `: ${pattern.problem.text}`}`,
+      problem: {
+        code: 'invalid-arguments',
+        message: `the pattern "${pattern.pattern.id}" has no readable file${pattern.problem === undefined ? '' : `: ${pattern.problem.text}`}`,
+      },
     };
   }
   const name = pattern.pattern.name;
   const main: Frame = { name, tree: file.tree };
-  if (!states) return [main];
-  return [
-    main,
-    ...file.states.map((state) => ({
-      name: `${name} · ${state.name ?? state.id}`,
-      tree: state.tree,
-    })),
-  ];
+  if (!states) return { frames: [main] };
+  return {
+    frames: [
+      main,
+      ...file.states.map((state) => ({
+        name: `${name} · ${state.name ?? state.id}`,
+        tree: state.tree,
+      })),
+    ],
+  };
 }
 
 /** The problem an error of the container rules (a size, a background, a class) becomes. */
@@ -172,19 +176,22 @@ function addTrees(
 }
 
 /**
- * The screen of a pattern in `p`: the containers and the trees laid out as `create_tree` lays them out. Never throws;
- * with a problem the outcome carries it and `p` is as it was.
+ * The screen of a pattern in `p`: the containers and the trees laid out as `create_tree` lays them out. A rule of the
+ * model or of the batch that refuses (a size, a type, a field) is a problem of the outcome and `p` is as it was; an
+ * unexpected error (a bug) propagates. With `states` and a pattern file without states, only the main container is
+ * created and there is no variant group (`containerIds` has one entry).
  */
 export function createPatternScreen(
   p: Project,
   args: PatternScreenArgs,
   ctx: PatternScreenContext,
 ): PatternScreenOutcome {
-  const frames = framesOf(args.pattern, args.states);
-  if (!Array.isArray(frames)) return { ok: false, problems: [frames as TreeProblem] };
+  const planned = framesOf(args.pattern, args.states);
+  if ('problem' in planned) return { ok: false, problems: [planned.problem] };
+  const { frames } = planned;
   try {
-    const added = addFrames(p, frames as readonly Frame[], args, ctx.newId);
-    const trees = addTrees(added.project, frames as readonly Frame[], added.ids, ctx);
+    const added = addFrames(p, frames, args, ctx.newId);
+    const trees = addTrees(added.project, frames, added.ids, ctx);
     if ('problems' in trees) return { ok: false, problems: trees.problems };
     const laid = layoutAfterOperation(
       p,

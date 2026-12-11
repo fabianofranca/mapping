@@ -226,7 +226,7 @@ export interface CatalogPattern {
   readonly file: PatternFile | null;
   /** The first problem of the file when it does not load; shown on the page. Absent when it loads. */
   readonly problem?: ModelMessage;
-  /** The text of the pattern's `doc`; `null` without `doc` or with the file missing. */
+  /** The text of the pattern's `doc`; `null` without `doc` or when the cited file is missing from the package. */
   readonly docText: string | null;
 }
 
