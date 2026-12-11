@@ -1,11 +1,13 @@
 import type {
   Change,
   Proposal,
+  ProposalPerson,
   ProposalStatus,
   ReviewLevel,
   ReviewTarget,
 } from './proposal';
 import type { ReviewProgress } from './proposalReview';
+import { normalizeEmail } from './threadUsers';
 import { isAcceptedPending } from './proposalApply';
 import { projectIndex } from './projectIndex';
 import { perspectiveItemRoot } from './proposalPerspectives';
@@ -416,4 +418,39 @@ export function changeImageFile(c: Change): string | null {
   if (!isRecord(c.to)) return null;
   const file = c.to.file;
   return typeof file === 'string' ? file : null;
+}
+
+/** A person who decided in a proposal, with how many decisions they wrote and the latest one's date. */
+export interface ProposalDecider {
+  /** The person as the latest decision of theirs wrote it (name and email as stored). */
+  readonly person: ProposalPerson;
+  readonly count: number;
+  readonly lastAt: string;
+}
+
+/**
+ * The people of `decisions[].by` (formatVersion 19), distinct by normalized email, most decisions first and then
+ * the latest `at`. A decision without `by` counts for no one.
+ */
+export function decidersOf(p: Pick<Proposal, 'decisions'>): ProposalDecider[] {
+  const byEmail = new Map<
+    string,
+    { person: ProposalPerson; count: number; lastAt: string }
+  >();
+  for (const d of Object.values(p.decisions)) {
+    if (d.by === undefined) continue;
+    const key = normalizeEmail(d.by.email);
+    const seen = byEmail.get(key);
+    if (seen === undefined) {
+      byEmail.set(key, { person: d.by, count: 1, lastAt: d.at });
+    } else if (d.at > seen.lastAt) {
+      byEmail.set(key, { person: d.by, count: seen.count + 1, lastAt: d.at });
+    } else {
+      byEmail.set(key, { ...seen, count: seen.count + 1 });
+    }
+  }
+  return [...byEmail.values()].sort(
+    (a, b) =>
+      b.count - a.count || (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0),
+  );
 }
