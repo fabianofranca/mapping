@@ -11,6 +11,7 @@ import {
   toJson,
   toSideRefs,
 } from './proposalValues';
+import type { AuthorStamp, Authored } from './authorship';
 import { natureOf } from './nature';
 import { changeImageFile } from './proposalView';
 import { projectIndex } from './projectIndex';
@@ -583,6 +584,74 @@ function mergeArrows(
   });
 }
 
+/** The side's authorship: `created` from ours, else from theirs. */
+function mergedCreated(ours: Authored | undefined, theirs: Authored | undefined) {
+  return ours?.created ?? theirs?.created;
+}
+
+/** The later of two stamps (ours on a tie); a missing one loses. */
+function laterStamp(
+  ours: AuthorStamp | undefined,
+  theirs: AuthorStamp | undefined,
+): AuthorStamp | undefined {
+  if (ours === undefined || theirs === undefined) return ours ?? theirs;
+  return Date.parse(theirs.at) > Date.parse(ours.at) ? theirs : ours;
+}
+
+/** `edited` three-way; changed on both sides (differently), the later `at` wins, ours on a tie. */
+function mergedEdited(
+  base: Authored | undefined,
+  ours: Authored | undefined,
+  theirs: Authored | undefined,
+): AuthorStamp | undefined {
+  const side = threeWay(base?.edited, ours?.edited, theirs?.edited);
+  if (side === 'theirs') return theirs?.edited;
+  return side === 'ours' ? ours?.edited : laterStamp(ours?.edited, theirs?.edited);
+}
+
+/** `item` with `created` and `edited` set to the merged values; a key with no value is absent. */
+function withAuthorship<T extends Authored>(
+  item: T,
+  created: AuthorStamp | undefined,
+  edited: AuthorStamp | undefined,
+): T {
+  if (sameJson(item.created, created) && sameJson(item.edited, edited)) return item;
+  const { created: _created, edited: _edited, ...rest } = item;
+  void _created;
+  void _edited;
+  return {
+    ...rest,
+    ...(created === undefined ? {} : { created }),
+    ...(edited === undefined ? {} : { edited }),
+  } as T;
+}
+
+/**
+ * The authorship pass (stage #4196, decision 15): each marking and arrow of the result takes `created` from ours, else
+ * theirs, and `edited` three-way. It never conflicts and never reaches the merge proposal. Lists with nothing to change
+ * keep their array.
+ */
+function mergeAuthorship<T extends Authored & { readonly id: string }>(
+  list: readonly T[],
+  indexOf: (p: Project) => ReadonlyMap<string, T> | undefined,
+  versions: { base: Project; ours: Project; theirs: Project },
+): readonly T[] {
+  const [b, o, t] = [versions.base, versions.ours, versions.theirs].map(indexOf);
+  let out: T[] | null = null;
+  list.forEach((item, i) => {
+    const [base, ours, theirs] = [b?.get(item.id), o?.get(item.id), t?.get(item.id)];
+    const next = withAuthorship(
+      item,
+      mergedCreated(ours, theirs),
+      mergedEdited(base, ours, theirs),
+    );
+    if (next === item) return;
+    out ??= list.slice();
+    out[i] = next;
+  });
+  return out ?? list;
+}
+
 function mergeWhole(
   patched: Project,
   base: Project,
@@ -619,16 +688,22 @@ function mergeWhole(
   if (name === 'kept') kept.push(nameItem);
   if (name === 'theirs') taken.push(nameItem);
   const arrows = mergeArrows(patched, base, ours, theirs, { kept, taken });
+  const versions = { base, ours, theirs };
   return {
     project: {
       ...patched,
+      markings: mergeAuthorship(
+        patched.markings,
+        (p) => projectIndex(p).markings,
+        versions,
+      ),
       project: {
         ...patched.project,
         name: name === 'theirs' ? theirs.project.name : patched.project.name,
       },
       perspectives: perspectives.list,
       arrivals: arrivals.list,
-      arrows,
+      arrows: mergeAuthorship(arrows, (p) => projectIndex(p).arrows, versions),
     },
     kept,
     taken,
