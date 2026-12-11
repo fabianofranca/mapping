@@ -91,6 +91,27 @@ export const PROPOSAL_FORMAT_VERSIONS = [
 ] as const;
 
 /**
+ * Does the revised proposal store structure (a parent or slot change, or a created materialized marking the
+ * creation rule would not reproduce)? A 14-or-earlier file revised with it becomes 15 and applies the stored parents;
+ * a raised file (formatVersion 19) does the same by losing its `creationRule` marker (`withoutCreationRule`).
+ */
+export function proposalNeedsStructure(
+  changes: readonly Change[],
+  after?: Project,
+): boolean {
+  return (
+    usesStructure(changes) || (after !== undefined && createsStructure(changes, after))
+  );
+}
+
+/** The proposal without the `creationRule` marker: its created materialized markings keep the stored parent. */
+export function withoutCreationRule(p: Proposal): Proposal {
+  const { creationRule, ...rest } = p;
+  void creationRule;
+  return rest;
+}
+
+/**
  * Proposal version that carries the drawing mode (schema v18): the `project` entity (field
  * `drawingMode`), the container's `drawingMode` field and the `drawingMode` in the value of a
  * created container. An earlier version would refuse the entity and the field, but would
@@ -1481,10 +1502,17 @@ function checkReviewersVersion(
     readonly decisions: ProposalDecisions;
     readonly applied: ProposalApplied;
     readonly notes: readonly ProposalNote[];
+    readonly changes: readonly Change[];
     readonly creationRule?: true;
   },
   add: AddIssue,
 ): void {
+  if (p.creationRule !== undefined && usesStructure(p.changes)) {
+    add(
+      ['creationRule'],
+      'the creation rule marker cannot be on a proposal that stores structure',
+    );
+  }
   if (p.formatVersion >= PROPOSAL_REVIEWERS_FORMAT_VERSION) return;
   const later = `only exists in formatVersion ${PROPOSAL_REVIEWERS_FORMAT_VERSION} or later`;
   for (const [id, d] of Object.entries(p.decisions)) {

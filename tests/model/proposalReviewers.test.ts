@@ -300,6 +300,54 @@ describe('the creation rule survives the raise', () => {
   });
 });
 
+describe('the marker and stored structure', () => {
+  it('a revision that adds a stored parent drops `creationRule`, as the 14 file would become 15', () => {
+    const base = addObservation(structureBase, 'Area', {
+      x: 10,
+      y: 10,
+      width: 900,
+      height: 700,
+    });
+    const first = addStructured(base, 'T1', 'tile', { center: { x: 300, y: 300 } });
+    const loose = setMarkingParent(
+      first,
+      structureCatalog,
+      approximateMeasurer,
+      'T1',
+      null,
+    );
+    const old = { ...propose(base, first), formatVersion: 14 } as Proposal;
+    const raised = withReviewerFormat(old);
+    expect(raised.creationRule).toBe(true);
+    const prep = prepareRevision(base, raised, []);
+    if (!prep.ok) throw new Error(prep.error.code);
+    const r = reviseProposal(base, raised, { drop: [], at: T3, after: loose });
+    if (!r.ok) throw new Error(r.error.code);
+    expect(r.proposal.formatVersion).toBe(PROPOSAL_REVIEWERS_FORMAT_VERSION);
+    expect(r.proposal).not.toHaveProperty('creationRule');
+    expect(patchOptionsOf(r.proposal)).toEqual({});
+  });
+
+  it('refuses `creationRule` on a file that stores structure', () => {
+    const base = addObservation(structureBase, 'Area', {
+      x: 10,
+      y: 10,
+      width: 900,
+      height: 700,
+    });
+    const withPanel = addStructured(base, 'P', 'panel', { center: { x: 300, y: 200 } });
+    const p = propose(
+      withPanel,
+      addStructured(withPanel, 'T2', 'tile', { parentId: 'P', slot: 'left' }),
+    );
+    const r = parseProposal({
+      ...jsonOf({ ...p, formatVersion: PROPOSAL_REVIEWERS_FORMAT_VERSION }),
+      creationRule: true,
+    });
+    expect(r.ok).toBe(false);
+  });
+});
+
 describe('decide with a `by`', () => {
   it('writes `by` on every decision whose state it writes, the cascaded ones included', () => {
     const base = sampleProject();
