@@ -136,6 +136,31 @@ describe('action: validation', () => {
   });
 });
 
+describe('linkOf trims the address (decision 11 of #4134)', () => {
+  it('returns the trimmed href', () => {
+    expect(linkOf(' https://example.com ')).toEqual({ href: 'https://example.com' });
+    expect(linkOf('\tmapping://p/m/abc\n')).toEqual({ href: 'mapping://p/m/abc' });
+  });
+
+  it('treats a blank text as no link and no warning', () => {
+    expect(linkOf('   ')).toEqual({});
+  });
+
+  it('keeps an invalid address as it is', () => {
+    expect(linkOf('https://')).toEqual({ invalid: 'https://' });
+  });
+});
+
+describe('a padded address in a drawing', () => {
+  it('draws the link box with the trimmed href and no warning', () => {
+    const result = draw(component([box(open({ $field: 'url' }))]), {
+      url: ' https://example.com ',
+    });
+    expect(result.links?.map((l) => l.href)).toEqual(['https://example.com']);
+    expect(result.warnings.filter((w) => w.includes('action.open'))).toEqual([]);
+  });
+});
+
 describe('linkOf', () => {
   it('is live for an absolute http(s) address or a mapping:// reference', () => {
     expect(linkOf('https://example.com')).toEqual({ href: 'https://example.com' });

@@ -2535,7 +2535,7 @@
                   "$ref": "#/$defs/expr_textOrNumber"
                 },
                 {
-                  "enum": ["quoted", "number", "boolean", "variable", "text"]
+                  "enum": ["quoted", "number", "boolean", "variable", "text", "link"]
                 }
               ],
               "items": false
