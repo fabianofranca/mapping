@@ -19,3 +19,4 @@
 - A library document's page shows its design topics by name, and the Catalog's Design rules page lists under each topic the documents that speak about it and opens them; the Catalog search does not change (phase B3, #4836).
 - The `dist/index.html` ceiling rose 32 KiB, from 3817472 to 3850240, by the budget rule (phase A3, on top of B2's raise); above the limits, `bug` #4958 for the owner to review
 - The `dist/index.html` ceiling rose 16 KiB, from 3850240 to 3866624, by the budget rule (phase A5); above the limits, `bug` #4990 for the owner to review
+- Integration (phase INT, #4844): with every phase merged, the full gates and `npm run test:e2e` pass; `dist/index.html` holds none of the guide's long text (`**How to check.**` count 0) and measures 3908829 bytes, 93505 bytes (91.3 KiB) over `main` (3815324), 6947 bytes under the ceiling of 3915776; the round is R80, R116 and R117 (32 steps).
