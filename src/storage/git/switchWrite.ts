@@ -167,6 +167,12 @@ function checkState(
   return null;
 }
 
+async function readConfigText(git: DirectoryHandleLike): Promise<string> {
+  return new TextDecoder().decode(
+    (await readGitFile(git, ['config'])) ?? new Uint8Array(),
+  );
+}
+
 /** The locks the write needs, and the remote-only branch's name, ref and refspec. */
 async function checkRefs(
   request: SwitchWriteRequest,
@@ -192,9 +198,7 @@ async function checkRefs(
   if ((await readRefFresh(git, remoteRef)) !== target.commit) {
     return { ok: false, refusal: { kind: 'ref-moved', ref: remoteRef } };
   }
-  const configText = new TextDecoder().decode(
-    (await readGitFile(git, ['config'])) ?? new Uint8Array(),
-  );
+  const configText = await readConfigText(git);
   const merge = trackingMerge(parseGitConfig(configText), target.remote, target.branch);
   if (merge === null) return refused('tracking-refspec');
   return { ok: true, value: merge };
@@ -203,18 +207,18 @@ async function checkRefs(
 async function restoresFor(
   request: SwitchWriteRequest,
   state: RepoWriteState,
-): Promise<Restore[]> {
-  if (request.mode !== 'discard') return [];
+): Promise<GitWriteResult<Restore[]>> {
+  if (request.mode !== 'discard') return { ok: true, value: [] };
   const written = new Set(request.plan.paths.map((t) => t.path));
   const restores: Restore[] = [];
   for (const { path } of request.plan.uncommitted) {
     if (written.has(path)) continue;
-    const entry = asBlobEntry(
-      await entryAt(state.repo, request.head.hash as string, path),
-    );
+    const entry = await entryAt(state.repo, request.head.hash as string, path);
+    // A gitlink or a folder at the path is not a file the app can put back.
+    if (entry !== null && entry.type !== 'blob') return refused('submodule', path);
     restores.push({ path, entry });
   }
-  return restores;
+  return { ok: true, value: restores };
 }
 
 async function checkSizes(
@@ -246,7 +250,9 @@ async function checkReady(
   const git = state.repo.gitDir;
   const refs = await checkRefs(request, git);
   if (!refs.ok) return refs;
-  const restores = await restoresFor(request, state);
+  const restored = await restoresFor(request, state);
+  if (!restored.ok) return restored;
+  const restores = restored.value;
   const sized = await checkSizes(state, [
     ...request.plan.paths.flatMap((t) =>
       t.hash ? [{ path: t.path, hash: t.hash }] : [],
@@ -283,11 +289,41 @@ async function addedInTheWay(
   for (const t of request.plan.paths) {
     if (t.change !== 'add' || findEntries(index, t.path).length > 0) continue;
     const parts = t.path.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      const ancestor = parts.slice(0, i).join('/');
+      if ((await fileAt(request.root, ancestor)) !== null) return ancestor;
+    }
     const file = await fileAt(request.root, t.path);
     const folder = await folderAt(request.root, parts, false);
     if (file !== null || folder !== null) return t.path;
   }
   return null;
+}
+
+/**
+ * The target is what the plan read: a local branch still at its commit, or a remote-only one whose
+ * remote-tracking ref has not moved, whose local name is still free and whose refspec still maps it.
+ */
+async function recheckTarget(
+  request: SwitchWriteRequest,
+  ready: SwitchReady,
+): Promise<GitWriteRefusal | null> {
+  const { target } = request;
+  const { git } = ready;
+  const own = `refs/heads/${target.branch}`;
+  const ownTip = await readRefFresh(git, own);
+  if (target.remote === null) {
+    return ownTip === target.commit ? null : { kind: 'ref-moved', ref: own };
+  }
+  const remoteRef = `refs/remotes/${target.remote}/${target.branch}`;
+  if (ownTip !== null) return { kind: 'ref-moved', ref: own };
+  if ((await readRefFresh(git, remoteRef)) !== target.commit) {
+    return { kind: 'ref-moved', ref: remoteRef };
+  }
+  const config = parseGitConfig(await readConfigText(git));
+  return trackingMerge(config, target.remote, target.branch) === ready.merge
+    ? null
+    : refused('tracking-refspec').refusal;
 }
 
 /** HEAD, the index and the working files are what the plan read, or a refusal. */
@@ -303,13 +339,23 @@ async function recheck(
   if (head.ref !== request.head.ref || head.hash !== request.head.hash) {
     return { kind: 'ref-moved', ref: head.ref ?? 'HEAD' };
   }
+  const target = await recheckTarget(request, ready);
+  if (target) return target;
+  return recheckFiles(request, ready);
+}
+
+/** The working files and the paths the target adds, against what the plan saw. */
+async function recheckFiles(
+  request: SwitchWriteRequest,
+  ready: SwitchReady,
+): Promise<GitWriteRefusal | null> {
   const expected = expectedStatuses(request);
   const compared = await compareWorktree(
     request.root,
     ready.index,
     [...expected.keys()],
     {
-      ...(await indexTime(git)),
+      ...(await indexTime(ready.git)),
       ...(request.sha1 ? { sha1: request.sha1 } : {}),
     },
   );
@@ -396,14 +442,14 @@ async function writeWorktree(
   const total = plan.paths.length + ready.restores.length;
   const written: Written = { entries: [], removed: [] };
   let done = 0;
-  const tick = (path: string): void => {
-    undo.state.touched.push(path);
-    request.onProgress?.(++done, total);
-  };
+  // A path is noted before it is changed: one that fails half way is still put back.
+  const tick = (): void => request.onProgress?.(++done, total);
   for (const t of plan.paths) {
+    undo.state.touched.push(t.path);
     await writeTaken(request, ready, t, written, tick);
   }
   for (const { path, entry } of ready.restores) {
+    undo.state.touched.push(path);
     if (entry === null) {
       await dropFile(root, path);
       written.removed.push(path);
@@ -413,7 +459,7 @@ async function writeWorktree(
         entryFor(path, entry.mode, entry.hash, await putFile(root, path, bytes)),
       );
     }
-    tick(path);
+    tick();
   }
   return written;
 }
@@ -433,7 +479,7 @@ async function writeTaken(
   ready: SwitchReady,
   t: TakenPath,
   written: Written,
-  tick: (path: string) => void,
+  tick: () => void,
 ): Promise<void> {
   if (t.change === 'delete') {
     await dropFile(request.root, t.path);
@@ -443,7 +489,7 @@ async function writeTaken(
     const stat = await putFile(request.root, t.path, bytes);
     written.entries.push(entryFor(t.path, t.mode as string, t.hash as string, stat));
   }
-  tick(t.path);
+  tick();
 }
 
 function switchedIndex(ready: SwitchReady, written: Written): GitIndex {

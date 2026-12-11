@@ -263,6 +263,14 @@ describe('branch sections (decisions 20 and 21 of stage #5063)', () => {
     expect(realGit(out.text, 'branch.x.remote').value).toBeNull();
   });
 
+  it('finds a section whose word git reads in another case', () => {
+    const text = '[Branch "x"]\n\tremote = a\n[core]\n\ta = 1\n';
+    expect(withoutBranchSection(text, 'x').text).toBe('[core]\n\ta = 1\n');
+    expect(
+      withBranchSection(text, 'x', 'o', 'refs/heads/x').match(/ranch "x"/g),
+    ).toHaveLength(1);
+  });
+
   it('keeps a section with the name in another case and a subsection of another remote', () => {
     const text =
       '[branch "X"]\n\tremote = a\n[remote "x"]\n\turl = u\n[branch "x"]\n\tremote = b\n';

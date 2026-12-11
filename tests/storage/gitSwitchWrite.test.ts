@@ -424,6 +424,81 @@ describe('writeSwitch rechecks under the lock', () => {
   });
 });
 
+describe('writeSwitch review findings', () => {
+  it('refuses a target branch that moved after the plan (ref-moved) and writes nothing', async () => {
+    const fixture = new GitFixture();
+    twoBranches(fixture);
+    const s = await setup(fixture);
+    const git = (await s.root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    const refs = await (await git.getDirectoryHandle('refs')).getDirectoryHandle('heads');
+    const writable = await (await refs.getFileHandle('feature')).createWritable();
+    await writable.write(new Blob([`${'c'.repeat(40)}\n`]));
+    await writable.close();
+    expect(await writeSwitch(request(s, 'clean'))).toEqual({
+      ok: false,
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/feature' },
+    });
+    await onDisk(s);
+    expect(readFileSync(join(fixture.dir, 'b.txt'), 'utf8')).toBe('b\n');
+    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/main');
+  });
+
+  it('refuses a file that appeared where the target needs a folder (in-the-way, typed)', async () => {
+    const fixture = new GitFixture();
+    twoBranches(fixture);
+    fixture.git('switch', '-q', 'feature');
+    fixture.commit('feature deeper', { 'docs/guide/a.md': 'g\n' });
+    fixture.git('switch', '-q', 'main');
+    const s = await setup(fixture);
+    await put(s.root, 'docs', 'now a file\n');
+    const result = await writeSwitch(request(s, 'clean'));
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'in-the-way', path: 'docs' },
+    });
+  });
+
+  it('gives the person’s edits back when a removal fails half way through a discard', async () => {
+    const fixture = new GitFixture();
+    twoBranches(fixture);
+    writeFileSync(join(fixture.dir, 'sub/e.txt'), 'e mine\n');
+    const statusBefore = fixture.git('status', '--porcelain');
+    const s = await setup(fixture);
+    const base = chromeGitPolicy(s.root);
+    const root = new Proxy(base, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        if (prop === 'removeEntry') {
+          return async (name: string, options?: { recursive?: boolean }) => {
+            if (name === 'sub') throw new Error('boom');
+            return target.removeEntry(name, options);
+          };
+        }
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    await expect(writeSwitch(request(s, 'discard', {}, root))).rejects.toThrow('boom');
+    await onDisk(s);
+    expect(readFileSync(join(fixture.dir, 'sub/e.txt'), 'utf8')).toBe('e mine\n');
+    expect(fixture.git('status', '--porcelain')).toBe(statusBefore);
+  });
+
+  it('refuses a discard of a path HEAD tracks as something other than a file', async () => {
+    const fixture = new GitFixture();
+    twoBranches(fixture);
+    const s = await setup(fixture);
+    const plan = {
+      ...s.plan,
+      uncommitted: [{ path: 'sub', staged: null, worktree: 'deleted' as const }],
+    };
+    const result = await writeSwitch(request({ ...s, plan }, 'discard'));
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { reason: 'submodule', path: 'sub' },
+    });
+  });
+});
+
 describe('writeSwitch rolls back an I/O error and survives a crash', () => {
   const stepsFor = (remote: boolean): SwitchWriteStep[] =>
     remote ? STEPS : STEPS.filter((step) => step !== 'branch' && step !== 'config');

@@ -330,7 +330,7 @@ const startsSection = (line: string): boolean => line.trimStart().startsWith('['
  */
 function branchSectionRanges(lines: readonly string[], name: string): [number, number][] {
   const header = new RegExp(
-    `^[ \\t]*\\[branch "${escapeSubsection(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\][ \\t]*(?:[#;].*)?$`,
+    `^[ \\t]*\\[[Bb][Rr][Aa][Nn][Cc][Hh] "${escapeSubsection(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\][ \\t]*(?:[#;].*)?$`,
   );
   const ranges: [number, number][] = [];
   let open: number | null = null;
