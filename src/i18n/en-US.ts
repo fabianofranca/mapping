@@ -76,7 +76,7 @@ export const enUS = {
   'status.readOnly': 'Read-only',
   'status.mergeInProgress': 'Merge in progress',
   'status.switching': 'Switching to {branch}…',
-  'status.branchTip': 'Branch: {name}',
+  'status.branchTip': 'Current branch: {name}',
 
   'editor.addImages': 'Add images',
   'editor.importing': 'Importing {current} of {total}…',

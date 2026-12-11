@@ -412,7 +412,7 @@ export const historyEnUS = {
   // BR4 store-agent keys
   'history.newBranch.fromBranch': "{name}'s tip",
   // BR4 picker keys
-  'history.picker.label': 'Branches',
+  'history.picker.label': 'Branch list',
   'history.picker.fetchNote': 'As of the last fetch',
   'history.picker.current': 'current',
   'history.picker.merged': 'merged',
@@ -429,7 +429,7 @@ export const historyEnUS = {
   'history.picker.localExists': 'The local branch {name} exists: switch to it',
   'history.picker.leaveReview': 'Leave the review first',
   'history.picker.progress': 'Switching to {branch}… {done} of {total} files',
-  'history.picker.open': 'Branches: {name}',
+  'history.picker.open': 'Open the branch list ({name})',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -839,7 +839,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   // BR4 store-agent keys
   'history.newBranch.fromBranch': 'Ponta de {name}',
   // BR4 picker keys
-  'history.picker.label': 'Branches',
+  'history.picker.label': 'Lista de branches',
   'history.picker.fetchNote': 'Até o último fetch',
   'history.picker.current': 'atual',
   'history.picker.merged': 'mesclada',
@@ -855,6 +855,6 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.picker.localExists': 'A branch local {name} existe: troque para ela',
   'history.picker.leaveReview': 'Saia da revisão primeiro',
   'history.picker.progress': 'Trocando para {branch}… {done} de {total} arquivos',
-  'history.picker.open': 'Branches: {name}',
+  'history.picker.open': 'Abrir a lista de branches ({name})',
 };
 // portuguese-guard:end
