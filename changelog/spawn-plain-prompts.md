@@ -1,4 +1,4 @@
-# Spawn messages open with words, and a classifier denial asks the owner — [Não lançado] (épico `epic/spawn-plain-prompts`, MCP unchanged, schema v30 unchanged)
+# Spawn messages open with words, and a classifier denial asks the owner — [Não lançado] (épico `epic/spawn-plain-prompts`, PR #5081, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
