@@ -198,7 +198,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
       'Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.',
     );
     expect(creation).toContain(
-      '`SPAWN recusado: create_session negado pelo modo Auto (<reason>)`',
+      '`SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)`',
     );
     for (const text of [QUEUE, SUPERVISOR]) expect(text).toContain('"aprovo SPAWN ');
     for (const text of [SKILL, QUEUE, SUPERVISOR])

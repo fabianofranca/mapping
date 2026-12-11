@@ -36,7 +36,7 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 
 `/supervisionar-fila [retomar] [anterior=<id>] [painel=<url>] [custo] [varredura desde=<ISO>]`
 
-The message `Run the repository skill supervisionar-fila (.agents/skills/supervisionar-fila/SKILL.md) with these arguments: <args>` is the same call as `/supervisionar-fila <args>` (a session created by `create_session` gets it this way).
+The message `Run the repository skill supervisionar-fila (.agents/skills/supervisionar-fila/SKILL.md) with these arguments: <args>` is the same call as `/supervisionar-fila <args>` (a session created by `spawn-session` gets it this way).
 
 - `retomar`: alone, it is the same as no arguments (it is the fixed text `/supervisionar-fila retomar painel=<url>` that the owner used).
 - `anterior=<id>`: the expected predecessor. If `roles.supervisor` is another one, `roles` prevails (the registered session is the authority) and the session says so in one line.

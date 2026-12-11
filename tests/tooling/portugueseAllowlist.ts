@@ -1519,7 +1519,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
-    term: 'SPAWN recusado: create_session negado pelo modo Auto (<reason>)',
+    term: 'SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)',
     source: '.agents/skills/session-spawner/SKILL.md',
     group: 'session-notices',
   },

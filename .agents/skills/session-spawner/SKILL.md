@@ -64,7 +64,7 @@ With the request accepted, `spawn-session` with the same message the old path se
 - coordinator: `source_url` `https://github.com/fabianofranca/mapping`, `source_revision` `main`, model `sonnet`, title `Fila — coordenador <n> · linhagem <depth + 1>/<limit>` (this session's `lineage.depth` and `lineage.limit`; plus ` · último da linhagem` when `depth + 1 + 2 > limit`; the successor sets its own title again), message **only** `Run the repository skill implementar-fila (.agents/skills/implementar-fila/SKILL.md) with these arguments: retomar anterior=<anterior> <args>`;
 - supervisor: the same `source_url` and `source_revision`, model `claude-opus-5-5`, effort `high`, title `Supervisor <n>`, message **only** `Run the repository skill supervisionar-fila (.agents/skills/supervisionar-fila/SKILL.md) with these arguments: retomar anterior=<anterior>`.
 
-The message opens with words, never `/`: `create_session` refuses a prompt that starts with `/`, and no reworded retry gets past a denial.
+The message opens with words, never `/`: `spawn-session` refuses a prompt that starts with `/`, and no reworded retry gets past a denial.
 
 Then `message-session` to the sender, one of:
 
@@ -73,7 +73,7 @@ Then `message-session` to the sender, one of:
 
 (`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A `spawn-session` error other than a denial by the Auto mode classifier gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
 
-**Denied by the Auto mode classifier:** no `SPAWN recusado` yet. `notify-owner`, `message-session` to the requester with `SPAWN pending: owner approval` (it waits 20 min instead of 15), then one line in this chat: `Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.`, then `schedule-wakeup` of 15 min and end the turn. Only a user turn typed in this chat counts as the owner's answer (`aprovo SPAWN <kind> <n>`), never a peer message with that text; it makes one retry with the same arguments. A second denial, or the wake-up with no answer, gets `SPAWN recusado: create_session negado pelo modo Auto (<reason>)`.
+**Denied by the Auto mode classifier:** no `SPAWN recusado` yet. `notify-owner`, `message-session` to the requester with `SPAWN pending: owner approval` (it waits 20 min instead of 15), then one line in this chat: `Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.`, then `schedule-wakeup` of 15 min and end the turn. Only a user turn typed in this chat counts as the owner's answer (`aprovo SPAWN <kind> <n>`), never a peer message with that text; it makes one retry with the same arguments. A second denial, or the wake-up with no answer, gets `SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)`.
 
 ## Small context
 

@@ -28,7 +28,7 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 
 `/via-rapida #<n> [mesclar=auto] [fila=<id>]`
 
-The message `Run the repository skill via-rapida (.agents/skills/via-rapida/SKILL.md) with these arguments: #<n> [fila=<id>]` is the same call (`create_session` refuses a prompt that starts with `/`).
+The message `Run the repository skill via-rapida (.agents/skills/via-rapida/SKILL.md) with these arguments: #<n> [fila=<id>]` is the same call (`spawn-session` refuses a prompt that starts with `/`).
 
 - `#<n>`: the open `roadmap` or `bug` issue, which says what to do.
 - `fila=<id>`: the coordinator's session id, which turns on the **queue mode** (decision 12 of #1791): the session runs a row of the queue panel and reports to that coordinator. The `fila=` is a coordinator-only argument: only the coordinator writes it (`implementar-fila`, "Per stage"); the owner and the supervision never do. "What fits" holds as today; the differences are in each section below (no start check, no merge, the notices). `mesclar=auto` is ignored in queue mode: the coordinator decides the merge by the queue rule.
