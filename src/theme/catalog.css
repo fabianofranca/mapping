@@ -108,6 +108,21 @@
   overflow-wrap: break-word;
 }
 
+.catalog-entry-layer {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.catalog-entry-why {
+  /* The reason of a result: its own line under the name and the layer (B2, decision 25). */
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
 .catalog-detail {
   flex: 1;
   min-width: 0;

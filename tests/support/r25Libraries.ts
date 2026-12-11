@@ -590,6 +590,19 @@ function cf13(dir: string): void {
         );
       }
   writeJson(sf, sp);
+  dropPatterns(dir);
+}
+
+/**
+ * The swapped copies (CF13 and CF14) replace `lazy-column` by a frame with no slot, so the `patterns` of the library
+ * (their list pane is a `lazy-column` with children) would be an error: the guide's `node -e` drops them.
+ */
+function dropPatterns(dir: string): void {
+  const sf = join(dir, 'material3-compose.spec.json');
+  const sp = JSON.parse(readFileSync(sf, 'utf8')) as Doc;
+  delete sp['patterns'];
+  writeJson(sf, sp);
+  rmSync(join(dir, 'patterns'), { recursive: true });
 }
 
 /** The "CF14 library" block of the Setup. */
@@ -683,6 +696,7 @@ function cf14(dir: string): void {
     },
     { sizing: { width: 'max-content', height: 'hug' } },
   );
+  dropPatterns(dir);
 }
 
 /** The `node -e` of the R25.126 Setup: the test tooltip, written over the `card` of `m3-ancora`. */

@@ -157,8 +157,8 @@ const NEW_COLUMNS: Record<string, string> = {
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
-  it('is formatVersion 26, at least version 18, with the root touch target 48 x 48 expanded', () => {
-    expect(spec.formatVersion).toBe(26);
+  it('is formatVersion 40, at least version 18, with the root touch target 48 x 48 expanded', () => {
+    expect(spec.formatVersion).toBe(40);
     expect(spec.version).toBeGreaterThanOrEqual(18);
     expect(spec.accessibility).toEqual({
       touchTarget: { width: 48, height: 48, mode: 'expanded' },

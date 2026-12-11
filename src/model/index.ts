@@ -107,6 +107,7 @@ export * from './bundledLibrary';
 export * from './catalog';
 export * from './catalogDesign';
 export * from './catalogPage';
+export * from './catalogSearch';
 export * from './catalogUsage';
 export * from './catalogSheet';
 export * from './specVersions';

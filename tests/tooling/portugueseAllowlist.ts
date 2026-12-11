@@ -3302,6 +3302,13 @@ export interface LineException {
 }
 
 export const PORTUGUESE_LINES: readonly LineException[] = [
+  // Stage #3658, B2: the language test of the Catalog search (decision 26).
+  {
+    path: 'tests/model/catalogSearch.test.ts',
+    pattern: /Botão que dispara uma ação|Para a ação principal da tela|AÇÃO principal/,
+    reason:
+      "a library whose own text (description, usage.when) is Portuguese and the Portuguese question that must find it: the test's declared fixture for decision 26 of #3658 (the search reads the library's text in any language)",
+  },
   {
     path: 'src/i18n/en-US.ts',
     pattern: /'language\.pt-BR': 'Português \(Brasil\)'/,
