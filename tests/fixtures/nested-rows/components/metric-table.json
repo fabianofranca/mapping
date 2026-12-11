@@ -1,0 +1,145 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "metric-table",
+  "name": "Metric table",
+  "description": "A 320 \u00d7 132 table with one row per metric: its label and a sparkline of its Points sub-table. Each sparkline keeps its own range, so every line fills its own box.",
+  "size": {
+    "width": 320,
+    "height": 132
+  },
+  "preview": {
+    "metrics": [
+      {
+        "label": "Visits",
+        "points": [
+          {
+            "day": 1,
+            "value": 10
+          },
+          {
+            "day": 2,
+            "value": 30
+          },
+          {
+            "day": 3,
+            "value": 20
+          },
+          {
+            "day": 4,
+            "value": 40
+          }
+        ]
+      },
+      {
+        "label": "Signups",
+        "points": [
+          {
+            "day": 1,
+            "value": 5
+          },
+          {
+            "day": 2,
+            "value": 8
+          },
+          {
+            "day": 3,
+            "value": 12
+          },
+          {
+            "day": 4,
+            "value": 6
+          }
+        ]
+      },
+      {
+        "label": "Revenue",
+        "points": [
+          {
+            "day": 1,
+            "value": 1000
+          },
+          {
+            "day": 2,
+            "value": 600
+          },
+          {
+            "day": 3,
+            "value": 800
+          },
+          {
+            "day": 4,
+            "value": 900
+          }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "column",
+      "align": "start",
+      "justify": "start",
+      "gap": 6,
+      "padding": 6
+    },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "repeat",
+        "name": "metrics",
+        "field": "metrics",
+        "direction": "column",
+        "gap": 6,
+        "template": {
+          "type": "frame",
+          "name": "row",
+          "layout": {
+            "type": "row",
+            "align": "center",
+            "justify": "start",
+            "gap": 8
+          },
+          "width": 308,
+          "height": 36,
+          "children": [
+            {
+              "type": "text",
+              "name": "label",
+              "text": {
+                "$field": "label",
+                "default": ""
+              },
+              "width": 80,
+              "height": "hug",
+              "font": {
+                "size": 14,
+                "lineHeight": 20
+              },
+              "color": "#1F2937"
+            },
+            {
+              "type": "polyline",
+              "name": "spark",
+              "field": "points",
+              "x": {
+                "$field": "day"
+              },
+              "y": {
+                "$field": "value"
+              },
+              "range": "own",
+              "width": 200,
+              "height": 36,
+              "stroke": {
+                "color": "#7C3AED",
+                "width": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
