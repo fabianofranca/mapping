@@ -238,7 +238,7 @@
               "ignore": ["contentDescription"]
             },
             {
-              "system": "figma",
+              "system": "design-tool",
               "id": "3f2a9c",
               "name": "DS/Button"
             }
@@ -268,7 +268,7 @@
                   "path": "style"
                 },
                 {
-                  "system": "figma",
+                  "system": "design-tool",
                   "name": "Style",
                   "values": {
                     "Primary": "filled",

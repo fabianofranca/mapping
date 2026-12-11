@@ -222,8 +222,8 @@ describe('svgToIcon: the icon entry', () => {
     expect(result.icon.paths[4]?.d).toMatch(/Z$/);
   });
 
-  it('reads the Figma export: evenodd, the full-viewBox clip and its defs are dropped', () => {
-    const result = convert(fixture('icon-figma-evenodd.svg'), {
+  it("reads a design tool's export: evenodd, the full-viewBox clip and its defs are dropped", () => {
+    const result = convert(fixture('icon-evenodd-export.svg'), {
       defaultViewBox: [24, 24],
     });
     expect(result.icon).toEqual({
@@ -615,7 +615,7 @@ describe('svgToIcon: the color rule (decision 6)', () => {
   });
 
   it('colors: "keep" keeps the literal of a single-color icon', () => {
-    const result = convert(fixture('icon-figma-evenodd.svg'), { colors: 'keep' });
+    const result = convert(fixture('icon-evenodd-export.svg'), { colors: 'keep' });
     expect(result.icon.paths[0]?.fill).toBe('#1d1b20');
   });
 
@@ -728,7 +728,7 @@ describe('the result is a valid icons file entry', () => {
   it('has the six fixtures of the stage', () => {
     expect(files).toEqual([
       'icon-current-color.svg',
-      'icon-figma-evenodd.svg',
+      'icon-evenodd-export.svg',
       'icon-flag.svg',
       'icon-shapes.svg',
       'icon-stroked.svg',

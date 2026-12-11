@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "link",
   "name": "Link",
-  "description": "A text link with a focus ring. The ring is a rect that fills the link, with radius 0 and an inside stroke 2 px wide, 2 px away from the text box, with stroke.cornerRadius 4: the ring is 4 px round on its outer edge and 2 px round on its inner edge, like the Figma layer. The focused field shows or hides it.",
+  "description": "A text link with a focus ring. The ring is a rect that fills the link, with radius 0 and an inside stroke 2 px wide, 2 px away from the text box, with stroke.cornerRadius 4: the ring is 4 px round on its outer edge and 2 px round on its inner edge, like the design layer. The focused field shows or hides it.",
   "size": { "width": 80, "height": 32 },
   "preview": { "focused": "true" },
   "template": {

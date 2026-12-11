@@ -27,7 +27,7 @@ Annotation type: `sdui-button` (Button).
 ## External origin
 
 - System `sdui`: external type `Button`
-- System `figma`: external type `DS/Button`
+- System `design-tool`: external type `DS/Button`
 
 | Field      | Path in `props` |
 | ---------- | --------------- |
