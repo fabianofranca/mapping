@@ -555,6 +555,58 @@ describe('a polyline inside a repeat reads the current row’s sub-table', () =>
     expect(out).toEqual(['M0 100 L100 0', 'M0 100 L100 50']);
   });
 
+  it('the polyline’s own table is the innermost row even when its field is a column of an outer row', () => {
+    // Outer repeat over `series` (column `points`), inner repeat over `groups` (column `value`): the polyline reads
+    // `points`, so `value` in `y` is the point's, never the group's.
+    const inner: Raw = {
+      type: 'repeat',
+      field: 'groups',
+      template: {
+        type: 'frame',
+        children: [chart({ stroke: { color: '#000', width: 1 } })],
+      },
+    };
+    const outer: Raw = {
+      type: 'repeat',
+      field: 'series',
+      template: { type: 'frame', children: [inner] },
+    };
+    const out = lines(
+      draw(component(outer), {
+        series: [
+          {
+            points: [
+              { day: 0, value: 0 },
+              { day: 1, value: 10 },
+            ],
+            groups: [{ value: 999 }],
+          },
+        ],
+      }).root,
+    );
+    expect(out).toEqual(['M0 100 L100 0']);
+  });
+
+  it('the bounds of an inner chart with no valid point do not leak to the outer scale', () => {
+    const inner = seriesRepeat(chart({ range: 'shared' }));
+    const outer: Raw = {
+      type: 'repeat',
+      field: 'charts',
+      template: { type: 'frame', children: [inner] },
+    };
+    const expanded = expandRepeats(component(outer), {
+      charts: [{ series: [{ points: [{ day: 0, value: null }] }] }, { series: SERIES }],
+    });
+    const found: Raw[] = [];
+    const visit = (node: Raw): void => {
+      if (node.type === 'polyline') found.push(node);
+      for (const child of (node.children ?? []) as Raw[]) visit(child);
+    };
+    visit(expanded.component.template as unknown as Raw);
+    expect(found[0]!.yMax).toBeUndefined();
+    expect(found.every((n) => n.range === 'own')).toBe(true);
+  });
+
   it('a negative gap equal to the row height overlays the series in one box', () => {
     const out = draw(component(seriesRepeat(chart({ range: 'shared' }), { gap: -100 })), {
       series: SERIES,

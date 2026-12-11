@@ -416,14 +416,23 @@ function mapSharedLines(
   };
 }
 
+/** Whether a row template holds a `polyline` with `range: "shared"` of its own (a nested `repeat` settles its own). */
+function hasSharedLine(node: TemplateNode): boolean {
+  if (node.type === 'polyline') return node.range === 'shared';
+  if (node.type !== 'frame' || node.children === undefined) return false;
+  return node.children.some(hasSharedLine);
+}
+
 /** A shared polyline with every bound it does not declare taken from the shared range. */
 function withSharedBounds(
   line: PolylineTemplate,
   range: Required<PolylineBounds> | undefined,
 ): PolylineTemplate {
-  if (range === undefined) return line;
+  // The polyline is settled by its own `repeat`: an enclosing one never reads it again.
+  if (range === undefined) return { ...line, range: 'own' };
   return {
     ...line,
+    range: 'own',
     xMin: line.xMin ?? range.xMin,
     xMax: line.xMax ?? range.xMax,
     yMin: line.yMin ?? range.yMin,
@@ -522,13 +531,17 @@ export function expandRepeats(
     );
   };
 
-  /** The columns of the `table` a scoped `$join` or runs table names (its own columns shadow the enclosing rows'). */
+  /**
+   * The columns of the `table` a scoped `$join`, runs table or `polyline` names (its own columns shadow the enclosing
+   * rows'). A name that is a column of an enclosing row is read from that row's extra field (innermost first).
+   */
   const tableColumnsOf: TableColumns = (field) => {
     const root = fieldRoot(field);
-    if (!(root in extra) && !(root in values)) return undefined;
-    return new Set(
-      columnsOf(rowsOf(root in extra ? readPath(extra, field) : readPath(values, field))),
-    );
+    const owner = [...chain].reverse().find((outer) => outer.columns.has(root));
+    const key = owner === undefined ? field : `${owner.scope}:${field}`;
+    if (owner === undefined && !(root in extra) && !(root in values)) return undefined;
+    const source = owner !== undefined || root in extra ? extra : values;
+    return new Set(columnsOf(rowsOf(readPath(source, key))));
   };
 
   /**
@@ -711,7 +724,11 @@ export function expandRepeats(
    * minimum or maximum of that polyline's valid points over every row of this `repeat`, written as a literal into each
    * row's copy. A polyline sits at the same place in every row, so its path groups its points.
    */
-  const shareRanges = (rows: readonly FrameTemplate[]): FrameTemplate[] => {
+  const shareRanges = (
+    rows: readonly FrameTemplate[],
+    template: TemplateNode,
+  ): FrameTemplate[] => {
+    if (!hasSharedLine(template)) return [...rows];
     const lists = new Map<string, (PolylinePoint | undefined)[][]>();
     const scope = { ...values, ...extra };
     for (const row of rows)
@@ -766,7 +783,7 @@ export function expandRepeats(
         gap: node.gap ?? 0,
         ...wrapKeys(node),
       },
-      children: shareRanges(children),
+      children: shareRanges(children, node.template),
     };
   };
 
