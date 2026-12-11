@@ -113,7 +113,7 @@ describe('the uncommitted changes dialog', () => {
     });
     fireEvent.click(choice('take-along'));
     expect(button('Switch').disabled).toBe(false);
-    await act(async () => fireEvent.click(button('Switch')));
+    await act(async () => void fireEvent.click(button('Switch')));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {
       changes: 'take-along',
     });
@@ -141,7 +141,7 @@ describe('the uncommitted changes dialog', () => {
     );
     const action = button('Discard and switch');
     expect(action.className).toContain('button-danger');
-    await act(async () => fireEvent.click(action));
+    await act(async () => void fireEvent.click(action));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {
       changes: 'discard',
     });
@@ -166,7 +166,7 @@ describe('the uncommitted changes dialog', () => {
       reason: 'open-failed',
     });
     fireEvent.click(choice('discard'));
-    await act(async () => fireEvent.click(button('Discard and switch')));
+    await act(async () => void fireEvent.click(button('Discard and switch')));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -174,7 +174,7 @@ describe('the uncommitted changes dialog', () => {
     const { history, onClose } = setup(changes());
     history.spies.switchBranch.mockResolvedValue({ status: 'busy' });
     fireEvent.click(choice('discard'));
-    await act(async () => fireEvent.click(button('Discard and switch')));
+    await act(async () => void fireEvent.click(button('Discard and switch')));
     expect(alertText()).toMatch(/gesture or save/i);
     expect(onClose).not.toHaveBeenCalled();
     expect(button('Discard and switch').disabled).toBe(false);
@@ -188,9 +188,9 @@ describe('the uncommitted changes dialog', () => {
     });
     history.spies.switchBranch.mockResolvedValueOnce({ status: 'current' });
     fireEvent.click(choice('discard'));
-    await act(async () => fireEvent.click(button('Discard and switch')));
+    await act(async () => void fireEvent.click(button('Discard and switch')));
     expect(dialog('project-missing')).not.toBeNull();
-    await act(async () => fireEvent.click(button('Switch and close')));
+    await act(async () => void fireEvent.click(button('Switch and close')));
     expect(history.spies.switchBranch).toHaveBeenLastCalledWith(TARGET, {
       changes: 'discard',
       acceptMissingProject: true,
@@ -211,7 +211,7 @@ describe('the missing project dialog', () => {
       status: 'closed',
       reason: 'open-failed',
     });
-    await act(async () => fireEvent.click(button('Switch and close')));
+    await act(async () => void fireEvent.click(button('Switch and close')));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {
       acceptMissingProject: true,
     });
@@ -241,7 +241,7 @@ describe('the detached commits dialog', () => {
     fireEvent.input(input, { target: { value: 'rescue' } });
     expect(document.querySelector('[data-switch-name-error]')).toBeNull();
     history.spies.switchBranch.mockResolvedValue({ status: 'current' });
-    await act(async () => fireEvent.click(create));
+    await act(async () => void fireEvent.click(create));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {
       detached: { keepAs: 'rescue' },
     });
@@ -250,7 +250,7 @@ describe('the detached commits dialog', () => {
   it('Switch without keeping drops', async () => {
     const { history } = setup(detached);
     history.spies.switchBranch.mockResolvedValue({ status: 'current' });
-    await act(async () => fireEvent.click(button('Switch without keeping')));
+    await act(async () => void fireEvent.click(button('Switch without keeping')));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {
       detached: 'drop',
     });
@@ -276,8 +276,9 @@ describe('the refusal dialog', () => {
     expect(dialog('refusal')).not.toBeNull();
     expect(document.body.textContent).toContain('a/link');
     expect(document.body.textContent).toContain('git switch feature');
-    await act(async () =>
-      fireEvent.click(document.querySelector('[data-merge-copy]') as HTMLElement),
+    await act(
+      async () =>
+        void fireEvent.click(document.querySelector('[data-merge-copy]') as HTMLElement),
     );
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('git switch feature'));
     fireEvent.click(button('Close'));
@@ -290,7 +291,7 @@ describe('a failure as the first outcome', () => {
     const { history } = setup({ status: 'permission' });
     expect(alertText()).toMatch(/permission/i);
     history.spies.switchBranch.mockResolvedValue({ status: 'current' });
-    await act(async () => fireEvent.click(button('Try again')));
+    await act(async () => void fireEvent.click(button('Try again')));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(TARGET, {});
   });
 });
@@ -321,7 +322,7 @@ describe('BranchNotice', () => {
     const banner = document.querySelector('[data-branch-notice="switched"]')!;
     expect(banner.textContent).toContain('Now on feature');
     expect(banner.textContent).toContain('2 created, 1 changed');
-    await act(async () => fireEvent.click(button('Back to main')));
+    await act(async () => void fireEvent.click(button('Back to main')));
     expect(history.spies.switchBranch).toHaveBeenCalledWith(
       { kind: 'local', name: 'main' },
       {},
@@ -341,7 +342,7 @@ describe('BranchNotice', () => {
       plan: switchPlan({ uncommitted: [changed('x.txt')] }),
     });
     render(<BranchNotice history={history} />);
-    await act(async () => fireEvent.click(button('Back to main')));
+    await act(async () => void fireEvent.click(button('Back to main')));
     expect(dialog('changes')).not.toBeNull();
   });
 
