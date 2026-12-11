@@ -1,7 +1,7 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import type { Project } from '../../types';
 import { designRule } from '../rules';
-import { accessibilityFindings } from './accessibility';
+import { ACCESSIBILITY_CHECKS, accessibilityFindings } from './accessibility';
 import {
   DESIGN_CHECKS,
   INPUT_SKIPS,
@@ -25,6 +25,7 @@ import {
   type DesignAuditContext,
   type DesignFinding,
   type DesignSkip,
+  skipTexts,
 } from './types';
 
 // The audit of one container (stage #3587, decision 1): the library the container reads, the checks that run
@@ -36,13 +37,6 @@ export * from './types';
 export * from './checks';
 export * from './scope';
 export * from './accessibility';
-
-/** The accessibility checks run through the adapter, not through a runner. */
-export const ACCESSIBILITY_CHECKS: ReadonlySet<string> = new Set([
-  'touch-target-small',
-  'touch-target-overlap',
-  'accessible-label-missing',
-]);
 
 /** The checks of the run: the codes of `context.checks` that exist, in the order of the list; all without `checks`. */
 function pickChecks(codes: readonly string[] | undefined): readonly DesignCheck[] {
@@ -57,7 +51,7 @@ function noInstances(check: DesignCheck): DesignSkip {
     check: check.code,
     rule: check.rules[0] ?? '',
     reason: 'no-instances',
-    message: 'The container has no component instance to audit.',
+    ...skipTexts('design.skip.no-instances'),
   };
 }
 
@@ -67,17 +61,17 @@ function skipFor(
   rule: string,
   state: Exclude<RuleState, { state: 'active' }>,
 ): DesignSkip {
-  const what =
-    state.state === 'off'
-      ? `turned the rule "${rule}" off`
-      : `asked not to check the rule "${rule}"`;
   return {
     check: check.code,
     rule,
     reason: state.state,
     spec: state.spec,
     libraryReason: state.reason,
-    message: `The library "${state.spec}" ${what}: ${state.reason}`,
+    ...skipTexts(state.state === 'off' ? 'design.skip.off' : 'design.skip.not-audited', {
+      spec: state.spec,
+      rule,
+      reason: state.reason,
+    }),
   };
 }
 
@@ -212,3 +206,4 @@ export function auditContainer(
 
 export * from './siblings';
 export * from './texts';
+export * from './news';

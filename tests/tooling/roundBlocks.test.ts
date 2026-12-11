@@ -197,7 +197,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R77.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
-    expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(13);
+    expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(15);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
     // R83 went to block 7 with no raise of the block ceiling.
@@ -218,6 +218,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R108.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R113.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
+    expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(11);
+    expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
   });
 
   it('every step from R0 to R113 is in exactly one block, and R0 in all of them', () => {

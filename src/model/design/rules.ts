@@ -230,7 +230,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'The parts that identify a control or its state, and meaningful graphics, have a contrast of at least 3:1 against what is next to them.',
     { min: 3 },
     [],
-    [],
+    ['contrast-parts-low'],
   ),
   /* @__PURE__ */ rule(
     'color.not-only-signal',
@@ -287,6 +287,14 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     {},
     [],
     [],
+  ),
+  /* @__PURE__ */ rule(
+    'layout.no-overlap',
+    'should',
+    'Sibling components do not overlap, unless one floats over the others on purpose.',
+    { tolerance: 1 },
+    [],
+    ['overlap'],
   ),
   /* @__PURE__ */ rule(
     'components.right-type',

@@ -105,6 +105,7 @@ export {
 } from './libraryImages';
 export * from './bundledLibrary';
 export * from './catalog';
+export * from './catalogDesign';
 export * from './catalogPage';
 export * from './catalogSheet';
 export * from './specVersions';

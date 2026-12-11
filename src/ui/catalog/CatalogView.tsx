@@ -17,6 +17,7 @@ import { TypeNoticeBadge } from '../NoticeBadge';
 import { Dialog } from '../Dialog';
 import { LibraryIssueList } from '../LibraryIssueList';
 import { CatalogPage } from './CatalogPage';
+import { DesignRulesPage } from './DesignRulesPage';
 import { FormatsPage } from './FormatsPage';
 import { LibraryDocumentPage } from './LibraryDocumentPage';
 import {
@@ -67,6 +68,8 @@ const ISSUES_COLLAPSE_AT = 6;
 const NO_ISSUES: readonly AppLibraryIssue[] = [];
 /** The `data-type-id` of the list item that opens the formats page (no type has this id: `:` is not allowed). */
 const FORMATS_ID = 'formats:';
+/** The `data-type-id` of the list item that opens the design rules page (same reason). */
+const DESIGN_ID = 'design:';
 
 /** Resolves `mapping://<specId>/<typeId>` (or `mapping://<typeId>`); `null` if it does not match. */
 export function resolveCatalogLink(
@@ -178,6 +181,7 @@ export function CatalogView({
   const [selectedId, setSelectedId] = useState<string | null>(initial);
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [formatsOpen, setFormatsOpen] = useState(false);
+  const [designOpen, setDesignOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(layout === 'list' && initial !== null);
   // Maximized dialog (list layout): never stored; every closing goes back to the normal size.
   const [maximized, setMaximized] = useState(false);
@@ -233,7 +237,7 @@ export function CatalogView({
   const dialogShown =
     layout === 'list' &&
     dialogOpen &&
-    (formatsOpen || (selectedDocument ?? selected) !== undefined);
+    (formatsOpen || designOpen || (selectedDocument ?? selected) !== undefined);
   // The dialog can stop rendering without `closeDialog` (the selection left the catalog): the next one is normal.
   useEffect(() => {
     if (!dialogShown) setMaximized(false);
@@ -252,6 +256,7 @@ export function CatalogView({
   const selectDocument = (id: string) => {
     setNotice(null);
     setFormatsOpen(false);
+    setDesignOpen(false);
     setDocumentId(id);
     open();
   };
@@ -259,7 +264,16 @@ export function CatalogView({
   const selectFormats = () => {
     setNotice(null);
     setDocumentId(null);
+    setDesignOpen(false);
     setFormatsOpen(true);
+    open();
+  };
+
+  const selectDesign = () => {
+    setNotice(null);
+    setDocumentId(null);
+    setFormatsOpen(false);
+    setDesignOpen(true);
     open();
   };
 
@@ -267,6 +281,7 @@ export function CatalogView({
     setNotice(null);
     setDocumentId(null);
     setFormatsOpen(false);
+    setDesignOpen(false);
     setSelectedId(typeId);
     open();
   };
@@ -332,7 +347,9 @@ export function CatalogView({
     next.focus();
   };
 
-  const page = formatsOpen ? (
+  const page = designOpen ? (
+    <DesignRulesPage catalog={catalog} onOpenDocument={selectDocument} />
+  ) : formatsOpen ? (
     <FormatsPage
       catalog={catalog}
       specId={specId}
@@ -407,7 +424,9 @@ export function CatalogView({
                         class="catalog-entry"
                         data-type-id={`doc:${document.id}`}
                         aria-current={
-                          !formatsOpen && document.id === documentId ? 'true' : undefined
+                          !formatsOpen && !designOpen && document.id === documentId
+                            ? 'true'
+                            : undefined
                         }
                         onClick={() => selectDocument(document.id)}
                       >
@@ -439,6 +458,7 @@ export function CatalogView({
                             data-type-id={entry.type.id}
                             aria-current={
                               !formatsOpen &&
+                              !designOpen &&
                               selectedDocument === undefined &&
                               selected?.type.id === entry.type.id
                                 ? 'true'
@@ -457,21 +477,37 @@ export function CatalogView({
                 </section>
               ))
             )}
-            {catalog.formats.length > 0 && needle === '' && (
+            {(catalog.spec !== null || catalog.formats.length > 0) && needle === '' && (
               <section class="catalog-layer" aria-label={t('catalog.formats')}>
                 <ul class="catalog-entries">
-                  <li>
-                    {/* Exception to Button: list option of the formats page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
-                    <button
-                      type="button"
-                      class="catalog-entry"
-                      data-type-id={FORMATS_ID}
-                      aria-current={formatsOpen ? 'true' : undefined}
-                      onClick={selectFormats}
-                    >
-                      <span class="catalog-entry-name">{t('catalog.formats')}</span>
-                    </button>
-                  </li>
+                  {catalog.spec !== null && (
+                    <li>
+                      {/* Exception to Button: list option of the design rules page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+                      <button
+                        type="button"
+                        class="catalog-entry"
+                        data-type-id={DESIGN_ID}
+                        aria-current={designOpen ? 'true' : undefined}
+                        onClick={selectDesign}
+                      >
+                        <span class="catalog-entry-name">{t('catalog.design')}</span>
+                      </button>
+                    </li>
+                  )}
+                  {catalog.formats.length > 0 && (
+                    <li>
+                      {/* Exception to Button: list option of the formats page (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+                      <button
+                        type="button"
+                        class="catalog-entry"
+                        data-type-id={FORMATS_ID}
+                        aria-current={formatsOpen ? 'true' : undefined}
+                        onClick={selectFormats}
+                      >
+                        <span class="catalog-entry-name">{t('catalog.formats')}</span>
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </section>
             )}
@@ -493,9 +529,11 @@ export function CatalogView({
       {dialogShown && (
         <Dialog
           title={
-            formatsOpen
-              ? t('catalog.formats')
-              : (selectedDocument?.name ?? selected?.type.name ?? '')
+            designOpen
+              ? t('catalog.design')
+              : formatsOpen
+                ? t('catalog.formats')
+                : (selectedDocument?.name ?? selected?.type.name ?? '')
           }
           size={maximized ? 'max' : 'lg'}
           returnFocus={() => openerRef.current}

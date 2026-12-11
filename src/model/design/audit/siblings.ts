@@ -1,6 +1,7 @@
 import { markingComponent } from '../../componentCatalog';
 import type { ComponentCatalog } from '../../componentCatalog';
 import type { ComponentDrawings } from '../../componentDrawings';
+import type { SlotTemplate } from '../../components/componentFormat';
 import { componentSlots, slotKey } from '../../components/slots';
 import type { Marking, Project, Rect } from '../../types';
 import { TOLERANCE, unitBox } from './scope';
@@ -274,6 +275,24 @@ function gapsOf(shape: Shape): readonly SetGap[] {
 // ---------------------------------------------------------------------------------------
 
 /**
+ * The slot template of the parent's component the set is in, or `undefined` (the container itself, a parent with no
+ * slot, no catalog, a parent with no drawing or a slot the component does not have).
+ */
+export function slotTemplateOf(
+  project: Project,
+  set: Pick<SiblingSet, 'parentId' | 'slot'>,
+  drawings: ComponentDrawings,
+  catalog: ComponentCatalog | undefined,
+): SlotTemplate | undefined {
+  const { parentId, slot } = set;
+  if (catalog === undefined || parentId === null || slot === null) return undefined;
+  if (!drawings.has(parentId)) return undefined;
+  const drawn = markingComponent(project, catalog, parentId);
+  if (drawn === null) return undefined;
+  return componentSlots(drawn.component).find((s) => slotKey(s) === slot);
+}
+
+/**
  * `slot` when the parent has a drawing and the slot the set is in has a template `layout` that is not `none`;
  * `placed` for everything else (the container itself, a parent with no slot, no catalog, a slot that does not lay
  * its children out).
@@ -284,13 +303,7 @@ function originOf(
   drawings: ComponentDrawings,
   catalog: ComponentCatalog | undefined,
 ): FindingOrigin {
-  const { parentId, slot } = group;
-  if (catalog === undefined || parentId === null || slot === null) return 'placed';
-  if (!drawings.has(parentId)) return 'placed';
-  const drawn = markingComponent(project, catalog, parentId);
-  if (drawn === null) return 'placed';
-  const template = componentSlots(drawn.component).find((s) => slotKey(s) === slot);
-  const type = template?.layout?.type;
+  const type = slotTemplateOf(project, group, drawings, catalog)?.layout?.type;
   return type === undefined || type === 'none' ? 'placed' : 'slot';
 }
 

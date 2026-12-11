@@ -1,11 +1,14 @@
 import {
-  ACCESSIBILITY_CHECKS,
+  PLAN_DESIGN_CHECKS,
+  changedContainers,
+  containerNews,
+  inPlanOrder,
+  type ContainerNews,
   DESIGN_CHECKS,
   auditContainer,
   declaredDrawingAxes,
   designRule,
   draftDesign,
-  findingKey,
   effectiveContainerClasses,
   effectiveDensity,
   libraryOf,
@@ -14,7 +17,6 @@ import {
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
-  type DesignFinding,
   type DesignValueKey,
   type DrawingModeMap,
   type ComponentDrawings,
@@ -39,7 +41,7 @@ import {
   type MarkingNames,
   type NewFinding,
 } from './designAuditViews';
-import { changedContainers, type BatchAudits } from './drawingProof';
+import type { BatchAudits } from './drawingProof';
 import { drawingKeyOfLoaded, type LoadedProject } from './projects';
 import {
   hasPreview,
@@ -167,16 +169,35 @@ function memoKeyOf(
   ].join('|');
 }
 
-/** Does the container's library keep the contrast rule on? A rule turned off or not audited never reads another mode. */
-function contrastRuleActive(project: Project, containerId: string): boolean {
-  const rule = designRule('color.text-contrast');
+/** The checks that read the other drawing modes, each with the rule it enforces (decision 19 of #3587, 15 of #3637). */
+const MODE_CHECKS: readonly { readonly check: string; readonly rule: string }[] = [
+  { check: 'contrast-low', rule: 'color.text-contrast' },
+  { check: 'contrast-parts-low', rule: 'color.non-text-contrast' },
+];
+
+/** Does the container's library keep the rule on? A rule turned off or not audited never reads another mode. */
+function ruleActive(project: Project, containerId: string, id: string): boolean {
+  const rule = designRule(id);
   return (
     rule === undefined ||
     ruleState(libraryOf(project, containerId), rule).state === 'active'
   );
 }
 
-/** The drawings of the other modes the contrast check reads (none with a pinned mode or without that check). */
+/** Is a mode-reading check asked (all checks, or it by code) with its rule on? */
+function wantsModes(
+  project: Project,
+  containerId: string,
+  args: AuditContainerArgs,
+): boolean {
+  return MODE_CHECKS.some(
+    (m) =>
+      (args.checks === undefined || args.checks.includes(m.check)) &&
+      ruleActive(project, containerId, m.rule),
+  );
+}
+
+/** The drawings of the other modes the contrast checks read (none with a pinned mode or without such a check). */
 async function otherDrawings(
   loaded: LoadedProject,
   containerId: string,
@@ -184,10 +205,7 @@ async function otherDrawings(
   args: AuditContainerArgs,
   signal: AbortSignal | undefined,
 ): Promise<ModeDrawings[]> {
-  const wantsContrast = args.checks === undefined || args.checks.includes('contrast-low');
-  if (mode.pinned || !wantsContrast || !contrastRuleActive(loaded.project, containerId)) {
-    return [];
-  }
+  if (mode.pinned || !wantsModes(loaded.project, containerId, args)) return [];
   const out: ModeDrawings[] = [];
   for (const other of otherModes(loaded.project, mode.effective)) {
     await checkpoint(signal);
@@ -344,15 +362,6 @@ export async function auditContainerTool(
 // audit reads the drawings the batch already built (`BatchAudits`), in the effective mode only, and runs the nine checks of
 // the stage: the accessibility ones stay in their own places (decision 17). It never blocks anything.
 
-/** The checks of the plan: every one but the three accessibility codes. */
-const PLAN_CHECKS: readonly string[] = DESIGN_CHECKS.map((c) => c.code).filter(
-  (code) => !ACCESSIBILITY_CHECKS.has(code),
-);
-
-const CHECK_RANK: ReadonlyMap<string, number> = new Map(
-  DESIGN_CHECKS.map((c, i) => [c.code, i] as const),
-);
-
 /**
  * The audits of one project state, by container (decision 24): the before-audit of a container runs once per batch. Keyed
  * by the drawings the audit read, which a project's drawings cache gives per project, catalog and fonts, so an audit is
@@ -377,27 +386,10 @@ function planAudit(
   const audit = auditContainer(project, containerId, {
     drawings,
     catalog: loaded.catalog,
-    checks: PLAN_CHECKS,
+    checks: PLAN_DESIGN_CHECKS,
   });
   byContainer.set(containerId, audit);
   return audit;
-}
-
-/** `must` before `should`, then the order of the checks; stable, so the container's own order stays inside a check. */
-function inPlanOrder(found: readonly NewFinding[]): NewFinding[] {
-  const rank = (n: NewFinding): number =>
-    (n.finding.severity === 'must' ? 0 : 1) * 1000 +
-    (CHECK_RANK.get(n.finding.check) ?? DESIGN_CHECKS.length);
-  return found
-    .map((n, i) => [n, i] as const)
-    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
-    .map(([n]) => n);
-}
-
-interface ContainerNews {
-  readonly fresh: readonly DesignFinding[];
-  readonly existing: number;
-  readonly skipped: number;
 }
 
 /** The new findings of one container: those of the audit after the batch whose key the audit before did not have. */
@@ -407,18 +399,12 @@ function newsOf(
   audits: BatchAudits,
   containerId: string,
 ): ContainerNews {
-  const after = planAudit(refs.project, containerId, audits.drawingsAfter, refs.loaded);
-  const skipped = after.skipped.filter((s) => s.reason !== 'no-instances').length;
-  if (after.findings.length === 0) return { fresh: [], existing: 0, skipped };
-  const had = projectIndex(before).containers.has(containerId)
-    ? new Set(
-        planAudit(before, containerId, audits.drawingsBefore, refs.loaded).findings.map(
-          findingKey,
-        ),
-      )
-    : new Set<string>();
-  const fresh = after.findings.filter((f) => !had.has(findingKey(f)));
-  return { fresh, existing: after.findings.length - fresh.length, skipped };
+  return containerNews(
+    before,
+    containerId,
+    planAudit(refs.project, containerId, audits.drawingsAfter, refs.loaded),
+    () => planAudit(before, containerId, audits.drawingsBefore, refs.loaded),
+  );
 }
 
 /**

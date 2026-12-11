@@ -127,7 +127,9 @@ describe('On this page', () => {
       examples: [],
     };
     const user = open({
-      documents: [{ id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null }],
+      documents: [
+        { id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null, topics: [] },
+      ],
       formats: [format],
     });
     await user.click(entry('Guide'));

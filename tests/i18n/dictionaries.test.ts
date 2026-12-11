@@ -114,6 +114,9 @@ describe('dictionaries', () => {
       // Container classes: "Classes" is the same word in both languages.
       'review.field.classes',
       // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.
+      // The review's Design group: "Design" is the same word, and the rule line is only {parameters}.
+      'review.design.title',
+      'review.design.rule',
       'review.replacement.side',
       'review.replacement.row.field',
       'image.dimensions',

@@ -2756,6 +2756,17 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'the test checks the pt-BR text of the Conclude review button, toast and notice',
   },
   {
+    path: 'tests/components/review/designGroup.test.tsx',
+    annotated: true,
+    reason:
+      'the test checks the pt-BR text of the Design group and the firstImport fixture name (Formulário)',
+  },
+  {
+    path: 'tests/ui/designFindingText.test.ts',
+    annotated: true,
+    reason: 'the test checks the pt-BR words of a design finding (the basis word)',
+  },
+  {
     path: 'tests/components/review/details.test.tsx',
     annotated: true,
     reason:

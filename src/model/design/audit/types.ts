@@ -1,6 +1,8 @@
 import type { ComponentDrawings } from '../../componentDrawings';
 import type { ComponentCatalog } from '../../componentCatalog';
 import type { DrawingModeMap as DrawingMode } from '../../types';
+import type { ModelMessage } from '../../modelMessage';
+import { templateMessage, type ModelMessageTemplateCode } from '../../messages';
 import type { DesignSeverity } from '../rules';
 
 // The contract of the design audit (stage #3587, decisions 1, 2 and 6): what a finding and a skip are,
@@ -39,10 +41,14 @@ export interface DesignFinding {
   readonly drawingModes?: readonly DrawingMode[];
   /** Spacing and alignment only: where the gaps of the set came from. */
   readonly origin?: FindingOrigin;
-  /** One English sentence with the numbers. */
+  /** One English sentence with the numbers: `messageText.text`. */
   readonly message: string;
-  /** How to fix it, in one sentence. */
+  /** The same sentence as a model message (code, params, English text; decision 4 of #3637). */
+  readonly messageText: ModelMessage;
+  /** How to fix it, in one sentence: `hintText.text`. */
   readonly hint: string;
+  /** The same hint as a model message. */
+  readonly hintText: ModelMessage;
   /**
    * The part of the key that tells two findings of the same check on the same markings apart (the `side`, the
    * `edge`, the `axis` or the list of sizes, as each check says). Not shown to the agent.
@@ -72,7 +78,10 @@ export interface DesignSkip {
   readonly libraryReason?: string;
   /** `backdrop-unknown`: how many texts the check could not read. */
   readonly count?: number;
+  /** The English text: `messageText.text`. */
   readonly message: string;
+  /** The same text as a model message. */
+  readonly messageText: ModelMessage;
 }
 
 /** The library the audit picked for a container (decision 5): `spec` is its id, `null` with none. */
@@ -113,4 +122,25 @@ export function findingKey(finding: DesignFinding): string {
   return [finding.check, finding.rule, ids.join(','), finding.discriminator ?? ''].join(
     '|',
   );
+}
+
+type Params = Readonly<Record<string, string | number>>;
+
+/** The message, hint and their model messages of a finding, from two catalog codes (decision 4 of #3637). */
+export function findingTexts(
+  message: readonly [ModelMessageTemplateCode, Params],
+  hint: readonly [ModelMessageTemplateCode, Params],
+): Pick<DesignFinding, 'message' | 'messageText' | 'hint' | 'hintText'> {
+  const messageText = templateMessage(...message);
+  const hintText = templateMessage(...hint);
+  return { message: messageText.text, messageText, hint: hintText.text, hintText };
+}
+
+/** The text of a skip, from a catalog code. */
+export function skipTexts(
+  code: ModelMessageTemplateCode,
+  params: Params = {},
+): Pick<DesignSkip, 'message' | 'messageText'> {
+  const messageText = templateMessage(code, params);
+  return { message: messageText.text, messageText };
 }
