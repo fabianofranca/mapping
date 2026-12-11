@@ -7,7 +7,7 @@ import {
   readIndexModified,
   replaceFile,
   withLock,
-  writeGitFile,
+  writeGitFileUnder,
 } from './gitFiles';
 import {
   findEntries,
@@ -378,7 +378,10 @@ async function step(
   await hook?.(name);
 }
 
-/** Writes one `.git` file under its own lock; the refusal (a lock that appeared) ends the write. */
+/**
+ * Writes one top-level `.git` file while Prepare holds `index.lock` (no `<name>.lock` of its own:
+ * Chrome refuses it, GWF3); the refusal (a terminal git's lock that appeared) ends the write.
+ */
 async function gitFile(
   git: DirectoryHandleLike,
   name: string,
@@ -386,7 +389,7 @@ async function gitFile(
   hook: MergeStepHook | undefined,
   after: MergeWriteStep,
 ): Promise<GitWriteRefusal | null> {
-  const written = await writeGitFile(git, [name], encoder.encode(text));
+  const written = await writeGitFileUnder(git, [name], encoder.encode(text));
   if (!written.ok) return written.refusal;
   await step(hook, after);
   return null;
@@ -655,7 +658,9 @@ async function rollbackPrepare(
     ...undo.files.map(
       ([name, bytes]) =>
         () =>
-          bytes === null ? removeGitFile(git, name) : writeGitFile(git, [name], bytes),
+          bytes === null
+            ? removeGitFile(git, name)
+            : writeGitFileUnder(git, [name], bytes),
     ),
   ]);
 }

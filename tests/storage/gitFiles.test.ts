@@ -5,12 +5,13 @@ import {
   readIndexModified,
   updateRef,
   withLock,
-  writeGitFile,
+  writeGitFileUnder,
   writeIndexFile,
 } from '../../src/storage/git/gitFiles';
 import { bytesToHex } from '../../src/storage/git/objects';
 import { loadAttributeSources } from '../../src/storage/git/worktree';
 import { MemoryDirectory } from './memoryFs';
+import { chromeGitPolicy } from '../support/chromeGitPolicy';
 
 const fixtures: GitFixture[] = [];
 afterEach(() => {
@@ -223,24 +224,41 @@ describe('updateRef', () => {
   });
 });
 
-describe('writeGitFile', () => {
-  it('writes MERGE_HEAD under its own lock', async () => {
+describe('writeGitFileUnder', () => {
+  it('writes MERGE_HEAD without creating any .lock entry', async () => {
     const git = gitDir();
-    expect(git.files.has('MERGE_HEAD')).toBe(false);
-    const result = await writeGitFile(git, ['MERGE_HEAD'], text('abc\n'));
+    const creates: string[] = [];
+    const watched = chromeGitPolicy(git, creates, true) as unknown as MemoryDirectory;
+    const result = await writeGitFileUnder(watched, ['MERGE_HEAD'], text('abc\n'));
     expect(result).toEqual({ ok: true, value: undefined });
     expect(await git.read('MERGE_HEAD')).toBe('abc\n');
-    expect(await git.read('MERGE_HEAD.lock')).toBeNull();
+    expect(creates).toEqual(['MERGE_HEAD']);
+    expect([...git.files.keys()].filter((n) => n.endsWith('.lock'))).toEqual([]);
   });
 
-  it('refuses with locked when MERGE_HEAD.lock exists', async () => {
+  it('refuses with locked when MERGE_HEAD.lock exists and leaves it alone', async () => {
     const git = lockedDir('MERGE_HEAD.lock');
-    const result = await writeGitFile(git, ['MERGE_HEAD'], text('abc\n'));
+    const result = await writeGitFileUnder(git, ['MERGE_HEAD'], text('abc\n'));
     expect(result).toEqual({
       ok: false,
       refusal: { kind: 'locked', file: 'MERGE_HEAD.lock' },
     });
     expect(await git.read('MERGE_HEAD')).toBeNull();
+    expect(await git.read('MERGE_HEAD.lock')).toBe(LOCK_TEXT);
+  });
+
+  it('replaces an existing file and aborts a failed write, keeping the old content', async () => {
+    const git = gitDir();
+    git.files.set('MERGE_MSG', new Blob(['old\n']));
+    git.failWrites = new Error('quota');
+    await expect(writeGitFileUnder(git, ['MERGE_MSG'], text('new\n'))).rejects.toThrow(
+      'quota',
+    );
+    expect(await git.read('MERGE_MSG')).toBe('old\n');
+    expect(git.abortedWrites).toBe(1);
+    git.failWrites = null;
+    await writeGitFileUnder(git, ['MERGE_MSG'], text('new\n'));
+    expect(await git.read('MERGE_MSG')).toBe('new\n');
   });
 });
 

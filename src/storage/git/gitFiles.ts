@@ -80,6 +80,12 @@ export async function replaceFile(
  * what the app read before (compare-and-swap) and writes; it returns a refusal as a result. A lock
  * that already exists stops everything with `locked` before anything is created, and is never
  * removed. The app's own lock is removed whatever `body` does; an I/O error still reaches the caller.
+ *
+ * Chrome (158 and newer) refuses `getFileHandle('<name>.lock', { create: true })` for most names
+ * with an extension directly inside a folder named `.git` (a `SecurityError`; `index.lock`,
+ * `HEAD.lock`, `ORIG_HEAD.lock`, `packed-refs.lock` and `shallow.lock` pass, and so does any name in
+ * a subfolder, such as `refs/heads/x.lock`). Use `withLock` only for those; write any other
+ * top-level file with `writeGitFileUnder`, under a lock that is held.
  */
 export async function withLock<T>(
   git: DirectoryHandleLike,
@@ -158,14 +164,28 @@ export function updateRef(
   });
 }
 
-/** Writes a file under `.git` (`MERGE_HEAD`, `MERGE_MSG`, ...) under its own lock, no comparison. */
-export function writeGitFile(
+/**
+ * Writes a top-level `.git` file (`MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE`, `ORIG_HEAD`) **without
+ * creating its own `<name>.lock`**, which Chrome refuses for most of these names (GWF3, H1; see
+ * `withLock`). The caller must hold `index.lock` (`withLock(git, ['index'], ...)`), which already
+ * excludes every git command that matters (`merge`, `commit`, `add`, `reset`). A `<name>.lock`
+ * created by a terminal git is read, never created or removed: the write stops with `locked` and
+ * leaves it alone. The swap is atomic (`createWritable` replaces the file on `close`), so the disk
+ * holds the old content or the new one. The residual window is a git process creating `<name>.lock`
+ * between that check and `close`, the one the File System Access API always leaves (no exclusive
+ * create).
+ */
+export async function writeGitFileUnder(
   git: DirectoryHandleLike,
   path: readonly string[],
   bytes: Uint8Array,
 ): Promise<GitWriteResult> {
-  return withLock<void>(git, path, async (dir, name) => {
-    await replaceFile(dir, name, bytes);
-    return { ok: true, value: undefined };
-  });
+  const name = path[path.length - 1] ?? '';
+  const dir = await directoryOf(git, path.slice(0, -1));
+  if (await fileOrNull(dir, `${name}.lock`)) {
+    const file = [...path.slice(0, -1), `${name}.lock`].join('/');
+    return { ok: false, refusal: { kind: 'locked', file } };
+  }
+  await replaceFile(dir, name, bytes);
+  return { ok: true, value: undefined };
 }

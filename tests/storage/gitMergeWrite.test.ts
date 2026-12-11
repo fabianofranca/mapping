@@ -7,6 +7,7 @@ import { inflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   discardMergeWrite,
+  finishMergeDiscard,
   mergeMessage,
   parseMergeMessage,
   prepareMergeWrite,
@@ -21,6 +22,7 @@ import type { GitRepo } from '../../src/storage/git/repo';
 import { GitFixture } from '../support/gitFixture';
 import type { DirectoryHandleLike } from '../../src/storage/folder';
 import type { MemoryDirectory } from './memoryFs';
+import { chromeGitPolicy } from '../support/chromeGitPolicy';
 
 // Prepare merge and Discard merge, the git side (stage #4763, GW5, decisions 25, 26, 31 and 33):
 // the app's code writes into a MemoryDirectory copy of a repository made with git, the copy goes
@@ -500,14 +502,14 @@ const MERGE_FILES = ['ORIG_HEAD', 'MERGE_MSG', 'MERGE_MODE', 'MERGE_HEAD'];
 
 describe('a Prepare that fails on a write (GWF, F1)', () => {
   it.each(MERGE_FILES)(
-    'a SecurityError creating %s.lock leaves the working tree, the index and .git as they were',
+    'a SecurityError writing %s leaves the working tree, the index and .git as they were',
     async (name) => {
       const b = await build(CLEAN);
       const staged = (): string => b.fixture.git('ls-files', '-s');
       await b.fixture.fromMemory(b.root);
       const indexBefore = staged();
       const result = prepareMergeWrite({
-        root: failing(b.root, (file, create) => create && file === `${name}.lock`),
+        root: failing(b.root, (file, create) => create && file === name),
         plan: b.plan,
         branch: BRANCH,
         expectedIndexChecksum: b.checksum,
@@ -531,7 +533,7 @@ describe('a Prepare that fails on a write (GWF, F1)', () => {
     await b.fixture.fromMemory(b.root);
     const indexBefore = b.fixture.git('ls-files', '-s');
     const result = prepareMergeWrite({
-      root: failing(b.root, (file, create) => create && file === 'MERGE_HEAD.lock'),
+      root: failing(b.root, (file, create) => create && file === 'MERGE_HEAD'),
       plan: b.plan,
       branch: BRANCH,
       expectedIndexChecksum: b.checksum,
@@ -549,7 +551,7 @@ describe('a Prepare that fails on a write (GWF, F1)', () => {
     b.root.put('.git/ORIG_HEAD', `${b.baseHash}\n`);
     b.root.put('.git/MERGE_MSG', 'old message\n');
     const result = prepareMergeWrite({
-      root: failing(b.root, (file, create) => create && file === 'MERGE_MODE.lock'),
+      root: failing(b.root, (file, create) => create && file === 'MERGE_MODE'),
       plan: b.plan,
       branch: BRANCH,
       expectedIndexChecksum: b.checksum,
@@ -858,5 +860,67 @@ describe('a Prepare that went through the terminal afterwards', () => {
     const aborted = tryGit(b.fixture, 'merge', '--abort');
     expect(aborted.status).not.toBe(0);
     expect(run(b.fixture, 'status', '--porcelain=v2')).toBe('');
+  });
+});
+
+describe("Chrome's policy on new files with an extension directly in .git (GWF3, H1)", () => {
+  const LOCKS = [
+    'MERGE_HEAD.lock',
+    'MERGE_MSG.lock',
+    'MERGE_MODE.lock',
+    'ORIG_HEAD.lock',
+  ];
+
+  it.each([
+    ['with a conflict', CONFLICT],
+    ['with no conflict', CLEAN],
+  ] as const)('Prepare %s works and git reads the result', async (_label, options) => {
+    const b = await build(options);
+    const creates: string[] = [];
+    const result = await prepareMergeWrite({
+      root: chromeGitPolicy(b.root, creates),
+      plan: b.plan,
+      branch: BRANCH,
+      expectedIndexChecksum: b.checksum,
+      inflate,
+    });
+    expect(result.ok).toBe(true);
+    await b.fixture.fromMemory(b.root);
+    b.fixture.git('fsck', '--strict', '--no-dangling');
+    expect(gitFile(b.fixture, 'MERGE_HEAD')).toBe(`${b.theirsHash}\n`);
+    expect(gitFile(b.fixture, 'ORIG_HEAD')).toBe(`${b.oursHash}\n`);
+    expect(gitFile(b.fixture, 'MERGE_MODE')).toBe('no-ff');
+    expect(gitFile(b.fixture, 'MERGE_MSG')).toContain("Merge branch 'theirs'");
+    expect(b.fixture.git('status', '--porcelain')).not.toBe('');
+    for (const lock of LOCKS) {
+      expect(existsSync(join(b.fixture.dir, '.git', lock))).toBe(false);
+      expect(creates).not.toContain(lock);
+    }
+    expect(existsSync(join(b.fixture.dir, '.git', 'index.lock'))).toBe(false);
+  });
+
+  it('Discard and finishMergeDiscard work on the restricted handle', async () => {
+    const b = await build(CONFLICT);
+    const root = chromeGitPolicy(b.root);
+    const args = { root, taken: b.plan.taken, mappingPath: MAPPING, inflate };
+    expect((await prepare(b)).ok).toBe(true);
+    expect(await discardMergeWrite(args)).toEqual({ ok: true, value: undefined });
+    await expectCleanRepo(b);
+    const again = await prepareMergeWrite({
+      root,
+      plan: b.plan,
+      branch: BRANCH,
+      expectedIndexChecksum: await readIndexChecksum(
+        (await b.root.getDirectoryHandle('.git')) as never,
+      ),
+      inflate,
+    });
+    expect(again.ok).toBe(true);
+    const finished = await finishMergeDiscard({ root, inflate });
+    expect(finished.ok).toBe(true);
+    await b.fixture.fromMemory(b.root);
+    for (const file of ['MERGE_HEAD', 'MERGE_MSG', 'MERGE_MODE']) {
+      expect(existsSync(join(b.fixture.dir, '.git', file))).toBe(false);
+    }
   });
 });
