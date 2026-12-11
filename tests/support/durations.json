@@ -1592,7 +1592,6 @@
   "tests/tooling/designGuideImports.test.ts": 0.1,
   "tests/tooling/designSystemLog.test.ts": 0.4,
   "tests/tooling/discoveryBench.test.ts": 4.2,
-  "tests/tooling/distBudget.test.ts": 3.7,
   "tests/tooling/epicCodeReview.test.ts": 0,
   "tests/tooling/fastTrack.test.ts": 0,
   "tests/tooling/fielArgs.test.ts": 0.4,

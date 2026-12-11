@@ -395,6 +395,11 @@ export interface NatureOptions {
    * written along with the parent; without it, the slot stays absent and reads from the geometry.
    */
   readonly slotOf?: SlotReader;
+  /**
+   * Parents already decided by the caller (marking id -> parent id). A marking that became materialized and has an
+   * entry takes that parent with no geometric pass (`creationParents` runs only for the others).
+   */
+  readonly knownParents?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -413,7 +418,13 @@ export function applyNatureChanges(
   if (changed.size === 0) return next;
   const now = materializedIds(next);
   const became = [...changed].filter((id) => now.has(id));
-  const parents = creationParents(next, became);
+  const { knownParents } = options;
+  const geometric =
+    knownParents === undefined ? became : became.filter((id) => !knownParents.has(id));
+  const parents =
+    geometric.length === 0
+      ? new Map<string, string | null>()
+      : creationParents(next, geometric);
   const stored = new Set(became);
   // A parent that stopped being materialized holds no slot: its stored children keep it as parent only.
   const lost = new Set([...changed].filter((id) => !now.has(id)));
@@ -425,7 +436,10 @@ export function applyNatureChanges(
         return orphaned ? withoutSlot(m) : m;
       }
       if (!stored.has(m.id)) return withoutSlot(m);
-      return withoutSlot({ ...m, parentId: parents.get(m.id) ?? null });
+      return withoutSlot({
+        ...m,
+        parentId: knownParents?.get(m.id) ?? parents.get(m.id) ?? null,
+      });
     }),
   };
   const { slotOf } = options;

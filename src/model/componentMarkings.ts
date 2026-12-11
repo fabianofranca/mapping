@@ -67,7 +67,14 @@ import {
 } from './freePlacement';
 import { childrenOf } from './hierarchy';
 import { settleFrom } from './hierarchySettle';
-import { createMarking, placeFloatingNear, type FloatingNearTarget } from './markings';
+import {
+  createMarking,
+  newMarking,
+  placeFloatingNear,
+  type FloatingNearTarget,
+  type NewMarkingArgs,
+  type RectOptions,
+} from './markings';
 import { findById } from './project';
 import { annotationOf, markingOf, projectIndex } from './projectIndex';
 import { writeEmptySizeFields } from './sizeFields';
@@ -75,8 +82,16 @@ import { firstPageId } from './spaces';
 import type { SpecAnnotationType } from './spec';
 import { findSpecType, projectLayerFor } from './specLookup';
 import type { SlotReader } from './structure';
-import { addTypedAnnotation, setFieldValue, withTypedAnnotation } from './typed';
+import {
+  addTypedAnnotation,
+  acceptedFieldValues,
+  setFieldValue,
+  typedAnnotation,
+  withTypedAnnotation,
+  type NewTypedAnnotationArgs,
+} from './typed';
 import type {
+  JsonValue,
   Marking,
   MarkingAnchor,
   Project,
@@ -930,30 +945,47 @@ function initialValues(
     decorative: false,
     source: null,
   };
-  let next: Project = { ...p, markings: [...p.markings, scratch] };
-  next = withTypedAnnotation(next, {
+  // One write: the project with the scratch marking and its annotation (the checks of a `ref` field read both from
+  // the project). The preview and the given values are checked one at a time against it, in the order and with the
+  // rules `applyPreview` and `setFieldValue` had, and no project version is built for each value.
+  const annotation = typedAnnotation(p, {
     id: SCRATCH_ANNOTATION,
     markingId: SCRATCH_MARKING,
     layerId: layer.id,
     type: { specId: args.specId, typeId: args.typeId },
   });
-  next = applyPreview(
+  const next: Project = {
+    ...p,
+    markings: [...p.markings, scratch],
+    annotations: [...p.annotations, annotation],
+  };
+  const values = acceptedFieldValues(next, annotation, [
+    ...previewEntries(space.type, space.component, args.values, args.preview),
+    ...Object.entries(args.values ?? {}),
+  ]);
+  return drawingValues(
     next,
-    SCRATCH_ANNOTATION,
+    { ...annotation, values },
     space.type,
-    space.component,
-    args.values,
-    args.preview,
+    DEFAULT_LABEL_TEXTS,
+    people,
+  ).values;
+}
+
+/** The values `componentPlacement` measures with for a new instance (the tests compare them with the slow way). */
+export function initialPlacementValues(
+  p: Project,
+  catalog: ComponentCatalog,
+  args: PlacementArgs,
+  measure: TextMeasurer,
+  people?: PeopleLookup,
+): FieldValues | undefined {
+  return initialValues(
+    p,
+    placementSpace(p, catalog, args, measure, people),
+    args,
+    people,
   );
-  for (const [key, value] of Object.entries(args.values ?? {})) {
-    try {
-      next = setFieldValue(next, SCRATCH_ANNOTATION, key, value);
-    } catch (error) {
-      if (!(error instanceof ModelError)) throw error;
-    }
-  }
-  const annotation = annotationOf(next, SCRATCH_ANNOTATION);
-  return drawingValues(next, annotation, space.type, DEFAULT_LABEL_TEXTS, people).values;
 }
 
 /**
@@ -1509,18 +1541,31 @@ function applyPreview(
   mode: PreviewMode = 'all',
 ): Project {
   let next = p;
-  for (const field of type.fields) {
-    if (given !== undefined && field.key in given) continue;
-    if (!takesPreview(field, mode)) continue;
-    const preview = simplePreview(field, component);
-    if (preview === undefined) continue;
+  for (const [key, preview] of previewEntries(type, component, given, mode)) {
     try {
-      next = setFieldValue(next, annotationId, field.key, preview);
+      next = setFieldValue(next, annotationId, key, preview);
     } catch (error) {
       if (!(error instanceof ModelError)) throw error;
     }
   }
   return next;
+}
+
+/** The `[field key, preview value]` pairs a creation writes: the fields `mode` takes that the given values leave alone. */
+function previewEntries(
+  type: SpecAnnotationType,
+  component: ComponentFile,
+  given: TypedValues | undefined,
+  mode: PreviewMode = 'all',
+): (readonly [string, JsonValue])[] {
+  const entries: (readonly [string, JsonValue])[] = [];
+  for (const field of type.fields) {
+    if (given !== undefined && field.key in given) continue;
+    if (!takesPreview(field, mode)) continue;
+    const preview = simplePreview(field, component);
+    if (preview !== undefined) entries.push([field.key, preview]);
+  }
+  return entries;
 }
 
 /** How many times the creation measures with the anchor before it stops (decision 7 of #1893). */
@@ -1666,7 +1711,7 @@ export function slotReader(
 }
 
 /**
- * The new component marking is materialized (stage #3087): it already took the parent the geometry gives, of either
+ * The new component marking, with no named parent, is materialized (stage #3087): it already took the parent the geometry gives, of either
  * nature (the creation rule, in `addTypedAnnotation`); the parent the caller named replaces it. The slot goes
  * along when the parent has several: the one asked for, else the one the geometry gives.
  */
@@ -1705,6 +1750,71 @@ function storeStructure(
           ),
         };
   return settleFrom(created, stored);
+}
+
+/**
+ * The new marking, appended with the named parent. A decorative one is born first among its siblings, which
+ * today is decided at the observation stage (`createMarking`): that path keeps its first settle, so the order
+ * stays the one it always had; the others skip it.
+ */
+function appendInSlot(
+  p: Project,
+  newArgs: NewMarkingArgs,
+  options: RectOptions,
+  parentId: string,
+): Project {
+  if (newArgs.decorative !== true) {
+    const marking = { ...newMarking(p, newArgs, options), parentId };
+    return { ...p, markings: [...p.markings, marking] };
+  }
+  const created = createMarking(p, newArgs, options);
+  return {
+    ...created,
+    markings: created.markings.map((m) => (m.id === newArgs.id ? { ...m, parentId } : m)),
+  };
+}
+
+/**
+ * The creation of a component marking inside a named parent (stage #4508, SC3): one staged project and one
+ * settle. The new marking is materialized (stage #3087), so its parent is the one the caller named and its slot is
+ * the one asked for, else the one `slotReader` gives on the staged project; nothing is chosen by geometry, and
+ * the settle of `createMarking`, the nature pass and the structure's own would only repeat this one.
+ */
+function createInSlot(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  args: NewComponentArgs,
+  newArgs: NewMarkingArgs,
+  options: RectOptions,
+  typed: NewTypedAnnotationArgs,
+  people?: PeopleLookup,
+): Project {
+  const parentId = args.parentId ?? fail('invalid-parent', args.markingId);
+  const born = appendInSlot(p, newArgs, options, parentId);
+  const marking = markingOf(born, newArgs.id);
+  const staged = withTypedAnnotation(born, typed);
+  const keys = namedSlotsOf(staged, catalog, markingOf(staged, parentId));
+  if (args.slot !== undefined && keys.length > 0 && !keys.includes(args.slot)) {
+    fail('invalid-parent', args.slot);
+  }
+  const slot =
+    args.slot !== undefined && keys.length > 0
+      ? args.slot
+      : slotReader(catalog, measure, people)(staged, parentId, marking.id);
+  const stored: Project =
+    slot === undefined
+      ? staged
+      : {
+          ...staged,
+          markings: staged.markings.map((m) =>
+            m.id === marking.id ? { ...m, slot } : m,
+          ),
+        };
+  const min = options.minSize ?? null;
+  return settleFrom(p, stored, {
+    minSizeOf: (id) => (id === marking.id ? min : null),
+  });
 }
 
 /**
@@ -1802,29 +1912,34 @@ export function addComponentMarking(
       fail('invalid-parent', parent.id);
   }
 
-  let next = createMarking(
-    p,
-    {
-      id: args.markingId,
-      containerId: args.containerId,
-      ...(pageId === undefined ? {} : { pageId }),
-      rect,
-      ...(args.name !== undefined ? { name: args.name } : {}),
-      ...(floating ? { floating: true } : {}),
-      ...((args.decorative ?? type.decorative === true) ? { decorative: true } : {}),
-    },
-    {
-      minSize: componentFileMinSize(component, effectiveDensity(p, args.containerId)),
-    },
-  );
-  next = addTypedAnnotation(next, {
+  const newArgs: NewMarkingArgs = {
+    id: args.markingId,
+    containerId: args.containerId,
+    ...(pageId === undefined ? {} : { pageId }),
+    rect,
+    ...(args.name !== undefined ? { name: args.name } : {}),
+    ...(floating ? { floating: true } : {}),
+    ...((args.decorative ?? type.decorative === true) ? { decorative: true } : {}),
+  };
+  const options = {
+    minSize: componentFileMinSize(component, effectiveDensity(p, args.containerId)),
+  };
+  const typed = {
     id: args.annotationId,
     markingId: args.markingId,
     layerId: layer.id,
     type: { specId: args.specId, typeId: args.typeId },
-  });
-  next = storeStructure(next, catalog, measure, args, people);
-
+  };
+  let next =
+    args.parentId === null
+      ? storeStructure(
+          addTypedAnnotation(createMarking(p, newArgs, options), typed),
+          catalog,
+          measure,
+          args,
+          people,
+        )
+      : createInSlot(p, catalog, measure, args, newArgs, options, typed, people);
   next = applyPreview(
     next,
     args.annotationId,

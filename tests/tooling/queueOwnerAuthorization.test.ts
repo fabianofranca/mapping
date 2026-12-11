@@ -48,11 +48,10 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     const caseA = between(authorization, '(a) ', '(b) ');
     expect(caseA).toContain('.github/workflows/');
     expect(caseA).toContain('.claude/settings.json');
-    // `distBudget.mjs` only shows up inside (b), as the guard "outside `raise`"
-    expect(caseA).not.toContain('distBudget.mjs');
     const caseB = between(authorization, '(b) ', 'What is not on this list');
     expect(caseB).toContain('the exception to a guard');
-    expect(caseB).toContain('raising a budget outside `distBudget.mjs raise`');
+    expect(caseB).toContain('raising a budget');
+    expect(caseB).not.toMatch(/budget outside/);
     expect(authorization).toMatch(/the list is closed/);
     expect(authorization).toMatch(/stuck subagent/);
     expect(authorization).toContain('how to proceed');
@@ -100,13 +99,11 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     expect(list).not.toContain('"chama o dono"');
   });
 
-  it('item 6: the ceiling no longer asks the owner for authorization; "another failure" still goes to the coordinator (#1802, decision 7)', () => {
-    const ceiling = tail(item6, '   - **Ceiling of `dist/index.html`:**');
-    expect(ceiling).not.toContain('item 8 (Owner authorization)');
-    expect(ceiling).not.toMatch(/chama o dono/);
-    expect(ceiling).not.toContain('send the numbers and the reason to the coordinator');
-    expect(ceiling).toMatch(/another failure/);
-    expect(ceiling).toContain('"Product decision"');
+  it('item 6: the size step asks the owner for nothing', () => {
+    const size = tail(item6, '   - **Size of `dist/index.html`:**');
+    expect(size).not.toContain('item 8 (Owner authorization)');
+    expect(size).not.toMatch(/chama o dono/);
+    expect(size).toContain('no session trims, raises or files anything for it');
   });
 
   it('"Orchestrator — step by step": the limits do not relay authorization and read the stopped phase question', () => {
@@ -280,10 +277,8 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
       /the list is closed[^:]*:[^:]*\(a\)[^;]*CI or permission edit[^;]*, \(b\)[^;]*the exception to a guard/,
     );
     expect(ownerParagraph()).not.toMatch(/three cases|all three/);
-    // a phase of an earlier epic still uses the old letters: the coordinator checks the reason, not the letter
     expect(ownerParagraph()).toMatch(/check the reason[^.]*and not the letter/);
-    expect(ownerParagraph()).toContain('(a) ceiling, (b) CI, (c) guard');
-    expect(ownerParagraph()).not.toContain('of `distBudget.mjs raise`, (b)');
+    expect(ownerParagraph()).not.toContain('(a) ceiling, (b) CI, (c) guard');
     expect(ownerParagraph()).toContain('status="esperando dono"');
     expect(ownerParagraph()).toContain('dono no chat da fase');
     expect(ownerParagraph()).toContain('wait=');
@@ -292,16 +287,6 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
     expect(ownerParagraph()).toContain('`message-session`');
     expect(ownerParagraph()).toContain('priority: "now"');
     expect(ownerParagraph()).toMatch(/rule 1/);
-  });
-
-  it('"Child that waits for the owner": the old phase with the ceiling "chama o dono" gets the transition (#1802, decision 8)', () => {
-    const transition = tail(ownerParagraph(), `with the ceiling's "chama o dono"`);
-    expect(transition).toContain(
-      'Raising the ceiling no longer waits for the owner (stage #1802): bring in `main` (`git merge origin/main`), run `raise --write` again and follow item 6 of "For the phase session".',
-    );
-    expect(transition).toContain('priority: "now"');
-    expect(transition).toContain('wait= childAt=now');
-    expect(transition).toMatch(/do not send `notify-owner`/);
   });
 
   it('"Child that waits for the owner": O dono respondeu and the final notice go back to "em andamento"', () => {

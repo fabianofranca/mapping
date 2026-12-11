@@ -690,6 +690,10 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **The step.** Its description names the target (`Import <format> (<name>) into "<marking label>": …`) and the `imports` entry of `plan_changes` and `propose_changes` carries `marking`, the target's reference.
 - **Compatibility.** A server earlier than 0.122.0 has no `marking` on `import_format` and refuses it as an unknown key.
 
+### Change in 0.121.2 — creation speed inside slots (stage #4508)
+
+A patch: nothing in the operations, the reads or the formats changes. A creation inside a named parent no longer runs the geometric creation parent, a creation inside a slot stages one project and settles once, the placement of a slot child reads one scratch project and the obstacles of its own space, and the materialized set grows in layers instead of being copied. R75.13's batch (4,040 creations inside 40 Boxes of a 10,000-marking project) takes a median of 14.6 s over stdio (44.5 s to 47.1 s before). Measurements in `docs/ARCHITECTURE.md#performance`.
+
 ### Change in 0.121.0 — the arrow look on a relation type (delivery #4300, A1)
 
 - **Specialization `formatVersion` 40.** `validate_specialization`, `validate_library`, `plan_library_update`, `get_specialization` and the examples accept `arrows` on a type that applies to arrows (arrow-only or both), with `start`, the markers `open-arrow`, `hollow-triangle`, `diamond` and `hollow-diamond`, `color` (`#RRGGBB` or a color token of the specialization) and `variants` (an `enum` field of the type picks the look per annotation); each key or value in an earlier version is `only allowed with formatVersion 40`, at its own path. `arrows` is no longer an error on an arrow-only type from 40.

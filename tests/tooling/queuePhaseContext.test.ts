@@ -164,11 +164,10 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
     expect(step2).toContain('the squash of item 6 takes the WIP out of the epic history');
   });
 
-  it('it also holds for the fix phase and does not cite schedule-wakeup, ci-rerun.yml or distBudget.mjs', () => {
+  it('it also holds for the fix phase and does not cite schedule-wakeup or ci-rerun.yml', () => {
     expect(ceiling).toContain('fix phase');
     expect(ceiling).not.toContain('schedule-wakeup');
     expect(ceiling).not.toContain('ci-rerun.yml');
-    expect(ceiling).not.toContain('distBudget.mjs');
   });
 });
 

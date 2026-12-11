@@ -66,8 +66,6 @@ const PATH_TRIGGERS = [
   { id: 'docs/WORKER-PROTOCOL.md', path: 'docs/WORKER-PROTOCOL.md' },
   { id: '.github/workflows/', path: '.github/workflows/' },
   { id: 'scripts/release/', path: 'scripts/release/' },
-  // `scripts/ci/dist-budget.json` is left out: the raise through `raise --write` does not trigger the review (#1614, decision 7).
-  { id: 'scripts/ci/distBudget.mjs', path: 'scripts/ci/distBudget.mjs' },
   { id: 'mcp/version.ts', path: 'mcp/version.ts' },
   // The runner's security checks (stage #3404, decision 20): the sandbox audit and the runner steps.
   { id: 'scripts/ci/runnerAudit.mjs', path: 'scripts/ci/runnerAudit.mjs' },
