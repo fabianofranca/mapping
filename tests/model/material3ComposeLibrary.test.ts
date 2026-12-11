@@ -1,5 +1,5 @@
 // Material 3 (Compose) library (`libraries/material3-compose/`, ready to use and applied by the person):
-// the specialization (`formatVersion` 26, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
+// the specialization (`formatVersion` 40, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
 // Jetpack Compose Material 3 components, 50 types in three layers, each with `code.compose` (symbol and file in
 // androidx, at the pinned commit), a component that draws, a document and examples. The variants that swap the
 // symbol (`variants`) and the icons by `suggestions` follow the library's pattern.
@@ -273,6 +273,9 @@ function signatureFiles(): string[] {
 /** The library documents of the root `documents` (stage #1905, LA3), in the order of the Catalog. */
 const LIBRARY_DOCUMENTS = ['foundations', 'conventions'];
 
+/** The screen patterns of the root `patterns` (delivery #3658, C1), each a pattern file and a document. */
+const PATTERN_IDS = ['list-detail', 'supporting-pane', 'feed'];
+
 describe('Material 3 (Compose) library', () => {
   it('has the specialization, the fonts, a component and a document per type', () => {
     expect(files.map((f) => f.path)).toEqual(
@@ -290,8 +293,25 @@ describe('Material 3 (Compose) library', () => {
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
         ...LIBRARY_DOCUMENTS.map((id) => `docs/${id}.md`),
         ...signatureFiles(),
+        ...PATTERN_IDS.flatMap((id) => [`patterns/${id}.json`, `patterns/${id}.md`]),
       ].sort(),
     );
+  });
+
+  it('declares the three screen patterns, each with when, whenNot, doc and appliesIn', () => {
+    const patterns = (spec as unknown as { patterns?: Record<string, unknown>[] })
+      .patterns;
+    expect(patterns?.map((p) => p['id'])).toEqual(PATTERN_IDS);
+    for (const pattern of patterns ?? []) {
+      const id = String(pattern['id']);
+      expect(typeof pattern['when'], id).toBe('string');
+      expect(typeof pattern['whenNot'], id).toBe('string');
+      expect(pattern['file'], id).toBe(`patterns/${id}.json`);
+      expect(pattern['doc'], id).toBe(`patterns/${id}.md`);
+      expect(pattern['appliesIn'], id).toEqual({
+        window: id === 'feed' ? ['compact', 'medium', 'expanded'] : ['expanded'],
+      });
+    }
   });
 
   it('every document states Fidelity in component units (decision 11 of #1085)', () => {
@@ -334,11 +354,11 @@ describe('Material 3 (Compose) library', () => {
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 26, version 21, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 40, version 22, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 26,
+      formatVersion: 40,
       id: 'material3-compose',
-      version: 21,
+      version: 22,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);

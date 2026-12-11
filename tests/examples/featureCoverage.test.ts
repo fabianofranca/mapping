@@ -86,10 +86,6 @@ const MISSING_TODAY: string[] = [
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',
   'spec:documents[].topics',
-  // `patterns` at the root (formatVersion 32, stage #3591, SP1; decisions 10, 11 and 13): no distributed library or example
-  // adopts it in this stage (#3659 makes the libraries adopt it and removes this entry). Covered by
-  // tests/model/specPatterns.test.ts and tests/model/libraryPatterns.test.ts.
-  'spec:patterns',
   // `catalogPage` at the root (formatVersion 33, stage #4351, CP2; decision 11): no distributed library or example adopts
   // it in this stage. Covered by tests/fixtures/catalog-page/ (CP3), tests/model/catalogPage.test.ts and script R102.
   'spec:catalogPage',

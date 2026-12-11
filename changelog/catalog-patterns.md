@@ -1,6 +1,12 @@
 # Screen patterns in the Catalog, usage search and Material 3 patterns — [Não lançado] (épico `epic/catalog-patterns`, PR #5037, MCP 0.123.1, schema v30 unchanged)
 
+## Adicionado
+
+- `material3-compose` library: three screen patterns (`patterns`), a reading of Material 3's canonical-layout diagrams with the library's own types, example content and no state: `list-detail` and `supporting-pane` (Window class `expanded`) and `feed` (`compact`, `medium` and `expanded`), each a `patterns/<id>.json` with a `patterns/<id>.md` document. `list_patterns` lists them and `get_pattern` returns the tree `create_tree` takes; a test creates each one with no error, pending item or design finding.
+
 ## Alterado
+
+- `material3-compose` library: `version` 22 and `formatVersion` 40 (was 26; additive, no migration). The distributed zips (`material3-compose.zip`, `full-example.zip`), the example project's applied copy and the guide are regenerated, and the `spec-author` skill cites the three patterns as the example to copy.
 
 - Stage in progress (#3658, with #3633 and #3659): screen patterns in the Catalog and "New screen" from a pattern (A), when to use a component and the search by purpose (B), Material 3 (Compose) carries screen patterns (C). The entries of each phase are added as the phases land.
 - The component page of the Catalog shows a "When to use" block under the header: when to use the type, when not, its other names, its related types as links and its profile (role, kind and emphasis, each marked declared or inferred), whatever `catalogPage` says (stage #3658, B1).
