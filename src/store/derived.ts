@@ -40,7 +40,9 @@ import {
   canConcludeProposal,
   replacementPairs,
   replacementWarnings as replacementWarningsOf,
+  decidersOf,
   reviewProgress,
+  type ProposalDecider,
   reviewTree,
   sceneRemoteImageUrls,
   summarizeDecisions,
@@ -1247,6 +1249,8 @@ export interface ProposalRow {
    * whatever this one's status is (an applied one is history and does not change status).
    */
   readonly supersededBy: Proposal | null;
+  /** The people who decided (`decidersOf`: the decisions' `by`, formatVersion 19), most decisions first; empty without any. */
+  readonly deciders: readonly ProposalDecider[];
 }
 
 /**
@@ -1568,6 +1572,7 @@ export function createReviewDerived(
       revised: p.status === 'open' ? visibleRevisedChanges(p).length : 0,
       leftBehind: p.status === 'superseded' ? leftBehind(p) : null,
       supersededBy: successors.get(p.id) ?? null,
+      deciders: decidersOf(p),
     }));
   });
 
