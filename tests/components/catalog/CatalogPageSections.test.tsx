@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/preact';
+import { cleanup, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { approximateMeasurer, buildCatalog } from '../../../src/model';
@@ -42,6 +42,9 @@ function show(
   );
 }
 
+// The id line lives in the header; the usage block (stage #3658) may show the same word as a kind.
+const headerOf = () => document.querySelector<HTMLElement>('.catalog-page-header')!;
+
 const regionNames = () =>
   screen
     .queryAllByRole('region')
@@ -80,7 +83,7 @@ describe('with catalogPage', () => {
       t('catalog.page.properties'),
       t('catalog.playground.title'),
     ]);
-    expect(screen.queryByText('card', { selector: 'code' })).toBeNull();
+    expect(within(headerOf()).queryByText('card', { selector: 'code' })).toBeNull();
     expect(screen.queryByText('A card with a title.')).toBeNull();
     expect(screen.getByText(/The dark surface is not final/)).toBeTruthy();
     expectNoSixTexts();
@@ -125,7 +128,7 @@ describe('without catalogPage', () => {
       t('catalog.gallery.title'),
       t('catalog.playground.title'),
     ]);
-    expect(screen.getByText('card', { selector: 'code' })).toBeTruthy();
+    expect(within(headerOf()).getByText('card', { selector: 'code' })).toBeTruthy();
     expect(screen.getByText('A card with a title.')).toBeTruthy();
   });
 

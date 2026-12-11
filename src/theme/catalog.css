@@ -884,3 +884,22 @@
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
 }
+
+/* The "When to use" block (stage #3658, B1): under the page header, outside the sections. */
+.usage-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.usage-block p {
+  margin: 0;
+}
+
+.usage-block-part {
+  display: inline-block;
+  margin-inline-end: var(--space-3);
+}
