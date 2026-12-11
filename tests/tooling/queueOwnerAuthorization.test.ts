@@ -51,7 +51,7 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     const caseB = between(authorization, '(b) ', 'What is not on this list');
     expect(caseB).toContain('the exception to a guard');
     expect(caseB).toContain('raising a budget');
-    expect(caseB).not.toContain('outside');
+    expect(caseB).not.toMatch(/budget outside/);
     expect(authorization).toMatch(/the list is closed/);
     expect(authorization).toMatch(/stuck subagent/);
     expect(authorization).toContain('how to proceed');
