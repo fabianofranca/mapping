@@ -1,5 +1,15 @@
+import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTabCopy, copyItemsToTab, tabCopy } from '../../src/app/itemClipboard';
+import {
+  clearTabCopy,
+  copyItemsToTab,
+  newestCopy,
+  refreshStashHeader,
+  stashedCopy,
+  tabCopy,
+} from '../../src/app/itemClipboard';
+import { clearStash, writeStash, type StashRecord } from '../../src/storage/copyStash';
+import { copySnapshot } from '../../src/model/copySnapshot';
 import { duplicateSelection, pasteTabCopy } from '../../src/app/itemPaste';
 import type { CanvasController } from '../../src/canvas/CanvasController';
 import { t } from '../../src/i18n';
@@ -36,7 +46,8 @@ const select = (h: Harness, ...ids: string[]) =>
     ids.map((id) => ({ kind: id.startsWith('I') ? 'image' : 'marking', id })),
   );
 
-beforeEach(() => {
+beforeEach(async () => {
+  await clearStash();
   clearTabCopy();
   writeText.mockClear();
   vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -257,5 +268,110 @@ describe('the progress toast (closing review of #3249)', () => {
     );
     expect(await duplicateSelection(harness.context)).toBe(false);
     expect(harness.ui.toast.peek()).toBe(t('paste.imageMissing'));
+  });
+});
+
+describe('a copy from another tab or before a reload (stage #3869, decision 3)', () => {
+  /** What another tab's Ctrl+C left in the stash. */
+  async function stash(
+    over: Partial<StashRecord> = {},
+    projectId?: string,
+    copyId = 'harness',
+  ): Promise<void> {
+    const { harness } = setup(false, true, projectId, copyId);
+    const m = harness.project().markings.find((x) => x.id === 'M3');
+    if (!m) throw new Error('fixture without M3');
+    const record: StashRecord = {
+      id: 'stash-1',
+      copiedAt: Date.now() + 10_000,
+      projectId: harness.project().project.id,
+      copyId,
+      text: 'mapping://other/m/m3',
+      snapshot: copySnapshot(harness.project(), [{ kind: 'm', id: 'M3' }]),
+      source: { kind: 'local', id: 'gone' },
+      ...over,
+    };
+    await writeStash(record);
+    await refreshStashHeader();
+  }
+
+  it('the header refreshes from the stash', async () => {
+    expect(stashedCopy.peek()).toBeNull();
+    await stash();
+    expect(stashedCopy.peek()?.id).toBe('stash-1');
+  });
+
+  it('pastes a stash copy after a reload (no tab copy) into its own project: no source', async () => {
+    await stash();
+    expect(tabCopy()).toBeNull();
+    const { harness } = setup();
+    const spy = vi.spyOn(harness.context.session, 'pasteItems');
+    const before = harness.project().markings.length;
+    expect(await pasteTabCopy(harness.context)).toBe(true);
+    expect(spy.mock.calls[0]?.[3]).toBeUndefined();
+    expect(harness.project().markings).toHaveLength(before + 1);
+  });
+
+  it('a stash copy with no container file pastes into another project and opens no source', async () => {
+    await stash();
+    const other = setup(false, true, 'another-project');
+    const spy = vi.spyOn(other.harness.context.session, 'pasteItems');
+    expect(await pasteTabCopy(other.harness.context)).toBe(true);
+    const source = spy.mock.calls[0]?.[3];
+    expect(source).toBeDefined();
+    expect(await source?.readImage('images/a.png')).toBeNull();
+  });
+
+  it('a stash copy with a container file and an unreadable source is source-missing, nothing changes', async () => {
+    const { harness } = setup();
+    const snapshot = copySnapshot(harness.project(), [{ kind: 'i', id: 'I1' }]);
+    await stash({ snapshot, source: { kind: 'local', id: 'removed' } });
+    const other = setup(false, true, 'another-project');
+    const spy = vi.spyOn(other.harness.context.session, 'pasteItems');
+    const before = other.harness.project();
+    expect(await pasteTabCopy(other.harness.context)).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    expect(other.harness.ui.toast.peek()).toBe(t('paste.sourceMissing'));
+    expect(other.harness.project()).toBe(before);
+  });
+
+  it('a stash that cannot be read is paste.failed', async () => {
+    await stash();
+    await clearStash();
+    const other = setup(false, true, 'another-project');
+    expect(await pasteTabCopy(other.harness.context)).toBe(false);
+    expect(other.harness.ui.toast.peek()).toBe(t('paste.failed'));
+  });
+
+  it('the newest copy wins: the stash over an older tab copy, the tab over an older stash', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    // The tab copy is older than the stash header.
+    await stash({ copiedAt: Date.now() + 60_000, text: 'newer stash' });
+    const spy = vi.spyOn(harness.context.session, 'pasteItems');
+    await pasteTabCopy(harness.context);
+    expect(spy).toHaveBeenCalledTimes(1);
+    // An older stash loses to the tab copy.
+    await stash({ copiedAt: 1, text: 'older stash' });
+    expect(newestCopy()?.tab).not.toBeNull();
+  });
+
+  it('Ctrl+C writes the stash, with the source descriptor, without blocking the toast', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    await vi.waitFor(async () => {
+      await refreshStashHeader();
+      expect(stashedCopy.peek()?.projectId).toBe(harness.project().project.id);
+    });
+  });
+
+  it('without IndexedDB the same-tab paste still works', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    expect(await pasteTabCopy(harness.context)).toBe(true);
   });
 });

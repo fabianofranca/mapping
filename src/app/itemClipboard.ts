@@ -1,6 +1,7 @@
 // "Copy reference" and "Copy crop": what Ctrl+C, Ctrl+Alt+C and the menus do.
 // The reference (`mapping://<folder>/<m|i|a>/<code>`, just the URL) is what the dev pastes in the
 // chat for the agent (MCP) to find the item; it only exists in projects opened from a folder.
+import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import {
   ITEM_CLIPBOARD_MIME,
@@ -18,6 +19,13 @@ import {
   type Thread,
 } from '../model';
 import { copySnapshot, type CopyRef, type CopySnapshot } from '../model/copySnapshot';
+import {
+  listenStashChanged,
+  postStashChanged,
+  readStashHeader,
+  writeStash,
+  type StashHeader,
+} from '../storage/copyStash';
 import { cropToPng } from '../storage/imageCrop';
 import type { ProjectStorage } from '../storage/types';
 import {
@@ -31,6 +39,7 @@ import type { EditorContextValue } from '../ui/EditorContext';
 import { imageLabel, markingLabel } from '../ui/labels';
 import { writeClipboardPng, writeClipboardText } from '../utils/clipboard';
 import { reportError } from '../utils/report';
+import { copySourceDescriptorOf } from './copySource';
 
 /**
  * Marking (`m`), container (`i`) or annotation (`a`): the targets with their own data in the copy.
@@ -276,6 +285,55 @@ export function tabCopy(): TabCopy | null {
 /** Forgets the tab's copy (tests). */
 export function clearTabCopy(): void {
   currentCopy = null;
+  stashedCopy.value = null;
+}
+
+/**
+ * The header of the last copy in the browser's IndexedDB (stage #3869, decision 3): what another tab, or this one
+ * before a reload, copied last. Refreshed by `refreshStashHeader`.
+ */
+export const stashedCopy = signal<StashHeader | null>(null);
+
+/** Reads the stash header again (at start, on focus, on visibility and on a `mapping-copy` message). */
+export async function refreshStashHeader(): Promise<void> {
+  stashedCopy.value = await readStashHeader();
+}
+
+/**
+ * Keeps `stashedCopy` fresh (decision 3): read at start, when the window gains focus or becomes visible, and on a
+ * `mapping-copy` message from another tab. Returns the stop function.
+ */
+export function watchStash(): () => void {
+  const refresh = () => void refreshStashHeader();
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') refresh();
+  };
+  refresh();
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', onVisibility);
+  const stopListening = listenStashChanged(refresh);
+  return () => {
+    window.removeEventListener('focus', refresh);
+    document.removeEventListener('visibilitychange', onVisibility);
+    stopListening();
+  };
+}
+
+/** The copy a paste uses: the newest of the tab's copy and the stash (a tie goes to the tab, which has the snapshot). */
+export interface NewestCopy {
+  readonly projectId: string;
+  readonly copyId?: string;
+  readonly text: string;
+  readonly copiedAt: number;
+  /** The tab's copy, or `null` when the stash's is newer (its snapshot is read at paste time). */
+  readonly tab: TabCopy | null;
+}
+
+export function newestCopy(): NewestCopy | null {
+  const tab = currentCopy;
+  const stash = stashedCopy.value;
+  if (tab && (!stash || tab.copiedAt >= stash.copiedAt)) return { ...tab, tab };
+  return stash ? { ...stash, tab: null } : null;
 }
 
 /**
@@ -353,6 +411,27 @@ function copyText(
 }
 
 /**
+ * Writes the tab's copy to the stash, for other tabs and a reload (decision 3). Asynchronous: it never delays the
+ * toast, and a failure leaves the copy tab-only. A storage that cannot be found again (a folder without a copy id)
+ * keeps it tab-only too.
+ */
+function stashTabCopy(copy: TabCopy): void {
+  const source = copySourceDescriptorOf(copy.source);
+  if (!source) return;
+  void writeStash({
+    id: `${copy.copiedAt}-${Math.random().toString(36).slice(2)}`,
+    copiedAt: copy.copiedAt,
+    projectId: copy.projectId,
+    ...(copy.copyId === undefined ? {} : { copyId: copy.copyId }),
+    text: copy.text,
+    snapshot: copy.snapshot,
+    source,
+  }).then((written) => {
+    if (written) postStashChanged();
+  });
+}
+
+/**
  * Ctrl+C on markings and containers: takes the tab's copy from the committed project and writes the text.
  * `false` when there was nothing to copy or the clipboard refused.
  */
@@ -376,6 +455,7 @@ export async function copyItemsToTab(
     source: storage,
     copiedAt: Date.now(),
   };
+  stashTabCopy(currentCopy);
   const ok = await writeClipboardText(
     text,
     data === null ? undefined : { mime: ITEM_CLIPBOARD_MIME, data },

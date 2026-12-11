@@ -235,6 +235,13 @@ async function handleOf(id: string): Promise<ReopenableDirectory | null> {
   }
 }
 
+/**
+ * A recents entry's folder handle, for reading it again (a paste from another tab, stage #3869, decision 2): the one
+ * in memory or the one in IndexedDB; `null` when the entry or its handle is gone.
+ */
+export const recentFolderHandle = (id: string): Promise<ReopenableDirectory | null> =>
+  knownHandles.has(id) ? Promise.resolve(knownHandles.get(id) ?? null) : handleOf(id);
+
 /** Opens a folder's project; `replaceId`: the entry that now points to it. */
 export type OpenFolder = (
   handle: DirectoryHandleLike,
