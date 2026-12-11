@@ -46,6 +46,7 @@ import {
   type SourceResult,
   type TreeNode,
   type TypeDef,
+  type ViewerArrow,
   MappingViewer,
   flattenTree,
   konvaMeasurer,
@@ -91,6 +92,11 @@ const DATASETS: Record<Dataset, { library: Library; screen: Screen }> = {
   // The screen comes from the format plugin (`screenFromFormat`); this one is only the starting point.
   format: { library: FORMAT_LIBRARY, screen: FORMAT_START },
 };
+/** Two arrows between the sample screen's instances (an arrow whose end is not on the shown screen is skipped). */
+const DEMO_ARROWS: readonly ViewerArrow[] = [
+  { from: 'i-avatar', to: 'i-card', name: 'opens', style: 'curve' },
+  { from: 'i-email', to: 'i-password', style: 'elbow' },
+];
 const SDUI_TEXT = JSON.stringify(settingsSdui, null, 2);
 
 interface Click {
@@ -450,6 +456,7 @@ function App({ strict, onStrict }: { strict: boolean; onStrict: (on: boolean) =>
               screen={screen}
               source={dataset === 'sdui' ? source : undefined}
               direction={direction}
+              arrows={DEMO_ARROWS}
               onSource={onSource}
               selection={selection}
               hover={hover}
