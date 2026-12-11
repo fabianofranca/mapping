@@ -2,6 +2,7 @@
 
 ## Adicionado
 
+- The MCP shows who decided, applied and wrote each note: `get_proposal` rows gain `decidedBy` and `appliedBy` and its notes gain `by`; in `get_proposal_review` each `rejected` entry gains `decidedBy` and its notes and the general notes gain `by`. Each is `{ name, email }`, only when the file carries it; the MCP never writes it.
 - The review records who decided, applied and wrote each note: every decision, batch decision, note, apply and quick accept carries the effective identity (`by`), and a Proposals row knows its deciders (`ProposalRow.deciders`). With no identity the review writes exactly as before.
 
 ## Alterado
