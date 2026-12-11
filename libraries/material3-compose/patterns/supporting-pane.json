@@ -1,0 +1,80 @@
+{
+  "tree": {
+    "type": "scaffold",
+    "children": [
+      {
+        "type": "top-app-bar",
+        "slot": "topBar",
+        "values": {
+          "title": "Trip to Lisbon"
+        }
+      },
+      {
+        "type": "row",
+        "slot": "content",
+        "values": {
+          "width": "fill",
+          "height": "fill"
+        },
+        "children": [
+          {
+            "type": "column",
+            "values": {
+              "spacing": 16,
+              "padding": 24,
+              "weight": 1
+            },
+            "children": [
+              {
+                "type": "text",
+                "values": {
+                  "text": "Day 1: Alfama",
+                  "style": "headlineMedium"
+                }
+              },
+              {
+                "type": "text",
+                "values": {
+                  "text": "Walk up to the viewpoint before noon, then take tram 28 to the cathedral and stop for lunch in the old quarter.",
+                  "style": "bodyLarge"
+                }
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "values": {
+              "width": "fixed",
+              "fixedWidth": 360,
+              "spacing": 12,
+              "padding": 16
+            },
+            "children": [
+              {
+                "type": "card",
+                "values": {
+                  "title": "Weather",
+                  "supportingText": "Sunny, 24 °C"
+                }
+              },
+              {
+                "type": "card",
+                "values": {
+                  "title": "Tickets",
+                  "supportingText": "Tram pass for two days"
+                }
+              },
+              {
+                "type": "card",
+                "values": {
+                  "title": "Packing list",
+                  "supportingText": "Sunscreen, camera, comfortable shoes"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
