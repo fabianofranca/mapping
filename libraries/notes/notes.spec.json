@@ -133,7 +133,7 @@
               "type": "enum",
               "options": ["show", "hide"],
               "group": "look",
-              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does. Empty draws show."
+              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does, and neither does a note shorter than 96 high. Empty draws show."
             },
             {
               "key": "width",

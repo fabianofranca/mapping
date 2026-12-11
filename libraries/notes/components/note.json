@@ -831,7 +831,8 @@
               "$and": [
                 { "$not": { "$var": "compact" } },
                 { "$not": { "$eq": ["author", "hide"] } },
-                { "$has": "$author.date" }
+                { "$has": "$author.date" },
+                { "$gte": [{ "$size": "height" }, 96] }
               ]
             },
             "layout": { "type": "row" },
@@ -852,7 +853,14 @@
                   { "markdown": { "$field": "$author.mention" } },
                   {
                     "text": {
-                      "$concat": [" · ", { "$field": "$author.date", "default": "" }]
+                      "$concat": [
+                        {
+                          "$if": { "$has": "$author.mention" },
+                          "then": " · ",
+                          "else": ""
+                        },
+                        { "$field": "$author.date", "default": "" }
+                      ]
                     }
                   },
                   {

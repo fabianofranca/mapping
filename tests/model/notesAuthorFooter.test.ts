@@ -158,6 +158,27 @@ describe('the note author footer', () => {
     expect(f.transform[5] + f.height).toBeLessThanOrEqual(BOX.height + 0.001);
   });
 
+  it('keeps the title and the text of a short note and leaves the footer out', () => {
+    const short = { x: 0, y: 0, width: 240, height: 48 };
+    const { root } = draw({}, stamped, component, short);
+    expect(footer(root)).toBeUndefined();
+    const names = [...walk(root)].filter((n) => n.visible).map((n) => n.name);
+    expect(names).toContain('title');
+    expect(names).toContain('text');
+  });
+
+  it('draws the footer at 96 high and keeps the title and the text', () => {
+    const { root } = draw({}, stamped, component, { x: 0, y: 0, width: 240, height: 96 });
+    expect(footer(root)).toBeDefined();
+    const body = [...walk(root)].find((n) => n.name === 'body')!;
+    expect(body.height).toBeGreaterThanOrEqual(44);
+  });
+
+  it('draws only the date, with no stray separator, when the stamp names nobody', () => {
+    const { root } = draw({}, { created: { at: CREATED } });
+    expect(lineOf(footer(root))).toBe('2026-03-05');
+  });
+
   it("the Palette's preview shows no footer", () => {
     const preview = { title: 'Title', text: 'Write your comment here.' };
     expect(footer(draw(preview).root)).toBeUndefined();

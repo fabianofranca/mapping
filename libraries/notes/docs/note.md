@@ -29,7 +29,7 @@ The parts are drawn in this order: chip, title, text, rows, text after, links. A
 
 ## The author footer
 
-A note someone created ends with one line at the bottom of the card: the creator's face and name, then the date (`2026-03-05`). When someone else changed the note last, the line adds "edited by" and their name, or "edited" and the date when there is no name. The creator's own edits add nothing, and neither do moving or resizing the note. The line uses the look's secondary text color in a small size and ends in an ellipsis when it does not fit. It takes its room from the content above, which is cut as before, so the note's size is still its Width and Height. The compact look draws none, and a note without authorship (one made before the project recorded it) draws as it always did. Set **Author** to `hide` to leave the line out.
+A note someone created ends with one line at the bottom of the card: the creator's face and name, then the date (`2026-03-05`). When someone else changed the note last, the line adds "edited by" and their name, or "edited" and the date when there is no name. The creator's own edits add nothing, and neither do moving or resizing the note. A note shorter than 96 high leaves the line out, so the title and the text keep their room. The line uses the look's secondary text color in a small size and ends in an ellipsis when it does not fit. It takes its room from the content above, which is cut as before, so the note's size is still its Width and Height. The compact look draws none, and a note without authorship (one made before the project recorded it) draws as it always did. Set **Author** to `hide` to leave the line out.
 
 The ink of every look passes 4.5:1 on its fill, links, code and chip included (a test proves it).
 
