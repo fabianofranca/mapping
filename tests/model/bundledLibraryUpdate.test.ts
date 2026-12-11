@@ -43,7 +43,7 @@ describe('bundledLibraryUpdate', () => {
     const { project } = applyBundledLibrary(emptyProject(), NOTES_LIBRARY);
     expect(bundledLibraryUpdate(project, NOTES_LIBRARY)).toEqual({
       decision: 'not-newer',
-      from: 10,
+      from: 11,
     });
   });
 
