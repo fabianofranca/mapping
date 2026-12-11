@@ -116,7 +116,7 @@ describe('implementar-fila: the spawner (stage #4010, SP2)', () => {
     expect(spawnerBranch()).toMatch(/the metadata `model` is Sonnet/);
     expect(spawnerBranch()).toMatch(/first user message \(`events`, `kinds: \["user"\]`/);
     expect(spawnerBranch()).toContain(
-      "`/implementar-fila retomar anterior=<this session's id> <args>`",
+      "`Run the repository skill implementar-fila (.agents/skills/implementar-fila/SKILL.md) with these arguments: retomar anterior=<this session's id> <args>`",
     );
     expect(spawnerBranch()).toMatch(
       /do not register it, archive it \(the one exception to "only ids registered in the panel"/,

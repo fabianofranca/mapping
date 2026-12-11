@@ -1,7 +1,9 @@
+import { GITIGNORE_FILE } from '../../model/backups';
 import { IMAGES_DIR } from '../../model/containers';
 import { COMMENTS_DIR } from '../../model/thread';
 import { PEOPLE_DIR } from '../../model/people';
 import { PROPOSALS_DIR } from '../../model/proposal';
+import { SHARED_LINK_FILE } from '../../model/sharedFolder';
 import { SPECS_DIR } from '../../model/specializations';
 import type { DirectoryHandleLike } from '../folder';
 import { ICONS_DIR } from '../types';
@@ -38,10 +40,12 @@ import { writeObjects, type WriteObjectsOptions } from './writeObjects';
  * What a commit stages (decision 15 of stage #4763): `git add <project folder>`.
  *
  * - Every tracked file under the project folder that changed or is gone is staged, wherever it is.
- * - Every new file under the project's own content (`mapping.json`, `images/`, `specs/`, `icons/`,
- *   `proposals/`, `comments/`, `people/`) is staged unless `.gitignore` or `.git/info/exclude`
- *   ignores it. Other new files (`backups/`, a `.DS_Store` that only a global ignore file excludes)
- *   stay out.
+ * - Every new file under the project's own content (`mapping.json`, the root `.gitignore` and
+ *   `shared.json` the app writes, `images/`, `specs/`, `icons/`, `proposals/`, `comments/`,
+ *   `people/`) is staged unless `.gitignore` or `.git/info/exclude` ignores it. Other new files
+ *   (`backups/`, a user's `notes.txt`, a `.DS_Store` that only a global ignore file excludes) stay
+ *   out, and so do temporaries: a name ending in `.crswap` (Chrome's swap file) or starting with
+ *   `.` and ending in `.tmp` (the MCP's leftover), see `isTemporaryFile`.
  * - A tracked file keeps its index mode; a new one is `100644`.
  * - The bytes are what `git add` would store: `core.autocrlf` and the `text`, `eol` and `crlf`
  *   attributes turn CRLF into LF (`eol.ts`); `core.safecrlf=true` on such a file, and the `ident`
@@ -58,6 +62,8 @@ import { writeObjects, type WriteObjectsOptions } from './writeObjects';
 /** The names under the project folder whose new files are staged. */
 export const PROJECT_CONTENT: readonly string[] = [
   'mapping.json',
+  GITIGNORE_FILE,
+  SHARED_LINK_FILE,
   IMAGES_DIR,
   SPECS_DIR,
   ICONS_DIR,
@@ -179,6 +185,15 @@ export function isOsJunk(path: string): boolean {
   return JUNK_NAMES.has(name) || name.startsWith('._');
 }
 
+/**
+ * A temporary leftover: Chrome's `<name>.crswap` swap file or the MCP's `.<name>.<hex>.tmp`. Never
+ * staged when new; a tracked one is still followed.
+ */
+export function isTemporaryFile(path: string): boolean {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return name.endsWith('.crswap') || (name.startsWith('.') && name.endsWith('.tmp'));
+}
+
 const refusal = (
   reason: 'too-large',
   path: string,
@@ -239,7 +254,8 @@ async function findChanges(
   const known = new Set(index.entries.map((entry) => entry.path));
   const ignore = createIgnoreMatcher(root, gitDir);
   for (const path of await contentFiles(root, projectPath)) {
-    if (known.has(path) || isOsJunk(path) || (await ignore.isIgnored(path))) continue;
+    if (known.has(path) || isOsJunk(path) || isTemporaryFile(path)) continue;
+    if (await ignore.isIgnored(path)) continue;
     out.push({ path, mode: 0o100644, change: 'added' });
   }
   return { ok: true, value: out };

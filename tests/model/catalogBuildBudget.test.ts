@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog } from '../../src/model/catalog';
+import { searchCatalog } from '../../src/model/catalogSearch';
 import { libraryProofSteps, validateLibrary } from '../../src/model/library';
 import { largeLibrary } from '../support/largeLibrary';
 import { expectBelow, measureBudget } from '../support/perfReport';
@@ -86,6 +87,31 @@ describe('the structural build and the proof steps of the large library', () => 
         whole * 0.05,
         'longest proof step vs 5% of the proofs',
       );
+    },
+  );
+});
+
+// The search of the Catalog (stage #3658, B2, decision 27): answering a three-word question over the
+// large library, with the search entries already built (the first call builds them, the warmup), stays
+// within one frame of 16 ms (the median of warmed runs).
+describe('the search of the large library', () => {
+  const catalog = buildCatalog(files, { proofs: false });
+
+  it('ranks a three-word question on the 80 types', () => {
+    const answer = searchCatalog(catalog, 'page indicator label');
+    expect(answer.mode).toBe('ranked');
+  });
+
+  budgetIt(
+    'answers a three-word question within one frame (16 ms)',
+    { retry: 1, timeout: 120_000 },
+    () => {
+      const options = { warmup: 5, samples: 21, rounds: 3 };
+      const measure = measureBudget(
+        () => searchCatalog(catalog, 'carousel page indicator'),
+        options,
+      );
+      expectBelow(measure.median, 16, 'search of a three-word question vs one frame');
     },
   );
 });

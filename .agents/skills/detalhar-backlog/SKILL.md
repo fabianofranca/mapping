@@ -33,6 +33,8 @@ In a shared-board swarm harness, see [`docs/HARNESSES.md`](../../../docs/HARNESS
 
 `/detalhar-backlog [#n ...] [paralelo=N] [sem-agrupar] [alto=#a,#b|nenhum]`
 
+The message `Run the repository skill detalhar-backlog (.agents/skills/detalhar-backlog/SKILL.md) with these arguments: <args>` is the same call as `/detalhar-backlog <args>`.
+
 - `#n ...`: details only these issues. Without the list, it details all the candidates. 2 or more `#n` are a delivery candidate: step 2 proposes them as one integrated delivery (workstreams that N agents build in parallel on one integration branch, tested together and merged once), and the owner is asked per group whether it is one delivery or separate stages.
 - `paralelo=N`: how many detailing subagents run at the same time. The default is **3**.
 - `sem-agrupar`: skips the grouping, and each issue becomes its own stage, without asking about a delivery.

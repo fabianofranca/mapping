@@ -9,10 +9,12 @@ import {
 import type {
   Change,
   ChangeEntity,
+  Decision,
   DecisionState,
   Proposal,
   ProposalDecisions,
   ProposalNote,
+  ProposalPerson,
   ReviewLevel,
   ReviewTarget,
 } from './proposal';
@@ -432,7 +434,9 @@ export type DecideResult =
  *   created entity already exists in the project (`tree.present`: rejecting keeps it, so its dependents
  *   still have what they cite);
  * - clearing removes the acceptance of what depended on them.
- * Applied changes do not change. Only an open proposal accepts decisions.
+ * Applied changes do not change. Only an open proposal accepts decisions. With `by`, every decision whose state
+ * is written (the cascaded ones included) records who wrote it; a decision whose state does not change keeps its
+ * `by` and `at`, and without `by` the result is as before (formatVersion 19).
  */
 export function decide(
   p: Proposal,
@@ -440,17 +444,20 @@ export function decide(
   target: ReviewTarget,
   state: DecisionState | null,
   at: string,
+  by?: ProposalPerson,
 ): DecideResult {
   if (p.status !== 'open') return { ok: false, reason: 'not-open' };
   const all = tree.changeIdsOf(target);
   if (all.length === 0) return { ok: false, reason: 'unknown-target' };
   const applied = (id: string) => Object.hasOwn(p.applied, id);
   const targets = all.filter((id) => !applied(id));
-  const next: Record<string, { state: DecisionState; at: string }> = { ...p.decisions };
+  const next: Record<string, Decision> = { ...p.decisions };
   const set = (id: string, value: DecisionState | null) => {
     if (applied(id)) return;
     if (value === null) delete next[id];
-    else if (next[id]?.state !== value) next[id] = { state: value, at };
+    else if (next[id]?.state !== value) {
+      next[id] = by === undefined ? { state: value, at } : { state: value, at, by };
+    }
   };
   for (const id of targets) set(id, state);
   if (state === 'accepted') {
@@ -610,27 +617,35 @@ export function addNote(
   text: string,
   at: string,
   id: string = crypto.randomUUID(),
+  by?: ProposalPerson,
 ): Proposal {
   const note: ProposalNote = {
     id,
     target: { level: target.level, id: target.id },
     text,
     at,
+    ...(by === undefined ? {} : { by }),
   };
   return { ...p, notes: [...p.notes, note] };
 }
 
-/** Replaces a note's text; empty text removes it. */
+/** Replaces a note's text; empty text removes it. `by` (who wrote the new text) replaces the note's, as `at` does. */
 export function editNote(
   p: Proposal,
   noteId: string,
   text: string,
   at: string,
+  by?: ProposalPerson,
 ): Proposal {
   if (text.trim() === '') return removeNote(p, noteId);
   return {
     ...p,
-    notes: p.notes.map((n) => (n.id === noteId ? { ...n, text, at } : n)),
+    notes: p.notes.map((n) => {
+      if (n.id !== noteId) return n;
+      const { by: previous, ...rest } = n;
+      void previous;
+      return { ...rest, text, at, ...(by === undefined ? {} : { by }) };
+    }),
   };
 }
 

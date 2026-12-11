@@ -50,11 +50,11 @@ const BACKGROUND = { light: '#FFFFFF', dark: '#17181C' };
 // always arrives on stdin. File access stays inside the folder the client starts in: with no path rule, `acceptEdits`
 // and `dontAsk` let the file tools work in the working folder only.
 const AGENT_TEMPLATE =
-  'claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config ' +
+  'claude -p --model claude-sonnet-5-5 --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config ' +
   '--setting-sources project --tools Read,Write,Edit,Glob,Grep,ListMcpResourcesTool,ReadMcpResourceTool ' +
   '--allowedTools mcp__mapping,mcp__design --permission-mode acceptEdits --no-session-persistence';
 const REVIEWER_TEMPLATE =
-  'claude -p --model opus --effort high --output-format json --setting-sources project --tools Read ' +
+  'claude -p --model claude-opus-5-5 --effort high --output-format json --setting-sources project --tools Read ' +
   '--permission-mode dontAsk --no-session-persistence';
 const DRY_AGENT_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} agent --mcp-config {mcpConfig}`;
 const DRY_REVIEWER_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} reviewer`;
@@ -447,6 +447,8 @@ async function runCase(ctx, item) {
     timedOut: out.timedOut,
     agentError: !out.timedOut && (out.code !== 0 || reply?.is_error === true),
     costUsd: typeof reply?.total_cost_usd === 'number' ? reply.total_cost_usd : null,
+    // tokens by billing class, so a measurement can tell cache misses from longer runs
+    usage: reply?.usage && typeof reply.usage === 'object' ? reply.usage : null,
   });
 }
 

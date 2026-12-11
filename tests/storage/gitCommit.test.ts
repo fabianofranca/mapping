@@ -85,13 +85,13 @@ async function open(fixture: GitFixture): Promise<Session> {
   return { fixture, root, state: inspected.state };
 }
 
-async function stage(s: Session, write = true) {
+async function stage(s: Session, write = true, projectPath: string[] = ['proj']) {
   const index = s.state.index;
   if (!index) throw new Error('no index');
   return stageProject({
     root: s.root,
     gitDir: s.state.repo.gitDir,
-    projectPath: ['proj'],
+    projectPath,
     index,
     fileMode: s.state.config.fileMode,
     repo: s.state.repo,
@@ -210,12 +210,14 @@ describe('a commit made by the app', () => {
     expect(fixture.git('status', '--porcelain')).toBe(' M README.md\n');
   });
 
-  it('stays out with a file .gitignore ignores and with backups/', async () => {
+  it('stays out with a file .gitignore ignores, with temporaries and with backups/', async () => {
     const fixture = build();
     put(fixture, {
       'proj/.gitignore': 'images/skip.png\n',
       'proj/images/skip.png': PNG,
       'proj/images/keep.png': PNG,
+      'proj/images/a.png.crswap': 'x',
+      'proj/proposals/p1/.proposal.json.0123456789ab.tmp': 'x',
       'proj/backups/old.json': '{}\n',
       'proj/.DS_Store': 'x',
       'proj/notes.txt': 'not project content\n',
@@ -223,11 +225,84 @@ describe('a commit made by the app', () => {
     const s = await open(fixture);
     const { staged, result } = await run(s);
     expect(result.ok).toBe(true);
-    expect(staged.staged.map((f) => f.path)).toEqual(['proj/images/keep.png']);
+    expect(staged.staged.map((f) => f.path)).toEqual([
+      'proj/.gitignore',
+      'proj/images/keep.png',
+    ]);
     await fixture.fromMemory(s.root);
     expect(fixture.git('ls-files', '--', 'proj')).not.toMatch(
-      /skip|backups|DS_Store|notes/,
+      /skip|backups|DS_Store|notes|crswap|tmp/,
     );
+    expect(
+      fixture.git('status', '--porcelain', '-uall', '--', 'proj').split('\n').sort(),
+    ).toEqual(
+      [
+        '',
+        '?? proj/.DS_Store',
+        '?? proj/backups/old.json',
+        '?? proj/images/a.png.crswap',
+        '?? proj/notes.txt',
+        '?? proj/proposals/p1/.proposal.json.0123456789ab.tmp',
+      ].sort(),
+    );
+  });
+
+  it('stages a new shared.json and a .gitignore at the project root', async () => {
+    const fixture = build();
+    put(fixture, { 'proj/shared.json': '{}\n', 'proj/.gitignore': 'backups/\n' });
+    const s = await open(fixture);
+    const { staged, result } = await run(s);
+    expect(result.ok).toBe(true);
+    expect(staged.staged.map((f) => f.path)).toEqual([
+      'proj/.gitignore',
+      'proj/shared.json',
+    ]);
+    await fixture.fromMemory(s.root);
+    expect(fixture.git('status', '--porcelain', '--', 'proj')).toBe('');
+  });
+
+  it('leaves out a new .gitignore that .git/info/exclude ignores', async () => {
+    const fixture = build();
+    put(fixture, {
+      '.git/info/exclude': '.gitignore\n',
+      'proj/.gitignore': 'backups/\n',
+    });
+    const s = await open(fixture);
+    const staged = await stage(s, false);
+    if (!staged.ok) throw new Error('refused');
+    expect(staged.value.staged).toEqual([]);
+  });
+
+  it('still follows a tracked temporary-named file that changed', async () => {
+    const fixture = build();
+    fixture.commit('tracked temps', {
+      'proj/images/b.png.crswap': 'one\n',
+      'proj/specs/.x.json.0123456789ab.tmp': 'one\n',
+    });
+    put(fixture, {
+      'proj/images/b.png.crswap': 'two\n',
+      'proj/specs/.x.json.0123456789ab.tmp': 'two\n',
+    });
+    const s = await open(fixture);
+    const staged = await stage(s, false);
+    if (!staged.ok) throw new Error('refused');
+    expect(staged.value.staged.map((f) => f.path)).toEqual([
+      'proj/images/b.png.crswap',
+      'proj/specs/.x.json.0123456789ab.tmp',
+    ]);
+  });
+
+  it('stages the root files of a project at the repository root', async () => {
+    const fixture = build();
+    put(fixture, {
+      '.gitignore': 'backups/\n',
+      'shared.json': '{}\n',
+      'other.txt': 'x\n',
+    });
+    const s = await open(fixture);
+    const staged = await stage(s, false, []);
+    if (!staged.ok) throw new Error('refused');
+    expect(staged.value.staged.map((f) => f.path)).toEqual(['.gitignore', 'shared.json']);
   });
 
   it('commits what was staged in the terminal outside the project (the tree is the whole index)', async () => {
