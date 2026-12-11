@@ -2,15 +2,23 @@
 // toasts and the selection afterwards. The model places the copy, the session copies the image files and the store
 // applies it in one undo entry; this file only decides what the keyboard asks of them.
 import { t, type TranslationKey } from '../i18n';
-import type { CopyRef } from '../model/copySnapshot';
+import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
 import type { CrossProjectNeed } from '../model/crossProjectPaste';
 import type { PasteTarget } from '../model/pasteItems';
 import type { PasteError, PasteOutcome, PasteProgress } from '../store/session';
 import { hideToast, selectItems, showToast, type SelectionItem } from '../store/ui';
 import type { EditorContextValue } from '../ui/EditorContext';
+import { readStash } from '../storage/copyStash';
+import type { CopySource } from '../store/session';
 import { reportError } from '../utils/report';
-import { copySourceOf } from './copySource';
-import { copyableRefs, isSameProject, tabCopy } from './itemClipboard';
+import { copySourceOf, hasFiles, noFilesSource, openCopySource } from './copySource';
+import {
+  copyableRefs,
+  isSameProject,
+  newestCopy,
+  refreshStashHeader,
+  type NewestCopy,
+} from './itemClipboard';
 
 /** The model's and the session's refusals that have a text of their own; the rest is `paste.failed`. */
 const REFUSAL_TEXTS: Readonly<Partial<Record<PasteError, TranslationKey>>> = {
@@ -125,25 +133,74 @@ async function run(
   }
 }
 
+/** What a paste needs: the snapshot and, for another project, where to read its files (`undefined`: same project). */
+type Resolved =
+  | { readonly snapshot: CopySnapshot; readonly source: CopySource | undefined }
+  | { readonly refusal: PasteOutcome };
+
+const refused = (error: PasteError): { readonly refusal: PasteOutcome } => ({
+  refusal: { ok: false, error },
+});
+
+/** A copy from the stash: its snapshot is read at paste time and its source opened in this tab (decision 3). */
+async function resolveStashed(
+  editor: EditorContextValue,
+  expected: string | undefined,
+): Promise<Resolved> {
+  const record = await readStash();
+  if (!record) return refused('failed');
+  // Another tab copied again since this tab's header (the clipboard text matched the old one): never paste a copy
+  // the person did not choose. The header catches up and the next paste uses the newer copy.
+  if (record.id !== expected) {
+    void refreshStashHeader();
+    return refused('failed');
+  }
+  const { snapshot } = record;
+  if (isSameProject(record, editor)) return { snapshot, source: undefined };
+  if (!hasFiles(snapshot)) return { snapshot, source: noFilesSource() };
+  const source = await openCopySource(record.source);
+  return source ? { snapshot, source } : refused('source-missing');
+}
+
+/** The snapshot and the source of the newest copy (decisions 1 to 3 of #3869). */
+async function resolveCopy(
+  editor: EditorContextValue,
+  newest: NewestCopy,
+): Promise<Resolved> {
+  const { tab } = newest;
+  if (!tab) return resolveStashed(editor, newest.stashId);
+  // Same project and copy: today's path. Anything else reads the files from the source (decisions 1 and 2).
+  return {
+    snapshot: tab.snapshot,
+    source: isSameProject(tab, editor) ? undefined : copySourceOf(tab.source),
+  };
+}
+
 /**
- * Pastes the tab's copy (decision 3), also into another project (stage #3869). `false` when nothing was pasted.
+ * Pastes the newest copy (decision 3 of #3869): the tab's or the one another tab (or a reload) left in the stash,
+ * also into another project. `false` when nothing was pasted.
  */
 export async function pasteTabCopy(
   editor: EditorContextValue,
   /** The target of a menu paste; the keyboard leaves it out and the selection decides. */
   menuTarget?: PasteTarget,
 ): Promise<boolean> {
-  const copy = tabCopy();
+  const newest = newestCopy();
   const project = editor.store.project.peek();
-  if (!copy || !project) return false;
+  if (!newest || !project) return false;
   if (!canAct(editor, 'paste.editToPaste')) return false;
   const target = menuTarget ?? pasteTargetOf(editor);
   if (!target) return false;
-  // Same project and copy: today's path. Anything else reads the files from the source (decisions 1 and 2).
-  const source = isSameProject(copy, editor) ? undefined : copySourceOf(copy.source);
-  return run(editor, (onProgress) =>
-    editor.session.pasteItems(copy.snapshot, target, onProgress, source),
-  );
+  return run(editor, async (onProgress) => {
+    const resolved = await resolveCopy(editor, newest);
+    if ('refusal' in resolved) return resolved.refusal;
+    return editor.session.pasteItems(
+      resolved.snapshot,
+      target,
+      onProgress,
+      resolved.source,
+    );
+  });
 }
 
 /** Duplicates the selection beside itself (decision 12), never touching the tab's copy or the clipboard. */
@@ -161,5 +218,5 @@ export async function duplicateSelection(
 export function pasteBlockedKey(
   editor: Pick<EditorContextValue, 'store'>,
 ): TranslationKey | null {
-  return tabCopy() && editor.store.project.value ? null : 'paste.nothing';
+  return newestCopy() && editor.store.project.value ? null : 'paste.nothing';
 }

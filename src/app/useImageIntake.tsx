@@ -13,7 +13,7 @@ import {
   pasteTarget,
   splitImageFiles,
 } from './imageIntake';
-import { tabCopy, type TabCopy } from './itemClipboard';
+import { newestCopy, type NewestCopy } from './itemClipboard';
 import { pasteTabCopy } from './itemPaste';
 import { isTextInput } from './shortcuts';
 import type { EditorDialogs } from './useEditorDialogs';
@@ -47,9 +47,9 @@ export interface ImageIntake {
 const sameLines = (a: string, b: string): boolean =>
   a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
 
-/** The tab's copy when the pasted `text/plain` is its text, else `null`. */
-function pastedTabCopy(e: ClipboardEvent): TabCopy | null {
-  const copy = tabCopy();
+/** The newest copy (the tab's or the stash's) when the pasted `text/plain` is its text, else `null`. */
+function pastedTabCopy(e: ClipboardEvent): NewestCopy | null {
+  const copy = newestCopy();
   if (!copy) return null;
   const text = e.clipboardData?.getData('text/plain');
   return text !== undefined && sameLines(text, copy.text) ? copy : null;

@@ -10,6 +10,7 @@ import { historyView, projectHistory } from './historyView';
 import { CatalogScreen } from './CatalogScreen';
 import { Editor } from './Editor';
 import { Home } from './Home';
+import { watchStash } from './itemClipboard';
 
 /** The not-connected notice or the invite of the open project (stage #4378, SF5). */
 function OpenSharedNotice({ open }: { readonly open: OpenProject }) {
@@ -29,6 +30,7 @@ function OpenSharedNotice({ open }: { readonly open: OpenProject }) {
 
 export function App() {
   useEffect(() => installFileDropGuard(), []);
+  useEffect(() => watchStash(), []);
   const open = openProject.value;
   const history = historyView.value;
   // The History window exists only for a folder project in a browser that can read git (decision 14).

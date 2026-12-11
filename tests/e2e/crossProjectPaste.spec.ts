@@ -12,9 +12,9 @@ import {
 import { addAnnotationIn, freeLayerZip, openFreeLayerProject } from './freeLayerFixture';
 import { openFolderProject } from './projectFolder';
 
-// Stage #3869, XP3: Ctrl+V and the menus' Paste in another project, in the same tab. The copy is kept by the tab
-// (a reload loses it, XP4 adds the stash), so every project switch here goes through "Close project" and never
-// reloads the page.
+// Stage #3869, XP3 and XP4: Ctrl+V and the menus' Paste in another project. The first tests stay in one tab (every
+// project switch goes through "Close project", so the tab's copy survives); the last ones use two pages of one
+// browser context and a reload, where the IndexedDB stash carries the copy.
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -174,4 +174,71 @@ test('an OPFS folder project pastes its container into another project in the sa
 
   await key(page, 'Control+V');
   await expect.poll(async () => (await snapshot(page)).containers.length).toBe(1);
+});
+
+/** The container of the open project, clicked so it is the selection. */
+async function copyContainer(page: Page): Promise<void> {
+  await addImage(page);
+  const point = await canvasPoint(page, 0.8);
+  await page.mouse.click(point.x, point.y);
+  await copySelection(page);
+}
+
+/** The stash is written after the toast: wait until another page of the context can read its header. */
+async function waitForStash(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const dbs = await indexedDB.databases();
+        return dbs.some((d) => d.name === 'mapping-copy');
+      }),
+    )
+    .toBe(true);
+}
+
+test('a copy made in one tab pastes in another tab of the same browser, with its image', async ({
+  context,
+}) => {
+  const a = await context.newPage();
+  const b = await context.newPage();
+  await openFreeLayerProject(b, 'Target');
+  await openFreeLayerProject(a, 'Source');
+  await copyContainer(a);
+  await waitForStash(a);
+
+  await b.bringToFront();
+  await key(b, 'Control+V');
+  await expect.poll(async () => (await snapshot(b)).containers.length).toBe(1);
+  const { mapping, files } = await exportMapping(b);
+  await b.keyboard.press('Escape');
+  const file = mapping.containers[0]?.file;
+  expect(file).toMatch(/^images\//);
+  expect(files).toContain(file);
+});
+
+test('after a reload the copy still pastes', async ({ page }) => {
+  await openFreeLayerProject(page, 'Source');
+  await copyContainer(page);
+  await waitForStash(page);
+
+  await openFreeLayerProject(page, 'Target');
+  expect((await snapshot(page)).containers).toHaveLength(0);
+  await key(page, 'Control+V');
+  await expect.poll(async () => (await snapshot(page)).containers.length).toBe(1);
+});
+
+test('an OPFS folder source pasted from another tab is refused with paste.sourceMissing', async ({
+  context,
+}) => {
+  const a = await context.newPage();
+  await openFolderProject(a, { folder: 'source-folder', create: 'Folder source' });
+  await copyContainer(a);
+  await waitForStash(a);
+
+  const b = await context.newPage();
+  await openFreeLayerProject(b, 'Target');
+  const before = await snapshot(b);
+  await key(b, 'Control+V');
+  await expect(toast(b, /cannot be read/)).toBeVisible();
+  expect((await snapshot(b)).containers).toEqual(before.containers);
 });
