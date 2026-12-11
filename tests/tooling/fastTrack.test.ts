@@ -104,6 +104,14 @@ describe('skill via-rapida', () => {
       'One PR of up to 80 lines outside `tests/tooling/**`',
     );
     expect(FLOW, 'FLOW').toContain('up to 80 lines outside `tests/tooling/**`');
+    for (const [name, text] of [
+      ['skill', SKILL],
+      ['FLOW', FLOW],
+    ] as const) {
+      expect(text, name).not.toMatch(
+        /(up to|above) 80 lines(?! outside `tests\/tooling\/\*\*`)/,
+      );
+    }
   });
 
   it('decision 5: conflict check by painel.py conflito, without writing to the panel', () => {

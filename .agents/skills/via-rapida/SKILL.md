@@ -43,7 +43,7 @@ Check before creating anything, from the issue and the code, and again before th
 - only files in `.agents/skills/**`, the `.claude/skills/<name>` links, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md`, `docs/HARNESSES.md`, `AGENTS.md`, `CLAUDE.md`, `.github/**`, `scripts/ci/**` and `tests/tooling/**`, plus the epic's two records (`changelog/` and `docs/design-system/`);
 - excluding `.agents/skills/spec-author/` (its `SKILL.md` is an input of the MCP release and would call for a new version) and `.agents/skills/implementar-fila/painel/index.html` (the page needs to be published on the queue panel); no file in the diff is a release input (`isReleaseInput` of `scripts/release/releaseInputs.mjs`);
 - in `painel.py`, nothing that changes the "Toca em:" comparison, the slots, the exclusive ones or the draining (the `vagas:`, `começar agora:`, `drenando para a exclusiva:` and `fichas a refazer:` lines of `show` and the `toca` and `conflito` subcommands);
-- up to **80 lines** inserted plus removed in `git diff --numstat origin/main...HEAD`, not counting `changelog/`, `docs/design-system/` and `tests/tooling/**` (the tests are still required where this skill or `docs/PROCESS.md` asks for them);
+- up to **80 lines** inserted plus removed in `git diff --numstat origin/main...HEAD`, not counting `changelog/`, `docs/design-system/` and `tests/tooling/**` (subtract their rows from the numstat; the tests are still required where this skill or `docs/PROCESS.md` asks for them);
 - the issue says what to do, with a single reading (no owner decision pending).
 
 **Refusal before creating anything:** comment on the issue `Via rápida recusada: <criterion>`, do not touch the label and finish; the issue goes on through the detailing.
