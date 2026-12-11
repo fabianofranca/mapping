@@ -90,6 +90,22 @@ describe('skill via-rapida', () => {
     }
   });
 
+  it('#5073: the 80-line cap does not count `tests/tooling/**`, in every place that states it', () => {
+    const measure =
+      'not counting `changelog/`, `docs/design-system/` and `tests/tooling/**`';
+    expect(section(SKILL, '## What fits'), 'What fits').toContain(measure);
+    expect(SKILL.match(/^description: (.+)$/m)![1], 'description').toContain(
+      'up to 80 lines outside `tests/tooling/**`',
+    );
+    expect(section(SKILL, '## What fits'), 'refusal after creating').toContain(
+      'diff above 80 lines outside `tests/tooling/**`',
+    );
+    expect(SKILL, 'step 7').toContain(
+      'One PR of up to 80 lines outside `tests/tooling/**`',
+    );
+    expect(FLOW, 'FLOW').toContain('up to 80 lines outside `tests/tooling/**`');
+  });
+
   it('decision 5: conflict check by painel.py conflito, without writing to the panel', () => {
     const s = section(SKILL, '## Conflict with the queue');
     for (const t of [
