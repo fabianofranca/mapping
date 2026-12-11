@@ -3302,6 +3302,13 @@ export interface LineException {
 }
 
 export const PORTUGUESE_LINES: readonly LineException[] = [
+  // Stage #3658, B3: script R120 (decision 28).
+  {
+    path: 'docs/TESTING.md',
+    pattern: /Para a ação principal da tela, como Salvar|AÇÃO principal|acao principal/,
+    reason:
+      "the Portuguese `usage.when` that R120 writes into a copy of the `ui` fixture and the Portuguese questions that must find it: the script's declared fixture for decision 26 of #3658 (the Catalog search reads the library's own text in any language)",
+  },
   // Stage #3658, B2: the language test of the Catalog search (decision 26).
   {
     path: 'tests/model/catalogSearch.test.ts',
