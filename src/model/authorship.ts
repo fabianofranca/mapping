@@ -28,10 +28,11 @@ export type Authored = Pick<Marking | Arrow, 'created' | 'edited'>;
 const DEFAULT_OPTIONS: StampOptions = { recordEdits: true };
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
+/** A signer the schema would refuse (a blank name or email) stamps like no signer, so the file stays valid. */
 function stampOf(signer: Signer | null, at: string): AuthorStamp {
-  return signer === null
-    ? { at }
-    : { by: { name: signer.name, email: signer.email }, at };
+  if (signer === null || signer.name.trim() === '' || signer.email.trim() === '')
+    return { at };
+  return { by: { name: signer.name, email: signer.email }, at };
 }
 
 function sameArray(a: readonly unknown[], b: readonly unknown[]): boolean {
@@ -119,6 +120,8 @@ function stampList<
  *   it, or changed in any stored key (`recordEdits: false` skips this);
  * - nothing else counts: geometry, space, parent, slot, page, lock, `floating`, `decorative`, anchor, `needsReview`,
  *   `source`, order, and what the settle or the layout changes.
+ * Call it only for a forward operation (never undo, redo or a load: they restore snapshots, which already carry their
+ * authorship, and every id new to `before` would read as a creation).
  * Without a signer the stamp holds only `at` (an edit then drops the previous editor's name). An unchanged marking or
  * arrow keeps its object and a change with nothing to stamp returns `after` itself.
  */

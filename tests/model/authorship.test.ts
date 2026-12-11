@@ -323,6 +323,20 @@ describe('stampAuthorship — changes that do not count', () => {
 });
 
 describe('stampAuthorship — the signer', () => {
+  it.each<[string, Signer]>([
+    ['name', { name: '  ', email: 'a@example.com' }],
+    ['email', { name: 'Ana', email: '' }],
+  ])(
+    'a signer with a blank %s writes only the time, so the file stays valid',
+    (_key, blank) => {
+      const before = stamped();
+      const out = stamp(before, withMarking(before, 'M1', { name: 'x' }), blank);
+      const edited = markingOf(out, 'M1').edited;
+      expect(edited).toEqual({ at: T2 });
+      expect(edited).not.toHaveProperty('by');
+    },
+  );
+
   it('an edit without a signer writes only the time and drops the previous by', () => {
     const base = stamped();
     const before = withMarking(base, 'M1', { edited: { by: bruno, at: T1 } });
