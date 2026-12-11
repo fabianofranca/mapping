@@ -41,7 +41,13 @@ const RULES: readonly {
   { dir: 'mcp', kind: 'agent', allowed: ['mcp/threads.ts'] },
   { dir: 'mcp', kind: 'human', allowed: [] },
   // The model (src/model) does not build an author: it validates and sorts. Only the app action builds the `human`.
-  { dir: 'src', kind: 'human', allowed: ['src/store/threadActions.ts'] },
+  // `AuthorshipLine` only shapes a stored authorship stamp (`created`/`edited`) as the author `AuthorAvatar`
+  // draws; it writes no thread message and no stamp.
+  {
+    dir: 'src',
+    kind: 'human',
+    allowed: ['src/store/threadActions.ts', 'src/ui/AuthorshipLine.tsx'],
+  },
 ];
 
 describe('authorship ratchet of the threads', () => {

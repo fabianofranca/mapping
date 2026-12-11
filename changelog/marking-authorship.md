@@ -9,3 +9,4 @@
 ## Adicionado
 
 - Details shows who created and who last edited a marking or an arrow (AU4, #4882): under the identity block, "Created by \<face\> Name · \<when\>" and, once edited, "Edited by \<face\> Name · \<when\>". A profile with the stamped email gives its current name and photo; without one, the stored name and the initials show; a stamp with no person reads "Created \<when\>" with no face; a marking without stamps shows nothing. The date is the short relative one, with the full date as the tooltip, in the interface language.
+- The MCP (AU3, #4881): `get_marking` of a marking and of an arrow returns `created` and `edited` as stored (`by` absent when unknown, each key only when present); `list_markings` rows are unchanged and the MCP never writes the stamps. The guide, `docs/MCP.md` and `docs/MODEL.md` say so.
