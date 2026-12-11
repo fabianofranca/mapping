@@ -1,7 +1,8 @@
 import type { DirectoryHandleLike } from '../folder';
+import type { AttrSource } from './attributes';
 import { checkedOutElsewhere } from './branches';
 import { diffIndexAgainstTree, type IndexChange } from './commit';
-import type { GitWriteReason, GitWriteRefusal } from './errors';
+import { GitFormatError, type GitWriteReason, type GitWriteRefusal } from './errors';
 import { readIndexModified } from './gitFiles';
 import type { GitIndex, GitIndexEntry } from './gitIndex';
 import type { Sha1 } from './hash';
@@ -55,6 +56,8 @@ export interface SwitchPlanRequest {
   readonly project: readonly string[];
   readonly inflate?: Inflate;
   readonly sha1?: Sha1;
+  /** The largest file the plan hashes (default 64 MiB); a bigger one it must read refuses. */
+  readonly maxFileBytes?: number;
 }
 
 /** A tracked path with a change that is not committed. */
@@ -73,6 +76,12 @@ export interface SwitchPlan {
   readonly uncommitted: readonly UncommittedChange[];
   /** Of those, the ones the switch writes: the reason "Take the changes along" is refused. */
   readonly blocking: readonly UncommittedChange[];
+  /**
+   * Tracked paths the switch does not write that were too big to hash (above the ceiling) with a
+   * stat the index does not settle: neither listed as changed nor as clean. They are carried
+   * as they are, whatever the choice.
+   */
+  readonly unchecked: readonly string[];
   /** Untracked files and folders where the target writes, sorted: every choice refuses. */
   readonly inTheWay: readonly string[];
   /** The target has the project's `mapping.json`. */
@@ -107,7 +116,7 @@ function isMissing(error: unknown): boolean {
 
 // ------------------------------------------------------------------------------- the disk
 
-type DiskEntry = 'file' | 'folder' | 'empty-folder' | null;
+type DiskEntry = 'file' | 'folder' | null;
 
 /** What the working folder holds at `path` (relative, `/`-separated). */
 async function diskAt(root: DirectoryHandleLike, path: string): Promise<DiskEntry> {
@@ -127,12 +136,8 @@ async function diskAt(root: DirectoryHandleLike, path: string): Promise<DiskEntr
     if (!isMissing(error)) throw error;
   }
   try {
-    const folder = await dir.getDirectoryHandle(name);
-    for await (const unused of folder.values()) {
-      void unused;
-      return 'folder';
-    }
-    return 'empty-folder';
+    await dir.getDirectoryHandle(name);
+    return 'folder';
   } catch (error) {
     if (isMissing(error)) return null;
     throw error;
@@ -142,7 +147,11 @@ async function diskAt(root: DirectoryHandleLike, path: string): Promise<DiskEntr
 const hasStageZero = (index: GitIndex, path: string): boolean =>
   index.entries.some((entry) => entry.path === path && entry.stage === 0);
 
-/** The path itself, or the first of its parents, that the disk holds and the index does not. */
+/**
+ * The path itself, or the first of its parents, that the disk holds and the index does not: an
+ * untracked file or folder (empty or not) where the switch writes. A tracked path is never in the
+ * way, but its changes block take-along.
+ */
 async function inTheWayAt(
   root: DirectoryHandleLike,
   index: GitIndex,
@@ -157,19 +166,19 @@ async function inTheWayAt(
       return parent;
   }
   const here = await diskAt(root, path);
-  return here === 'file' || here === 'folder' ? path : null;
+  return here === null ? null : path;
 }
 
 async function findInTheWay(
   root: DirectoryHandleLike,
   index: GitIndex,
-  added: readonly TakenPath[],
+  written: readonly TakenPath[],
 ): Promise<string[]> {
   const tracked = new Set(
     index.entries.filter((entry) => entry.stage === 0).map((entry) => entry.path),
   );
   const found = new Set<string>();
-  for (const taken of added) {
+  for (const taken of written) {
     const blocker = await inTheWayAt(root, index, tracked, taken.path);
     if (blocker !== null) found.add(blocker);
   }
@@ -196,24 +205,72 @@ function mergeChanges(
   );
 }
 
+interface Uncommitted {
+  readonly changes: UncommittedChange[];
+  readonly unchecked: string[];
+}
+
+type UncommittedResult =
+  | { readonly ok: true; readonly value: Uncommitted }
+  | { readonly ok: false; readonly refusal: GitWriteRefusal };
+
+/**
+ * The working tree against the index, for every stage-0 path. The paths the switch writes are
+ * compared first and a refusal there (a file too big to hash) ends the plan; any other path that
+ * is too big is `unchecked`, since the switch leaves it as it is.
+ */
+async function worktreeStatus(
+  request: SwitchPlanRequest,
+  state: RepoWriteState,
+  index: GitIndex,
+  touched: ReadonlySet<string>,
+): Promise<
+  | { ok: true; status: Map<string, WorktreeStatus>; unchecked: string[] }
+  | { ok: false; refusal: GitWriteRefusal }
+> {
+  const modified = await readIndexModified(state.repo.gitDir);
+  const options = {
+    ...(request.sha1 ? { sha1: request.sha1 } : {}),
+    ...(request.maxFileBytes === undefined ? {} : { maxFileBytes: request.maxFileBytes }),
+    ...(modified === null ? {} : { indexLastModified: modified }),
+  };
+  const paths = index.entries.filter((entry) => entry.stage === 0).map((e) => e.path);
+  const first = await compareWorktree(
+    request.root,
+    index,
+    paths.filter((path) => touched.has(path)),
+    options,
+  );
+  if (!first.ok) return first;
+  const status = new Map(first.value);
+  const unchecked: string[] = [];
+  for (const path of paths.filter((p) => !touched.has(p))) {
+    const one = await compareWorktree(request.root, index, [path], options);
+    if (one.ok) for (const [key, value] of one.value) status.set(key, value);
+    else if (
+      one.refusal.kind === 'unsupported-write' &&
+      one.refusal.reason === 'too-large'
+    )
+      unchecked.push(path);
+    else return one;
+  }
+  return { ok: true, status, unchecked };
+}
+
 async function findUncommitted(
+  request: SwitchPlanRequest,
   state: RepoWriteState,
   index: GitIndex,
   headTree: string,
-  root: DirectoryHandleLike,
-  sha1: Sha1 | undefined,
-): Promise<
-  { ok: true; value: UncommittedChange[] } | { ok: false; refusal: GitWriteRefusal }
-> {
+  touched: ReadonlySet<string>,
+): Promise<UncommittedResult> {
   const staged = await diffIndexAgainstTree(state.repo, index, headTree);
-  const modified = await readIndexModified(state.repo.gitDir);
-  const paths = index.entries.filter((entry) => entry.stage === 0).map((e) => e.path);
-  const result = await compareWorktree(root, index, paths, {
-    ...(sha1 ? { sha1 } : {}),
-    ...(modified === null ? {} : { indexLastModified: modified }),
-  });
+  const result = await worktreeStatus(request, state, index, touched);
   if (!result.ok) return result;
-  return { ok: true, value: mergeChanges(staged, result.value) };
+  return {
+    ok: true,
+    value: { changes: mergeChanges(staged, result.status), unchecked: result.unchecked },
+  };
 }
 
 // -------------------------------------------------------------------- what cannot be written
@@ -222,15 +279,16 @@ function stageZeroEntry(index: GitIndex, path: string): GitIndexEntry | undefine
   return index.entries.find((entry) => entry.path === path && entry.stage === 0);
 }
 
-/** The mode of what the switch writes or removes at each path. */
+/** The modes of what the switch writes or removes at each path: the one it has now and the target's. */
 function modesOf(
   taken: readonly TakenPath[],
   index: GitIndex,
 ): { path: string; mode: PathMode }[] {
   const out: { path: string; mode: PathMode }[] = [];
   for (const entry of taken) {
-    const mode = entry.mode ?? stageZeroEntry(index, entry.path)?.mode;
-    if (mode !== undefined) out.push({ path: entry.path, mode });
+    const now = stageZeroEntry(index, entry.path)?.mode;
+    if (now !== undefined) out.push({ path: entry.path, mode: now });
+    if (entry.mode !== null) out.push({ path: entry.path, mode: entry.mode });
   }
   return out;
 }
@@ -243,7 +301,7 @@ async function unwritable(
 ): Promise<GitWriteRefusal | null> {
   const mode = checkWritePaths(modesOf(taken, index), state.config.fileMode);
   if (mode) return mode;
-  const cache = new Map();
+  const cache = new Map<string, AttrSource | null>();
   for (const { path } of taken) {
     const sources = await loadAttributeSources(root, state.repo.gitDir, path, cache);
     const found = checkAttributePaths([path], sources);
@@ -286,15 +344,21 @@ async function refusedFirst(
   return null;
 }
 
+async function treeOf(state: RepoWriteState, hash: string | null): Promise<string> {
+  const commit = hash === null ? null : await state.repo.readCommit(hash);
+  if (!commit) throw new GitFormatError(`Missing commit ${hash ?? 'HEAD'}`);
+  return commit.tree;
+}
+
+/** The root trees of `HEAD` and of the target; a commit that is not in the repository is a throw. */
 async function treesOf(
   state: RepoWriteState,
   target: SwitchTarget,
-): Promise<{ head: string; target: string } | null> {
-  const [head, tip] = await Promise.all([
-    state.head.hash === null ? null : state.repo.readCommit(state.head.hash),
-    state.repo.readCommit(target.commit),
-  ]);
-  return head && tip ? { head: head.tree, target: tip.tree } : null;
+): Promise<{ head: string; target: string }> {
+  return {
+    head: await treeOf(state, state.head.hash),
+    target: await treeOf(state, target.commit),
+  };
 }
 
 /**
@@ -302,7 +366,7 @@ async function treesOf(
  * `GitFormatError` throw, as in the rest of the reader.
  */
 export async function planSwitch(request: SwitchPlanRequest): Promise<SwitchPlanResult> {
-  const { root, target, project } = request;
+  const { root, target } = request;
   const inspected = await inspectRepoForWrite(root, {
     ...(request.inflate ? { inflate: request.inflate } : {}),
     ...(request.sha1 ? { sha1: request.sha1 } : {}),
@@ -313,8 +377,7 @@ export async function planSwitch(request: SwitchPlanRequest): Promise<SwitchPlan
   const first = await refusedFirst(state, target);
   if (first) return first;
   const trees = await treesOf(state, target);
-  if (!trees) return refuse('no-repository');
-  return planFrom(request, state, state.index as GitIndex, trees, project);
+  return planFrom(request, state, state.index as GitIndex, trees);
 }
 
 async function planFrom(
@@ -322,7 +385,6 @@ async function planFrom(
   state: RepoWriteState,
   index: GitIndex,
   trees: { head: string; target: string },
-  project: readonly string[],
 ): Promise<SwitchPlanResult> {
   const reads = state.repo.stats.objectReads;
   const merged = await mergeTrees(state.repo, trees.head, trees.head, trees.target);
@@ -330,28 +392,22 @@ async function planFrom(
   if (swap) return refuse('file-folder', swap.path);
   const bad = await unwritable(state, request.root, merged.taken, index);
   if (bad) return { ok: false, refusal: bad };
-  const uncommitted = await findUncommitted(
-    state,
-    index,
-    trees.head,
-    request.root,
-    request.sha1,
-  );
-  if (!uncommitted.ok) return { ok: false, refusal: uncommitted.refusal };
-  const written = new Set(merged.taken.map((entry) => entry.path));
-  const blocking = uncommitted.value.filter((change) => written.has(change.path));
-  const added = merged.taken.filter((entry) => entry.change === 'add');
-  const inTheWay = await findInTheWay(request.root, index, added);
-  const projectInTarget = await projectIn(state, trees.target, project);
+  const touched = new Set(merged.taken.map((entry) => entry.path));
+  const found = await findUncommitted(request, state, index, trees.head, touched);
+  if (!found.ok) return { ok: false, refusal: found.refusal };
+  const written = merged.taken.filter((entry) => entry.change !== 'delete');
+  const inTheWay = await findInTheWay(request.root, index, written);
+  const blocking = found.value.changes.filter((change) => touched.has(change.path));
   const discard = inTheWay.length === 0;
   return {
     ok: true,
     plan: {
       paths: merged.taken,
-      uncommitted: uncommitted.value,
+      uncommitted: found.value.changes,
       blocking,
+      unchecked: found.value.unchecked,
       inTheWay,
-      projectInTarget,
+      projectInTarget: await projectIn(state, trees.target, request.project),
       choices: { takeAlong: discard && blocking.length === 0, discard },
       objectReads: state.repo.stats.objectReads - reads,
     },

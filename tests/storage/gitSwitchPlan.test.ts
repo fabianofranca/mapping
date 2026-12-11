@@ -57,7 +57,7 @@ interface Outcome {
 async function planFor(
   f: GitFixture,
   target = 'feature',
-  options: { onCopy?: (copy: GitFixture) => void } = {},
+  options: { onCopy?: (copy: GitFixture) => void; maxFileBytes?: number } = {},
 ): Promise<Outcome> {
   const copyDir = mkdtempSync(join(tmpdir(), 'mapping-switch-'));
   cleanups.push(copyDir);
@@ -79,6 +79,7 @@ async function planFor(
     target: { branch: target, commit },
     project: PROJECT,
     inflate,
+    ...(options.maxFileBytes === undefined ? {} : { maxFileBytes: options.maxFileBytes }),
   });
   return { result, git, after };
 }
@@ -196,6 +197,47 @@ describe('planSwitch against git switch', () => {
     const plan = okPlan(await planFor(f));
     expect(plan.choices).toEqual({ takeAlong: false, discard: true });
     expect(plan.blocking).toEqual([{ path: 'b.txt', staged: null, worktree: 'deleted' }]);
+  });
+
+  it('names an untracked file where the target modifies a file the index dropped (git rm --cached)', async () => {
+    const f = newFixture();
+    twoBranches(f);
+    f.git('rm', '-q', '--cached', 'b.txt');
+    const out = await planFor(f);
+    const plan = okPlan(out);
+    expect(out.git).toBe(false);
+    expect(plan.inTheWay).toEqual(['b.txt']);
+    expect(plan.choices).toEqual({ takeAlong: false, discard: false });
+  });
+
+  it('names an empty folder where the target adds a file as in the way', async () => {
+    const f = newFixture();
+    twoBranches(f);
+    mkdirSync(join(f.dir, 'c.txt'));
+    const plan = okPlan(await planFor(f));
+    expect(plan.inTheWay).toEqual(['c.txt']);
+    expect(plan.choices.discard).toBe(false);
+  });
+
+  it('does not let a big file the switch does not write refuse the plan', async () => {
+    const f = newFixture();
+    twoBranches(f);
+    put(f, 'big.bin', 'x'.repeat(5000));
+    f.git('add', 'big.bin');
+    f.git('commit', '-q', '-m', 'big');
+    f.git('switch', '-q', '-c', 'feature2');
+    f.commit('feature2', { 'b.txt': 'b feature2\n' });
+    f.git('switch', '-q', 'main');
+    // Make its stat differ from the index so the plan would have to hash it.
+    put(f, 'big.bin', 'y'.repeat(5000));
+    const out = await planFor(f, 'feature2', { maxFileBytes: 1000 });
+    const plan = okPlan(out);
+    expect(plan.unchecked).toEqual(['big.bin']);
+    expect(plan.choices.takeAlong).toBe(true);
+    // A big file the switch writes still refuses.
+    put(f, 'b.txt', 'z\n');
+    const writes = await planFor(f, 'feature2', { maxFileBytes: 1 });
+    expect(refusal(writes)).toMatchObject({ reason: 'too-large', path: 'b.txt' });
   });
 
   it('names an untracked file where the target adds one as in the way, for every choice', async () => {
@@ -352,6 +394,21 @@ describe('planSwitch refuses what the browser cannot write', () => {
   );
 });
 
+describe('planSwitch checks the mode the file has now too', () => {
+  it('refuses a symbolic link the target replaces with a plain file', async () => {
+    const f = newFixture();
+    f.commit('base', { 'real.txt': 'r\n', 'proj/mapping.json': '{}' });
+    symlinkSync('real.txt', join(f.dir, 'link'));
+    f.git('add', '-A');
+    f.git('commit', '-q', '-m', 'link');
+    f.git('switch', '-q', '-c', 'feature');
+    rmSync(join(f.dir, 'link'));
+    f.commit('plain', { link: 'plain now\n' });
+    f.git('switch', '-q', 'main');
+    expect(refusal(await planFor(f))).toMatchObject({ reason: 'symlink', path: 'link' });
+  });
+});
+
 describe('planSwitch refuses the state of the repository', () => {
   it('refuses a branch checked out in a linked worktree, as git does', async () => {
     const f = newFixture();
@@ -365,6 +422,23 @@ describe('planSwitch refuses the state of the repository', () => {
       kind: 'unsupported-write',
       reason: 'checked-out-elsewhere',
     });
+  });
+
+  it('refuses a branch a linked worktree is rebasing, as git does', async () => {
+    const f = newFixture();
+    twoBranches(f);
+    const base = mkdtempSync(join(tmpdir(), 'mapping-wt-'));
+    cleanups.push(base);
+    const linked = join(base, 'wt');
+    f.git('worktree', 'add', '-q', linked, 'feature');
+    const wt = new GitFixture({ existingDir: linked });
+    wt.git('checkout', '-q', '--detach');
+    // What a stopped `git rebase` of `feature` leaves in the worktree's own git folder.
+    const gitDir = wt.git('rev-parse', '--absolute-git-dir').trim();
+    mkdirSync(join(gitDir, 'rebase-merge'));
+    writeFileSync(join(gitDir, 'rebase-merge', 'head-name'), 'refs/heads/feature\n');
+    const out = await planFor(f);
+    expect(refusal(out)).toMatchObject({ reason: 'checked-out-elsewhere' });
   });
 
   it('refuses the branch that is already current', async () => {

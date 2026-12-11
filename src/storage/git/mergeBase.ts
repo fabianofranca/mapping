@@ -426,7 +426,9 @@ export interface UniqueCommits {
   /**
    * The history was cut (a shallow clone or a missing commit) below a commit counted here, so
    * commits that others reach may be listed, or some unique ones missed: the danger path, which a
-   * caller reads as "there are unique commits".
+   * caller reads as "there are unique commits". It is only meaningful when `capped` is false (a
+   * capped list already has unique commits), and it does not see a cut on the `others` side that
+   * hides a path to a listed commit: a caller that must be sure fetches the full history.
    */
   readonly cut: boolean;
 }

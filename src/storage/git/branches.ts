@@ -177,9 +177,29 @@ async function worktreesFolder(
   }
 }
 
-/** The branch ref a linked worktree's `HEAD` names, `null` when it is detached or unreadable. */
+/** The first line of a file under a linked worktree's git folder, `null` when it is not there. */
+async function firstLine(
+  worktree: DirectoryHandleLike,
+  path: readonly string[],
+): Promise<string | null> {
+  const bytes = await readGitFile(worktree, path);
+  return bytes ? (decoder.decode(bytes).split('\n')[0]?.trim() ?? null) : null;
+}
+
+/**
+ * The branch ref a linked worktree holds: the one its `HEAD` names, or, with `HEAD` detached by a
+ * rebase or a bisect, the one that operation will return to (`head-name`, `BISECT_START`).
+ */
 async function linkedBranch(worktree: DirectoryHandleLike): Promise<string | null> {
-  const bytes = await readGitFile(worktree, ['HEAD']);
-  const line = bytes ? decoder.decode(bytes).split('\n')[0]?.trim() : undefined;
-  return line?.startsWith('ref: refs/heads/') ? line.slice('ref: '.length) : null;
+  const head = await firstLine(worktree, ['HEAD']);
+  if (head?.startsWith('ref: refs/heads/')) return head.slice('ref: '.length);
+  for (const path of [
+    ['rebase-merge', 'head-name'],
+    ['rebase-apply', 'head-name'],
+  ]) {
+    const name = await firstLine(worktree, path);
+    if (name?.startsWith('refs/heads/')) return name;
+  }
+  const start = await firstLine(worktree, ['BISECT_START']);
+  return start ? `refs/heads/${start}` : null;
 }
