@@ -28,6 +28,7 @@ import { OpenMarkContext } from './ChangeMark';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { useMergeEnd } from './mergeEnd';
 import { isMergeProposal, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
@@ -446,14 +447,18 @@ function TogetherNotice({
 
 /** The end of a merge proposal (decision 24): how to finish the git merge, after Apply or after rejecting all. */
 function MergeEnd({ proposal }: { readonly proposal: Proposal }) {
-  if (!isMergeProposal(proposal)) return null;
-  return <span class="review-merge-end"> {t('review.merge.endNotice')}</span>;
+  const end = useMergeEnd(proposal);
+  if (!isMergeProposal(proposal) || end === 'concluded') return null;
+  const key =
+    end === 'in-progress' ? 'review.merge.endNoticeApp' : 'review.merge.endNotice';
+  return <span class="review-merge-end"> {t(key)}</span>;
 }
 
 /** Applied or rejected proposal (view only) or superseded (with "Open the new one"). */
 function ProposalStatusNotice({ names }: { readonly names: ReviewNames }) {
   const { review } = useEditor();
   const p = names.proposal;
+  const end = useMergeEnd(p);
   if (p.status === 'applied') {
     const at = Object.values(p.applied)
       .map((a) => a.at)
@@ -475,6 +480,13 @@ function ProposalStatusNotice({ names }: { readonly names: ReviewNames }) {
       <Notice tone="info" size="sm">
         <span>{t('review.panel.rejectedNotice')}</span>
         <MergeEnd proposal={p} />
+      </Notice>
+    );
+  }
+  if (p.status === 'open' && end === 'concluded') {
+    return (
+      <Notice tone="warning" size="sm">
+        <span>{t('review.merge.concluded')}</span>
       </Notice>
     );
   }

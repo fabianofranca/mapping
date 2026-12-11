@@ -1,4 +1,4 @@
-# Update an existing subtree — [Não lançado] (épico `epic/subtree-update`, PR #4965, MCP 0.122.0, schema v30 unchanged)
+# Update an existing subtree — 2026-12-11 (épico `epic/subtree-update`, PR #4965, MCP 0.122.0, schema v30 unchanged)
 
 ## Adicionado
 

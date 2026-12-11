@@ -69,13 +69,16 @@ const MAX_BLOCK_GUIDE_CHARS = 328_000;
 // Closing of #4557 (merge of main into the epic of #4557) raised it by 1,000 (50,000 -> 51,000): R111 (from the epic, 16 steps) went to block 3, the roomiest for it (325,142 of 326,000), and its guide items belong to the base, which measures 50,175.
 // AT1 of #4525 had raised it by 1,000 (50,000 -> 51,000) for the convention of the `**Automated:**` mark (one bullet of 1.1 thousand characters in the introduction of section 8, which every base carries); the same 51,000 holds both separately.
 // Closing of #4525 (second merge of main into the epic) raised it by 1,000 (51,000 -> 52,000): R111 (from main, 16 steps) in block 3 and the `**Automated:**` bullet in every base together took block 3's base to 51,337.
+// GW6 of #4763 raised it by 1,000 (52,000 -> 53,000): the new script R107 (21 steps) went to block 2, the lightest, and its guide items (the setup bullet and the interface-map paragraph of the History strip) belong to the base, which measures 52,790.
 // T6 of #4733 raised it by 2,000 (52,000 -> 54,000): R113 (from the epic, 16 steps) in block 2, the lightest (about 233,500 of 326,000 characters), and the touch recipe of appendix A in every base took block 2 to 53,070.
 // A4 of #4300 raised it by 1,000 (52,000 -> 53,000): R100 (14 steps) in block 2, the lightest, took the base to 52,720.
 // B4 of #4300 raised it by 1,000 again (53,000 -> 54,000): R109 (10 steps) in block 2, still the lightest, took the base to 53,590.
 // Closing of #4300 (merge of main into the epic) raised it by 2,000 (54,000 -> 56,000): the epic's R100 and R109 (24 steps) and main's R113 (16 steps) both live in block 2, the lightest, which took the base to 55,127.
+// Closing of #4763 (merge of main into the epic) raised it by 1,000 (56,000 -> 57,000): the epic's R107 (21 steps) joins main's R100, R109 and R113 in block 2, still the lightest, which took the base to 56,207.
 // A3 of #3609 raised it by 1,000 (52,000 -> 53,000): R114 (from the epic, 11 steps) went to block 2, as the stage's phase says, and its guide items (the row of the start table and the work-folder bullet) took block 2's base to 52,525.
 // B4 of #3609 raised it by 1,000 (53,000 -> 54,000): R115 (from the epic, 12 steps) joined R114 in block 2, as the stage's decision 30 says, and its introduction, setup block and bullet took block 2's base past 53,000.
-const MAX_BLOCK_BASE_CHARS = 57_000;
+// Closing of #3609 (merge of main into the epic) raised it by 2,000 (57,000 -> 59,000): the epic's R114 and R115 (23 steps) join main's R107, R109, R113 and R100 in block 2, still the lightest, which took the base to 57,959.
+const MAX_BLOCK_BASE_CHARS = 59_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
@@ -212,6 +215,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R110.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R111.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R112.'))).toHaveLength(16);
+    expect(steps.filter((s) => s.startsWith('R107.'))).toHaveLength(21);
     expect(steps.filter((s) => s.startsWith('R114.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R115.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R100.'))).toHaveLength(14);

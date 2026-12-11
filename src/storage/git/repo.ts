@@ -66,6 +66,12 @@ export interface GitRepo {
    * An annotated tag gives the tag object's own hash (tags are not followed: the list starts at `HEAD`).
    */
   resolveRef(name: string): Promise<string | null>;
+  /**
+   * Every ref under `prefix` (`refs/heads/`), loose and packed, a loose one winning, as name → hash.
+   * A symbolic ref (`refs/remotes/origin/HEAD`) is listed with the commit it resolves to, and
+   * dropped when it dangles. Read once per reader, as `resolveRef` reads `packed-refs`.
+   */
+  listRefs(prefix: string): Promise<ReadonlyMap<string, string>>;
   /** The commits listed in `.git/shallow`: the history stops there. */
   readonly shallow: ReadonlySet<string>;
   /**
@@ -89,7 +95,7 @@ export interface GitRepo {
   /**
    * A string that changes when the repository this reader opened is no longer the one on disk: it
    * joins `HEAD`, the hash `HEAD` resolves to (read fresh, not from the memoized `packed-refs`),
-   * the sorted `.idx` names of `objects/pack`, `packed-refs` and `shallow`. It reads only those
+   * the sorted `.idx` names of `objects/pack`, `packed-refs`, `shallow` and `MERGE_HEAD`. It reads only those
    * small files and one directory listing, never an object. A read that throws is the caller's.
    */
   stamp(): Promise<string>;
@@ -98,6 +104,14 @@ export interface GitRepo {
    * is not there or the path has an empty, `.` or `..` segment. Nothing in `.git` is ever written.
    */
   readGitFile(path: readonly string[]): Promise<Blob | null>;
+  /**
+   * Is the object in the repository, loose or packed? An index lookup: a loose object is a file
+   * that exists, a packed one a hash found in the pack indexes. Nothing is inflated or read, so it
+   * is not counted in `stats`.
+   */
+  hasObject(hash: string): Promise<boolean>;
+  /** The `.git` folder, for the writer (`writeObjects.ts`). The reader never writes in it. */
+  readonly gitDir: DirectoryHandleLike;
   readonly stats: GitRepoStats;
 }
 
@@ -293,6 +307,16 @@ class Repo implements GitRepo {
     this.inflate = typedInflate(inflate);
   }
 
+  get gitDir(): DirectoryHandleLike {
+    return this.git;
+  }
+
+  async hasObject(hash: string): Promise<boolean> {
+    if (!/^[0-9a-f]{40}$/.test(hash)) return false;
+    if (await tryFile(this.git, 'objects', hash.slice(0, 2), hash.slice(2))) return true;
+    return (await this.locate(hash)) !== null;
+  }
+
   get stats(): GitRepoStats {
     return {
       objectReads: this.objectReads,
@@ -316,6 +340,25 @@ class Repo implements GitRepo {
     return this.resolveWith(name, () => this.loadPackedRefs());
   }
 
+  async listRefs(prefix: string): Promise<ReadonlyMap<string, string>> {
+    const found = new Map<string, string>();
+    const packed = await this.loadPackedRefs();
+    for (const name of packed.keys()) {
+      if (name.startsWith(prefix) && isSafeRefName(name)) found.set(name, '');
+    }
+    const folders = prefix.split('/').filter((part) => part !== '');
+    if (folders.every((part) => part !== '.' && part !== '..')) {
+      const start = await tryDir(this.git, ...folders);
+      if (start) await collectLooseRefs(start, folders.join('/'), found);
+    }
+    const refs = new Map<string, string>();
+    for (const name of [...found.keys()].sort()) {
+      const hash = await this.resolveRef(name);
+      if (hash !== null) refs.set(name, hash);
+    }
+    return refs;
+  }
+
   async stamp(): Promise<string> {
     const head = ((await readText(this.git, 'HEAD')) ?? '').trim();
     const packedText = (await readText(this.git, 'packed-refs')) ?? '';
@@ -327,7 +370,10 @@ class Repo implements GitRepo {
         : null;
     const packs = await listPackNames(await tryDir(this.git, 'objects', 'pack'));
     const shallow = (await readText(this.git, 'shallow')) ?? '';
-    return JSON.stringify([head, hash, packs, packedText, shallow]);
+    // A merge in progress (`MERGE_HEAD`, written by the app or the terminal) is part of what the
+    // History shows (decision 28 of stage #4763): Refresh and focus must notice it come and go.
+    const merging = ((await readText(this.git, 'MERGE_HEAD')) ?? '').trim();
+    return JSON.stringify([head, hash, packs, packedText, shallow, merging]);
   }
 
   private async resolveWith(
@@ -545,8 +591,24 @@ function isSafeRefName(name: string): boolean {
   );
 }
 
+/** The names of the loose refs in `dir` and below it (a `.lock` file is not a ref). */
+async function collectLooseRefs(
+  dir: DirectoryHandleLike,
+  path: string,
+  into: Map<string, string>,
+): Promise<void> {
+  for await (const entry of dir.values()) {
+    const name = `${path}/${entry.name}`;
+    if (entry.kind === 'directory') {
+      await collectLooseRefs(entry, name, into);
+    } else if (!entry.name.endsWith('.lock') && isSafeRefName(name)) {
+      into.set(name, '');
+    }
+  }
+}
+
 /** `packed-refs`: `<hash> <ref>` lines; `#` comments and `^<hash>` (peeled tag) lines are skipped. */
-function parsePackedRefs(text: string | null): Map<string, string> {
+export function parsePackedRefs(text: string | null): Map<string, string> {
   const refs = new Map<string, string>();
   for (const line of (text ?? '').split('\n')) {
     if (line === '' || line.startsWith('#') || line.startsWith('^')) continue;

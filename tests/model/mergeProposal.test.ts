@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   PROPOSAL_STYLES_FORMAT_VERSION,
   addPerspective,
+  PROPOSAL_ID_RE,
   buildMergeProposal,
+  copiedImageName,
   mergeProjects,
+  mergeProposalId,
+  packageFoldersOf,
+  wantsFiles,
+  withAgreedPacks,
+  type Change,
+  type MergeSides,
   parseProposalText,
   PROPOSAL_MERGE_FORMAT_VERSION,
   renameMarking,
@@ -127,5 +135,60 @@ describe('buildMergeProposal', () => {
     expect(styled.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
     expect(styled.formatVersion).toBe(18);
     expect(styled.merge).toBeDefined();
+  });
+});
+
+describe('merge driver helpers', () => {
+  it('copiedImageName keeps the stem and extension and adds the container id', () => {
+    expect(copiedImageName('images/a.png', 'I2')).toBe('images/a-I2.png');
+    expect(copiedImageName('dir/with.dots/name.tar.png', 'I2')).toBe(
+      'images/name.tar-I2.png',
+    );
+    expect(copiedImageName('noext', 'I2')).toBe('images/noext-I2');
+    expect(copiedImageName('images/.hidden', 'I2')).toBe('images/.hidden-I2');
+    expect(copiedImageName('.png', 'I2')).toBe('images/.png-I2');
+  });
+
+  it('packageFoldersOf lists the package folders of non-removed specialization changes', () => {
+    const change = (kind: string, entity: string, file: unknown): Change =>
+      ({ entity, kind, entityId: 'x', to: { file } }) as unknown as Change;
+    const folders = packageFoldersOf([
+      change('create', 'specialization', 'specs/lib/spec.json'),
+      change('update', 'specialization', 'specs/lib/other.json'),
+      change('remove', 'specialization', 'specs/gone/spec.json'),
+      change('create', 'image', 'images/a.png'),
+      change('create', 'specialization', 7),
+    ]);
+    expect(folders).toEqual(['specs/lib']);
+  });
+
+  it('wantsFiles is true when something a proposal could carry was kept', () => {
+    const kept = (entity: string): MergeResult =>
+      ({ kept: [{ entity, id: 'x', field: null }] }) as unknown as MergeResult;
+    expect(wantsFiles(kept('image'))).toBe(true);
+    expect(wantsFiles(kept('specialization'))).toBe(true);
+    expect(wantsFiles(kept('iconPack'))).toBe(true);
+    expect(wantsFiles(kept('marking'))).toBe(false);
+  });
+
+  it('withAgreedPacks blanks a pack with no content on one side on all three', () => {
+    const base = sampleProject();
+    const pack = (icons: unknown) => ({ id: 'p', file: 'icons/p.json', icons }) as never;
+    const sides: MergeSides = {
+      base: { ...base, iconPacks: [pack({ name: 'x' })] },
+      ours: { ...base, iconPacks: [pack({ name: 'x' })] },
+      theirs: { ...base, iconPacks: [pack(null)] },
+    };
+    const agreed = withAgreedPacks(sides);
+    for (const side of ['base', 'ours', 'theirs'] as const)
+      expect(agreed[side].iconPacks?.[0]?.icons).toBeNull();
+    const known: MergeSides = { base: sides.base, ours: sides.base, theirs: sides.base };
+    expect(withAgreedPacks(known)).toBe(known);
+  });
+
+  it('mergeProposalId stamps the UTC time and takes the suffix', () => {
+    const id = mergeProposalId(new Date('2026-03-04T05:06:07.890Z'), 'ab12');
+    expect(id).toBe('merge-20260304-050607-ab12');
+    expect(PROPOSAL_ID_RE.test(id)).toBe(true);
   });
 });

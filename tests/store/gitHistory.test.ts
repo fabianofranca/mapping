@@ -1,4 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inflateSync } from 'node:zlib';
 import { signal, type Signal } from '@preact/signals';
 import {
@@ -23,6 +27,13 @@ import { MemoryDirectory } from '../storage/memoryFs';
 
 // The History state of stage #3219 (GH3, decisions 3, 4, 7, 10 and 11): the rows and their
 // summaries, Uncommitted changes, the selection rules and the synthetic proposal's id.
+
+// jsdom has neither `crypto.subtle` nor `CompressionStream`; the writer is the same code as the app's.
+beforeAll(() => {
+  vi.stubGlobal('crypto', webcrypto);
+  vi.stubGlobal('CompressionStream', NodeCompressionStream);
+});
+afterAll(() => vi.unstubAllGlobals());
 
 const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
 const fixtures: GitFixture[] = [];
@@ -66,7 +77,7 @@ function nextProject(base: Project): Project {
 
 interface Seed {
   readonly fixture: GitFixture;
-  readonly memory: MemoryDirectory;
+  memory: MemoryDirectory;
   readonly base: Project;
   readonly next: Project;
   readonly c1: string;
@@ -92,26 +103,34 @@ const NO_FILES: SnapshotFiles = {
   listFiles: async () => [],
 };
 
-function fakeFolders(result: RepoFolderResult): GitRepoFolders {
+function fakeFolders(
+  result: RepoFolderResult,
+  write: {
+    can?: 'granted' | 'prompt' | 'denied' | 'unavailable';
+    allow?: boolean;
+  } = {},
+): GitRepoFolders {
   return {
     supported: () => true,
     locate: async () => result,
     pick: async () => result,
     request: async () => true,
+    canWrite: async () => write.can ?? 'unavailable',
+    allowWrite: async () => write.allow ?? false,
   };
 }
 
 function connected(
   s: Seed,
   open: Signal<Project | null>,
-  extra: { folders?: GitRepoFolders } = {},
+  extra: { folders?: GitRepoFolders; inflate?: typeof inflate } = {},
 ): GitHistory {
   return createGitHistory({
     projectId: s.base.project.id,
     projectHandle: {} as DirectoryHandleLike,
     folders:
       extra.folders ?? fakeFolders({ status: 'ok', root: s.memory, path: ['projeto'] }),
-    inflate,
+    inflate: extra.inflate ?? inflate,
     openProject: open,
     workingFiles: NO_FILES,
     delay: 0,
@@ -158,6 +177,8 @@ describe('connecting', () => {
       locate: async () => results.shift() ?? { status: 'permission' },
       pick: async () => ({ status: 'permission' }),
       request,
+      canWrite: async () => 'unavailable',
+      allowWrite: async () => false,
     };
     const history = connected(s, signal(s.next), { folders });
     await history.connect();
@@ -335,6 +356,170 @@ describe('Uncommitted changes (decision 11)', () => {
     });
     const { history } = await ready(s, open);
     expect(history.uncommitted.value.status).toBe('none');
+  });
+});
+
+describe('Uncommitted changes and the files a commit takes (stage #4763, GW3, decision 18)', () => {
+  it('counts the changed files on disk next to the model changes', async () => {
+    const s = await seed();
+    mkdirSync(join(s.fixture.dir, 'projeto/comments'), { recursive: true });
+    writeFileSync(join(s.fixture.dir, 'projeto/comments/c1.json'), '{}\n');
+    s.memory = await s.fixture.toMemory();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect(state.total).toBe(0);
+    expect(state.files).toBe(1);
+  });
+
+  it('shows the row for a file staged outside the project, with no model change', async () => {
+    const s = await seed();
+    writeFileSync(join(s.fixture.dir, 'README.md'), 'edited\n');
+    s.fixture.git('add', 'README.md');
+    s.memory = await s.fixture.toMemory();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect([state.total, state.files]).toEqual([0, 1]);
+  });
+
+  it('has the model changes and no files when the folder equals HEAD', async () => {
+    const s = await seed();
+    const open = signal<Project | null>({
+      ...renameMarking(s.next, 'Promo', 'Banner'),
+      revision: 5,
+    });
+    const { history } = await ready(s, open);
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect([state.total, state.files]).toEqual([1, 0]);
+  });
+});
+
+describe('Uncommitted changes review fixes (PR #4900, P4 and P5)', () => {
+  it('P4: the row with changes only in files outside the project cannot be selected', async () => {
+    const s = await seed();
+    writeFileSync(join(s.fixture.dir, 'README.md'), 'edited\n');
+    s.fixture.git('add', 'README.md');
+    s.memory = await s.fixture.toMemory();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect([state.total, state.files]).toEqual([0, 1]);
+    expect(history.select('working')).toBe(false);
+    expect(history.selection.value.kind).toBe('none');
+  });
+
+  it('P5: a first commit that has no project folder lists everything as new', async () => {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    const base = baseProject();
+    fixture.commit('Readme only', { 'README.md': 'readme\n' });
+    mkdirSync(join(fixture.dir, 'projeto'), { recursive: true });
+    writeFileSync(join(fixture.dir, 'projeto/mapping.json'), serialize(base) + '\n');
+    const s: Seed = {
+      fixture,
+      memory: await fixture.toMemory(),
+      base,
+      next: base,
+      c1: '',
+      c2: '',
+      c3: '',
+    };
+    const { history } = await ready(s, signal<Project | null>(base));
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect(state.total).toBeGreaterThan(0);
+  });
+
+  it('P5: an unborn branch with project files lists them as uncommitted', async () => {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    const base = baseProject();
+    mkdirSync(join(fixture.dir, 'projeto'), { recursive: true });
+    writeFileSync(join(fixture.dir, 'projeto/mapping.json'), serialize(base) + '\n');
+    const s: Seed = {
+      fixture,
+      memory: await fixture.toMemory(),
+      base,
+      next: base,
+      c1: '',
+      c2: '',
+      c3: '',
+    };
+    const { history } = await ready(s, signal<Project | null>(base));
+    expect(history.connection.value.status).toBe('ready');
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect(state.total).toBeGreaterThan(0);
+  });
+});
+
+describe('Commit… (stage #4763, GW3)', () => {
+  const AUTHOR = { name: 'Bia Lima', email: 'bia@example.com' };
+
+  async function writable(allow = true) {
+    const s = await seed();
+    writeFileSync(join(s.fixture.dir, 'projeto/mapping.json'), serialize(s.next) + '\n');
+    s.memory = await s.fixture.toMemory();
+    const flush = vi.fn(() => Promise.resolve());
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      flush,
+    });
+    await history.connect();
+    await history.idle();
+    return { s, history, flush };
+  }
+
+  it('plans the files and the author before anything is written', async () => {
+    const { history, flush } = await writable();
+    const result = await history.commitPlan();
+    if (result.status !== 'plan') throw new Error(result.status);
+    expect(result.plan.branch).toBe('main');
+    expect(result.plan.files.map((f) => f.path)).toEqual(['projeto/mapping.json']);
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('commits, then the new commit is on top and the Uncommitted row is gone', async () => {
+    const { s, history } = await writable();
+    expect(history.uncommitted.value.status).toBe('changes');
+    const before = history.rows.value.length;
+    const outcome = await history.commit({ message: 'Save the map\n', author: AUTHOR });
+    if (outcome.status !== 'committed') throw new Error(outcome.status);
+    await history.idle();
+    expect(history.rows.value.length).toBe(before + 1);
+    expect(history.rows.value[0]?.hash).toBe(outcome.hash);
+    expect(history.rows.value[0]?.commit.message).toBe('Save the map\n');
+    expect(history.branch.value?.hash).toBe(outcome.hash);
+    expect(history.uncommitted.value.status).toBe('none');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('status', '--porcelain', 'projeto').trim()).toBe('');
+  });
+
+  it('does not write when the folder permission is refused', async () => {
+    const { s, history } = await writable(false);
+    const head = s.fixture.git('rev-parse', 'HEAD');
+    const outcome = await history.commit({ message: 'x', author: AUTHOR });
+    expect(outcome).toEqual({ status: 'permission' });
+    expect(s.fixture.git('rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it('leaves the rows alone when the commit is refused', async () => {
+    const { history } = await writable();
+    const before = history.rows.value.length;
+    const outcome = await history.commit({ message: '', author: AUTHOR });
+    expect(outcome).toEqual({ status: 'invalid', field: 'message' });
+    expect(history.rows.value.length).toBe(before);
   });
 });
 
@@ -549,6 +734,11 @@ describe('refresh (stage #3742, decisions 2 and 3)', () => {
     const repo = history.repo();
     const c4 = commitRenamed(s);
     await s.fixture.syncInto(s.memory);
+    // The folder the app saved is the committed one: the working copy follows the open project.
+    const folder = await s.memory.getDirectoryHandle('projeto');
+    const file = await (await folder.getFileHandle('mapping.json')).createWritable();
+    await file.write(serialize(renamed(s)));
+    await file.close();
     await history.refresh();
     await history.idle();
     expect(history.repo()).not.toBe(repo);
@@ -657,6 +847,8 @@ describe('refresh (stage #3742, decisions 2 and 3)', () => {
       },
       pick: async () => ({ status: 'cancelled' }) as never,
       request: async () => true,
+      canWrite: async () => 'unavailable',
+      allowWrite: async () => false,
     };
     const history = connected(s, signal(s.next), { folders });
     await history.connect();
@@ -706,5 +898,477 @@ describe('the synthetic proposal', () => {
     );
     expect(historyProposalId('aaaaaaa1111', 'working')).toBe('history-aaaaaaa-working');
     expect(historyProposalId('empty', 'bbbbbbb2222')).toBe('history-empty-bbbbbbb');
+  });
+});
+
+describe('branches and writing (stage #4763, GW2)', () => {
+  const writable = (s: Seed, allow = true) =>
+    fakeFolders(
+      { status: 'ok', root: s.memory, path: ['projeto'] },
+      { can: 'granted', allow },
+    );
+
+  async function open(s: Seed, allow = true) {
+    const history = connected(s, signal<Project | null>(s.next), {
+      folders: writable(s, allow),
+    });
+    await history.connect();
+    await history.idle();
+    return history;
+  }
+
+  it('reads the current branch and the branch list after connecting', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    const history = await open(s);
+    expect(history.branch.value).toEqual({
+      ref: 'refs/heads/main',
+      name: 'main',
+      hash: s.c3,
+    });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['main']);
+  });
+
+  it('lists a branch made on disk after a refresh', async () => {
+    const s = await seed();
+    const history = await open(s);
+    s.fixture.git('branch', 'later', s.c1);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh({ force: true });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['later', 'main']);
+  });
+
+  it('gives null ref and name on a detached HEAD', async () => {
+    const s = await seed();
+    s.fixture.git('checkout', '-q', '--detach', 'HEAD~1');
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    expect(history.branch.value).toEqual({ ref: null, name: null, hash: s.c2 });
+  });
+
+  it('follows the folder permission: unknown, then granted', async () => {
+    const s = await seed();
+    const history = connected(s, signal<Project | null>(s.next), {
+      folders: writable(s),
+    });
+    expect(history.writeAccess.value).toBe('unknown');
+    expect(history.canWrite.value).toBe(false);
+    await history.connect();
+    await history.idle();
+    expect(history.writeAccess.value).toBe('granted');
+    expect(history.canWrite.value).toBe(true);
+  });
+
+  it('is not writable when the folder says unavailable or denied; prompt can ask', async () => {
+    const s = await seed();
+    const result: RepoFolderResult = { status: 'ok', root: s.memory, path: ['projeto'] };
+    const expected = [
+      ['unavailable', false],
+      ['denied', false],
+      ['prompt', true],
+    ] as const;
+    for (const [can, writes] of expected) {
+      const history = connected(s, signal<Project | null>(s.next), {
+        folders: fakeFolders(result, { can }),
+      });
+      await history.connect();
+      expect(history.writeAccess.value).toBe(can);
+      expect(history.canWrite.value).toBe(writes);
+    }
+  });
+
+  it('shows the new branch even when a reload that began before the write is in flight', async () => {
+    const s = await seed();
+    let gate: Promise<void> | null = null;
+    let release = (): void => undefined;
+    let stale: MemoryDirectory | null = null;
+    const base = writable(s);
+    const folders: GitRepoFolders = {
+      ...base,
+      // The slow reload read the repository before the write: it holds the old copy.
+      locate: async () => {
+        if (!gate) return { status: 'ok', root: s.memory, path: ['projeto'] };
+        stale ??= await s.fixture.toMemory();
+        const root = stale;
+        await gate;
+        return { status: 'ok', root, path: ['projeto'] };
+      },
+    };
+    const history = connected(s, signal<Project | null>(s.next), { folders });
+    await history.connect();
+    await history.idle();
+    gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = history.refresh({ force: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const created = history.createBranch({
+      name: 'during',
+      from: { kind: 'current' },
+      switchTo: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    gate = null;
+    release();
+    await Promise.all([slow, created]);
+    await history.idle();
+    expect(history.branch.value?.name).toBe('during');
+    expect(history.branches.value.local.map((b) => b.name)).toContain('during');
+  });
+
+  it('creates a branch at HEAD without switching', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'feature/x',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'feature/x', switched: false });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual([
+      'feature/x',
+      'main',
+    ]);
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '-v')).toMatch(
+      new RegExp(`feature/x\\s+${s.c3.slice(0, 7)}`),
+    );
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+  });
+
+  it('switches HEAD to the new branch when asked, from the current commit', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'topic',
+      from: { kind: 'current' },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'topic', switched: true });
+    expect(history.branch.value?.name).toBe('topic');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('topic');
+  });
+
+  it('never switches when created from another commit', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'old',
+      from: { kind: 'commit', hash: s.c1 },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'old', switched: false });
+    expect(history.branch.value?.name).toBe('main');
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'old').trim()).toBe(s.c1);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+  });
+
+  it('answers an unknown commit with error', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'ghost',
+      from: { kind: 'commit', hash: 'f'.repeat(40) },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'error' });
+  });
+
+  it('refuses an invalid name and an existing one, writing nothing', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const bad = await history.createBranch({
+      name: 'a b',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(bad).toEqual({ status: 'invalid', error: { rule: 'space', name: 'a b' } });
+    const same = await history.createBranch({
+      name: 'main',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(same).toEqual({ status: 'invalid', error: { rule: 'exists', name: 'main' } });
+    expect(history.branches.value.local.map((b) => b.name)).toEqual(['main']);
+  });
+
+  it('answers permission and writes nothing when the write permission is refused', async () => {
+    const s = await seed();
+    const history = await open(s, false);
+    const outcome = await history.createBranch({
+      name: 'nope',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'permission' });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('branch', '--list', 'nope').trim()).toBe('');
+  });
+
+  it('asks for the permission before anything else is awaited', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const allow = vi.fn(async () => true);
+    const folders = { ...writable(s), allowWrite: allow };
+    const again = connected(s, signal<Project | null>(s.next), { folders });
+    await again.connect();
+    const pending = again.createBranch({
+      name: 'sync',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(allow).toHaveBeenCalledTimes(1);
+    await pending;
+    expect(history).toBeDefined();
+  });
+
+  it('refuses on a repository with index.lock', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const git = history.repo()?.gitDir;
+    if (!git) throw new Error('no repo');
+    await git.getFileHandle('index.lock', { create: true });
+    const outcome = await history.createBranch({
+      name: 'locked',
+      from: { kind: 'current' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'index-lock' },
+    });
+  });
+});
+
+describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', () => {
+  const AUTHOR = { name: 'Bia Lima', email: 'bia@example.com' };
+
+  /** `main` is at c3; `other` branches at c2 and adds a file outside the project. */
+  async function branched() {
+    const s = await seed();
+    s.fixture.git('checkout', '-q', '-b', 'other', s.c2);
+    const other = s.fixture.commit('other work', { 'notes.txt': 'n\n' });
+    s.fixture.git('checkout', '-q', 'main');
+    s.memory = await s.fixture.toMemory();
+    return { s, other };
+  }
+
+  function mergeHistory(s: Seed, allow = true) {
+    const adopted: Project[] = [];
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      merge: {
+        proposals: {
+          get: () => null,
+          create: async (proposal) => ({ ok: true, proposal }),
+          remove: async () => ({ ok: false, error: 'unknown-proposal' }),
+        },
+        adoptProject: async (project) => {
+          adopted.push(project);
+          return { ok: true, revision: project.revision };
+        },
+      },
+    });
+    return { history, adopted };
+  }
+
+  it('is null and unblocked with no merge', async () => {
+    const { s } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+  });
+
+  it('sees a merge started in the terminal on Refresh: its branch, no Discard, New branch and Merge blocked', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    s.fixture.git('merge', '-q', '--no-ff', '--no-commit', 'other');
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    expect(history.mergeInProgress.value).toEqual({
+      mergeHead: other,
+      branchLabel: 'other',
+      subject: "Merge branch 'other'",
+      ownMerge: false,
+      proposalId: null,
+    });
+    expect(history.branchActionsBlocked.value).toBe(true);
+    expect(await history.discardMerge()).toEqual({ status: 'not-own' });
+  });
+
+  it('Prepare merge starts the app’s own merge, then Commit merge ends it with a merge commit', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    const prepared = await history.prepareMerge(candidate);
+    expect(prepared).toMatchObject({
+      status: 'prepared',
+      noConflict: true,
+      conflicts: 0,
+    });
+    expect(history.mergeInProgress.value).toMatchObject({
+      branchLabel: 'other',
+      ownMerge: true,
+      proposalId: null,
+      mergeHead: other,
+    });
+    expect(history.branchActionsBlocked.value).toBe(true);
+    const plan = await history.commitPlan();
+    if (plan.status !== 'plan') throw new Error(plan.status);
+    expect(plan.plan.merge?.message).toBe("Merge branch 'other' into main");
+    const outcome = await history.commitMerge({
+      message: plan.plan.merge?.message ?? '',
+      author: AUTHOR,
+    });
+    if (outcome.status !== 'committed') throw new Error(JSON.stringify(outcome));
+    await history.idle();
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+    // The list only has commits that changed the project folder: this merge changed none.
+    expect(history.branch.value?.hash).toBe(outcome.hash);
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('log', '-1', '--format=%P').trim().split(' ')).toEqual([
+      s.c3,
+      other,
+    ]);
+    s.fixture.git('fsck', '--strict');
+    s.fixture.git('status', '--porcelain=v2');
+    expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
+  });
+
+  it('Discard merge undoes the app’s own merge and unblocks the branch actions', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    await history.prepareMerge(candidate);
+    expect(history.mergeInProgress.value?.ownMerge).toBe(true);
+    expect(await history.discardMerge()).toEqual({ status: 'discarded' });
+    expect(history.mergeInProgress.value).toBeNull();
+    expect(history.branchActionsBlocked.value).toBe(false);
+    await s.fixture.fromMemory(s.memory);
+    s.fixture.git('status', '--porcelain=v2');
+    expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(s.fixture.git('rev-parse', 'HEAD').trim()).toBe(s.c3);
+  });
+
+  it('asks the handle the writes go through, not only the stored one, and writes nothing when it refuses', async () => {
+    const { s, other } = await branched();
+    let requests = 0;
+    // The browser's permission of the repository folder the writer uses: "prompt", and the person says no.
+    Object.assign(s.memory, {
+      isSameEntry: async () => false,
+      queryPermission: async () => 'prompt',
+      requestPermission: async () => {
+        requests++;
+        return 'denied';
+      },
+    });
+    const { history } = mergeHistory(s, true);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    expect(await history.prepareMerge(candidate)).toEqual({ status: 'permission' });
+    expect(requests).toBe(1);
+    expect(history.mergeInProgress.value).toBeNull();
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
+    expect(s.fixture.git('rev-parse', 'HEAD').trim()).toBe(s.c3);
+  });
+
+  it('goes on when the handle the writes go through is granted by the request', async () => {
+    const { s, other } = await branched();
+    let granted = false;
+    Object.assign(s.memory, {
+      isSameEntry: async () => false,
+      queryPermission: async () => (granted ? 'granted' : 'prompt'),
+      requestPermission: async () => {
+        granted = true;
+        return 'granted';
+      },
+    });
+    const { history } = mergeHistory(s, true);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    const outcome = await history.prepareMerge(candidate);
+    expect(outcome.status).toBe('prepared');
+    expect(granted).toBe(true);
+  });
+
+  it('writes nothing without the folder permission', async () => {
+    const { s, other } = await branched();
+    const { history } = mergeHistory(s, false);
+    await history.connect();
+    await history.idle();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    expect(await history.prepareMerge(candidate)).toEqual({ status: 'permission' });
+    expect(await history.discardMerge()).toEqual({ status: 'permission' });
+    expect(history.mergeInProgress.value).toBeNull();
+  });
+
+  it('answers error, not a throw, when the merge deps were not given', async () => {
+    const { s, other } = await branched();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders(
+        { status: 'ok', root: s.memory, path: ['projeto'] },
+        { can: 'granted', allow: true },
+      ),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    const candidate = {
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    };
+    expect(await history.prepareMerge(candidate)).toEqual({ status: 'error' });
   });
 });

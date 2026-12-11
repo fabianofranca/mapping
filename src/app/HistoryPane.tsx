@@ -1,4 +1,4 @@
-import { HistoryRefreshButton, HistoryWindow } from '../ui/history/HistoryWindow';
+import { HistoryWindow } from '../ui/history/HistoryWindow';
 import { useEditor } from '../ui/EditorContext';
 import { openProject } from './controller';
 import { historyView, projectHistory } from './historyView';
@@ -19,13 +19,4 @@ function useVisibleHistory() {
   const view = historyView.value;
   const visible = view === null ? editor === base : editor === view;
   return base && visible ? projectHistory(base) : null;
-}
-
-/**
- * The History window's header action (stage #3742, decision 5): **Refresh**, only while the
- * repository is connected, disabled while a reload runs.
- */
-export function HistoryHeaderActions() {
-  const history = useVisibleHistory();
-  return history ? <HistoryRefreshButton history={history} /> : null;
 }

@@ -286,6 +286,17 @@ export interface ExternalConflict {
  */
 export type SyncResult = 'unchanged' | 'reloaded' | 'conflict' | 'busy';
 
+/**
+ * Why `adoptProject` did not adopt: `read-only` (locked project or newer format), `busy` (a gesture in
+ * progress, or the session closed), `conflict` (the file changed from outside: nothing was written and the
+ * conflict dialog opens), `write-failed` (the storage refused the write; the error goes to Diagnostics).
+ */
+export type AdoptProjectError = 'read-only' | 'busy' | 'conflict' | 'write-failed';
+
+export type AdoptProjectResult =
+  | { readonly ok: true; readonly revision: number }
+  | { readonly ok: false; readonly error: AdoptProjectError };
+
 export interface CollectedFiles extends ProjectFiles {
   /** Images of the project whose file is not in storage (they stay out of the zip). */
   readonly missingImages: readonly string[];
@@ -404,6 +415,16 @@ export interface ProjectSession {
    * failure becomes `conflict.reloadFailed` (on `reload`) or `saveStatus === 'error'` (on `keep`).
    */
   resolveConflict(choice: 'reload' | 'keep'): Promise<void>;
+  /**
+   * Makes `project` the session's project and writes it to `mapping.json` (git write, decision 27), in the
+   * session's queue (after the saves already queued). It loads it as a reload does: the undo history and
+   * the pending local changes are discarded and `reloads` ticks (the views keep their selection where it
+   * still exists). The file is checked first like any save (`revision` and content): if it changed from
+   * outside, nothing is written (`conflict`, and the conflict dialog opens). It writes `revision` = the
+   * larger of (the file's revision + 1) and `project.revision`. The images and packages the project cites
+   * must already be in the folder. Never rejects; refuses in a read-only session.
+   */
+  adoptProject(project: Project): Promise<AdoptProjectResult>;
   /** Imports the images: writes each file and adds it to the project (one undo entry each). */
   addImages(files: readonly File[], options?: AddImagesOptions): Promise<AddImagesResult>;
   /**
@@ -1163,7 +1184,7 @@ export function openSession(options: SessionOptions): ProjectSession {
    * Once the `mapping.json` is written, the save counts as done: a cleanup failure goes to
    * Diagnostics (`session.cleanup`) and the next save tries again.
    */
-  const writeProject = async (p: Project) => {
+  const writeProject = async (p: Project, minRevision = 0) => {
     wrotePackage = false;
     await assertWritable();
     let wrote = false;
@@ -1206,7 +1227,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     if (jobs.length > 0 || wrotePackage) wrote = true;
     // The writes above take time: checks again before overwriting the file.
     if (wrote) await assertWritable();
-    const revision = disk.revision + 1;
+    const revision = Math.max(disk.revision + 1, minRevision);
     const text = serialize({ ...fileOf(p), revision });
     await storage.saveMapping(text);
     disk = { revision, text, lastModified: await statMapping() };
@@ -1707,6 +1728,45 @@ export function openSession(options: SessionOptions): ProjectSession {
     }
   };
 
+  /** The `adoptProject` job: check, write `mapping.json`, then swap the project as a reload does. */
+  const adoptProjectJob = async (project: Project): Promise<AdoptProjectResult> => {
+    if (store.readOnly.peek() || !store.project.peek())
+      return { ok: false, error: 'read-only' };
+    const busy = () => closed || store.gestureActive.peek();
+    if (busy()) return { ok: false, error: 'busy' };
+    try {
+      await writeProject(project, project.revision);
+    } catch (e) {
+      if (e instanceof ExternalChangeError) return { ok: false, error: 'conflict' };
+      reportError('session.adoptProject', e);
+      return { ok: false, error: 'write-failed' };
+    }
+    // The write is awaited: the session may have closed or a gesture started meanwhile.
+    if (busy()) return { ok: false, error: 'busy' };
+    const revision = disk.revision;
+    const adopted = { ...project, revision };
+    const text = disk.text ?? serialize(adopted);
+    const modified = disk.lastModified;
+    await adopt(
+      {
+        ok: true,
+        project: adopted,
+        readOnly: false,
+        migratedFrom: null,
+        discardedUrlTemplates: [],
+        discardedInherit: [],
+        text,
+        libraryIssues: libraryIssues.peek(),
+      },
+      modified,
+    );
+    await checkImages(true);
+    return { ok: true, revision };
+  };
+
+  const adoptProject = (project: Project): Promise<AdoptProjectResult> =>
+    saver.enqueue(() => adoptProjectJob(project));
+
   const resolveConflict = async (choice: 'reload' | 'keep') => {
     if (!conflict.peek()) return;
     if (choice === 'keep') {
@@ -1788,6 +1848,7 @@ export function openSession(options: SessionOptions): ProjectSession {
         store.gestureActive.peek() ||
         proposals.writing()),
     resolveConflict,
+    adoptProject,
 
     async addImages(files, addOptions = {}) {
       const added: string[] = [];

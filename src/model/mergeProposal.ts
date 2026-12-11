@@ -1,8 +1,11 @@
+import { packageDirOf } from './libraryPackage';
+import type { Project } from './types';
 import type { MergeKept, MergeResult } from './projectMerge';
 import {
   PROPOSAL_FORMAT,
   PROPOSAL_MERGE_FORMAT_VERSION,
   PROPOSAL_STYLES_FORMAT_VERSION,
+  type Change,
   type Proposal,
 } from './proposal';
 import { usesStyles } from './proposalStyles';
@@ -60,5 +63,67 @@ export function buildMergeProposal(
     merge: {
       kept: result.kept.map((k) => ({ entity: k.entity, id: k.id, field: k.field })),
     },
+  };
+}
+
+/** The three versions git hands a merge, as projects. */
+export type MergeSides = Record<'base' | 'ours' | 'theirs', Project>;
+
+/** `merge-<yyyyMMdd-HHmmss>-<suffix>` (UTC): with a 4-hex suffix it matches `PROPOSAL_ID_RE`. */
+export function mergeProposalId(now: Date, suffix: string): string {
+  const stamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  return `merge-${stamp}-${suffix}`;
+}
+
+/** `images/<stem>-<id>.<ext>`: the name theirs' image has inside the proposal (and, once accepted, in the project). */
+export function copiedImageName(file: string, containerId: string): string {
+  const trimmed = file.replace(/\/+$/, '');
+  const base = trimmed.slice(trimmed.lastIndexOf('/') + 1);
+  const dot = base.lastIndexOf('.');
+  // A leading dot (`.hidden`) is not an extension; neither is `..`.
+  const ext = dot > 0 && base !== '..' ? base.slice(dot) : '';
+  return `images/${base.slice(0, base.length - ext.length)}-${containerId}${ext}`;
+}
+
+/** The package folders (`specs/<folder>`) of the library changes that carry files. */
+export function packageFoldersOf(conflicts: readonly Change[]): string[] {
+  const folders = new Set<string>();
+  for (const c of conflicts) {
+    if (c.entity !== 'specialization' || c.kind === 'remove') continue;
+    const file = (c.to as { file?: unknown } | null)?.file;
+    const folder = typeof file === 'string' ? packageDirOf(file) : null;
+    if (folder !== null) folders.add(folder);
+  }
+  return [...folders];
+}
+
+/** Does the merge keep something a proposal could carry if theirs' files came with it? */
+export const wantsFiles = (result: Pick<MergeResult, 'kept'>): boolean =>
+  result.kept.some(
+    (k) =>
+      k.entity === 'specialization' || k.entity === 'image' || k.entity === 'iconPack',
+  );
+
+/**
+ * A pack whose file one side could not give is unknown on every side: with content on the others it would show as
+ * "every icon removed" on that one, a bogus change (and a bogus conflict) the merge must not make.
+ */
+export function withAgreedPacks(sides: MergeSides): MergeSides {
+  const unknown = new Set<string>();
+  for (const project of Object.values(sides)) {
+    for (const pack of project.iconPacks ?? [])
+      if (pack.icons === null) unknown.add(pack.id);
+  }
+  if (unknown.size === 0) return sides;
+  const blank = (project: Project): Project => ({
+    ...project,
+    iconPacks: project.iconPacks?.map((pack) =>
+      unknown.has(pack.id) ? { ...pack, icons: null } : pack,
+    ),
+  });
+  return {
+    base: blank(sides.base),
+    ours: blank(sides.ours),
+    theirs: blank(sides.theirs),
   };
 }

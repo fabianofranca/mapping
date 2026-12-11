@@ -3,18 +3,23 @@ import { dirname, posix, resolve } from 'node:path';
 import {
   PROPOSALS_DIR,
   buildMergeProposal,
+  copiedImageName,
   changeImageFile,
   deserialize,
   isProposalIconPackFile,
   mergeProjects,
-  packageDirOf,
+  mergeProposalId as mergeProposalIdWith,
+  packageFoldersOf,
   packageWithinLimits,
   serialize,
+  wantsFiles,
+  withAgreedPacks,
   withPackIcons,
   type Change,
   type JsonValue,
   type MergeKept,
   type MergeResult,
+  type MergeSides as Sides,
   type Project,
 } from '../src/model';
 import type { MergeDriverArgs } from './args';
@@ -194,8 +199,7 @@ function unreadable(
 
 /** `merge-<yyyyMMdd-HHmmss>-<4 hex>` (UTC): matches `PROPOSAL_ID_RE`. */
 export function mergeProposalId(now: Date): string {
-  const stamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  return `merge-${stamp}-${randomBytes(2).toString('hex')}`;
+  return mergeProposalIdWith(now, randomBytes(2).toString('hex'));
 }
 
 const keptText = (k: MergeKept): string =>
@@ -250,8 +254,6 @@ function lazyCommits(
   };
 }
 
-type Sides = Record<'base' | 'ours' | 'theirs', Project>;
-
 /**
  * The project with the content of each icon pack read from `commit` (the pack files are not in `mapping.json`);
  * a pack git cannot give stays with no content. With no commit, or no pack, it is the project itself.
@@ -270,30 +272,6 @@ async function withSidePacks(
     if (blob !== null) texts.set(pack.file, blob.toString('utf8'));
   }
   return withPackIcons(project, texts);
-}
-
-/**
- * A pack whose file one side could not give is unknown on every side: with content on the others it would show as
- * "every icon removed" on that one, a bogus change (and a bogus conflict) the merge must not make.
- */
-function withAgreedPacks(sides: Sides): Sides {
-  const unknown = new Set<string>();
-  for (const project of Object.values(sides)) {
-    for (const pack of project.iconPacks ?? [])
-      if (pack.icons === null) unknown.add(pack.id);
-  }
-  if (unknown.size === 0) return sides;
-  const blank = (project: Project): Project => ({
-    ...project,
-    iconPacks: project.iconPacks?.map((pack) =>
-      unknown.has(pack.id) ? { ...pack, icons: null } : pack,
-    ),
-  });
-  return {
-    base: blank(sides.base),
-    ours: blank(sides.ours),
-    theirs: blank(sides.theirs),
-  };
 }
 
 /** Reads the three sides with their libraries; or the line that says why the driver stops. */
@@ -326,24 +304,6 @@ const NO_FILES: MergeProposalFiles = {
   packages: new Map(),
   iconPacks: new Map(),
 };
-
-/** `images/<stem>-<id>.<ext>`: the name theirs' image has inside the proposal (and, once accepted, in the project). */
-function copiedImageName(file: string, containerId: string): string {
-  const ext = posix.extname(file);
-  return `images/${posix.basename(file, ext)}-${containerId}${ext}`;
-}
-
-/** The package folders (`specs/<folder>`) of the library changes that carry files. */
-function packageFoldersOf(conflicts: readonly Change[]): string[] {
-  const folders = new Set<string>();
-  for (const c of conflicts) {
-    if (c.entity !== 'specialization' || c.kind === 'remove') continue;
-    const file = (c.to as { file?: unknown } | null)?.file;
-    const folder = typeof file === 'string' ? packageDirOf(file) : null;
-    if (folder !== null) folders.add(folder);
-  }
-  return [...folders];
-}
 
 /** Theirs' files of one package folder, by path from the project folder; `null` when git cannot give them whole. */
 async function copyPackage(
@@ -426,13 +386,6 @@ async function copyTheirsFiles(
   if (iconPacks === null) return null;
   return { conflicts: rewritten, files: { images, packages, iconPacks } };
 }
-
-/** Does the merge keep something a proposal could carry if theirs' files came with it? */
-const wantsFiles = (result: MergeResult): boolean =>
-  result.kept.some(
-    (k) =>
-      k.entity === 'specialization' || k.entity === 'image' || k.entity === 'iconPack',
-  );
 
 interface Planned {
   readonly result: MergeResult;

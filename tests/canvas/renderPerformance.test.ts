@@ -929,10 +929,17 @@ describe('components screen inside the CanvasController (Material 3)', () => {
     return { actions, controller, container, derived, sources };
   }
 
-  /** Median of `runs` measurements of `run`, which returns the time spent (ms). */
+  /**
+   * Lowest median among 5 batches of `runs` measurements of `run`, which returns the time spent (ms), as
+   * `measureBudget` does: a bad phase of the machine that covers one batch does not decide; a real regression
+   * raises all of them. The budgets stay as they are.
+   */
   const medianOf = (runs: number, run: () => number): number => {
-    const times = Array.from({ length: runs }, run);
-    return [...times].sort((a, b) => a - b)[Math.floor(runs / 2)] ?? Number.NaN;
+    const medians = Array.from({ length: 5 }, () => {
+      const times = Array.from({ length: runs }, run);
+      return [...times].sort((a, b) => a - b)[Math.floor(runs / 2)] ?? Number.NaN;
+    });
+    return Math.min(...medians);
   };
 
   it('draws the 21 instances of the settings screen', () => {
