@@ -248,3 +248,76 @@ describe('validateLibrary with a branching runs table template (#3161)', () => {
     expect(report.errors.map((e) => e.code)).toContain('library.repeatNotTable');
   });
 });
+
+describe('validateLibrary with a runs table inside a repeat (stage #4134)', () => {
+  const rowsComponent = (item: Raw = {}): Raw => ({
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'doc',
+    name: 'Doc',
+    size: { width: 200, height: 60 },
+    preview: { groups: [{ name: 'Color', options: [{ value: 'Black' }] }] },
+    template: {
+      type: 'frame',
+      children: [
+        {
+          type: 'repeat',
+          field: 'groups',
+          template: {
+            type: 'frame',
+            children: [
+              {
+                type: 'text',
+                runs: [
+                  { text: { $field: 'name' } },
+                  {
+                    field: 'options',
+                    template: { text: { $field: 'value' } },
+                    ...item,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  const nestedSpec = (raw: Raw): void => {
+    raw.formatVersion = 34;
+    raw.layers[0].annotationTypes[0].fields = [
+      {
+        key: 'groups',
+        type: 'table',
+        columns: [
+          { key: 'name', type: 'string' },
+          { key: 'options', type: 'table', columns: [{ key: 'value', type: 'string' }] },
+        ],
+      },
+    ];
+  };
+  const AT_ITEM = 'template.children[0].template.children[0].runs[1]';
+
+  it('a runs table over a sub-table of the row passes', () => {
+    expect(validate(rowsComponent(), nestedSpec).errors).toEqual([]);
+  });
+
+  it('a column that is not a table is library.repeatNotTable, at the item field', () => {
+    const report = validate(rowsComponent({ field: 'name' }), nestedSpec);
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.repeatNotTable',
+      `${AT_ITEM}.field`,
+    ]);
+  });
+
+  it('a name that is neither a column nor a field is library.repeatRowUnknownColumn, in the template', () => {
+    const report = validate(
+      rowsComponent({ template: { text: { $field: 'nope' } } }),
+      nestedSpec,
+    );
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.repeatRowUnknownColumn',
+      `${AT_ITEM}.template.text.$field`,
+    ]);
+  });
+});

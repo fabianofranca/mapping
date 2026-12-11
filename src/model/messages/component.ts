@@ -98,7 +98,6 @@ export const componentMessages = {
   'component.textAndRuns': 'text and runs together: use one or the other',
   'component.textAndIcon': 'text and icon together: use one or the other',
   'component.baselineShiftInvalid': 'expected a number or a percentage ("33%")',
-  'component.runsTableInRepeat': 'a runs table cannot be inside a repeat',
   'component.fitSizesRequired': 'required with fit "shrink"',
   'component.fitSizesCount': 'expected a list of 1 to {max} sizes',
   'component.fitSizesOrder': 'expected sizes from the largest to the smallest',
