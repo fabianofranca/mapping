@@ -1,4 +1,4 @@
-# Harness audit, cheap part — [Não lançado] (épico `epic/harness-audit-cheap`)
+# Harness audit, cheap part — 2026-12-11 (épico `epic/harness-audit-cheap`)
 
 ## Pendências
 

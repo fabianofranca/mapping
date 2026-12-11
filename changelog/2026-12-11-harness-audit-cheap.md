@@ -1,4 +1,4 @@
-# Harness audit, cheap part — [Não lançado] (épico `epic/harness-audit-cheap`, PR #0, MCP unchanged, schema v30 unchanged)
+# Harness audit, cheap part — 2026-12-11 (épico `epic/harness-audit-cheap`, PR #5082, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
