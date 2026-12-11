@@ -5,6 +5,7 @@ import {
   readIndexModified,
   updateRef,
   withLock,
+  writeConfigUnder,
   writeGitFileUnder,
   writeIndexFile,
 } from '../../src/storage/git/gitFiles';
@@ -336,5 +337,57 @@ describe('a missing file, as the browser and Node report it', () => {
         : real(name, options);
     const result = await withLock(dir, ['index'], async () => ({ ok: true, value: 1 }));
     expect(result).toEqual({ ok: true, value: 1 });
+  });
+});
+
+describe('writeConfigUnder (decision 21 of stage #5063)', () => {
+  const dirWith = (config: string | null): MemoryDirectory => {
+    const dir = gitDir();
+    if (config !== null) dir.files.set('config', new Blob([text(config)]));
+    return dir;
+  };
+
+  it('replaces the config when it still holds the bytes the caller read, creating no config.lock', async () => {
+    const creates: string[] = [];
+    const git = chromeGitPolicy(dirWith('[core]\n'), creates, true);
+    const result = await writeConfigUnder(git, text('[core]\n'), text('[core]\n[x]\n'));
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(
+      new TextDecoder().decode((await readGitFile(git, ['config'])) as Uint8Array),
+    ).toBe('[core]\n[x]\n');
+    expect(creates).not.toContain('config.lock');
+  });
+
+  it('refuses locked for a config.lock that exists and never removes it', async () => {
+    const dir = dirWith('[core]\n');
+    dir.files.set('config.lock', new Blob([LOCK_TEXT]));
+    const result = await writeConfigUnder(dir, text('[core]\n'), text('new'));
+    expect(result).toEqual({
+      ok: false,
+      refusal: { kind: 'locked', file: 'config.lock' },
+    });
+    expect(dir.files.has('config.lock')).toBe(true);
+    expect(
+      new TextDecoder().decode((await readGitFile(dir, ['config'])) as Uint8Array),
+    ).toBe('[core]\n');
+  });
+
+  it('compares the bytes first: a config that changed refuses ref-moved and writes nothing', async () => {
+    const dir = dirWith('[core]\n\ta = 2\n');
+    const result = await writeConfigUnder(dir, text('[core]\n'), text('new'));
+    expect(result).toEqual({ ok: false, refusal: { kind: 'ref-moved', ref: 'config' } });
+    expect(
+      new TextDecoder().decode((await readGitFile(dir, ['config'])) as Uint8Array),
+    ).toBe('[core]\n\ta = 2\n');
+  });
+
+  it('creates the file when there was none, and refuses when one appeared', async () => {
+    expect(await writeConfigUnder(dirWith(null), null, text('x'))).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(await writeConfigUnder(dirWith('y'), null, text('x'))).toMatchObject({
+      ok: false,
+    });
   });
 });

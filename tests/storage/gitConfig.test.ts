@@ -4,7 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseGitConfig, readConfigSettings } from '../../src/storage/git/config';
+import {
+  parseGitConfig,
+  readConfigSettings,
+  trackingMerge,
+  withBranchSection,
+  withoutBranchSection,
+} from '../../src/storage/git/config';
 
 const dir = mkdtempSync(join(tmpdir(), 'mapping-gitcfg-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -211,5 +217,94 @@ describe('readConfigSettings', () => {
     expect(settings.userName).toBe('Ana');
     expect(settings.fileMode).toBe(false);
     expect(settings.bare).toBe(false);
+  });
+});
+
+describe('branch sections (decisions 20 and 21 of stage #5063)', () => {
+  const BASE =
+    '[core]\n\tfilemode = true\n[remote "origin"]\n\turl = x\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n';
+
+  it('appends a tab-indented section that real git reads', () => {
+    const text = withBranchSection(BASE, 'feature/x', 'origin', 'refs/heads/feature/x');
+    expect(text).toBe(
+      `${BASE}[branch "feature/x"]\n\tremote = origin\n\tmerge = refs/heads/feature/x\n`,
+    );
+    const real = realGit(text, 'branch.feature/x.merge');
+    expect(real.value).toBe('refs/heads/feature/x');
+    expect(realGit(text, 'branch.feature/x.remote').value).toBe('origin');
+  });
+
+  it('adds the missing newline and builds a section in an empty file', () => {
+    expect(withBranchSection('[core]\n\ta = 1', 'x', 'o', 'refs/heads/x')).toBe(
+      '[core]\n\ta = 1\n[branch "x"]\n\tremote = o\n\tmerge = refs/heads/x\n',
+    );
+    expect(withBranchSection('', 'x', 'o', 'refs/heads/x')).toBe(
+      '[branch "x"]\n\tremote = o\n\tmerge = refs/heads/x\n',
+    );
+  });
+
+  it('never doubles the keys of an earlier section of the same header', () => {
+    const once = withBranchSection(BASE, 'x', 'origin', 'refs/heads/x');
+    const twice = withBranchSection(once, 'x', 'upstream', 'refs/heads/x');
+    expect(twice.match(/\[branch "x"\]/g)).toHaveLength(1);
+    expect(realGit(twice, 'branch.x.remote').value).toBe('upstream');
+  });
+
+  it('removes every exact section and returns it, keeping every other byte', () => {
+    const text = `${BASE}[branch "x"]\n\tremote = origin\n\tmerge = refs/heads/x\n# note\n[branch "y"]\n\tremote = origin\n[branch "x"]\n\trebase = true\n[user]\n\tname = Ana\n`;
+    const out = withoutBranchSection(text, 'x');
+    expect(out.text).toBe(
+      `${BASE}[branch "y"]\n\tremote = origin\n[user]\n\tname = Ana\n`,
+    );
+    expect(out.removed).toBe(
+      '[branch "x"]\n\tremote = origin\n\tmerge = refs/heads/x\n# note\n[branch "x"]\n\trebase = true\n',
+    );
+    expect(realGit(out.text, 'branch.y.remote').value).toBe('origin');
+    expect(realGit(out.text, 'branch.x.remote').value).toBeNull();
+  });
+
+  it('finds a section whose word git reads in another case', () => {
+    const text = '[Branch "x"]\n\tremote = a\n[core]\n\ta = 1\n';
+    expect(withoutBranchSection(text, 'x').text).toBe('[core]\n\ta = 1\n');
+    expect(
+      withBranchSection(text, 'x', 'o', 'refs/heads/x').match(/ranch "x"/g),
+    ).toHaveLength(1);
+  });
+
+  it('keeps a section with the name in another case and a subsection of another remote', () => {
+    const text =
+      '[branch "X"]\n\tremote = a\n[remote "x"]\n\turl = u\n[branch "x"]\n\tremote = b\n';
+    const out = withoutBranchSection(text, 'x');
+    expect(out.text).toBe('[branch "X"]\n\tremote = a\n[remote "x"]\n\turl = u\n');
+    expect(withoutBranchSection('[core]\n', 'x')).toEqual({
+      text: '[core]\n',
+      removed: null,
+    });
+  });
+
+  it('handles names with regex characters and a value continued over a line', () => {
+    const text =
+      '[branch "a.b+c"]\n\tdescription = one \\\n[not a header]\n[core]\n\ta = 1\n';
+    const out = withoutBranchSection(text, 'a.b+c');
+    expect(out.text).toBe('[core]\n\ta = 1\n');
+    expect(withoutBranchSection('[branch "axb+c"]\n', 'a.b+c').removed).toBeNull();
+  });
+
+  it('trackingMerge answers only for the default fetch refspec', () => {
+    const config = (fetch: string) =>
+      parseGitConfig(`[remote "origin"]\n\tfetch = ${fetch}\n`);
+    expect(
+      trackingMerge(config('+refs/heads/*:refs/remotes/origin/*'), 'origin', 'x/y'),
+    ).toBe('refs/heads/x/y');
+    expect(
+      trackingMerge(config('refs/heads/*:refs/remotes/origin/*'), 'origin', 'x'),
+    ).toBe('refs/heads/x');
+    expect(
+      trackingMerge(config('+refs/heads/main:refs/remotes/origin/main'), 'origin', 'x'),
+    ).toBeNull();
+    expect(
+      trackingMerge(config('+refs/heads/*:refs/remotes/other/*'), 'origin', 'x'),
+    ).toBeNull();
+    expect(trackingMerge(parseGitConfig(''), 'origin', 'x')).toBeNull();
   });
 });

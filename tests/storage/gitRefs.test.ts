@@ -10,6 +10,7 @@ import {
   readHeadFresh,
   readRefFresh,
   reflogLine,
+  switchHead,
   type RefWriteOptions,
 } from '../../src/storage/git/refs';
 import { openGitRepo, type GitRepo } from '../../src/storage/git/repo';
@@ -561,5 +562,71 @@ describe('moveBranch and HEAD.lock', () => {
     );
     expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
     expect(await readRefFresh(repo.gitDir, 'refs/heads/other')).toBe(second);
+  });
+});
+
+describe('switchHead against real git', () => {
+  it('points HEAD at the branch with git’s checkout line in logs/HEAD, leaving the branch’s reflog alone', async () => {
+    const { fixture, root, repo, first } = await setup((f) => {
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const from = await repo.readHead();
+    const result = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from,
+      options: OPTIONS,
+    });
+    expect(result).toEqual({ ok: true, value: undefined });
+    await fixture.fromMemory(root);
+    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/other');
+    expect(fixture.git('reflog', '-1').trim()).toMatch(
+      /HEAD@\{0\}: checkout: moving from main to other$/,
+    );
+    expect(await readHeadFresh(repo.gitDir)).toEqual({
+      ref: 'refs/heads/other',
+      hash: first,
+    });
+    expect(() => fixture.git('reflog', 'show', 'other')).not.toThrow();
+  });
+
+  it('names the commit when leaving a detached HEAD', async () => {
+    const { fixture, root, repo, first, second } = await setup((f) => {
+      f.git('checkout', '-q', '--detach', 'HEAD');
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const from = await repo.readHead();
+    expect(from.ref).toBeNull();
+    await switchHead(repo.gitDir, { name: 'other', hash: first, from, options: OPTIONS });
+    await fixture.fromMemory(root);
+    expect(fixture.git('reflog', '-1', '--format=%gs').trim()).toBe(
+      `checkout: moving from ${second} to other`,
+    );
+  });
+
+  it('refuses ref-moved when HEAD is not what the app read, and locked for HEAD.lock', async () => {
+    const { root, repo, first, second } = await setup((f) => {
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const moved = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from: { ref: 'refs/heads/main', hash: first },
+      options: OPTIONS,
+    });
+    expect(moved).toEqual({ ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } });
+    await replaceFile(repo.gitDir, 'HEAD.lock', new Uint8Array());
+    const locked = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from: { ref: 'refs/heads/main', hash: second },
+      options: OPTIONS,
+    });
+    expect(locked).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
+    expect(root).toBeDefined();
+    expect(await readHeadFresh(repo.gitDir)).toEqual({
+      ref: 'refs/heads/main',
+      hash: second,
+    });
   });
 });

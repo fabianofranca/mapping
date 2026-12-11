@@ -189,3 +189,27 @@ export async function writeGitFileUnder(
   await replaceFile(dir, name, bytes);
   return { ok: true, value: undefined };
 }
+
+/**
+ * Writes `.git/config` (decision 21 of stage #5063) **without creating `config.lock`**, which Chrome
+ * refuses directly in `.git` (GWF3, see `withLock`). The caller holds `index.lock`; a `config.lock`
+ * that exists (a terminal git is editing the file) stops the write with `locked` and is never
+ * removed. Compare-and-swap on the bytes the caller read (`null`: no file): a config that changed
+ * since refuses `ref-moved` for `config`. The swap is atomic, as in `writeGitFileUnder`.
+ */
+export async function writeConfigUnder(
+  git: DirectoryHandleLike,
+  expected: Uint8Array | null,
+  bytes: Uint8Array,
+): Promise<GitWriteResult> {
+  if (await fileOrNull(git, 'config.lock')) {
+    return { ok: false, refusal: { kind: 'locked', file: 'config.lock' } };
+  }
+  const current = await readGitFile(git, ['config']);
+  const same =
+    current === null || expected === null
+      ? current === expected
+      : current.length === expected.length && current.every((b, i) => b === expected[i]);
+  if (!same) return { ok: false, refusal: { kind: 'ref-moved', ref: 'config' } };
+  return writeGitFileUnder(git, ['config'], bytes);
+}
