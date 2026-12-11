@@ -24,6 +24,7 @@ import {
   type SaveStatus,
 } from '../storage/autosave';
 import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
+import type { CrossProjectNeed } from '../model/crossProjectPaste';
 import type { PasteTarget } from '../model/pasteItems';
 import type { PreparedImage } from '../storage/imageImport';
 import type { LocalPerspectiveStore } from '../storage/localPerspectives';
@@ -230,7 +231,20 @@ export type PasteError = StoreErrorCode | 'image-missing' | 'failed';
 /** The roots a paste or a duplicate created, or why nothing was pasted. */
 export type PasteOutcome =
   | { readonly ok: true; readonly value: readonly CopyRef[] }
-  | { readonly ok: false; readonly error: PasteError };
+  | {
+      readonly ok: false;
+      readonly error: PasteError;
+      /** What the target lacks, when a paste from another project was refused for it (the toast names it). */
+      readonly need?: CrossProjectNeed;
+    };
+
+/**
+ * Where a paste from another project reads the original image files (stage #3869, decision 2): read-only, and never
+ * the target's own storage. `null`: the file cannot be read. The app builds it from the source project's storage.
+ */
+export interface CopySource {
+  readImage(path: string): Promise<Blob | null>;
+}
 
 export interface AspectChange {
   readonly from: { readonly width: number; readonly height: number };
@@ -441,11 +455,15 @@ export interface ProjectSession {
    * container's, while the session keeps it), reserves a new unique name and writes the copy, reporting
    * `onProgress`; then the single store action pastes and the session saves at once. Any failure pastes nothing and
    * removes the files already written. The undo of a paste leaves its files to the orphan cleanup.
+   * With `source` (stage #3869, decision 11) the copy came from another project: the session first checks what the
+   * target lacks (a refusal writes no file and carries the `need`), reads each original through `source` instead of its
+   * own storage, and pastes with `foreign: true`.
    */
   pasteItems(
     snapshot: CopySnapshot,
     target: PasteTarget,
     onProgress?: (progress: PasteProgress) => void,
+    source?: CopySource,
   ): Promise<PasteOutcome>;
   /** Duplicates the items beside themselves (decision 12), copying the image files of the containers like `pasteItems`. */
   duplicateItems(
@@ -936,8 +954,10 @@ export function openSession(options: SessionOptions): ProjectSession {
   const copyImageFile = async (
     original: string,
     written: string[],
+    read: (path: string) => Promise<Blob | null>,
   ): Promise<string | null> => {
-    const blob = await readStoredImage(original).catch((e: unknown) => {
+    // `async`: a source that throws before it returns a promise is an unreadable file, not a failed paste.
+    const blob = await (async () => read(original))().catch((e: unknown) => {
       reportError('session.pasteItems', e);
       return null;
     });
@@ -958,38 +978,65 @@ export function openSession(options: SessionOptions): ProjectSession {
     if (store.reviewing.value) return { ok: false, error: 'reviewing' };
     return null;
   };
+  /** Copies every original under a new name, reporting the progress; `null` when one cannot be read (`written` has the rest). */
+  const copyOriginals = async (
+    originals: readonly string[],
+    written: string[],
+    read: (path: string) => Promise<Blob | null>,
+    onProgress: ((progress: PasteProgress) => void) | undefined,
+  ): Promise<ReadonlyMap<string, string> | null> => {
+    const files = new Map<string, string>();
+    for (const [i, original] of originals.entries()) {
+      onProgress?.({ current: i + 1, total: originals.length });
+      const copy = await copyImageFile(original, written, read);
+      if (copy === null) return null;
+      files.set(original, copy);
+    }
+    return files;
+  };
+  /** The store action after the files are written: the copies join `stored` first, and a refusal removes them. */
+  const applyPaste = async (
+    written: readonly string[],
+    apply: () => PasteOutcome,
+  ): Promise<PasteOutcome> => {
+    if (written.some((path) => !pendingFiles.has(path))) throw new Error('copy lost');
+    for (const path of written) stored.add(path);
+    const result = apply();
+    if (!result.ok) await removeWritten(written);
+    else if (written.length > 0) await saver.flush();
+    return result;
+  };
   /**
    * The paste's files and then its single store action (`apply`, given the map from each original file to its copy).
    * One at a time, like an import. Nothing is left on a failure: the copies written so far are removed. A copy joins
    * `stored` only right before `apply` (nothing awaits in between); one that a reload of the project removed while the
-   * paste went on (`adopt` clears `pendingFiles`) fails the paste.
+   * paste went on (`adopt` clears `pendingFiles`) fails the paste. `foreign` (a paste from another project, decision
+   * 11): its `refusal` runs before any file is read or written, and the originals come from its `read`.
    */
   const pasteWithFiles = async (
     originalsOf: () => readonly string[],
-    apply: (files: ReadonlyMap<string, string>) => ActionResult<readonly CopyRef[]>,
+    apply: (files: ReadonlyMap<string, string>) => PasteOutcome,
     onProgress: ((progress: PasteProgress) => void) | undefined,
+    foreign?: {
+      readonly read: (path: string) => Promise<Blob | null>;
+      readonly refusal: () => PasteOutcome | null;
+    },
   ): Promise<PasteOutcome> => {
-    const blocked = editBlock();
+    const blocked = editBlock() ?? foreign?.refusal() ?? null;
     if (blocked) return blocked;
     const written: string[] = [];
-    const files = new Map<string, string>();
     try {
-      const originals = originalsOf();
-      for (const [i, original] of originals.entries()) {
-        onProgress?.({ current: i + 1, total: originals.length });
-        const copy = await copyImageFile(original, written);
-        if (copy === null) {
-          await removeWritten(written);
-          return { ok: false, error: 'image-missing' };
-        }
-        files.set(original, copy);
+      const files = await copyOriginals(
+        originalsOf(),
+        written,
+        foreign?.read ?? readStoredImage,
+        onProgress,
+      );
+      if (files === null) {
+        await removeWritten(written);
+        return { ok: false, error: 'image-missing' };
       }
-      if (written.some((path) => !pendingFiles.has(path))) throw new Error('copy lost');
-      for (const path of written) stored.add(path);
-      const result = apply(files);
-      if (!result.ok) await removeWritten(written);
-      else if (written.length > 0) await saver.flush();
-      return result;
+      return await applyPaste(written, () => apply(files));
     } catch (e) {
       reportError('session.pasteItems', e);
       await removeWritten(written);
@@ -1933,11 +1980,29 @@ export function openSession(options: SessionOptions): ProjectSession {
       }
     },
 
-    pasteItems: (snapshot, target, onProgress) =>
+    pasteItems: (snapshot, target, onProgress, source) =>
       pasteWithFiles(
         () => distinctFiles(snapshot.containers),
-        (files) => actions.pasteItems(snapshot, target, files),
+        (files) => {
+          const result = actions.pasteItems(
+            snapshot,
+            target,
+            files,
+            source !== undefined,
+          );
+          if (result.ok || source === undefined) return result;
+          // A need that came up while the files were copied: the toast still names it.
+          const need = actions.pasteNeeds(snapshot);
+          return need === null ? result : { ...result, need };
+        },
         onProgress,
+        source && {
+          read: (path) => source.readImage(path),
+          refusal: () => {
+            const need = actions.pasteNeeds(snapshot);
+            return need === null ? null : { ok: false, error: need.code, need };
+          },
+        },
       ),
 
     duplicateItems: (refs, onProgress) =>
