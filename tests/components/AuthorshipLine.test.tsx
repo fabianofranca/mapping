@@ -62,10 +62,10 @@ describe('AuthorshipLine', () => {
   it('shows the stored name and initials when no profile has that email', () => {
     const { container } = render(
       <AuthorshipLine
-        created={{ by: { name: 'Zé Ninguém', email: 'z@x.org' }, at: AT }}
+        created={{ by: { name: 'Zed Nobody', email: 'z@x.org' }, at: AT }}
       />,
     );
-    expect(screen.getByText('Zé Ninguém')).toBeTruthy();
+    expect(screen.getByText('Zed Nobody')).toBeTruthy();
     expect(container.querySelector('.avatar')?.textContent).toBe('ZN');
   });
 
