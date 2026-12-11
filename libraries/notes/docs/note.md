@@ -13,9 +13,10 @@ A sticky note on the canvas, for what does not fit in a layer annotation: a comm
 - **Color** (optional): `yellow`, `blue`, `green`, `pink`, `orange` or `gray`. The fill and the text go together. Empty draws `yellow`. Only the sticky look reads it.
 - **Accent** (optional): the color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray (`#98A2B3`).
 - **Icon** (optional): an icon of the library's set, drawn in the chip before the style's name. Empty draws a dot.
+- **Author** (optional): `show` or `hide`. The sticky, light and dark looks end with a footer line, the creator's face and name, then the creation date; empty draws it. `hide` draws none. See "The author footer".
 - **Width** and **Height** (optional): the size of the marking, in the units of the component. Dragging its handles or typing them in Details writes them; empty draws the default size.
 
-The parts are drawn in this order: chip, title, text, rows, text after, links. A part with no value is not drawn and takes no room, so a note with only rows is just the table. The four look fields (Card, Color, Accent and Icon) sit together in the **Look** group of Details.
+The parts are drawn in this order: chip, title, text, rows, text after, links. A part with no value is not drawn and takes no room, so a note with only rows is just the table. The five look fields (Card, Color, Accent, Icon and Author) sit together in the **Look** group of Details.
 
 ## The looks
 
@@ -25,6 +26,10 @@ The parts are drawn in this order: chip, title, text, rows, text after, links. A
 | `light`   | A white card (`#FFFFFF`) with a thin border (`#D0D5DD`), radius 8 and the accent stripe on the left; ink `#1D2939`, keys `#475467`, links `#0B5BD3`.                                                                         |
 | `dark`    | A dark card (`#20262E`) with a thin border (`#3C4550`), radius 8 and the accent stripe; ink `#F2F4F7`, keys `#C9D1DA`, links `#8AB4FF`.                                                                                      |
 | `compact` | The light card with only the chip and the title on one line, ending in an ellipsis; nothing else is drawn. It is always 40 high: the Height field is ignored (and the vertical handles are off) while the card is `compact`. |
+
+## The author footer
+
+A note someone created ends with one line at the bottom of the card: the creator's face and name, then the date (`2026-03-05`). When someone else changed the note last, the line adds "edited by" and their name, or "edited" and the date when there is no name. The creator's own edits add nothing, and neither do moving or resizing the note. The line uses the look's secondary text color in a small size and ends in an ellipsis when it does not fit. It takes its room from the content above, which is cut as before, so the note's size is still its Width and Height. The compact look draws none, and a note without authorship (one made before the project recorded it) draws as it always did. Set **Author** to `hide` to leave the line out.
 
 The ink of every look passes 4.5:1 on its fill, links, code and chip included (a test proves it).
 

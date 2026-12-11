@@ -265,446 +265,113 @@
         "children": [
           {
             "type": "frame",
-            "name": "head",
-            "visible": { "$or": [{ "$has": "$style.name" }, { "$has": "title" }] },
-            "layout": {
-              "type": { "$if": { "$var": "compact" }, "then": "row", "else": "column" },
-              "gap": { "$if": { "$var": "compact" }, "then": 8, "else": 4 },
-              "align": { "$if": { "$var": "compact" }, "then": "center", "else": "start" }
-            },
+            "name": "body",
             "width": "fill",
-            "height": "hug",
+            "height": "fill",
+            "clip": true,
+            "layout": { "type": "column", "gap": 6 },
             "children": [
               {
                 "type": "frame",
-                "name": "chip",
-                "visible": { "$has": "$style.name" },
+                "name": "head",
+                "visible": { "$or": [{ "$has": "$style.name" }, { "$has": "title" }] },
                 "layout": {
-                  "type": "row",
-                  "gap": 6,
-                  "align": "center",
-                  "padding": [2, 8]
-                },
-                "cornerRadius": 10,
-                "fill": { "$var": "chipFill" },
-                "width": "hug",
-                "height": "hug",
-                "children": [
-                  {
-                    "type": "icon",
-                    "name": { "$field": "icon" },
-                    "color": { "$var": "accent" },
-                    "width": 14,
-                    "height": 14,
-                    "visible": { "$has": "icon" }
-                  },
-                  {
-                    "type": "ellipse",
-                    "name": "chip-dot",
-                    "width": 8,
-                    "height": 8,
-                    "fill": { "$var": "accent" },
-                    "visible": { "$not": { "$has": "icon" } }
-                  },
-                  {
-                    "type": "text",
-                    "name": "chip-name",
-                    "text": { "$field": "$style.name", "default": "" },
-                    "color": { "$var": "chipInk" },
-                    "font": {
-                      "size": 11,
-                      "weight": 600,
-                      "lineHeight": 14,
-                      "wrap": "none"
-                    },
-                    "width": "hug"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "name": "title",
-                "text": { "$field": "title" },
-                "color": { "$var": "ink" },
-                "width": "fill",
-                "font": {
-                  "size": 14,
-                  "weight": 700,
-                  "lineHeight": 20,
-                  "wrap": {
+                  "type": {
                     "$if": { "$var": "compact" },
-                    "then": "none",
-                    "else": "word"
+                    "then": "row",
+                    "else": "column"
                   },
-                  "ellipsis": { "$var": "compact" },
-                  "family": {
-                    "$if": { "$and": [{ "$var": "isCard" }, { "$var": "table" }] },
-                    "then": { "$token": "font-mono" },
-                    "else": { "$token": "font-sans" }
+                  "gap": { "$if": { "$var": "compact" }, "then": 8, "else": 4 },
+                  "align": {
+                    "$if": { "$var": "compact" },
+                    "then": "center",
+                    "else": "start"
                   }
                 },
-                "visible": { "$has": "title" }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "name": "text",
-            "width": "fill",
-            "color": { "$var": "ink" },
-            "font": { "size": 13, "weight": 400, "lineHeight": 18 },
-            "runs": [
-              {
-                "markdown": { "$field": "text" },
-                "code": {
-                  "family": "ui-monospace, Menlo, Consolas, monospace",
-                  "background": { "$var": "code" },
-                  "radius": 3,
-                  "padding": [0, 3]
-                },
-                "link": { "color": { "$var": "link" }, "decoration": "underline" }
-              }
-            ],
-            "visible": { "$and": [{ "$has": "text" }, { "$not": { "$var": "compact" } }] }
-          },
-          {
-            "type": "frame",
-            "name": "table",
-            "width": "fill",
-            "height": "hug",
-            "visible": { "$var": "table" },
-            "layout": { "type": "column" },
-            "children": [
-              {
-                "type": "frame",
-                "name": "colhead",
                 "width": "fill",
                 "height": "hug",
-                "visible": { "$var": "isCard" },
-                "layout": { "type": "row", "gap": 8, "padding": [0, 8, 4, 8] },
-                "stroke": {
-                  "color": { "$var": "rule" },
-                  "width": 1,
-                  "align": "inside",
-                  "sides": ["bottom"]
-                },
                 "children": [
                   {
-                    "type": "text",
-                    "name": "head-key",
-                    "text": "Key",
-                    "color": { "$var": "key" },
-                    "font": { "size": 11, "lineHeight": 16, "weight": 600 },
-                    "width": "fill",
-                    "weight": 3
+                    "type": "frame",
+                    "name": "chip",
+                    "visible": { "$has": "$style.name" },
+                    "layout": {
+                      "type": "row",
+                      "gap": 6,
+                      "align": "center",
+                      "padding": [2, 8]
+                    },
+                    "cornerRadius": 10,
+                    "fill": { "$var": "chipFill" },
+                    "width": "hug",
+                    "height": "hug",
+                    "children": [
+                      {
+                        "type": "icon",
+                        "name": { "$field": "icon" },
+                        "color": { "$var": "accent" },
+                        "width": 14,
+                        "height": 14,
+                        "visible": { "$has": "icon" }
+                      },
+                      {
+                        "type": "ellipse",
+                        "name": "chip-dot",
+                        "width": 8,
+                        "height": 8,
+                        "fill": { "$var": "accent" },
+                        "visible": { "$not": { "$has": "icon" } }
+                      },
+                      {
+                        "type": "text",
+                        "name": "chip-name",
+                        "text": { "$field": "$style.name", "default": "" },
+                        "color": { "$var": "chipInk" },
+                        "font": {
+                          "size": 11,
+                          "weight": 600,
+                          "lineHeight": 14,
+                          "wrap": "none"
+                        },
+                        "width": "hug"
+                      }
+                    ]
                   },
                   {
                     "type": "text",
-                    "name": "head-value",
-                    "text": "Value",
-                    "color": { "$var": "key" },
-                    "font": { "size": 11, "lineHeight": 16, "weight": 600 },
+                    "name": "title",
+                    "text": { "$field": "title" },
+                    "color": { "$var": "ink" },
                     "width": "fill",
-                    "weight": 4
-                  },
-                  {
-                    "type": "text",
-                    "name": "head-type",
-                    "text": { "$if": { "$var": "hasType" }, "then": "Type", "else": "" },
-                    "color": { "$var": "key" },
-                    "font": { "size": 11, "lineHeight": 16, "weight": 600 },
-                    "width": "fill",
-                    "weight": 2,
-                    "visible": { "$var": "extra" }
-                  },
-                  {
-                    "type": "text",
-                    "name": "head-required",
-                    "text": {
-                      "$if": { "$var": "hasReq" },
-                      "then": "Required",
-                      "else": ""
-                    },
-                    "color": { "$var": "key" },
-                    "font": { "size": 11, "lineHeight": 16, "weight": 600 },
-                    "width": 56,
-                    "visible": { "$var": "extra" }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "name": "rows",
-                "field": "rows",
-                "direction": "column",
-                "gap": 4,
-                "visible": { "$not": { "$var": "isCard" } },
-                "template": {
-                  "type": "frame",
-                  "name": "row",
-                  "width": "fill",
-                  "height": "hug",
-                  "layout": { "type": "row", "gap": 6, "align": "baseline" },
-                  "children": [
-                    {
-                      "type": "text",
-                      "name": "section",
-                      "text": { "$slice": [{ "$field": "key" }, 3] },
-                      "color": { "$var": "ink" },
-                      "font": { "size": 12, "lineHeight": 16, "weight": 700 },
-                      "width": "fill",
-                      "visible": { "$var": "section" }
-                    },
-                    {
-                      "type": "text",
-                      "name": "key",
-                      "text": { "$field": "key" },
-                      "color": { "$var": "key" },
-                      "font": { "size": 12, "lineHeight": 16, "weight": 600 },
-                      "width": "hug",
-                      "visible": { "$not": { "$var": "section" } }
-                    },
-                    {
-                      "type": "frame",
-                      "name": "leader",
-                      "width": "fill",
-                      "height": 4,
-                      "visible": { "$not": { "$var": "section" } },
-                      "stroke": {
-                        "color": { "$var": "key" },
-                        "width": 1,
-                        "align": "inside",
-                        "sides": ["bottom"],
-                        "dash": [1, 3]
+                    "font": {
+                      "size": 14,
+                      "weight": 700,
+                      "lineHeight": 20,
+                      "wrap": {
+                        "$if": { "$var": "compact" },
+                        "then": "none",
+                        "else": "word"
+                      },
+                      "ellipsis": { "$var": "compact" },
+                      "family": {
+                        "$if": { "$and": [{ "$var": "isCard" }, { "$var": "table" }] },
+                        "then": { "$token": "font-mono" },
+                        "else": { "$token": "font-sans" }
                       }
                     },
-                    {
-                      "type": "text",
-                      "name": "value",
-                      "text": { "$field": "value" },
-                      "color": { "$var": "valueInk" },
-                      "font": { "size": 12, "lineHeight": 16, "align": "right" },
-                      "width": "hug",
-                      "maxWidth": {
-                        "$mul": [{ "$sub": [{ "$size": "width" }, 24] }, 0.6]
-                      },
-                      "visible": { "$not": { "$var": "section" } }
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "repeat",
-                "name": "rows",
-                "field": "rows",
-                "direction": "column",
-                "gap": 0,
-                "visible": {
-                  "$and": [{ "$var": "isCard" }, { "$not": { "$var": "extra" } }]
-                },
-                "template": {
-                  "type": "frame",
-                  "name": "row",
-                  "width": "fill",
-                  "height": "hug",
-                  "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
-                  "fill": {
-                    "$if": {
-                      "$and": [
-                        { "$not": { "$var": "section" } },
-                        { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
-                      ]
-                    },
-                    "then": { "$var": "alt" },
-                    "else": "transparent"
-                  },
-                  "children": [
-                    {
-                      "type": "text",
-                      "name": "section",
-                      "text": { "$slice": [{ "$field": "key" }, 3] },
-                      "color": { "$var": "ink" },
-                      "font": { "size": 12, "lineHeight": 16, "weight": 700 },
-                      "width": "fill",
-                      "visible": { "$var": "section" }
-                    },
-                    {
-                      "type": "text",
-                      "name": "key",
-                      "text": { "$field": "key" },
-                      "color": { "$var": "key" },
-                      "font": {
-                        "size": 12,
-                        "lineHeight": 16,
-                        "weight": 600,
-                        "family": { "$token": "font-mono" }
-                      },
-                      "width": "fill",
-                      "weight": 3,
-                      "visible": { "$not": { "$var": "section" } }
-                    },
-                    {
-                      "type": "text",
-                      "name": "value",
-                      "text": { "$field": "value" },
-                      "color": { "$var": "valueInk" },
-                      "font": { "size": 12, "lineHeight": 16 },
-                      "width": "fill",
-                      "weight": 4,
-                      "visible": { "$not": { "$var": "section" } }
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "repeat",
-                "name": "rows",
-                "field": "rows",
-                "direction": "column",
-                "gap": 0,
-                "visible": { "$and": [{ "$var": "isCard" }, { "$var": "extra" }] },
-                "template": {
-                  "type": "frame",
-                  "name": "row",
-                  "width": "fill",
-                  "height": "hug",
-                  "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
-                  "fill": {
-                    "$if": {
-                      "$and": [
-                        { "$not": { "$var": "section" } },
-                        { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
-                      ]
-                    },
-                    "then": { "$var": "alt" },
-                    "else": "transparent"
-                  },
-                  "children": [
-                    {
-                      "type": "text",
-                      "name": "section",
-                      "text": { "$slice": [{ "$field": "key" }, 3] },
-                      "color": { "$var": "ink" },
-                      "font": { "size": 12, "lineHeight": 16, "weight": 700 },
-                      "width": "fill",
-                      "visible": { "$var": "section" }
-                    },
-                    {
-                      "type": "text",
-                      "name": "key",
-                      "text": { "$field": "key" },
-                      "color": { "$var": "key" },
-                      "font": {
-                        "size": 12,
-                        "lineHeight": 16,
-                        "weight": 600,
-                        "family": { "$token": "font-mono" }
-                      },
-                      "width": "fill",
-                      "weight": 3,
-                      "visible": { "$not": { "$var": "section" } }
-                    },
-                    {
-                      "type": "text",
-                      "name": "value",
-                      "text": { "$field": "value" },
-                      "color": { "$var": "valueInk" },
-                      "font": { "size": 12, "lineHeight": 16 },
-                      "width": "fill",
-                      "weight": 4,
-                      "visible": { "$not": { "$var": "section" } }
-                    },
-                    {
-                      "type": "text",
-                      "name": "type",
-                      "text": { "$field": "type" },
-                      "color": { "$var": "key" },
-                      "font": { "size": 12, "lineHeight": 16 },
-                      "width": "fill",
-                      "weight": 2,
-                      "visible": { "$not": { "$var": "section" } }
-                    },
-                    {
-                      "type": "text",
-                      "name": "required",
-                      "text": { "$field": "required" },
-                      "color": { "$var": "key" },
-                      "font": { "size": 12, "lineHeight": 16 },
-                      "width": 56,
-                      "visible": { "$not": { "$var": "section" } }
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "frame",
-                "name": "foot",
-                "width": "fill",
-                "height": "hug",
-                "visible": { "$var": "isCard" },
-                "layout": { "type": "row", "padding": [6, 8, 0, 8] },
-                "children": [
-                  {
-                    "type": "text",
-                    "name": "count",
-                    "text": {
-                      "$concat": [
-                        { "$var": "data" },
-                        {
-                          "$if": {
-                            "$and": [
-                              { "$gte": [{ "$var": "data" }, 1] },
-                              { "$lte": [{ "$var": "data" }, 1] }
-                            ]
-                          },
-                          "then": " row",
-                          "else": " rows"
-                        }
-                      ]
-                    },
-                    "color": { "$var": "key" },
-                    "font": { "size": 11, "lineHeight": 16 },
-                    "width": "fill"
+                    "visible": { "$has": "title" }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "type": "frame",
-            "name": "footnote",
-            "width": "fill",
-            "height": "hug",
-            "visible": {
-              "$and": [{ "$has": "textAfter" }, { "$not": { "$var": "compact" } }]
-            },
-            "layout": { "type": "row", "gap": 6, "align": "start" },
-            "children": [
-              {
-                "type": "icon",
-                "name": "info",
-                "color": { "$var": "key" },
-                "width": 14,
-                "height": 14,
-                "visible": { "$var": "footnote" }
               },
               {
                 "type": "text",
-                "name": "text-after",
+                "name": "text",
                 "width": "fill",
-                "color": {
-                  "$if": { "$var": "footnote" },
-                  "then": { "$var": "key" },
-                  "else": { "$var": "ink" }
-                },
-                "font": {
-                  "size": { "$if": { "$var": "footnote" }, "then": 12, "else": 13 },
-                  "weight": 400,
-                  "lineHeight": { "$if": { "$var": "footnote" }, "then": 16, "else": 18 }
-                },
+                "color": { "$var": "ink" },
+                "font": { "size": 13, "weight": 400, "lineHeight": 18 },
                 "runs": [
                   {
-                    "markdown": { "$field": "textAfter" },
+                    "markdown": { "$field": "text" },
                     "code": {
                       "family": "ui-monospace, Menlo, Consolas, monospace",
                       "background": { "$var": "code" },
@@ -713,84 +380,497 @@
                     },
                     "link": { "color": { "$var": "link" }, "decoration": "underline" }
                   }
+                ],
+                "visible": {
+                  "$and": [{ "$has": "text" }, { "$not": { "$var": "compact" } }]
+                }
+              },
+              {
+                "type": "frame",
+                "name": "table",
+                "width": "fill",
+                "height": "hug",
+                "visible": { "$var": "table" },
+                "layout": { "type": "column" },
+                "children": [
+                  {
+                    "type": "frame",
+                    "name": "colhead",
+                    "width": "fill",
+                    "height": "hug",
+                    "visible": { "$var": "isCard" },
+                    "layout": { "type": "row", "gap": 8, "padding": [0, 8, 4, 8] },
+                    "stroke": {
+                      "color": { "$var": "rule" },
+                      "width": 1,
+                      "align": "inside",
+                      "sides": ["bottom"]
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "head-key",
+                        "text": "Key",
+                        "color": { "$var": "key" },
+                        "font": { "size": 11, "lineHeight": 16, "weight": 600 },
+                        "width": "fill",
+                        "weight": 3
+                      },
+                      {
+                        "type": "text",
+                        "name": "head-value",
+                        "text": "Value",
+                        "color": { "$var": "key" },
+                        "font": { "size": 11, "lineHeight": 16, "weight": 600 },
+                        "width": "fill",
+                        "weight": 4
+                      },
+                      {
+                        "type": "text",
+                        "name": "head-type",
+                        "text": {
+                          "$if": { "$var": "hasType" },
+                          "then": "Type",
+                          "else": ""
+                        },
+                        "color": { "$var": "key" },
+                        "font": { "size": 11, "lineHeight": 16, "weight": 600 },
+                        "width": "fill",
+                        "weight": 2,
+                        "visible": { "$var": "extra" }
+                      },
+                      {
+                        "type": "text",
+                        "name": "head-required",
+                        "text": {
+                          "$if": { "$var": "hasReq" },
+                          "then": "Required",
+                          "else": ""
+                        },
+                        "color": { "$var": "key" },
+                        "font": { "size": 11, "lineHeight": 16, "weight": 600 },
+                        "width": 56,
+                        "visible": { "$var": "extra" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "name": "rows",
+                    "field": "rows",
+                    "direction": "column",
+                    "gap": 4,
+                    "visible": { "$not": { "$var": "isCard" } },
+                    "template": {
+                      "type": "frame",
+                      "name": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "layout": { "type": "row", "gap": 6, "align": "baseline" },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "section",
+                          "text": { "$slice": [{ "$field": "key" }, 3] },
+                          "color": { "$var": "ink" },
+                          "font": { "size": 12, "lineHeight": 16, "weight": 700 },
+                          "width": "fill",
+                          "visible": { "$var": "section" }
+                        },
+                        {
+                          "type": "text",
+                          "name": "key",
+                          "text": { "$field": "key" },
+                          "color": { "$var": "key" },
+                          "font": { "size": 12, "lineHeight": 16, "weight": 600 },
+                          "width": "hug",
+                          "visible": { "$not": { "$var": "section" } }
+                        },
+                        {
+                          "type": "frame",
+                          "name": "leader",
+                          "width": "fill",
+                          "height": 4,
+                          "visible": { "$not": { "$var": "section" } },
+                          "stroke": {
+                            "color": { "$var": "key" },
+                            "width": 1,
+                            "align": "inside",
+                            "sides": ["bottom"],
+                            "dash": [1, 3]
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "value",
+                          "text": { "$field": "value" },
+                          "color": { "$var": "valueInk" },
+                          "font": { "size": 12, "lineHeight": 16, "align": "right" },
+                          "width": "hug",
+                          "maxWidth": {
+                            "$mul": [{ "$sub": [{ "$size": "width" }, 24] }, 0.6]
+                          },
+                          "visible": { "$not": { "$var": "section" } }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "repeat",
+                    "name": "rows",
+                    "field": "rows",
+                    "direction": "column",
+                    "gap": 0,
+                    "visible": {
+                      "$and": [{ "$var": "isCard" }, { "$not": { "$var": "extra" } }]
+                    },
+                    "template": {
+                      "type": "frame",
+                      "name": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
+                      "fill": {
+                        "$if": {
+                          "$and": [
+                            { "$not": { "$var": "section" } },
+                            { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
+                          ]
+                        },
+                        "then": { "$var": "alt" },
+                        "else": "transparent"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "section",
+                          "text": { "$slice": [{ "$field": "key" }, 3] },
+                          "color": { "$var": "ink" },
+                          "font": { "size": 12, "lineHeight": 16, "weight": 700 },
+                          "width": "fill",
+                          "visible": { "$var": "section" }
+                        },
+                        {
+                          "type": "text",
+                          "name": "key",
+                          "text": { "$field": "key" },
+                          "color": { "$var": "key" },
+                          "font": {
+                            "size": 12,
+                            "lineHeight": 16,
+                            "weight": 600,
+                            "family": { "$token": "font-mono" }
+                          },
+                          "width": "fill",
+                          "weight": 3,
+                          "visible": { "$not": { "$var": "section" } }
+                        },
+                        {
+                          "type": "text",
+                          "name": "value",
+                          "text": { "$field": "value" },
+                          "color": { "$var": "valueInk" },
+                          "font": { "size": 12, "lineHeight": 16 },
+                          "width": "fill",
+                          "weight": 4,
+                          "visible": { "$not": { "$var": "section" } }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "repeat",
+                    "name": "rows",
+                    "field": "rows",
+                    "direction": "column",
+                    "gap": 0,
+                    "visible": { "$and": [{ "$var": "isCard" }, { "$var": "extra" }] },
+                    "template": {
+                      "type": "frame",
+                      "name": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "layout": { "type": "row", "gap": 8, "padding": [4, 8] },
+                      "fill": {
+                        "$if": {
+                          "$and": [
+                            { "$not": { "$var": "section" } },
+                            { "$gt": [{ "$mod": [{ "$field": "$index" }, 2] }, 0] }
+                          ]
+                        },
+                        "then": { "$var": "alt" },
+                        "else": "transparent"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "section",
+                          "text": { "$slice": [{ "$field": "key" }, 3] },
+                          "color": { "$var": "ink" },
+                          "font": { "size": 12, "lineHeight": 16, "weight": 700 },
+                          "width": "fill",
+                          "visible": { "$var": "section" }
+                        },
+                        {
+                          "type": "text",
+                          "name": "key",
+                          "text": { "$field": "key" },
+                          "color": { "$var": "key" },
+                          "font": {
+                            "size": 12,
+                            "lineHeight": 16,
+                            "weight": 600,
+                            "family": { "$token": "font-mono" }
+                          },
+                          "width": "fill",
+                          "weight": 3,
+                          "visible": { "$not": { "$var": "section" } }
+                        },
+                        {
+                          "type": "text",
+                          "name": "value",
+                          "text": { "$field": "value" },
+                          "color": { "$var": "valueInk" },
+                          "font": { "size": 12, "lineHeight": 16 },
+                          "width": "fill",
+                          "weight": 4,
+                          "visible": { "$not": { "$var": "section" } }
+                        },
+                        {
+                          "type": "text",
+                          "name": "type",
+                          "text": { "$field": "type" },
+                          "color": { "$var": "key" },
+                          "font": { "size": 12, "lineHeight": 16 },
+                          "width": "fill",
+                          "weight": 2,
+                          "visible": { "$not": { "$var": "section" } }
+                        },
+                        {
+                          "type": "text",
+                          "name": "required",
+                          "text": { "$field": "required" },
+                          "color": { "$var": "key" },
+                          "font": { "size": 12, "lineHeight": 16 },
+                          "width": 56,
+                          "visible": { "$not": { "$var": "section" } }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "frame",
+                    "name": "foot",
+                    "width": "fill",
+                    "height": "hug",
+                    "visible": { "$var": "isCard" },
+                    "layout": { "type": "row", "padding": [6, 8, 0, 8] },
+                    "children": [
+                      {
+                        "type": "text",
+                        "name": "count",
+                        "text": {
+                          "$concat": [
+                            { "$var": "data" },
+                            {
+                              "$if": {
+                                "$and": [
+                                  { "$gte": [{ "$var": "data" }, 1] },
+                                  { "$lte": [{ "$var": "data" }, 1] }
+                                ]
+                              },
+                              "then": " row",
+                              "else": " rows"
+                            }
+                          ]
+                        },
+                        "color": { "$var": "key" },
+                        "font": { "size": 11, "lineHeight": 16 },
+                        "width": "fill"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "frame",
+                "name": "footnote",
+                "width": "fill",
+                "height": "hug",
+                "visible": {
+                  "$and": [{ "$has": "textAfter" }, { "$not": { "$var": "compact" } }]
+                },
+                "layout": { "type": "row", "gap": 6, "align": "start" },
+                "children": [
+                  {
+                    "type": "icon",
+                    "name": "info",
+                    "color": { "$var": "key" },
+                    "width": 14,
+                    "height": 14,
+                    "visible": { "$var": "footnote" }
+                  },
+                  {
+                    "type": "text",
+                    "name": "text-after",
+                    "width": "fill",
+                    "color": {
+                      "$if": { "$var": "footnote" },
+                      "then": { "$var": "key" },
+                      "else": { "$var": "ink" }
+                    },
+                    "font": {
+                      "size": { "$if": { "$var": "footnote" }, "then": 12, "else": 13 },
+                      "weight": 400,
+                      "lineHeight": {
+                        "$if": { "$var": "footnote" },
+                        "then": 16,
+                        "else": 18
+                      }
+                    },
+                    "runs": [
+                      {
+                        "markdown": { "$field": "textAfter" },
+                        "code": {
+                          "family": "ui-monospace, Menlo, Consolas, monospace",
+                          "background": { "$var": "code" },
+                          "radius": 3,
+                          "padding": [0, 3]
+                        },
+                        "link": { "color": { "$var": "link" }, "decoration": "underline" }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "frame",
+                "name": "links",
+                "width": "fill",
+                "height": "hug",
+                "visible": {
+                  "$and": [
+                    { "$gt": [{ "$rows": "links" }, 0] },
+                    { "$not": { "$var": "compact" } }
+                  ]
+                },
+                "layout": { "type": "column" },
+                "children": [
+                  {
+                    "type": "repeat",
+                    "name": "links",
+                    "field": "links",
+                    "direction": "column",
+                    "gap": 4,
+                    "template": {
+                      "type": "frame",
+                      "name": "link-row",
+                      "action": {
+                        "open": {
+                          "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
+                          "then": { "$field": "address" }
+                        }
+                      },
+                      "layout": { "type": "row", "gap": 6, "align": "center" },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": {
+                            "$if": {
+                              "$startsWith": [
+                                { "$trim": { "$field": "address" } },
+                                "mapping://"
+                              ]
+                            },
+                            "then": "mapping",
+                            "else": "link"
+                          },
+                          "color": {
+                            "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
+                            "then": { "$var": "link" },
+                            "else": { "$var": "key" }
+                          },
+                          "width": 14,
+                          "height": 14
+                        },
+                        {
+                          "type": "text",
+                          "name": "link-label",
+                          "text": {
+                            "$if": { "$has": "label" },
+                            "then": { "$field": "label" },
+                            "else": { "$field": "address" }
+                          },
+                          "color": {
+                            "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
+                            "then": { "$var": "link" },
+                            "else": { "$var": "key" }
+                          },
+                          "width": "fill",
+                          "font": {
+                            "size": 12,
+                            "weight": 400,
+                            "lineHeight": 16,
+                            "wrap": "none",
+                            "ellipsis": true
+                          }
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
             ]
           },
           {
             "type": "frame",
-            "name": "links",
+            "name": "author-footer",
             "width": "fill",
             "height": "hug",
             "visible": {
               "$and": [
-                { "$gt": [{ "$rows": "links" }, 0] },
-                { "$not": { "$var": "compact" } }
+                { "$not": { "$var": "compact" } },
+                { "$not": { "$eq": ["author", "hide"] } },
+                { "$has": "$author.date" }
               ]
             },
-            "layout": { "type": "column" },
+            "layout": { "type": "row" },
             "children": [
               {
-                "type": "repeat",
-                "name": "links",
-                "field": "links",
-                "direction": "column",
-                "gap": 4,
-                "template": {
-                  "type": "frame",
-                  "name": "link-row",
-                  "action": {
-                    "open": {
-                      "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
-                      "then": { "$field": "address" }
+                "type": "text",
+                "name": "author-line",
+                "width": "fill",
+                "color": { "$var": "key" },
+                "font": {
+                  "size": 11,
+                  "lineHeight": 16,
+                  "weight": 400,
+                  "wrap": "none",
+                  "ellipsis": true
+                },
+                "runs": [
+                  { "markdown": { "$field": "$author.mention" } },
+                  {
+                    "text": {
+                      "$concat": [" · ", { "$field": "$author.date", "default": "" }]
                     }
                   },
-                  "layout": { "type": "row", "gap": 6, "align": "center" },
-                  "children": [
-                    {
-                      "type": "icon",
-                      "name": {
-                        "$if": {
-                          "$startsWith": [
-                            { "$trim": { "$field": "address" } },
-                            "mapping://"
-                          ]
+                  {
+                    "text": {
+                      "$if": { "$has": "$editor.name" },
+                      "then": {
+                        "$concat": [" · edited by ", { "$field": "$editor.name" }]
+                      },
+                      "else": {
+                        "$if": { "$has": "$editor.date" },
+                        "then": {
+                          "$concat": [" · edited ", { "$field": "$editor.date" }]
                         },
-                        "then": "mapping",
-                        "else": "link"
-                      },
-                      "color": {
-                        "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
-                        "then": { "$var": "link" },
-                        "else": { "$var": "key" }
-                      },
-                      "width": 14,
-                      "height": 14
-                    },
-                    {
-                      "type": "text",
-                      "name": "link-label",
-                      "text": {
-                        "$if": { "$has": "label" },
-                        "then": { "$field": "label" },
-                        "else": { "$field": "address" }
-                      },
-                      "color": {
-                        "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
-                        "then": { "$var": "link" },
-                        "else": { "$var": "key" }
-                      },
-                      "width": "fill",
-                      "font": {
-                        "size": 12,
-                        "weight": 400,
-                        "lineHeight": 16,
-                        "wrap": "none",
-                        "ellipsis": true
+                        "else": ""
                       }
                     }
-                  ]
-                }
+                  }
+                ]
               }
             ]
           }
