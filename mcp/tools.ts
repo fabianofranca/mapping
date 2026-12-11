@@ -15,6 +15,7 @@ import { createProjectFolder } from './createProject';
 import { ToolError } from './errors';
 import { DEFAULT_MAX_SIZE, MAX_MAX_SIZE, MIN_MAX_SIZE } from './image/compose';
 import type { ImageServer } from './imageServer';
+import { arrowImage } from './arrowImage';
 import { imageFile, markingImage, type ImageResult } from './imageTools';
 import { renderCompare } from './renderCompare';
 import { MAX_ZOOM, MIN_ZOOM, renderContainer, renderMarking } from './renderImage';
@@ -868,12 +869,18 @@ export function registerTools(
     const item = await resolveItem(roots, ref, project, 'm');
     return { item, marking: drawableMarking(item.refs, item.id, ref) };
   };
+  /** An `m` reference to an arrow: the arrow (`get_marking_image` draws it, `render_marking` refuses). */
+  const arrowOf = async (ref: string, project: string | undefined) => {
+    const item = await resolveItem(roots, ref, project, 'm');
+    const arrow = projectIndex(item.refs.project).arrows.get(item.id);
+    return arrow === undefined ? undefined : { item, arrow };
+  };
 
   server.registerTool(
     'get_marking_image',
     {
       description:
-        'Returns, as an image, the crop of a container marking (a canvas marking and an arrow fail with `canvas-marking` and `arrow`; mode "crop", with optional `padding` in container pixels) or the whole container with the marking outlined in magenta (mode "context"). With `outlineChildren`, outlines the direct children in different colors and the response carries the legend color → name → reference. The response text says the region shown, the scale and where the marking ended up in the returned image. In a container without a file (background only), the crop shows the drawing of the components (`drawing: "rendered"`, the same as render_container: real text, shadow, dashes and icons). The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor).',
+        'Returns, as an image, the crop of a container marking (a canvas marking fails with `canvas-marking`; mode "crop", with optional `padding` in container pixels) or the whole container with the marking outlined in magenta (mode "context"). On an ARROW whose two ends are in one container it returns the crop of the box over the arrow and both ends (with `padding`), or the whole container with that box outlined, drawn like render_container (the file underneath, the components, the arrows), with `drawing: "rendered"` and `arrows`; `outlineChildren` is ignored with a warning; an arrow between containers or on the canvas fails with `arrow` (render_container of a container draws the arrows whose two ends are in it). With `outlineChildren`, outlines the direct children in different colors and the response carries the legend color → name → reference. The response text says the region shown, the scale and where the marking ended up in the returned image. In a container without a file (background only), the crop shows the drawing of the components and the arrows between them (`drawing: "rendered"`, the same as render_container: real text, shadow, dashes and icons). The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor).',
       inputSchema: {
         ref: refArg,
         project: optionalProjectArg,
@@ -905,6 +912,10 @@ export function registerTools(
     },
     ({ ref, project, ...options }) =>
       respondWithImage(async () => {
+        const drawn = await arrowOf(ref, project);
+        if (drawn !== undefined) {
+          return arrowImage(roots, drawn.item.refs, drawn.arrow, options, images);
+        }
         const { item, marking } = await imageMarkingOf(ref, project);
         return markingImage(roots, item.refs, marking, options, images);
       }),
@@ -956,6 +967,12 @@ export function registerTools(
     .describe(
       '"image" (default): paints the container\'s file underneath (without a file, its background color); "none": transparent background, only the drawing of the components (png or webp).',
     );
+  const arrowsArg = z
+    .boolean()
+    .optional()
+    .describe(
+      "Draws the arrows (default true): each arrow whose two ends are in the drawn space (in `render_marking`, in the drawn subtree), with the canvas's route, markers, line, color and label chip; an arrow whose end is hidden, or that leaves the container, is not drawn. `false` draws none. The response carries `arrows`, how many were drawn (`0` included).",
+    );
   const PREVIEW_NOTE =
     'With `operations` or `operationsFile` (the plan_changes batch) it draws the result of the batch; with `proposal` an open proposal as it would be; with both, the batch applied over the proposal (see your fix before revise_proposal). Nothing is written. The items the batch creates are cited by their `$alias` (`as`; with `project`, which a `$alias` does not carry) and come back with `alias` and `provisional: true`; the response carries `preview`. An invalid batch is `invalid-batch` (nothing drawn: fix it with plan_changes). The fonts of a package that the batch or proposal applies or updates measure and draw the text (a declared font the package does not carry is a `warning`), and so do its package images (read from the package files of the batch, then the proposal folder, then the project copy). ';
   const RENDER_NOTE =
@@ -965,7 +982,7 @@ export function registerTools(
     'render_marking',
     {
       description:
-        "Draws, as a PNG image, the component of a container marking and that of its whole subtree (the children), with `zoom`, `drawingMode`, `direction` and `background`. This is how the agent checks a component's drawing without opening the app. " +
+        "Draws, as a PNG image, the component of a container marking and that of its whole subtree (the children), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows of the subtree, default on). This is how the agent checks a component's drawing without opening the app. " +
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
@@ -976,6 +993,7 @@ export function registerTools(
         drawingMode: drawingModeArg,
         direction: directionArg,
         background: backgroundArg,
+        arrows: arrowsArg,
         padding: z
           .number()
           .int()
@@ -1003,7 +1021,7 @@ export function registerTools(
     'render_container',
     {
       description:
-        'Draws, as a PNG image, the components of all the markings of a container (with or without a file), with `zoom`, `drawingMode`, `direction` and `background`. On a container without a file it is the same drawing get_marking_image shows. ' +
+        'Draws, as a PNG image, the components of all the markings of a container (with or without a file), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows whose two ends are in the container, drawn after the components, default on; `arrows: false` hides them). On a container without a file it is the same drawing get_marking_image shows. ' +
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
@@ -1014,6 +1032,7 @@ export function registerTools(
         drawingMode: drawingModeArg,
         direction: directionArg,
         background: backgroundArg,
+        arrows: arrowsArg,
         region: z
           .object({
             x: z.number(),
@@ -1038,7 +1057,7 @@ export function registerTools(
           })
           .optional()
           .describe(
-            "Compares two drawings: this object describes the BEFORE side and the call's own `ref` and `proposal`/`operations`/`operationsFile` are the AFTER side. `compare: {}` is the project as it is (today); `compare.operations` or `compare.operationsFile` (one of them) a batch and `compare.proposal` an open proposal, with the rules of the preview arguments; both sides are in the same project (another one is `project-mismatch`) and use the call's `zoom`, `region`, `drawingMode`, `direction`, `background` and `format`. The response carries `compare` with `pixels` (the different output pixels, exact: any channel of RGBA, or a pixel that exists on one side only), `ratio`, `regions` (the boxes of the changed regions in container pixels, largest first, at most 20, `regionsOmitted` counts the rest), `sizeChanged` and `before`/`after` (each with `ref`, `alias`/`provisional`/`preview` as the preview returns them, `width`, `height` and, with `url`/`markdown`, that side's whole drawing). The `image` is the side-by-side crop of the regions (before on the left, after on the right, each region outlined in magenta); with no difference it is the after drawing. A crop above the pixel limit is `image-too-large`, with a `fittingZoom` and the box that covers all the changes in `region` (call again with that `zoom` or lower, or with part of that `region`). An invalid batch is `invalid-batch` naming the side. Nothing is written.",
+            "Compares two drawings: this object describes the BEFORE side and the call's own `ref` and `proposal`/`operations`/`operationsFile` are the AFTER side. `compare: {}` is the project as it is (today); `compare.operations` or `compare.operationsFile` (one of them) a batch and `compare.proposal` an open proposal, with the rules of the preview arguments; both sides are in the same project (another one is `project-mismatch`) and use the call's `zoom`, `region`, `drawingMode`, `direction`, `background`, `arrows` and `format`. The response carries `compare` with `pixels` (the different output pixels, exact: any channel of RGBA, or a pixel that exists on one side only), `ratio`, `regions` (the boxes of the changed regions in container pixels, largest first, at most 20, `regionsOmitted` counts the rest), `sizeChanged` and `before`/`after` (each with `ref`, `alias`/`provisional`/`preview` as the preview returns them, `width`, `height` and, with `url`/`markdown`, that side's whole drawing). The `image` is the side-by-side crop of the regions (before on the left, after on the right, each region outlined in magenta); with no difference it is the after drawing. A crop above the pixel limit is `image-too-large`, with a `fittingZoom` and the box that covers all the changes in `region` (call again with that `zoom` or lower, or with part of that `region`). An invalid batch is `invalid-batch` naming the side. Nothing is written.",
           ),
         format: z.enum(['png', 'webp', 'jpeg']).optional().describe('Default png.'),
       },

@@ -285,6 +285,41 @@ describe('today × a batch', () => {
   });
 });
 
+describe('arrows (stage #4306, MV2)', () => {
+  // Two plain markings and an arrow between them: nothing else draws, so the arrow is the whole difference.
+  const arrowBatch = (extra: Record<string, unknown> = {}) => ({
+    operations: [
+      {
+        op: 'create_marking',
+        as: '$a',
+        container,
+        rect: { x: 16, y: 320, width: 80, height: 48 },
+      },
+      {
+        op: 'create_marking',
+        as: '$b',
+        container,
+        rect: { x: 240, y: 320, width: 80, height: 48 },
+      },
+      { op: 'create_arrow', from: '$a', to: '$b', style: 'straight' },
+    ],
+    compare: {},
+    ...extra,
+  });
+
+  it('a batch that creates an arrow shows a changed region', async () => {
+    const reply = ok(await compareCall(arrowBatch()));
+    expect(reply.json.compare.pixels).toBeGreaterThan(0);
+    expect(reply.json.compare.regions.length).toBeGreaterThan(0);
+  });
+
+  it('arrows: false on both sides shows none', async () => {
+    const reply = ok(await compareCall(arrowBatch({ arrows: false })));
+    expect(reply.json.compare.pixels).toBe(0);
+    expect(reply.json.compare.regions).toEqual([]);
+  });
+});
+
 describe('two batches and two proposals', () => {
   it('compares two operationsFile batches', async () => {
     writeFileSync(join(base, 'alpha.json'), JSON.stringify([setLabel('Alpha')]));
