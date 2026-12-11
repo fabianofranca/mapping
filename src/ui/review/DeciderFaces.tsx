@@ -13,8 +13,11 @@ import { useAuthorFace, useAuthorFaces } from '../people/AuthorAvatar';
 /** How many faces show before "+N". */
 export const DECIDER_FACES_MAX = 3;
 
+// Display only: the face lookup takes a conversation author's shape; nothing here signs as anyone.
+const HUMAN = 'human' as const;
+
 const human = (by: ProposalPerson) => ({
-  kind: 'human' as const,
+  kind: HUMAN,
   name: by.name,
   email: by.email,
 });
