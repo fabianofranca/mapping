@@ -1514,6 +1514,16 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
+    term: 'Sucessor <kind> <n> negado pelo modo Auto (<reason>). Responda "aprovo SPAWN <kind> <n>" aqui para eu tentar de novo.',
+    source: '.agents/skills/session-spawner/SKILL.md',
+    group: 'owner-chat',
+  },
+  {
+    term: 'SPAWN recusado: spawn-session negado pelo modo Auto (<reason>)',
+    source: '.agents/skills/session-spawner/SKILL.md',
+    group: 'session-notices',
+  },
+  {
     term: 'Arquivamento: <k> sessões concluídas esperam (o modo Auto negou). Responda "pode arquivar" para eu arquivar estas e as próximas desta sessão.',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'owner-chat',

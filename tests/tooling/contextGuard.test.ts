@@ -265,7 +265,14 @@ describe('CH1 — contextGuard.mjs: the coordinator prompt and the role (decisio
     '/implementar-fila retomar anterior=session_01ABC painel=https://claude.ai/artifact/x paralelo=2 sem-confirmar';
 
   it('a prompt that opens with /implementar-fila counts, with arguments or alone, after leading blanks', () => {
-    for (const text of [resume, '/implementar-fila', '  \n/implementar-fila #1856']) {
+    const plain =
+      'Run the repository skill implementar-fila (.agents/skills/implementar-fila/SKILL.md) with these arguments: retomar anterior=session_01ABC';
+    for (const text of [
+      resume,
+      plain,
+      '/implementar-fila',
+      '  \n/implementar-fila #1856',
+    ]) {
       expect(COORD_MARK.test(text.trimStart()), text).toBe(true);
       expect(roleOf([text]), text).toBe('coordenador');
     }

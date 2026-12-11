@@ -52,11 +52,11 @@ const DEFAULT_TIMEOUT_MINUTES = 20;
 // the folder the agent starts in (the workspace, or the pair's review folder): with no path rule, `acceptEdits` and
 // `dontAsk` let the file tools work in the working folder only.
 const BUILDER_TEMPLATE =
-  'claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config ' +
+  'claude -p --model claude-sonnet-5-5 --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config ' +
   '--setting-sources project --tools Read,Write,Edit,Glob,Grep --allowedTools mcp__mapping ' +
   '--permission-mode acceptEdits --no-session-persistence';
 const REVIEWER_TEMPLATE =
-  'claude -p --model opus --effort high --output-format json --setting-sources project --tools Read ' +
+  'claude -p --model claude-opus-5-5 --effort high --output-format json --setting-sources project --tools Read ' +
   '--permission-mode dontAsk --no-session-persistence';
 const DRY_BUILDER_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} builder --mcp-config {mcpConfig}`;
 const DRY_REVIEWER_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} reviewer`;
@@ -475,6 +475,8 @@ async function runPair(ctx, pair) {
     timedOut: out.timedOut,
     builderError: !out.timedOut && (out.code !== 0 || reply?.is_error === true),
     costUsd: typeof reply?.total_cost_usd === 'number' ? reply.total_cost_usd : null,
+    // tokens by billing class, so a measurement can tell cache misses from longer runs
+    usage: reply?.usage && typeof reply.usage === 'object' ? reply.usage : null,
   });
 }
 

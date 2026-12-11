@@ -1,11 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { Proposal } from '../../model';
+import type { Decision, Proposal } from '../../model';
+import { locale } from '../../store/settings';
 import { Button, IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { Icon } from '../icons';
 import { changeTitle, type ValuePart } from './changeText';
+import { DecisionFace } from './DeciderFaces';
 import { DecisionControl } from './DecisionControl';
+import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { PAGE_FIRST, PAGE_STEP } from './reviewExtension';
@@ -88,6 +91,18 @@ interface RowActionsProps {
   readonly onNote: () => void;
 }
 
+/** The face of whoever decided the change, next to ✓ ✕ (nothing without a `by`). */
+function RowDecisionFace({ decision }: { readonly decision: Decision | undefined }) {
+  if (!decision?.by) return null;
+  return (
+    <DecisionFace
+      state={decision.state}
+      by={decision.by}
+      date={formatFullDate(decision.at, locale.value)}
+    />
+  );
+}
+
 /** ✓ ✕ and the note button of one change. */
 function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
   const { review } = useEditor();
@@ -97,6 +112,7 @@ function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
   if (!names || !decidable) return null;
   const applied = review.derived.situation.value.get(row.id)?.applied === true;
   const target = { level: 'change', id: row.id } as const;
+  const decision = proposal.decisions[row.id];
   return (
     <span class="what-changes-actions">
       <DecisionControl
@@ -107,6 +123,7 @@ function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
         onDecide={(state) => decide(target, state)}
         onRejectedByMouse={onNote}
       />
+      <RowDecisionFace decision={decision} />
       {proposal.status === 'open' && (
         <IconButton
           icon="note"

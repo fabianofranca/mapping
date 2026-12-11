@@ -87,8 +87,29 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
 ] as const;
+
+/**
+ * Does the revised proposal store structure (a parent or slot change, or a created materialized marking the
+ * creation rule would not reproduce)? A 14-or-earlier file revised with it becomes 15 and applies the stored parents;
+ * a raised file (formatVersion 19) does the same by losing its `creationRule` marker (`withoutCreationRule`).
+ */
+export function proposalNeedsStructure(
+  changes: readonly Change[],
+  after?: Project,
+): boolean {
+  return (
+    usesStructure(changes) || (after !== undefined && createsStructure(changes, after))
+  );
+}
+
+/** The proposal without the `creationRule` marker: its created materialized markings keep the stored parent. */
+export function withoutCreationRule(p: Proposal): Proposal {
+  const { creationRule, ...rest } = p;
+  void creationRule;
+  return rest;
+}
 
 /**
  * Proposal version that carries the drawing mode (schema v18): the `project` entity (field
@@ -331,6 +352,16 @@ export const PROPOSAL_PERSPECTIVES_FORMAT_VERSION = 17;
  */
 export const PROPOSAL_STYLES_FORMAT_VERSION = 18;
 
+/**
+ * Proposal version that records who reviewed (stage #4168): the optional `by` (`{ name, email }`) on a decision,
+ * an apply and a note, and the optional root `creationRule` marker. An earlier reader that rewrites the decisions
+ * would drop every `by` without a trace, so only the app's review writes 19 (`withReviewerFormat`, on its first
+ * write that carries a `by`) and an earlier version with a `by` or the marker is refused ("who decided only exists
+ * in formatVersion 19 or later"). 19 includes what 18 and the earlier ones have. Creation, the merge driver and
+ * the restore never write it.
+ */
+export const PROPOSAL_REVIEWERS_FORMAT_VERSION = 19;
+
 /** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
 export const MERGE_KEPT_ENTITIES = [
   'specialization',
@@ -457,11 +488,14 @@ function hasContainerClasses(value: JsonValue): boolean {
   );
 }
 
-/** 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+/** 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
+    return PROPOSAL_REVIEWERS_FORMAT_VERSION;
+  }
   if (current === PROPOSAL_STYLES_FORMAT_VERSION || usesStyles(changes)) {
     return PROPOSAL_STYLES_FORMAT_VERSION;
   }
@@ -708,16 +742,26 @@ export interface Change {
 
 export type DecisionState = 'accepted' | 'rejected';
 
+/** Who decided, applied or wrote (formatVersion 19): the same `{ name, email }` as a conversation's `resolved.by`. */
+export interface ProposalPerson {
+  readonly name: string;
+  readonly email: string;
+}
+
 export interface Decision {
   readonly state: DecisionState;
   readonly at: string;
+  /** Who wrote this state (formatVersion 19); absent = unknown. */
+  readonly by?: ProposalPerson;
 }
 
 /** Decision of each change (by id). Absent change = no decision. */
 export type ProposalDecisions = { readonly [changeId: string]: Decision };
 
 /** Changes already carried out in the project (by id), with the date. */
-export type ProposalApplied = { readonly [changeId: string]: { readonly at: string } };
+export type ProposalApplied = {
+  readonly [changeId: string]: { readonly at: string; readonly by?: ProposalPerson };
+};
 
 /** Review levels. `canvas` is the group of canvas markings, a sibling of the containers. */
 export type ReviewLevel = 'proposal' | 'project' | 'canvas' | 'image' | 'item' | 'change';
@@ -736,6 +780,8 @@ export interface ProposalNote {
   readonly target: ReviewTarget;
   readonly text: string;
   readonly at: string;
+  /** Who wrote the current text (formatVersion 19); absent = unknown. */
+  readonly by?: ProposalPerson;
 }
 
 /** Decision from before a revision: rejected or no decision (accepted stays frozen). */
@@ -798,6 +844,11 @@ export interface Proposal {
   readonly revisions?: readonly ProposalRevision[];
   /** Marker of a merge proposal (formatVersion 16): what the merge kept as ours. Only the merge driver writes it. */
   readonly merge?: ProposalMerge;
+  /**
+   * Marker of a file raised from 14 or earlier (formatVersion 19): its created materialized markings take the
+   * parent the geometry gives, as at 14 (`patchOptionsOf`). Only `withReviewerFormat` writes it.
+   */
+  readonly creationRule?: true;
 }
 
 /** `proposals/<id>`. */
@@ -1435,6 +1486,49 @@ function checkStylesVersion(
   });
 }
 
+/** `{ name, email }` of a `by`: the same rule as a conversation's `resolved.by` (`threadResolverSchema`). */
+const proposalPersonSchema = z.object({
+  name: z.string().trim().min(1, 'cannot be empty'),
+  email: z.string().trim().min(1, 'cannot be empty'),
+});
+
+/**
+ * Who reviewed exists from formatVersion 19: an earlier file with a `by` (on a decision, an apply or a note) or
+ * with `creationRule` is refused (a reader of an earlier version would rewrite the file without them).
+ */
+function checkReviewersVersion(
+  p: {
+    readonly formatVersion: number;
+    readonly decisions: ProposalDecisions;
+    readonly applied: ProposalApplied;
+    readonly notes: readonly ProposalNote[];
+    readonly changes: readonly Change[];
+    readonly creationRule?: true;
+  },
+  add: AddIssue,
+): void {
+  if (p.creationRule !== undefined && usesStructure(p.changes)) {
+    add(
+      ['creationRule'],
+      'the creation rule marker cannot be on a proposal that stores structure',
+    );
+  }
+  if (p.formatVersion >= PROPOSAL_REVIEWERS_FORMAT_VERSION) return;
+  const later = `only exists in formatVersion ${PROPOSAL_REVIEWERS_FORMAT_VERSION} or later`;
+  for (const [id, d] of Object.entries(p.decisions)) {
+    if (d.by !== undefined) add(['decisions', id, 'by'], `who decided ${later}`);
+  }
+  for (const [id, a] of Object.entries(p.applied)) {
+    if (a.by !== undefined) add(['applied', id, 'by'], `who decided ${later}`);
+  }
+  p.notes.forEach((n, i) => {
+    if (n.by !== undefined) add(['notes', i, 'by'], `who wrote ${later}`);
+  });
+  if (p.creationRule !== undefined) {
+    add(['creationRule'], `the creation rule marker ${later}`);
+  }
+}
+
 export const proposalSchema = z
   .object({
     format: z.literal(PROPOSAL_FORMAT, { error: `must be "${PROPOSAL_FORMAT}"` }),
@@ -1458,9 +1552,11 @@ export const proposalSchema = z
         z.literal(16),
         z.literal(17),
         z.literal(18),
+        z.literal(19),
       ],
       {
-        error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 or 18',
+        error:
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 or 19',
       },
     ),
     id: proposalId,
@@ -1484,10 +1580,22 @@ export const proposalSchema = z
           error: 'must be "accepted" or "rejected"',
         }),
         at: isoDate,
+        by: proposalPersonSchema.optional(),
       }),
     ),
-    notes: z.array(z.object({ id, target: targetSchema, text: z.string(), at: isoDate })),
-    applied: z.record(z.string(), z.object({ at: isoDate })),
+    notes: z.array(
+      z.object({
+        id,
+        target: targetSchema,
+        text: z.string(),
+        at: isoDate,
+        by: proposalPersonSchema.optional(),
+      }),
+    ),
+    applied: z.record(
+      z.string(),
+      z.object({ at: isoDate, by: proposalPersonSchema.optional() }),
+    ),
     revisions: z.array(revisionSchema).optional(),
     merge: z
       .object({
@@ -1502,6 +1610,7 @@ export const proposalSchema = z
         ),
       })
       .optional(),
+    creationRule: z.literal(true).optional(),
   })
   .superRefine((p, ctx) => {
     const add = (path: (string | number)[], message: string) =>
@@ -1538,6 +1647,7 @@ export const proposalSchema = z
     checkMergeVersion(p, add);
     checkPerspectivesVersion(p, add);
     checkStylesVersion(p, add);
+    checkReviewersVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);
@@ -1875,6 +1985,11 @@ function serializeChange(c: Change) {
   };
 }
 
+/** The `by` key of a decision, an apply or a note, in a fixed order; nothing when it is absent. */
+function serializeBy(by: ProposalPerson | undefined) {
+  return by === undefined ? {} : { by: { name: by.name, email: by.email } };
+}
+
 function serializeRevision(r: ProposalRevision) {
   return {
     at: r.at,
@@ -1913,16 +2028,20 @@ export function serializeProposal(p: Proposal): string {
     operations: p.operations,
     changes: p.changes.map(serializeChange),
     decisions: Object.fromEntries(
-      Object.entries(p.decisions).map(([k, d]) => [k, { state: d.state, at: d.at }]),
+      Object.entries(p.decisions).map(([k, d]) => [
+        k,
+        { state: d.state, at: d.at, ...serializeBy(d.by) },
+      ]),
     ),
     notes: p.notes.map((n) => ({
       id: n.id,
       target: { level: n.target.level, id: n.target.id },
       text: n.text,
       at: n.at,
+      ...serializeBy(n.by),
     })),
     applied: Object.fromEntries(
-      Object.entries(p.applied).map(([k, a]) => [k, { at: a.at }]),
+      Object.entries(p.applied).map(([k, a]) => [k, { at: a.at, ...serializeBy(a.by) }]),
     ),
     ...(p.revisions === undefined
       ? {}
@@ -1938,6 +2057,22 @@ export function serializeProposal(p: Proposal): string {
             })),
           },
         }),
+    ...(p.creationRule === undefined ? {} : { creationRule: true }),
   };
   return `${JSON.stringify(canonical, null, 2)}\n`;
+}
+
+/**
+ * The file as the app's review writes it when a write carries a `by` (stage #4168, decision 4): `formatVersion`
+ * 19, with `creationRule: true` when it was below 15 (so it applies exactly as before: its created materialized
+ * markings keep taking the geometry's parent). A 19 file comes back unchanged, so the version never goes down.
+ */
+export function withReviewerFormat(p: Proposal): Proposal {
+  if (p.formatVersion >= PROPOSAL_REVIEWERS_FORMAT_VERSION) return p;
+  const marker = p.formatVersion < PROPOSAL_STRUCTURE_FORMAT_VERSION;
+  return {
+    ...p,
+    formatVersion: PROPOSAL_REVIEWERS_FORMAT_VERSION,
+    ...(marker ? { creationRule: true as const } : {}),
+  };
 }

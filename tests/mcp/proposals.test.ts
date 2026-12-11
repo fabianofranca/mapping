@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  applyAccepted,
   findBySource,
   parseProposalText,
   projectIndex,
@@ -1217,3 +1218,136 @@ describe('project with unreadable proposals', () => {
     expect(listed.broken![1]!.error).toBe('no proposal.json');
   });
 });
+
+describe('who decided, applied and wrote (formatVersion 19, stage #4168)', () => {
+  const ana = { name: 'Ana Costa', email: 'ana@example.com' };
+  const marina = { name: 'Marina Alves', email: 'marina@example.com' };
+  let plain: Proposed;
+  let signed: Proposed;
+
+  const batch = (name: string) => [
+    { op: 'add_container', as: '$t', file: 'fontes/tela1.png', name },
+    {
+      op: 'create_marking',
+      container: '$t',
+      name: `${name} box`,
+      rect: { x: 10, y: 10, width: 100, height: 50 },
+    },
+  ];
+
+  it('a proposal without `by` gives responses with no new keys', async () => {
+    plain = await propose(mcp, 'store', batch('Plain'));
+    const p = readProposal(dir(), plain.proposal.id);
+    reviewDecide(
+      dir(),
+      plain.proposal.id,
+      { level: 'change', id: p.changes[1]!.id },
+      'rejected',
+    );
+    reviewNote(
+      dir(),
+      plain.proposal.id,
+      { level: 'proposal', id: null },
+      'No names here.',
+    );
+    const got = ok(await mcp.call<Got>('get_proposal', { ref: plain.proposal.ref }));
+    const review = ok(
+      await mcp.call<Reviewed>('get_proposal_review', { ref: plain.proposal.ref }),
+    );
+    const text = JSON.stringify([got, review]);
+    expect(text).not.toContain('decidedBy');
+    expect(text).not.toContain('appliedBy');
+    expect(got.notes[0]).toEqual(expect.not.objectContaining({ by: expect.anything() }));
+    expect(review.notes[0]).not.toHaveProperty('by');
+  });
+
+  it('shows decidedBy, appliedBy and the notes `by` in get_proposal and get_proposal_review', async () => {
+    signed = await propose(mcp, 'store', batch('Signed'));
+    const id = signed.proposal.id;
+    const p = readProposal(dir(), id);
+    const [container, marking] = p.changes;
+    reviewDecide(dir(), id, { level: 'change', id: container!.id }, 'accepted', ana);
+    reviewDecide(dir(), id, { level: 'change', id: marking!.id }, 'rejected', marina);
+    reviewNote(dir(), id, { level: 'change', id: marking!.id }, 'Too small.', marina);
+    reviewNote(dir(), id, { level: 'proposal', id: null }, 'Overall fine.', ana);
+    expect(readProposal(dir(), id).formatVersion).toBeGreaterThanOrEqual(19);
+
+    const got = ok(
+      await mcp.call<Got & { changes: Signed[] }>('get_proposal', {
+        ref: signed.proposal.ref,
+      }),
+    );
+    const byId = (rows: Signed[], cid: string) => rows.find((c) => c.id === cid)!;
+    expect(byId(got.changes, container!.id).decidedBy).toEqual(ana);
+    expect(byId(got.changes, marking!.id).decidedBy).toEqual(marina);
+    expect(got.notes.map((n) => (n as { by?: unknown }).by)).toEqual([marina, ana]);
+
+    const review = ok(
+      await mcp.call<Reviewed & { rejected: Signed[] }>('get_proposal_review', {
+        ref: signed.proposal.ref,
+      }),
+    );
+    expect(review.rejected).toHaveLength(1);
+    expect(review.rejected[0]!.decidedBy).toEqual(marina);
+    expect(review.rejected[0]!.notes).toEqual([
+      expect.objectContaining({ text: 'Too small.', by: marina }),
+    ]);
+    expect(review.notes.map((n) => (n as { by?: unknown }).by)).toEqual([ana]);
+
+    // Applying records `appliedBy` (the app passes it to `applyAccepted`).
+    const project = readProject(dir());
+    const stored = readProposal(dir(), id);
+    const applied = applyAccepted(
+      project,
+      stored,
+      '2026-10-09T13:00:00.000Z',
+      {},
+      marina,
+    );
+    if (!applied.ok) throw new Error('apply blocked');
+    expect(applied.proposal.applied[container!.id]?.by).toEqual(marina);
+  });
+
+  it('withdraw_proposal keeps every `by` and the creation rule byte for byte', async () => {
+    const path = join(dir(), 'proposals', signed.proposal.id, 'proposal.json');
+    const before = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    ok(await mcp.call('withdraw_proposal', { ref: signed.proposal.ref }));
+    const after = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    for (const key of [
+      'formatVersion',
+      'creationRule',
+      'decisions',
+      'applied',
+      'notes',
+    ]) {
+      expect(JSON.stringify(after[key])).toBe(JSON.stringify(before[key]));
+    }
+    expect(JSON.stringify(after.decisions)).toContain('marina@example.com');
+  });
+
+  it('propose_changes with supersedes pointing at a 19 file leaves it untouched', async () => {
+    const target = await propose(mcp, 'store', batch('Target'));
+    const id = target.proposal.id;
+    const p = readProposal(dir(), id);
+    reviewDecide(dir(), id, { level: 'change', id: p.changes[0]!.id }, 'accepted', ana);
+    const path = join(dir(), 'proposals', id, 'proposal.json');
+    const before = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    await propose(mcp, 'store', batch('Target v2'), { supersedes: target.proposal.ref });
+    const after = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    for (const key of [
+      'formatVersion',
+      'creationRule',
+      'decisions',
+      'applied',
+      'notes',
+    ]) {
+      expect(JSON.stringify(after[key])).toBe(JSON.stringify(before[key]));
+    }
+    expect(JSON.stringify(after.decisions)).toContain('ana@example.com');
+  });
+});
+
+interface Signed extends ChangeRow {
+  decidedBy?: unknown;
+  appliedBy?: unknown;
+}

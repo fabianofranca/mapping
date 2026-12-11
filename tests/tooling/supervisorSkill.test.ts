@@ -154,7 +154,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).not.toContain('784k');
     expect(s).toContain('The switch has no handoff turn');
     expect(s).toContain(
-      "/supervisionar-fila retomar anterior=<this session's id> painel=<url>",
+      'the same with ` painel=<url>` added in legacy `publish-page` mode',
     );
     expect(s).toContain('archive-session');
     expect(s).toContain('cancel-wakeup');
@@ -220,7 +220,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
         "read that session's chat through a Sonnet subagent",
         '`git show`',
         '`Owner decision` comment',
-        '`/detalhar-backlog #<n> sem-agrupar`',
+        '`Run the repository skill detalhar-backlog (.agents/skills/detalhar-backlog/SKILL.md) with these arguments: #<n> sem-agrupar`',
         '`reserve`',
       ],
       '## Diagnosing the queue': [
