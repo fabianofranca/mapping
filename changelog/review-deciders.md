@@ -2,6 +2,8 @@
 
 ## Adicionado
 
+- The review records who decided, applied and wrote each note: every decision, batch decision, note, apply and quick accept carries the effective identity (`by`), and a Proposals row knows its deciders (`ProposalRow.deciders`). With no identity the review writes exactly as before.
+
 ## Alterado
 
 - The proposal `formatVersion` is 19 (`PROPOSAL_REVIEWERS_FORMAT_VERSION`): the optional `by` (`{ name, email }`) on a decision, an apply and a note, and the root `creationRule` marker. Only the app's review writes it, on its first write that carries a `by`; versions 1 to 18 still read, apply and revise as before, and a raised file applies as its old version did.
