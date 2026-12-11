@@ -1537,9 +1537,9 @@ A `formatVersion` 11 specialization can say **at which point of the owner** a ch
 
 ### Change in version 0.45.0 (Text in the notes library)
 
-`plan_library_update` and `update_specialization` accept `builtin` `notes` (in place of `path`/`file`) to bring a notes library of any older version to the built-in version 9; the former id `notas` is accepted too.
+`plan_library_update` and `update_specialization` accept `builtin` `notes` (in place of `path`/`file`) to bring a notes library of any older version to the built-in version 11; the former id `notas` is accepted too.
 
-`create_project` applies the notes library at version 9, with the type `notes/text`: plain text, not floating, loose on the canvas or inside a container. `create_marking` takes it with `container` and `rect`, or without `container` (canvas), with no `ignored-argument` warning. A project with an older notes library is brought up with `plan_library_update` and `update_specialization` with `builtin` `notes`. The pattern is in "Concepts that matter" (the mapping's own text, against the text type of the screen's library) and the reading in "Reading an annotation".
+`create_project` applies the notes library at version 11, with the type `notes/text`: plain text, not floating, loose on the canvas or inside a container. `create_marking` takes it with `container` and `rect`, or without `container` (canvas), with no `ignored-argument` warning. A project with an older notes library is brought up with `plan_library_update` and `update_specialization` with `builtin` `notes`. The pattern is in "Concepts that matter" (the mapping's own text, against the text type of the screen's library) and the reading in "Reading an annotation".
 
 ### Change in version 0.44.0 (Pages)
 

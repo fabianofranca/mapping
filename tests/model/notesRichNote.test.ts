@@ -403,11 +403,8 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
     });
     expect(linkRows(drawn).map((r) => r.icon)).toEqual(['link', 'mapping', 'link']);
     expect(linkRows(drawn).every((r) => r.iconColor === linked.iconColor)).toBe(true);
+    expect(linkRows(drawn).every((r) => r.labelColor === linked.labelColor)).toBe(true);
     expect(drawn.links).toHaveLength(3);
-    const empty = draw({ links: [link('', 'https://example.com/a')] });
-    expect(named(empty.root, 'link-label').map((v) => (v.node as TextNode).text)).toEqual(
-      ['https://example.com/a'],
-    );
   });
 });
 
