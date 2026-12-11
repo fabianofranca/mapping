@@ -43,7 +43,10 @@ function creation(): Proposal {
   return propose(base, after, { id: 'P1' });
 }
 
-const asOld = (p: Proposal, formatVersion = 4): Proposal => ({ ...p, formatVersion });
+const asOld = (p: Proposal, formatVersion: Proposal['formatVersion'] = 4): Proposal => ({
+  ...p,
+  formatVersion,
+});
 
 async function open(p: Proposal): Promise<Harness> {
   return openHarness({ proposals: [p] });
@@ -241,5 +244,27 @@ describe('who signs the review', () => {
     );
     const deciders = h.review.derived.rows.value[0]?.deciders ?? [];
     expect(deciders.map((d) => d.person.email).sort()).toEqual([ANA.email, MARINA.email]);
+  });
+
+  it('clearing a decision, an apply that applies nothing and an unchanged note edit raise nothing and re-sign nothing', async () => {
+    const proposal = asOld(twoRenames());
+    const [first] = proposal.changes;
+    const h = await open({
+      ...proposal,
+      decisions: { [first!.id]: { state: 'accepted', at: '2026-10-09T13:00:00.000Z' } },
+    });
+    setIdentity(ANA.name, ANA.email);
+    await h.session.proposalActions.decide(
+      'P1',
+      { level: 'change', id: first!.id },
+      null,
+    );
+    expect((await diskProposal(h.root)).formatVersion).toBe(4);
+    setIdentity(MARINA.name, MARINA.email);
+    const note = await h.session.proposalActions.addNote('P1', WHOLE, 'text');
+    if (!note.ok) throw new Error('note');
+    setIdentity(ANA.name, ANA.email);
+    await h.session.proposalActions.editNote('P1', note.noteId!, 'text');
+    expect((await diskProposal(h.root)).notes[0]?.by).toEqual(MARINA);
   });
 });

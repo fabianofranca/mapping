@@ -541,7 +541,8 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         if (touchesUnseen(unseenRevisedIds(seen, p), changed, cascaded)) {
           return { ok: false, error: 'revised' };
         }
-        const written = signed(current, by);
+        // Clearing a decision writes no `by`, so it does not raise the file either.
+        const written = signed(current, state === null ? undefined : by);
         const outcome: DecisionOutcome = {
           proposal: written,
           previous: p.decisions,
@@ -840,7 +841,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
             applying.proposal.status === p.status;
           return {
             ok: true,
-            proposal: unchanged ? original : signed(applying.proposal, by),
+            proposal: unchanged
+              ? original
+              : signed(applying.proposal, applying.applied.length > 0 ? by : undefined),
             value: { applied: applying.applied.length, files: applying.files.length },
             before: async () => {
               try {
@@ -983,7 +986,10 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
       noteMutation(
         id,
         (p) => {
-          if (!p.notes.some((n) => n.id === noteId)) return 'unknown-note';
+          const note = p.notes.find((n) => n.id === noteId);
+          if (note === undefined) return 'unknown-note';
+          // The same text is not an edit: the author and date stay.
+          if (note.text === text) return p;
           const by = text.trim() === '' ? undefined : signer();
           return signed(editProposalNote(p, noteId, text, now(), by), by);
         },
