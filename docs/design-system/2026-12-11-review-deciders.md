@@ -17,5 +17,5 @@ Not written to the Mapping design-system artifact: the closing session has no ac
 
 ## Ficou sem gravar
 
-- The Mapping artifact's guides and previews for `DeciderFaces`, `PersonTag`, the face in What changes and the note's author line. Motivo: the closing session has no write access to the design-system artifact; the Pendências list says what to record.
+- The Mapping artifact's guides and previews for `DeciderFaces`, `PersonTag`, the face in What changes and the note's author line. Motivo: the closing session has no write access to the design-system artifact; the pending list above says what to record.
 - `bundle.css` of the artifact: `.decider-faces`, `.decider-faces-more`, `.decider-face`, `.review-reviewed-by`, `.person-tag` and `.review-note-author` are not in it. Motivo: they come with the previews, which are not written.
