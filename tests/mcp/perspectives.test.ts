@@ -178,7 +178,7 @@ afterAll(async () => {
 describe('get_project', () => {
   it('summarizes the perspectives and brings the arrival marks', async () => {
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'persp' }));
-    expect(data.schemaVersion).toBe(30);
+    expect(data.schemaVersion).toBe(31);
     expect(data.perspectives).toEqual([{ id: id('P1'), name: 'Analytics', roots: 2 }]);
     expect(data.perspectives[0]).not.toHaveProperty('hiddenLayers');
     expect(data.arrivals).toEqual([
@@ -196,7 +196,7 @@ describe('get_project', () => {
     const path = join(base, 'v15', 'mapping.json');
     const before = hashOf(path);
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'v15' }));
-    expect(data).toMatchObject({ schemaVersion: 30, migratedFrom: 15 });
+    expect(data).toMatchObject({ schemaVersion: 31, migratedFrom: 15 });
     expect(data.perspectives).toEqual([]);
     expect(data.arrivals).toEqual([]);
     expect(hashOf(path)).toBe(before);

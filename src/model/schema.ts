@@ -51,6 +51,21 @@ export function normalizeIsoDate(value: string): string {
 export const isoDateTime = z.iso.datetime({ offset: true }).transform(normalizeIsoDate);
 
 /**
+ * Authorship stamp (v31): who did it (`by`, trimmed and not empty, like a conversation's `resolved.by`) and when. `by` is
+ * absent when nobody was identified; `at` is always there. An empty object, an empty name or email and a bad `at` are
+ * invalid.
+ */
+export const authorStampSchema = z.object({
+  by: z
+    .object({
+      name: z.string().trim().min(1, 'cannot be empty'),
+      email: z.string().trim().min(1, 'cannot be empty'),
+    })
+    .optional(),
+  at: isoDateTime,
+});
+
+/**
  * Integer rectangle. `x` and `y` accept negatives because the canvas marking (v13, null
  * `containerId`) lives in canvas units, where there is no edge. A container marking still stays
  * inside the image: the schema does not know which space the rectangle belongs to, so the
@@ -167,6 +182,9 @@ export const markingSchema = z.object({
   source: sourceSchema.nullable(),
   /** Anchor (v20); absent or `null` = no anchor. */
   anchor: anchorSchema.nullable().optional(),
+  /** Authorship (v31): absent = unknown; never `null`. */
+  created: authorStampSchema.optional(),
+  edited: authorStampSchema.optional(),
 });
 
 const pointSchema = z.object({ x: finite, y: finite });
@@ -185,6 +203,9 @@ export const arrowSchema = z.object({
   style: z.enum(['straight', 'curve', 'elbow']).default('curve'),
   name: z.string().nullable().default(null),
   locked: z.boolean().default(false),
+  /** Authorship (v31): absent = unknown; never `null`. */
+  created: authorStampSchema.optional(),
+  edited: authorStampSchema.optional(),
 });
 
 /** The layout of an arrow in a perspective (v28): all five fields are required (a whole entry). */

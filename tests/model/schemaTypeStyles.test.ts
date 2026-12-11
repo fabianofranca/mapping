@@ -38,9 +38,9 @@ function styledProject(): Project {
   };
 }
 
-describe('schema v30', () => {
-  it('the current version is 30 and the registry has the v29 → v30 migration', () => {
-    expect(SCHEMA_VERSION).toBe(30);
+describe('schema v31', () => {
+  it('the current version is 31 and the registry has the v29 → v30 migration', () => {
+    expect(SCHEMA_VERSION).toBe(31);
     expect(migrations.get(29)).toBe(migrateFrom29To30);
   });
 

@@ -208,3 +208,5 @@ export * from './sharedFolder';
 // The move of a project's own people into the shared folder.
 export * from './peopleMove';
 export * from './inlineFormats';
+// Authorship of markings and arrows (schema v31): the stamp and who edited last.
+export * from './authorship';

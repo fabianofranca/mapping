@@ -4,7 +4,7 @@ A **shared folder** is one folder outside the projects, whose `people/` holds th
 
 The two files and the rules below live in `src/model/` (`sharedFolder.ts` for the formats and the path rule, `peopleMove.ts` for the move plan) as pure functions used by the app and, later, by the MCP server. The project format is in [`FORMAT.md`](FORMAT.md), the person format in [`PEOPLE-FORMAT.md`](PEOPLE-FORMAT.md).
 
-**The formats are new** (stage #4378, "Shared folder"). `mapping.json` stays on its schema (v30), and the person, specialization, component, proposal and conversation formats do not change. The declaration is outside `mapping.json`, so it does not enter undo or proposals.
+**The formats are new** (stage #4378, "Shared folder"). `mapping.json` stays on its schema (v30 when the stage landed; v31 since the authorship stage), and the person, specialization, component, proposal and conversation formats do not change. The declaration is outside `mapping.json`, so it does not enter undo or proposals.
 
 ## Where it lives
 
