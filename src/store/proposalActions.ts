@@ -24,6 +24,7 @@ import {
   type ProposalPackage,
   type ProposalDecisions,
   type ProposalIssue,
+  type ProposalPerson,
   type ProposalStatus,
   type RestoreCommit,
   type ReviewTarget,
@@ -31,6 +32,7 @@ import {
   fileNameKey,
   unseenRevisedIds,
   withDroppedNote,
+  withReviewerFormat,
 } from '../model';
 import { parseIconsFile, type IconSet } from '../model/components/icons';
 import type { FlushResult } from '../storage/autosave';
@@ -40,7 +42,9 @@ import type { SnapshotFiles } from '../storage/git/snapshotStorage';
 import { imageMimeType, type ProjectStorage } from '../storage/types';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
+import type { ReadonlySignal } from '@preact/signals';
 import type { HistoryLink, LinkResult, ProjectStore } from './history';
+import type { Identity } from './identity';
 import { packageImageBytes, validatePackage } from './packageValidation';
 import type { SpecPackageFiles } from './project';
 import type { ProposalErrorCode, ProposalStore, RemoveProposalError } from './proposals';
@@ -287,6 +291,12 @@ export interface ProposalActionsDeps {
   readonly storage: ProjectStorage;
   readonly now: () => string;
   readonly newId: () => string;
+  /**
+   * Who signs the review (`session.who.effective`), read at the time of each write: with a person every decision,
+   * apply and note records them as `by` and raises the file to formatVersion 19; with `null` the write is as before
+   * (stage #4168, decisions 9 and 10). Never blocks or asks.
+   */
+  readonly identity?: ReadonlySignal<Identity | null>;
   /** The components of the project's specializations: the apply keeps a component's size in units (stage #2335). */
   readonly catalog: () => ComponentCatalog;
   /** The people's names the settles measure a component with (`session.peopleLookup`, read at the time of use); none = the emails. */
@@ -491,6 +501,14 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
   };
   const measure = <T>(op: FolderOp, fn: () => Promise<T>): Promise<T> =>
     deps.measure ? deps.measure(op, fn) : fn();
+  /** The person who signs this write (read now), or `undefined` without an identity. */
+  const signer = (): ProposalPerson | undefined => {
+    const me = deps.identity?.peek();
+    return me ? { name: me.name, email: me.email } : undefined;
+  };
+  /** The proposal as a write by `by` leaves it: formatVersion 19 with a person, unchanged without. */
+  const signed = (p: Proposal, by: ProposalPerson | undefined): Proposal =>
+    by === undefined ? p : withReviewerFormat(p);
 
   const decideMany: ProposalActions['decideMany'] = async (id, targets, state) => {
     if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
@@ -501,10 +519,11 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         if (p.status !== 'open') return { ok: false, error: 'not-open' };
         const tree = reviewTree(p, project);
         const at = now();
+        const by = signer();
         const requested = new Set<string>();
         let current = p;
         for (const target of targets) {
-          const decided = decide(current, tree, target, state, at);
+          const decided = decide(current, tree, target, state, at, by);
           if (!decided.ok) {
             // A target that vanished in a batch is ignored; alone, it is an error.
             if (targets.length === 1) return { ok: false, error: decided.reason };
@@ -522,8 +541,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         if (touchesUnseen(unseenRevisedIds(seen, p), changed, cascaded)) {
           return { ok: false, error: 'revised' };
         }
+        const written = signed(current, by);
         const outcome: DecisionOutcome = {
-          proposal: current,
+          proposal: written,
           previous: p.decisions,
           decisions: current.decisions,
           changed,
@@ -531,7 +551,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         };
         return {
           ok: true,
-          proposal: changed.length + cascaded.length === 0 ? p : current,
+          proposal: changed.length + cascaded.length === 0 ? p : written,
           value: outcome,
         };
       }),
@@ -580,17 +600,23 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     p: Proposal,
     target: ReviewTarget,
     text: string,
+    by: ProposalPerson | undefined,
   ): Proposal | NoteError => {
     const noteId = deps.newId();
-    if (targetExists(p, target)) return addProposalNote(p, target, text, now(), noteId);
+    if (targetExists(p, target)) {
+      return signed(addProposalNote(p, target, text, now(), noteId, by), by);
+    }
     const where =
       target.level === 'change' && target.id ? droppedEntryOf(p, target.id) : null;
     if (where === null) return 'unknown-target';
     const asProposal: ReviewTarget = { level: 'proposal', id: null };
-    return withDroppedNote(
-      addProposalNote(p, asProposal, text, now(), noteId),
-      where,
-      noteId,
+    return signed(
+      withDroppedNote(
+        addProposalNote(p, asProposal, text, now(), noteId, by),
+        where,
+        noteId,
+      ),
+      by,
     );
   };
 
@@ -609,13 +635,14 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     const eligible = quickReviewOf(p, project);
     if (!eligible.ok) return eligible.reason === 'not-open' ? 'not-open' : 'stale';
     const whole: ReviewTarget = { level: 'proposal', id: null };
-    const decided = decide(p, reviewTree(p, project), whole, 'accepted', now());
+    const by = signer();
+    const decided = decide(p, reviewTree(p, project), whole, 'accepted', now(), by);
     if (!decided.ok) return decided.reason === 'not-open' ? 'not-open' : 'no-project';
     const changed = decided.changed;
     if (touchesUnseen(unseenRevisedIds(seen, p), changed, decided.cascaded)) {
       return 'revised';
     }
-    return { ...p, decisions: decided.decisions };
+    return signed({ ...p, decisions: decided.decisions }, by);
   };
 
   const runApply = async (id: string, acceptAll: boolean): Promise<QuickAcceptResult> => {
@@ -636,7 +663,8 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
           }
           const decisionsBefore = original.decisions;
           const decisionsWritten = p.decisions;
-          const applying = applyAccepted(base, p, now(), settleWith());
+          const by = signer();
+          const applying = applyAccepted(base, p, now(), settleWith(), by);
           if (!applying.ok) {
             issues = applying.issues;
             return { ok: false, error: 'blocked' };
@@ -812,7 +840,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
             applying.proposal.status === p.status;
           return {
             ok: true,
-            proposal: unchanged ? original : applying.proposal,
+            proposal: unchanged ? original : signed(applying.proposal, by),
             value: { applied: applying.applied.length, files: applying.files.length },
             before: async () => {
               try {
@@ -946,7 +974,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         id,
         (p) => {
           if (text.trim() === '') return 'empty-note';
-          return addNoteTo(p, target, text);
+          return addNoteTo(p, target, text, signer());
         },
         (_before, after) => after.notes.at(-1)?.id ?? null,
       ),
@@ -954,10 +982,11 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     editNote: (id, noteId, text) =>
       noteMutation(
         id,
-        (p) =>
-          p.notes.some((n) => n.id === noteId)
-            ? editProposalNote(p, noteId, text, now())
-            : 'unknown-note',
+        (p) => {
+          if (!p.notes.some((n) => n.id === noteId)) return 'unknown-note';
+          const by = text.trim() === '' ? undefined : signer();
+          return signed(editProposalNote(p, noteId, text, now(), by), by);
+        },
         () => noteId,
       ),
 
