@@ -17,6 +17,7 @@ import {
   type TypedValues,
 } from '../model';
 import { fold } from '../model/fold';
+import { PROJECT_WIDE } from './history';
 import type { ActionResult, ProjectStore } from './history';
 
 // Style actions (stage #4147, TS7, decisions 16 to 18 and 29): apply, detach and reset a style on a typed annotation.
@@ -69,9 +70,9 @@ export function createStyleActions({ store, newId }: StyleActionDeps): StyleActi
         (id) => (p) => createStyle(p, { id, type, name, values }, { newId }),
       ),
     renameStyle: (styleId, name) =>
-      store.apply((p) => updateStyle(p, styleId, { name }, { newId })),
+      store.apply((p) => updateStyle(p, styleId, { name }, { newId }), PROJECT_WIDE),
     setStyleValues: (styleId, values) =>
-      store.apply((p) => updateStyle(p, styleId, { values }, { newId })),
+      store.apply((p) => updateStyle(p, styleId, { values }, { newId }), PROJECT_WIDE),
     duplicateStyle: (styleId, name) =>
       withNewId(newId, (id) => (p) => {
         const source = requireStyle(p, styleId);
@@ -81,7 +82,8 @@ export function createStyleActions({ store, newId }: StyleActionDeps): StyleActi
           { newId },
         );
       }),
-    deleteStyle: (styleId) => store.apply((p) => deleteStyle(p, styleId, { newId })),
+    deleteStyle: (styleId) =>
+      store.apply((p) => deleteStyle(p, styleId, { newId }), PROJECT_WIDE),
     addStyleFromLibrary: (type, name) =>
       withNewId(newId, (id) => (p) => {
         const example = exampleStyle(p, type, name);

@@ -25,6 +25,7 @@ import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
 import { ModelError } from '../model/errors';
 import { pathText, toPath } from '../model/objectPath';
 import * as paste from '../model/pasteItems';
+import { PROJECT_WIDE } from './history';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
@@ -1366,11 +1367,13 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     // `packageFiles`: the library package. The store only uses the NAME of the specialization
     // file inside it; the bytes belong to the session (it writes to `specs/<id>/`), never to the store.
     applySpecialization: (spec: Spec, packageFiles?: SpecPackageFiles) =>
-      store.apply((p) =>
-        model.applySpecialization(p, spec, {
-          newId,
-          packageSpecName: packageSpecNameIn(spec, packageFiles),
-        }),
+      store.apply(
+        (p) =>
+          model.applySpecialization(p, spec, {
+            newId,
+            packageSpecName: packageSpecNameIn(spec, packageFiles),
+          }),
+        PROJECT_WIDE,
       ),
     updateSpecialization: (
       spec: Spec,
@@ -1378,18 +1381,26 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       packageFiles?: SpecPackageFiles,
       renameFrom?: string,
     ) =>
-      store.apply((p) =>
-        model.updateSpecialization(p, spec, {
-          newId,
-          texts,
-          packageSpecName: packageSpecNameIn(spec, packageFiles),
-          ...(renameFrom === undefined ? {} : { renameFrom }),
-          ...natureOptions(),
-        }),
+      store.apply(
+        (p) =>
+          model.updateSpecialization(p, spec, {
+            newId,
+            texts,
+            packageSpecName: packageSpecNameIn(spec, packageFiles),
+            ...(renameFrom === undefined ? {} : { renameFrom }),
+            ...natureOptions(),
+          }),
+        PROJECT_WIDE,
       ),
     removeSpecialization: (specId: string, mode: SpecRemovalMode, texts?: LabelTexts) =>
-      store.apply((p) =>
-        model.removeSpecialization(p, specId, mode, { newId, texts, ...natureOptions() }),
+      store.apply(
+        (p) =>
+          model.removeSpecialization(p, specId, mode, {
+            newId,
+            texts,
+            ...natureOptions(),
+          }),
+        PROJECT_WIDE,
       ),
 
     /**

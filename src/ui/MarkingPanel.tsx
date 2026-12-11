@@ -23,6 +23,7 @@ import { Button, Choice, HelpTip, IconButton, TextField } from './controls';
 import { ThreadsSection } from './comments/ThreadsSection';
 import { CopyButtons } from './CopyActions';
 import { useDetailsExtension } from './DetailsExtension';
+import { AuthorshipLine } from './AuthorshipLine';
 import { DetailsIdentity } from './DetailsIdentity';
 import { Section } from './DetailsSection';
 import { canFitMarking, fitMarking } from './fit';
@@ -354,6 +355,8 @@ export function MarkingPanel({
           </>
         }
       />
+
+      <AuthorshipLine created={marking.created} edited={marking.edited} />
 
       {ext?.header(marking.id)}
 
