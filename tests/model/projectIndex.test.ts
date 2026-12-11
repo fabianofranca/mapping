@@ -256,6 +256,71 @@ describe('projectIndex: pages and variant groups (decision 8 of #3113)', () => {
   });
 });
 
+describe('markingsBySpace', () => {
+  // Stage #4508 (SC4), decision 14: the lists are a grouping of the marking array by `containerId`, in array order, on
+  // whatever sequence of versions (built in full or derived from a recent one).
+  const grouping = (p: Project): [string | null, string[]][] => {
+    const by = new Map<string | null, string[]>();
+    for (const m of p.markings)
+      by.set(m.containerId, [...(by.get(m.containerId) ?? []), m.id]);
+    return [...by].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  };
+  const listed = (p: Project): [string | null, string[]][] =>
+    [...projectIndex(p).markingsBySpace]
+      .map(([k, list]): [string | null, string[]] => [k, list.map((m) => m.id)])
+      .filter(([, ids]) => ids.length > 0)
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+  function sequence(seed: number): void {
+    let state = seed;
+    const next = (n: number): number => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state % n;
+    };
+    const spaces = [null, 'C1', 'C2', 'C3'];
+    let p = emptyProject();
+    const versions: Project[] = [p];
+    for (let step = 0; step < 60; step++) {
+      const kind = next(5);
+      if (kind === 0 || p.markings.length === 0) {
+        const container = spaces[next(spaces.length)] as string | null;
+        p = {
+          ...p,
+          markings: [...p.markings, mk(`m${step}`, container, rect(0, 0, 5, 5))],
+        };
+      } else if (kind === 1) {
+        const at = next(p.markings.length);
+        const copy = [...p.markings];
+        copy[at] = { ...(copy[at] as Project['markings'][number]), name: `n${step}` };
+        p = { ...p, markings: copy };
+      } else if (kind === 2) {
+        // moved to another space
+        const at = next(p.markings.length);
+        const copy = [...p.markings];
+        const container = spaces[next(spaces.length)] as string | null;
+        copy[at] = {
+          ...(copy[at] as Project['markings'][number]),
+          containerId: container,
+        };
+        p = { ...p, markings: copy };
+      } else if (kind === 3) {
+        const at = next(p.markings.length);
+        p = { ...p, markings: p.markings.filter((_, i) => i !== at) };
+      } else {
+        p = versions[next(versions.length)] as Project;
+      }
+      versions.push(p);
+      if (next(3) > 0) {
+        expect(listed(p), `seed ${seed} step ${step}`).toEqual(grouping(p));
+      }
+    }
+  }
+
+  it('equals the grouping of the marking list on random sequences', () => {
+    for (let seed = 1; seed <= 25; seed++) sequence(seed);
+  });
+});
+
 describe('idInUse', () => {
   // Stage #4157 (CM3), decision 9: the answer is a scan's, whatever the sequence of versions it is asked on.
   const scan = (p: Project, id: string): boolean =>
