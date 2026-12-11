@@ -4,10 +4,13 @@ import {
   type Catalog,
   type CatalogDocument,
   type CatalogEntry,
+  type CatalogPattern,
   type FormatRunner,
   type CatalogSearchMatch,
   type Project,
+  appliesInAllows,
   findEntry,
+  rankPatterns,
   searchCatalog,
 } from '../../model';
 import type { LibraryReport } from '../../model/library';
@@ -21,7 +24,9 @@ import { LibraryIssueList } from '../LibraryIssueList';
 import { CatalogPage } from './CatalogPage';
 import { DesignRulesPage } from './DesignRulesPage';
 import { FormatsPage } from './FormatsPage';
+import { catalogModeAxes, catalogModeKey, normalizeCatalogMode } from './catalogMode';
 import { LibraryDocumentPage } from './LibraryDocumentPage';
+import { PatternPage } from './PatternPage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -64,6 +69,11 @@ export interface CatalogViewProps {
   readonly validating?: boolean;
   /** The drawing proofs stopped on an error: the package is not reported as valid. */
   readonly proofsFailed?: boolean;
+  /**
+   * The effective classes (set id → class id) of the container in view, in the editor's window: the screen
+   * patterns that do not apply in them are listed apart, under "For other classes". Absent or empty = one group.
+   */
+  readonly containerClasses?: Readonly<Record<string, string>>;
 }
 
 const ISSUES_COLLAPSE_AT = 6;
@@ -72,6 +82,8 @@ const NO_ISSUES: readonly AppLibraryIssue[] = [];
 const FORMATS_ID = 'formats:';
 /** The `data-type-id` of the list item that opens the design rules page (same reason). */
 const DESIGN_ID = 'design:';
+/** The `data-type-id` prefix of a screen pattern's list item (no type id has a `:`). */
+const PATTERN_PREFIX = 'pattern:';
 
 /** Resolves `mapping://<specId>/<typeId>` (or `mapping://<typeId>`); `null` if it does not match. */
 export function resolveCatalogLink(
@@ -100,6 +112,95 @@ function matches(entry: CatalogEntry, query: string): boolean {
   if (query === '') return true;
   const haystack = `${entry.type.name} ${entry.type.id} ${entry.type.description ?? ''}`;
   return haystack.toLowerCase().includes(query);
+}
+
+/** The patterns the list shows: all of them, or the ones `rankPatterns` keeps for the text, in its order. */
+function listedPatterns(
+  catalog: Catalog,
+  query: string,
+  specId: string,
+): readonly CatalogPattern[] {
+  if (catalog.patterns.length === 0 || query.trim() === '') return catalog.patterns;
+  const candidates = catalog.patterns.map((p) => ({
+    specId,
+    pattern: p.pattern,
+    document: p.docText ?? undefined,
+  }));
+  const ranked = rankPatterns(candidates, [], { query, limit: candidates.length });
+  return ranked.patterns.flatMap((r) =>
+    catalog.patterns.filter((p) => p.pattern.id === r.item.pattern.id),
+  );
+}
+
+/** One list item of a screen pattern: the documented loose `.catalog-entry` button. */
+function PatternEntry({
+  pattern,
+  current,
+  onSelect,
+}: {
+  readonly pattern: CatalogPattern;
+  readonly current: boolean;
+  readonly onSelect: () => void;
+}) {
+  return (
+    <li>
+      {/* Exception to Button: list option of catalog screen patterns (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+      <button
+        type="button"
+        class="catalog-entry"
+        data-type-id={`${PATTERN_PREFIX}${pattern.pattern.id}`}
+        aria-current={current ? 'true' : undefined}
+        onClick={onSelect}
+      >
+        <span class="catalog-entry-name">{pattern.pattern.name}</span>
+      </button>
+    </li>
+  );
+}
+
+/** The "Screen patterns" group: the patterns that apply in the classes in view, then "For other classes". */
+function PatternGroup({
+  patterns,
+  classes,
+  currentId,
+  onSelect,
+}: {
+  readonly patterns: readonly CatalogPattern[];
+  readonly classes: Readonly<Record<string, string>> | undefined;
+  readonly currentId: string | null;
+  readonly onSelect: (id: string) => void;
+}) {
+  if (patterns.length === 0) return null;
+  const fits = (p: CatalogPattern) => appliesInAllows(p.pattern.appliesIn, classes);
+  const here = patterns.filter(fits);
+  const apart = patterns.filter((p) => !fits(p));
+  const entries = (list: readonly CatalogPattern[]) => (
+    <ul class="catalog-entries">
+      {list.map((p) => (
+        <PatternEntry
+          key={p.pattern.id}
+          pattern={p}
+          current={p.pattern.id === currentId}
+          onSelect={() => onSelect(p.pattern.id)}
+        />
+      ))}
+    </ul>
+  );
+  return (
+    <section class="catalog-layer" aria-label={t('catalog.patterns')}>
+      <h3 class="catalog-layer-name">{t('catalog.patterns')}</h3>
+      {here.length > 0 && entries(here)}
+      {apart.length > 0 && (
+        <section
+          class="catalog-layer catalog-layer-apart"
+          aria-label={t('catalog.patterns.other')}
+        >
+          <h4 class="catalog-layer-name">{t('catalog.patterns.other')}</h4>
+          {entries(apart)}
+        </section>
+      )}
+    </section>
+  );
 }
 
 function matchesDocument(document: CatalogDocument, query: string): boolean {
@@ -202,6 +303,7 @@ export function CatalogView({
   report = catalog.report,
   validating = false,
   proofsFailed = false,
+  containerClasses,
 }: CatalogViewProps) {
   const engine = renderer ?? defaultCatalogRenderer();
   const initial =
@@ -213,6 +315,7 @@ export function CatalogView({
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [formatsOpen, setFormatsOpen] = useState(false);
   const [designOpen, setDesignOpen] = useState(false);
+  const [patternId, setPatternId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(layout === 'list' && initial !== null);
   // Maximized dialog (list layout): never stored; every closing goes back to the normal size.
   const [maximized, setMaximized] = useState(false);
@@ -254,6 +357,14 @@ export function CatalogView({
     () => catalog.documents.filter((d) => matchesDocument(d, needle)),
     [catalog, needle],
   );
+  const patterns = useMemo(
+    () => listedPatterns(catalog, query, specId),
+    [catalog, query, specId],
+  );
+  const selectedPattern =
+    patternId === null
+      ? undefined
+      : catalog.patterns.find((p) => p.pattern.id === patternId);
   const selectedDocument =
     documentId === null ? undefined : catalog.documents.find((d) => d.id === documentId);
   const firstEntry = catalog.layers.find((l) => l.entries.length > 0)?.entries[0];
@@ -276,7 +387,9 @@ export function CatalogView({
   const dialogShown =
     layout === 'list' &&
     dialogOpen &&
-    (formatsOpen || designOpen || (selectedDocument ?? selected) !== undefined);
+    (formatsOpen ||
+      designOpen ||
+      (selectedPattern ?? selectedDocument ?? selected) !== undefined);
   // The dialog can stop rendering without `closeDialog` (the selection left the catalog): the next one is normal.
   useEffect(() => {
     if (!dialogShown) setMaximized(false);
@@ -294,6 +407,7 @@ export function CatalogView({
 
   const selectDocument = (id: string) => {
     setNotice(null);
+    setPatternId(null);
     setFormatsOpen(false);
     setDesignOpen(false);
     setDocumentId(id);
@@ -302,6 +416,7 @@ export function CatalogView({
 
   const selectFormats = () => {
     setNotice(null);
+    setPatternId(null);
     setDocumentId(null);
     setDesignOpen(false);
     setFormatsOpen(true);
@@ -310,14 +425,25 @@ export function CatalogView({
 
   const selectDesign = () => {
     setNotice(null);
+    setPatternId(null);
     setDocumentId(null);
     setFormatsOpen(false);
     setDesignOpen(true);
     open();
   };
 
+  const selectPattern = (id: string) => {
+    setNotice(null);
+    setDocumentId(null);
+    setFormatsOpen(false);
+    setDesignOpen(false);
+    setPatternId(id);
+    open();
+  };
+
   const select = (typeId: string) => {
     setNotice(null);
+    setPatternId(null);
     setDocumentId(null);
     setFormatsOpen(false);
     setDesignOpen(false);
@@ -386,6 +512,11 @@ export function CatalogView({
     next.focus();
   };
 
+  const modeAxes = useMemo(() => catalogModeAxes(catalog), [catalog]);
+  const patternMode = useMemo(
+    () => normalizeCatalogMode(modeAxes, mode),
+    [modeAxes, mode],
+  );
   const page = designOpen ? (
     <DesignRulesPage catalog={catalog} onOpenDocument={selectDocument} />
   ) : formatsOpen ? (
@@ -397,6 +528,19 @@ export function CatalogView({
       fontsEpoch={fontsEpoch}
       images={images}
       run={formatRunner}
+    />
+  ) : selectedPattern !== undefined ? (
+    <PatternPage
+      catalog={catalog}
+      pattern={selectedPattern}
+      specId={specId}
+      version={version}
+      renderer={engine}
+      fontsEpoch={fontsEpoch}
+      images={images}
+      mode={Object.keys(patternMode).length === 0 ? undefined : patternMode}
+      modeKey={catalogModeKey(patternMode)}
+      onLink={onLink}
     />
   ) : selectedDocument !== undefined ? (
     <LibraryDocumentPage document={selectedDocument} onLink={onLink} />
@@ -476,6 +620,16 @@ export function CatalogView({
                 </ul>
               </section>
             )}
+            <PatternGroup
+              patterns={patterns}
+              classes={containerClasses}
+              currentId={
+                formatsOpen || designOpen || selectedPattern === undefined
+                  ? null
+                  : selectedPattern.pattern.id
+              }
+              onSelect={selectPattern}
+            />
             {results !== null && results.length > 0 && (
               <section class="catalog-layer" aria-label={t('catalog.view.results')}>
                 <h3 class="catalog-layer-name">{t('catalog.view.results')}</h3>
@@ -491,6 +645,7 @@ export function CatalogView({
                           !formatsOpen &&
                           !designOpen &&
                           selectedDocument === undefined &&
+                          selectedPattern === undefined &&
                           selected?.type.id === entry.type.id
                             ? 'true'
                             : undefined
@@ -509,7 +664,9 @@ export function CatalogView({
               </section>
             )}
             {(results?.length ?? 0) > 0 ||
-            (layers.length === 0 && documents.length > 0) ? null : layers.length === 0 ? (
+            (layers.length === 0 &&
+              (documents.length > 0 || patterns.length > 0)) ? null : layers.length ===
+              0 ? (
               <p class="muted">
                 {catalog.layers.length === 0
                   ? t('catalog.view.empty')
@@ -532,6 +689,7 @@ export function CatalogView({
                               !formatsOpen &&
                               !designOpen &&
                               selectedDocument === undefined &&
+                              selectedPattern === undefined &&
                               selected?.type.id === entry.type.id
                                 ? 'true'
                                 : undefined
@@ -605,7 +763,10 @@ export function CatalogView({
               ? t('catalog.design')
               : formatsOpen
                 ? t('catalog.formats')
-                : (selectedDocument?.name ?? selected?.type.name ?? '')
+                : (selectedPattern?.pattern.name ??
+                  selectedDocument?.name ??
+                  selected?.type.name ??
+                  '')
           }
           size={maximized ? 'max' : 'lg'}
           returnFocus={() => openerRef.current}
