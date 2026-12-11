@@ -23,7 +23,11 @@ const TWO_ROWS = () => [
   entry(HASHES[1], 'Rename', 'Beto'),
 ];
 
-function setup(outcome?: NewBranchOutcome, rows = TWO_ROWS()) {
+function setup(
+  outcome?: NewBranchOutcome,
+  rows = TWO_ROWS(),
+  from?: { ref: string; name: string },
+) {
   const history = fakeHistory();
   history.set.rows(rows);
   history.set.branches({
@@ -38,7 +42,7 @@ function setup(outcome?: NewBranchOutcome, rows = TWO_ROWS()) {
   const harness = createHarness(sampleProject());
   render(
     <EditorContext.Provider value={harness.context}>
-      <NewBranchDialog history={history} onClose={onClose} />
+      <NewBranchDialog history={history} onClose={onClose} {...(from ? { from } : {})} />
     </EditorContext.Provider>,
   );
   return { history, onClose, harness };
@@ -268,5 +272,56 @@ describe('create', () => {
       fireEvent.click(create());
     });
     await waitFor(() => expect(error()).toContain('already exists'));
+  });
+});
+
+describe('from a branch (New branch from here…, decision 19)', () => {
+  const FROM = { ref: 'refs/remotes/origin/topic', name: 'origin/topic' };
+  const fromSelect = () =>
+    document.querySelector<HTMLSelectElement>(
+      '[data-new-branch-from]',
+    ) as HTMLSelectElement;
+
+  it('starts on the branch option, with switch unchecked and disabled and the hint', () => {
+    setup(undefined, TWO_ROWS(), FROM);
+    expect(fromSelect().value).toBe('branch');
+    expect(Array.from(fromSelect().options).map((o) => o.textContent)).toEqual([
+      "origin/topic's tip",
+      'Current commit',
+      'Another commit…',
+    ]);
+    expect(check().checked).toBe(false);
+    expect(check().disabled).toBe(true);
+    type('fix/login');
+    expect(document.body.textContent).toContain('git switch fix/login');
+  });
+
+  it('sends the branch start and never asks to switch', () => {
+    const { history } = setup(
+      { status: 'created', name: 'fix/login', switched: false },
+      TWO_ROWS(),
+      FROM,
+    );
+    type('fix/login');
+    fireEvent.click(create());
+    expect(history.spies.createBranch).toHaveBeenCalledWith({
+      name: 'fix/login',
+      from: { kind: 'branch', ref: 'refs/remotes/origin/topic' },
+      switchTo: false,
+    });
+  });
+
+  it('can go back to the current commit, which enables switch again', () => {
+    setup(undefined, TWO_ROWS(), FROM);
+    fireEvent.change(fromSelect(), { target: { value: 'current' } });
+    expect(check().disabled).toBe(false);
+  });
+
+  it('has no branch option without the prop', () => {
+    setup();
+    expect(Array.from(fromSelect().options).map((o) => o.value)).toEqual([
+      'current',
+      'commit',
+    ]);
   });
 });

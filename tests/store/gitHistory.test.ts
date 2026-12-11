@@ -1063,6 +1063,54 @@ describe('branches and writing (stage #4763, GW2)', () => {
     expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
   });
 
+  it('creates a branch at the tip of a local branch, never switching', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'feature/x', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'copy',
+      from: { kind: 'branch', ref: 'refs/heads/feature/x' },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'copy', switched: false });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'copy').trim()).toBe(s.c1);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+    expect(s.fixture.git('reflog', 'show', 'copy').trim()).toMatch(
+      /branch: Created from feature\/x/,
+    );
+  });
+
+  it('creates a branch at the tip of a remote-tracking branch', async () => {
+    const s = await seed();
+    s.fixture.git('update-ref', 'refs/remotes/origin/topic', s.c2);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'local-topic',
+      from: { kind: 'branch', ref: 'refs/remotes/origin/topic' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'local-topic', switched: false });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'local-topic').trim()).toBe(s.c2);
+    expect(s.fixture.git('reflog', 'show', 'local-topic').trim()).toMatch(
+      /branch: Created from origin\/topic/,
+    );
+  });
+
+  it('answers an unknown branch ref with error', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'ghost',
+      from: { kind: 'branch', ref: 'refs/heads/nope' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'error' });
+  });
+
   it('answers an unknown commit with error', async () => {
     const s = await seed();
     const history = await open(s);

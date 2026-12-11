@@ -2,4 +2,6 @@
 
 ## Pendências
 
-None yet.
+- `BranchPicker` (popover with filter, Local and Remote sections, rows with ahead/behind and merged badge, ⋯ menu), built from `Popover` and `ActionMenu`.
+- The switch dialogs (`SwitchFlow`: uncommitted changes with a radio group of three choices, missing project, detached `HEAD`, refusal with a terminal command and Copy) and `BranchNotice` (Back to the previous branch).
+- The strip's branch button and `data-switch-progress` line, and the status bar's branch item (`data-status-branch`). No new icon.

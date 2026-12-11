@@ -343,6 +343,93 @@ export const historyEnUS = {
   'history.mergeTerminal.copied': 'Copied',
   'history.mergeTerminal.copyFailed': 'Could not copy',
   'history.mergeTerminal.copyLabel': 'Copy: {command}',
+  // BR4 dialog keys
+  'history.switch.changes.title': 'Switch to {branch}',
+  'history.switch.changes.intro': 'These files have changes that are not committed:',
+  'history.switch.choice.commit': 'Commit first…',
+  'history.switch.choice.takeAlong': 'Take the changes along',
+  'history.switch.choice.discard': 'Discard the changes and switch',
+  'history.switch.commit.disabled':
+    'The app commits only the project folder: commit these files in the terminal.',
+  'history.switch.takeAlong.disabled': '{path} also changes in {branch}.',
+  'history.switch.takeAlong.command': 'To carry them along, run this in the terminal:',
+  'history.switch.discard.warning':
+    'The {count} changes are lost. This cannot be undone.',
+  'history.switch.discard.warningOne': 'The change is lost. This cannot be undone.',
+  'history.switch.action.commit': 'Commit…',
+  'history.switch.action.takeAlong': 'Switch',
+  'history.switch.action.discard': 'Discard and switch',
+  'history.switch.missing.title': 'Project not in {branch}',
+  'history.switch.missing.body':
+    '{project} does not exist in {branch}. Switching closes the project and returns to the start screen.',
+  'history.switch.missing.thisProject': 'The project',
+  'history.switch.missing.confirm': 'Switch and close',
+  'history.switch.detached.title': 'Commits no branch has',
+  'history.switch.detached.body':
+    'These commits are only in the detached HEAD. After leaving it, they are hard to find again.',
+  'history.switch.detached.more': 'and {count} more',
+  'history.switch.detached.moreUnknown': 'and more',
+  'history.switch.detached.name': 'Keep them in a new branch',
+  'history.switch.detached.create': 'Create branch and switch',
+  'history.switch.detached.drop': 'Switch without keeping',
+  'history.switch.refusal.title': 'Cannot switch to {branch}',
+  'history.switch.refusal.copy': 'Switch in the terminal instead:',
+  'history.switch.refusal.mergeInProgress':
+    'A merge is in progress. Finish or abort it first.',
+  'history.switch.refusal.locked':
+    '{file} exists, so another git process may be running. Wait for it to finish; the app never removes a lock.',
+  'history.switch.refusal.inTheWay':
+    'Untracked files are where the switch would write. Move or delete these files first:',
+  'history.switch.refusal.elsewhere': 'This branch is checked out in another worktree.',
+  'history.switch.refusal.filter':
+    'A file the switch writes uses a filter (such as LFS) that the app cannot apply.',
+  'history.switch.refusal.symlink':
+    'A file the switch writes is a symbolic link, which the app cannot write.',
+  'history.switch.refusal.submodule':
+    'The switch writes a submodule, which the app cannot write.',
+  'history.switch.refusal.executable':
+    'A file the switch writes is executable (100755) and core.filemode is true: the app cannot write it.',
+  'history.switch.refusal.sparse':
+    'A sparse checkout is in use, which the app cannot write.',
+  'history.switch.refusal.refspec':
+    "The remote's fetch refspec does not map this branch to its remote-tracking branch.",
+  'history.switch.refusal.fileFolder':
+    'A path is a file on one side and a folder on the other.',
+  'history.switch.refusal.moved':
+    'The folder changed between the check and the write. Nothing was written.',
+  'history.switch.refusal.other': 'The app cannot switch here ({reason}).',
+  'history.switch.fail.busy': 'Finish the current gesture or save first, then try again.',
+  'history.switch.fail.permission': 'Write permission was not granted.',
+  'history.switch.fail.error': 'Could not switch. Nothing was changed.',
+  'history.switch.fail.invalid': 'The local branch {name} cannot be created.',
+  'history.switch.fail.commit': 'Could not commit. Nothing was switched.',
+  'history.switch.retry': 'Try again',
+  'history.switch.summary.none': 'The project did not change',
+  'history.switch.notice.switched': 'Now on {branch}',
+  'history.switch.notice.back': 'Back to {branch}',
+  'history.switch.notice.missing':
+    '{project} does not exist in {branch}; the project was closed.',
+  // BR4 store-agent keys
+  'history.newBranch.fromBranch': "{name}'s tip",
+  // BR4 picker keys
+  'history.picker.label': 'Branch list',
+  'history.picker.fetchNote': 'As of the last fetch',
+  'history.picker.current': 'current',
+  'history.picker.merged': 'merged',
+  'history.picker.empty': 'No branch matches.',
+  'history.picker.counts': '↑{ahead} ↓{behind}',
+  'history.picker.countsTitle':
+    '{ahead} only on this branch, {behind} only on the current one',
+  'history.picker.menu': 'Actions for {name}',
+  'history.picker.switch': 'Switch to this branch',
+  'history.picker.newFrom': 'New branch from here…',
+  'history.picker.mergeInto': 'Merge into {branch}…',
+  'history.picker.copy': 'Copy name',
+  'history.picker.onThis': 'You are on this branch',
+  'history.picker.localExists': 'The local branch {name} exists: switch to it',
+  'history.picker.leaveReview': 'Leave the review first',
+  'history.picker.progress': 'Switching to {branch}… {done} of {total} files',
+  'history.picker.open': 'Open the branch list ({name})',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -682,5 +769,92 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeTerminal.copied': 'Copiado',
   'history.mergeTerminal.copyFailed': 'Não foi possível copiar',
   'history.mergeTerminal.copyLabel': 'Copiar: {command}',
+  // BR4 dialog keys
+  'history.switch.changes.title': 'Trocar para {branch}',
+  'history.switch.changes.intro':
+    'Estes arquivos têm alterações que não foram commitadas:',
+  'history.switch.choice.commit': 'Commitar antes…',
+  'history.switch.choice.takeAlong': 'Levar as alterações junto',
+  'history.switch.choice.discard': 'Descartar as alterações e trocar',
+  'history.switch.commit.disabled':
+    'O app só commita a pasta do projeto: commite estes arquivos no terminal.',
+  'history.switch.takeAlong.disabled': '{path} também muda em {branch}.',
+  'history.switch.takeAlong.command': 'Para levá-las junto, rode no terminal:',
+  'history.switch.discard.warning':
+    'As {count} alterações são perdidas. Isto não pode ser desfeito.',
+  'history.switch.discard.warningOne':
+    'A alteração é perdida. Isto não pode ser desfeito.',
+  'history.switch.action.commit': 'Commitar…',
+  'history.switch.action.takeAlong': 'Trocar',
+  'history.switch.action.discard': 'Descartar e trocar',
+  'history.switch.missing.title': 'Projeto ausente em {branch}',
+  'history.switch.missing.body':
+    '{project} não existe em {branch}. Trocar fecha o projeto e volta para a tela inicial.',
+  'history.switch.missing.thisProject': 'O projeto',
+  'history.switch.missing.confirm': 'Trocar e fechar',
+  'history.switch.detached.title': 'Commits que nenhum branch tem',
+  'history.switch.detached.body':
+    'Estes commits só estão no HEAD destacado. Depois de sair dele, ficam difíceis de achar.',
+  'history.switch.detached.more': 'e mais {count}',
+  'history.switch.detached.moreUnknown': 'e mais',
+  'history.switch.detached.name': 'Guardá-los em um novo branch',
+  'history.switch.detached.create': 'Criar branch e trocar',
+  'history.switch.detached.drop': 'Trocar sem guardar',
+  'history.switch.refusal.title': 'Não é possível trocar para {branch}',
+  'history.switch.refusal.copy': 'Troque pelo terminal:',
+  'history.switch.refusal.mergeInProgress':
+    'Há uma mesclagem em andamento. Conclua ou aborte antes.',
+  'history.switch.refusal.locked':
+    '{file} existe, então outro processo do git pode estar rodando. Espere terminar; o app nunca remove um lock.',
+  'history.switch.refusal.inTheWay':
+    'Há arquivos não rastreados onde a troca escreveria. Mova ou apague estes arquivos antes:',
+  'history.switch.refusal.elsewhere': 'Este branch está em uso em outro worktree.',
+  'history.switch.refusal.filter':
+    'Um arquivo que a troca escreve usa um filtro (como LFS) que o app não aplica.',
+  'history.switch.refusal.symlink':
+    'Um arquivo que a troca escreve é um link simbólico, que o app não escreve.',
+  'history.switch.refusal.submodule':
+    'A troca escreve um submódulo, que o app não escreve.',
+  'history.switch.refusal.executable':
+    'Um arquivo que a troca escreve é executável (100755) e core.filemode é true: o app não o escreve.',
+  'history.switch.refusal.sparse': 'Há um sparse checkout, que o app não escreve.',
+  'history.switch.refusal.refspec':
+    'O refspec de fetch do remoto não mapeia este branch para o branch de rastreamento.',
+  'history.switch.refusal.fileFolder':
+    'Um caminho é arquivo de um lado e pasta do outro.',
+  'history.switch.refusal.moved':
+    'A pasta mudou entre a verificação e a escrita. Nada foi escrito.',
+  'history.switch.refusal.other': 'O app não pode trocar aqui ({reason}).',
+  'history.switch.fail.busy': 'Termine o gesto ou o salvamento atual e tente de novo.',
+  'history.switch.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.switch.fail.error': 'Não foi possível trocar. Nada foi alterado.',
+  'history.switch.fail.invalid': 'O branch local {name} não pode ser criado.',
+  'history.switch.fail.commit': 'Não foi possível commitar. Nada foi trocado.',
+  'history.switch.retry': 'Tentar de novo',
+  'history.switch.summary.none': 'O projeto não mudou',
+  'history.switch.notice.switched': 'Agora em {branch}',
+  'history.switch.notice.back': 'Voltar para {branch}',
+  'history.switch.notice.missing':
+    '{project} não existe em {branch}; o projeto foi fechado.',
+  // BR4 store-agent keys
+  'history.newBranch.fromBranch': 'Ponta de {name}',
+  // BR4 picker keys
+  'history.picker.label': 'Lista de branches',
+  'history.picker.fetchNote': 'Até o último fetch',
+  'history.picker.current': 'atual',
+  'history.picker.merged': 'mesclada',
+  'history.picker.empty': 'Nenhuma branch corresponde.',
+  'history.picker.counts': '↑{ahead} ↓{behind}',
+  'history.picker.countsTitle': '{ahead} só nesta branch, {behind} só na atual',
+  'history.picker.menu': 'Ações de {name}',
+  'history.picker.switch': 'Trocar para esta branch',
+  'history.picker.newFrom': 'Nova branch a partir daqui…',
+  'history.picker.mergeInto': 'Mesclar em {branch}…',
+  'history.picker.copy': 'Copiar nome',
+  'history.picker.onThis': 'Você está nesta branch',
+  'history.picker.localExists': 'A branch local {name} existe: troque para ela',
+  'history.picker.leaveReview': 'Saia da revisão primeiro',
+  'history.picker.progress': 'Trocando para {branch}… {done} de {total} arquivos',
+  'history.picker.open': 'Abrir a lista de branches ({name})',
 };
 // portuguese-guard:end
