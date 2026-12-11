@@ -136,6 +136,45 @@ rl.on('line', (line) => {
     expect(r.stderr).toMatch(/server ended/i);
   });
 
+  const doneReply = `if (m.method === 'tools/call') {
+        process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'done' }] } }) + '\\n');
+      }`;
+
+  it('the client closes the server stdin and waits for its exit, so it can write its profile (#4508)', () => {
+    writeFileSync(calls, JSON.stringify([{ name: 'tool', args: {} }]));
+    const marker = path.join(tmp, 'stdin-ended.txt');
+    rmSync(marker, { force: true });
+    const server = fakeServer(
+      'ends.cjs',
+      `${doneReply}
+      if (m.method === 'initialize') {
+        rl.on('close', () => setTimeout(() => {
+          require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ended');
+          process.exit(0);
+        }, 200));
+      }`,
+    );
+    const r = run([client, calls, '--', server]);
+    expect(r.status).toBe(0);
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it('a server that ignores the end of stdin is killed after MCP_STDIO_EXIT_MS (#4508)', () => {
+    writeFileSync(calls, JSON.stringify([{ name: 'tool', args: {} }]));
+    const server = fakeServer(
+      'ignores.cjs',
+      `${doneReply}
+      if (m.method === 'initialize') setInterval(() => {}, 1000);`,
+    );
+    const started = Date.now();
+    const r = run([client, calls, '--', server], {
+      env: { ...process.env, MCP_STDIO_EXIT_MS: '300' },
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('done');
+    expect(Date.now() - started).toBeLessThan(10000);
+  });
+
   it('nonexistent server: short message, no stack (57)', () => {
     writeFileSync(calls, JSON.stringify([{ list: true }]));
     const r = run([client, calls, '--', 'x.js'], {

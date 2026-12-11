@@ -1189,7 +1189,7 @@ A component's root `weight` (a number greater than 0, literal or expression with
 
 ### Anchors (`layout: none`)
 
-In a `none` frame the children are not stacked: each one starts from the top-left corner (or from where the frame's `align`/`justify` puts it, see "Aligned overlay"), unless it has `anchors`, a fixed distance from the edge, like Figma's constraints.
+In a `none` frame the children are not stacked: each one starts from the top-left corner (or from where the frame's `align`/`justify` puts it, see "Aligned overlay"), unless it has `anchors`, a fixed distance from the edge, like a design tool's constraints.
 
 ```json
 {

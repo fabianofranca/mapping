@@ -38,6 +38,8 @@
 //   WS                workspace folder where the server runs (default: the current folder)
 //   MAPPING_MCP_ARGS  server arguments, as JSON (e.g. ["tools/mapping-mcp.js","--root","x"])
 //   IMGDIR            folder where to write the returned images (default: the current folder)
+//   MCP_STDIO_EXIT_MS how long to wait, after the last call, for the server to exit once its stdin is
+//                     closed, before killing it (default 30000; a profiled server writes its profile on exit)
 // Order of the server arguments (the source used goes to stderr):
 //   1. after the `--` on the command line; 2. MAPPING_MCP_ARGS;
 //   3. `<WS>/.mcp.json`, if it exists and is valid (`mcpServers.mapping.command` = `node`,
@@ -315,4 +317,21 @@ for (const call of calls) {
   console.log(`=== ${label}`);
   console.log(JSON.stringify(out, null, 1));
 }
-server.kill();
+await endServer();
+
+/**
+ * Ends the run: closes the server's stdin and waits for it to exit (so a server started with
+ * `node --cpu-prof` writes its profile), and kills it only after MCP_STDIO_EXIT_MS (default 30000).
+ */
+async function endServer() {
+  if (exited) return;
+  const limit = Number(process.env.MCP_STDIO_EXIT_MS ?? 30000);
+  const gone = new Promise((resolve) => server.once('exit', resolve));
+  server.stdin.end();
+  let timer;
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), limit);
+  });
+  if ((await Promise.race([gone, timedOut])) === 'timeout') server.kill();
+  clearTimeout(timer);
+}

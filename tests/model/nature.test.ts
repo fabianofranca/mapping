@@ -250,3 +250,33 @@ describe('natureChanges from the growth', () => {
     }
   });
 });
+
+// Stage #4508 (SC5), decision 15a: the grown set is layered, and answers as the full build does.
+describe('the layered materialized set', () => {
+  it('random appended annotations: members and order equal the full build, and grownBy is the pure addition', () => {
+    let seed = 7;
+    const rand = (): number => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const ids = Array.from({ length: 40 }, (_, i) => `M${i}`);
+    const order = [...ids].sort(() => rand() - 0.5);
+    const roots = [
+      raw('A', r(0, 0, 500, 400)),
+      ...ids.map((id) => raw(id, r(10, 10, 20, 20))),
+    ];
+    let current = materialize(structureProject(roots), 'A');
+    for (let step = 0; step < 30; step++) {
+      const pick = order[step] as string;
+      const before = materializedIds(current);
+      const next = materialize(current, pick);
+      const now = materializedIds(next);
+      const fresh = { ...next, annotations: [...next.annotations] };
+      expect([...now]).toEqual([...materializedIds(fresh)]);
+      expect(now.size).toBe(materializedIds(fresh).size);
+      for (const id of ids) expect(now.has(id)).toBe(materializedIds(fresh).has(id));
+      if (now !== before) expect(sorted(grownBy(before, now))).toEqual([pick]);
+      current = next;
+    }
+  });
+});

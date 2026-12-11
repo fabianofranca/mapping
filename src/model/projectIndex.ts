@@ -63,6 +63,11 @@ export interface ProjectIndex {
    * order. Together with `children`, they are the members of a marking (`membersOf`).
    */
   readonly containersByParent: ReadonlyMap<string | null, readonly ProjectContainer[]>;
+  /**
+   * The markings of each space, in array order: key = `containerId`, and `null` = the canvas (every page's markings
+   * together). A pass over one space reads its list, not the whole project.
+   */
+  readonly markingsBySpace: ReadonlyMap<string | null, readonly Marking[]>;
   /** Canvas markings with no parent (floating ones included), in array order. */
   readonly canvasRoots: readonly Marking[];
   /**
@@ -348,15 +353,24 @@ function buildMarkingGroup(p: Project): MarkingGroup {
   const canvasRoots: Marking[] = [];
   const anchoredBy = new Map<string, Marking[]>();
   const anchorOf = new Map<string, string>();
+  const bySpace = new Map<string | null, Marking[]>();
   for (const m of p.markings) {
     push(children, m.parentId, m);
+    push(bySpace, m.containerId, m);
     if (m.containerId === null && m.parentId === null) canvasRoots.push(m);
     if (m.anchor != null) {
       push(anchoredBy, m.anchor.to, m);
       anchorOf.set(m.id, m.anchor.to);
     }
   }
-  return { markings: byId(p.markings), children, canvasRoots, anchoredBy, anchorOf };
+  return {
+    markings: byId(p.markings),
+    children,
+    canvasRoots,
+    anchoredBy,
+    anchorOf,
+    bySpace,
+  };
 }
 
 function buildAnnotationGroup(p: Project): AnnotationGroup {
@@ -512,6 +526,9 @@ class LazyIndex implements ProjectIndex {
   }
   get containersByParent() {
     return this.memo('containersByParent', () => containersByParentOf(this.p.containers));
+  }
+  get markingsBySpace() {
+    return this.markingGroup().bySpace;
   }
   get canvasRoots() {
     return this.markingGroup().canvasRoots;
