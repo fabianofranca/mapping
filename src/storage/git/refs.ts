@@ -256,7 +256,7 @@ async function attachHead(
   dir: DirectoryHandleLike,
   file: string,
   git: DirectoryHandleLike,
-  request: CreateBranchRequest,
+  request: Pick<CreateBranchRequest, 'name' | 'hash' | 'options'>,
   from: GitHead,
 ): Promise<void> {
   const { name, hash, options } = request;
@@ -273,6 +273,40 @@ async function attachHead(
     ),
     options,
   );
+}
+
+export interface SwitchHeadRequest {
+  /** The local branch `HEAD` is to name (`feature/x`). */
+  readonly name: string;
+  /** The commit that branch is at: the `new` of `logs/HEAD`'s line. */
+  readonly hash: string;
+  /** The `HEAD` the app read; `HEAD` that no longer is this refuses `ref-moved`. */
+  readonly from: GitHead;
+  readonly options: RefWriteOptions;
+}
+
+/**
+ * Points `HEAD` at `refs/heads/<name>` under `HEAD.lock` (a lock that exists refuses `locked`), with
+ * a compare-and-swap on the `HEAD` the app read and `checkout: moving from <old> to <new>` in
+ * `logs/HEAD`, as `git switch` does. The branch's own reflog does not change, as in git.
+ */
+export async function switchHead(
+  git: DirectoryHandleLike,
+  request: SwitchHeadRequest,
+): Promise<GitWriteResult> {
+  return withLock<void>(git, ['HEAD'], async (dir, file) => {
+    if (!(await headIs(git, request.from))) {
+      return { ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } };
+    }
+    await attachHead(
+      dir,
+      file,
+      git,
+      { name: request.name, hash: request.hash, options: request.options },
+      request.from,
+    );
+    return { ok: true, value: undefined };
+  });
 }
 
 /**
