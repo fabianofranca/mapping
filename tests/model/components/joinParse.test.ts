@@ -156,7 +156,7 @@ describe('$join: what the parser refuses', () => {
     ]);
   });
 
-  it('refuses `$join` inside a repeat, at the key', () => {
+  it('accepts `$join` inside a repeat (stage #4134)', () => {
     const repeat = {
       type: 'repeat',
       field: 'rows',
@@ -166,19 +166,15 @@ describe('$join: what the parser refuses', () => {
         children: [{ type: 'text', text: join() }],
       },
     };
-    expect(errorsOf(repeat)).toEqual([
-      'template.children[0].template.children[0].text.$join: $join is not allowed inside a repeat',
-    ]);
+    expect(errorsOf(repeat)).toEqual([]);
   });
 
-  it('refuses `$join` inside the `template` of a runs table item', () => {
+  it('accepts `$join` inside the `template` of a runs table item (stage #4134)', () => {
     const runs = {
       type: 'text',
       runs: [{ field: 'rows', template: { text: join() } }],
     };
-    expect(errorsOf(runs)).toEqual([
-      'template.children[0].runs[0].template.text.$join: $join is not allowed inside a repeat',
-    ]);
+    expect(errorsOf(runs)).toEqual([]);
   });
 
   it('refuses a `$join` in the `src` of an image', () => {

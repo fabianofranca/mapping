@@ -3773,7 +3773,7 @@
           "$ref": "#/$defs/expr_textOrNumber"
         },
         "runs": {
-          "description": "formatVersion 4. Non-empty list of stretches with their own style, icon runs ({ \"icon\": … }), runs tables ({ \"field\", \"template\" }, one run per row of a table field) markdown items ({ \"markdown\": … }, restricted markdown) or markup items ({ \"markup\": …, \"format\": \"<id>\" }, text marked up through an inline format), in place of text.",
+          "description": "formatVersion 4. Non-empty list of stretches with their own style, icon runs ({ \"icon\": … }), runs tables ({ \"field\", \"template\" }, one run per row of a table field; inside a repeat's template, of the current row's sub-table) markdown items ({ \"markdown\": … }, restricted markdown) or markup items ({ \"markup\": …, \"format\": \"<id>\" }, text marked up through an inline format), in place of text.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -6880,7 +6880,7 @@
           "required": ["$join"],
           "properties": {
             "$join": {
-              "description": "formatVersion 4. The rows of a table field joined into one text: the template is evaluated per row (the row's columns, which shadow a type field of the same name, and $index) and read as a $concat part; the parts are joined by separator (default none). An empty table or an empty result is no value. Not valid inside another $join, inside a repeat, or in an image src (parseComponent checks the place and the version; the schema does not).",
+              "description": "formatVersion 4. The rows of a table field joined into one text: the template is evaluated per row (the row's columns, which shadow a type field of the same name, and $index) and read as a $concat part; the parts are joined by separator (default none). An empty table or an empty result is no value. Valid inside a repeat's template (it reads the current row's sub-table, the joined row's columns and $index first) and a runs table's; not valid inside another $join, in a polyline's x or y, or in an image src (parseComponent checks the place and the version; the schema does not).",
               "type": "object",
               "additionalProperties": false,
               "required": ["field", "template"],

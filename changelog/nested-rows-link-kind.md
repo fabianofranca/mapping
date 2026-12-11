@@ -2,8 +2,10 @@
 
 ## Adicionado
 
-- `{ "$valueKind": [<text>, "link"] }`: true when the trimmed text is a link that opens (not exclusive: a link is still `text`).
+- A `$join` and a runs table inside a `repeat`'s `template`, at any level, read the sub-table of the current row (or of an enclosing row, or a top-level `table` field), the inner columns first; the runs of runs tables count toward the 2000 rows in all, and `$join cannot be nested` and `$join is not allowed inside a polyline` still refuse (#4134, A1).
+- `{ "$valueKind": [<text>, "link"] }`: true when the trimmed text is a link that opens (not exclusive: a link is still `text`) (#4134, B1).
 
 ## Alterado
 
-- `action.open` trims its address: `https://example.com` opens `https://example.com`, and a blank address is no link and no warning.
+- The runs that a runs table expands count toward the 2000 template rows in all, at every level and a top-level runs table included; past it the drawing warns once `repeats limited to 2000 rows in all: <text node name>` (#4134, A1).
+- `action.open` trims its address: ` https://example.com ` opens `https://example.com`, and a blank address is no link and no warning (#4134, B1).
