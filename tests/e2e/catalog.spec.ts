@@ -57,7 +57,14 @@ test('Open library: list, Button page and playground that redraws', async ({ pag
 
   // Search filters the list.
   await screen.getByRole('searchbox', { name: 'Search components' }).fill('chip');
-  await expect(list.locator('button[data-type-id]')).toHaveCount(1);
+  // The search ranks by purpose (B2): one "Results" section, Chip first with the reason it matched.
+  const results = list.getByRole('region', { name: 'Results' });
+  await expect(results).toBeVisible();
+  await expect(results.locator('button[data-type-id]').first()).toHaveAttribute(
+    'data-type-id',
+    'm3-chip',
+  );
+  await expect(results.locator('.catalog-entry-why').first()).toHaveText('Name: chip');
   await screen.getByRole('searchbox', { name: 'Search components' }).fill('');
   await expect(list.locator(COMPONENT_BUTTONS)).toHaveCount(17);
 

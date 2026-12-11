@@ -264,7 +264,7 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 | `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (type form and table column without a picker) | the same `.ref-control` |
 | `src/ui/table/TableGrid.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/ManagePagesDialog.tsx` | row handle | drag handle (`.grid-grip`) |
-| `src/ui/catalog/CatalogView.tsx` | type or document in the list | list option (`.catalog-entry`) |
+| `src/ui/catalog/CatalogView.tsx` | type, document or screen pattern in the list | list option (`.catalog-entry`) |
 | `src/ui/review/ChangeMark.tsx` | change marker | opens the change popover and carries the shortcuts A, R and Backspace (`.change-mark`) |
 | `src/ui/review/ReviewBar.tsx` | "N invalid set(s)" | clickable problem badge (`.flag.flag-danger`) |
 | `src/app/Home.tsx` | side strip items ("Projects", "Help", "Settings") | navigation item, with `aria-current="page"` on the current one (`.home-nav-item`) |

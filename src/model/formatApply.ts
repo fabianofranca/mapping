@@ -1,16 +1,14 @@
+import { BatchContext, type BatchAlias } from './batchContext';
 import { declaredDrawingAxes, selectionFromString } from './drawingMode';
 import {
-  addBatchTypedAnnotation,
   createBatchAnnotation,
   createBatchArrow,
-  setBatchValues,
   updateBatchAnnotation,
   type AnnotationResolver,
   type CreateAnnotationArgs,
   type CreateArrowArgs,
   type RoleCleared,
   type RowAliases,
-  type RowAliasTarget,
   type UpdateAnnotationArgs,
 } from './batchAnnotations';
 import {
@@ -27,31 +25,20 @@ import {
   type UpdateMarkingArgs,
 } from './batchMarkings';
 import {
-  aliasKindLabel,
   containerPageArg,
-  guardMinSize,
-  markingRootPageId,
   refuseArrowAsMarking,
   resolveBeside,
   resolveItem,
-  resolveLayer,
-  resolveNearTarget,
-  resolveType,
-  type AliasKind,
   type RefContext,
 } from './batchRefs';
 import { layoutAfterOperation } from './materializedLayout';
-import { markingTypeName, type ComponentCatalog } from './componentCatalog';
-import { componentTypes, type ComponentType } from './componentMarkings';
+import { type ComponentCatalog } from './componentCatalog';
 import type { TextMeasurer } from './components/instantiate';
 import type { PeopleLookup } from './mentions';
 import { ModelError } from './errors';
 import type { FormatInput, FormatOperation, FormatResult } from './formatPlugin';
 import { checkFormatValueTypes } from './formatValues';
-import { refImageLabel, shortCode } from './itemRef';
-import { projectIndex } from './projectIndex';
-import { projectLayerFor } from './specLookup';
-import type { Layer, Project } from './types';
+import type { Project } from './types';
 
 // Applying what a format plugin's `parse` returned (stage #2035, decision 8): the six operations of a
 // checked result (`checkFormatResult`) go through the same rules as the MCP batch (`batchMarkings.ts` and
@@ -114,8 +101,6 @@ export interface FormatApplyOptions {
   };
 }
 
-type Alias = { readonly kind: AliasKind; readonly id: string } | RowAliasTarget;
-
 // The operations as the rules take them. A result's values come from a plugin: `run` checks their types
 // (`checkFormatValueTypes`) before any rule reads them; a rule that still trips on a wrong type gives
 // `plugin-output-invalid` at the operation's index.
@@ -130,32 +115,17 @@ type UpdateMarkingOp = UpdateMarkingArgs & { readonly marking: string };
 type CreateAnnotationOp = CreateAnnotationArgs & { readonly as?: string };
 type CreateArrowOp = CreateArrowArgs & { readonly as?: string };
 
-function defaultMarkingLabel(p: Project, id: string): string {
-  const marking = projectIndex(p).markings.get(id);
-  if (marking?.name) return marking.name;
-  const typeName = marking ? markingTypeName(p, id) : null;
-  return `${typeName ?? 'Marking'} ${shortCode(p, 'm', id)}`;
-}
-
-function defaultContainerLabel(p: Project, id: string): string {
-  const container = projectIndex(p).containers.get(id);
-  return (container && refImageLabel(container)) ?? id;
-}
-
 /** One application of a result: the project as it stands, the local aliases and what each operation made. */
 class ResultApplier {
   private p: Project;
-  private readonly aliases = new Map<string, Alias>();
+  private readonly aliases = new Map<string, BatchAlias>();
+  private readonly context: BatchContext;
   private readonly created: AppliedItem[] = [];
   private readonly touched: AppliedItem[] = [];
   private readonly notes: string[] = [];
   /** The children of a slot the result created: their "did not fit" warnings are read from the project it ends with. */
   private readonly slotChildren: { markingId: string; fit: SlotChildFit }[] = [];
   private readonly rolesCleared: FormatRoleCleared[] = [];
-  private componentTypesCache: {
-    specs: Project['specializations'];
-    map: ReadonlyMap<string, ComponentType>;
-  } | null = null;
   private index = 0;
 
   constructor(
@@ -163,6 +133,16 @@ class ResultApplier {
     private readonly options: FormatApplyOptions,
   ) {
     this.p = project;
+    this.context = new BatchContext({
+      project: () => this.p,
+      projectName: options.input.project.name,
+      aliases: this.aliases,
+      catalog: options.catalog,
+      measure: options.measure,
+      people: options.people,
+      labels: options.labels,
+      fromFormat: true,
+    });
   }
 
   run(result: FormatResult): FormatApplyOutcome {
@@ -274,119 +254,15 @@ class ResultApplier {
   // ------------------------------------------------------------------ references
 
   private refContext(): RefContext {
-    return {
-      projectName: this.options.input.project.name,
-      alias: (name, kind) => this.alias(name, kind),
-      containerAlias: (name) => {
-        const target = this.aliases.get(name);
-        return target && target.kind === 'i' && 'id' in target ? target : undefined;
-      },
-    };
-  }
-
-  private alias(name: string, kind: AliasKind): { readonly id: string } {
-    const target = this.aliases.get(name);
-    if (!target) {
-      throw new BatchRuleError(
-        'unknown-alias',
-        `unknown alias: ${name} (create the item with "as" in an earlier operation)`,
-        { alias: name },
-      );
-    }
-    if (target.kind !== kind) {
-      throw new BatchRuleError(
-        'wrong-kind',
-        `the alias ${name} is not ${aliasKindLabel(kind)}`,
-      );
-    }
-    return { id: 'id' in target ? target.id : '' };
-  }
-
-  private labels(): NonNullable<FormatApplyOptions['labels']> {
-    return (
-      this.options.labels ?? {
-        markingLabel: defaultMarkingLabel,
-        containerLabel: defaultContainerLabel,
-      }
-    );
-  }
-
-  private layer(ref: string, p: Project): Layer {
-    return resolveLayer(
-      this.refContext(),
-      p,
-      ref,
-      (specId, layerId) => projectLayerFor(p, specId, layerId) ?? null,
-    );
+    return this.context.refContext();
   }
 
   private annotationRefs(): AnnotationResolver {
-    const rc = this.refContext();
-    return {
-      marking: (ref) => resolveItem(rc, this.p, ref, 'm'),
-      annotation: (ref, p) => resolveItem(rc, p, ref, 'a'),
-      layer: (ref, p) => this.layer(ref, p),
-      type: (ref, p) => resolveType(p, ref),
-      rowAlias: (name) => {
-        const target = this.aliases.get(name);
-        if (target?.kind !== 'row') this.alias(name, 'row');
-        return target as RowAliasTarget;
-      },
-      aliasTaken: (name) => this.aliases.has(name),
-      markingLabel: (p, id) => this.labels().markingLabel(p, id),
-    };
-  }
-
-  private componentTypeMap(p: Project): ReadonlyMap<string, ComponentType> {
-    const cached = this.componentTypesCache;
-    if (cached?.specs === p.specializations) return cached.map;
-    const map = new Map<string, ComponentType>();
-    for (const t of componentTypes(p, this.options.catalog)) {
-      // The first one wins, like the `find` by specialization and type.
-      const key = `${t.specId}/${t.typeId}`;
-      if (!map.has(key)) map.set(key, t);
-    }
-    this.componentTypesCache = { specs: p.specializations, map };
-    return map;
+    return this.context.annotationRefs();
   }
 
   private markingContext(rowAliases: RowAliases): MarkingContext {
-    const rc = this.refContext();
-    const labels = this.labels();
-    const res = this.annotationRefs();
-    return {
-      catalog: this.options.catalog,
-      measurer: this.options.measure,
-      refs: {
-        marking: (ref) => resolveItem(rc, this.p, ref, 'm'),
-        container: (ref, p = this.p) => resolveItem(rc, p, ref, 'i'),
-        layer: (ref) => this.layer(ref, this.p),
-        type: (ref) => resolveType(this.p, ref),
-        nearTarget: (ref) => resolveNearTarget(rc, this.p, ref),
-        pageFor: (p, containerId, args) =>
-          markingRootPageId(rc, p, args, containerId, args),
-        componentType: (p, type) =>
-          this.componentTypeMap(p).get(`${type.specId}/${type.typeId}`) ?? null,
-        markingLabel: labels.markingLabel,
-        containerLabel: labels.containerLabel,
-        guardMinSize,
-      },
-      annotate: {
-        typed: (p, id, markingId, args) =>
-          addBatchTypedAnnotation(
-            res,
-            p,
-            id,
-            markingId,
-            { ...args, ownerId: null },
-            rowAliases,
-          ),
-        setValues: (p, annotationId, values) =>
-          setBatchValues(res, p, annotationId, values, rowAliases),
-      },
-      fromFormat: true,
-      people: this.options.people,
-    };
+    return this.context.markingContext(rowAliases);
   }
 
   // ------------------------------------------------------------------ operations
