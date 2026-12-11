@@ -1,4 +1,4 @@
-# The fast-track size cap does not count `tests/tooling/**` — [Não lançado] (épico `epic/fast-track-cap-tests`, MCP unchanged, schema v30 unchanged)
+# The fast-track size cap does not count `tests/tooling/**` — 2026-12-11 (épico `epic/fast-track-cap-tests`, PR #5077, MCP unchanged, schema v30 unchanged)
 
 For those who run the delivery workflow (the owner and the agents).
 
