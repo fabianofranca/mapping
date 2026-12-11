@@ -54,7 +54,8 @@ import { describe, expect, it } from 'vitest';
 // Closing of #4355 (merge of main into the epic of #4355): R110 (from main) stayed in block 6, which measures 331,086 with R105 and exceeds 326,000; R105 (17 steps, from the epic) went to block 1, which measures 316,000 with it and keeps its base under the base ceiling (blocks 2 and 3 pass 50,000 with it).
 // AT1 of #4525 (before the merge of main) had raised it by 2,000 (312,000 -> 314,000) for the bullet of the `**Automated:**` mark (1.1 thousand characters in the introduction of section 8, in every guide); the merge of main (326,000) holds it.
 // MN9 of #4149 raised it by 2,000 (326,000 -> 328,000): the new script R97 (21 steps) went to block 5, the smallest at the detailing, which measures 327,825 with it; no other block of 326,000 holds it either.
-const MAX_BLOCK_GUIDE_CHARS = 328_000;
+// MV4 of #4306 raised it by 3,000 (328,000 -> 331,000): the new script R118 (12 steps, about 15,000 characters) went to block 6, the roomiest (about 315,900 before it), which measures 330,860 with it; no other block of 328,000 holds it.
+const MAX_BLOCK_GUIDE_CHARS = 331_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -91,7 +92,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R117), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R118), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -184,7 +185,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R117 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R118 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -225,9 +226,10 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
+    expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
   });
 
-  it('every step from R0 to R117 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R118 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
