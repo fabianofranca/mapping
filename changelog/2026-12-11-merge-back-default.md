@@ -1,4 +1,4 @@
-# Queue: merge-back by default — [Não lançado] (épico `epic/merge-back-default`, PR #<n>, MCP 0.125.0 (no MCP change), schema v30 unchanged)
+# Queue: merge-back by default — 2026-12-11 (épico `epic/merge-back-default`, PR #5132, MCP 0.125.0 (no MCP change), schema v30 unchanged)
 
 ## Alterado
 
