@@ -2187,3 +2187,42 @@ del.identity-name {
   margin: 0;
   font: var(--t-text-small);
 }
+
+/* Who decided (stage #4168, DB4): a row of faces, a face in the change popover and the note's author. */
+.decider-faces {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+.decider-faces-more {
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.decider-face {
+  display: inline-flex;
+  align-items: center;
+}
+
+.review-reviewed-by {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.person-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.review-note-author {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font: var(--t-text-small);
+}

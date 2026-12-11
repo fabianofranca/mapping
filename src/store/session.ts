@@ -1425,6 +1425,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     storage,
     now,
     newId: options.newId ?? (() => crypto.randomUUID()),
+    identity: who.effective,
     catalog: () => components.catalog.peek(),
     people: () => peopleNames.peek(),
     // The accepted image enters the project like the import ones: the session takes over managing it

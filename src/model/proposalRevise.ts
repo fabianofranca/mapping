@@ -1,6 +1,8 @@
 import {
   PROPOSAL_REVISED_FORMAT_VERSION,
   proposalFormatVersionFor,
+  proposalNeedsStructure,
+  withoutCreationRule,
   type Change,
   type Proposal,
   type ProposalDecisions,
@@ -560,7 +562,9 @@ function finish(
   return {
     ok: true,
     proposal: {
-      ...proposal,
+      ...(proposalNeedsStructure(changes, plan.after)
+        ? withoutCreationRule(proposal)
+        : proposal),
       formatVersion: proposalFormatVersionFor(
         changes,
         PROPOSAL_REVISED_FORMAT_VERSION,
