@@ -134,7 +134,7 @@ export type Expr<T> =
    * (the row's columns, which shadow a type field of the same name, and `$index`), read as a `$concat` part; the parts
    * are joined by `separator` (literal text, default none) in the table's order. An empty table or an empty result is
    * no value, so the position's default applies. Valid wherever `$concat` is, except in an `image` `src`; not inside
-   * another `$join` nor inside a `repeat`.
+   * another `$join` nor in a `polyline`'s `x`/`y`. Inside a `repeat`'s `template` it reads the current row's sub-table.
    */
   | {
       readonly $join: {

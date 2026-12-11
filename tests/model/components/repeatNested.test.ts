@@ -143,20 +143,19 @@ describe('a repeat inside a repeat: validation', () => {
     );
   });
 
-  it('a runs table stays refused inside a nested repeat', () => {
-    const errors = errorsOf(
-      raw({
-        template: frame([
-          {
-            type: 'text',
-            runs: [{ field: 'options', template: { text: { $field: 'value' } } }],
-          },
-        ]),
-      }),
-    );
-    expect(errors.some((e) => e.endsWith('a runs table cannot be inside a repeat'))).toBe(
-      true,
-    );
+  it('a runs table is accepted inside a nested repeat (stage #4134)', () => {
+    expect(
+      parseComponent(
+        raw({
+          template: frame([
+            {
+              type: 'text',
+              runs: [{ field: 'options', template: { text: { $field: 'value' } } }],
+            },
+          ]),
+        }),
+      ).ok,
+    ).toBe(true);
   });
 
   it('nests at most 4 levels: the fifth repeat is refused at its path', () => {

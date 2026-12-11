@@ -32,18 +32,6 @@ describe('parser errors of runs and fit have their own code', () => {
     expect(issue?.params).toBeUndefined();
   });
 
-  it('a runs table inside a repeat', () => {
-    const issues = issuesOf({
-      type: 'repeat',
-      field: 'rows',
-      template: {
-        type: 'frame',
-        children: [{ type: 'text', runs: [{ field: 'x', template: { text: 'a' } }] }],
-      },
-    });
-    expect(issues.map((i) => i.code)).toContain('component.runsTableInRepeat');
-  });
-
   it('fit "shrink" without fitSizes', () => {
     expect(issuesOf(text({ size: 20, fit: 'shrink' })).map((i) => i.code)).toEqual([
       'component.fitSizesRequired',

@@ -184,3 +184,77 @@ describe('validateLibrary with a $join', () => {
     expect(report.errors).toEqual([]);
   });
 });
+
+describe('validateLibrary with a $join inside a repeat (stage #4134)', () => {
+  const rowsComponent = (join: Raw = {}): Raw => ({
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'chart',
+    name: 'Chart',
+    size: { width: 200, height: 100 },
+    preview: { groups: [{ name: 'Color', options: [{ value: 'Black' }] }] },
+    template: {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [
+        {
+          type: 'repeat',
+          field: 'groups',
+          template: {
+            type: 'frame',
+            children: [
+              {
+                type: 'text',
+                text: {
+                  $join: {
+                    field: 'options',
+                    template: { $concat: [{ $field: 'name' }, { $field: 'value' }] },
+                    ...join,
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  const nestedSpec = (raw: Raw): void => {
+    raw.formatVersion = 34;
+    raw.layers[0].annotationTypes[0].fields = [
+      {
+        key: 'groups',
+        type: 'table',
+        columns: [
+          { key: 'name', type: 'string' },
+          {
+            key: 'options',
+            type: 'table',
+            columns: [{ key: 'value', type: 'string' }],
+          },
+        ],
+      },
+    ];
+  };
+  const AT_ROW = 'template.children[0].template.children[0].text.$join';
+
+  it('a $join over a sub-table of the row passes, reading the row’s and its own columns', () => {
+    expect(validate(rowsComponent(), nestedSpec).errors).toEqual([]);
+  });
+
+  it('a column that is not a table is library.joinNotTable, at the $join field', () => {
+    const report = validate(rowsComponent({ field: 'name' }), nestedSpec);
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.joinNotTable',
+      `${AT_ROW}.field`,
+    ]);
+  });
+
+  it('a name that is neither a column nor a field is library.repeatRowUnknownColumn, in the template', () => {
+    const report = validate(rowsComponent({ template: { $field: 'nope' } }), nestedSpec);
+    expect(report.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'library.repeatRowUnknownColumn',
+      `${AT_ROW}.template.$field`,
+    ]);
+  });
+});

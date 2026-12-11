@@ -2393,28 +2393,12 @@ function checkRepeat(value: Rec, path: string, out: Ctx): void {
   for (const nested of forbiddenInRepeat(template, at)) {
     add(out, nested.path, `${nested.type} is not allowed inside a repeat`);
   }
-  for (const table of runsTablesInRepeat(template, at))
-    add(out, table, 'a runs table cannot be inside a repeat');
 }
 
 /** `position` belongs to the `repeat` itself, never to the root of its row's `template` (the generated frame inherits it). */
 function checkRowTemplateRootKeys(template: unknown, at: string, out: Ctx): void {
   if (isRecord(template) && 'position' in template)
     add(out, join(at, 'position'), 'not valid on the root');
-}
-
-/** The runs tables of the text nodes in a row's template (not entering a nested `repeat`). */
-function runsTablesInRepeat(node: unknown, path: string, found: string[] = []): string[] {
-  if (!isRecord(node) || node.type === 'repeat') return found;
-  if (node.type === 'text' && Array.isArray(node.runs))
-    node.runs.forEach((item: unknown, i) => {
-      if (isRunsTable(item)) found.push(`${join(path, 'runs')}[${i}]`);
-    });
-  if (Array.isArray(node.children))
-    node.children.forEach((child: unknown, i) =>
-      runsTablesInRepeat(child, `${join(path, 'children')}[${i}]`, found),
-    );
-  return found;
 }
 
 /**
@@ -3017,16 +3001,15 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
   return out;
 }
 
-/** Where a `$join` cannot stand: inside another `$join`'s `template`, a `repeat`'s `template` (or a runs table's) or a `polyline`'s `x`/`y`. */
-type JoinScope = 'none' | 'join' | 'repeat' | 'polyline';
+/** Where a `$join` cannot stand: inside another `$join`'s `template` or a `polyline`'s `x`/`y` (a `repeat`'s or a runs table's `template` is fine). */
+type JoinScope = 'none' | 'join' | 'polyline';
 
 const JOIN_REFUSAL: Readonly<Record<Exclude<JoinScope, 'none'>, string>> = {
   join: '$join cannot be nested',
-  repeat: '$join is not allowed inside a repeat',
   polyline: '$join is not allowed inside a polyline',
 };
 
-/** The scope the value under `key` of `node` is in: a row's `template` or a polyline's `x`/`y` opens one. */
+/** The scope the value under `key` of `node` is in: a polyline's `x`/`y` opens one (a `repeat`'s or a runs table's `template` keeps the enclosing one). */
 function joinChildScope(
   node: Record<string, unknown>,
   key: string,
@@ -3034,13 +3017,13 @@ function joinChildScope(
   runsItem: boolean,
 ): JoinScope {
   if (!isRowsNode(node, runsItem) || !rowScopeKeys(node).includes(key)) return scope;
-  return node.type === 'polyline' ? 'polyline' : 'repeat';
+  return node.type === 'polyline' ? 'polyline' : scope;
 }
 
 /**
  * Where a `$join` stands (decision 13 of #3436): not inside another `$join`'s `template` (`$join cannot be nested`),
- * not inside a `repeat`'s `template` or a runs table's (`$join is not allowed inside a repeat`), nor in a `polyline`'s
- * `x`/`y` (a number position that reads one row). The path is that of the `$join` key.
+ * nor in a `polyline`'s `x`/`y` (a number position that reads one row; `$join is not allowed inside a polyline`). It is
+ * valid in a `repeat`'s `template` and a runs table's (stage #4134). The path is that of the `$join` key.
  */
 function joinScopeIssues(template: unknown): ComponentIssue[] {
   const out: ComponentIssue[] = [];
