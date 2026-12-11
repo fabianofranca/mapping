@@ -11,3 +11,8 @@
 
 - The runs that a runs table expands count toward the 2000 template rows in all, at every level and a top-level runs table included; past it the drawing warns once `repeats limited to 2000 rows in all: <text node name>` (#4134, A1).
 - `action.open` trims its address: `https://example.com` opens `https://example.com`, and a blank address is no link and no warning (#4134, B1).
+- The notes library is version 11: a link row of the note is drawn as a link (icon and color) exactly when a click opens it, through the `link` kind; the rest draws as plain text in the key color (#4134, B2).
+
+## Corrigido
+
+- A note's link row with a stray space or a bare `https://` no longer looks clickable and does nothing with an `invalid value in action.open` warning (#4134, B2).

@@ -739,24 +739,28 @@
                 "template": {
                   "type": "frame",
                   "name": "link-row",
-                  "action": { "open": { "$field": "address" } },
+                  "action": {
+                    "open": {
+                      "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
+                      "then": { "$field": "address" }
+                    }
+                  },
                   "layout": { "type": "row", "gap": 6, "align": "center" },
                   "children": [
                     {
                       "type": "icon",
                       "name": {
-                        "$if": { "$startsWith": [{ "$field": "address" }, "mapping://"] },
+                        "$if": {
+                          "$startsWith": [
+                            { "$trim": { "$field": "address" } },
+                            "mapping://"
+                          ]
+                        },
                         "then": "mapping",
                         "else": "link"
                       },
                       "color": {
-                        "$if": {
-                          "$or": [
-                            { "$startsWith": [{ "$field": "address" }, "https://"] },
-                            { "$startsWith": [{ "$field": "address" }, "http://"] },
-                            { "$startsWith": [{ "$field": "address" }, "mapping://"] }
-                          ]
-                        },
+                        "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
                         "then": { "$var": "link" },
                         "else": { "$var": "key" }
                       },
@@ -772,13 +776,7 @@
                         "else": { "$field": "address" }
                       },
                       "color": {
-                        "$if": {
-                          "$or": [
-                            { "$startsWith": [{ "$field": "address" }, "https://"] },
-                            { "$startsWith": [{ "$field": "address" }, "http://"] },
-                            { "$startsWith": [{ "$field": "address" }, "mapping://"] }
-                          ]
-                        },
+                        "$if": { "$valueKind": [{ "$field": "address" }, "link"] },
                         "then": { "$var": "link" },
                         "else": { "$var": "key" }
                       },
