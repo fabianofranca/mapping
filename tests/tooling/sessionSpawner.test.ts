@@ -87,11 +87,11 @@ describe('skill session-spawner: start and registration (decisions 2 and 3)', ()
     expect(SKILL).toContain('open it from the app');
   });
 
-  it('registers with the coordinator by SPAWNER register and never writes the store', () => {
+  it('registers with the queue coordinator by SPAWNER register and never writes the store', () => {
     expect(SKILL).toContain('`SPAWNER register <id>`');
     expect(SKILL).toContain('`roles.coordenador`');
     expect(SKILL).toContain('painel.py roles');
-    expect(SKILL).toContain('`Spawner ready: <id> at <depth>/<limit>`');
+    expect(SKILL).toContain('`Spawner ready: <id> at <depth>/<limit> for queue <key>`');
     expect(SKILL).toContain('never writes the store');
     expect(SKILL).toContain('no queue coordinator to register with');
   });
@@ -99,6 +99,56 @@ describe('skill session-spawner: start and registration (decisions 2 and 3)', ()
   it('the registration line is the one implementar-fila applies', () => {
     expect(QUEUE).toContain('`SPAWNER register <id>`');
     expect(SUPERVISOR).toContain('`SPAWNER register <id>`');
+  });
+});
+
+describe('skill session-spawner: serves the queue it registered with (#5144)', () => {
+  const registration = section(SKILL, '## Registration');
+
+  it('the description and the owner paragraph show `/session-spawner fila=<key>`', () => {
+    expect(SKILL.split('\n')[2]).toContain('/session-spawner [fila=<key>]');
+    expect(section(FLOW, '## Queue supervision')).toContain(
+      '`/session-spawner fila=<key>`',
+    );
+  });
+
+  it('registration resolves the key as the whitelist does and reads `roles` on that queue folder', () => {
+    expect(registration).toContain('`fila=<key>`');
+    expect(registration).toContain('Run the repository skill session-spawner');
+    expect(registration).toContain('with these arguments: fila=<key>');
+    expect(registration).toContain("a word of the owner's first message");
+    expect(registration).toContain('`[A-Za-z0-9_-]+`');
+    expect(registration).toContain('`painel.py queues <store> --key <key>`');
+    expect(registration).toContain('`folder:`');
+    expect(registration).toContain('painel.py roles <folder>');
+    expect(registration).not.toContain('roles <store>/state');
+    expect(registration).toMatch(
+      /default one \(key `default`, `<folder>` = `<store>\/state`\), as before/,
+    );
+    expect(registration).toContain('`no queue <key>`');
+    expect(registration).toContain(
+      '`Spawner ready: <id> at <depth>/<limit> for queue <key>`',
+    );
+  });
+
+  it('refuses a SPAWN for another queue and never passes another `fila=` to the successor', () => {
+    const list = section(SKILL, '## Args whitelist');
+    expect(list).toContain('**Only its queue:**');
+    expect(list).toContain('`SPAWN recusado: fila`');
+    expect(list).toMatch(
+      /names another queue \(an absent `fila=` and `fila=default` both mean `default`\)/,
+    );
+    expect(list).toMatch(/successor's message is the request's, checked against `<key>`/);
+    expect(section(SKILL, '## Small context')).toContain('`roles <folder>`');
+    expect(section(SKILL, '## Registration')).toContain(
+      'with the same `fila=<key>` unless it is `default`',
+    );
+    expect(section(SKILL, '## Context notice')).toContain(
+      'add `Use fila=<key>.` to the notice',
+    );
+    expect(section(SKILL, '## Context notice')).toContain(
+      "`roles` on the served queue's `<folder>`",
+    );
   });
 });
 
