@@ -2,6 +2,7 @@
 
 ## Adicionado
 
+- The Catalog reads a library's screen patterns (`Catalog.patterns`: each pattern's entry, file, document text and first problem) and `createPatternScreen` builds a screen from a pattern in the model (A1).
 - `material3-compose` library: three screen patterns (`patterns`), a reading of Material 3's canonical-layout diagrams with the library's own types, example content and no state: `list-detail` and `supporting-pane` (Window class `expanded`) and `feed` (`compact`, `medium` and `expanded`), each a `patterns/<id>.json` with a `patterns/<id>.md` document. `list_patterns` lists them and `get_pattern` returns the tree `create_tree` takes; a test creates each one with no error, pending item or design finding.
 
 ## Alterado
