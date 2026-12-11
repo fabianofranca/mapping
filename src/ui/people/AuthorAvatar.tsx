@@ -18,15 +18,22 @@ const NO_PEOPLE = peopleDirectory([], []);
  * there are no people and the stored name is used.
  */
 export function useAuthorFace(author: ThreadAuthor): AuthorFace {
+  return useAuthorFaces([author])[0] as AuthorFace;
+}
+
+/** The faces of several authors in one read of the directory (a row of faces, with no hook in a loop). */
+export function useAuthorFaces(authors: readonly ThreadAuthor[]): AuthorFace[] {
   const editor = useContext(EditorContext);
   const session = editor?.session;
   const directory = session
     ? peopleDirectory(session.people.list.value, session.threads.list.value)
     : NO_PEOPLE;
-  const face = faceOf(directory, author);
-  const photoUrl =
-    face.profile && session ? session.people.photoUrl(face.profile.id) : null;
-  return { face, photoUrl };
+  return authors.map((author) => {
+    const face = faceOf(directory, author);
+    const photoUrl =
+      face.profile && session ? session.people.photoUrl(face.profile.id) : null;
+    return { face, photoUrl };
+  });
 }
 
 /** The circle of an author: photo or initials of the profile, the stored initials, or the agent's AG. */
