@@ -86,6 +86,26 @@ export type ImportFormatResult =
     };
 
 /**
+ * Result of `newScreenFromPattern` (stage #3658, A4): the ids of the containers created (the main one first), a
+ * store refusal (`read-only`, `reviewing`, `no-project`, `principal-only`) or `pattern-screen`, the problems the
+ * model returned (the project stays as it was).
+ */
+export type NewPatternScreenResult =
+  | { readonly ok: true; readonly value: { readonly containerIds: readonly string[] } }
+  | { readonly ok: false; readonly error: StoreErrorCode }
+  | {
+      readonly ok: false;
+      readonly error: 'pattern-screen';
+      readonly problems: readonly model.TreeProblem[];
+    };
+
+/** What the caller chooses for a screen from a pattern; the page, the placement and the ids are the store's. */
+export type NewPatternScreenArgs = Omit<
+  model.PatternScreenArgs,
+  'pageId' | 'beside' | 'center'
+>;
+
+/**
  * Result of `moveRootsToPage`. A move that would cut arrows or anchors is refused with
  * `page-arrow-crossing` (an arrow crosses) or `page-anchor-crossing` (only anchors do), and both
  * lists (the dialog lists them, with "Go to the arrow" and "Go to the marking").
@@ -1421,6 +1441,30 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       const applied = store.apply(() => outcome.project);
       if (!applied.ok) return applied;
       return { ok: true, value: { created: outcome.created, updated: outcome.updated } };
+    },
+
+    /**
+     * "New screen" from a Catalog pattern (stage #3658, A4, decision 20): `createPatternScreen` on the open page, to
+     * the right of the rightmost container, inside one `store.apply`: one undo entry removes the screen, its states
+     * and their trees. All or nothing: the model's problems come back and nothing changes. Refused as `importFormat`
+     * is (read-only, in review, an "Only me" perspective open).
+     */
+    newScreenFromPattern: (args: NewPatternScreenArgs): NewPatternScreenResult => {
+      const current = store.project.peek();
+      if (!current) return { ok: false, error: 'no-project' };
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
+      if (viewFor(current) !== null) return { ok: false, error: 'principal-only' };
+      const outcome = model.createPatternScreen(
+        current,
+        { ...args, ...pageOpt() },
+        { catalog: catalog(), measure: measure(), newId, people: people() },
+      );
+      if (!outcome.ok)
+        return { ok: false, error: 'pattern-screen', problems: outcome.problems };
+      const applied = store.apply(() => outcome.project);
+      if (!applied.ok) return applied;
+      return { ok: true, value: { containerIds: outcome.containerIds } };
     },
 
     // Typed annotations

@@ -5,6 +5,8 @@ import type { LibraryReport } from '../model/library';
 import type { ProjectCatalog } from '../store/projectCatalogs';
 import { CatalogView } from './catalog/CatalogView';
 import { catalogModeAxes, initialCatalogMode } from './catalog/catalogMode';
+import type { NewPatternScreenArgs, NewPatternScreenResult } from '../store/project';
+import type { NewScreenOutcome } from './catalog/NewPatternScreenDialog';
 import { Button, Select, Tabs, type TabItem } from './controls';
 import { useEditor, type EditorContextValue } from './EditorContext';
 import { LibraryPalette } from './LibraryPalette';
@@ -73,6 +75,7 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
   const project = review.derived.shownProject.value;
   const view = ui.viewDrawingMode.peek();
   const classes = useContainerClasses(editor, project);
+  const newScreen = useNewScreen(editor);
   if (key === '' || (entries !== null && entries.length === 0)) {
     return (
       <div class="library-empty">
@@ -110,9 +113,63 @@ function CatalogComponents({ onOpenSpecs, formatRunner }: CatalogWindowProps) {
         {...(formatRunner === undefined ? {} : { formatRunner })}
         onAddToScreen={(typeId) => add(current.specId, typeId)}
         {...(disabledReason === undefined ? {} : { addDisabledReason: disabledReason })}
+        {...newScreen}
       />
     </>
   );
+}
+
+/**
+ * "New screen" from a pattern (stage #3658, A4): the store action, then the created screen becomes selected and is
+ * brought into view. A refusal or a problem of the model comes back as the text the dialog shows; the reason the button
+ * is disabled is the one `importFormat` refuses for (read-only, in review, an "Only me" perspective open).
+ */
+function useNewScreen(editor: EditorContextValue): {
+  readonly onNewScreen: (args: NewPatternScreenArgs) => NewScreenOutcome;
+  readonly newScreenDisabledReason?: string;
+} {
+  const { actions, canvas, ui, store, session } = editor;
+  const reason = store.readOnly.value
+    ? t('library.readOnly')
+    : store.reviewing.value
+      ? t('review.readOnly')
+      : session.perspective.id.value !== null
+        ? t('catalog.pattern.newScreen.principalOnly')
+        : undefined;
+  const newScreen = (args: NewPatternScreenArgs): NewScreenOutcome => {
+    const result = actions.newScreenFromPattern(args);
+    if (!result.ok) return { ok: false, message: newScreenError(result) };
+    const [main] = result.value.containerIds;
+    if (main !== undefined) {
+      ui.selection.value = { kind: 'image', id: main };
+      canvas.current?.centerSelection();
+    }
+    return { ok: true };
+  };
+  return {
+    onNewScreen: newScreen,
+    ...(reason === undefined ? {} : { newScreenDisabledReason: reason }),
+  };
+}
+
+function newScreenError(
+  result: Extract<NewPatternScreenResult, { readonly ok: false }>,
+): string {
+  if (result.error === 'pattern-screen') {
+    const [first] = result.problems;
+    const problem =
+      first === undefined
+        ? ''
+        : first.node === undefined
+          ? first.message
+          : `${first.node}: ${first.message}`;
+    return t('catalog.pattern.newScreen.problem', { problem });
+  }
+  if (result.error === 'principal-only')
+    return t('catalog.pattern.newScreen.principalOnly');
+  if (result.error === 'read-only') return t('library.readOnly');
+  if (result.error === 'reviewing') return t('review.readOnly');
+  return t('catalog.pattern.newScreen.problem', { problem: result.error });
 }
 
 /**

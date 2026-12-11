@@ -26,6 +26,8 @@ import { DesignRulesPage } from './DesignRulesPage';
 import { FormatsPage } from './FormatsPage';
 import { catalogModeAxes, catalogModeKey, normalizeCatalogMode } from './catalogMode';
 import { LibraryDocumentPage } from './LibraryDocumentPage';
+import type { NewPatternScreenArgs } from '../../store/project';
+import type { NewScreenOutcome } from './NewPatternScreenDialog';
 import { PatternPage } from './PatternPage';
 import {
   type CatalogImages,
@@ -51,6 +53,10 @@ export interface CatalogViewProps {
   readonly onAddToScreen?: (typeId: string) => void;
   /** Reason Add is disabled (becomes the `title`). */
   readonly addDisabledReason?: string;
+  /** "New screen" of a pattern page (the editor's Catalog window only); absent, the page has no such button. */
+  readonly onNewScreen?: (args: NewPatternScreenArgs) => NewScreenOutcome;
+  /** Reason "New screen" is disabled (becomes the `title`). */
+  readonly newScreenDisabledReason?: string;
   readonly initialTypeId?: string;
   /** Where the drawing mode starts (axis → entry); an axis or entry the library does not declare is ignored. Never written back. */
   readonly initialMode?: TokenSelection;
@@ -295,6 +301,8 @@ export function CatalogView({
   layout,
   onAddToScreen,
   addDisabledReason,
+  onNewScreen,
+  newScreenDisabledReason,
   initialTypeId,
   initialMode,
   renderer,
@@ -541,6 +549,18 @@ export function CatalogView({
       mode={Object.keys(patternMode).length === 0 ? undefined : patternMode}
       modeKey={catalogModeKey(patternMode)}
       onLink={onLink}
+      project={project}
+      {...(onNewScreen === undefined
+        ? {}
+        : {
+            onNewScreen: (args: NewPatternScreenArgs) => {
+              const outcome = onNewScreen(args);
+              // The list layout's page dialog would cover the screen just created.
+              if (outcome.ok && layout === 'list') closeDialog();
+              return outcome;
+            },
+          })}
+      {...(newScreenDisabledReason === undefined ? {} : { newScreenDisabledReason })}
     />
   ) : selectedDocument !== undefined ? (
     <LibraryDocumentPage document={selectedDocument} onLink={onLink} />

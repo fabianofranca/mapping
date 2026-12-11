@@ -2,9 +2,14 @@ import { t } from '../../i18n';
 import {
   type Catalog,
   type CatalogPattern,
+  type Project,
   type SpecContainerClassSet,
   catalogSurface,
 } from '../../model';
+import type { NewPatternScreenArgs } from '../../store/project';
+import { useState } from 'preact/hooks';
+import { Button } from '../controls';
+import { NewPatternScreenDialog, type NewScreenOutcome } from './NewPatternScreenDialog';
 import type { TokenSelection } from '../../model/components/tokens';
 import { messageText } from '../modelMessage';
 import { Markdown } from '../markdown/Markdown';
@@ -32,6 +37,12 @@ export interface PatternPageProps {
   readonly mode: TokenSelection | undefined;
   readonly modeKey: string;
   readonly onLink?: (href: string) => void;
+  /** The open project (the ready-made sizes' background tokens resolve in it). */
+  readonly project?: Project | null;
+  /** "New screen": only the editor's Catalog window gives it; absent (the home Catalog) there is no button. */
+  readonly onNewScreen?: (args: NewPatternScreenArgs) => NewScreenOutcome;
+  /** Why "New screen" is disabled (becomes the `title`); `undefined` when it can run. */
+  readonly newScreenDisabledReason?: string;
 }
 
 /** One line per set the pattern names: "<set name>: <class names>", the ids where the library does not declare them. */
@@ -152,19 +163,68 @@ function problemOf(
   return preview.ok ? null : preview.problem;
 }
 
+/** The "New screen" button and its dialog; disabled with its reason as the title (the file's problem comes last). */
+function NewScreenButton({
+  pattern,
+  specId,
+  catalog,
+  project,
+  onNewScreen,
+  disabledReason,
+}: {
+  readonly pattern: CatalogPattern;
+  readonly specId: string;
+  readonly catalog: Catalog;
+  readonly project: Project | null;
+  readonly onNewScreen: (args: NewPatternScreenArgs) => NewScreenOutcome;
+  readonly disabledReason: string | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const reason =
+    disabledReason ??
+    (pattern.file === null ? t('catalog.pattern.newScreen.noFile') : undefined);
+  return (
+    <>
+      <Button
+        variant="primary"
+        disabled={reason !== undefined}
+        title={reason}
+        onClick={() => setOpen(true)}
+      >
+        {t('catalog.pattern.newScreen')}
+      </Button>
+      {open && (
+        <NewPatternScreenDialog
+          pattern={pattern}
+          specId={specId}
+          spec={catalog.spec}
+          project={project}
+          onCreate={onNewScreen}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function PatternHeader({
   pattern,
   specId,
   problem,
+  action,
 }: {
   readonly pattern: CatalogPattern;
   readonly specId: string;
   readonly problem: string | null;
+  readonly action: preact.ComponentChild;
 }) {
   const { pattern: entry } = pattern;
   return (
     <header class="catalog-page-header">
-      <h2 class="catalog-page-name">{entry.name}</h2>
+      <div class="catalog-page-title">
+        <h2 class="catalog-page-name">{entry.name}</h2>
+        {action}
+      </div>
       <p class="muted catalog-page-meta">
         <code>{`${specId}/${entry.id}`}</code>
       </p>
@@ -205,6 +265,9 @@ export function PatternPage({
   mode,
   modeKey,
   onLink,
+  project = null,
+  onNewScreen,
+  newScreenDisabledReason,
 }: PatternPageProps) {
   const drawn = usePatternImages({
     catalog,
@@ -222,7 +285,23 @@ export function PatternPage({
   const problem = problemOf(pattern, drawn.preview);
   return (
     <article class="catalog-page" aria-label={pattern.pattern.name}>
-      <PatternHeader pattern={pattern} specId={specId} problem={problem} />
+      <PatternHeader
+        pattern={pattern}
+        specId={specId}
+        problem={problem}
+        action={
+          onNewScreen === undefined ? null : (
+            <NewScreenButton
+              pattern={pattern}
+              specId={specId}
+              catalog={catalog}
+              project={project}
+              onNewScreen={onNewScreen}
+              disabledReason={newScreenDisabledReason}
+            />
+          )
+        }
+      />
       <PatternUsage pattern={pattern} sets={catalog.spec?.containerClasses ?? []} />
       {drawn.items.length > 0 && (
         <section class="catalog-section" aria-label={t('catalog.pattern.drawing')}>
