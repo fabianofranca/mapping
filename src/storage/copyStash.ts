@@ -79,31 +79,74 @@ export async function writeStash(record: StashRecord): Promise<boolean> {
   }
 }
 
-async function readKey(
-  key: 'header' | 'record',
-): Promise<StashHeader | StashRecord | null> {
-  if (!hasIndexedDb()) return null;
+type Read<T> = { readonly ok: true; readonly value: T | null } | { readonly ok: false };
+
+async function readKey(key: 'header' | 'record'): Promise<Read<unknown>> {
+  if (!hasIndexedDb()) return { ok: true, value: null };
   try {
     const db = await openStash();
     try {
-      return (await db.get('copy', key)) ?? null;
+      return { ok: true, value: (await db.get('copy', key)) ?? null };
     } finally {
       db.close();
     }
   } catch (e) {
     reportError('copy.stash', e);
-    return null;
+    return { ok: false };
   }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null;
+
+function isHeader(v: unknown): v is StashHeader {
+  return (
+    isObject(v) &&
+    typeof v.id === 'string' &&
+    typeof v.copiedAt === 'number' &&
+    typeof v.projectId === 'string' &&
+    typeof v.text === 'string' &&
+    (v.copyId === undefined || typeof v.copyId === 'string')
+  );
+}
+
+function isSource(v: unknown): v is CopySourceDescriptor {
+  return (
+    isObject(v) &&
+    ((v.kind === 'local' && typeof v.id === 'string') ||
+      (v.kind === 'folder' && typeof v.entryId === 'string'))
+  );
+}
+
+/** A persisted record outlives releases: anything that does not look like a copy reads as no copy. */
+function isRecord(v: unknown): v is StashRecord {
+  return (
+    isHeader(v) &&
+    isObject(Reflect.get(v, 'snapshot')) &&
+    Array.isArray(Reflect.get(Reflect.get(v, 'snapshot') as object, 'roots')) &&
+    isSource(Reflect.get(v, 'source'))
+  );
+}
+
+/** The last copy's header, told apart from a failed read (a failure keeps what a tab already knows). */
+export async function tryReadStashHeader(): Promise<
+  { readonly ok: true; readonly header: StashHeader | null } | { readonly ok: false }
+> {
+  const read = await readKey('header');
+  if (!read.ok) return read;
+  return { ok: true, header: isHeader(read.value) ? read.value : null };
 }
 
 /** The last copy's header, or `null` (no copy, no IndexedDB or a failure). */
 export async function readStashHeader(): Promise<StashHeader | null> {
-  return readKey('header');
+  const read = await tryReadStashHeader();
+  return read.ok ? read.header : null;
 }
 
-/** The whole last copy, or `null`. */
+/** The whole last copy, or `null` (also when what is stored is not a copy this build understands). */
 export async function readStash(): Promise<StashRecord | null> {
-  return (await readKey('record')) as StashRecord | null;
+  const read = await readKey('record');
+  return read.ok && isRecord(read.value) ? read.value : null;
 }
 
 /** Forgets the last copy (tests). */

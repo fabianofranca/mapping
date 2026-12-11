@@ -16,6 +16,7 @@ import {
   copyableRefs,
   isSameProject,
   newestCopy,
+  refreshStashHeader,
   type NewestCopy,
 } from './itemClipboard';
 
@@ -142,9 +143,18 @@ const refused = (error: PasteError): { readonly refusal: PasteOutcome } => ({
 });
 
 /** A copy from the stash: its snapshot is read at paste time and its source opened in this tab (decision 3). */
-async function resolveStashed(editor: EditorContextValue): Promise<Resolved> {
+async function resolveStashed(
+  editor: EditorContextValue,
+  expected: string | undefined,
+): Promise<Resolved> {
   const record = await readStash();
   if (!record) return refused('failed');
+  // Another tab copied again since this tab's header (the clipboard text matched the old one): never paste a copy
+  // the person did not choose. The header catches up and the next paste uses the newer copy.
+  if (record.id !== expected) {
+    void refreshStashHeader();
+    return refused('failed');
+  }
   const { snapshot } = record;
   if (isSameProject(record, editor)) return { snapshot, source: undefined };
   if (!hasFiles(snapshot)) return { snapshot, source: noFilesSource() };
@@ -158,7 +168,7 @@ async function resolveCopy(
   newest: NewestCopy,
 ): Promise<Resolved> {
   const { tab } = newest;
-  if (!tab) return resolveStashed(editor);
+  if (!tab) return resolveStashed(editor, newest.stashId);
   // Same project and copy: today's path. Anything else reads the files from the source (decisions 1 and 2).
   return {
     snapshot: tab.snapshot,

@@ -22,9 +22,10 @@ import { copySnapshot, type CopyRef, type CopySnapshot } from '../model/copySnap
 import {
   listenStashChanged,
   postStashChanged,
-  readStashHeader,
+  tryReadStashHeader,
   writeStash,
   type StashHeader,
+  type StashRecord,
 } from '../storage/copyStash';
 import { cropToPng } from '../storage/imageCrop';
 import type { ProjectStorage } from '../storage/types';
@@ -296,8 +297,14 @@ export const stashedCopy = signal<StashHeader | null>(null);
 
 /** Reads the stash header again (at start, on focus, on visibility and on a `mapping-copy` message). */
 export async function refreshStashHeader(): Promise<void> {
-  stashedCopy.value = await readStashHeader();
+  // Focus, visibility and a message often fire together: only the latest read applies, and a failed read keeps
+  // the header the tab already has.
+  const mine = ++refreshes;
+  const read = await tryReadStashHeader();
+  if (mine === refreshes && read.ok) stashedCopy.value = read.header;
 }
+
+let refreshes = 0;
 
 /**
  * Keeps `stashedCopy` fresh (decision 3): read at start, when the window gains focus or becomes visible, and on a
@@ -327,13 +334,15 @@ export interface NewestCopy {
   readonly copiedAt: number;
   /** The tab's copy, or `null` when the stash's is newer (its snapshot is read at paste time). */
   readonly tab: TabCopy | null;
+  /** The stash header's id when `tab` is `null`: the record a paste must find (a newer one is stale). */
+  readonly stashId?: string;
 }
 
 export function newestCopy(): NewestCopy | null {
   const tab = currentCopy;
   const stash = stashedCopy.value;
   if (tab && (!stash || tab.copiedAt >= stash.copiedAt)) return { ...tab, tab };
-  return stash ? { ...stash, tab: null } : null;
+  return stash ? { ...stash, tab: null, stashId: stash.id } : null;
 }
 
 /**
@@ -418,7 +427,7 @@ function copyText(
 function stashTabCopy(copy: TabCopy): void {
   const source = copySourceDescriptorOf(copy.source);
   if (!source) return;
-  void writeStash({
+  const record: StashRecord = {
     id: `${copy.copiedAt}-${Math.random().toString(36).slice(2)}`,
     copiedAt: copy.copiedAt,
     projectId: copy.projectId,
@@ -426,10 +435,16 @@ function stashTabCopy(copy: TabCopy): void {
     text: copy.text,
     snapshot: copy.snapshot,
     source,
-  }).then((written) => {
-    if (written) postStashChanged();
-  });
+  };
+  // One write at a time, in the order of the copies: an older one never lands over a newer one.
+  stashWrites = stashWrites
+    .then(() => writeStash(record))
+    .then((written) => {
+      if (written) postStashChanged();
+    });
 }
+
+let stashWrites: Promise<void> = Promise.resolve();
 
 /**
  * Ctrl+C on markings and containers: takes the tab's copy from the committed project and writes the text.
@@ -455,11 +470,12 @@ export async function copyItemsToTab(
     source: storage,
     copiedAt: Date.now(),
   };
-  stashTabCopy(currentCopy);
   const ok = await writeClipboardText(
     text,
     data === null ? undefined : { mime: ITEM_CLIPBOARD_MIME, data },
   );
+  // Other tabs only get a copy the person was told succeeded.
+  if (ok) stashTabCopy(currentCopy);
   const n = snapshot.roots.length;
   showToast(
     ui,

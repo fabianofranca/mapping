@@ -6,6 +6,7 @@ import {
   readStash,
   readStashHeader,
   stashChannelName,
+  tryReadStashHeader,
   writeStash,
   type StashRecord,
 } from '../../src/storage/copyStash';
@@ -95,6 +96,28 @@ describe('copyStash', () => {
       expect(await readStash()).toBeNull();
       expect(error).toHaveBeenCalled();
       expect(String(error.mock.calls[0]?.[0])).toContain('copy.stash');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a stored record that is not a copy reads as nothing (review of XP4)', async () => {
+    await writeStash({ ...record(), source: { kind: 'odd' } } as unknown as StashRecord);
+    expect(await readStash()).toBeNull();
+    await writeStash({ ...record(), snapshot: null } as unknown as StashRecord);
+    expect(await readStash()).toBeNull();
+  });
+
+  it('tells a failed header read from no copy', async () => {
+    expect(await tryReadStashHeader()).toEqual({ ok: true, header: null });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('boom');
+      },
+    });
+    try {
+      expect(await tryReadStashHeader()).toEqual({ ok: false });
     } finally {
       vi.unstubAllGlobals();
     }

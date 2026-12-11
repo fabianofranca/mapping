@@ -374,4 +374,60 @@ describe('a copy from another tab or before a reload (stage #3869, decision 3)',
     await copyItemsToTab(harness.context);
     expect(await pasteTabCopy(harness.context)).toBe(true);
   });
+
+  it('a failed header read keeps the header it had (review of XP4)', async () => {
+    await stash();
+    expect(stashedCopy.peek()?.id).toBe('stash-1');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('boom');
+      },
+    });
+    await refreshStashHeader();
+    expect(stashedCopy.peek()?.id).toBe('stash-1');
+  });
+
+  it('a stale header never pastes another copy than the one it matched (review of XP4)', async () => {
+    await stash();
+    // Another tab copied again before this tab's header refreshed.
+    const { harness } = setup();
+    const record = copySnapshot(harness.project(), [{ kind: 'm', id: 'M3' }]);
+    await writeStash({
+      id: 'stash-2',
+      copiedAt: Date.now() + 20_000,
+      projectId: harness.project().project.id,
+      copyId: 'harness',
+      text: 'mapping://other/m/newer',
+      snapshot: record,
+      source: { kind: 'local', id: 'gone' },
+    });
+    const spy = vi.spyOn(harness.context.session, 'pasteItems');
+    expect(await pasteTabCopy(harness.context)).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    // The refusal refreshed the header: the next paste uses the newer copy.
+    await vi.waitFor(() => expect(stashedCopy.peek()?.id).toBe('stash-2'));
+    expect(await pasteTabCopy(harness.context)).toBe(true);
+  });
+
+  it('a refused clipboard write leaves the stash alone (review of XP4)', async () => {
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    const { harness } = setup();
+    select(harness, 'M3');
+    expect(await copyItemsToTab(harness.context)).toBe(false);
+    await refreshStashHeader();
+    expect(stashedCopy.peek()).toBeNull();
+  });
+
+  it('two quick copies leave the second one in the stash (review of XP4)', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    const first = copyItemsToTab(harness.context);
+    const second = copyItemsToTab(harness.context);
+    await Promise.all([first, second]);
+    await vi.waitFor(async () => {
+      await refreshStashHeader();
+      expect(stashedCopy.peek()?.copiedAt).toBe(tabCopy()?.copiedAt);
+    });
+  });
 });
