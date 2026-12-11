@@ -1,0 +1,133 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "rich-rows",
+  "name": "Rich rows",
+  "description": "A 320 \u00d7 120 list with one row per item: its title and a text whose runs table over the item's Pieces picks the weight and the color by style (plain, bold, alert).",
+  "size": {
+    "width": 320,
+    "height": 120
+  },
+  "preview": {
+    "items": [
+      {
+        "title": "Invoice",
+        "pieces": [
+          {
+            "text": "Total ",
+            "style": "plain"
+          },
+          {
+            "text": "$120",
+            "style": "bold"
+          },
+          {
+            "text": " is due",
+            "style": "plain"
+          }
+        ]
+      },
+      {
+        "title": "Backup",
+        "pieces": [
+          {
+            "text": "Failed ",
+            "style": "alert"
+          },
+          {
+            "text": "twice",
+            "style": "bold"
+          }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "column",
+      "align": "start",
+      "justify": "start",
+      "gap": 8,
+      "padding": 8
+    },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "repeat",
+        "name": "items",
+        "field": "items",
+        "direction": "column",
+        "gap": 8,
+        "template": {
+          "type": "frame",
+          "name": "item",
+          "layout": {
+            "type": "column",
+            "align": "start",
+            "justify": "start",
+            "gap": 2
+          },
+          "width": 300,
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "name": "title",
+              "text": {
+                "$field": "title",
+                "default": ""
+              },
+              "width": "fill",
+              "height": "hug",
+              "font": {
+                "size": 12,
+                "lineHeight": 16,
+                "weight": 600
+              },
+              "color": "#64748B"
+            },
+            {
+              "type": "text",
+              "name": "pieces",
+              "width": "fill",
+              "height": "hug",
+              "font": {
+                "size": 14,
+                "lineHeight": 20
+              },
+              "color": "#1F2937",
+              "runs": [
+                {
+                  "field": "pieces",
+                  "template": {
+                    "$switch": "style",
+                    "cases": {
+                      "bold": {
+                        "text": {
+                          "$field": "text"
+                        },
+                        "weight": 700
+                      },
+                      "alert": {
+                        "text": {
+                          "$field": "text"
+                        },
+                        "color": "#DC2626"
+                      }
+                    },
+                    "default": {
+                      "text": {
+                        "$field": "text"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

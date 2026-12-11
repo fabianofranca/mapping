@@ -1,0 +1,134 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "option-groups",
+  "name": "Option groups",
+  "description": "A 320 \u00d7 100 list of option groups: one text per group with a $join of its options (Color: Black, White), and one paragraph whose runs table holds a $join of each group's options.",
+  "size": {
+    "width": 320,
+    "height": 100
+  },
+  "preview": {
+    "groups": [
+      {
+        "name": "Color",
+        "options": [
+          {
+            "value": "Black"
+          },
+          {
+            "value": "White"
+          }
+        ]
+      },
+      {
+        "name": "Size",
+        "options": [
+          {
+            "value": "S"
+          },
+          {
+            "value": "M"
+          }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "column",
+      "align": "start",
+      "justify": "start",
+      "gap": 4,
+      "padding": 8
+    },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "repeat",
+        "name": "groups",
+        "field": "groups",
+        "direction": "column",
+        "gap": 2,
+        "template": {
+          "type": "frame",
+          "name": "group",
+          "layout": {
+            "type": "column",
+            "align": "start",
+            "justify": "start"
+          },
+          "width": "fill",
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "name": "label",
+              "text": {
+                "$concat": [
+                  {
+                    "$field": "name"
+                  },
+                  ": ",
+                  {
+                    "$join": {
+                      "field": "options",
+                      "separator": ", ",
+                      "template": {
+                        "$field": "value"
+                      }
+                    }
+                  }
+                ]
+              },
+              "width": "fill",
+              "height": "hug",
+              "font": {
+                "size": 14,
+                "lineHeight": 20
+              },
+              "color": "#1F2937"
+            }
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "name": "paragraph",
+        "width": 300,
+        "height": "hug",
+        "font": {
+          "size": 12,
+          "lineHeight": 16
+        },
+        "color": "#475569",
+        "runs": [
+          {
+            "field": "groups",
+            "template": {
+              "text": {
+                "$concat": [
+                  {
+                    "$field": "name"
+                  },
+                  " (",
+                  {
+                    "$join": {
+                      "field": "options",
+                      "separator": "/",
+                      "template": {
+                        "$field": "value"
+                      }
+                    }
+                  },
+                  ")  "
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

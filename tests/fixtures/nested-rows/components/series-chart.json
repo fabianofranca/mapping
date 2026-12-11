@@ -1,0 +1,77 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "series-chart",
+  "name": "Series chart",
+  "description": "A 320 × 140 chart of any number of series, each a row of the Series table with its own Points sub-table. One polyline in a repeat with range shared draws every series on one scale; the negative gap (the row's height) overlays the rows in one box.",
+  "size": { "width": 320, "height": 140 },
+  "preview": {
+    "series": [
+      {
+        "name": "Visits",
+        "color": "#2563EB",
+        "points": [
+          { "day": 1, "value": 10 },
+          { "day": 2, "value": 30 },
+          { "day": 3, "value": 20 },
+          { "day": 4, "value": 40 }
+        ]
+      },
+      {
+        "name": "Signups",
+        "color": "#DC2626",
+        "points": [
+          { "day": 1, "value": 5 },
+          { "day": 2, "value": 8 },
+          { "day": 3, "value": 12 },
+          { "day": 4, "value": 6 }
+        ]
+      },
+      {
+        "name": "Revenue",
+        "color": "#16A34A",
+        "points": [
+          { "day": 1, "value": 100 },
+          { "day": 2, "value": 60 },
+          { "day": 3, "value": 80 },
+          { "day": 4, "value": 90 }
+        ]
+      }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "column", "align": "start", "justify": "start" },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "repeat",
+        "name": "series",
+        "field": "series",
+        "direction": "column",
+        "gap": -140,
+        "template": {
+          "type": "frame",
+          "name": "row",
+          "layout": { "type": "none" },
+          "width": 320,
+          "height": 140,
+          "children": [
+            {
+              "type": "polyline",
+              "name": "line",
+              "field": "points",
+              "x": { "$field": "day" },
+              "y": { "$field": "value" },
+              "range": "shared",
+              "yMin": 0,
+              "width": "fill",
+              "height": 140,
+              "stroke": { "color": { "$field": "color" }, "width": 2 }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

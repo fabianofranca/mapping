@@ -73,7 +73,8 @@ const MAX_BLOCK_GUIDE_CHARS = 328_000;
 // A4 of #4300 raised it by 1,000 (52,000 -> 53,000): R100 (14 steps) in block 2, the lightest, took the base to 52,720.
 // B4 of #4300 raised it by 1,000 again (53,000 -> 54,000): R109 (10 steps) in block 2, still the lightest, took the base to 53,590.
 // Closing of #4300 (merge of main into the epic) raised it by 2,000 (54,000 -> 56,000): the epic's R100 and R109 (24 steps) and main's R113 (16 steps) both live in block 2, the lightest, which took the base to 55,127.
-const MAX_BLOCK_BASE_CHARS = 56_000;
+// A3 of #4134 raised it by 1,000 (56,000 -> 57,000): the new script R119 (13 steps) went to block 2, the lightest, and its guide items belong to the base, which took it to 56,100.
+const MAX_BLOCK_BASE_CHARS = 57_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');

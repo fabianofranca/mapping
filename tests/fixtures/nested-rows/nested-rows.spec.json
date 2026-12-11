@@ -1,0 +1,106 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 40,
+  "id": "nested-rows",
+  "name": "Nested rows",
+  "version": 1,
+  "layers": [
+    {
+      "id": "rows",
+      "name": "Nested rows",
+      "color": "#0891B2",
+      "annotationTypes": [
+        {
+          "id": "series-chart",
+          "name": "Series chart",
+          "component": "components/series-chart.json",
+          "fields": [
+            {
+              "key": "series",
+              "type": "table",
+              "columns": [
+                { "key": "name", "type": "string" },
+                { "key": "color", "type": "string" },
+                {
+                  "key": "points",
+                  "type": "table",
+                  "columns": [
+                    { "key": "day", "type": "number" },
+                    { "key": "value", "type": "number" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "metric-table",
+          "name": "Metric table",
+          "component": "components/metric-table.json",
+          "fields": [
+            {
+              "key": "metrics",
+              "type": "table",
+              "columns": [
+                { "key": "label", "type": "string" },
+                {
+                  "key": "points",
+                  "type": "table",
+                  "columns": [
+                    { "key": "day", "type": "number" },
+                    { "key": "value", "type": "number" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "option-groups",
+          "name": "Option groups",
+          "component": "components/option-groups.json",
+          "fields": [
+            {
+              "key": "groups",
+              "type": "table",
+              "columns": [
+                { "key": "name", "type": "string" },
+                {
+                  "key": "options",
+                  "type": "table",
+                  "columns": [{ "key": "value", "type": "string" }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rich-rows",
+          "name": "Rich rows",
+          "component": "components/rich-rows.json",
+          "fields": [
+            {
+              "key": "items",
+              "type": "table",
+              "columns": [
+                { "key": "title", "type": "string" },
+                {
+                  "key": "pieces",
+                  "type": "table",
+                  "columns": [
+                    { "key": "text", "type": "string" },
+                    {
+                      "key": "style",
+                      "type": "enum",
+                      "options": ["plain", "bold", "alert"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
