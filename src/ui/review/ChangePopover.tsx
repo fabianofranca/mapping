@@ -7,7 +7,11 @@ import {
   changeType,
   type Change,
   type ChangeType,
+  type Decision,
+  type DecisionState,
   type JsonValue,
+  type Proposal,
+  type ProposalPerson,
 } from '../../model';
 import { reviewSide, type ChangeSituation, type ReviewView } from '../../store/derived';
 import { locale } from '../../store/settings';
@@ -26,9 +30,10 @@ import {
 import { useClickSource } from './clickSource';
 import { REVIEW_KEYS, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
+import { PersonTag, usePersonName } from './DeciderFaces';
 import { DiffValue, type DiffRow } from './DiffValue';
 import { Flag } from './Flag';
-import { formatFullDate } from './format';
+import { formatFullDate, joinParts } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
@@ -264,6 +269,67 @@ export function popoverTitle(names: ReviewNames, subject: MarkSubject): string {
     field: markFieldLabel(names, subject),
     kind: t(`review.mark.kind.${markType(subject)}`),
   });
+}
+
+/** "Decision: Accepted", or "Accepted by <face> Ana Costa" when the decision has a `by`. */
+function PopoverState({
+  state,
+  by,
+  merge,
+}: {
+  readonly state: DecisionState | 'undecided';
+  readonly by: ProposalPerson | undefined;
+  readonly merge: Proposal;
+}) {
+  const decided = state !== 'undecided' && by !== undefined;
+  return (
+    <span class="change-popover-state">
+      <DecisionMark state={state} decorative />
+      {decided ? (
+        <>
+          {t(proposalKey(merge, `pop.decidedBy.${state}`))} <PersonTag by={by} />
+        </>
+      ) : (
+        t('review.pop.decision', { state: t(`review.details.state.${state}`) })
+      )}
+    </span>
+  );
+}
+
+/** "Accepted on <date> and applied on <date>", with "by <name>" on each part that has one. */
+function ClosedLine({
+  decision,
+  applied,
+  when,
+}: {
+  readonly decision: Decision;
+  readonly applied: { readonly at: string; readonly by?: ProposalPerson };
+  readonly when: (iso: string) => string;
+}) {
+  const acceptedBy = usePersonName(decision.by);
+  const appliedBy = usePersonName(applied.by);
+  if (acceptedBy === null && appliedBy === null) {
+    return (
+      <p class="muted">
+        {t('review.pop.closed', {
+          accepted: when(decision.at),
+          applied: when(applied.at),
+        })}
+      </p>
+    );
+  }
+  const part = (kind: 'accepted' | 'applied', at: string, name: string | null) =>
+    name === null
+      ? t(`review.pop.closedBy.${kind}`, { date: when(at) })
+      : t(`review.pop.closedBy.${kind}By`, { date: when(at), name });
+  return (
+    <p class="muted">
+      {joinParts([
+        part('accepted', decision.at, acceptedBy),
+        part('applied', applied.at, appliedBy),
+      ])}
+    </p>
+  );
 }
 
 /** Footer actions: the field's decision. In conflict, the labels state the effect. */
@@ -524,7 +590,7 @@ export function ChangePopover({
     p.status === 'applied' ||
     p.status === 'withdrawn' ||
     p.status === 'rejected';
-  const appliedAt = p.applied[c.id]?.at;
+  const appliedEntry = p.applied[c.id];
   const when = (iso: string) => formatFullDate(iso, locale.value);
 
   return (
@@ -571,19 +637,9 @@ export function ChangePopover({
           <p class="muted">{partHint(c)}</p>
         ) : (
           <>
-            {decidable && (
-              <span class="change-popover-state">
-                <DecisionMark state={state} decorative />
-                {t('review.pop.decision', { state: t(`review.details.state.${state}`) })}
-              </span>
-            )}
-            {decision && appliedAt && (
-              <p class="muted">
-                {t('review.pop.closed', {
-                  accepted: when(decision.at),
-                  applied: when(appliedAt),
-                })}
-              </p>
+            {decidable && <PopoverState state={state} by={decision?.by} merge={p} />}
+            {decision && appliedEntry && (
+              <ClosedLine decision={decision} applied={appliedEntry} when={when} />
             )}
             {disabled && (
               <p class="muted" id={reasonId}>

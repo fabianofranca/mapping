@@ -1,4 +1,4 @@
-# Screen patterns in the Catalog, usage search and Material 3 patterns — 2026-12-11 (épico `epic/catalog-patterns`, PR #5037, MCP 0.124.1, schema v30 unchanged)
+# Screen patterns in the Catalog, usage search and Material 3 patterns — 2026-12-11 (épico `epic/catalog-patterns`, PR #5037, MCP 0.125.1, schema v30 unchanged)
 
 ## Adicionado
 

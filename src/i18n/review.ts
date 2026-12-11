@@ -713,6 +713,21 @@ export const reviewEnUS = {
   'review.quick.block.blocked': 'The last Accept was refused. Review the changes.',
   'review.quick.block.stale': 'The proposal changed. Review it again.',
   'review.quick.block.revised': 'The agent revised it. Review the new changes.',
+  // Who decided (stage #4168, DB4)
+  'review.deciders.reviewedBy': 'Reviewed by',
+  'review.deciders.label': 'Reviewed by {names}',
+  'review.deciders.person': '{name} ({count})',
+  'review.deciders.more': '+{count}',
+  'review.pop.decidedBy.accepted': 'Accepted by',
+  'review.pop.decidedBy.rejected': 'Rejected by',
+  'review.merge.pop.decidedBy.accepted': 'Theirs taken by',
+  'review.merge.pop.decidedBy.rejected': 'Ours kept by',
+  'review.pop.closedBy.accepted': 'Accepted on {date}',
+  'review.pop.closedBy.acceptedBy': 'Accepted on {date} by {name}',
+  'review.pop.closedBy.applied': 'applied on {date}',
+  'review.pop.closedBy.appliedBy': 'applied on {date} by {name}',
+  'review.decidedBy.accepted': 'Accepted by {name} · {date}',
+  'review.decidedBy.rejected': 'Rejected by {name} · {date}',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -1420,5 +1435,20 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.quick.block.blocked': 'O último Aceitar foi recusado. Revise as mudanças.',
   'review.quick.block.stale': 'A proposta mudou. Revise de novo.',
   'review.quick.block.revised': 'O agente revisou. Revise as novas mudanças.',
+  // Quem decidiu (etapa #4168, DB4)
+  'review.deciders.reviewedBy': 'Revisada por',
+  'review.deciders.label': 'Revisada por {names}',
+  'review.deciders.person': '{name} ({count})',
+  'review.deciders.more': '+{count}',
+  'review.pop.decidedBy.accepted': 'Aceita por',
+  'review.pop.decidedBy.rejected': 'Rejeitada por',
+  'review.merge.pop.decidedBy.accepted': 'Usado o deles por',
+  'review.merge.pop.decidedBy.rejected': 'Mantido o nosso por',
+  'review.pop.closedBy.accepted': 'Aceita em {date}',
+  'review.pop.closedBy.acceptedBy': 'Aceita em {date} por {name}',
+  'review.pop.closedBy.applied': 'aplicada em {date}',
+  'review.pop.closedBy.appliedBy': 'aplicada em {date} por {name}',
+  'review.decidedBy.accepted': 'Aceita por {name} · {date}',
+  'review.decidedBy.rejected': 'Rejeitada por {name} · {date}',
 };
 // portuguese-guard:end
