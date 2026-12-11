@@ -83,4 +83,13 @@ describe('reopenAfterSwitch', () => {
     expect(app.openProject.value).toBeNull();
     expect(await root.read('mapping.json')).toBe('{ not json');
   });
+
+  it('closes the project when it cannot be reopened from a folder handle', async () => {
+    const root = folder(serialize({ ...sampleProject(), revision: 3 }));
+    const previous = await openFolder(root);
+    await previous.session.suspend();
+    const result = await app.reopenAfterSwitch({ ...previous, handle: undefined });
+    expect(result.status).toBe('failed');
+    expect(app.openProject.value).toBeNull();
+  });
 });

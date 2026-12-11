@@ -65,7 +65,11 @@ import {
 } from '../ui/specPackageImport';
 import { reportError } from '../utils/report';
 import { displayImagesOf } from './displayImagesOf';
-import { closeHistoryView, forgetProjectHistory } from './historyView';
+import {
+  closeHistoryView,
+  forgetProjectHistory,
+  registerSwitchHooks,
+} from './historyView';
 import {
   err,
   guarded,
@@ -727,22 +731,25 @@ export type ReopenAfterSwitch =
 export async function reopenAfterSwitch(
   previous: OpenProject,
 ): Promise<ReopenAfterSwitch> {
-  const failed = (error: AppErrorCode): ReopenAfterSwitch => ({
-    status: 'failed',
-    error,
-  });
-  if (previous.handle === undefined) return failed('not-found');
+  // The files were already rewritten: whatever goes wrong, the stale suspended project must not stay open.
+  const fail = async (error: AppErrorCode): Promise<ReopenAfterSwitch> => {
+    await closeProject();
+    return { status: 'failed', error };
+  };
+  if (previous.handle === undefined) return fail('not-found');
   await closeHistoryView();
   const opened = await openFolderHandle(previous.handle);
-  if (!opened.ok) return closeProject().then(() => failed(opened.error));
+  if (!opened.ok) return fail(opened.error);
   forgetProjectHistory(previous);
   previous.display.dispose();
   await previous.session
     .close()
     .catch((e: unknown) => reportError('session.closeAfterSwitch', e));
   const project = openProject.peek()?.session.store.project.peek();
-  return project ? { status: 'opened', project } : failed('not-found');
+  return project ? { status: 'opened', project } : fail('not-found');
 }
+
+registerSwitchHooks({ reopen: reopenAfterSwitch, close: () => closeProject() });
 
 // ---- Library Catalog, without a project (Library stage, B5) ----
 

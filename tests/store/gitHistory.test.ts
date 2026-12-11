@@ -1455,6 +1455,20 @@ describe('the switch and the branch rows (stage #5063, BR3)', () => {
     expect(s.fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/other');
   });
 
+  it('answers `busy` to a second switch while the first one runs', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const calls: string[] = [];
+    const history = await open(s, calls);
+    const target = { kind: 'local', name: 'other' } as const;
+    const first = history.switchBranch(target, {});
+    const second = await history.switchBranch(target, {});
+    expect(second).toEqual({ status: 'busy' });
+    expect((await first).status).toBe('switched');
+    expect(calls).toEqual(['suspend', 'reopen']);
+  });
+
   it('branchRowInfo gives ahead, behind and merged against HEAD, once per pair of tips', async () => {
     const s = await seed();
     s.fixture.git('switch', '-q', '-c', 'feat', s.c1);

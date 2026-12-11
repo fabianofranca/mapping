@@ -67,6 +67,14 @@ describe('session.suspend / resume', () => {
     await session.close();
   });
 
+  it('refuses `busy` when it is already suspended: one switch at a time', async () => {
+    const { session } = await openHarness();
+    expect(await session.suspend()).toEqual({ ok: true });
+    expect(await session.suspend()).toEqual({ ok: false, error: 'busy' });
+    expect(session.suspended.peek()).toBe(true);
+    await session.close();
+  });
+
   it('a read-only project stays read-only after resume', async () => {
     const { session } = await openHarness({ readOnly: true });
     await session.suspend();

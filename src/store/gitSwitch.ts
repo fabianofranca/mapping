@@ -99,9 +99,9 @@ export type SwitchOutcome =
   | { readonly status: 'closed'; readonly reason: 'open-failed' }
   /** Already on that branch. */
   | { readonly status: 'current' }
-  /** Uncommitted changes: choose (the plan says which choices are open). */
   /** Planning only (`planSwitchOutcome`): nothing to ask, the switch can run. */
   | { readonly status: 'ready'; readonly plan: SwitchPlan }
+  /** Uncommitted changes: choose (the plan says which choices are open). */
   | { readonly status: 'changes'; readonly plan: SwitchPlan }
   | {
       readonly status: 'detached';
@@ -283,14 +283,50 @@ async function gate(e: Evaluated, choice: SwitchChoice): Promise<Gate> {
   return changes;
 }
 
-/** "Commit first…": the Commit, then the plan again (decision 3). */
-async function commitFirst(
+/**
+ * Evaluates the target and, for "Commit first…" (decision 3) with changes still to commit, runs the Commit
+ * and plans again. The target is checked first (a current or missing one commits nothing) and a plan with
+ * nothing uncommitted skips the Commit, so a retry after a later question does not commit twice.
+ */
+async function evaluateAfterCommit(
   env: SwitchEnv,
+  target: SwitchTargetRef,
+  choice: SwitchChoice,
+): Promise<{ readonly stop: SwitchOutcome } | { readonly go: Evaluated }> {
+  const first = await evaluate(env, target);
+  if ('stop' in first) return first;
+  if (choice.changes !== 'commit' || choice.commit === undefined) return first;
+  if (first.go.plan.uncommitted.length === 0) return first;
+  const outcome = await env.commit(choice.commit);
+  if (outcome.status !== 'committed')
+    return { stop: { status: 'commit-failed', outcome } };
+  return evaluate(env, target);
+}
+
+/**
+ * "Create branch and switch" (decision 7): the branch that keeps a detached `HEAD`'s commits. Only a
+ * detached `HEAD` has commits to keep; a name that already holds `HEAD`'s commit (a retry) is the same branch.
+ */
+async function keepDetached(
+  e: Evaluated,
   choice: SwitchChoice,
 ): Promise<SwitchOutcome | null> {
-  if (choice.changes !== 'commit' || choice.commit === undefined) return null;
-  const outcome = await env.commit(choice.commit);
-  return outcome.status === 'committed' ? null : { status: 'commit-failed', outcome };
+  const keep = typeof choice.detached === 'object' ? choice.detached.keepAs : null;
+  if (keep === null || e.head.ref !== null || e.head.hash === null) return null;
+  if (e.local.some((b) => b.name === keep && b.hash === e.head.hash)) return null;
+  const clash = branchNameError(
+    keep,
+    e.local.map((b) => b.name),
+  );
+  if (clash !== null) return { status: 'invalid', name: keep };
+  const made = await createBranch(e.git, {
+    name: keep,
+    hash: e.head.hash,
+    start: 'HEAD',
+    switchFrom: null,
+    options: e.options,
+  });
+  return made.ok ? null : { status: 'refused', refusal: made.refusal };
 }
 
 /** The write itself, under a suspended session; the session comes back unless the write happened. */
@@ -301,22 +337,8 @@ async function write(
   mode: SwitchMode,
   choice: SwitchChoice,
 ): Promise<SwitchOutcome | null> {
-  const keep = typeof choice.detached === 'object' ? choice.detached.keepAs : null;
-  if (keep !== null && e.head.hash !== null) {
-    const clash = branchNameError(
-      keep,
-      e.local.map((b) => b.name),
-    );
-    if (clash !== null) return { status: 'invalid', name: keep };
-    const made = await createBranch(e.git, {
-      name: keep,
-      hash: e.head.hash,
-      start: 'HEAD',
-      switchFrom: null,
-      options: e.options,
-    });
-    if (!made.ok) return { status: 'refused', refusal: made.refusal };
-  }
+  const kept = await keepDetached(e, choice);
+  if (kept !== null) return kept;
   env.progress({ done: 0, total: e.plan.paths.length });
   const written = await writeSwitch({
     root: env.root,
@@ -383,9 +405,7 @@ export async function runSwitch(
   choice: SwitchChoice,
 ): Promise<SwitchOutcome> {
   if (!(await env.flush())) return ERROR;
-  const stopped = await commitFirst(env, choice);
-  if (stopped !== null) return stopped;
-  const first = await evaluate(env, target);
+  const first = await evaluateAfterCommit(env, target, choice);
   if ('stop' in first) return first.stop;
   const gated = await gate(first.go, choice);
   if ('stop' in gated) return gated.stop;
@@ -393,7 +413,24 @@ export async function runSwitch(
   const suspended = await env.suspend();
   if (!suspended.ok) return { status: 'busy' };
   const failed = await writeOrResume(env, first.go, target, gated.mode, choice);
-  return failed ?? finish(env, first.go, before);
+  return failed ?? finishSafely(env, first.go, before);
+}
+
+/** After a write the old session is not coming back: whatever the reopen throws, the project closes. */
+async function finishSafely(
+  env: SwitchEnv,
+  e: Evaluated,
+  before: Project | null,
+): Promise<SwitchOutcome> {
+  try {
+    return await finish(env, e, before);
+  } catch (error) {
+    reportError('history.switchReopen', error);
+    await env
+      .close()
+      .catch((closing: unknown) => reportError('history.switchClose', closing));
+    return { status: 'closed', reason: 'open-failed' };
+  }
 }
 
 /** The write under a suspended session: a refusal or a failure gives the session back, a write never does. */

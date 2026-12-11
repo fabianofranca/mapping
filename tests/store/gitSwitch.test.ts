@@ -388,3 +388,100 @@ describe('a remote-tracking target (decision 6)', () => {
     expect(result.status).toBe('invalid');
   });
 });
+
+describe('review fixes (BR3)', () => {
+  it('a reopen that throws after the write closes the project instead of leaving it suspended', async () => {
+    const h = await harness(repository(), {
+      reopen: async () => {
+        throw new Error('IndexedDB blocked');
+      },
+    });
+    const result = await runSwitch(h.env, local('feature'), {});
+    expect(result).toMatchObject({ status: 'closed', reason: 'open-failed' });
+    expect(h.calls).toContain('close');
+    expect(h.calls).not.toContain('resume');
+  });
+
+  it('Commit first runs once: a retry after a later question does not commit again', async () => {
+    const f = repository();
+    f.git('switch', '-q', '--detach', 'main');
+    f.commit('loose', { 'loose.txt': 'l\n' });
+    writeFileSync(join(f.dir, 'a.txt'), 'a edited\n');
+    const h = await harness(f);
+    const commit = vi.fn(async (): Promise<CommitOutcome> => {
+      f.git('add', '-A');
+      f.git('commit', '-q', '-m', 'Save');
+      await f.syncInto(h.root);
+      return { status: 'committed', hash: 'x', branch: 'main' };
+    });
+    const env = { ...h.env, commit };
+    const request = { message: 'Save', author: { name: 'A', email: 'a@x.io' } };
+    const first = await runSwitch(env, local('feature'), {
+      changes: 'commit',
+      commit: request,
+    });
+    expect(first.status).toBe('detached');
+    const again = await runSwitch(env, local('feature'), {
+      changes: 'commit',
+      commit: request,
+      detached: 'drop',
+    });
+    expect(again.status).toBe('switched');
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('Commit first commits nothing for a target that is already current', async () => {
+    const f = repository();
+    writeFileSync(join(f.dir, 'a.txt'), 'a edited\n');
+    const h = await harness(f);
+    const commit = vi.fn(async (): Promise<CommitOutcome> => ({ status: 'error' }));
+    const result = await runSwitch({ ...h.env, commit }, local('main'), {
+      changes: 'commit',
+      commit: { message: 'Save', author: { name: 'A', email: 'a@x.io' } },
+    });
+    expect(result).toEqual({ status: 'current' });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('a keep-branch answer is ignored when HEAD is on a branch', async () => {
+    const f = repository();
+    const h = await harness(f);
+    const result = await runSwitch(h.env, local('feature'), {
+      detached: { keepAs: 'stray' },
+    });
+    expect(result.status).toBe('switched');
+    await h.fixture.fromMemory(h.root);
+    expect(() => f.git('rev-parse', '--verify', 'refs/heads/stray')).toThrow();
+  });
+
+  it('a retry with the same keep-branch name works after a refusal', async () => {
+    const f = repository();
+    f.git('switch', '-q', '--detach', 'main');
+    f.commit('loose', { 'loose.txt': 'l\n' });
+    const loose = f.git('rev-parse', 'HEAD').trim();
+    const h = await harness(f);
+    const lock = async () =>
+      ((await h.root.getDirectoryHandle('.git')) as MemoryDirectory).put(
+        'index.lock',
+        '',
+      );
+    let locked = true;
+    const env: SwitchEnv = {
+      ...h.env,
+      suspend: async () => {
+        if (locked) await lock();
+        return { ok: true };
+      },
+    };
+    const keep = { detached: { keepAs: 'rescue' } } as const;
+    expect((await runSwitch(env, local('feature'), keep)).status).toBe('refused');
+    locked = false;
+    ((await h.root.getDirectoryHandle('.git')) as MemoryDirectory).files.delete(
+      'index.lock',
+    );
+    const second = await runSwitch(env, local('feature'), keep);
+    expect(second.status).toBe('switched');
+    await h.fixture.fromMemory(h.root);
+    expect(f.git('rev-parse', 'rescue').trim()).toBe(loose);
+  });
+});

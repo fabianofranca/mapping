@@ -1187,7 +1187,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
             deps.flush === undefined ? true : flushedOk(await deps.flush()),
           commit: async (request) => {
             const env = commitEnv();
-            return env === null ? { status: 'error' } : commitSafely(env, request);
+            const outcome: CommitOutcome =
+              env === null ? { status: 'error' } : await commitSafely(env, request);
+            committedBySwitch ||= outcome.status === 'committed';
+            return outcome;
           },
           progress: (progress) => {
             switching.value =
@@ -1195,6 +1198,11 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
           },
           ...deps.switch,
         };
+
+  /** A switch is running (from the click to the outcome): a second one answers `busy`. */
+  let switchRunning = false;
+  /** The Commit of "Commit first…" ran during this switch, so the list is stale whatever the outcome. */
+  let committedBySwitch = false;
 
   const planSwitch = async (target: SwitchTargetRef): Promise<SwitchOutcome> => {
     try {
@@ -1207,7 +1215,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Switch to this branch": asks for the permission first (the click's activation), then runs the flow. */
-  const switchBranch = async (
+  const switchOnce = async (
     target: SwitchTargetRef,
     choice: SwitchChoice,
   ): Promise<SwitchOutcome> => {
@@ -1222,11 +1230,27 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       switching.value = null;
       return { status: 'error' };
     }
-    // A refusal after the branch was created (Create branch and switch) or a failure leaves a list to read again.
-    if ((outcome.status === 'refused' || outcome.status === 'error') && !disposed) {
-      await reloadAfterWrite();
-    }
+    // A refusal after the branch was created (Create branch and switch), a failure, or the Commit of
+    // "Commit first…" with the switch still waiting for an answer leave a list to read again.
+    const moved = outcome.status === 'switched' || outcome.status === 'closed';
+    const stale = outcome.status === 'refused' || outcome.status === 'error';
+    if (!moved && (stale || committedBySwitch) && !disposed) await reloadAfterWrite();
     return outcome;
+  };
+
+  /** "Switch to this branch" and the dialogs' buttons: one switch at a time. */
+  const switchBranch = async (
+    target: SwitchTargetRef,
+    choice: SwitchChoice,
+  ): Promise<SwitchOutcome> => {
+    if (switchRunning) return { status: 'busy' };
+    switchRunning = true;
+    committedBySwitch = false;
+    try {
+      return await switchOnce(target, choice);
+    } finally {
+      switchRunning = false;
+    }
   };
 
   /** Ahead, behind and merged by pair of tips, one walk at a time (the walks share the reader's cache). */

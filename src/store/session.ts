@@ -1797,11 +1797,14 @@ export function openSession(options: SessionOptions): ProjectSession {
     saver.status.peek() !== 'error';
 
   const suspend = async (): Promise<SuspendResult> => {
-    if (suspended.peek()) return { ok: true };
-    if (!suspendable()) return { ok: false, error: 'busy' };
+    // One switch at a time: a second `suspend` must not be able to `resume` the first one's session.
+    if (suspended.peek() || !suspendable()) return { ok: false, error: 'busy' };
     if (!(await saver.flush()).ok) return { ok: false, error: 'busy' };
+    // A proposal, conversation or profile write already queued ends before the files are handed over.
+    await Promise.all([proposals.settled(), threads.settled(), people.settled()]);
     // Edits come in between the awaits: whatever is not on disk by now is not handed over.
-    if (!suspendable() || !idle()) return { ok: false, error: 'busy' };
+    if (suspended.peek() || !suspendable() || !idle())
+      return { ok: false, error: 'busy' };
     batch(() => {
       suspended.value = true;
       store.setSuspended(true);
