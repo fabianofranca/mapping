@@ -43,6 +43,7 @@ import {
   kindCounts,
   levelsView,
   noteView,
+  personView,
   awaitingView,
   droppedFrom,
   isRevisable,
@@ -484,7 +485,11 @@ export class Proposals {
     const notesOfChange = (id: string) =>
       p.notes
         .filter((n) => n.target.level === 'change' && n.target.id === id)
-        .map((n) => ({ text: n.text, at: n.at }));
+        .map((n) => ({
+          text: n.text,
+          at: n.at,
+          ...(n.by ? { by: personView(n.by) } : {}),
+        }));
     const rejected = p.changes
       .filter((c) => p.decisions[c.id]?.state === 'rejected')
       .map((c: Change) => {

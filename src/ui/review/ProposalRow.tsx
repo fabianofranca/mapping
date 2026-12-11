@@ -12,6 +12,7 @@ import { ActionMenu } from '../ActionMenu';
 import { Button } from '../controls';
 import { Icon } from '../icons';
 import { DecisionMark } from './DecisionMark';
+import { DeciderFaces } from './DeciderFaces';
 import { Flag, type FlagTone } from './Flag';
 import { formatFullDate, formatWhen, joinParts } from './format';
 import { isMergeProposal } from './mergeText';
@@ -259,6 +260,7 @@ export function ProposalRow({
             {t('proposals.withdrawnCount', { count: progress.total })}
           </span>
         )}
+        <DeciderFaces deciders={row.deciders} />
         {row.revised > 0 && (
           <span class="proposal-row-await">
             {t('proposals.row.revised', { count: row.revised })}
