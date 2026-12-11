@@ -7,6 +7,10 @@ import {
   arrowPointsSpace,
   arrowRoute,
   arrowsOf,
+  arrowsOfSpace,
+  markingCanvasRectOf,
+  routeBetween,
+  toCanvasPoint,
   autoArrowSide,
   canEditArrow,
   createArrow,
@@ -660,5 +664,84 @@ describe('arrowLinksOf ("Linked by arrow" section)', () => {
 
   it('a marking without an arrow returns an empty list', () => {
     expect(arrowLinksOf(arrowBase(), 'a1')).toEqual([]);
+  });
+});
+
+describe('routeBetween (the body of arrowRoute, with no project)', () => {
+  const canvasRect = (p: Project, id: string) => {
+    const marking = projectIndex(p).markings.get(id);
+    if (!marking) throw new Error('no marking');
+    return markingCanvasRectOf(p, marking);
+  };
+
+  it.each(['straight', 'curve', 'elbow'] as const)(
+    'equals arrowRoute for the %s style, with sides and waypoints',
+    (style) => {
+      let p = arrowProject();
+      p = withArrow(p, 'r2', 'a1', 'a2', { style });
+      p = setArrowRoute(p, 'r2', [{ x: 500, y: 40 }]);
+      const given = arrow(p, 'r2');
+      const placement = arrowPointsSpace(p, given).placement;
+      const via = given.points.map((pt) => toCanvasPoint(placement, pt));
+      expect(
+        routeBetween(
+          canvasRect(p, 'a1'),
+          canvasRect(p, 'a2'),
+          given.style,
+          given.fromSide,
+          given.toSide,
+          via,
+        ),
+      ).toEqual(arrowRoute(p, given));
+    },
+  );
+
+  it('equals arrowRoute with the sides fixed', () => {
+    let p = arrowProject();
+    p = withArrow(p, 'r2', 'a1', 'a3', {
+      style: 'elbow',
+      fromSide: 'top',
+      toSide: 'left',
+    });
+    const given = arrow(p, 'r2');
+    expect(
+      routeBetween(canvasRect(p, 'a1'), canvasRect(p, 'a3'), 'elbow', 'top', 'left', []),
+    ).toEqual(arrowRoute(p, given));
+  });
+});
+
+describe('arrowsOfSpace', () => {
+  it('lists the arrows whose two ends are in the container, in project order, in its pixels', () => {
+    let p = arrowProject();
+    p = withArrow(p, 'r2', 'b1', 'b2', { name: 'link' });
+    p = withArrow(p, 'r3', 'a1', 'a2');
+    expect(arrowsOfSpace(p, 'A').map((a) => a.id)).toEqual(['r1', 'r3']);
+    const inB = arrowsOfSpace(p, 'B');
+    expect(inB.map((a) => a.id)).toEqual(['r2']);
+    expect(inB[0]?.name).toBe('link');
+    // B sits at (2000, 0) with scale 2: the route comes back in B's own pixels.
+    const canvas = arrowRoute(p, arrow(p, 'r2'));
+    expect(inB[0]?.route.points).toEqual(
+      canvas?.points.map((pt) => ({ x: (pt.x - 2000) / 2, y: pt.y / 2 })),
+    );
+  });
+
+  it('leaves out an arrow between containers or on the canvas, and is empty for the rest', () => {
+    let p = arrowProject();
+    p = withArrow(p, 'r2', 'a1', 'b1');
+    expect(arrowsOfSpace(p, 'A').map((a) => a.id)).toEqual(['r1']);
+    expect(arrowsOfSpace(p, 'B')).toEqual([]);
+    expect(arrowsOfSpace(p, 'nope')).toEqual([]);
+  });
+
+  it('carries the look and is memoized by project version', () => {
+    const p = arrowProject();
+    expect(arrowsOfSpace(p, 'A')).toBe(arrowsOfSpace(p, 'A'));
+    expect(arrowsOfSpace(p, 'A')[0]?.look).toEqual({
+      line: 'solid',
+      start: 'none',
+      end: 'arrow',
+      color: null,
+    });
   });
 });
