@@ -105,7 +105,7 @@ function CopyButton({ command }: { readonly command: string }) {
   );
 }
 
-function Command({ command }: { readonly command: string }) {
+export function Command({ command }: { readonly command: string }) {
   return (
     <div class="merge-command">
       <pre class="merge-code">{command}</pre>

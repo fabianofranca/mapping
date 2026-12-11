@@ -2,6 +2,7 @@ import type { DirectoryHandleLike } from '../storage/folder';
 import {
   branchNameError,
   listBranches,
+  type BranchList,
   type BranchNameError,
 } from '../storage/git/branches';
 import type { GitWriteRefusal } from '../storage/git/errors';
@@ -20,9 +21,15 @@ import { reflogIdentity } from './gitIdentity';
 
 export interface NewBranchRequest {
   readonly name: string;
+  /**
+   * Where the branch starts: the current commit, a listed commit, or the tip of a branch (`refs/heads/x` or
+   * `refs/remotes/origin/x`), read from the folder under the write so it is the tip on disk now.
+   */
   readonly from:
-    { readonly kind: 'current' } | { readonly kind: 'commit'; readonly hash: string };
-  /** Honored only from the current commit: another commit never switches. */
+    | { readonly kind: 'current' }
+    | { readonly kind: 'commit'; readonly hash: string }
+    | { readonly kind: 'branch'; readonly ref: string };
+  /** Honored only from the current commit: another start (a commit or a branch) never switches. */
   readonly switchTo: boolean;
 }
 
@@ -66,12 +73,28 @@ function startOf(
   request: NewBranchRequest,
   env: NewBranchEnv,
   headHash: string | null,
+  list: BranchList,
 ): { hash: string; label: string } | null {
-  if (request.from.kind === 'current') {
+  const { from } = request;
+  if (from.kind === 'current') {
     return headHash === null ? null : { hash: headHash, label: 'HEAD' };
   }
-  const { hash } = request.from;
-  return env.listed.has(hash) ? { hash, label: hash } : null;
+  if (from.kind === 'branch') return branchStart(from.ref, list);
+  return env.listed.has(from.hash) ? { hash: from.hash, label: from.hash } : null;
+}
+
+/** A branch's tip and its short name, as `git branch new origin/x` prints it. */
+function branchStart(
+  ref: string,
+  list: BranchList,
+): { hash: string; label: string } | null {
+  const local = list.local.find((b) => b.ref === ref);
+  if (local) return { hash: local.hash, label: local.name };
+  for (const group of list.remotes) {
+    const found = group.branches.find((b) => b.ref === ref);
+    if (found) return { hash: found.hash, label: `${group.remote}/${found.name}` };
+  }
+  return null;
 }
 
 /** Runs the checks, then the write; the outcome says what the window shows. */
@@ -82,11 +105,12 @@ export async function runNewBranch(
   const checked = await inspect(env);
   if ('outcome' in checked) return checked.outcome;
   const { state } = checked;
-  const taken = (await listBranches(state.repo)).local.map((b) => b.name);
+  const list = await listBranches(state.repo);
+  const taken = list.local.map((b) => b.name);
   const invalid = branchNameError(request.name, taken);
   if (invalid !== null) return { status: 'invalid', error: invalid };
   const head = await readHeadFresh(state.repo.gitDir);
-  const start = startOf(request, env, head.hash);
+  const start = startOf(request, env, head.hash, list);
   if (start === null) return ERROR;
   const switched = request.switchTo && request.from.kind === 'current';
   const written = await createBranch(state.repo.gitDir, {

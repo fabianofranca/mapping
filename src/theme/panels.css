@@ -1902,3 +1902,22 @@ button.tree-toggle:hover {
   padding: 0;
   border: 0;
 }
+
+/* BR4 switch dialogs (stage #5063). */
+.switch-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.switch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.switch-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
