@@ -13,9 +13,4 @@ Components and previews to record in the Mapping design-system artifact: `Decide
 
 ## Sincronização
 
-Not written to the Mapping design-system artifact: the closing session has no access to it. The pending list above is the whole delta; the epic adds no token and no icon.
-
-## Ficou sem gravar
-
-- The Mapping artifact's guides and previews for `DeciderFaces`, `PersonTag`, the face in What changes and the note's author line. Motivo: the closing session has no write access to the design-system artifact; the pending list above says what to record.
-- `bundle.css` of the artifact: `.decider-faces`, `.decider-faces-more`, `.decider-face`, `.review-reviewed-by`, `.person-tag` and `.review-note-author` are not in it. Motivo: they come with the previews, which are not written.
+Gravado no artefato **Mapping** on 2026-12-11: version 170 (content and index in one call, with the `lastChange`). Recorded: guides and one static pt-BR preview each (light and dark themes side by side) for `DeciderFaces` (the Proposals row, "Reviewed by" in the review Details, the "+N"), `PersonTag` (the change popover's "Accepted by" line and the closed line), `DecisionFace` (the face beside ✓ ✕ in What changes) and `NoteAuthor` (the note's author line, `.review-note-author`); one short paragraph in the guides of `ProposalRow`, `WhatChanges`, `ChangePopover` and `NoteField`; and `.decider-faces`, `.decider-faces-more`, `.decider-face`, `.review-reviewed-by`, `.person-tag` and `.review-note-author` in `bundle.css` (tokens only). Contrast checked in both themes: text and muted text on `color-surface` (16.6 and 6.0 light, 13.6 and 6.4 dark) and the initials on `color-avatar-*` (5.3 or more). The face circle against `color-surface` in the dark theme is 2.6 to 3.1:1; it is never the only cue and the `Avatar` pair is unchanged. No token and no icon added; no file deleted.
