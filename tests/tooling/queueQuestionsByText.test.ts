@@ -280,7 +280,7 @@ describe('docs and supervisionar-fila cite the commands (decision 14)', () => {
     const item6 = between(
       flow,
       '**Run stuck in the queue:**',
-      '- **Ceiling of `dist/index.html`:**',
+      '- **Size of `dist/index.html`:**',
     );
     expect(item6).toContain('`reabrir #<n>`');
     expect(item6).not.toMatch(/owner's "sim"/);

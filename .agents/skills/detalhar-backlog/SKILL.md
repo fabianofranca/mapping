@@ -64,7 +64,7 @@ As for the **phases** of the models and effort table (decision 11 of #1324): a p
 
 - the skills `implementar-fila`, `detalhar-backlog`, `supervisionar-fila`, `via-rapida`, `queue-runner` and `session-spawner`, the `painel.py`, or a rule (not just the text) of `docs/FLOW.md` or `docs/PROCESS.md`;
 - the runner protocol and its security checks: `docs/WORKER-PROTOCOL.md`, `scripts/ci/runnerAudit.mjs` and `scripts/ci/runnerSteps.mjs`;
-- `.github/workflows/`, `scripts/release/`, `scripts/ci/distBudget.mjs` (the ceiling guards; `scripts/ci/dist-budget.json`, which the raise writes, does not count) or `mcp/version.ts`;
+- `.github/workflows/`, `scripts/release/` or `mcp/version.ts`;
 - the schema or format version (`formatVersion`);
 - the saving of `mapping.json` (`src/store/session.ts`) or the CSP (`pwa/csp.ts`).
 
@@ -77,7 +77,7 @@ Everything else runs at `effort: medium`. When in doubt, recommend high (`docs/P
 ## 1. Candidates
 
 1. List open issues via `gh api` REST (filtering out pull requests and keeping only `number`, `title`, and `labels` so the body of all of them does not exceed context limits): once with `gh api -X GET 'repos/fabianofranca/mapping/issues?state=open&labels=roadmap&per_page=100' --jq '[.[] | select(.pull_request == null) | {number, title, labels: [.labels[].name]}]'` and once with `labels=bug` (repeat with `page=2`, … if a page returns 100 items).
-2. Keep only those that have **neither** `ready`, `in-progress`, `via-rapida` nor `step`, and leave out the issues whose title starts with "Teto do dist/index.html acima dos limites" (the `bug` of the ceiling raise, stage #1802: it is a review request for the owner, not a defect to plan, and stays with their review in the supervisor's chat; say so when listing what was left out). With the `#n ...` list, use its intersection with the candidates and say which numbers were left out and why.
+2. Keep only those that have **neither** `ready`, `in-progress`, `via-rapida` nor `step`. With the `#n ...` list, use its intersection with the candidates and say which numbers were left out and why.
 3. Order: `severity: high` and `impact: high` first, then `medium`, then `low`; on a tie, the lower number comes first. The order of the Project "Mapping - Backlog" is the owner's, and the tools cannot reach the Project.
 4. With no candidates, say so and finish.
 
