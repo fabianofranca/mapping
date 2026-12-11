@@ -28,6 +28,7 @@ const CONTEXT_NOTICE =
   'Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.';
 const WHITELIST = [
   'store=fabianofranca/mapping-queue',
+  'fila=<key>',
   'paralelo=<1-20>',
   'phase-slots=<1-4>',
   'sem-confirmar',
@@ -125,7 +126,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(accepted).toMatch(/positive integer/);
   });
 
-  it('whitelists the five tokens and nothing else, as the coordinator does', () => {
+  it('whitelists the six tokens and nothing else, as the coordinator does', () => {
     const list = section(SKILL, '## Args whitelist');
     const tokens = [...list.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
     expect(tokens).toEqual(WHITELIST);
@@ -134,10 +135,26 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(list).toMatch(/match the list exactly/);
     expect(list).toMatch(/outside its range/);
     expect(list).toMatch(/repeated/);
+    expect(list).toContain('`painel.py queues <store> --key <key>`');
+    expect(list).toMatch(/`fila=` key that `queues <store> --key` does not resolve/);
+    // the clone is refreshed first, and the key is checked as plain characters before any command runs
+    expect(list).toContain('`painel.py pull <store>`');
+    expect(list).toContain('`[A-Za-z0-9_-]+`');
+    expect(list).toMatch(/one quoted argument/);
+    expect(normalized(section(SKILL, '## Small context'))).toContain(
+      '`painel.py pull <store>`',
+    );
     const paragraph = QUEUE.split('\n').find((l) =>
       l.startsWith('**Through the spawner**'),
     )!;
     for (const token of WHITELIST) expect(paragraph).toContain(`\`${token}\``);
+  });
+
+  it('a late successor with `fila=` stops on the lock held by a live session other than `anterior`', () => {
+    const creation = normalized(section(SKILL, '## Creation'));
+    expect(creation).toMatch(
+      /late `SPAWNED`\)[^.]*`fila=<key>`[^.]*lock held by a live session other than `anterior`[^.]*`locked:`[^.]*`roles.coordenador`[^.]*without acting/,
+    );
   });
 
   it('creates the coordinator and the supervisor with the old path messages', () => {
