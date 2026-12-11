@@ -355,12 +355,12 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(reading).not.toMatch(/no other with/);
   });
 
-  it('item 6 is a list with CI wait, Reading CI, Abandoned runner and Ceiling; the phase merges its own PR (decisions 9 and 12)', () => {
+  it('item 6 is a list with CI wait, Reading CI, Abandoned runner and Size; the phase merges its own PR (decisions 9 and 12)', () => {
     for (const sub of [
       'CI wait',
       'Reading CI',
       'Abandoned runner',
-      'Ceiling of `dist/index.html`',
+      'Size of `dist/index.html`',
     ])
       expect(item6).toContain(`   - **${sub}:**`);
     expect(item6).toMatch(/merge your own PR into the epic/);
@@ -441,51 +441,6 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(owner).toMatch(/hourly check[^\n]*context[^\n]*absolute limit/);
   });
 
-  it('"For the phase session": margin and dist ceiling for the phase (decisions 3, 6, 7 and 8)', () => {
-    expect(item6).toMatch(/abaixo de 2 KiB/);
-    expect(item6).toMatch(/trim/);
-    expect(item6).toContain('node scripts/ci/distBudget.mjs raise');
-    // Stage #1614 (decision 5): the ceiling lives in `scripts/ci/dist-budget.json`; the `--ci` left the command.
-    expect(item6).toContain('scripts/ci/dist-budget.json');
-    expect(item6).not.toContain('--ci .github/workflows/ci.yml');
-    expect(item6).not.toMatch(/INDEX_HTML_MAX_BYTES[^\n]*of `ci\.yml`/);
-    // Decision 6: the transition of a branch that raised the ceiling in `ci.yml` before the stage.
-    expect(item6).toMatch(/keeping the `ci\.yml` from `main`/);
-    expect(item6).toMatch(/`history`/);
-    expect(item6).toMatch(/16 KiB/);
-    expect(item6).toMatch(/up to 14 KiB/);
-    expect(item6).toMatch(/32 KiB/);
-    expect(item6).toMatch(/64 KiB/);
-    expect(item6).toMatch(/`message-session`/);
-  });
-
-  it('"For the phase session": the ceiling always goes up and the phase opens the ceiling `bug` (#1802, decisions 1 to 6)', () => {
-    const ceiling = between(
-      item6,
-      '   - **Ceiling of `dist/index.html`:**',
-      '**Transition:**',
-    );
-    expect(ceiling).not.toMatch(/calls the owner/);
-    expect(ceiling).not.toContain('ask the owner for authorization');
-    expect(ceiling).toMatch(/always raises/);
-    expect(ceiling).toContain('`bug:`');
-    expect(ceiling).toContain('Teto do dist/index.html acima dos limites');
-    expect(ceiling).toContain('`severity: low`');
-    expect(ceiling).toContain('is:issue in:title');
-    expect(ceiling).toMatch(/one per raise/);
-    expect(ceiling).toMatch(/after the commit[^\n]*before the notice/);
-    expect(ceiling).toContain('Teto do `dist/index.html` subiu');
-    expect(ceiling).toContain('acima dos limites, `bug` #<n> para o dono revisar');
-    // the `bug` number only exists after it is opened: the 1st commit carries the line without it, and the 2nd completes it before the push
-    expect(ceiling).toMatch(
-      /the commit ends it in "; acima dos limites, `bug` para o dono revisar"/,
-    );
-    expect(ceiling).toMatch(/second commit completes the line[^\n]*only then the push/);
-    expect(ceiling).toMatch(/no `notify-owner`|the owner looks later/);
-    expect(ceiling).toContain('#1493');
-    expect(ceiling).toMatch(/another failure/);
-  });
-
   it("a phase's CI stays only in item 6 (owner's decision)", () => {
     const others = phase
       .split('\n')
@@ -494,7 +449,6 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     for (const line of others) {
       expect(line).not.toContain('schedule-wakeup');
       expect(line).not.toContain('ci-rerun.yml');
-      expect(line).not.toContain('distBudget.mjs');
     }
   });
 
@@ -517,9 +471,6 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     const phases = between(skill, '2. **Phases**', '3. **Tester.**');
     expect(phases).toContain('waits for the coordinator');
     expect(phases).toContain('CI travado');
-    expect(phases).toContain(
-      'Raising the ceiling no longer waits for the owner (stage #1802): bring in `main` (`git merge origin/main`), run `raise --write` again and follow item 6 of "For the phase session".',
-    );
     expect(phases).toContain('row \'#n\' wait="<short reason>"');
     expect(phases).toContain('wait= childAt=now');
     const panel = section(skill, '## Panel');
@@ -547,72 +498,15 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(redCi).toContain('notify-owner');
   });
 
-  it('"Red CI on the epic PR": ceiling rule, script and roadmap (decisions 6 to 9)', () => {
-    expect(redCi).toContain('Tamanho do dist/index.html');
-    expect(redCi).toMatch(/16 KiB/);
-    expect(redCi).toContain('up to 14 KiB (14,336 bytes)');
-    expect(redCi).toContain('excess above 14 KiB');
-    expect(redCi).toMatch(/32 KiB/);
-    expect(redCi).toMatch(/64 KiB/);
-    expect(redCi).toMatch(/disposable worktree/);
-    expect(redCi).toContain('npm ci && npm run build');
-    expect(redCi).toContain('node scripts/ci/distBudget.mjs raise');
-    expect(redCi).toContain('scripts/ci/dist-budget.json');
-    expect(redCi).not.toContain('--ci .github/workflows/ci.yml');
-    expect(redCi).not.toMatch(/INDEX_HTML_MAX_BYTES[^\n]*of `ci\.yml`/);
-    expect(redCi).toMatch(/keeping `main`'s `ci\.yml`/);
-    expect(redCi).toMatch(/`history`/);
-    expect(redCi).toContain('changelog/<name>.md');
-    expect(redCi).toContain('Orçamento do dist/index.html');
-    expect(redCi).toContain('Teto na última revisão do dono');
-    expect(redCi).toMatch(/first raise/);
-    expect(redCi).toMatch(/including the phases'|raise done by the phase/);
-  });
-
-  it('"Red CI on the epic PR": the ceiling always goes up, the `bug` comes from the raise subagent (#1802, decisions 2, 3 and 6)', () => {
-    const ceiling = between(
-      redCi,
-      '- **`dist/index.html` ceiling',
-      '\n\n**CI stuck in the queue',
-    );
-    expect(ceiling).toMatch(/goes up by itself, without waiting for the owner/);
-    expect(ceiling).not.toMatch(/calls the owner/);
-    expect(ceiling).not.toContain('Otherwise, call the owner');
-    expect(ceiling).toMatch(/a failure other than the size/);
-    expect(ceiling).toMatch(/always goes up/);
-    expect(ceiling).toContain('"bug: …"');
-    expect(ceiling).toMatch(/ceiling `bug`/);
-    expect(ceiling).toMatch(/raise subagent/);
-    expect(ceiling).toContain('item 6 of "For the phase session"');
-    // the format of the `bug` stays in FLOW.md and is not copied into the skill
-    expect(ceiling).not.toContain('severity: low');
-    expect(ceiling).not.toContain('in:title');
-    expect(ceiling).toContain('without `notify-owner`');
-    expect(ceiling).toContain('<code>: teto +<K> KiB acima dos limites, bug #<n>');
-    expect(ceiling).toMatch(
-      /#1493[^\n]*cites the ceiling `bug`|cites the ceiling `bug`[^\n]*#1493/,
-    );
-    expect(ceiling).toContain('Teto do `dist/index.html` subiu');
-    expect(ceiling).toMatch(/second commit[^\n]*before the push/);
-    expect(ceiling).toContain('up to 14 KiB (14,336 bytes)');
-    expect(ceiling).toMatch(/32 KiB/);
-    expect(ceiling).toMatch(/64 KiB/);
-  });
-
-  it('detalhar-backlog: "1. Candidates" leaves out the dist ceiling `bug` (#1802, decision 10)', () => {
-    const candidates = section(detalhar, '## 1. Candidates');
-    const step2 = between(candidates, '2. ', '\n3. ');
-    expect(step2).toContain('Teto do dist/index.html acima dos limites');
-    expect(step2).toContain("supervisor's chat");
-    expect(step2).toMatch(/title starts with/);
-  });
-
-  it('PROCESS.md, "Labels": the `bug` admits the ceiling raise above the limits, severity: low (#1802, decision 9)', () => {
-    const labels = between(processDoc, '**Labels:**', '\n');
-    expect(labels).toContain('raising the `dist/index.html` ceiling above the limits');
-    expect(labels).toContain('a review request to the owner');
-    expect(labels).toContain('severity: low');
-    expect(labels).toContain('`docs/FLOW.md`, item 6');
+  it('no skill or doc tells a session to raise a ceiling or file a ceiling `bug` (stage #4973, decision 10)', () => {
+    const item6Size = item6.slice(item6.indexOf('   - **Size of `dist/index.html`:**'));
+    expect(item6Size).toMatch(/only measures/);
+    expect(item6Size).toMatch(/no session trims, raises or files anything for it/);
+    expect(redCi).not.toMatch(/ceiling `bug`|goes up by itself/);
+    expect(redCi).not.toContain('the `dist` size');
+    const step2 = between(section(detalhar, '## 1. Candidates'), '2. ', '\n3. ');
+    expect(step2).not.toMatch(/ceiling/);
+    expect(between(processDoc, '**Labels:**', '\n')).not.toMatch(/ceiling/);
   });
 
   it('detalhar-backlog: risk triggers (a) and reclassification (b) (decision 11)', () => {

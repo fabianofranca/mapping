@@ -423,7 +423,7 @@ describe('docs/FLOW.md: Reading CI', () => {
   });
 
   it('the stuck sub-item separates ci=none from ci=running', () => {
-    const stuck = between(item6, '   - **Run stuck in the queue:**', '   - **Ceiling of');
+    const stuck = between(item6, '   - **Run stuck in the queue:**', '   - **Size of');
     expect(stuck).toContain('`ci=none`');
     expect(stuck).toContain('`ci=running`');
     expect(stuck).toMatch(/non-empty Actions runs list for the branch/);
