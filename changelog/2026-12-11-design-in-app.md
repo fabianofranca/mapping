@@ -1,4 +1,4 @@
-# Design in the app — [Não lançado] (épico `epic/design-in-app`, PR #4915, MCP 0.121.3, schema v30 unchanged)
+# Design in the app — 2026-12-11 (épico `epic/design-in-app`, PR #4915, MCP 0.121.5, schema v30 unchanged)
 
 ## Adicionado
 
@@ -13,10 +13,6 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose 16 KiB, from 3768320 to 3784704, by the budget rule; above the limits, `bug` #4934 for the owner to review
-- The `dist/index.html` ceiling rose 32 KiB, from 3784704 to 3817472, by the budget rule; above the limits, `bug` #4952 for the owner to review
 - The containers a change touched and the new findings of each (`changedContainers`, `containerNews`, the plan's check list and order) live in the model (`src/model/design/audit/news.ts`); the MCP `design` key reads them and every answer stays byte-identical (phase A2, #4838).
 - A library document's page shows its design topics by name, and the Catalog's Design rules page lists under each topic the documents that speak about it and opens them; the Catalog search does not change (phase B3, #4836).
-- The `dist/index.html` ceiling rose 32 KiB, from 3817472 to 3850240, by the budget rule (phase A3, on top of B2's raise); above the limits, `bug` #4958 for the owner to review
-- The `dist/index.html` ceiling rose 16 KiB, from 3850240 to 3866624, by the budget rule (phase A5); above the limits, `bug` #4990 for the owner to review
-- Integration (phase INT, #4844): with every phase merged, the full gates and `npm run test:e2e` pass; `dist/index.html` holds none of the guide's long text (`**How to check.**` count 0) and measures 3908829 bytes, 93505 bytes (91.3 KiB) over `main` (3815324), 6947 bytes under the ceiling of 3915776; the round is R80, R116 and R117 (32 steps).
+- Integration (phase INT, #4844): with every phase merged, the full gates and `npm run test:e2e` pass; `dist/index.html` holds none of the guide's long text (`**How to check.**` count 0); the round is R80, R116 and R117 (32 steps).

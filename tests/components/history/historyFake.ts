@@ -1,12 +1,16 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { vi } from 'vitest';
 import type { HistoryEntry } from '../../../src/storage/git/history';
+import type { BranchList } from '../../../src/storage/git/branches';
 import type {
+  CurrentBranch,
   GitHistory,
   HistoryConnection,
   HistorySelection,
   RowSummary,
+  MergeInProgressState,
   UncommittedState,
+  WriteAccess,
 } from '../../../src/store/gitHistory';
 
 // A `GitHistory` made of signals and spies, for the History window tests: the window only reads
@@ -45,6 +49,18 @@ export function entry(
   } as unknown as HistoryEntry;
 }
 
+/** A plan the Commit dialog can commit: one project file and the author from the git config. */
+export const DEFAULT_PLAN = {
+  status: 'plan',
+  plan: {
+    branch: 'main',
+    files: [{ path: 'proj/mapping.json', change: 'modified', outside: false }],
+    author: { name: 'Ana', email: 'a@example.com', source: 'config' },
+    gpgSign: false,
+    refusal: null,
+  },
+} as const;
+
 export interface FakeHistory extends GitHistory {
   readonly set: {
     connection(value: HistoryConnection): void;
@@ -55,6 +71,11 @@ export interface FakeHistory extends GitHistory {
     summaries(value: ReadonlyMap<string, RowSummary>): void;
     uncommitted(value: UncommittedState): void;
     selection(value: HistorySelection): void;
+    branch(value: CurrentBranch | null): void;
+    branches(value: BranchList): void;
+    writeAccess(value: WriteAccess): void;
+    canWrite(value: boolean): void;
+    mergeInProgress(value: MergeInProgressState | null): void;
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
@@ -65,6 +86,14 @@ export interface FakeHistory extends GitHistory {
     select: ReturnType<typeof vi.fn>;
     selectChanges: ReturnType<typeof vi.fn>;
     clearSelection: ReturnType<typeof vi.fn>;
+    createBranch: ReturnType<typeof vi.fn>;
+    commitPlan: ReturnType<typeof vi.fn>;
+    commit: ReturnType<typeof vi.fn>;
+    mergeRowInfo: ReturnType<typeof vi.fn>;
+    planMerge: ReturnType<typeof vi.fn>;
+    prepareMerge: ReturnType<typeof vi.fn>;
+    discardMerge: ReturnType<typeof vi.fn>;
+    commitMerge: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -79,6 +108,17 @@ export function fakeHistory(
   const uncommitted = signal<UncommittedState>({ status: 'none' });
   const selection = signal<HistorySelection>({ kind: 'none' });
   const refreshing = signal(false);
+  const branch = signal<CurrentBranch | null>({
+    ref: 'refs/heads/main',
+    name: 'main',
+    hash: HASHES[0],
+  });
+  const branches = signal<BranchList>({ local: [], remotes: [] });
+  const writeAccess = signal<WriteAccess>('prompt');
+  const canWrite = signal(true);
+  const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const endedMerges = signal<ReadonlySet<string>>(new Set());
+  const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
     connect: vi.fn(() => Promise.resolve()),
     refresh: vi.fn(() => Promise.resolve()),
@@ -88,6 +128,22 @@ export function fakeHistory(
     select: vi.fn(() => true),
     selectChanges: vi.fn(() => true),
     clearSelection: vi.fn(),
+    createBranch: vi.fn(() =>
+      Promise.resolve({ status: 'created', name: 'x', switched: true }),
+    ),
+    commitPlan: vi.fn(() => Promise.resolve(DEFAULT_PLAN)),
+    commit: vi.fn(() =>
+      Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
+    ),
+    mergeRowInfo: vi.fn(() => Promise.resolve(null)),
+    planMerge: vi.fn((candidate: unknown) =>
+      Promise.resolve({ status: 'error', candidate }),
+    ),
+    prepareMerge: vi.fn(() => Promise.resolve({ status: 'error' })),
+    discardMerge: vi.fn(() => Promise.resolve({ status: 'discarded' })),
+    commitMerge: vi.fn(() =>
+      Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
+    ),
   };
   return {
     connection,
@@ -99,6 +155,13 @@ export function fakeHistory(
     selection,
     target: signal(null),
     refreshing,
+    branch,
+    branches,
+    writeAccess,
+    canWrite,
+    mergeInProgress,
+    endedMerges,
+    branchActionsBlocked,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -113,6 +176,17 @@ export function fakeHistory(
       summaries: (v: ReadonlyMap<string, RowSummary>) => (summaries.value = v),
       uncommitted: (v: UncommittedState) => (uncommitted.value = v),
       selection: (v: HistorySelection) => (selection.value = v),
+      branch: (v: CurrentBranch | null) => (branch.value = v),
+      branches: (v: BranchList) => (branches.value = v),
+      writeAccess: (v: WriteAccess) => (writeAccess.value = v),
+      canWrite: (v: boolean) => (canWrite.value = v),
+      mergeInProgress: (v: MergeInProgressState | null) => {
+        const was = mergeInProgress.value?.proposalId ?? null;
+        if (was !== null && was !== (v?.proposalId ?? null)) {
+          endedMerges.value = new Set([...endedMerges.value, was]);
+        }
+        mergeInProgress.value = v;
+      },
     },
   } as unknown as FakeHistory;
 }

@@ -118,6 +118,9 @@ export const reviewEnUS = {
   'review.bulkName': 'Bulk: accept or reject everything',
   'review.applyCount': 'Apply accepted · {count}',
   'review.applyTip': 'Apply the accepted changes',
+  'review.applyCommit': 'Apply and commit…',
+  'review.applyCommitTip': 'Apply the decisions, then commit the merge',
+  'review.applyCommitUndecided': 'Decide every conflict first',
   'review.applyShort': 'Apply',
   'review.concludeShort': 'Conclude',
   'review.applyNone': 'Nothing accepted yet',
@@ -217,6 +220,10 @@ export const reviewEnUS = {
   'review.merge.usedByOne': 'Used by 1 marking',
   'review.merge.endNotice':
     'To finish the git merge, run git add . in the project folder, then git commit.',
+  'review.merge.endNoticeApp':
+    'To finish the git merge, use Commit merge… in the History window (or, in a terminal, run git add . and then git commit).',
+  'review.merge.concluded':
+    'This merge is already concluded: the proposal no longer applies. Close this review.',
   'review.view.toggle': 'Before / After',
   'review.lockedItem': 'Locked item: accepting is allowed and the lock stays on',
   'review.hasConflict': 'Contains a conflict',
@@ -821,6 +828,9 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.bulkName': 'Em lote: aceitar ou rejeitar tudo',
   'review.applyCount': 'Aplicar aceitas · {count}',
   'review.applyTip': 'Aplicar as aceitas',
+  'review.applyCommit': 'Aplicar e commitar…',
+  'review.applyCommitTip': 'Aplicar as decisões e commitar a mesclagem',
+  'review.applyCommitUndecided': 'Decida todos os conflitos primeiro',
   'review.applyShort': 'Aplicar',
   'review.concludeShort': 'Concluir',
   'review.applyNone': 'Nada aceito ainda',
@@ -920,6 +930,10 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.merge.usedByOne': 'Usada por 1 marcação',
   'review.merge.endNotice':
     'Para terminar a mesclagem do git, rode git add . na pasta do projeto e depois git commit.',
+  'review.merge.endNoticeApp':
+    'Para terminar a mesclagem do git, use Commitar mesclagem… na janela do Histórico (ou, em um terminal, rode git add . e depois git commit).',
+  'review.merge.concluded':
+    'Esta mesclagem já foi concluída: a proposta não vale mais. Feche esta revisão.',
   'review.view.toggle': 'Antes / Depois',
   'review.lockedItem': 'Item trancado: aceitar é permitido e a trava continua',
   'review.hasConflict': 'Contém conflito',

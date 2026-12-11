@@ -272,3 +272,63 @@ describe('storage failures never throw (try/catch around IndexedDB)', () => {
     expect(await folders.pick('p1', project)).toEqual({ status: 'not-inside' });
   });
 });
+
+describe('the write permission (decision 9 of stage #4763)', () => {
+  async function connected() {
+    const { repo, project } = await repoWithProject();
+    const folders = createGitRepoFolders({
+      picker: async () => repo,
+      openStore: async () => memoryStore(),
+    });
+    await folders.pick('p1', project);
+    return { repo, project, folders };
+  }
+
+  it('the .git in the project folder: granted, and allowWrite needs no request', async () => {
+    const project = new PermissionDirectory('projeto');
+    project.put('.git/HEAD', 'ref: refs/heads/main\n');
+    const folders = createGitRepoFolders({ openStore: async () => memoryStore() });
+    expect(await folders.canWrite('p1', project)).toBe('granted');
+    expect(await folders.allowWrite('p1', project)).toBe(true);
+    expect(project.requests).toBe(0);
+  });
+
+  it('no connected folder: unavailable, and allowWrite is false', async () => {
+    const { project } = await repoWithProject();
+    const folders = createGitRepoFolders({ openStore: async () => memoryStore() });
+    expect(await folders.canWrite('p1', project)).toBe('unavailable');
+    expect(await folders.allowWrite('p1', project)).toBe(false);
+  });
+
+  it('canWrite queries readwrite and passes the answer through', async () => {
+    const { repo, project, folders } = await connected();
+    const query = vi.spyOn(repo, 'queryPermission');
+    for (const state of ['granted', 'prompt', 'denied'] as const) {
+      repo.permission = state;
+      expect(await folders.canWrite('p1', project)).toBe(state);
+    }
+    expect(query).toHaveBeenCalledWith({ mode: 'readwrite' });
+  });
+
+  it('allowWrite requests readwrite from a click; refused or throwing gives false', async () => {
+    const { repo, project, folders } = await connected();
+    const request = vi.spyOn(repo, 'requestPermission');
+    repo.answer = 'granted';
+    expect(await folders.allowWrite('p1', project)).toBe(true);
+    expect(request).toHaveBeenCalledWith({ mode: 'readwrite' });
+    repo.answer = 'denied';
+    expect(await folders.allowWrite('p1', project)).toBe(false);
+    request.mockRejectedValue(new Error('no gesture'));
+    expect(await folders.allowWrite('p1', project)).toBe(false);
+  });
+
+  it('a handle that cannot query or ask is unavailable; a throwing query too', async () => {
+    const { repo, project, folders } = await connected();
+    vi.spyOn(repo, 'queryPermission').mockRejectedValueOnce(new Error('boom'));
+    expect(await folders.canWrite('p1', project)).toBe('unavailable');
+    const bare = repo as unknown as Record<string, unknown>;
+    bare.requestPermission = undefined;
+    expect(await folders.canWrite('p1', project)).toBe('unavailable');
+    expect(await folders.allowWrite('p1', project)).toBe(false);
+  });
+});

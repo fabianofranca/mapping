@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { openProject } from '../../app/controller';
 import {
   historyView,
@@ -10,11 +10,14 @@ import {
 import { t } from '../../i18n';
 import type { GitHistory, HistorySelection } from '../../store/gitHistory';
 import type { HistoryEntry } from '../../storage/git/history';
-import { Button, IconButton } from '../controls';
+import { Button } from '../controls';
 import { CommitRow, UncommittedRow, type RowRestore } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
 import { RestoreStatusLine } from './HistoryBar';
-import { commitSummary } from './commitSummary';
+import { HistoryBranchBar } from './HistoryBranchBar';
+import { CommitDialog } from './CommitDialog';
+import { MergeInProgressNotice } from './MergeInProgressNotice';
+import { uncommittedSummary } from './commitSummary';
 import { focusLost } from './focusLost';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): the commits that changed the
@@ -56,8 +59,13 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
   const summaries = history.summaries.value;
   const selection = history.selection.value;
   const uncommitted = history.uncommitted.value;
+  const [committing, setCommitting] = useState(false);
   return (
     <>
+      {committing && (
+        <CommitDialog history={history} onClose={() => setCommitting(false)} />
+      )}
+      <MergeInProgressNotice history={history} onCommit={() => setCommitting(true)} />
       <ul
         class="history-list"
         role="list"
@@ -67,9 +75,11 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
         {uncommitted.status === 'changes' && (
           <UncommittedRow
             rowKey={WORKING}
-            summary={commitSummary(uncommitted.counts)}
+            summary={uncommittedSummary(uncommitted)}
             selected={isSelected(selection, WORKING)}
+            disabled={uncommitted.total === 0}
             onSelect={(additive) => history.select(WORKING, additive)}
+            {...(history.canWrite.value ? { onCommit: () => setCommitting(true) } : {})}
           />
         )}
         {rows.map((entry) => (
@@ -95,23 +105,6 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
       )}
       {history.shallow.value && <p class="history-note muted">{t('history.shallow')}</p>}
     </>
-  );
-}
-
-/**
- * **Refresh** (stage #3742, decision 5): only while the repository is connected; a forced reload,
- * disabled while one runs. It lives in the window's header (`HistoryHeaderActions`).
- */
-export function HistoryRefreshButton({ history }: { readonly history: GitHistory }) {
-  if (history.connection.value.status !== 'ready') return null;
-  return (
-    <IconButton
-      icon="refresh"
-      label={t('history.refresh')}
-      disabled={history.refreshing.value}
-      data-history-refresh
-      onClick={() => void history.refresh({ force: true })}
-    />
   );
 }
 
@@ -166,6 +159,7 @@ export function HistoryWindow({ history }: { readonly history: GitHistory }) {
           <RestoreStatusLine status={restoreStatus.value} attr />
         </p>
       )}
+      {ready && <HistoryBranchBar history={history} />}
       {ready ? (
         <HistoryRows history={history} />
       ) : (

@@ -7,10 +7,7 @@ import { historyView, restoreStatus } from '../../../src/app/historyView';
 import { t } from '../../../src/i18n';
 import { restoreHistoryVersion } from '../../../src/store/historyRestore';
 import { locale } from '../../../src/store/settings';
-import {
-  HistoryRefreshButton,
-  HistoryWindow,
-} from '../../../src/ui/history/HistoryWindow';
+import { HistoryWindow } from '../../../src/ui/history/HistoryWindow';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { formatFullDate } from '../../../src/ui/review/format';
 import { sampleProject } from '../../model/fixtures';
@@ -203,6 +200,7 @@ describe('Uncommitted changes', () => {
       status: 'changes',
       counts: { created: 0, removed: 0, moved: 0, changed: 1, replaced: 0 },
       total: 1,
+      files: 1,
     });
     render(<HistoryWindow history={history} />);
     const list = document.querySelectorAll('[data-history-key]');
@@ -222,6 +220,48 @@ describe('Uncommitted changes', () => {
   it('does not show when there is nothing uncommitted', () => {
     render(<HistoryWindow history={readyHistory()} />);
     expect(document.querySelector('[data-history-key="working"]')).toBeNull();
+  });
+
+  const CHANGES = {
+    status: 'changes',
+    counts: { created: 0, removed: 0, moved: 0, changed: 0, replaced: 0 },
+    total: 0,
+  } as const;
+
+  it('says how many files when only files changed (decision 18)', () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    const { unmount } = render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-history-key="working"]')?.textContent).toContain(
+      '1 file',
+    );
+    unmount();
+    history.set.uncommitted({ ...CHANGES, files: 3 });
+    render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-history-key="working"]')?.textContent).toContain(
+      '3 files',
+    );
+  });
+
+  it('has the Commit… button where the app can write, and opens the dialog', async () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    render(<HistoryWindow history={history} />);
+    const button = document.querySelector('[data-commit-open]') as HTMLButtonElement;
+    expect(button.textContent).toBe(t('history.commit.action'));
+    expect(document.querySelector('[data-commit-dialog]')).toBeNull();
+    fireEvent.click(button);
+    await act(() => Promise.resolve());
+    expect(document.querySelector('[data-commit-dialog]')).not.toBeNull();
+    expect(history.spies.commitPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Commit… button where the app cannot write', () => {
+    const history = readyHistory();
+    history.set.uncommitted({ ...CHANGES, files: 1 });
+    history.set.canWrite(false);
+    render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-commit-open]')).toBeNull();
   });
 });
 
@@ -366,7 +406,12 @@ describe('the row menu restore', () => {
 
   it('is not in the menu of an unreadable row, and Uncommitted changes has no menu', () => {
     const history = restorable({ unreadable: true });
-    history.set.uncommitted({ status: 'changes', counts: {} as never, total: 1 });
+    history.set.uncommitted({
+      status: 'changes',
+      counts: {} as never,
+      total: 1,
+      files: 1,
+    });
     render(<HistoryWindow history={history} />);
     expect((menu(HASHES[0]) as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -495,13 +540,40 @@ describe('the focus never falls on body (stage #3742, CL1, F2)', () => {
   });
 });
 
-describe('the Refresh header action (decision 5)', () => {
-  it('shows only when ready, forces a refresh, and is disabled while one runs', () => {
+describe('the branch strip (stage #4763, GW2)', () => {
+  const button = () =>
+    document.querySelector<HTMLButtonElement>('[data-history-refresh]');
+  const strip = () => document.querySelector<HTMLElement>('[data-history-branch]');
+  const byText = (text: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes(text),
+    );
+
+  it('shows the branch name and the full head hash', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(strip()?.getAttribute('data-history-branch')).toBe('main');
+    expect(strip()?.getAttribute('data-history-head')).toBe(HASHES[0]);
+    expect(strip()?.textContent).toContain('main');
+    expect(strip()?.textContent).toContain(HASHES[0].slice(0, 7));
+  });
+
+  it('says Detached at <hash> when HEAD is detached', () => {
     const history = readyHistory();
-    render(<HistoryRefreshButton history={history} />);
-    const button = () =>
-      document.querySelector<HTMLButtonElement>('[data-history-refresh]');
-    expect(button()).toBeTruthy();
+    history.set.branch({ ref: null, name: null, hash: HASHES[1] });
+    render(<HistoryWindow history={history} />);
+    expect(strip()?.getAttribute('data-history-branch')).toBe('detached');
+    expect(strip()?.getAttribute('data-history-head')).toBe(HASHES[1]);
+    expect(strip()?.textContent).toContain(`Detached at ${HASHES[1].slice(0, 7)}`);
+  });
+
+  it('is absent while the repository is not ready', () => {
+    render(<HistoryWindow history={fakeHistory({ connection: { status: 'error' } })} />);
+    expect(strip()).toBeNull();
+  });
+
+  it('Refresh forces a refresh and is disabled while one runs', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
     fireEvent.click(button() as HTMLButtonElement);
     expect(history.spies.refresh).toHaveBeenCalledWith({ force: true });
     act(() => history.set.refreshing(true));
@@ -510,6 +582,22 @@ describe('the Refresh header action (decision 5)', () => {
     expect(button()?.disabled).toBe(false);
     act(() => history.set.connection({ status: 'error' }));
     expect(button()).toBeNull();
+  });
+
+  it('New branch… shows only with write access and opens the dialog', () => {
+    const history = readyHistory();
+    history.set.canWrite(false);
+    render(<HistoryWindow history={history} />);
+    expect(byText('New branch')).toBeUndefined();
+    expect(byText('Merge branch')).toBeUndefined();
+    act(() => history.set.canWrite(true));
+    fireEvent.click(byText('New branch') as HTMLButtonElement);
+    expect(document.querySelector('[data-new-branch]')).toBeTruthy();
+  });
+
+  it('Merge branch… is enabled where the app can write', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(byText('Merge branch')?.disabled).toBe(false);
   });
 });
 

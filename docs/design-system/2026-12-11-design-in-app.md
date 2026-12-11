@@ -1,4 +1,4 @@
-# Design in the app — [Não lançado] (épico `epic/design-in-app`)
+# Design in the app — 2026-12-11 (épico `epic/design-in-app`)
 
 ## Pendências
 
@@ -6,3 +6,11 @@
 - **The review's Design group** (phase A4, #4840): a collapsed-by-default section (`Section` with `design`) at the proposal level of the review's Details, below the description. One entry per changed container with a new finding: a title, a list of finding rows and a counts line. A finding row has a severity mark (the `warning` icon for `must`, `info` for `should`, with a `--color-danger` edge on `must`), the message as a link button that selects the marking, the hint and a muted line with the rule id and sentence and the basis word; a "Cited in the description" note sits beside the severity. Only `.review-design-*` classes with existing tokens; no new control. To describe in `docs/DESIGN-SYSTEM.md` when the epic closes.
 - **Document topics** (phase B3, #4836): a library document's page shows its topics as a row of small pills (`.catalog-document-topics`, below the id), and the Design rules page lists, under each topic heading, the documents that speak about it as ghost small `Button`s (`.catalog-design-documents`); a click opens the document page. Existing tokens only. To describe in `docs/DESIGN-SYSTEM.md` when the epic closes.
 - **A container's Design section** (phase A5, #4841): a collapsed-by-default `Section` (`design`) in a container's Details, after the Image section and its conversations (`src/ui/ContainerDesignSection.tsx`). It reuses the review's finding row (now `src/ui/DesignFindingRow.tsx`, the same `.review-design-*` classes: severity mark, message as a link button that selects every marking of the finding, hint, rule line) and lists the skipped checks as muted lines under a small heading; a container with no component instance shows one line. Adds only `.container-design-*` classes with existing tokens; no new control. To describe in `docs/DESIGN-SYSTEM.md` when the epic closes.
+
+## Sincronização
+
+Nothing was written to the Mapping artifact of Claude Design: this closing session wrote no DS content, so the epic's components are recorded only in the Pendências above. The epic adds no token and no icon (existing tokens and icons only) and no new control; it adds the components listed in Pendências (the Catalog's Design rules page, the review's Design group, the document topic pills and a container's Design section).
+
+## Ficou sem gravar
+
+- The four items of `## Pendências` (the Catalog's "Design rules" page, the review's Design group, the document topics and a container's Design section) must be described in the Mapping artifact (`docs/DESIGN-SYSTEM.md`, "When saving"): guides and previews for the classes `.catalog-design-*`, `.catalog-document-topics`, `.review-design-*` and `.container-design-*`. Motivo: the closing session of the queue does not write to the artifact; whoever applies them removes them from here and records them in the file of their own epic.

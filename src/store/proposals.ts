@@ -84,6 +84,11 @@ export type RemoveProposalError =
   /** The storage could not delete `proposals/<id>/`. */
   | 'remove-failed';
 
+export interface RemoveProposalOptions {
+  /** Also delete an OPEN proposal (default: only closed ones, `not-removable` otherwise). */
+  readonly open?: boolean;
+}
+
 export type RemoveProposalResult =
   | { readonly ok: true; readonly proposal: Proposal }
   | { readonly ok: false; readonly error: RemoveProposalError };
@@ -212,9 +217,14 @@ export interface ProposalStore {
    * rereads the file first and refuses if it became open again (the agent may have reopened
    * the proposal) or unreadable. Does not raise the "deleted from outside" notice: the person deleted it.
    * `onRemoved` runs synchronously right after the storage deletes (the session removes
-   * the history link with no window for an undo in between).
+   * the history link with no window for an undo in between). With `options.open` an open proposal goes too
+   * (Discard merge, decision 31: the merge proposal dies with the merge); otherwise only closed ones.
    */
-  remove(id: string, onRemoved?: () => void): Promise<RemoveProposalResult>;
+  remove(
+    id: string,
+    onRemoved?: () => void,
+    options?: RemoveProposalOptions,
+  ): Promise<RemoveProposalResult>;
   /**
    * Checks the folder: proposals new, changed and deleted from outside. The full check
    * (default: focus, return to the page and "Check the folder now") looks at all the proposals; the
@@ -423,6 +433,7 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
   const removeNow = async (
     id: string,
     onRemoved?: () => void,
+    removeOptions: RemoveProposalOptions = {},
   ): Promise<RemoveProposalResult> => {
     let entry = known.get(id);
     if (!entry) return { ok: false, error: 'unknown-proposal' };
@@ -443,7 +454,7 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
       notify('changed', id, parsed.proposal.title);
     }
     // No file (deleted from outside in the meantime): only what is left of the folder remains to clean.
-    if (text !== null && !canRemoveProposal(entry.proposal)) {
+    if (text !== null && !removeOptions.open && !canRemoveProposal(entry.proposal)) {
       return { ok: false, error: 'not-removable' };
     }
     try {
@@ -652,7 +663,8 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
     mutate: (id, mutation) => enqueueWrite(() => runMutation(id, mutation)),
     create: (proposal, files = new Map()) =>
       enqueueWrite(() => createNow(proposal, files)),
-    remove: (id, onRemoved) => enqueueWrite(() => removeNow(id, onRemoved)),
+    remove: (id, onRemoved, removeOptions) =>
+      enqueueWrite(() => removeNow(id, onRemoved, removeOptions)),
     scan: (scanOptions) => enqueue(() => scanNow(scanOptions?.full !== false)),
     writing: () => writes > 0,
     settled: () => enqueue(() => Promise.resolve()),

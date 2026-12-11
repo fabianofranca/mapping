@@ -100,6 +100,249 @@ export const historyEnUS = {
   'history.changes.empty': 'No changes in the project.',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
+  // The branch strip and New branch (stage #4763, GW2)
+  'history.branch.current': 'Current branch · {hash}',
+  'history.branch.detached': 'Detached at {hash}',
+  'history.branch.new': 'New branch…',
+  'history.branch.merge': 'Merge branch…',
+  'history.newBranch.title': 'New branch',
+  'history.newBranch.name': 'Name',
+  'history.newBranch.hint': 'No spaces. Slashes group: feature/…, fix/…',
+  'history.newBranch.from': 'From',
+  'history.newBranch.fromCurrent': 'Current commit',
+  'history.newBranch.fromOther': 'Another commit…',
+  'history.newBranch.commit': 'Commit',
+  'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.namePlaceholder': '<name>',
+  'history.newBranch.switch': 'Switch to the new branch',
+  'history.newBranch.switchOther':
+    'Switching to another commit rewrites the files: use git switch {name} in the terminal',
+  'history.newBranch.note':
+    'The app writes the branch and HEAD in .git. The first time, it asks for write permission on the repository folder.',
+  'history.newBranch.create': 'Create branch',
+  'history.newBranch.created': 'Branch {name} created',
+  'history.newBranch.rule.space': 'The name cannot contain spaces.',
+  'history.newBranch.rule.control': 'The name cannot contain control characters.',
+  'history.newBranch.rule.forbidden-char': 'The name cannot contain {char}.',
+  'history.newBranch.rule.double-dot': 'The name cannot contain "..".',
+  'history.newBranch.rule.at-brace': 'The name cannot contain "@{".',
+  'history.newBranch.rule.double-slash': 'The name cannot contain "//".',
+  'history.newBranch.rule.at-alone': 'The name cannot be just "@".',
+  'history.newBranch.rule.component-dot':
+    'A part of the name between slashes cannot start with a dot.',
+  'history.newBranch.rule.component-lock':
+    'A part of the name between slashes cannot end with ".lock".',
+  'history.newBranch.rule.leading-dash': 'The name cannot start with "-".',
+  'history.newBranch.rule.leading-slash': 'The name cannot start with "/".',
+  'history.newBranch.rule.trailing-slash': 'The name cannot end with "/".',
+  'history.newBranch.rule.trailing-dot': 'The name cannot end with a dot.',
+  'history.newBranch.rule.head': 'The name cannot be HEAD.',
+  'history.newBranch.rule.exists': 'A branch with this name already exists.',
+  'history.newBranch.rule.clash': 'The name clashes with the branch {other}.',
+  'history.newBranch.fail.permission': 'Write permission was not granted.',
+  'history.newBranch.fail.locked':
+    '{file} is locked by another git process. Nothing was written.',
+  'history.newBranch.fail.ref-moved':
+    'The branch moved; nothing was written. Refresh and try again.',
+  'history.newBranch.fail.index-changed':
+    'The index changed; nothing was written. Refresh and try again.',
+  'history.newBranch.fail.unsupported':
+    'The app cannot write this repository ({reason}).',
+  'history.newBranch.fail.error': 'Could not create the branch.',
+  // Commit (stage #4763, GW3)
+  'history.commit.action': 'Commit…',
+  'history.commit.title': 'Commit',
+  'history.commit.branch': 'On branch {branch}',
+  'history.commit.message': 'Message',
+  'history.commit.messageHint': 'Required. The first line is the summary.',
+  'history.commit.author': 'Author',
+  'history.commit.name': 'Name',
+  'history.commit.email': 'Email',
+  'history.commit.source.config': 'from git config',
+  'history.commit.source.last': 'last used',
+  'history.commit.source.profile': 'from your profile',
+  'history.commit.files': 'Files',
+  'history.commit.change.added': 'added',
+  'history.commit.change.modified': 'modified',
+  'history.commit.change.deleted': 'deleted',
+  'history.commit.outside': '{count} files outside the project',
+  'history.commit.outsideOne': '1 file outside the project',
+  'history.commit.outsideHint':
+    'These were staged outside the app. The commit takes everything in the index.',
+  'history.commit.noFiles': 'No changes to commit',
+  'history.commit.loading': 'Reading the files…',
+  'history.commit.note':
+    'The app writes the commit straight to .git (objects, index and the branch ref). It runs no hooks and does not sign the commit.',
+  'history.commit.gpgsign':
+    'This repository asks for signed commits (commit.gpgsign). The app does not sign: this commit will not be signed.',
+  'history.commit.submit': 'Commit',
+  'history.commit.created': 'Committed {hash}',
+  'history.commit.invalid.message': 'Write a message.',
+  'history.commit.invalid.name': 'The name is required and has no < or >.',
+  'history.commit.invalid.email': 'The email is required and has no < or >.',
+  'history.commit.fail.permission': 'Write permission was not granted.',
+  'history.commit.fail.locked':
+    '{file} is locked by another git process. Nothing was committed. Close it or remove the stale lock, then try again.',
+  'history.commit.fail.ref-moved':
+    'The branch moved; nothing was committed. Refresh the History and try again.',
+  'history.commit.fail.index-changed':
+    'The index changed; nothing was committed. Refresh the History and try again.',
+  'history.commit.fail.detached-head':
+    'HEAD is detached. Create a branch first (New branch), then commit.',
+  'history.commit.fail.unmerged':
+    'The index has unmerged entries. Resolve them in the terminal, then commit.',
+  'history.commit.fail.merge-in-progress':
+    'A merge is in progress. Commit it from the merge notice, or finish it in the terminal.',
+  'history.commit.fail.missing-index':
+    'This repository has commits but no index file, so a commit would delete every file outside the project. Run git reset in the terminal, then commit.',
+  'history.commit.fail.nothing-to-commit': 'No changes to commit.',
+  'history.commit.fail.non-utf8-path':
+    'The index has a path that is not UTF-8, which the app cannot keep. Commit from the terminal.',
+  'history.commit.fail.lineEndings':
+    'The app cannot convert the line endings of {path} the way git would (core.safecrlf or the ident attribute). Commit it from the terminal.',
+  'history.commit.fail.path':
+    'The app cannot commit {path} ({reason}). Commit it from the terminal.',
+  'history.commit.fail.unsupported':
+    'The app cannot write this repository ({reason}). Commit from the terminal.',
+  'history.commit.fail.error': 'Could not commit. The branch was not moved.',
+  'history.summary.files': '{count} files',
+  'history.summary.filesOne': '1 file',
+  'history.merge.title': 'Merge a branch into {branch}',
+  'history.merge.steps': 'Steps',
+  'history.merge.step.choose': 'Choose',
+  'history.merge.step.review': 'Review conflicts',
+  'history.merge.step.commit': 'Commit',
+  'history.merge.filter': 'Filter branches',
+  'history.merge.listLabel': 'Branches to merge',
+  'history.merge.section.local': 'Local',
+  'history.merge.section.remote': 'Remote · {remote}',
+  'history.merge.none': 'No branch matches.',
+  'history.merge.row.ahead': '{count} commits ahead',
+  'history.merge.row.aheadOne': '1 commit ahead',
+  'history.merge.row.aheadCapped': '{count}+ commits ahead',
+  'history.merge.row.touches': 'touches the project',
+  'history.merge.row.merged': 'already merged',
+  'history.merge.checking': 'Checking the merge…',
+  'history.merge.base': 'Common base: {hash} · {subject}',
+  'history.merge.direct': '{count} changes come in directly',
+  'history.merge.directOne': '1 change comes in directly',
+  'history.merge.conflicts': '{count} conflicts in the project: you decide each one',
+  'history.merge.conflictsOne': '1 conflict in the project: you decide it',
+  'history.merge.outside': '{count} files outside the project come in the commit',
+  'history.merge.outsideOne': '1 file outside the project comes in the commit',
+  'history.merge.kept': '{count} items stay as ours',
+  'history.merge.keptOne': '1 item stays as ours',
+  'history.merge.next.conflicts': 'Next step: review the {count} conflicts',
+  'history.merge.next.conflictsOne': 'Next step: review the conflict',
+  'history.merge.next.commit': 'No conflicts: the next step is the commit',
+  'history.merge.fastForward':
+    'In the terminal this would be a fast-forward; the app creates a merge commit.',
+  'history.merge.terminal.title': 'This merge has to be done in the terminal',
+  'history.merge.terminal.hint': 'Prepare merge shows the steps.',
+  'history.merge.refused.detached':
+    'HEAD is detached. Switch to a branch in the terminal first.',
+  'history.merge.refused.inProgress':
+    'A merge is already in progress. Finish it, or run git status and then git merge --abort, in the terminal first.',
+  'history.merge.refused.dirty':
+    'These files have uncommitted changes the merge would overwrite:',
+  'history.merge.refused.dirtyProject':
+    'Commit them first: Uncommitted changes › Commit…',
+  'history.merge.refused.dirtyOther': 'Commit or stash them first.',
+  'history.merge.refused.untracked':
+    'These untracked files are where the merge would write:',
+  'history.merge.refused.untrackedFix': 'Move or remove them first.',
+  'history.merge.refused.more': 'and {count} more',
+  'history.merge.refused.locked':
+    '{file} is locked by another git process. Close it or remove the stale lock, then try again.',
+  'history.merge.refused.ref-moved':
+    'The branch moved. Refresh the History and try again.',
+  'history.merge.refused.index-changed':
+    'The index changed. Refresh the History and try again.',
+  'history.merge.refused.unsupported':
+    'The app cannot write this repository ({reason}). Merge in the terminal.',
+  'history.merge.error': 'The merge could not be planned. Try again.',
+  'history.merge.discard': 'You can discard the merge until you commit.',
+  'history.merge.prepare': 'Prepare merge',
+  'history.merge.preparing': 'Preparing the merge…',
+  'history.merge.prepareFail.permission': 'Write permission was not granted.',
+  'history.merge.prepareFail.error': 'Could not prepare the merge. Try again.',
+  'history.merge.incomplete':
+    'The merge is in progress, but one step did not finish: {step}. Discard the merge to go back, or close this dialog and finish it.',
+  'history.merge.incompleteStep.proposal': 'writing the merge proposal',
+  'history.merge.incompleteStep.project': 'saving the merged project',
+  'history.merge.incompleteStep.stage': 'staging mapping.json',
+  'history.mergeNotice.title': 'The merge of {branch} is not committed yet',
+  'history.mergeNotice.text':
+    'The files are already merged. Commit the merge to conclude it, or discard it to go back.',
+  'history.mergeNotice.commit': 'Commit merge…',
+  'history.mergeNotice.discard': 'Discard merge',
+  'history.mergeNotice.confirmTitle': 'Discard the merge?',
+  'history.mergeNotice.confirmText': 'Edits made since the merge started are lost.',
+  'history.mergeNotice.discarded': 'Merge discarded',
+  'history.mergeNotice.terminal':
+    'This merge was started in the terminal. To give it up there, run git status first, then git merge --abort.',
+  'history.mergeNotice.terminalWhy':
+    'The app cannot refresh the index file stats, so git merge --abort can say files are not up to date until git status has run.',
+  'history.mergeNotice.fail.permission': 'Write permission was not granted.',
+  'history.mergeNotice.fail.error': 'Could not discard the merge. Try again.',
+  'history.mergeNotice.fail.notOwn':
+    'This merge was not started by the app. Run git status, then abort it with git merge --abort in the terminal.',
+  'history.mergeNotice.fail.incomplete':
+    'The files went back, but one step did not finish: {step}. Discard the merge again.',
+  'history.branch.mergeInProgress': 'merge in progress',
+  'history.branch.blocked': 'Finish or discard the merge first.',
+  'history.commit.mergeTitle': 'Commit merge',
+  'history.commit.parents': 'Parents',
+  'history.commit.parentOurs': 'ours {hash}',
+  'history.commit.parentTheirs': 'theirs {hash}',
+  'history.commit.mergeResolved':
+    '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeResolvedOne':
+    '1 conflict resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeNotNow': 'Not now',
+  'history.commit.mergeCreated': 'Merge committed {hash}',
+  'history.commit.fail.unmergedPath':
+    '{path} is still in conflict: git add it in the terminal, then commit.',
+  'history.commit.fail.merge-proposal-open': 'Apply the merge proposal first.',
+  'history.mergeTerminal.title': 'Merge {branch} in the terminal',
+  'history.mergeTerminal.intro':
+    'The app cannot prepare this merge itself, for these reasons:',
+  'history.mergeTerminal.reason.no-base':
+    'The branches have no common ancestor (unrelated histories).',
+  'history.mergeTerminal.reason.criss-cross':
+    'The branches have more than one best common ancestor, which git resolves with a virtual base.',
+  'history.mergeTerminal.reason.shallow':
+    'The history is shallow: the merge base is beyond the cut.',
+  'history.mergeTerminal.reason.conflict':
+    '{path} was changed on both sides ({kind}), {where}.',
+  'history.mergeTerminal.reason.differentProjects':
+    'The two branches hold different projects (different project ids).',
+  'history.mergeTerminal.reason.projectRemoved':
+    'The other branch removes the project (its mapping.json).',
+  'history.mergeTerminal.reason.unreadable': 'The project on {side} cannot be read.',
+  'history.mergeTerminal.side.base': 'the common base',
+  'history.mergeTerminal.side.ours': 'this branch',
+  'history.mergeTerminal.side.theirs': 'the branch to merge',
+  'history.mergeTerminal.kind.content': 'both changed it',
+  'history.mergeTerminal.kind.add-add': 'both added it',
+  'history.mergeTerminal.kind.modify-delete': 'one changed it, the other deleted it',
+  'history.mergeTerminal.kind.file-folder':
+    'it is a file on one side and a folder on the other',
+  'history.mergeTerminal.kind.mode': 'the modes differ',
+  'history.mergeTerminal.where.inside': 'in the project',
+  'history.mergeTerminal.where.outside': 'outside the project',
+  'history.mergeTerminal.step1': 'Start the merge',
+  'history.mergeTerminal.step2': 'Resolve the files in your editor',
+  'history.mergeTerminal.step3': 'Come back to the app',
+  'history.mergeTerminal.step3.driver':
+    'The merge proposal for mapping.json opens in the review.',
+  'history.mergeTerminal.step3.plain':
+    'git leaves conflict markers in mapping.json. See the Git merge driver section of docs/MCP.md to set it up.',
+  'history.mergeTerminal.step4': 'Stage the result and commit',
+  'history.mergeTerminal.copy': 'Copy',
+  'history.mergeTerminal.copied': 'Copied',
+  'history.mergeTerminal.copyFailed': 'Could not copy',
+  'history.mergeTerminal.copyLabel': 'Copy: {command}',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -194,5 +437,250 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.empty': 'Nenhuma alteração no projeto.',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
+  // A faixa da branch e Nova branch (etapa #4763, GW2)
+  'history.branch.current': 'Branch atual · {hash}',
+  'history.branch.detached': 'Desanexado em {hash}',
+  'history.branch.new': 'Nova branch…',
+  'history.branch.merge': 'Mesclar branch…',
+  'history.newBranch.title': 'Nova branch',
+  'history.newBranch.name': 'Nome',
+  'history.newBranch.hint': 'Sem espaços. Barras agrupam: feature/…, fix/…',
+  'history.newBranch.from': 'A partir de',
+  'history.newBranch.fromCurrent': 'Commit atual',
+  'history.newBranch.fromOther': 'Outro commit…',
+  'history.newBranch.commit': 'Commit',
+  'history.newBranch.currentCommit': '{subject} · {author} · {hash}',
+  'history.newBranch.namePlaceholder': '<name>',
+  'history.newBranch.switch': 'Mudar para a nova branch',
+  'history.newBranch.switchOther':
+    'Mudar para outro commit reescreve os arquivos: use git switch {name} no terminal',
+  'history.newBranch.note':
+    'O app grava a branch e o HEAD em .git. Na primeira vez, pede permissão de escrita na pasta do repositório.',
+  'history.newBranch.create': 'Criar branch',
+  'history.newBranch.created': 'Branch {name} criada',
+  'history.newBranch.rule.space': 'O nome não pode ter espaços.',
+  'history.newBranch.rule.control': 'O nome não pode ter caracteres de controle.',
+  'history.newBranch.rule.forbidden-char': 'O nome não pode ter {char}.',
+  'history.newBranch.rule.double-dot': 'O nome não pode ter "..".',
+  'history.newBranch.rule.at-brace': 'O nome não pode ter "@{".',
+  'history.newBranch.rule.double-slash': 'O nome não pode ter "//".',
+  'history.newBranch.rule.at-alone': 'O nome não pode ser apenas "@".',
+  'history.newBranch.rule.component-dot':
+    'Uma parte do nome entre barras não pode começar com ponto.',
+  'history.newBranch.rule.component-lock':
+    'Uma parte do nome entre barras não pode terminar em ".lock".',
+  'history.newBranch.rule.leading-dash': 'O nome não pode começar com "-".',
+  'history.newBranch.rule.leading-slash': 'O nome não pode começar com "/".',
+  'history.newBranch.rule.trailing-slash': 'O nome não pode terminar com "/".',
+  'history.newBranch.rule.trailing-dot': 'O nome não pode terminar com ponto.',
+  'history.newBranch.rule.head': 'O nome não pode ser HEAD.',
+  'history.newBranch.rule.exists': 'Já existe uma branch com este nome.',
+  'history.newBranch.rule.clash': 'O nome conflita com a branch {other}.',
+  'history.newBranch.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.newBranch.fail.locked':
+    '{file} está travado por outro processo do git. Nada foi gravado.',
+  'history.newBranch.fail.ref-moved':
+    'A branch mudou; nada foi gravado. Atualize e tente de novo.',
+  'history.newBranch.fail.index-changed':
+    'O índice mudou; nada foi gravado. Atualize e tente de novo.',
+  'history.newBranch.fail.unsupported':
+    'O app não consegue gravar neste repositório ({reason}).',
+  'history.newBranch.fail.error': 'Não foi possível criar a branch.',
+  // Commit (stage #4763, GW3)
+  'history.commit.action': 'Commitar…',
+  'history.commit.title': 'Commitar',
+  'history.commit.branch': 'Na branch {branch}',
+  'history.commit.message': 'Mensagem',
+  'history.commit.messageHint': 'Obrigatória. A primeira linha é o resumo.',
+  'history.commit.author': 'Autor',
+  'history.commit.name': 'Nome',
+  'history.commit.email': 'E-mail',
+  'history.commit.source.config': 'da configuração do git',
+  'history.commit.source.last': 'último usado',
+  'history.commit.source.profile': 'do seu perfil',
+  'history.commit.files': 'Arquivos',
+  'history.commit.change.added': 'novo',
+  'history.commit.change.modified': 'alterado',
+  'history.commit.change.deleted': 'removido',
+  'history.commit.outside': '{count} arquivos fora do projeto',
+  'history.commit.outsideOne': '1 arquivo fora do projeto',
+  'history.commit.outsideHint':
+    'Foram preparados fora do app. O commit leva tudo o que está no índice.',
+  'history.commit.noFiles': 'Nada para commitar',
+  'history.commit.loading': 'Lendo os arquivos…',
+  'history.commit.note':
+    'O app grava o commit direto no .git (objetos, índice e a referência da branch). Não roda hooks e não assina o commit.',
+  'history.commit.gpgsign':
+    'Este repositório pede commits assinados (commit.gpgsign). O app não assina: este commit não será assinado.',
+  'history.commit.submit': 'Commitar',
+  'history.commit.created': 'Commit {hash} feito',
+  'history.commit.invalid.message': 'Escreva uma mensagem.',
+  'history.commit.invalid.name': 'O nome é obrigatório e não tem < nem >.',
+  'history.commit.invalid.email': 'O e-mail é obrigatório e não tem < nem >.',
+  'history.commit.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.commit.fail.locked':
+    '{file} está travado por outro processo do git. Nada foi commitado. Feche-o ou remova o lock antigo e tente de novo.',
+  'history.commit.fail.ref-moved':
+    'A branch mudou; nada foi commitado. Atualize o Histórico e tente de novo.',
+  'history.commit.fail.index-changed':
+    'O índice mudou; nada foi commitado. Atualize o Histórico e tente de novo.',
+  'history.commit.fail.detached-head':
+    'O HEAD está solto. Crie uma branch primeiro (Nova branch) e depois commite.',
+  'history.commit.fail.unmerged':
+    'O índice tem entradas não mescladas. Resolva no terminal e depois commite.',
+  'history.commit.fail.merge-in-progress':
+    'Há uma mesclagem em andamento. Commite pelo aviso da mesclagem, ou termine no terminal.',
+  'history.commit.fail.missing-index':
+    'Este repositório tem commits mas não tem o arquivo de índice, e um commit apagaria todos os arquivos fora do projeto. Rode git reset no terminal e commite.',
+  'history.commit.fail.nothing-to-commit': 'Nada para commitar.',
+  'history.commit.fail.non-utf8-path':
+    'O índice tem um caminho que não é UTF-8, e o app não consegue mantê-lo. Commite pelo terminal.',
+  'history.commit.fail.lineEndings':
+    'O app não consegue converter os fins de linha de {path} como o git faria (core.safecrlf ou o atributo ident). Commite pelo terminal.',
+  'history.commit.fail.path':
+    'O app não consegue commitar {path} ({reason}). Commite pelo terminal.',
+  'history.commit.fail.unsupported':
+    'O app não consegue gravar neste repositório ({reason}). Commite pelo terminal.',
+  'history.commit.fail.error': 'Não foi possível commitar. O branch não foi movido.',
+  'history.summary.files': '{count} arquivos',
+  'history.summary.filesOne': '1 arquivo',
+  'history.merge.title': 'Mesclar uma branch em {branch}',
+  'history.merge.steps': 'Etapas',
+  'history.merge.step.choose': 'Escolher',
+  'history.merge.step.review': 'Revisar conflitos',
+  'history.merge.step.commit': 'Commitar',
+  'history.merge.filter': 'Filtrar branches',
+  'history.merge.listLabel': 'Branches para mesclar',
+  'history.merge.section.local': 'Locais',
+  'history.merge.section.remote': 'Remotas · {remote}',
+  'history.merge.none': 'Nenhuma branch corresponde.',
+  'history.merge.row.ahead': '{count} commits à frente',
+  'history.merge.row.aheadOne': '1 commit à frente',
+  'history.merge.row.aheadCapped': '{count}+ commits à frente',
+  'history.merge.row.touches': 'altera o projeto',
+  'history.merge.row.merged': 'já mesclada',
+  'history.merge.checking': 'Verificando a mesclagem…',
+  'history.merge.base': 'Base comum: {hash} · {subject}',
+  'history.merge.direct': '{count} alterações entram direto',
+  'history.merge.directOne': '1 alteração entra direto',
+  'history.merge.conflicts': '{count} conflitos no projeto: você decide cada um',
+  'history.merge.conflictsOne': '1 conflito no projeto: você decide',
+  'history.merge.outside': '{count} arquivos fora do projeto entram no commit',
+  'history.merge.outsideOne': '1 arquivo fora do projeto entra no commit',
+  'history.merge.kept': '{count} itens ficam como estão',
+  'history.merge.keptOne': '1 item fica como está',
+  'history.merge.next.conflicts': 'Próximo passo: revisar os {count} conflitos',
+  'history.merge.next.conflictsOne': 'Próximo passo: revisar o conflito',
+  'history.merge.next.commit': 'Sem conflitos: o próximo passo é o commit',
+  'history.merge.fastForward':
+    'No terminal isto seria um fast-forward; o app cria um commit de mesclagem.',
+  'history.merge.terminal.title': 'Esta mesclagem precisa ser feita no terminal',
+  'history.merge.terminal.hint': 'Preparar mesclagem mostra os passos.',
+  'history.merge.refused.detached':
+    'O HEAD está solto. Mude para uma branch no terminal primeiro.',
+  'history.merge.refused.inProgress':
+    'Já existe uma mesclagem em andamento. Conclua, ou rode git status e depois git merge --abort, no terminal primeiro.',
+  'history.merge.refused.dirty':
+    'Estes arquivos têm alterações não commitadas que a mesclagem sobrescreveria:',
+  'history.merge.refused.dirtyProject':
+    'Faça o commit antes: Alterações não commitadas › Commitar…',
+  'history.merge.refused.dirtyOther': 'Faça commit ou stash antes.',
+  'history.merge.refused.untracked':
+    'Estes arquivos não rastreados estão onde a mesclagem escreveria:',
+  'history.merge.refused.untrackedFix': 'Mova ou remova antes.',
+  'history.merge.refused.more': 'e mais {count}',
+  'history.merge.refused.locked':
+    '{file} está bloqueado por outro processo do git. Feche-o ou remova o bloqueio antigo e tente de novo.',
+  'history.merge.refused.ref-moved':
+    'A branch mudou. Atualize o Histórico e tente de novo.',
+  'history.merge.refused.index-changed':
+    'O índice mudou. Atualize o Histórico e tente de novo.',
+  'history.merge.refused.unsupported':
+    'O app não consegue escrever neste repositório ({reason}). Mescle no terminal.',
+  'history.merge.error': 'Não foi possível planejar a mesclagem. Tente de novo.',
+  'history.merge.discard': 'Você pode descartar a mesclagem até fazer o commit.',
+  'history.merge.prepare': 'Preparar mesclagem',
+  'history.merge.preparing': 'Preparando a mesclagem…',
+  'history.merge.prepareFail.permission': 'A permissão de escrita não foi concedida.',
+  'history.merge.prepareFail.error':
+    'Não foi possível preparar a mesclagem. Tente de novo.',
+  'history.merge.incomplete':
+    'A mesclagem está em andamento, mas um passo não terminou: {step}. Descarte a mesclagem para voltar, ou feche este diálogo e conclua.',
+  'history.merge.incompleteStep.proposal': 'gravar a proposta de mesclagem',
+  'history.merge.incompleteStep.project': 'salvar o projeto mesclado',
+  'history.merge.incompleteStep.stage': 'preparar o mapping.json no índice',
+  'history.mergeNotice.title': 'A mesclagem de {branch} ainda não foi commitada',
+  'history.mergeNotice.text':
+    'Os arquivos já estão mesclados. Faça o commit da mesclagem para concluir, ou descarte para voltar.',
+  'history.mergeNotice.commit': 'Commitar mesclagem…',
+  'history.mergeNotice.discard': 'Descartar mesclagem',
+  'history.mergeNotice.confirmTitle': 'Descartar a mesclagem?',
+  'history.mergeNotice.confirmText':
+    'As edições feitas desde que a mesclagem começou serão perdidas.',
+  'history.mergeNotice.discarded': 'Mesclagem descartada',
+  'history.mergeNotice.terminal':
+    'Esta mesclagem foi iniciada no terminal. Para desistir dela lá, rode git status primeiro e depois git merge --abort.',
+  'history.mergeNotice.terminalWhy':
+    'O app não consegue atualizar as estatísticas de arquivo do índice, então o git merge --abort pode dizer que há arquivos desatualizados até o git status rodar.',
+  'history.mergeNotice.fail.permission': 'A permissão de escrita não foi concedida.',
+  'history.mergeNotice.fail.error':
+    'Não foi possível descartar a mesclagem. Tente de novo.',
+  'history.mergeNotice.fail.notOwn':
+    'Esta mesclagem não foi iniciada pelo app. Rode git status e depois aborte com git merge --abort no terminal.',
+  'history.mergeNotice.fail.incomplete':
+    'Os arquivos voltaram, mas um passo não terminou: {step}. Descarte a mesclagem de novo.',
+  'history.branch.mergeInProgress': 'merge em andamento',
+  'history.branch.blocked': 'Conclua ou descarte a mesclagem primeiro.',
+  'history.commit.mergeTitle': 'Commitar mesclagem',
+  'history.commit.parents': 'Pais',
+  'history.commit.parentOurs': 'nosso {hash}',
+  'history.commit.parentTheirs': 'deles {hash}',
+  'history.commit.mergeResolved':
+    '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeResolvedOne':
+    '1 conflito resolvido no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeNotNow': 'Agora não',
+  'history.commit.mergeCreated': 'Mesclagem commitada {hash}',
+  'history.commit.fail.unmergedPath':
+    '{path} ainda está em conflito: faça git add no terminal e depois o commit.',
+  'history.commit.fail.merge-proposal-open': 'Aplique a proposta de mesclagem primeiro.',
+  'history.mergeTerminal.title': 'Mesclar {branch} no terminal',
+  'history.mergeTerminal.intro':
+    'O app não consegue preparar esta mesclagem sozinho, pelos motivos:',
+  'history.mergeTerminal.reason.no-base':
+    'As branches não têm ancestral comum (históricos sem relação).',
+  'history.mergeTerminal.reason.criss-cross':
+    'As branches têm mais de um melhor ancestral comum, que o git resolve com uma base virtual.',
+  'history.mergeTerminal.reason.shallow':
+    'O histórico é raso: a base da mesclagem está além do corte.',
+  'history.mergeTerminal.reason.conflict':
+    '{path} foi alterado nos dois lados ({kind}), {where}.',
+  'history.mergeTerminal.reason.differentProjects':
+    'As duas branches têm projetos diferentes (ids de projeto diferentes).',
+  'history.mergeTerminal.reason.projectRemoved':
+    'A outra branch remove o projeto (o mapping.json dele).',
+  'history.mergeTerminal.reason.unreadable': 'O projeto em {side} não pode ser lido.',
+  'history.mergeTerminal.side.base': 'a base comum',
+  'history.mergeTerminal.side.ours': 'esta branch',
+  'history.mergeTerminal.side.theirs': 'a branch a mesclar',
+  'history.mergeTerminal.kind.content': 'os dois alteraram',
+  'history.mergeTerminal.kind.add-add': 'os dois adicionaram',
+  'history.mergeTerminal.kind.modify-delete': 'um alterou, o outro apagou',
+  'history.mergeTerminal.kind.file-folder': 'é arquivo de um lado e pasta do outro',
+  'history.mergeTerminal.kind.mode': 'os modos diferem',
+  'history.mergeTerminal.where.inside': 'no projeto',
+  'history.mergeTerminal.where.outside': 'fora do projeto',
+  'history.mergeTerminal.step1': 'Inicie a mesclagem',
+  'history.mergeTerminal.step2': 'Resolva os arquivos no seu editor',
+  'history.mergeTerminal.step3': 'Volte ao app',
+  'history.mergeTerminal.step3.driver':
+    'A proposta de mesclagem do mapping.json abre na revisão.',
+  'history.mergeTerminal.step3.plain':
+    'O git deixa marcadores de conflito no mapping.json. Veja a seção Git merge driver de docs/MCP.md para configurar.',
+  'history.mergeTerminal.step4': 'Adicione o resultado e faça o commit',
+  'history.mergeTerminal.copy': 'Copiar',
+  'history.mergeTerminal.copied': 'Copiado',
+  'history.mergeTerminal.copyFailed': 'Não foi possível copiar',
+  'history.mergeTerminal.copyLabel': 'Copiar: {command}',
 };
 // portuguese-guard:end

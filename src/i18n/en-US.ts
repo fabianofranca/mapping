@@ -74,6 +74,7 @@ export const enUS = {
   'status.retry': 'Retry',
   'status.unexported': 'Unexported changes',
   'status.readOnly': 'Read-only',
+  'status.mergeInProgress': 'Merge in progress',
 
   'editor.addImages': 'Add images',
   'editor.importing': 'Importing {current} of {total}…',
