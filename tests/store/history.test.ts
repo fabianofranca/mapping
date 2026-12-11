@@ -2,13 +2,19 @@ import { effect } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
 import {
   addLayer,
+  createMarking,
   moveContainer,
   moveMarking,
   renameLayer,
+  renameMarking,
   renameProject,
   validateProject,
 } from '../../src/model';
-import { HISTORY_LIMIT, createProjectStore } from '../../src/store/history';
+import {
+  HISTORY_LIMIT,
+  createProjectStore,
+  type ProjectLayout,
+} from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { NOW, emptyProject, sampleProject } from '../model/fixtures';
 
@@ -1023,5 +1029,121 @@ describe('store: the empty-layer rule only runs in apply', () => {
     expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
     expect(store.redo()).toBe(true);
     expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
+  });
+});
+
+// Authorship (stage #4196, decisions 11 to 13): the store stamps after the operation and before the layout.
+describe('store: authorship stamp', () => {
+  const ANA = { name: 'Ana Costa', email: 'ana@example.com' };
+  const STAMP_NOW = '2026-12-10T10:00:00.000Z';
+
+  function stampSetup(
+    author: () => typeof ANA | null = () => ANA,
+    layout?: ProjectLayout,
+  ) {
+    const store = createProjectStore({ now: () => STAMP_NOW, author, layout });
+    let seq = 0;
+    const actions = createProjectActions(store, { newId: () => `id${++seq}` });
+    store.load(sampleProject());
+    return { store, actions };
+  }
+  const marking = (store: ReturnType<typeof createProjectStore>, id: string) => {
+    const found = project(store).markings.find((m) => m.id === id);
+    if (!found) throw new Error(`no marking ${id}`);
+    return found;
+  };
+
+  it('apply stamps a creation and an edit with the author and the clock of the store', () => {
+    const { store, actions } = stampSetup();
+    actions.renameMarking('M1', 'Door');
+    expect(marking(store, 'M1').edited).toEqual({ by: ANA, at: STAMP_NOW });
+    expect(marking(store, 'M1').created).toBeUndefined();
+    const created = actions.createMarking('I1', { x: 5, y: 5, width: 50, height: 50 });
+    expect(created.ok).toBe(true);
+    const fresh = project(store).markings.find((m) => m.created !== undefined);
+    expect(fresh?.created).toEqual({ by: ANA, at: STAMP_NOW });
+    expect(project(store).project.updatedAt).toBe(STAMP_NOW);
+  });
+
+  it('without an author the stamp holds only the date, and an edit drops the previous editor', () => {
+    let who: typeof ANA | null = ANA;
+    const { store, actions } = stampSetup(() => who);
+    actions.renameMarking('M1', 'Door');
+    who = null;
+    actions.renameMarking('M1', 'Door 2');
+    expect(marking(store, 'M1').edited).toEqual({ at: STAMP_NOW });
+  });
+
+  it('moving, resizing and locking never change `edited`', () => {
+    const { store, actions } = stampSetup();
+    actions.moveMarking('M1', 10, 10);
+    actions.setMarkingRect('M1', { x: 1000, y: 1000, width: 900, height: 900 });
+    actions.setMarkingLocked('M1', true);
+    expect(marking(store, 'M1').edited).toBeUndefined();
+  });
+
+  it('a gesture preview never stamps; the final operation stamps once, in one entry', () => {
+    const { store } = stampSetup();
+    const names: unknown[] = [];
+    store.beginGesture();
+    store.updateGesture((p) => renameMarking(p, 'M1', 'Draft'));
+    names.push(store.project.value?.markings.find((m) => m.id === 'M1')?.edited);
+    store.updateGesture((p) => renameMarking(p, 'M1', 'Final'), { final: true });
+    store.commitGesture();
+    expect(names).toEqual([undefined]);
+    expect(marking(store, 'M1').edited).toEqual({ by: ANA, at: STAMP_NOW });
+    expect(store.undo()).toBe(true);
+    expect(marking(store, 'M1').edited).toBeUndefined();
+    expect(store.canUndo.value).toBe(false);
+  });
+
+  it('undo and redo restore the previous authorship', () => {
+    const { store, actions } = stampSetup();
+    actions.renameMarking('M1', 'Door');
+    store.undo();
+    expect(marking(store, 'M1').edited).toBeUndefined();
+    store.redo();
+    expect(marking(store, 'M1').edited).toEqual({ by: ANA, at: STAMP_NOW });
+  });
+
+  it('an apply that changes no content adds no stamp and no entry', () => {
+    const { store } = stampSetup();
+    store.apply((p) => p);
+    expect(store.canUndo.value).toBe(false);
+    // Renaming to the same name changes no content: no stamp.
+    const before = project(store).markings;
+    store.apply((p) => renameMarking(p, 'M1', marking(store, 'M1').name));
+    expect(marking(store, 'M1').edited).toBeUndefined();
+    expect(project(store).markings.map((m) => m.edited)).toEqual(
+      before.map((m) => m.edited),
+    );
+  });
+
+  it('recordEdits: false stamps creations only', () => {
+    const { store } = stampSetup();
+    store.apply(
+      (p) => {
+        const renamed = renameMarking(p, 'M1', 'Door');
+        return createMarking(renamed, {
+          id: 'MX',
+          containerId: 'I1',
+          rect: { x: 5, y: 5, width: 50, height: 50 },
+        });
+      },
+      { recordEdits: false },
+    );
+    expect(marking(store, 'M1').edited).toBeUndefined();
+    expect(marking(store, 'MX').created).toEqual({ by: ANA, at: STAMP_NOW });
+  });
+
+  it('the layout runs on the stamped project', () => {
+    const seen: unknown[] = [];
+    const layout: ProjectLayout = (_before, after) => {
+      seen.push(after.markings.find((m) => m.id === 'M1')?.edited);
+      return after;
+    };
+    const { actions } = stampSetup(() => ANA, layout);
+    actions.renameMarking('M1', 'Door');
+    expect(seen).toEqual([{ by: ANA, at: STAMP_NOW }]);
   });
 });
