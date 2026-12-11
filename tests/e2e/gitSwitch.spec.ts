@@ -52,7 +52,7 @@ async function onDisk(page: Page): Promise<DiskState> {
 }
 
 async function switchTo(page: Page, name: string): Promise<void> {
-  await page.locator('[data-branch-button]').click();
+  await page.locator('[data-history-branch] [data-branch-button]').click();
   await expect(page.locator('[data-branch-picker]')).toBeVisible();
   await page.locator(`[data-branch-row="refs/heads/${name}"]`).click();
 }
@@ -63,7 +63,7 @@ const changesDialog = (page: Page) => page.locator('[data-switch-dialog="changes
 test('a clean switch to another local branch, then Back to the previous one', async ({
   page,
 }) => {
-  await openHistory(page, clean, 3);
+  await openHistory(page, clean, 2);
   await expect(strip(page)).toHaveAttribute('data-history-branch', 'main');
   await switchTo(page, 'docs');
   await expect(strip(page)).toHaveAttribute('data-history-branch', 'docs');
@@ -71,9 +71,8 @@ test('a clean switch to another local branch, then Back to the previous one', as
   await expect(page.locator('[data-switch-progress]')).toHaveCount(0);
   expect(await onDisk(page)).toEqual({ head: 'refs/heads/docs', status: [] });
 
-  const back = page
-    .locator('[data-branch-notice]')
-    .getByRole('button', { name: /^Back to main/ });
+  await expect(page.locator('[data-branch-notice]')).toBeVisible();
+  const back = page.getByRole('status').getByRole('button', { name: /^Back to main/ });
   await expect(back).toBeVisible();
   await back.click();
   await expect(strip(page)).toHaveAttribute('data-history-branch', 'main');
@@ -83,11 +82,14 @@ test('a clean switch to another local branch, then Back to the previous one', as
 test('an uncommitted change in a file the target does not change is taken along', async ({
   page,
 }) => {
-  await openHistory(page, dirty, 3);
+  await openHistory(page, dirty, 2);
   await switchTo(page, 'docs');
   await expect(changesDialog(page)).toBeVisible();
   await changesDialog(page).locator('[data-switch-choice="take-along"]').click();
-  await changesDialog(page).getByRole('button', { name: 'Switch', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Switch', exact: true })
+    .click();
   await expect(changesDialog(page)).toHaveCount(0);
   await expect(strip(page)).toHaveAttribute('data-history-branch', 'docs');
   // The change stays in the working tree, uncommitted, on the new branch.
@@ -98,11 +100,12 @@ test('an uncommitted change in a file the target does not change is taken along'
 });
 
 test('discarding the changes switches to a clean working tree', async ({ page }) => {
-  await openHistory(page, dirty, 3);
+  await openHistory(page, dirty, 2);
   await switchTo(page, 'docs');
   await expect(changesDialog(page)).toBeVisible();
   await changesDialog(page).locator('[data-switch-choice="discard"]').click();
-  await changesDialog(page)
+  await page
+    .getByRole('dialog')
     .getByRole('button', { name: 'Discard and switch', exact: true })
     .click();
   await expect(changesDialog(page)).toHaveCount(0);

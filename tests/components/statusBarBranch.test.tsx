@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { StatusBar } from '../../src/ui/StatusBar';
@@ -84,6 +85,6 @@ describe('the status bar branch item', () => {
     history.set.switching({ branch: 'old', done: 1, total: 4 });
     mocks.history = history;
     bar();
-    expect(item()?.textContent).toContain('Trocando para old…');
+    expect(item()?.textContent).toContain(t('status.switching', { branch: 'old' }));
   });
 });

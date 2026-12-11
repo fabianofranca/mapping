@@ -132,6 +132,8 @@ const ALLOWLIST = [
   // `useAddComponent`: the slot of the new child comes from the drawings of the project that gets written; the shown
   // project of a perspective or of the Proposed view is clipped, so it would leave out the children of the slots.
   'src/ui/useAddComponent.ts',
+  // The switch dialogs (stage #5063, BR4) name the real project in "does not exist in the branch", whatever page or perspective is shown.
+  'src/ui/history/SwitchDialogs.tsx',
 ];
 
 describe('shown project: who reads store.committed/store.project in src/ui and src/app', () => {
