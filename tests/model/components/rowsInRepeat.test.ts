@@ -343,3 +343,279 @@ describe('what stays refused inside a row', () => {
     ).toEqual([]);
   });
 });
+
+// A `polyline` inside a `repeat` (stage #4134, A2): it draws the current row's sub-table; `range: "shared"` puts the
+// series of one `repeat` on one scale.
+describe('a polyline inside a repeat reads the current row’s sub-table', () => {
+  const SERIES = [
+    {
+      name: 'Low',
+      color: '#f00',
+      points: [
+        { day: 0, value: 0 },
+        { day: 1, value: 5 },
+        { day: 2, value: 10 },
+      ],
+    },
+    {
+      name: 'High',
+      color: '#00f',
+      points: [
+        { day: 0, value: 50 },
+        { day: 1, value: 75 },
+        { day: 2, value: 100 },
+      ],
+    },
+  ];
+
+  const chart = (extra: Raw = {}): Raw => ({
+    type: 'polyline',
+    field: 'points',
+    x: { $field: 'day' },
+    y: { $field: 'value' },
+    width: 100,
+    height: 100,
+    stroke: { color: { $field: 'color' }, width: 1 },
+    ...extra,
+  });
+
+  const seriesRepeat = (line: Raw, extra: Raw = {}): Raw => ({
+    type: 'repeat',
+    field: 'series',
+    template: { type: 'frame', children: [line] },
+    ...extra,
+  });
+
+  /** The `d` of every line path, in drawing order. */
+  function lines(root: FrameNode): string[] {
+    const out: string[] = [];
+    const visit = (node: SceneNode): void => {
+      if (node.type === 'path' && node.id.endsWith('/line')) out.push(node.d);
+      if (node.type === 'frame' || node.type === 'group')
+        for (const child of node.children) visit(child);
+    };
+    visit(root);
+    return out;
+  }
+
+  it('draws one line per series, each with its own range by default and with "own"', () => {
+    for (const range of [{}, { range: 'own' }]) {
+      const out = lines(
+        draw(component(seriesRepeat(chart(range))), { series: SERIES }).root,
+      );
+      expect(out).toEqual(['M0 100 L50 50 L100 0', 'M0 100 L50 50 L100 0']);
+    }
+  });
+
+  it('"shared" maps every series through the min and max of all of them', () => {
+    const out = lines(
+      draw(component(seriesRepeat(chart({ range: 'shared' }))), { series: SERIES }).root,
+    );
+    expect(out).toEqual(['M0 100 L50 95 L100 90', 'M0 50 L50 25 L100 0']);
+  });
+
+  it('a declared bound stays and only the other three are filled', () => {
+    const out = lines(
+      draw(component(seriesRepeat(chart({ range: 'shared', yMin: 50 }))), {
+        series: SERIES,
+      }).root,
+    );
+    // yMin 50 (declared), yMax 100 (shared): the low series falls below the box.
+    expect(out[1]).toBe('M0 100 L50 50 L100 0');
+    expect(out[0]).toBe('M0 200 L50 190 L100 180');
+  });
+
+  it('the expansion writes the literal bounds into each row’s copy', () => {
+    const expanded = expandRepeats(component(seriesRepeat(chart({ range: 'shared' }))), {
+      series: SERIES,
+    });
+    const found: Raw[] = [];
+    const visit = (node: Raw): void => {
+      if (node.type === 'polyline') found.push(node);
+      for (const child of (node.children ?? []) as Raw[]) visit(child);
+    };
+    visit(expanded.component.template as unknown as Raw);
+    expect(found.map((n) => [n.xMin, n.xMax, n.yMin, n.yMax])).toEqual([
+      [0, 2, 0, 100],
+      [0, 2, 0, 100],
+    ]);
+  });
+
+  it('a series with no valid point does not move the shared range', () => {
+    const out = lines(
+      draw(component(seriesRepeat(chart({ range: 'shared' }))), {
+        series: [
+          ...SERIES,
+          { name: 'Gaps', color: '#0f0', points: [{ day: 0, value: null }] },
+        ],
+      }).root,
+    );
+    expect(out).toEqual(['M0 100 L50 95 L100 90', 'M0 50 L50 25 L100 0']);
+  });
+
+  it('nested twice, the shared range is per chart (the nearest repeat, in the current outer row)', () => {
+    const inner = seriesRepeat(chart({ range: 'shared' }), { field: 'series' });
+    const outer: Raw = {
+      type: 'repeat',
+      field: 'charts',
+      template: { type: 'frame', children: [inner] },
+    };
+    const out = lines(
+      draw(component(outer), {
+        charts: [
+          { name: 'A', series: SERIES },
+          { name: 'B', series: [SERIES[0]!] },
+        ],
+      }).root,
+    );
+    expect(out).toEqual([
+      'M0 100 L50 95 L100 90',
+      'M0 50 L50 25 L100 0',
+      // The second chart holds only the low series: its own range, not the first chart's.
+      'M0 100 L50 50 L100 0',
+    ]);
+  });
+
+  it('x and y read the inner row first; an outer column and the type fields still resolve; $index is the point’s', () => {
+    const out = draw(
+      component(
+        seriesRepeat(
+          chart({
+            x: { $field: '$index' },
+            // `value` is a column of the points AND a type field; `scale` is a type field; `bias` an outer column.
+            y: { $mul: [{ $field: 'value' }, { $field: 'scale' }, { $field: 'bias' }] },
+            stroke: { color: { $field: 'color' }, width: 1 },
+          }),
+        ),
+      ),
+      {
+        value: 999,
+        scale: 2,
+        series: [
+          {
+            color: '#f00',
+            bias: 1,
+            points: [{ value: 0 }, { value: 5 }],
+          },
+          {
+            color: '#00f',
+            bias: 3,
+            points: [{ value: 0 }, { value: 5 }],
+          },
+        ],
+      },
+    );
+    // Both series map through their own range (0..10 and 0..30), so the shapes are equal; the stroke is the row's.
+    expect(lines(out.root)).toEqual(['M0 100 L100 0', 'M0 100 L100 0']);
+    const strokes: string[] = [];
+    const visit = (node: SceneNode): void => {
+      if (node.type === 'path' && node.id.endsWith('/line'))
+        strokes.push(JSON.stringify(node.stroke?.paints ?? []));
+      if (node.type === 'frame' || node.type === 'group') node.children.forEach(visit);
+    };
+    visit(out.root);
+    expect(strokes).toHaveLength(2);
+    expect(strokes[0]).not.toBe(strokes[1]);
+  });
+
+  it('x and y of a series that uses an outer max read the outer column per row', () => {
+    const out = lines(
+      draw(
+        component(
+          seriesRepeat(
+            chart({
+              range: 'own',
+              stroke: { color: '#000', width: 1 },
+              y: { $field: 'value' },
+              yMax: { $field: 'max' },
+              yMin: 0,
+            }),
+          ),
+        ),
+        {
+          series: [
+            {
+              max: 10,
+              points: [
+                { day: 0, value: 0 },
+                { day: 1, value: 10 },
+              ],
+            },
+            {
+              max: 20,
+              points: [
+                { day: 0, value: 0 },
+                { day: 1, value: 10 },
+              ],
+            },
+          ],
+        },
+      ).root,
+    );
+    expect(out).toEqual(['M0 100 L100 0', 'M0 100 L100 50']);
+  });
+
+  it('a negative gap equal to the row height overlays the series in one box', () => {
+    const out = draw(component(seriesRepeat(chart({ range: 'shared' }), { gap: -100 })), {
+      series: SERIES,
+    });
+    const ys: number[] = [];
+    const visit = (node: SceneNode): void => {
+      if (node.type === 'frame' && node.children.some((c) => c.type === 'group'))
+        ys.push(node.y);
+      if (node.type === 'frame') node.children.forEach(visit);
+    };
+    visit(out.root);
+    expect(ys).toHaveLength(2);
+    expect(ys[0]).toBe(ys[1]);
+  });
+
+  it('"shared" outside a repeat draws as "own"', () => {
+    const top = lines(
+      draw(
+        component({
+          ...chart({ range: 'shared', stroke: { color: '#000', width: 1 } }),
+          field: 'points',
+        }),
+        { points: SERIES[1]!.points },
+      ).root,
+    );
+    expect(top).toEqual(['M0 100 L50 50 L100 0']);
+  });
+});
+
+describe('the parser around a polyline in a row', () => {
+  const parse = (template: Raw) =>
+    parseComponent({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'p',
+      name: 'P',
+      size: { width: 10, height: 10 },
+      template: { type: 'frame', children: [template] },
+    });
+  const row = (children: Raw[]): Raw => ({
+    type: 'repeat',
+    field: 'series',
+    template: { type: 'frame', children },
+  });
+  const line: Raw = { type: 'polyline', field: 'points', y: { $field: 'value' } };
+
+  it('accepts a polyline at every level and refuses a slot', () => {
+    const nested = row([row([line])]);
+    expect(parse(nested).ok).toBe(true);
+    const refused = parse(row([{ type: 'slot' }]));
+    expect(refused.ok).toBe(false);
+  });
+
+  it('range both and range by expression are expected one of: own, shared', () => {
+    for (const range of ['both', { $field: 'mode' }]) {
+      const parsed = parse(row([{ ...line, range }]));
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok)
+        expect(
+          parsed.errors.some((e) => e.endsWith('range: expected one of: own, shared')),
+        ).toBe(true);
+    }
+  });
+});

@@ -1844,7 +1844,18 @@ function checkNode(
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
     path: ['d', 'viewBox', 'fillRule', 'mirror'],
-    polyline: ['field', 'x', 'y', 'xMin', 'xMax', 'yMin', 'yMax', 'curve', 'mirror'],
+    polyline: [
+      'field',
+      'x',
+      'y',
+      'xMin',
+      'xMax',
+      'yMin',
+      'yMax',
+      'range',
+      'curve',
+      'mirror',
+    ],
     slot: ['label', 'layout', 'clip', 'provide', 'id', 'fallback', 'childOverflow'],
     repeat: [
       'field',
@@ -2279,10 +2290,10 @@ function isPathExpression(src: unknown): boolean {
 const POLYLINE_NUMBER_KEYS = ['x', 'y', 'xMin', 'xMax', 'yMin', 'yMax'];
 
 /**
- * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `curve`
- * (`linear` or `smooth`) and `mirror` optional. Whether `field` is a `table` of the type and what
+ * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `range`
+ * (the literal `own` or `shared`), `curve` (`linear` or `smooth`) and `mirror` optional. Whether `field` is a `table` of the type and what
  * `x` and `y` read is level 2's business (`library.polylineNotTable`); the sizes refuse `hug`
- * (see `checkNodeSizes`) and the nesting inside a `repeat` is refused by `checkRepeat`.
+ * (see `checkNodeSizes`); inside a `repeat` it is valid at any level.
  */
 function checkPolyline(value: Rec, path: string, out: Ctx): void {
   if (!('field' in value)) add(out, join(path, 'field'), 'required field');
@@ -2290,6 +2301,7 @@ function checkPolyline(value: Rec, path: string, out: Ctx): void {
   if (!('y' in value)) add(out, join(path, 'y'), 'required field');
   for (const key of POLYLINE_NUMBER_KEYS)
     if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
+  if ('range' in value) oneOf(['own', 'shared'])(value.range, join(path, 'range'), out);
   if ('curve' in value)
     checkExpr(value.curve, join(path, 'curve'), oneOf(['linear', 'smooth']), out);
   if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
@@ -2372,7 +2384,7 @@ function checkRepeatLayout(value: Rec, path: string, out: Ctx): void {
     add(out, join(path, 'layout.type'), 'repeat.layout: use row, column or grid');
 }
 
-/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `slot` or `polyline`; a `repeat` nests from version 4). */
+/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `slot`; a `repeat` nests from version 4). */
 function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
@@ -2402,7 +2414,7 @@ function checkRowTemplateRootKeys(template: unknown, at: string, out: Ctx): void
 }
 
 /**
- * The `slot`s and `polyline`s in a row's template, without entering the `template` of a nested
+ * The `slot`s in a row's template (a `polyline` is valid there from stage #4134), without entering the `template` of a nested
  * `repeat`: its own `checkRepeat` already reports what is inside (only once). A nested `repeat` is valid
  * from formatVersion 4 (`nestedRepeatIssues`).
  */
@@ -2412,8 +2424,7 @@ function forbiddenInRepeat(
   found: { path: string; type: string }[] = [],
 ): { path: string; type: string }[] {
   if (!isRecord(node)) return found;
-  if (node.type === 'slot' || node.type === 'polyline')
-    found.push({ path: join(path, 'type'), type: node.type });
+  if (node.type === 'slot') found.push({ path: join(path, 'type'), type: node.type });
   if (node.type !== 'repeat' && Array.isArray(node.children))
     node.children.forEach((child: unknown, i) =>
       forbiddenInRepeat(child, `${join(path, 'children')}[${i}]`, found),
