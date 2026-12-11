@@ -5,11 +5,15 @@ import {
   droppedNoteOrigin,
   reviewKey,
   type ProposalNote,
+  type ProposalPerson,
   type ReviewTarget,
 } from '../../model';
+import { locale } from '../../store/settings';
 import { TextArea } from '../controls';
 import { useEditor } from '../EditorContext';
 import { droppedChangeSummary } from './changeText';
+import { PersonTag } from './DeciderFaces';
+import { formatFullDate } from './format';
 import { useDecidable, useReviewNames } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
@@ -128,6 +132,16 @@ function DroppedOrigin({ noteId }: { readonly noteId: string }) {
   return <p class="muted">{t('review.revised.droppedNote', { summary })}</p>;
 }
 
+/** The face, name and date of whoever wrote the current text of a note (formatVersion 19). */
+function NoteAuthor({ by, at }: { readonly by: ProposalPerson; readonly at: string }) {
+  return (
+    <p class="review-note-author">
+      <PersonTag by={by} />
+      <span class="muted">{formatFullDate(at, locale.value)}</span>
+    </p>
+  );
+}
+
 interface NoteFieldProps {
   readonly target: ReviewTarget;
   /** The field was opened by the note button (even without a note yet). */
@@ -158,6 +172,7 @@ export function NoteField({
     <div class="review-note-field">
       {list.map((note, i) => (
         <Fragment key={note?.id ?? 'new'}>
+          {note?.by && <NoteAuthor by={note.by} at={note.at} />}
           {note && <DroppedOrigin noteId={note.id} />}
           <NoteArea
             target={target}

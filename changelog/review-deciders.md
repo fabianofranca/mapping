@@ -3,6 +3,7 @@
 ## Adicionado
 
 - The review records who decided, applied and wrote each note: every decision, batch decision, note, apply and quick accept carries the effective identity (`by`), and a Proposals row knows its deciders (`ProposalRow.deciders`). With no identity the review writes exactly as before.
+- The review shows that person's face: "Accepted by …" / "Rejected by …" in the change popover (a merge proposal says "Theirs taken by …" / "Ours kept by …"), the closed line "Accepted on … by … · applied on … by …", a face next to ✓ ✕ in What changes, "Reviewed by" at the proposal level, the deciders' faces on each Proposals row and the author of each note. A proposal without `by` looks as before.
 
 ## Alterado
 
