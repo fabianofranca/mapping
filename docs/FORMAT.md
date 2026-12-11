@@ -72,7 +72,7 @@ per project). The `backups/` folder is not part of the project: the exported zip
       "needsReview": false,
       "locked": false,
       "floating": false,
-      "source": { "system": "figma", "id": "12:34", "url": null }
+      "source": { "system": "design-tool", "id": "12:34", "url": null }
     }
   ],
   "perspectives": [],
@@ -451,7 +451,7 @@ a re-export recognizes the same elements (e.g. the same container or the same co
 from a design tool) and proposes only what changed.
 
 ```json
-"source": { "system": "figma", "id": "12:34", "url": "https://www.figma.com/design/abc?node-id=12-34" }
+"source": { "system": "design-tool", "id": "12:34", "url": "https://design.example/file/abc?node=12-34" }
 ```
 
 | Field    | Type             | Description                                                           |
@@ -500,7 +500,7 @@ a re-export recognizes the same elements (e.g. the same container or the same co
 from a design tool) and proposes only what changed.
 
 ```json
-"source": { "system": "figma", "id": "12:34", "url": "https://www.figma.com/design/abc?node-id=12-34" }
+"source": { "system": "design-tool", "id": "12:34", "url": "https://design.example/file/abc?node=12-34" }
 ```
 
 | Field    | Type             | Description                                                           |

@@ -1,6 +1,6 @@
 // Signature sheet `mapping-signature` (formatVersion 1; stage #1079, decision 4): the
 // signature of a component (parameters of a `@Composable` function, the `init` of a SwiftUI
-// view, the properties of a Figma component) in a neutral form. Types only: no browser,
+// view, the properties of a design-tool component) in a neutral form. Types only: no browser,
 // reusable by the MCP server and by the extractor.
 
 export const SIGNATURE_FORMAT = 'mapping-signature';
@@ -45,7 +45,7 @@ export interface SignatureParam {
   readonly name: string;
   /** Swift's external label; `_` is positional. */
   readonly label?: string;
-  /** The parameter's id in the source (the `#<id>` suffix of the name in Figma). */
+  /** The parameter's id in the source (the `#<id>` suffix of the name in a design tool). */
   readonly id?: string;
   readonly role: SignatureRole;
   /** The type's text in the source, normalized only for whitespace. */
@@ -100,6 +100,6 @@ export interface Signature {
   readonly source: SignatureSource;
   /** In the source's order. */
   readonly params: readonly SignatureParam[];
-  /** Documentation per parameter name (KDoc `@param`, `///`, Figma's `description`). */
+  /** Documentation per parameter name (KDoc `@param`, `///`, a design tool's `description`). */
   readonly doc?: Readonly<Record<string, string>>;
 }

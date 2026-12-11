@@ -184,3 +184,46 @@ describe('a reference to a person or mentions field', () => {
     expect(linkedTo('body', `Ask @[${ANA}]`).link).toBe(`Ask @[${ANA}]`);
   });
 });
+
+describe('the reserved mention values (stage #4537, MC1, decision 2)', () => {
+  const TEXT = `Ask @[${ANA}] and @[x@y.z]`;
+
+  function faces(values: Record<string, unknown>): readonly Record<string, unknown>[] {
+    return values['$mentionFaces'] as readonly Record<string, unknown>[];
+  }
+
+  it('keeps #4149 unchanged in the field value', () => {
+    expect(draw(card({ summary: TEXT }), WITH_ANA).summary).toBe('Ask @Ana and @x@y.z');
+  });
+
+  it('holds the stored text in $mentionText.<key>', () => {
+    expect(draw(card({ summary: TEXT }), WITH_ANA)['$mentionText.summary']).toBe(TEXT);
+  });
+
+  it('has one face row per email, in order of first appearance, deduplicated by the normalized email', () => {
+    const text = `@[x@y.z] @[${ANA}] @[X@Y.z] @[${ANA}]`;
+    const rows = faces(draw(card({ summary: text }), WITH_ANA));
+    expect(rows.map((r) => r.email)).toEqual(['x@y.z', ANA]);
+    expect(rows[1]).toMatchObject({ name: 'Ana', initials: 'A' });
+    expect(Object.keys(rows[0] as object).sort()).toEqual(
+      ['color', 'email', 'initials', 'name', 'person', 'photo'].sort(),
+    );
+  });
+
+  it('adds nothing for a mentions field with no mention', () => {
+    const values = draw(card({ summary: 'Nobody here' }), WITH_ANA);
+    expect(Object.keys(values).filter((k) => k.startsWith('$mention'))).toEqual([]);
+  });
+
+  it('adds nothing for a field without mentions holding the same text', () => {
+    const values = draw(card({ body: TEXT }), WITH_ANA);
+    expect(Object.keys(values).filter((k) => k.startsWith('$mention'))).toEqual([]);
+  });
+
+  it("equals today's result for every other field when no people are given", () => {
+    const values = draw(card({ owner: ANA, body: 'plain' }));
+    expect(Object.keys(values).filter((k) => k.startsWith('$mention'))).toEqual([]);
+    expect(values.owner).toBe(ANA);
+    expect(values.body).toBe('plain');
+  });
+});

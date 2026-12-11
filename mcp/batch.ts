@@ -2873,6 +2873,7 @@ class Batch {
       input: { project: { name: this.loaded.location.name } },
       catalog: this.catalog,
       measure: this.measurer,
+      people: this.people,
       page,
       labels: {
         markingLabel: (p, id) => this.markingLabel(p, id),
@@ -3019,6 +3020,7 @@ class Batch {
         setValues: (p, annotationId, values) =>
           setBatchValues(this.annotationRefs(), p, annotationId, values, rowAliases),
       },
+      people: this.people,
     };
   }
 

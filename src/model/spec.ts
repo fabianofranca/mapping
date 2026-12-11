@@ -55,6 +55,7 @@ import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign'
 import { checkPatterns, type SpecPattern } from './specPatterns';
 import { checkUsage, type SpecUsage } from './specUsage';
 import { checkArrows, type SpecArrows } from './specArrows';
+import { checkInlineFormats, type SpecInlineFormat } from './inlineFormats';
 import {
   STYLES_VERSION,
   checkStyles,
@@ -204,6 +205,11 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 38 is 37 plus `notes` on a type (stage #4355: a package `.md` that is the free section of the
 // component page of the Catalog), the `notes` section id and `catalogPage.notesTitle`, all kept as written
 // and outside the version contract too (see `catalogPage.ts`).
+// version 39 is 38 plus the `person` field type and `mentions` on a top-level `string` field (stage #4149).
+// version 40 is 39 plus two additions of the delivery #4300, both drawing only and outside the version contract:
+// the arrow look on a type that applies to arrows (`arrows` with `start`, the new markers, `color` and `variants`;
+// see `specArrows.ts`, `ARROW_LOOKS_VERSION`) and `inlineFormats` at the root (the tag tables of a marked-up text;
+// see `inlineFormats.ts`, `INLINE_FORMATS_VERSION`, an alias of the same number).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -216,11 +222,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 39;
+export const SPEC_FORMAT_VERSION = 40;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -333,7 +339,7 @@ export type SpecCodeMap = Record<string, SpecCode>;
 
 /**
  * Element of an external system that an annotation type corresponds to (v3), e.g.
- * `{ system: "figma", name: "DS/Button" }`. Has `id`, `name` or both. Up to v21 `slot` and
+ * `{ system: "design-tool", name: "DS/Button" }`. Has `id`, `name` or both. Up to v21 `slot` and
  * `ignore` (v4) only apply to a system declared in `origins`; from v22 they stand for any
  * system, as plain data for the file format plugins.
  */
@@ -353,7 +359,7 @@ export interface SpecTypeSource {
 }
 
 /**
- * Origin property of a field (v3), e.g. `{ system: "figma", name: "Style" }`.
+ * Origin property of a field (v3), e.g. `{ system: "design-tool", name: "Style" }`.
  * `values` (only on `enum`) translates the origin value into one of the `options`. In a system
  * declared in `origins` (v4 to v21), `path` applies (the path of the value in the external node's
  * `props`, required) and `name` is only the display name; in the others, `name` is required and
@@ -816,6 +822,8 @@ export interface Spec {
   patterns?: SpecPattern[];
   /** The Catalog's component page layout, as written (`formatVersion` 33 only; checked by `checkCatalogPage`). */
   catalogPage?: SpecCatalogPage;
+  /** The inline text formats, as written (`formatVersion` 40 only; checked by `checkInlineFormats`). */
+  inlineFormats?: SpecInlineFormat[];
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -3747,6 +3755,8 @@ export const specSchema = z
     patterns: z.unknown().optional(),
     // Validated by `checkCatalogPage` (the version, the shape and each list item), in superRefine.
     catalogPage: z.unknown().optional(),
+    // Validated by `checkInlineFormats` (the version, the shapes and each tag), in superRefine.
+    inlineFormats: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3967,8 +3977,9 @@ export const specSchema = z
     checkUsage(spec, ctx);
     checkPatterns(spec, ctx);
     checkCatalogPage(spec, ctx);
+    checkInlineFormats(spec, ctx);
     checkStyles(spec, ctx, checkStyleValue);
-    checkArrows(spec, ctx);
+    checkArrows(spec, ctx, colorIssueOf);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });

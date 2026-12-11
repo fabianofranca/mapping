@@ -123,7 +123,7 @@ export type Paint =
   | {
       /**
        * Image, with two sources that do not mix. `src` is only the embedded image (`data:`),
-       * a legacy of the lab and the Figma/SVG converters. `url` is the remote URL coming from the
+       * a legacy of the lab and the design-tool/SVG converters. `url` is the remote URL coming from the
        * component's `image` node: the model never downloads it nor applies the policy (whoever
        * draws decides). Without a ready or allowed image, the renderer draws a placeholder.
        */
@@ -150,7 +150,7 @@ export type Paint =
 export interface Stroke {
   readonly paints: readonly Paint[];
   readonly width: number;
-  /** Figma aligns the stroke inside, centered or outside; SVG is always `center`. */
+  /** Design tools align the stroke inside, centered or outside; SVG is always `center`. */
   readonly align: 'inside' | 'center' | 'outside';
   readonly dash?: readonly number[];
   /**
@@ -289,7 +289,7 @@ interface NodeBase {
 
 export interface FrameNode extends NodeBase {
   readonly type: 'frame';
-  /** Clips the children to its own box (Figma: `clipsContent`). */
+  /** Clips the children to its own box (design tools: `clipsContent`). */
   readonly clip: boolean;
   /**
    * Clip larger than the box, when the `outside`/`center` stroke or the frame's shadow (or a
@@ -378,6 +378,21 @@ export interface SceneTextRun {
    * and leaves its box empty.
    */
   readonly icon?: GroupNode;
+  /**
+   * A mention chip's avatar (stage #4537): a circle of `diameter` px, 2 px from the chip's left edge and
+   * centered on its height, drawn before the name (the name starts at the run's `padding` horizontal).
+   * `initials` go on `color` (white, the run's family, weight 700, 0.45 × the diameter) unless `photo` is
+   * set and the host has that person's photo, which covers the circle. `person` (the profile id) and `photo`
+   * (its file name) are empty without a profile or a photo. A renderer that does not know it leaves the
+   * chip's background and name.
+   */
+  readonly avatar?: {
+    readonly initials: string;
+    readonly color: string;
+    readonly diameter: number;
+    readonly person: string;
+    readonly photo: string;
+  };
 }
 
 export interface TextNode extends NodeBase {

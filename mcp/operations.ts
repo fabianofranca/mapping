@@ -98,7 +98,7 @@ const name = z.string().nullable().describe('Name; empty or `null` removes the n
 const externalSource = shared(
   z
     .object({
-      system: z.string().describe('Source system (free text, e.g. "figma").'),
+      system: z.string().describe('Source system (free text, e.g. "design-tool").'),
       id: z.string().describe('Id of the element in the source system.'),
       url: z
         .string()

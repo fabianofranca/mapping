@@ -614,13 +614,13 @@
   border-radius: var(--radius-md);
 }
 
-/* The drag image of a Palette type: a chip with the name, kept off the screen (the browser takes
-   its snapshot at dragstart) and removed right after (src/ui/PaletteDragGhost.tsx). */
+/* The drag chip of a Palette type: a live chip with the name, drawn under the pointer (its transform is
+   set on every move) and removed when the drag ends (src/ui/PaletteDragGhost.tsx, src/app/paletteDrag.ts). */
 .palette-drag-ghost {
   position: fixed;
   top: 0;
   left: 0;
-  transform: translate(-100%, -100%);
+  z-index: var(--z-popover);
   pointer-events: none;
   display: inline-flex;
   align-items: center;

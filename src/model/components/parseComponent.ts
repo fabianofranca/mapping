@@ -23,6 +23,7 @@ import {
   rowScopeKeys,
   isBranchingTemplate,
   isMarkdownItem,
+  isMarkupItem,
   isRunsTable,
   MARKDOWN_STYLE_KEYS,
   runItemRuns,
@@ -1578,6 +1579,7 @@ function checkIconRun(value: Rec, path: string, out: Ctx): void {
 /** A `runs` run: `text` required and the style, each key with a literal or expression; or an icon run. */
 function checkRun(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object (run)');
+  if (isMarkupItem(value)) return add(out, path, MARKUP_NOT_A_RUN);
   if ('icon' in value) return checkIconRun(value, path, out);
   checkKeys(value, RUN_KEYS, path, out);
   if ('text' in value) checkExpr(value.text, join(path, 'text'), checkTextOrNumber, out);
@@ -1614,12 +1616,56 @@ function checkMarkdownStyle(value: unknown, path: string, out: Ctx): void {
   checkRunStyleValues(value, path, out);
 }
 
+/**
+ * The problems of an inline format tag's `style` (specialization root `inlineFormats`, delivery #4300 phase B1): the
+ * same keys and value checks as a `markdown` style object, so no second copy of the run rules. Paths are relative to
+ * `path`.
+ */
+export function inlineTagStyleIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  checkMarkdownStyle(value, path, out);
+  return out.issues;
+}
+
+/** The problems of an inline format tag's `icon` (an icon run: `icon` required, `color`, `size`, `baselineShift`). */
+export function inlineTagIconIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  if (!isRecord(value)) add(out, path, 'expected an object');
+  else {
+    checkIconRun(value, path, out);
+    if (!('icon' in value)) add(out, join(path, 'icon'), 'required field');
+  }
+  return out.issues;
+}
+
+/** The problems of an inline format tag's `before` or `after`: a text expression (a number becomes text). */
+export function inlineTagTextIssues(value: unknown, path: string): ComponentIssue[] {
+  const out: Ctx = { issues: [], refs: null };
+  checkExpr(value, path, checkTextOrNumber, out);
+  return out.issues;
+}
+
 /** A `markdown` run item (v4): `markdown` (a text expression, required) and the four optional style objects. */
 function checkMarkdownItem(value: Rec, path: string, out: Ctx): void {
   checkKeys(value, ['markdown', ...MARKDOWN_STYLE_KEYS], path, out);
   checkExpr(value.markdown, join(path, 'markdown'), checkTextOrNumber, out);
   for (const key of MARKDOWN_STYLE_KEYS)
     if (key in value) checkMarkdownStyle(value[key], join(path, key), out);
+}
+
+const MARKUP_NOT_A_RUN = 'markup is not a run: use it in runs';
+
+/** The id of an inline format: lowercase letters, digits and hyphens, as `inlineFormats[].id` declares it. */
+const INLINE_FORMAT_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+/** A `markup` run item (v4): `markup` (a text expression) and `format` (a literal id of an inline format), both required. */
+function checkMarkupItem(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['markup', 'format'], path, out);
+  checkExpr(value.markup, join(path, 'markup'), checkTextOrNumber, out);
+  const at = join(path, 'format');
+  if (!('format' in value)) add(out, at, 'required field');
+  else if (typeof value.format !== 'string' || !INLINE_FORMAT_ID.test(value.format))
+    add(out, at, 'expected the literal id of an inline format');
 }
 
 /** A result of a branching runs table `template`: a run; a nested `$switch` or `$if` is not one. */
@@ -1673,6 +1719,7 @@ function checkRuns(value: unknown, path: string, out: Ctx): void {
   value.forEach((item: unknown, i) => {
     const at = `${path}[${i}]`;
     if (isMarkdownItem(item)) checkMarkdownItem(item as unknown as Rec, at, out);
+    else if (isMarkupItem(item)) checkMarkupItem(item as unknown as Rec, at, out);
     else if (isRunsTable(item)) checkRunsTable(item as unknown as Rec, at, out);
     else checkRun(item, at, out);
   });

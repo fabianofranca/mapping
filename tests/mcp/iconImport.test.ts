@@ -23,7 +23,7 @@ const PACKAGE = 'tests/fixtures/icons';
 /** The fixtures that convert (every one but the `transform` error), in name order. */
 const GOOD = [
   'icon-current-color',
-  'icon-figma-evenodd',
+  'icon-evenodd-export',
   'icon-flag',
   'icon-shapes',
   'icon-stroked',
@@ -356,7 +356,7 @@ describe('import_icons: gradients (stage #2847, SG1)', () => {
     const lib = library((set) => {
       set.formatVersion = 2;
     });
-    const file = svgFile('sg-evenodd.svg', 'icon-figma-evenodd');
+    const file = svgFile('sg-evenodd.svg', 'icon-evenodd-export');
     const result = ok(await mcp.call<Imported>('import_icons', { path: lib, svg: file }));
     expect(result.formatVersion).toBe(3);
   });

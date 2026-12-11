@@ -146,7 +146,6 @@ export const specMessages = {
   'spec.arrowOnlyNoComponent': 'an arrow-only type cannot have a component',
   'spec.arrowOnlyNoFloating': 'an arrow-only type cannot have floating',
   'spec.arrowOnlyNoDecorative': 'an arrow-only type cannot have decorative',
-  'spec.arrowOnlyNoArrows': 'an arrow-only type cannot have arrows',
   'spec.decorativeFloating': 'a decorative type cannot also be floating',
   'spec.decorativeStructural': 'a decorative type cannot also be structural',
   'spec.appliesToInvalid': '"{value}" is invalid; use "marking" or "arrow"',
@@ -434,12 +433,31 @@ export const specMessages = {
   'spec.usageRelatedSelf': 'a type cannot be related to itself',
   'spec.appearanceOnRef': 'a ref field takes no appearance: it is never part of a style',
   'spec.styleListShape': 'must be a list of styles',
-  // `arrows` on a type (`formatVersion` 36)
-  'spec.arrowsShape': 'must be an object with "line" and/or "end"',
-  'spec.arrowsEmpty': 'cannot be empty; declare "line" and/or "end"',
+  // `arrows` on a type (`formatVersion` 36; 40 for an arrow type, `start`, `color`, `variants`, the new markers)
+  'spec.arrowsShape':
+    'must be an object with "line", "start", "end", "color" and/or "variants"',
+  'spec.arrowsEmpty':
+    'cannot be empty; declare "line", "start", "end", "color" or "variants"',
   'spec.arrowsKeyUnknown': 'unknown key: {key}',
   'spec.arrowsLineInvalid': 'must be "solid" or "dashed"',
-  'spec.arrowsEndInvalid': 'must be "arrow", "dot" or "none"',
+  'spec.arrowsMarkerInvalid':
+    'must be "none", "arrow", "open-arrow", "hollow-triangle", "diamond", "hollow-diamond" or "dot"',
+  'spec.arrowsColorInvalid': 'must be "#RRGGBB" or { "$token": "<name>" }',
+  'spec.arrowsVariantsShape':
+    'must be an object with "field" (an enum field of the type) and "cases"',
+  'spec.arrowsCaseEmpty': 'empty case: declare line, start, end or color',
+  // `inlineFormats` at the root (`formatVersion` 40, delivery #4300, phase B1)
+  'spec.inlineFormatsShape': 'must be a list of inline formats',
+  'spec.inlineKeyUnknown': 'unknown key: {key}',
+  'spec.inlineIdInvalid':
+    'must be lowercase letters, digits and hyphens, starting with a letter or a digit',
+  'spec.inlineIdRepeated': 'inline format "{id}" repeated',
+  'spec.inlineDelimiters':
+    'must be two distinct single characters, not letters, digits, "/", "=", quotes or whitespace',
+  'spec.inlineTagName':
+    'tag names are lowercase letters, digits, "_" and "-", starting with a letter',
+  'spec.inlineIconAlone': 'icon goes alone in a tag',
+  'spec.inlineNotAvailable': 'not available in an inline format: {name}',
   'spec.styleNameRepeated': 'the style "{name}" is repeated',
   'spec.styleRefValue': 'a "ref" field takes no value in a style',
   'spec.designSeverity': 'must be "must" or "should"',

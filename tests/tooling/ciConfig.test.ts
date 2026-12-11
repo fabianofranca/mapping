@@ -1040,9 +1040,11 @@ describe('passo "Tamanho do dist/index.html"', () => {
     expect(step).toContain('abaixo de 2 KiB: enxugue antes de subir o teto');
   });
 
-  it('keeps the ::error with the usual sentence', () => {
+  it('never fails the job: no ::error and no exit 1 (#4975)', () => {
+    expect(step).not.toContain('::error');
+    expect(step).not.toContain('exit 1');
     expect(step).toContain(
-      '::error file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes.',
+      '::warning file=dist/index.html::$size bytes, acima do orçamento de $INDEX_HTML_MAX_BYTES bytes.',
     );
   });
 
@@ -1053,7 +1055,7 @@ describe('passo "Tamanho do dist/index.html"', () => {
 });
 
 // Stage #1614 (decision 2) and stage #1594 (decision 5): the step's `run:`, extracted from ci.yml and run
-// with `bash`, finds the ceiling only in the JSON; without it (ref older than stage #1614) or with it invalid, it errors.
+// with `bash`, finds the ceiling only in the JSON; above it, without it or with it invalid, it warns and exits 0 (#4975).
 describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stage #1614)', () => {
   const build = jobOf(ci, 'build');
   const stepAt = build.indexOf('- name: Tamanho do dist/index.html');
@@ -1112,15 +1114,18 @@ describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stag
     expect(r.summary).toContain(`Margin: ${JSON_CEILING - SIZE} bytes`);
   });
 
-  it('with the JSON, above the ceiling: exits with 1 and the usual ::error', () => {
+  it('with the JSON, above the ceiling: exits with 0 and the ::warning with the size and the ceiling', () => {
     const r = runStep(withJson(SIZE - 1));
-    expect(r.status).toBe(1);
+    expect(r.status).toBe(0);
     expect(r.out).toContain(
-      `::error file=dist/index.html::${SIZE} bytes, acima do orçamento de ${SIZE - 1} bytes.`,
+      `::warning file=dist/index.html::${SIZE} bytes, acima do orçamento de ${SIZE - 1} bytes.`,
     );
+    expect(r.out).not.toContain('::error');
+    expect(r.summary).toContain(`Margin: -1 bytes`);
+    expect(r.out).not.toContain('abaixo de 2 KiB');
   });
 
-  it('without the JSON and with an old ci.yml: exits with 1 and the ::error that says to bring in main', () => {
+  it('without the JSON and with an old ci.yml: exits with 0 and the ::warning that says to bring in main', () => {
     const r = runStep((dir) => {
       mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
       writeFileSync(
@@ -1128,24 +1133,26 @@ describe('passo "Tamanho do dist/index.html": where the ceiling comes from (stag
         'jobs:\n  build:\n    env:\n      # Budget.\n      INDEX_HTML_MAX_BYTES: 2500\n',
       );
     });
-    expect(r.status).toBe(1);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('::warning file=dist/index.html::');
     expect(r.out).toContain('ref older than stage #1614: bring in main');
     expect(r.summary).not.toContain('2500');
   });
 
-  it('without the JSON and without the old ci.yml: exits with 1 and the ::error of ceiling not found', () => {
+  it('without the JSON and without the old ci.yml: exits with 0 and the ::warning of ceiling not found', () => {
     const r = runStep(() => undefined);
-    expect(r.status).toBe(1);
-    expect(r.out).toContain('::error file=dist/index.html::Budget ceiling not found');
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('::warning file=dist/index.html::Budget ceiling not found');
+    expect(r.summary).toContain(`${SIZE} bytes; no valid budget ceiling.`);
   });
 
-  it('with an invalid JSON: exits with 1 and the ::error of ceiling not found', () => {
+  it('with an invalid JSON: exits with 0 and the ::warning of ceiling not found', () => {
     const r = runStep((dir) => {
       withJson(JSON_CEILING)(dir);
       writeFileSync(path.join(dir, 'scripts/ci/dist-budget.json'), '{}');
     });
-    expect(r.status).toBe(1);
-    expect(r.out).toContain('::error file=dist/index.html::Budget ceiling not found');
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('::warning file=dist/index.html::Budget ceiling not found');
   });
 });
 

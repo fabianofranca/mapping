@@ -4,7 +4,12 @@ import { arrowStrokes, visibleArrowShapes } from '../../../src/canvas/arrowGeome
 import { ArrowRenderer, type ArrowPainter } from '../../../src/canvas/renderers/arrows';
 import { setArrowName, setArrowStyle, type Project } from '../../../src/model';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
-import { withLook, withLooksSpec } from '../../model/arrowLookFixtures';
+import {
+  withLook,
+  withLooksSpec,
+  withRel,
+  withRelSpec,
+} from '../../model/arrowLookFixtures';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
 beforeAll(installFakeCanvas);
@@ -297,5 +302,75 @@ describe('ArrowRenderer: the look of the arrows (stage #4150, RN3)', () => {
     render();
     expect(renderer.dashed).toBe(1);
     expect(renderer.painted).toBe(2);
+  });
+});
+
+describe('ArrowRenderer: relation looks (delivery #4300, A2)', () => {
+  const rel = (kind?: string, name?: string) => {
+    let p = withRel(withRelSpec(arrowProject()), 'r1', 'rel', kind);
+    if (name) p = setArrowName(p, 'r1', name);
+    return p;
+  };
+
+  const colorOf = (p: Project) => visibleArrowShapes(p, NONE)[0]?.look.color;
+
+  it('paints the color body, the halo and the markers in the look color; publishes the counts', () => {
+    const project = rel('composition');
+    const { renderer, render, paint } = setup(project);
+    render();
+    const color = colorOf(project) as string;
+    const calls = paint();
+    expect(attr(calls, 'strokeStyle')).toContain(color);
+    expect(attr(calls, 'fillStyle')).toContain(color);
+    expect(renderer.colored).toBe(1);
+    expect(renderer.markers).toBe('diamond:1,open-arrow:1');
+  });
+
+  it('colored and markers are kept per painted arrays: pan and zoom frames read the looks once', () => {
+    const { renderer, render } = setup(rel('composition'));
+    render();
+    let reads = 0;
+    for (const shape of renderer.drawn) {
+      const look = shape.look;
+      Object.defineProperty(shape, 'look', {
+        get: () => {
+          reads += 1;
+          return look;
+        },
+      });
+    }
+    expect(renderer.colored).toBe(1);
+    expect(renderer.markers).toBe('diamond:1,open-arrow:1');
+    const first = reads;
+    expect(first).toBeGreaterThan(0);
+    for (let frame = 0; frame < 3; frame += 1) {
+      expect(renderer.colored).toBe(1);
+      expect(renderer.markers).toBe('diamond:1,open-arrow:1');
+    }
+    expect(reads).toBe(first);
+  });
+
+  it('a dependency paints its colored body dashed and its start dot in the color', () => {
+    const { renderer, render, paint } = setup(rel('dependency'));
+    render();
+    const calls = paint();
+    expect(
+      calls.some((c) => c[0] === 'setLineDash' && (c[1] as number[]).length === 2),
+    ).toBe(true);
+    expect(calls.some((c) => c[0] === 'arc')).toBe(true);
+    expect(renderer.markers).toBe('dot:1,open-arrow:1');
+  });
+
+  it("the chip border takes the look color; without a color it keeps today's border", () => {
+    const project = rel('composition', 'Owns');
+    const colored = setup(project);
+    colored.render();
+    const box = colored.renderer.label('r1')?.box;
+    expect(box?.stroke()).toBe(colorOf(project));
+    expect(box?.strokeWidth()).toBe(TOKENS.arrow.width);
+    const plain = setup(setArrowName(arrowProject(), 'r1', 'Opens'));
+    plain.render();
+    expect(plain.renderer.label('r1')?.box.stroke()).toBe(TOKENS.arrow.stroke);
+    expect(plain.renderer.colored).toBe(0);
   });
 });
