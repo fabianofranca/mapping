@@ -22,9 +22,11 @@ import {
   serialize,
   serializeProposal,
   specFiles,
+  withReviewerFormat,
   touchProject,
   type DecisionState,
   type Project,
+  type ProposalPerson,
   type Proposal,
   type ReviewTarget,
 } from '../../src/model';
@@ -121,6 +123,7 @@ export function reviewDecide(
   id: string,
   target: ReviewTarget,
   state: DecisionState | null,
+  by?: ProposalPerson,
 ): Proposal {
   const proposal = readProposal(dir, id);
   const result = decide(
@@ -129,9 +132,12 @@ export function reviewDecide(
     target,
     state,
     AT,
+    by,
   );
   if (!result.ok) throw new Error(`decision refused: ${result.reason}`);
-  return writeProposal(dir, { ...proposal, decisions: result.decisions });
+  const decided = { ...proposal, decisions: result.decisions };
+  // Like the app: the first write that carries a `by` raises the file to the reviewers' version.
+  return writeProposal(dir, by === undefined ? decided : withReviewerFormat(decided));
 }
 
 /**
@@ -151,10 +157,18 @@ export function reviewNote(
   id: string,
   target: ReviewTarget,
   text: string,
+  by?: ProposalPerson,
 ): Proposal {
   const proposal = readProposal(dir, id);
-  const note = { id: `n${proposal.notes.length + 1}`, target, text, at: AT };
-  return writeProposal(dir, { ...proposal, notes: [...proposal.notes, note] });
+  const note = {
+    id: `n${proposal.notes.length + 1}`,
+    target,
+    text,
+    at: AT,
+    ...(by === undefined ? {} : { by }),
+  };
+  const noted = { ...proposal, notes: [...proposal.notes, note] };
+  return writeProposal(dir, by === undefined ? noted : withReviewerFormat(noted));
 }
 
 /**

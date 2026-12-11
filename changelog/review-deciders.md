@@ -2,6 +2,8 @@
 
 ## Adicionado
 
+- The MCP shows who decided, applied and wrote each note: `get_proposal` rows gain `decidedBy` and `appliedBy` and its notes gain `by`; in `get_proposal_review` each `rejected` entry gains `decidedBy` and its notes and the general notes gain `by`. Each is `{ name, email }`, only when the file carries it; the MCP never writes it.
+
 ## Alterado
 
 - The proposal `formatVersion` is 19 (`PROPOSAL_REVIEWERS_FORMAT_VERSION`): the optional `by` (`{ name, email }`) on a decision, an apply and a note, and the root `creationRule` marker. Only the app's review writes it, on its first write that carries a `by`; versions 1 to 18 still read, apply and revise as before, and a raised file applies as its old version did.

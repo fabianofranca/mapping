@@ -244,7 +244,14 @@ export function changeView(
     ...(conflict ? { conflict } : {}),
     ...(status.locked ? { locked: true } : {}),
     ...(revised ? { revised } : {}),
+    ...(p.decisions[c.id]?.by ? { decidedBy: personView(p.decisions[c.id]!.by!) } : {}),
+    ...(p.applied[c.id]?.by ? { appliedBy: personView(p.applied[c.id]!.by!) } : {}),
   };
+}
+
+/** Who decided, applied or wrote: `{ name, email }`, only what the file carries (stage #4168, decision 20). */
+export function personView(by: { readonly name: string; readonly email: string }): Json {
+  return { name: by.name, email: by.email };
 }
 
 /** Replaced and new changes still awaiting the user's decision (they are not rejected). */
@@ -366,6 +373,7 @@ export function noteView(p: Proposal, note: ProposalNote, labels: ProposalLabels
     ...(on !== undefined ? { on } : {}),
     text: note.text,
     at: note.at,
+    ...(note.by ? { by: personView(note.by) } : {}),
   };
 }
 
