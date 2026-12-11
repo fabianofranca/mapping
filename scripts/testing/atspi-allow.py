@@ -22,7 +22,14 @@ from gi.repository import Atspi  # noqa: E402
 # Chrome's own button labels, in the browser's pt-BR and en-US locales.
 # Chrome's prompt buttons are `push button` on some images and `button` on others.
 ROLES = ('push button', 'button')
-NAMES = ['Permitir em todas as visitas', 'Permitir', 'Allow on every visit', 'Allow']
+NAMES = [
+    'Permitir em todas as visitas',
+    'Permitir',
+    'Salvar alterações',
+    'Allow on every visit',
+    'Allow',
+    'Save changes',
+]
 
 
 def walk(node, found, depth=0):

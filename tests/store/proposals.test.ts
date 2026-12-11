@@ -529,6 +529,21 @@ describe('ProposalStore.remove: delete a closed proposal (phase 9.2)', () => {
     expect(session.proposals.get('P1')).not.toBeNull();
   });
 
+  it('with { open: true } it also deletes an OPEN proposal (Discard merge), calling onRemoved', async () => {
+    const { session, root } = await openHarness({
+      proposals: [richScenario().proposal],
+      files: { [NEW_IMAGE_PATH]: 'WEBP' },
+    });
+    const onRemoved = vi.fn();
+    const result = await session.proposals.remove('P1', onRemoved, { open: true });
+    expect(result).toMatchObject({ ok: true });
+    expect(onRemoved).toHaveBeenCalledOnce();
+    expect(root.dirs.get('proposals')?.dirs.has('P1')).toBe(false);
+    expect(await root.read(NEW_IMAGE_PATH)).toBeNull();
+    expect(session.proposals.get('P1')).toBeNull();
+    expect(session.proposals.notices.value).toEqual([]);
+  });
+
   it('re-reads the file: if the agent reopened the proposal outside, refuses and adopts the disk version', async () => {
     const { session, root } = await openHarness({
       proposals: [closed('P1', 'withdrawn')],
