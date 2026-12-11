@@ -4,6 +4,7 @@
 
 - The Catalog reads a library's screen patterns (`Catalog.patterns`: each pattern's entry, file, document text and first problem) and `createPatternScreen` builds a screen from a pattern in the model (A1).
 - `material3-compose` library: three screen patterns (`patterns`), a reading of Material 3's canonical-layout diagrams with the library's own types, example content and no state: `list-detail` and `supporting-pane` (Window class `expanded`) and `feed` (`compact`, `medium` and `expanded`), each a `patterns/<id>.json` with a `patterns/<id>.md` document. `list_patterns` lists them and `get_pattern` returns the tree `create_tree` takes; a test creates each one with no error, pending item or design finding.
+- The new script R122, "Catalog: screen patterns" (12 steps, in block 4 of the full round), covers the **Screen patterns** group in the home Catalog and in the editor, the apart group under "For other classes" with a Phone container in view, the pattern page and its drawings (with states, in light and dark), a pattern file that does not load, the search over the patterns, and "New screen" with and without the states and its one undo, on Material 3 (Compose) and the `ui` fixture; R10.1 lists the new group, and `tests/e2e/catalogPatterns.spec.ts` proves the group, the page and "New screen" on the built app (stage #3658, A5).
 
 ## Alterado
 
