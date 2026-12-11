@@ -1451,16 +1451,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'panel-values',
   },
   {
-    term: 'Teto na última revisão do dono',
-    source: '.agents/skills/implementar-fila/SKILL.md',
-    group: 'issue-markers',
-  },
-  {
-    term: 'Orçamento do dist/index.html',
-    source: '.agents/skills/implementar-fila/SKILL.md',
-    group: 'issue-markers',
-  },
-  {
     term: 'Teto de contexto do testador',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'issue-markers',
@@ -1471,11 +1461,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'issue-markers',
   },
   { term: 'Versão do MCP', source: '.github/workflows/ci.yml', group: 'script-output' },
-  {
-    term: 'acima do orçamento',
-    source: '.agents/skills/implementar-fila/SKILL.md',
-    group: 'script-output',
-  },
   { term: 'não tem a CSP', source: 'pwa/csp.ts', group: 'script-output' },
   {
     term: 'o perfil static não pode ter a diretiva',
@@ -1912,22 +1897,12 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
   // ID10 sweep: terms added by area A1 (skills, docs/FLOW.md)
   {
     term: 'Teto do dist/index.html acima dos limites',
-    source: '.agents/skills/detalhar-backlog/SKILL.md',
+    source: 'changelog/2026-11-13-teto-sempre-sobe.md',
     group: 'issue-markers',
   },
   {
-    term: 'acima dos limites',
-    source: '.agents/skills/implementar-fila/SKILL.md',
-    group: 'issue-markers',
-  },
-  {
-    term: 'para o dono revisar',
-    source: '.agents/skills/implementar-fila/SKILL.md',
-    group: 'issue-markers',
-  },
-  {
-    term: 'subiu <K> KiB, de X para Y, pela regra do orçamento',
-    source: '.agents/skills/implementar-fila/SKILL.md',
+    term: 'Orçamento do dist/index.html',
+    source: 'changelog/2026-11-10-ci-resiliente.md',
     group: 'issue-markers',
   },
   {
@@ -2278,11 +2253,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'script-output',
   },
   {
-    term: 'para o dono revisar',
-    source: 'docs/FLOW.md',
-    group: 'session-notices',
-  },
-  {
     term: 'sessão <k> de 5',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'session-notices',
@@ -2416,16 +2386,6 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     term: 'média',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'script-output',
-  },
-  {
-    term: 'Teto do dist/index.html acima dos limites',
-    source: 'docs/FLOW.md',
-    group: 'session-notices',
-  },
-  {
-    term: 'acima dos limites',
-    source: 'docs/FLOW.md',
-    group: 'session-notices',
   },
   {
     term: 'tentativas 1 a 3',
@@ -3182,6 +3142,10 @@ export const PORTUGUESE_PATHS: readonly PathException[] = [
     path: 'tests/tooling/portugueseAllowlist.ts',
     reason:
       'this list: it holds the Portuguese protocol terms of decision 16 and quotes the exempted text in the reasons',
+  },
+  {
+    path: 'tests/tooling/distCeilingGone.test.ts',
+    reason: 'the ceiling strings the guard forbids',
   },
   {
     path: 'tests/tooling/portugueseGuard.test.ts',

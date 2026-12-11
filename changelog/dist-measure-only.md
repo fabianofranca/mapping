@@ -3,6 +3,7 @@
 ## Alterado
 
 - CI now measures `dist/index.html` against the PR's base: the `dist/index.html size` step writes the size, the base's size and the growth to the job summary (`scripts/ci/distSize.mjs`) and warns, never fails, above 100 KiB of growth.
+- Process text: the skills (`implementar-fila`, `detalhar-backlog`), `docs/FLOW.md` and `docs/PROCESS.md` no longer tell a session to raise a `dist/index.html` ceiling, to file a ceiling `bug` or to record a raise on the pinned roadmap; the size step only measures. The transitions of stages #1614 and #1802 and the old owner-authorization letters left with it, and `tests/tooling/distCeilingGone.test.ts` guards the machinery's names.
 
 ## Removido
 
