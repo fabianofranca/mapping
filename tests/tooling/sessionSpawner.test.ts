@@ -186,7 +186,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     );
     for (const text of [SKILL, QUEUE, SUPERVISOR]) {
       expect(text).not.toMatch(
-        /\b(?:message|the message|message only) (?:\*\*only\*\* )?`\/[a-z-]+/,
+        /\b(?:message|the message|message only|prompt) (?:\*\*only\*\* )?`\/[a-z-]+/,
       );
     }
   });
@@ -201,6 +201,8 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
       '`SPAWN recusado: create_session negado pelo modo Auto (<reason>)`',
     );
     for (const text of [QUEUE, SUPERVISOR]) expect(text).toContain('"aprovo SPAWN ');
+    for (const text of [SKILL, QUEUE, SUPERVISOR])
+      expect(text).toContain('`SPAWN pending: owner approval`');
   });
 });
 

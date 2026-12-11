@@ -10,7 +10,7 @@
 //   Three roles, decided once from the transcript's initial prompt (`sessionRole`; checked in this order):
 //     - `fase`: a phase or fix session (the prompt opens with `MARCADOR` or with the coordinator's short
 //       prompt), trigger `GATILHO` (240 thousand), hand-over limit `HANDOVER_LIMIT` (270 thousand);
-//     - `coordenador`: the queue coordinator (the prompt is the `/implementar-fila` command,
+//     - `coordenador`: the queue coordinator (the prompt is the `/implementar-fila` command or the plain sentence of the spawner,
 //       `MARCADOR_COORDENADOR`), trigger the limit of the limit file minus `COORDINATOR_HOOK_GAP` (30 thousand;
 //       stage #3635), or `GATILHO_COORDENADOR` (320 thousand) with no valid file;
 //     - `testador`: the cloud tester (the prompt opens with `Read `docs/TESTING-NUVEM.md` and run` in
@@ -141,7 +141,7 @@ export const MARCADOR_FILA = /^Fase \S+ — .* da etapa #\d+ \(sub-issue #\d+\)/
  * are anchored to the start of the block: a prompt that only quotes the tag is not a coordinator.
  */
 export const MARCADOR_COORDENADOR =
-  /^(?:\/implementar-fila(?:\s|$)|Run the repository skill implementar-fila\s|(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/implementar-fila<\/command-name>)/;
+  /^(?:\/implementar-fila(?:\s|$)|Run the repository skill implementar-fila \(\.agents\/skills\/implementar-fila\/SKILL\.md\) with these arguments:|(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/implementar-fila<\/command-name>)/;
 /**
  * The resume line the coordinator adds to a successor phase (`docs/FLOW.md`, item 3 of "For the phase
  * session"): `Retomada por contexto (<k> de <N>)`.
