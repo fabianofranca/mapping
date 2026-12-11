@@ -230,9 +230,11 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
+    expect(steps.filter((s) => s.startsWith('R120.'))).toHaveLength(10);
     // R121 (who decided, #4168 DB5): 12 steps, in block 8.
     expect(steps.filter((s) => s.startsWith('R121.'))).toHaveLength(12);
-    // R124 (authorship of markings, #4196): 12 steps, in block 1 (the lightest, 341,668 characters with it).
+    expect(steps.filter((s) => s.startsWith('R122.'))).toHaveLength(12);
+    // R124 (authorship of markings, #4196): 12 steps, in block 1.
     expect(steps.filter((s) => s.startsWith('R124.'))).toHaveLength(12);
   });
 

@@ -391,19 +391,31 @@ describe('multi-queue rules of the implementar-fila skill (MQ6, #4549)', () => {
     }
   });
 
-  it('"Session switch": `fila=` is not copied (including Lineage limit), guest-queue successor uses `<folder>`, finds its queue by `queues --holder` and locks with `--previous`', () => {
+  it('"Session switch": the message carries `fila=<key>` of its own queue (including Lineage limit and the spawner request), the call\'s `fila=` is not copied as written, the successor locks with `--previous` and stops on a live lock of another session', () => {
     const sw = section(SKILL, 'Session switch');
     const message = lineStarting(sw, '   - message: **only**');
-    expect(message).toMatch(/`fila=`[^.]*never copied|never copied[^.]*`fila=`/);
+    expect(message).toContain(
+      "retomar anterior=<this session's id> store=<store> fila=<key>",
+    );
+    expect(message).toMatch(
+      /`fila=<key>` is the key of this session's own queue, always written/,
+    );
+    expect(message).toMatch(/call's own `fila=` is not copied as written/);
+    expect(message).toMatch(
+      /lock held by a live session other than `anterior` stops without acting, the `locked:` rule/,
+    );
     const lineage = lineStarting(sw, '**Lineage limit.**');
-    expect(lineage).toContain('`fila=`');
+    expect(lineage).toContain(
+      "`fila=<key>` of this session's own queue after `store=<store>`",
+    );
+    expect(lineage).toMatch(/legacy Artifact mode[^.]*`fila=<key>`[^.]*left out/);
+    expect(lineStarting(sw, '**Through the spawner**')).toContain('`fila=<key>`');
     expect(sw).toContain('`painel.py show <folder>`');
     expect(sw).toContain('`painel.py upgrade <folder>`');
     expect(sw).not.toContain('`painel.py show <store>/state`');
     expect(sw).not.toContain('`painel.py upgrade <store>/state`');
     expect(sw).toContain('`queues <store> --holder <id>`');
     expect(sw).toContain('`--previous <id>`');
-    expect(sw).toMatch(/spawner's whitelist[^.]*(unchanged|does not change)/);
   });
 
   it('"Drain" and "End" push before releasing the lock, and "Resume" / "Late answers" re-acquire the lock', () => {

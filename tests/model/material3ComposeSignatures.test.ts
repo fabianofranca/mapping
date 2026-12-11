@@ -80,8 +80,8 @@ function readSignature(path: string) {
 }
 
 describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', () => {
-  it('is formatVersion 26 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(26);
+  it('is formatVersion 40 and at least version 18 (each epic that changes the library raises it; the number is not fixed here)', () => {
+    expect(spec.formatVersion).toBe(40);
     expect(spec.version).toBeGreaterThanOrEqual(18);
   });
 

@@ -1,0 +1,86 @@
+{
+  "tree": {
+    "type": "scaffold",
+    "children": [
+      {
+        "type": "top-app-bar",
+        "slot": "topBar",
+        "values": {
+          "title": "Inbox"
+        }
+      },
+      {
+        "type": "row",
+        "slot": "content",
+        "values": {
+          "width": "fill",
+          "height": "fill"
+        },
+        "children": [
+          {
+            "type": "lazy-column",
+            "values": {
+              "width": "fixed",
+              "fixedWidth": 400,
+              "contentPadding": 24
+            },
+            "children": [
+              {
+                "type": "list-item",
+                "values": {
+                  "headlineContent": "Amara Okafor",
+                  "supportingContent": "Lunch on Thursday?"
+                }
+              },
+              {
+                "type": "list-item",
+                "values": {
+                  "headlineContent": "Jonas Berg",
+                  "supportingContent": "Design review notes"
+                }
+              },
+              {
+                "type": "list-item",
+                "values": {
+                  "headlineContent": "Lucia Torres",
+                  "supportingContent": "Invoice 2041 is ready"
+                }
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "values": {
+              "spacing": 16,
+              "padding": 24,
+              "weight": 1
+            },
+            "children": [
+              {
+                "type": "text",
+                "values": {
+                  "text": "Design review notes",
+                  "style": "headlineMedium"
+                }
+              },
+              {
+                "type": "text",
+                "values": {
+                  "text": "Jonas Berg",
+                  "style": "titleMedium"
+                }
+              },
+              {
+                "type": "text",
+                "values": {
+                  "text": "Thanks for joining the review. The two open points are the navigation labels and the empty state of the inbox.",
+                  "style": "bodyLarge"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
