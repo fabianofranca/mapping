@@ -15,3 +15,7 @@
 
 - The menus' Paste is enabled in another project (XP3, #4865): it is disabled only with "Copy something first.", and Ctrl+V no longer shows "Paste it in the project it was copied from." (the text is removed from both languages).
 - The copy survives a reload and reaches the app's other tabs (XP4, #4866): it was kept only by the tab until now.
+
+## Corrigido
+
+- Script R124 (CL1, #5156): R124.3 copies the **Login** container (it has an image file; **Settings** has none), R124.10 checks the **Notes** layer through Details › **Add annotation** (the app has no Layers window), and R124.1 says `h0.txt` is compared at R124.11, before it changes `a` on purpose.
