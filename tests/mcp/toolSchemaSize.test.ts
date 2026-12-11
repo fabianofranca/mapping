@@ -11,7 +11,7 @@ import { createServer } from '../../mcp/server';
  * of every tool, the `schemaBytes` of `npm run perf:mcp`), in bytes. Before MP6 the `oneOf` of the 48
  * operations was copied into 8 places and the sum was 689,174 (`render_container` alone 147,270).
  */
-const TOTAL_CEILING = 569_000;
+const TOTAL_CEILING = 580_900;
 /** Measured after MP6 (stage #4074, decision 29): the ceiling was that figure + 10% (553,000). */
 const MEASURED_AFTER_MP6 = 502_826;
 /**
@@ -21,11 +21,16 @@ const MEASURED_AFTER_MP6 = 502_826;
  */
 const MEASURED_AFTER_STYLES = 561_418;
 /**
+ * Measured with the batch operation `update_tree` (stage #3609, A2): one more operation in the `Operation` definition each
+ * tool carries took the total to 572,365. The ceiling is that figure + 1.5% (raised with the owner's authorization).
+ */
+const MEASURED_AFTER_UPDATE_TREE = 572_365;
+/**
  * The whole `tools/list` response (`JSON.stringify({ tools }).length`, the `tools/list` row of
  * `npm run perf:mcp`): descriptions included, 590,084 after MP6 (776,432 on the phase's base) and 650,530 with the style operations of stage #4147 (ceiling 660,000);
- * 661,958 with `list_people` and the authors' `role` of stage #4378 (SF6; ceiling 670,000).
+ * 661,958 with `list_people` and the authors' `role` of stage #4378 (SF6; ceiling 670,000); 674,209 with `update_tree` of stage #3609 (A2; ceiling 683,000).
  */
-const LIST_CEILING = 670_000;
+const LIST_CEILING = 683_000;
 /** No single tool's input schema goes past this. */
 const TOOL_CEILING = 80_000;
 
@@ -96,7 +101,9 @@ describe('tools/list input schemas (stage #4074, MP6)', () => {
     const total = tools.reduce((sum, tool) => sum + bytes(tool.inputSchema), 0);
     expect(total).toBeLessThanOrEqual(TOTAL_CEILING);
     // The ceiling is the measurement + 1.5% (MP6's was + 10% and under 560,000: see `MEASURED_AFTER_STYLES`).
-    expect(TOTAL_CEILING).toBeLessThanOrEqual(Math.ceil(MEASURED_AFTER_STYLES * 1.015));
+    expect(TOTAL_CEILING).toBeLessThanOrEqual(
+      Math.ceil(MEASURED_AFTER_UPDATE_TREE * 1.015),
+    );
     expect(MEASURED_AFTER_MP6).toBeLessThan(MEASURED_AFTER_STYLES);
     expect(JSON.stringify({ tools }).length).toBeLessThanOrEqual(LIST_CEILING);
   });

@@ -484,11 +484,51 @@ function formatImportViews(
   return result.formatImports.map((step) => ({
     op: step.index,
     format: step.format,
+    ...(step.marking === undefined ? {} : { marking: refs.ref('m', step.marking) }),
     created: created.filter((c) => c.op === step.index).map((c) => c.ref ?? c.id),
     updated: step.updated
       .filter((item) => item.kind === 'm' || item.kind === 'a' || item.kind === 'i')
       .map((item) => refs.ref(item.kind as 'm' | 'a' | 'i', item.id)),
     warnings: step.warnings,
+  }));
+}
+
+/**
+ * What each `update_tree` did (decision 17 of #3609): per operation, the instances a node updated with what changed in them,
+ * the topmost members it removed (with what went with each) and how many stayed as they were. A removed member is cited
+ * by the project as it was before the batch.
+ */
+function treeUpdateViews(
+  refs: Refs,
+  before: Refs,
+  result: BatchResult,
+): Record<string, unknown>[] {
+  const typeOf = (type: { specId: string; typeId: string } | null) =>
+    type === null ? null : `${type.specId}/${type.typeId}`;
+  // An instance a later operation deleted, or one the batch itself created and the update removed, is cited by the
+  // project that still has it, and by its id when neither does (the other report builders skip such items).
+  const cite = (id: string): string =>
+    projectIndex(refs.project).markings.has(id)
+      ? refs.ref('m', id)
+      : projectIndex(before.project).markings.has(id)
+        ? before.ref('m', id)
+        : id;
+  return result.treeUpdates.map((step) => ({
+    op: step.index,
+    root: cite(step.root),
+    updated: step.updated.map((u) => ({
+      ref: cite(u.markingId),
+      node: u.node,
+      changed: u.changed,
+    })),
+    removed: step.removed.map((r) => ({
+      ref: cite(r.markingId),
+      name: r.name,
+      type: typeOf(r.typeRef),
+      descendants: r.descendants,
+      omitted: r.omitted,
+    })),
+    unchanged: step.unchanged,
   }));
 }
 
@@ -499,8 +539,10 @@ function withTreeOrigins(
   result: BatchResult,
 ): Record<string, unknown> {
   const origins = new Map<string, { op: number; node: string }>();
+  const { annotations } = projectIndex(refs.project);
   for (const item of result.created) {
-    if (item.kind === 'a' && item.node !== undefined) {
+    // An annotation the batch created and later removed (an `update_tree` that drops its node) has no reference.
+    if (item.kind === 'a' && item.node !== undefined && annotations.has(item.id)) {
       origins.set(refs.ref('a', item.id), { op: item.index, node: item.node });
     }
   }
@@ -574,6 +616,15 @@ export async function batchReport(
     created,
     ...(result.formatImports.length > 0
       ? { imports: formatImportViews(refs, result, created) }
+      : {}),
+    ...(result.treeUpdates.length > 0
+      ? {
+          treeUpdates: treeUpdateViews(
+            refs,
+            new Refs({ ...loaded, project: result.before }),
+            result,
+          ),
+        }
       : {}),
   };
 }

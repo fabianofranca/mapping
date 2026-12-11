@@ -20,7 +20,9 @@ import {
   ContainerSelect,
   FormatSelect,
   hasContainer,
+  MarkingSelect,
   selectedContainer,
+  selectedMarking,
 } from './formatDialogParts';
 import { runFormat } from './formatRunner';
 
@@ -137,6 +139,17 @@ function targetOf(
   return hasContainer(containers, wanted) ? wanted : null;
 }
 
+/** The target marking: the chosen one, else the selection's; only when the scope asks and the selection still has it. */
+function markingOf(
+  choice: FormatChoice | null,
+  selected: { readonly id: string } | null,
+  chosen: string | null | undefined,
+): string | null {
+  if (choice?.scope !== 'marking' || selected === null) return null;
+  const wanted = chosen === undefined ? selected.id : chosen;
+  return wanted === selected.id ? wanted : null;
+}
+
 /** What is picked: the format (the first one by default), the target container and the file. */
 function useImportPick() {
   const { session, store, ui } = useEditor();
@@ -146,6 +159,8 @@ function useImportPick() {
   const [pickedRef, setPickedRef] = useState<string | null>(null);
   // `undefined`: not chosen yet, so the selection's container; `null`: "None".
   const [target, setTarget] = useState<string | null | undefined>(undefined);
+  // The same for the target marking of scope `marking`.
+  const [markingPick, setMarkingPick] = useState<string | null | undefined>(undefined);
   const [file, setFile] = useState<File | null>(null);
   useEffect(() => {
     session.catalogs.request();
@@ -154,6 +169,7 @@ function useImportPick() {
   const index = Math.max(choices?.findIndex((c) => c.ref === pickedRef) ?? 0, 0);
   const choice = choices?.[index] ?? null;
   const fallback = selectedContainer(project, ui.selection.value);
+  const selected = selectedMarking(project, ui.selection.value);
   return {
     choices,
     index,
@@ -162,12 +178,16 @@ function useImportPick() {
     file,
     containerId: targetOf(choice, containers, target, fallback),
     needsContainer: choice?.scope === 'container',
+    selected,
+    markingId: markingOf(choice, selected, markingPick),
+    needsMarking: choice?.scope === 'marking',
     // The file may not have the new format's extension: it is chosen again.
     setFormatRef: (ref: string | null) => {
       setPickedRef(ref);
       setFile(null);
     },
     setTarget: (id: string) => setTarget(id === '' ? null : id),
+    setMarking: (id: string) => setMarkingPick(id === '' ? null : id),
     setFile,
   };
 }
@@ -190,12 +210,12 @@ function useImportRun(pick: Pick, onDone: () => void) {
   }, []);
   // Another format, target or file, or a change of the project, is another preview: what was
   // previewed is no longer what Import would apply.
-  const { choice, containerId, file } = pick;
+  const { choice, containerId, markingId, file } = pick;
   const revision = store.revision.value;
   useEffect(() => {
     setPreview(null);
     setError(null);
-  }, [choice?.ref, containerId, file, revision]);
+  }, [choice?.ref, containerId, markingId, file, revision]);
 
   const runPreview = async () => {
     if (!choice || !file || running) return;
@@ -218,6 +238,7 @@ function useImportRun(pick: Pick, onDone: () => void) {
         choice,
         file,
         containerId,
+        markingId,
       );
       if (!alive.current) return;
       if (result.ok) setPreview(result.preview);
@@ -283,8 +304,8 @@ function FilePicker({
 
 /**
  * Import from a format: the formats with `parse` of the applied specializations, the target container
- * for scope `container` ("None" lets the plugin create it; the selected container by default) and the
- * file. "Preview" saves the pending changes, runs the plugin isolated and shows what would be created
+ * for scope `container` and the target marking for scope `marking` ("None" lets the plugin create it; the
+ * selected container or marking by default) and the file. "Preview" saves the pending changes, runs the plugin isolated and shows what would be created
  * and changed; "Import" applies that result in one undo entry. Disabled while the project is read-only.
  */
 export function FormatImportDialog({
@@ -336,6 +357,15 @@ export function FormatImportDialog({
         label={t('format.import.target')}
         noneLabel={t('format.import.targetNone')}
         onChange={pick.setTarget}
+      />
+      <MarkingSelect
+        show={pick.needsMarking}
+        selected={pick.selected}
+        value={pick.markingId}
+        disabled={running}
+        label={t('format.import.marking')}
+        noneLabel={t('format.import.markingNone')}
+        onChange={pick.setMarking}
       />
       {pick.choice && (
         <FilePicker

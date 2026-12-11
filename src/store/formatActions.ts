@@ -296,6 +296,8 @@ export type ImportInFormatError =
   | { readonly kind: 'principal-only' }
   /** Scope `container` with a container the project does not have. */
   | { readonly kind: 'container' }
+  /** Scope `marking` with a marking the project does not have (it left before the preview). */
+  | { readonly kind: 'marking' }
   | { readonly kind: 'plugin'; readonly failure: FormatFailure }
   /** The result breaks the contract: the first problem, and how many more there are. */
   | {
@@ -331,18 +333,30 @@ function fileProblem(choice: FormatChoice, file: ImportFile): ImportInFormatErro
   return file.size > FORMAT_PLUGIN_LIMITS.parseTextBytes ? { kind: 'size' } : null;
 }
 
-/** The container the plugin reads: scope `container` takes the chosen one (or none); scope `project` takes none. */
+/**
+ * What the plugin reads: scope `container` takes the chosen container (or none), scope `marking` the chosen
+ * marking (or none: the plugin creates what it reads), scope `project` neither. `null`: the container or the
+ * marking is no longer in the project (`error` says which).
+ */
 function importTarget(
   project: Project,
   choice: FormatChoice,
   container: string | null | undefined,
-): { readonly target: string | null } | null {
+  marking: string | null | undefined,
+):
+  | { readonly target: string | null; readonly marking?: string }
+  | { readonly error: 'container' | 'marking' } {
+  if (choice.scope === 'marking' && marking !== null && marking !== undefined) {
+    return projectIndex(project).markings.has(marking)
+      ? { target: null, marking }
+      : { error: 'marking' };
+  }
   if (choice.scope !== 'container' || container === null || container === undefined) {
     return { target: null };
   }
   return project.containers.some((c) => c.id === container)
     ? { target: container }
-    : null;
+    : { error: 'container' };
 }
 
 /** The counts of `items` by kind, in `p`: an arrow is a marking of `arrows`. */
@@ -420,12 +434,13 @@ async function previewOf(
   choice: FormatChoice,
   text: string,
   container: string | null | undefined,
+  marking: string | null | undefined,
 ): Promise<ImportInFormatResult> {
   const project = deps.project();
   if (project === null) return refuse({ kind: 'project' });
-  const found = importTarget(project, choice, container);
-  if (found === null) return refuse({ kind: 'container' });
-  const input = projectionOf(deps, project, choice, found.target, true);
+  const found = importTarget(project, choice, container, marking);
+  if ('error' in found) return refuse({ kind: found.error });
+  const input = projectionOf(deps, project, choice, found.target, true, found.marking);
   if (input === null) return refuse({ kind: 'project' });
   const parsed = await parsedResult(deps, choice, text, input);
   if ('kind' in parsed) return refuse(parsed);
@@ -459,7 +474,8 @@ async function previewOf(
 
 /**
  * The preview of importing `file` in `choice`'s format (and `container`, the target of scope
- * `container`; none lets the plugin create it). The file is checked, then read; the pending changes
+ * `container`; none lets the plugin create it) and `marking` (the target of scope `marking`: `parse` gets that
+ * marking's subtree, and none lets the plugin create what it reads). The file is checked, then read; the pending changes
  * are saved before the plugin runs (and a save that fails stops it); the project does not change.
  */
 export async function previewImport(
@@ -467,6 +483,7 @@ export async function previewImport(
   choice: FormatChoice,
   file: ImportFile,
   container?: string | null,
+  marking?: string | null,
 ): Promise<ImportInFormatResult> {
   const problem = fileProblem(choice, file);
   if (problem !== null) return refuse(problem);
@@ -475,7 +492,7 @@ export async function previewImport(
   if (text === null) return refuse({ kind: 'read' });
   const saved = await deps.flush();
   if (!saved.ok) return refuse({ kind: 'save' });
-  return previewOf(deps, choice, text, container);
+  return previewOf(deps, choice, text, container, marking);
 }
 
 /**

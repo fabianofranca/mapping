@@ -187,6 +187,7 @@ export * from './batchRefs';
 export * from './intentTree';
 export * from './intentTreeRead';
 export * from './batchTree';
+export * from './batchTreeUpdate';
 export * from './formatApply';
 export * from './formatValues';
 export * from './imageExport';

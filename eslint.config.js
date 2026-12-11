@@ -494,6 +494,7 @@ export default tseslint.config(
       'tests/fixtures/plugins/*.js',
       'tests/fixtures/format-library/plugins/*.js',
       'tests/fixtures/marking-export/plugins/*.js',
+      'tests/fixtures/marking-import/plugins/*.js',
     ],
     languageOptions: {
       ecmaVersion: 2020,

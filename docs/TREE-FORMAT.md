@@ -17,6 +17,7 @@ A tree is its root node. A node is an object with these keys and no others:
 | `as`           | text, `$name`  | The alias of the marking.                                                                                                                                                                                                                                                                                                                        |
 | `annotationAs` | text, `$name`  | The alias of the annotation.                                                                                                                                                                                                                                                                                                                     |
 | `children`     | list of nodes  | The children, in order. An empty list is the same as none.                                                                                                                                                                                                                                                                                       |
+| `ref`          | text           | The reference of an existing instance, in any form the batch's marking items take (reference, code, id or `$alias`). It is valid only in `update_tree`, where it says which instance the node updates. In `create_tree` it is `invalid-arguments` at that node: "`ref` names an existing instance: use update_tree to change it".                |
 
 Only a type whose component has a slot takes `children` (a column, a row, a screen). A `slot` names one of the parent's slots; without it the child goes to the first slot of the parent that takes its type and is not full, as in `create_marking` with `inside`.
 
@@ -108,6 +109,46 @@ Here `$screen` is the `as` of an earlier `add_container` in the batch.
 - **The "did not fit" note.** A list of `create_marking` operations can give "the marking did not fit in the slot of X: enlarge the component", because the list is laid out between its operations. A tree does not give that note for a node that fits after the final layout; a slot that is really full still gives its `slot-full` pending item.
 - **Proposals.** A proposal stores the operation as it stores any other: an inline tree whole, a `file` by its path. The review reads the changes, not the operations.
 
+### Updating a tree (`update_tree`)
+
+`update_tree` applies an edited tree to the subtree it was read from, so the instances that stay keep their identity: their marking and annotation ids, conversations, code links, references from other annotations and place in the review. It is accepted by `plan_changes`, `propose_changes`, `revise_proposal` and the render and perspective previews, and it takes `marking`, and `tree` or `file`, and no other key (`container`, `inside`, `at`, `as` and `rect` are refused by the schema).
+
+```json
+{
+  "op": "update_tree",
+  "marking": "mapping://screens/m/3f2a9c1e",
+  "tree": {
+    "ref": "mapping://screens/m/3f2a9c1e",
+    "type": "ui/screen",
+    "children": [
+      {
+        "ref": "mapping://screens/m/7b01d4aa",
+        "type": "ui/app-bar",
+        "values": { "title": "Members" }
+      },
+      { "type": "ui/button", "values": { "label": "Invite member" } }
+    ]
+  }
+}
+```
+
+- **`marking`** is the root of the subtree: a **materialized** marking (an instance of a type with a component), in any form the batch's marking items take. An observation marking is `invalid-arguments` (the message says that `get_tree` of it lists the roots inside it), and an arrow is refused as `update_marking` refuses it. **One subtree per operation:** a screen with several trees takes one `update_tree` per root (`get_tree` of the container gives each `root`).
+- **`tree` or `file`**, exactly one, with `create_tree`'s rules (a `file` is a `.json` inside the roots or the scratch folder, holding the root node).
+- **The match.** The members of the subtree are the root and every materialized descendant that `get_tree` of the root puts in its tree. A node with `ref` updates that member. A node without `ref` creates a new instance as `create_tree` creates a non-root node. A member that no node cites is **removed** with its descendants, as `delete_marking` removes them. What `get_tree` leaves out (`omitted`: observation markings, children outside a slot and their subtrees) is never removed for not being cited: it goes only with a removed ancestor, and the report counts it.
+- **The node is the whole instance.** A matched instance takes what its node says, read the way `get_tree` writes it. A field the node leaves out takes the value a creation would give, so a tree read back and sent unchanged changes nothing; a field whose new value equals the resolved one is not written, so a linked style field stored empty stays empty and linked. A node without `name` clears the name. A table whose rows equal the stored ones (cells compared without `_id`, in order) is left as it is; otherwise a row at an index the stored table also has keeps its `_id`, so a reference to the second row still points at the second row, rows past the stored count are new and stored rows past the node's count are removed. A reference value resolves as in `create_tree`.
+- **What a matched instance keeps beyond its node:** its marking id and the id of the annotation that draws it, its conversations, its code links, its other annotations, the properties of the `properties` omission (`source`, `anchor`, `locked`, `needsReview`, `decorative`, the annotation's name) and its omitted children, which stay under it.
+- **The type does not change.** A node whose `type` resolves to another type than its instance's is `invalid-arguments` at that node ("a matched instance keeps its type; drop `ref` to create a new instance (the old one is then removed)").
+- **Parents, slots and order.** A matched instance's parent is its parent node's marking, and its slot is the node's `slot` or, without one, the slot a creation would pick. A member under another parent node moves there with its descendants, with the stored parent and slot, as `update_marking` with `parent` and `slot` does, and an inversion (a member moved under one of its former descendants) is applied, not refused. Siblings follow the order of `children`, slot by slot. The root keeps its stored parent and its place in the container; its `slot` may name another slot of that same parent, and a `slot` on a root with no stored parent is `invalid-arguments`. A **locked** instance that would move is `locked` at its node; values and names of a locked instance still change, since the lock is on the geometry.
+- **Aliases.** `as` and `annotationAs` on a matched node become aliases of the existing marking and annotation; on a new node they work as in `create_tree`. A failed update defines none: `alias-unavailable` for the later operations.
+- **Layout and cancellation.** Like `create_tree`, it is not on the layout's blind list: the pending trees are laid out before it, and the subtree is laid out once at the next flush. It can be cancelled between nodes, and a cancelled update changes nothing.
+- **The report.**
+  - `summary`: `Update the tree "<container or parent path> › <root name or type name>" (<u> updated, <c> created, <r> removed, <k> unchanged)`, where `<r>` counts the topmost removed members;
+  - `created`: the new nodes' entries, as `create_tree`'s (with `op`, `node` and `alias`);
+  - `treeUpdates` (only when the batch has an `update_tree`): one entry per operation, `{ op, root, updated: [{ ref, node, changed }], removed: [{ ref, name, type, descendants, omitted }], unchanged }`. `changed` lists `values.<key>` per field, `name`, `slot`, `parent` and `position`; `removed` lists the topmost removed members, `descendants` counts what went with each one and `omitted` counts the omitted items among them;
+  - `warnings`, `issues.new` and the pending items of a node carry its `node`, as for `create_tree`.
+- **Two equalities** hold, and the tests pin them on both shared screen libraries. `update_tree` of a subtree with the tree `get_tree` read with each node's `ref` changes nothing (`computeChanges` is empty, and the summary says 0 updated, 0 created, 0 removed); and every member a node cites keeps its marking and annotation ids.
+- **Proposals.** The operation is stored as `create_tree` is: an inline tree whole, a `file` by its path. The review reads the changes, which `computeChanges` takes by id, so each kept instance is an `update` (and a `position` when its place among siblings changed), never a removal plus a creation.
+
 ## What a tree creates
 
 The project a valid tree leaves equals the one left by this list of `create_marking` operations, in pre-order (a node before its children, the children in the order of `children`):
@@ -129,6 +170,7 @@ So the parents, the slots, the order among siblings, the values, the names, the 
   - `at`: the root's top-left corner, for a root with no stored parent, or one inside an observation marking;
   - `inside`: the marking that holds the root, for a root or subtree whose stored parent is a marking;
   - `refs` (only with `refs: true`): each node path (`tree`, `tree.children[0]`) mapped to its marking's reference, to change an instance with the other operations;
+  - `nodeRefs: true` writes `ref` on each node of `tree` instead: the reference of its marking, taken from the entry's node paths (so the tree carries it and no map is needed; `refs: true` still adds its map). The tree read with `nodeRefs` is `update_tree`'s input, and a read without it stays `create_tree`'s (decision 8 of #3609). It works in a preview too (`operations`, `proposal`);
   - `omittedMore`: how many omissions the cap of 50 left out (see "What a tree does not carry");
   - `warning`: a tree above 1,000 nodes or 32 levels comes whole (a screen built with several trees `inside` one another can be bigger or deeper than one tree holds), with a warning that it must be split to be created again.
 - **The tree is valid input.** `tree` uses only the keys of "The node" and never carries aliases: a node has its `type`, and `name`, `values`, `slot` and `children` only when there is something to say. A node with no value to list has no `values` key, and a node without a name has no `name`. The children come in the stored order among siblings.
@@ -174,12 +216,29 @@ Every problem has the node path (`node`), the code the same problem has in `crea
 
 At most 100 problems are listed per tree. Past that, one last `invalid-arguments` problem says how many were left out (`omitted`): fix these and run it again.
 
+### Problems of an update
+
+`update_tree` has the two passes of the creation and every problem of `create_tree`'s first pass, on every node (shape, type, values, slots, aliases). Its own problems, each at its node and with no new code:
+
+| Problem                                                                                                      | Code                |
+| ------------------------------------------------------------------------------------------------------------ | ------------------- |
+| A `ref` that does not resolve                                                                                | `not-found`         |
+| A `ref` outside the members (an instance of another tree, an omitted observation marking, the root's parent) | `invalid-arguments` |
+| The same `ref` on two nodes (at the second)                                                                  | `invalid-arguments` |
+| A root `ref` other than `marking` (at `tree`)                                                                | `invalid-arguments` |
+| A node whose `type` differs from its instance's                                                              | `invalid-arguments` |
+| A matched instance that would move while locked                                                              | `locked`            |
+| `marking` that is not a materialized marking, or `tree` and `file` both or neither (no `node`)               | `invalid-arguments` |
+
+The second pass goes on past a node the model refuses, as `create_tree`'s does. An operation with a problem changes nothing, and its aliases become unavailable (`alias-unavailable`) for the later operations. At most 100 problems are listed per tree.
+
 ## Limits
 
 - A tree has at most **1,000 nodes** and **32 levels** (the root is the first).
 - Over a limit is the operation's `invalid-arguments`, with the count and the limit, and nothing of that tree is created. A tree over both limits lists both.
 - A tree counts as one operation in the operation limits of a batch.
 - The trees of **one batch** have together at most **5,000 nodes** in `plan_changes` and in the renders and previews, and at most **1,000 nodes** in `propose_changes` and `revise_proposal`. The operation that goes over gets `invalid-arguments` with the count and the limit, and nothing of it is created. A valid `plan_changes` whose trees add up to more than 1,000 nodes has a `hint` that says `propose_changes` takes at most 1,000 and that the batch must be split.
+- `update_tree` has the same limits, and every node of the update counts in the batch's budget of nodes, matched or new.
 - To build more than a tree holds, split it into trees of its own, each with `inside` the marking that receives it.
 
 ## Role trees

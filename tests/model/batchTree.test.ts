@@ -862,3 +862,39 @@ describe('createBatchTree on the `materialized-size` fixture', () => {
     expect(outcome.created[0]!.marking.rect).toMatchObject({ x: 0, y: 0 });
   });
 });
+
+describe('createBatchTree refuses `ref` (decision 7 of #3609)', () => {
+  const lib = SCREEN_LIBRARIES[0]!;
+  const { catalog, base } = loadScreenLibrary(lib);
+  const kinds = BY_LIBRARY[lib.id as keyof typeof BY_LIBRARY];
+
+  it('a `ref` at any node is invalid-arguments at that node, and nothing is created', () => {
+    const tree = {
+      type: kinds.holder,
+      children: [{ type: kinds.leaf, ref: 'some-marking' }],
+    } as unknown as IntentNode;
+    const outcome = refused(
+      createBatchTree(harness(catalog, base).ctx, base, { container: 'I1', tree }),
+    );
+    expect(outcome.problems).toHaveLength(1);
+    expect(outcome.problems[0]).toMatchObject({
+      node: 'tree.children[0]',
+      code: 'invalid-arguments',
+      message: '`ref` names an existing instance: use update_tree to change it',
+    });
+    expect(outcome.project).toBe(base);
+  });
+
+  it('refuses it on the root too', () => {
+    const outcome = refused(
+      createBatchTree(harness(catalog, base).ctx, base, {
+        container: 'I1',
+        tree: { type: kinds.leaf, ref: 'x' },
+      }),
+    );
+    expect(outcome.problems[0]).toMatchObject({
+      node: 'tree',
+      code: 'invalid-arguments',
+    });
+  });
+});
