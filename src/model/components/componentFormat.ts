@@ -74,7 +74,7 @@ export type Direction = 'ltr' | 'rtl';
 export const DIRECTIONS: readonly Direction[] = ['ltr', 'rtl'];
 
 /** The kinds `$valueKind` tells apart. */
-export type ValueKind = 'quoted' | 'number' | 'boolean' | 'variable' | 'text';
+export type ValueKind = 'quoted' | 'number' | 'boolean' | 'variable' | 'text' | 'link';
 
 export type Condition =
   /** "True" field: non-empty and different from `"não"`, `"false"`, `"0"`, `"off"`. */
@@ -134,7 +134,7 @@ export type Expr<T> =
    * (the row's columns, which shadow a type field of the same name, and `$index`), read as a `$concat` part; the parts
    * are joined by `separator` (literal text, default none) in the table's order. An empty table or an empty result is
    * no value, so the position's default applies. Valid wherever `$concat` is, except in an `image` `src`; not inside
-   * another `$join` nor inside a `repeat`.
+   * another `$join` nor in a `polyline`'s `x`/`y`. Inside a `repeat`'s `template` it reads the current row's sub-table.
    */
   | {
       readonly $join: {
@@ -1043,7 +1043,7 @@ export interface PathTemplate extends TemplateNodeBase {
  * minimum or maximum of the valid points. The node becomes a scene `group` with the area (`fill`,
  * closed down to the bottom edge of the box) and the line (`stroke`). `width` and `height`
  * default to `fill`; `hug` and the intrinsic measures are refused (the layout never depends on the
- * data). It cannot sit inside a `repeat`.
+ * data). Inside a `repeat`'s `template` it reads the current row's sub-table.
  */
 export interface PolylineTemplate extends TemplateNodeBase {
   readonly type: 'polyline';
@@ -1057,6 +1057,12 @@ export interface PolylineTemplate extends TemplateNodeBase {
   readonly xMax?: Expr<number>;
   readonly yMin?: Expr<number>;
   readonly yMax?: Expr<number>;
+  /**
+   * `"own"` (the default): the undeclared bounds come from this polyline's points. `"shared"`, inside a `repeat`'s
+   * `template`: from the points of every row of the nearest enclosing `repeat` (stage #4134). A literal, never an
+   * expression; outside a `repeat` it draws as `"own"`.
+   */
+  readonly range?: 'own' | 'shared';
   /** `"linear"` (the default): straight segments; `"smooth"`: the monotone cubic in x (decision 12 of #3436). */
   readonly curve?: Expr<'linear' | 'smooth'>;
   /** Mirrors the drawing horizontally when the node's direction is `rtl` (default `false`). */

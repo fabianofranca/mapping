@@ -98,7 +98,7 @@ describe('parse of a runs table item', () => {
     ]);
   });
 
-  it('a runs table inside the template of a repeat is an error', () => {
+  it('a runs table inside the template of a repeat is accepted (stage #4134)', () => {
     const raw = component([{ text: 'x' }]);
     raw.template = {
       type: 'frame',
@@ -113,9 +113,7 @@ describe('parse of a runs table item', () => {
         },
       ],
     };
-    expect(validateComponent(raw)).toEqual([
-      'template.children[0].template.children[0].runs[0]: a runs table cannot be inside a repeat',
-    ]);
+    expect(validateComponent(raw)).toEqual([]);
   });
 
   it('formatVersion 3 refuses the item, at its path', () => {
@@ -732,16 +730,22 @@ describe('expandRepeats: branching runs table template', () => {
   });
 
   it('a long table expands in linear time (no copy of the earlier rows per row)', () => {
-    const pieces = Array.from({ length: 3000 }, (_, i) => ({
+    const pieces = Array.from({ length: 2000 }, (_, i) => ({
       kind: i % 2 === 0 ? 'text' : 'icon',
       text: `t${i}`,
       name: 'check',
     }));
     const started = performance.now();
     const out = expandedRuns(branching(KIND_SWITCH), { pieces });
-    expect(out.runs).toHaveLength(3000);
+    expect(out.runs).toHaveLength(2000);
     // The quadratic version took seconds here; a linear one, a few milliseconds.
     expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it('the runs of a top-level table count toward the total cap (stage #4134)', () => {
+    const pieces = Array.from({ length: 2500 }, () => ({ kind: 'text', text: 't' }));
+    const expanded = expandedRuns(branching(KIND_SWITCH), { pieces });
+    expect(expanded.warnings).toEqual(['repeats limited to 2000 rows in all: text']);
   });
 
   it('rows that pick no branch at all leave an empty text, like an empty table', () => {

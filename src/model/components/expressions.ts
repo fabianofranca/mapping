@@ -18,6 +18,7 @@ import type {
   FieldValues,
 } from './componentFormat';
 import { isRowsNode, isRunsKey, rowScopeKeys } from './componentFormat';
+import { isLiveLink } from './nodeAction';
 import { textUnits } from './textUnits';
 
 /** Numeric operations (format 4): the key and the arity (list of `min` or more, or fixed). */
@@ -59,7 +60,14 @@ export function isTextOp(key: string): boolean {
 /** The text conditions (format 4, RN2 of #4150): `$startsWith` and `$valueKind`. */
 export const TEXT_CONDITION_OPS = ['$startsWith', '$valueKind'] as const;
 /** The kinds `$valueKind` tells apart (decision 10 of #4150). */
-export const VALUE_KINDS = ['quoted', 'number', 'boolean', 'variable', 'text'] as const;
+export const VALUE_KINDS = [
+  'quoted',
+  'number',
+  'boolean',
+  'variable',
+  'text',
+  'link',
+] as const;
 /** Numeric comparisons: `[a, b]`. */
 export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
 
@@ -391,7 +399,9 @@ function evaluateTextCondition(
   }
   if ('$valueKind' in condition) {
     const [operand, kind] = condition.$valueKind;
-    return valueKindOf(textOperand(operand, values)) === kind;
+    const text = textOperand(operand, values);
+    // `link` is not exclusive (a link is still `text`): it is tested on its own (decision 10 of #4134).
+    return kind === 'link' ? isLiveLink(text.trim()) : valueKindOf(text) === kind;
   }
   return undefined;
 }

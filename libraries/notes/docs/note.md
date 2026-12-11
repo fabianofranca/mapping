@@ -46,7 +46,7 @@ A text with none of those marks draws exactly as before. A line that starts with
 
 ## The links
 
-The **Links** rows are drawn under the text, one line each: an icon (`mapping` for an address that starts with `mapping://`, `link` for any other), then the label, or the address when the label is empty, in the link color, on one line ending in an ellipsis. On a **selected** note, clicking a line opens it: an `http://` or `https://` address in a new tab, a `mapping://` reference by going to the item. An address that is not a link draws as plain text, does not open and gives a warning on the drawing.
+The **Links** rows are drawn under the text, one line each: an icon (`mapping` for an address that starts with `mapping://`, `link` for any other), then the label, or the address when the label is empty, in the link color, on one line ending in an ellipsis. On a **selected** note, clicking a line opens it: an `http://` or `https://` address in a new tab, a `mapping://` reference by going to the item. A stray space at either end of the address is ignored. A row is drawn as a link exactly when a click opens it: an address that is not a link (a bare `https://`, one with a space in the middle, plain text) draws as plain text in the key color, opens nothing and gives no warning.
 
 ## The table
 

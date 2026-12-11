@@ -117,7 +117,7 @@ const valuesOf = (p: Project, id: string) =>
 const rectOf = (p: Project, id: string) => p.markings.find((m) => m.id === id)?.rect;
 
 describe('update on open', () => {
-  it('a writable project with notas 7 opens with notes 10, sizes in the fields, nothing moved', async () => {
+  it('a writable project with notas 7 opens with notes 11, sizes in the fields, nothing moved', async () => {
     const before = oldProject();
     const root = folderOf(before);
     pickDirectory.mockResolvedValue(root);
@@ -125,7 +125,7 @@ describe('update on open', () => {
     const { session, project } = await opened();
 
     const entry = project.specializations.find((s) => s.id === 'notes');
-    expect(entry?.version).toBe(10);
+    expect(entry?.version).toBe(11);
     expect(project.specializations.some((s) => s.id === 'notas')).toBe(false);
     expect(project.layers.map((l) => l.spec?.specId)).toContain('notes');
     expect(project.layers.map((l) => l.spec?.specId)).not.toContain('notas');
@@ -156,7 +156,7 @@ describe('update on open', () => {
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
     expect(saved.project.specializations.map((s) => [s.id, s.version, s.file])).toEqual([
-      ['notes', 10, 'specs/notes/notes.spec.json'],
+      ['notes', 11, 'specs/notes/notes.spec.json'],
     ]);
   });
 
