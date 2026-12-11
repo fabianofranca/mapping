@@ -1,4 +1,4 @@
-# The coordinator successor carries its queue key — [Não lançado] (épico `epic/spawner-queue-key`, PR #0, MCP unchanged, schema v30 unchanged)
+# The coordinator successor carries its queue key — 2026-12-11 (épico `epic/spawner-queue-key`, PR #5124, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
