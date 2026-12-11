@@ -9,7 +9,7 @@
 
 ## Sincronização
 
-Nothing was written to the Mapping artifact of Claude Design: this closing session wrote no DS content, so the epic's components are recorded only in the Pendências above. The epic adds no token and no icon (existing tokens and icons only) and no new control; it adds the components listed in Pendências (the Catalog's Design rules page, the review's Design group, the document topic pills and a container's Design section).
+Nothing was written to the Mapping artifact of Claude Design: the closing session did not write the DS content. The epic adds components (listed under the pending items above) and no token or icon.
 
 ## Ficou sem gravar
 
