@@ -6,7 +6,11 @@ import { AUTOSAVE_DELAY_MS } from '../../src/storage/autosave';
 import { createFolderStorage } from '../../src/storage/folder';
 import type { PreparedImage } from '../../src/storage/imageImport';
 import type { ProjectStorage } from '../../src/storage/types';
-import { openSession, type ProjectSession } from '../../src/store/session';
+import {
+  openSession,
+  type CopySource,
+  type ProjectSession,
+} from '../../src/store/session';
 import { clearReportedErrors } from '../../src/utils/report';
 import { NOW, emptyProject } from '../model/fixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
@@ -361,5 +365,176 @@ describe('session paste and duplicate of containers', () => {
       error: 'read-only',
     });
     expect(await root.read('images/login-2.png')).toBeNull();
+  });
+
+  describe('from another project (stage #3869 XP2, decision 11)', () => {
+    /** A read-only source over fixed bytes; every read is recorded. */
+    function fakeSource(files: Record<string, string>) {
+      const reads: string[] = [];
+      const source: CopySource = {
+        readImage: async (path) => {
+          reads.push(path);
+          const text = files[path];
+          return text === undefined ? null : new Blob([text]);
+        },
+      };
+      return { source, reads };
+    }
+    /** Which of the files a paste could have written exist. */
+    const filesOf = async (root: MemoryDirectory) =>
+      (
+        await Promise.all(
+          ['login-2', 'home-2', 'login-3'].map(async (n) =>
+            (await root.read(`images/${n}.png`)) === null ? null : n,
+          ),
+        )
+      ).filter((n) => n !== null);
+
+    it('copies the source files under new names, pastes in one undo entry, and never reads the target', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const snapshot = copySnapshot(project(), [ct(login)]);
+      const { source, reads } = fakeSource({ 'images/login.png': '7x7' });
+      const before = project();
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, source);
+
+      expect(result.ok).toBe(true);
+      expect(reads).toEqual(['images/login.png']);
+      const created = result.ok ? result.value : [];
+      const copy = project().containers.find((c) => c.id === created[0]?.id);
+      expect(copy?.file).toBe('images/login-2.png');
+      // The bytes come from the source, not from the target's own file of the same name.
+      expect(await root.read('images/login-2.png')).toBe('7x7');
+      expect(await root.read('images/login.png')).toBe('400x300');
+      expect(s.saveStatus.value).toBe('saved');
+
+      // One entry: a single undo takes the whole paste away.
+      expect(s.store.undo()).toBe(true);
+      expect(project().containers).toEqual(before.containers);
+      expect(project().markings).toEqual(before.markings);
+    });
+
+    it('a deleted container of the target is not read from the trash: only the source counts', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const snapshot = copySnapshot(project(), [ct(login)]);
+      s.actions.removeContainer(login);
+      const { source } = fakeSource({});
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, source);
+
+      expect(result).toEqual({ ok: false, error: 'image-missing' });
+    });
+
+    it('a null read is image-missing and rolls back the copies already written', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login, home } = await withTwoContainers(root);
+      const snapshot = copySnapshot(project(), [ct(login), ct(home)]);
+      const { source } = fakeSource({ 'images/login.png': '7x7' }); // home.png is unreadable
+      const before = project();
+      const listed = await filesOf(root);
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, source);
+
+      expect(result).toEqual({ ok: false, error: 'image-missing' });
+      expect(project()).toBe(before);
+      expect(await filesOf(root)).toEqual(listed);
+    });
+
+    it('a refused need writes no file and reads none, and says what is missing', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const snapshot = {
+        ...copySnapshot(project(), [ct(login)]),
+        specs: [{ id: 'material3', name: 'Material 3', version: 2 }],
+      };
+      const { source, reads } = fakeSource({ 'images/login.png': '7x7' });
+      const before = project();
+      const listed = await filesOf(root);
+      const undoable = s.store.canUndo.value;
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, source);
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'spec-missing',
+        need: { code: 'spec-missing', spec: 'Material 3' },
+      });
+      expect(reads).toEqual([]);
+      expect(project()).toBe(before);
+      expect(await filesOf(root)).toEqual(listed);
+      expect(s.store.canUndo.value).toBe(undoable);
+    });
+
+    it('a source that throws instead of rejecting is image-missing, and nothing stays written', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const snapshot = copySnapshot(project(), [ct(login)]);
+      const throwing: CopySource = {
+        readImage: () => {
+          throw new Error('handle revoked');
+        },
+      };
+      const before = project();
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, throwing);
+
+      expect(result).toEqual({ ok: false, error: 'image-missing' });
+      expect(project()).toBe(before);
+      expect(await filesOf(root)).toEqual([]);
+    });
+
+    it('a need that appears while the files are copied is refused with its need, and the files go', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const made = s.actions.createIconPack('Brand', {
+        viewBox: [24, 24],
+        icons: { bolt: { paths: [{ d: 'M0 0h24v24H0z' }] } },
+      });
+      expect(made.ok).toBe(true);
+      const packId = made.ok ? made.value : '';
+      const snapshot = {
+        ...copySnapshot(project(), [ct(login)]),
+        iconPacks: [{ id: packId, name: 'Brand' }],
+      };
+      // The pack goes away (an undo) after the early check and before the store action.
+      let read = false;
+      const source: CopySource = {
+        readImage: async () => {
+          read = true;
+          s.store.undo();
+          return new Blob(['7x7']);
+        },
+      };
+
+      const result = await s.pasteItems(snapshot, canvasTarget(), undefined, source);
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'icon-pack-missing',
+        need: { code: 'icon-pack-missing', pack: 'Brand' },
+      });
+      expect(read).toBe(true);
+      expect(await filesOf(root)).toEqual([]);
+    });
+
+    it('a copy with no container reads nothing and still pastes', async () => {
+      const root = new MemoryDirectory('p');
+      const { s, login } = await withTwoContainers(root);
+      const marking = project().markings[0]?.id ?? '';
+      const snapshot = copySnapshot(project(), [mk(marking)]);
+      const { source, reads } = fakeSource({});
+
+      const result = await s.pasteItems(
+        snapshot,
+        { kind: 'container', containerId: login, point: null },
+        undefined,
+        source,
+      );
+
+      expect(result.ok).toBe(true);
+      expect(reads).toEqual([]);
+    });
   });
 });
