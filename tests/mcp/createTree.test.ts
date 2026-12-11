@@ -499,6 +499,22 @@ describe.each(SCREEN_LIBRARIES)(
         }
       });
 
+      it('a `ref` on a node names an existing instance and is refused at that node (decision 7 of #3609)', async () => {
+        const reply = await plan(ws.mcp, [
+          ADD_CONTAINER,
+          tree_('$c', { type: kit.stack, children: [{ type: kit.leaf, ref: '$c' }] }),
+        ]);
+        expect(reply.valid).toBe(false);
+        expect(reply.errors).toHaveLength(1);
+        expect(reply.errors![0]).toMatchObject({
+          index: 1,
+          op: 'create_tree',
+          node: 'tree.children[0]',
+          code: 'invalid-arguments',
+        });
+        expect(reply.errors![0]!.message).toContain('update_tree');
+      });
+
       it.each(['as', 'rect', 'near', 'anchor', 'page', 'source'])(
         'the key `%s` is refused by the schema, and the same call without it works',
         async (key) => {

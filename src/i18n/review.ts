@@ -118,6 +118,9 @@ export const reviewEnUS = {
   'review.bulkName': 'Bulk: accept or reject everything',
   'review.applyCount': 'Apply accepted · {count}',
   'review.applyTip': 'Apply the accepted changes',
+  'review.applyCommit': 'Apply and commit…',
+  'review.applyCommitTip': 'Apply the decisions, then commit the merge',
+  'review.applyCommitUndecided': 'Decide every conflict first',
   'review.applyShort': 'Apply',
   'review.concludeShort': 'Conclude',
   'review.applyNone': 'Nothing accepted yet',
@@ -217,6 +220,10 @@ export const reviewEnUS = {
   'review.merge.usedByOne': 'Used by 1 marking',
   'review.merge.endNotice':
     'To finish the git merge, run git add . in the project folder, then git commit.',
+  'review.merge.endNoticeApp':
+    'To finish the git merge, use Commit merge… in the History window (or, in a terminal, run git add . and then git commit).',
+  'review.merge.concluded':
+    'This merge is already concluded: the proposal no longer applies. Close this review.',
   'review.view.toggle': 'Before / After',
   'review.lockedItem': 'Locked item: accepting is allowed and the lock stays on',
   'review.hasConflict': 'Contains a conflict',
@@ -402,6 +409,15 @@ export const reviewEnUS = {
   'review.compare.decide': 'Image file replacement',
   'review.compare.accept': 'Accept the replacement',
   'review.compare.reject': 'Reject the replacement',
+  'review.design.title': 'Design',
+  'review.design.none': 'The proposal introduces no design finding',
+  'review.design.container': 'Container: {name}',
+  'review.design.counts': '{existing} already there · {skipped} checks skipped',
+  'review.design.cited': 'Cited in the description',
+  'review.design.rule': '{id}: {sentence}',
+  'review.design.basis': 'Basis: {basis}',
+  'review.design.select': '{message}. Select {name}',
+  'review.design.summary': '{count} new',
   'review.details.empty':
     'Pick a level in the Proposals window or click an item on the canvas to see its changes.',
   'review.details.decision': 'Decision',
@@ -812,6 +828,9 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.bulkName': 'Em lote: aceitar ou rejeitar tudo',
   'review.applyCount': 'Aplicar aceitas · {count}',
   'review.applyTip': 'Aplicar as aceitas',
+  'review.applyCommit': 'Aplicar e commitar…',
+  'review.applyCommitTip': 'Aplicar as decisões e commitar a mesclagem',
+  'review.applyCommitUndecided': 'Decida todos os conflitos primeiro',
   'review.applyShort': 'Aplicar',
   'review.concludeShort': 'Concluir',
   'review.applyNone': 'Nada aceito ainda',
@@ -911,6 +930,10 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.merge.usedByOne': 'Usada por 1 marcação',
   'review.merge.endNotice':
     'Para terminar a mesclagem do git, rode git add . na pasta do projeto e depois git commit.',
+  'review.merge.endNoticeApp':
+    'Para terminar a mesclagem do git, use Commitar mesclagem… na janela do Histórico (ou, em um terminal, rode git add . e depois git commit).',
+  'review.merge.concluded':
+    'Esta mesclagem já foi concluída: a proposta não vale mais. Feche esta revisão.',
   'review.view.toggle': 'Antes / Depois',
   'review.lockedItem': 'Item trancado: aceitar é permitido e a trava continua',
   'review.hasConflict': 'Contém conflito',
@@ -1094,6 +1117,15 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.compare.decide': 'Troca do arquivo da imagem',
   'review.compare.accept': 'Aceitar a troca',
   'review.compare.reject': 'Rejeitar a troca',
+  'review.design.title': 'Design',
+  'review.design.none': 'A proposta não traz nenhum achado de design',
+  'review.design.container': 'Contêiner: {name}',
+  'review.design.counts': '{existing} já existiam · {skipped} verificações puladas',
+  'review.design.cited': 'Citado na descrição',
+  'review.design.rule': '{id}: {sentence}',
+  'review.design.basis': 'Base: {basis}',
+  'review.design.select': '{message}. Selecionar {name}',
+  'review.design.summary': '{count} novos',
   'review.details.empty':
     'Escolha um nível na janela Propostas ou clique num item do canvas para ver as mudanças.',
   'review.details.decision': 'Decisão',

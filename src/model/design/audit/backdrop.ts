@@ -52,7 +52,7 @@ interface SceneWalk {
   blended: boolean;
 }
 
-interface Point {
+export interface Point {
   readonly x: number;
   readonly y: number;
 }
@@ -266,6 +266,44 @@ function baseLayer(background: string | null): Layer {
   return rgba === undefined ? UNKNOWN : { solid: { ...rgba, a: 1 } };
 }
 
+/** What a reader needs of the thing it looks under: the box whose center it reads, and the node that stops the walk. */
+export type BackdropTarget = Pick<DrawnText, 'box' | 'nodeId'>;
+
+/**
+ * What is painted under `point` for a marking and the opacity that reaches it: the container's background, then each
+ * ancestor's scene up to the slot that holds the child, then, when `stopNode` is given, the marking's own scene up to
+ * that node. A child that no slot holds (`slotOf` gives `null` or nothing) sees the whole scene of its parent.
+ */
+function readAt(
+  src: BackdropSources,
+  base: Layer,
+  markingId: string,
+  point: Point,
+  stopNode: string | undefined,
+): BackdropRead {
+  const layers: Layer[] = [base];
+  let outer = 1;
+  let blended = false;
+  const chain = [...ancestorsOf(src, markingId), markingId];
+  for (let i = 0; i < chain.length - 1; i++) {
+    const parent = src.drawings.get(chain[i]!)!;
+    const slot = isSlotOf(parent.slotOf.get(chain[i + 1]!));
+    const walk = walkScene(parent, point, slot, outer, blended);
+    layers.push(...walk.layers);
+    outer = walk.opacity;
+    blended = walk.blended;
+  }
+  const own = src.drawings.get(markingId);
+  if (own !== undefined && stopNode !== undefined) {
+    const walk = walkScene(own, point, (node) => node.id === stopNode, outer, blended);
+    layers.push(...walk.layers);
+    outer = walk.opacity;
+    blended = walk.blended;
+  }
+  // A shape drawn with a blend mode mixes with what is under it: the audit cannot tell what it looks like.
+  return { backdrop: blended ? { known: false } : resolveLayers(layers), opacity: outer };
+}
+
 /**
  * The reader of a container: for a text of a marking, what is painted under the center of its box and the opacity
  * that reaches it. The ancestors' scenes are read up to the slot that holds the child; a child that no slot holds
@@ -273,42 +311,26 @@ function baseLayer(background: string | null): Layer {
  */
 export function backdropReader(
   src: BackdropSources,
-): (markingId: string, text: DrawnText) => BackdropRead {
+): (markingId: string, text: BackdropTarget) => BackdropRead {
   const base = baseLayer(src.containerBackground);
-  return (markingId, text) => {
-    const point = {
-      x: text.box.x + text.box.width / 2,
-      y: text.box.y + text.box.height / 2,
-    };
-    const layers: Layer[] = [base];
-    let outer = 1;
-    let blended = false;
-    const chain = [...ancestorsOf(src, markingId), markingId];
-    for (let i = 0; i < chain.length - 1; i++) {
-      const parent = src.drawings.get(chain[i]!)!;
-      const slot = isSlotOf(parent.slotOf.get(chain[i + 1]!));
-      const walk = walkScene(parent, point, slot, outer, blended);
-      layers.push(...walk.layers);
-      outer = walk.opacity;
-      blended = walk.blended;
-    }
-    const own = src.drawings.get(markingId);
-    if (own !== undefined) {
-      const walk = walkScene(
-        own,
-        point,
-        (node) => node.id === text.nodeId,
-        outer,
-        blended,
-      );
-      layers.push(...walk.layers);
-      outer = walk.opacity;
-      blended = walk.blended;
-    }
-    // A text drawn with a blend mode mixes with what is under it: the audit cannot tell what it looks like.
-    return {
-      backdrop: blended ? { known: false } : resolveLayers(layers),
-      opacity: outer,
-    };
-  };
+  return (markingId, text) =>
+    readAt(
+      src,
+      base,
+      markingId,
+      { x: text.box.x + text.box.width / 2, y: text.box.y + text.box.height / 2 },
+      text.nodeId,
+    );
+}
+
+/**
+ * The reader of the outer backdrop (decision 15 of #3637): what is painted under a point of a marking in the scenes
+ * that hold it, starting at its parent (the marking's own scene is not read). The container's background comes under
+ * them. The opacity is the one that reaches the marking from them.
+ */
+export function outerBackdropReader(
+  src: BackdropSources,
+): (markingId: string, point: Point) => BackdropRead {
+  const base = baseLayer(src.containerBackground);
+  return (markingId, point) => readAt(src, base, markingId, point, undefined);
 }

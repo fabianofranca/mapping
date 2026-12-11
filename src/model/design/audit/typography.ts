@@ -2,7 +2,7 @@ import { TOLERANCE, round1, type ActiveRule } from './scope';
 import type { CheckInput, CheckRun } from './checks';
 import { resolvedDesignOf } from './inputs';
 import { drawnTexts, type DrawnText } from './texts';
-import type { DesignFinding, DesignSkip } from './types';
+import { findingTexts, skipTexts, type DesignFinding, type DesignSkip } from './types';
 
 // The text-size checks of the design audit (stage #3587, decisions 14 and 15): `text-too-small` and `type-scale`.
 // A text is a visible `text` node of an audited marking's drawing; its size is the node's `fontSize`, or each run's.
@@ -54,8 +54,10 @@ export function textTooSmall(input: CheckInput): readonly DesignFinding[] {
       measured: { size, sample: text.sample },
       expected: { min },
       ...(active.changed === undefined ? {} : { changed: active.changed }),
-      message: `The text "${text.sample}" is ${size} units, below the ${min} the rule asks for.`,
-      hint: 'Raise the text to at least the minimum size, or use a role of the library that is large enough.',
+      ...findingTexts(
+        ['design.text-too-small.message', { sample: text.sample, size, min }],
+        ['design.text-too-small.hint', {}],
+      ),
     };
   });
 }
@@ -85,8 +87,13 @@ function tooManySizes(
       expected: { max },
       ...(active.changed === undefined ? {} : { changed: active.changed }),
       discriminator: sizes.join(','),
-      message: `The screen uses ${sizes.length} text sizes (${sizes.join(', ')}), more than the ${max} the rule allows.`,
-      hint: 'Use fewer sizes: map each text to one role of the type scale and drop the sizes in between.',
+      ...findingTexts(
+        [
+          'design.type-scale.count',
+          { count: sizes.length, sizes: sizes.join(', '), max },
+        ],
+        ['design.type-scale.countHint', {}],
+      ),
     },
   ];
 }
@@ -98,9 +105,11 @@ function rolesSkip(): DesignSkip {
     rule: ROLES_RULE,
     reason: 'unknown-input',
     inputs: ['typography.roles'],
-    message:
-      'The type roles of the library are unknown: it declares no `design.typography.roles` and takes no sizes from its tokens, so the sizes of the texts could not be compared with its type scale. ' +
-      'Declare `design.typography.roles` in the specialization; `get_design_guidance` with `draft: true` writes it.',
+    ...skipTexts('design.skip.unknown-input.roles', {
+      input: '`design.typography.roles`',
+      tool: '`get_design_guidance`',
+      draft: '`draft: true`',
+    }),
   };
 }
 
@@ -137,8 +146,13 @@ function outsideRoles(
       expected: { sizes },
       basis,
       ...(active.changed === undefined ? {} : { changed: active.changed }),
-      message: `The text "${hit.text.sample}" is ${size} units, which is no size of the library's type roles (${sizes.join(', ')}).`,
-      hint: "Use the size of one of the library's type roles for this text.",
+      ...findingTexts(
+        [
+          'design.type-scale.role',
+          { sample: hit.text.sample, size, sizes: sizes.join(', ') },
+        ],
+        ['design.type-scale.roleHint', {}],
+      ),
     });
   }
   return out;

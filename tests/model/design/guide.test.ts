@@ -238,7 +238,7 @@ describe('renderDesignGuide', () => {
     expect(renderDesignGuide()).toBe(md);
   });
 
-  it('has the title, twelve topics, 52 rules and eight must', () => {
+  it('has the title, twelve topics, 53 rules and eight must', () => {
     expect(md.startsWith('# Design guide\n')).toBe(true);
     const lines = md.split('\n');
     expect(lines.filter((l) => l.startsWith('# '))).toHaveLength(1);
@@ -246,9 +246,9 @@ describe('renderDesignGuide', () => {
       DESIGN_TOPICS.map((t) => `## ${t.name}`),
     );
     const rules = lines.filter((l) => l.startsWith('### '));
-    expect(rules).toHaveLength(52);
+    expect(rules).toHaveLength(53);
     expect(rules.filter((l) => l.endsWith('— must'))).toHaveLength(8);
-    expect(rules.filter((l) => l.endsWith('— should'))).toHaveLength(44);
+    expect(rules.filter((l) => l.endsWith('— should'))).toHaveLength(45);
   });
 
   it('lists the rules in the order of the index, each under its topic', () => {

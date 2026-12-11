@@ -1,0 +1,17 @@
+# Design in the app — 2026-12-11 (épico `epic/design-in-app`)
+
+## Pendências
+
+- **The Catalog's "Design rules" page** (phase B2, #4835): a new list entry in the Catalog, before "File formats" (a loose list button, the same exception as the other entries: `docs/DESIGN-SYSTEM.md`, "Loose buttons"), and a read-only page (`src/ui/catalog/DesignRulesPage.tsx`) with four sections: the library's values with their `source` word, its own rules, the generic rules by topic with the library's change and reason, and a closing line about `get_design_guidance`. It reuses the Catalog page layout (`catalog-page`, `catalog-section`) and adds only `.catalog-design-*` classes with existing tokens; the `source` words and the labels are in `src/i18n/catalog.ts`. Recorded in the Mapping artifact (version 1796958882-b964).
+- **The review's Design group** (phase A4, #4840): a collapsed-by-default section (`Section` with `design`) at the proposal level of the review's Details, below the description. One entry per changed container with a new finding: a title, a list of finding rows and a counts line. A finding row has a severity mark (the `warning` icon for `must`, `info` for `should`, with a `--color-danger` edge on `must`), the message as a link button that selects the marking, the hint and a muted line with the rule id and sentence and the basis word; a "Cited in the description" note sits beside the severity. Only `.review-design-*` classes with existing tokens; no new control. Recorded in the Mapping artifact (version 1796958882-b964).
+- **Document topics** (phase B3, #4836): a library document's page shows its topics as a row of small pills (`.catalog-document-topics`, below the id), and the Design rules page lists, under each topic heading, the documents that speak about it as ghost small `Button`s (`.catalog-design-documents`); a click opens the document page. Existing tokens only. Recorded in the Mapping artifact (version 1796958882-b964).
+- **A container's Design section** (phase A5, #4841): a collapsed-by-default `Section` (`design`) in a container's Details, after the Image section and its conversations (`src/ui/ContainerDesignSection.tsx`). It reuses the review's finding row (now `src/ui/DesignFindingRow.tsx`, the same `.review-design-*` classes: severity mark, message as a link button that selects every marking of the finding, hint, rule line) and lists the skipped checks as muted lines under a small heading; a container with no component instance shows one line. Adds only `.container-design-*` classes with existing tokens; no new control. Recorded in the Mapping artifact (version 1796958882-b964).
+
+## Sincronização
+
+Written to the Mapping design-system artifact (slug 837f91c6-aabd-477f-b7e4-7ad32bd6bb7e, version 1796958882-b964): the guides DesignRulesPage, ReviewDesign, DocumentTopics and ContainerDesignSection, each with a static preview in pt-BR. The epic adds no token or icon. Limits: the previews were not opened in a browser; the CSS sits in each preview's own style, so `bundle.css` is untouched; the ContainerDesignSection guide reuses the `.review-design-*` classes, since the code has no `.container-design-*`.
+
+## Ficou sem gravar
+
+- `bundle.css` of the artifact: the classes `.catalog-design-*`, `.catalog-document-topics` and `.review-design-*` are not in it yet (each preview carries its own CSS). Motivo: the previews were written with their own style, to keep the artifact's bundle untouched.
+- A browser check of the four previews. Motivo: the closing session has no browser to open the artifact.

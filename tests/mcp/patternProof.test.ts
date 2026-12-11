@@ -293,7 +293,8 @@ describe.each(SCREEN_LIBRARIES)('the translated Team sample on $id', (lib) => {
     const observed = {
       pending: planned.issues.new.flatMap((i) => i.issues.map((x) => x.code)).sort(),
       findings: audit.findings.map((f) => [f.check, f.rule, f.discriminator]),
-      skipped: audit.skipped,
+      // `messageText` is the model message of `message` (stage #3637, A1); the pin keeps what was observed.
+      skipped: audit.skipped.map((s) => ({ ...s, messageText: undefined })),
     };
     expect(observed).toEqual(OBSERVED[lib.id]);
   }, 60_000);

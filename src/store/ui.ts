@@ -197,9 +197,9 @@ function buildEditorUi(): EditorUi {
     refPreview: signal<RefPreviewTarget | null>(null),
     collapsedTree: signal<ReadonlySet<string>>(new Set()),
     focusField: signal<string | null>(null),
-    // The Marking and Anchor sections of a materialized marking start collapsed (decision 35 of #3180).
+    // The Marking and Anchor sections of a materialized marking start collapsed (decision 35 of #3180), and so does Design (decision 8 of #3637).
     collapsed: signal<ReadonlySet<string>>(
-      new Set(['materializedMarking', 'materializedAnchor']),
+      new Set(['materializedMarking', 'materializedAnchor', 'design']),
     ),
     toast: signal<string | null>(null),
     canvasMenu: signal<CanvasMenu | null>(null),
@@ -407,7 +407,8 @@ export type DetailsSection =
         | 'annotations'
         | 'others'
         | 'images'
-        | 'comments';
+        | 'comments'
+        | 'design';
     }
   | { readonly kind: 'layer' | 'annotation'; readonly id: string }
   /** A field group of a type: `<specId>/<typeId>/<groupId>` (per type and group, not per annotation). */

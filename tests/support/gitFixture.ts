@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -211,9 +212,33 @@ export class GitFixture {
     await mirror(join(this.dir, '.git'), git);
   }
 
+  /**
+   * The reverse of `toMemory()`: replaces this repository's folder (the `.git` and the working tree)
+   * with what the `MemoryDirectory` holds, so `git fsck --strict`, `git status` and `git ls-files`
+   * run on what the app wrote. Each file keeps the memory copy's `lastModified`, so the index
+   * entries the app wrote match the files on disk.
+   */
+  async fromMemory(root: MemoryDirectory): Promise<void> {
+    for (const name of readdirSync(this.dir)) {
+      rmSync(join(this.dir, name), { recursive: true, force: true });
+    }
+    await copyOut(root, this.dir);
+  }
+
   remove(): void {
     rmSync(this.dir, { recursive: true, force: true });
   }
+}
+
+async function copyOut(source: MemoryDirectory, target: string): Promise<void> {
+  mkdirSync(target, { recursive: true });
+  for (const [name, blob] of source.files) {
+    const full = join(target, name);
+    writeFileSync(full, new Uint8Array(await blob.arrayBuffer()));
+    const modified = source.modified.get(name);
+    if (modified !== undefined) utimesSync(full, modified / 1000, modified / 1000);
+  }
+  for (const [name, dir] of source.dirs) await copyOut(dir, join(target, name));
 }
 
 async function copyInto(source: string, target: MemoryDirectory): Promise<void> {
@@ -223,6 +248,7 @@ async function copyInto(source: string, target: MemoryDirectory): Promise<void> 
       await copyInto(full, await target.getDirectoryHandle(name, { create: true }));
     } else {
       target.files.set(name, new Blob([readFileSync(full)]));
+      target.modified.set(name, Math.trunc(statSync(full).mtimeMs));
     }
   }
 }

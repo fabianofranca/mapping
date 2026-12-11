@@ -106,3 +106,38 @@ export function ContainerSelect({
     </Select>
   );
 }
+
+/**
+ * The marking an import targets (scope `marking`): the selected marking, or "None" (`''`: the plugin creates
+ * what it reads). The only options are those two: the dialog does not browse the project's markings.
+ */
+export function MarkingSelect({
+  show,
+  selected,
+  value,
+  disabled,
+  label,
+  noneLabel,
+  onChange,
+}: {
+  readonly show: boolean;
+  readonly selected: { readonly id: string; readonly label: string } | null;
+  readonly value: string | null;
+  readonly disabled: boolean;
+  readonly label: string;
+  readonly noneLabel: string;
+  readonly onChange: (id: string) => void;
+}) {
+  if (!show) return null;
+  return (
+    <Select
+      label={label}
+      value={value ?? ''}
+      disabled={disabled}
+      onChange={(e) => onChange(e.currentTarget.value)}
+    >
+      <option value="">{noneLabel}</option>
+      {selected !== null && <option value={selected.id}>{selected.label}</option>}
+    </Select>
+  );
+}

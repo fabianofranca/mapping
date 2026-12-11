@@ -382,3 +382,131 @@ export function buildChangesFixture(): GitFixture {
     h3,
   );
 }
+
+/**
+ * A repository with a merge to make (stage #4763, GW5). Commits, oldest first:
+ *   B "First version" (main): Door and Handle
+ *   F "Entrance" (branch `feature`, from B): Door → Entrance, and a Window marking added
+ *   M "Gate" (main, after F branched): Door → Gate
+ * The current branch is `main` at M, the working tree is M as committed, and merging `feature`
+ * conflicts on the one marking both renamed (M1) while Window comes in without a conflict.
+ */
+export function buildMergeFixture(): GitFixture {
+  const base = baseProject();
+  const feature = createMarking(renameMarking(base, 'M1', 'Entrance'), {
+    id: 'M9',
+    containerId: 'I1',
+    name: 'Window',
+    rect: { x: 10, y: 300, width: 200, height: 100 },
+  });
+  const main = renameMarking(base, 'M1', 'Gate');
+  const root = mkdtempSync(join(tmpdir(), 'mapping-merge-'));
+  const project = join(root, PROJECT_FOLDER);
+  mkdirSync(join(project, 'images'), { recursive: true });
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null',
+    GIT_AUTHOR_NAME: 'Ana',
+    GIT_AUTHOR_EMAIL: 'ana@example.com',
+    GIT_COMMITTER_NAME: 'Ana',
+    GIT_COMMITTER_EMAIL: 'ana@example.com',
+  };
+  let tick = 0;
+  const git = (...args: string[]): string => {
+    const date = new Date(Date.parse(NOW) + tick * 60_000).toISOString();
+    return execFileSync('git', args, {
+      cwd: root,
+      env: { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      encoding: 'utf8',
+    }).trim();
+  };
+  const commit = (message: string, doc: Project): string => {
+    writeFileSync(join(project, 'mapping.json'), serialize(doc));
+    tick++;
+    git('add', '-A');
+    git('commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  try {
+    git('init', '-q', '-b', 'main');
+    writeFileSync(
+      join(project, 'images', 'home.png'),
+      blocksPng(800, 600, [240, 240, 240], []),
+    );
+    const hashes = [commit('First version', base)];
+    git('switch', '-q', '-c', 'feature');
+    hashes.push(commit('Entrance', feature));
+    git('switch', '-q', 'main');
+    hashes.push(commit('Gate', main));
+    git('gc', '-q');
+    const files: FixtureFile[] = [];
+    walk(root, root, files);
+    return { files, hashes, working: serialize(main) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** The system git over a folder on disk, with no global config and a fixed identity. */
+export function gitOn(dir: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd: dir,
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_SYSTEM: '/dev/null',
+      GIT_OPTIONAL_LOCKS: '0',
+    },
+    encoding: 'utf8',
+  });
+}
+
+/**
+ * The inverse of `installGitFixture`: copies the OPFS repository folder, `.git` and empty
+ * folders included, into a new temporary folder on disk (the caller removes it), so the real
+ * `git` can check what the app wrote.
+ */
+export async function copyRepoToDisk(page: Page): Promise<string> {
+  const tree = await page.evaluate(async (repo) => {
+    const files: { path: string; base64: string }[] = [];
+    const dirs: string[] = [];
+    const visit = async (
+      dir: FileSystemDirectoryHandle,
+      prefix: string,
+    ): Promise<void> => {
+      for await (const [name, handle] of dir as unknown as AsyncIterable<
+        [string, FileSystemHandle]
+      >) {
+        const path = prefix === '' ? name : `${prefix}/${name}`;
+        if (handle.kind === 'directory') {
+          dirs.push(path);
+          await visit(handle as FileSystemDirectoryHandle, path);
+        } else {
+          const file = await (handle as FileSystemFileHandle).getFile();
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 0x8000)
+            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          files.push({ path, base64: btoa(binary) });
+        }
+      }
+    };
+    const root = await navigator.storage.getDirectory();
+    await visit(await root.getDirectoryHandle(repo), '');
+    return { files, dirs };
+  }, REPO_FOLDER);
+  const out = mkdtempSync(join(tmpdir(), 'mapping-disk-'));
+  for (const dir of tree.dirs) mkdirSync(join(out, dir), { recursive: true });
+  // The fixture copy keeps no empty folder (`git gc` prunes them), but git needs these to see a repository.
+  for (const dir of ['.git/refs/heads', '.git/refs/tags', '.git/objects'])
+    mkdirSync(join(out, dir), { recursive: true });
+  for (const file of tree.files)
+    writeFileSync(join(out, file.path), Buffer.from(file.base64, 'base64'));
+  return out;
+}
+
+/** Removes a folder made by `copyRepoToDisk`. */
+export function removeDisk(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
+}

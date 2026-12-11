@@ -7,6 +7,7 @@ import { locale } from '../../store/settings';
 import { ActionMenu } from '../ActionMenu';
 import { AuthorAvatar, useAuthorFace } from '../people/AuthorAvatar';
 import { Button } from '../controls';
+import { Icon } from '../icons';
 import { formatFullDate, joinParts } from '../review/format';
 import { commitSummary } from './commitSummary';
 
@@ -184,13 +185,32 @@ export function UncommittedRow({
   rowKey,
   selected,
   onSelect,
-}: RowProps & { readonly summary: string }) {
+  onCommit,
+  disabled,
+}: RowProps & {
+  readonly summary: string;
+  /** Changes only in files outside the project: nothing to compare, so the row is not selectable. */
+  readonly disabled?: boolean;
+  /** The **Commit…** button at the end of the row; absent where the app cannot write (decision 17). */
+  readonly onCommit?: () => void;
+}) {
   return (
     <li class="history-row" data-history-row>
-      <RowButton rowKey={rowKey} selected={selected} onSelect={onSelect}>
+      <RowButton
+        rowKey={rowKey}
+        selected={selected}
+        disabled={disabled === true}
+        onSelect={onSelect}
+      >
         <span class="history-row-subject">{t('history.uncommitted')}</span>
         <span class="history-row-summary">{summary}</span>
       </RowButton>
+      {onCommit && (
+        <Button size="sm" class="history-row-commit" data-commit-open onClick={onCommit}>
+          <Icon name="commit" />
+          {t('history.commit.action')}
+        </Button>
+      )}
     </li>
   );
 }

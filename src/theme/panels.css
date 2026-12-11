@@ -1641,6 +1641,262 @@ button.tree-toggle:hover {
   border-radius: var(--radius-full);
 }
 
+/* The History window's branch strip (stage #4763, GW2). */
+.history-branch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.history-branch-info,
+.history-branch-name,
+.history-branch-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.history-branch-caption {
+  font: var(--t-text-small);
+}
+
+/* The Commit dialog and the Commit… button of Uncommitted changes (stage #4763, GW3). */
+.history-row-commit {
+  flex: none;
+  margin-right: var(--space-2);
+}
+
+.commit-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.commit-file {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.commit-file-path {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-file-change {
+  flex: none;
+  font: var(--t-text-small);
+}
+
+.commit-outside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.commit-author {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.commit-author .perspective-hint {
+  grid-column: 1 / -1;
+}
+
+/* The Merge branch dialog and its terminal steps (stage #4763, GW4). */
+.merge-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.merge-steps-strip {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--t-text-small);
+  list-style: none;
+}
+
+.merge-steps-strip [aria-current='step'] {
+  font-weight: 600;
+}
+
+.merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.merge-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.merge-section-title {
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.merge-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.merge-row[aria-pressed='true'] {
+  border-color: var(--color-border-control);
+  background: var(--color-selection);
+}
+
+.merge-row[aria-disabled='true'] {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}
+
+.merge-row-name {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.merge-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font: var(--t-text-small);
+}
+
+.merge-row-tag {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.merge-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.merge-preview p,
+.merge-terminal p {
+  margin: 0;
+}
+
+.merge-counts,
+.merge-reasons,
+.merge-paths {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.merge-discard {
+  margin-right: auto;
+  font: var(--t-text-small);
+}
+
+.merge-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.merge-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.merge-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.merge-command {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.merge-code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
+  font: var(--t-text-small);
+  font-family: var(--font-mono);
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+}
+
+/* The merge in progress and the merge commit (stage #4763, GW5). */
+.history-merge-badge {
+  display: inline-flex;
+  align-items: center;
+}
+
+.merge-notice {
+  padding: var(--space-1-5) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.merge-notice p {
+  margin: 0;
+}
+
+.merge-notice .notice-box-actions {
+  flex-wrap: wrap;
+}
+
+.merge-incomplete {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.commit-parents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+}
+
 /* A windowed table (the List, stage #4262): a spacer `tbody` holds the height of the rows the window leaves out. */
 .list-spacer td {
   padding: 0;

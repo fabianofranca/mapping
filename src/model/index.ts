@@ -105,6 +105,7 @@ export {
 } from './libraryImages';
 export * from './bundledLibrary';
 export * from './catalog';
+export * from './catalogDesign';
 export * from './catalogPage';
 export * from './catalogSheet';
 export * from './specVersions';
@@ -186,6 +187,7 @@ export * from './batchRefs';
 export * from './intentTree';
 export * from './intentTreeRead';
 export * from './batchTree';
+export * from './batchTreeUpdate';
 export * from './formatApply';
 export * from './formatValues';
 export * from './imageExport';

@@ -15,7 +15,7 @@ const run = vi.hoisted(() => vi.fn());
 vi.mock('../../src/app/formatRunner', () => ({ runFormat: run }));
 
 import { FormatImportDialog } from '../../src/app/FormatImportDialog';
-import { formatProject } from '../model/formatFixtures';
+import { formatProject, markingFormatProject } from '../model/formatFixtures';
 import { createHarness, renderLive, type Harness } from './harness';
 
 beforeEach(() => {
@@ -27,7 +27,7 @@ afterEach(cleanup);
 const format = (
   id: string,
   name: string,
-  scope: 'project' | 'container',
+  scope: 'project' | 'container' | 'marking',
   plugin: string,
   extension = id,
 ) => ({
@@ -42,6 +42,7 @@ const format = (
 
 const openapi = format('openapi', 'OpenAPI', 'project', 'function parse() {}', 'yaml');
 const csv = format('csv', 'Attributes', 'container', 'function parse() {}');
+const tree = format('tree', 'Tree', 'marking', 'function parse() {}', 'json');
 const generateOnly = format('gen', 'Writer', 'project', 'function generate() {}');
 
 function catalogsOf(formats: ReturnType<typeof format>[]): ProjectCatalog[] {
@@ -52,9 +53,12 @@ function catalogsOf(formats: ReturnType<typeof format>[]): ProjectCatalog[] {
 
 function setup(
   formats: ReturnType<typeof format>[],
-  options: { readOnly?: boolean; select?: boolean } = {},
+  options: { readOnly?: boolean; select?: boolean; marking?: boolean } = {},
 ) {
-  const harness: Harness = createHarness(formatProject(), options.readOnly ?? false);
+  const harness: Harness = createHarness(
+    options.marking ? markingFormatProject() : formatProject(),
+    options.readOnly ?? false,
+  );
   const { catalogs: store } = harness.context.session;
   (store.entries as Signal<readonly ProjectCatalog[] | null>).value = catalogsOf(formats);
   Reflect.set(store, 'request', vi.fn());
@@ -138,6 +142,94 @@ describe('FormatImportDialog', () => {
     expect(target.value).toBe('C1');
     fireEvent.change(target, { target: { value: '' } });
     expect((screen.getByLabelText('Target') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('asks for a Marking only for scope marking, with the selected marking by default and "None" without one', () => {
+    setup([csv, tree], { select: true, marking: true });
+    expect(screen.queryByLabelText('Marking')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: '1' } });
+    expect(screen.queryByLabelText('Target')).toBeNull();
+    const picker = screen.getByLabelText('Marking') as HTMLSelectElement;
+    expect([...picker.options].map((o) => o.text)).toEqual([
+      'None (the plugin creates what it reads)',
+      'Account box',
+    ]);
+    expect(picker.value).toBe('M3');
+    fireEvent.change(picker, { target: { value: '' } });
+    expect((screen.getByLabelText('Marking') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('with no marking selected the Marking picker offers only "None"', () => {
+    setup([tree], { marking: true });
+    const picker = screen.getByLabelText('Marking') as HTMLSelectElement;
+    expect([...picker.options].map((o) => o.text)).toEqual([
+      'None (the plugin creates what it reads)',
+    ]);
+    expect(picker.value).toBe('');
+  });
+
+  it('Preview runs parse with the chosen marking as the target, and with None with no target', async () => {
+    setup([tree], { select: true, marking: true });
+    const seen: unknown[] = [];
+    run.mockImplementation(async (_p: string, _f: string, args: unknown[]) => {
+      seen.push((args[1] as { target: unknown }).target);
+      return parsed([]);
+    });
+    chooseFile('t.json');
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]).toEqual({
+      container: expect.any(String),
+      marking: expect.any(String),
+    });
+    fireEvent.change(screen.getByLabelText('Marking'), { target: { value: '' } });
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[1]).toBeNull();
+  });
+
+  it('the Import of a targeted preview applies the update in place, in one undo entry', async () => {
+    const { harness } = setup([tree], { select: true, marking: true });
+    run.mockImplementation(async (_p: string, _f: string, args: unknown[]) => {
+      const input = args[1] as { annotations: { ref: string }[] };
+      return parsed([
+        {
+          op: 'update_annotation',
+          annotation: input.annotations[0]!.ref,
+          values: { name: 'Renamed' },
+        },
+      ]);
+    });
+    chooseFile('t.json');
+    fireEvent.click(previewButton());
+    await waitFor(() => expect(isDisabled(importButton())).toBe(false));
+    const before = harness.project();
+    fireEvent.click(importButton());
+    const after = harness.project();
+    expect(after.markings.length).toBe(before.markings.length);
+    expect(after.annotations.find((a) => a.id === 'A3')?.values?.['name']).toBe(
+      'Renamed',
+    );
+    expect(harness.store.undo()).toBe(true);
+    expect(harness.store.canUndo.value).toBe(false);
+  });
+
+  it('a marking that left the project before Preview is the marking error', async () => {
+    const { harness } = setup([tree], { select: true, marking: true });
+    chooseFile('t.json');
+    // The marking leaves the project behind the dialog's back (another editor wrote it).
+    const gone = {
+      ...harness.project(),
+      markings: harness.project().markings.filter((m) => m.id !== 'M3'),
+    };
+    harness.store.load(gone);
+    fireEvent.click(previewButton());
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(
+        'The marking is no longer in the project',
+      ),
+    );
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('the file picker takes the extension of the format', () => {

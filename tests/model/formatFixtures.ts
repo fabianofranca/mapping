@@ -17,6 +17,7 @@ import {
   applySpecialization,
   createArrow,
   createMarking,
+  MARKING_SCOPE_VERSION,
   parseSpec,
   setFieldValue,
   setTableCells,
@@ -197,4 +198,34 @@ export function formatProject(): Project {
   p = createArrow(p, { id: 'R1', from: 'M1', to: 'M4' });
   p = typed(p, 'A5', 'R1', FORMAT_SPEC_ID, 'flow', 'classes', 'Goes');
   return p;
+}
+
+/** `formatProject` plus a `marking` format, `data-model/tree` (`.json`), for the targeted imports. */
+export function markingFormatProject(): Project {
+  const base = formatProject();
+  return {
+    ...base,
+    specializations: base.specializations.map((s) =>
+      s.spec === null || s.spec.id !== FORMAT_SPEC_ID
+        ? s
+        : {
+            ...s,
+            spec: {
+              ...s.spec,
+              formatVersion: MARKING_SCOPE_VERSION,
+              fileFormats: [
+                ...(s.spec.fileFormats ?? []),
+                {
+                  id: 'tree',
+                  name: 'Tree',
+                  extension: 'json',
+                  plugin: 'plugins/tree.js',
+                  contract: 1 as const,
+                  scope: 'marking' as const,
+                },
+              ],
+            },
+          },
+    ),
+  };
 }

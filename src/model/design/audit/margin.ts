@@ -9,7 +9,7 @@ import type { CheckInput } from './checks';
 import { resolvedDesignOf } from './inputs';
 import { round1, TOLERANCE, unitBox, type ActiveRule } from './scope';
 import { drawnTexts, type DrawnText } from './texts';
-import type { DesignFinding } from './types';
+import { findingTexts, type DesignFinding } from './types';
 
 // The screen-margin check of the design audit (stage #3587, decision 11): `edge-crowded`. The margin is the library's
 // (or the default by width) for the container's width and classes; only the left and the right edge are checked, each
@@ -79,14 +79,28 @@ function crowdedFinding(
     expected: { margin: round1(margin.value) },
     basis: margin.source,
     discriminator: side,
-    message:
-      text === undefined
-        ? `The content is ${shown} units from the ${side} edge, closer than the screen margin of ${round1(margin.value)} units.`
-        : `The text "${text.sample}" is ${shown} units from the ${side} edge, closer than the screen margin of ${round1(margin.value)} units.`,
-    hint:
-      text === undefined
-        ? `Move the content in to the screen margin of ${round1(margin.value)} units, or let it reach the edge.`
-        : `Pad the text in to the screen margin of ${round1(margin.value)} units.`,
+    ...findingTexts(
+      [
+        text === undefined
+          ? side === 'left'
+            ? 'design.edge-crowded.leftContent'
+            : 'design.edge-crowded.rightContent'
+          : side === 'left'
+            ? 'design.edge-crowded.leftText'
+            : 'design.edge-crowded.rightText',
+        {
+          distance: shown,
+          margin: round1(margin.value),
+          ...(text === undefined ? {} : { sample: text.sample }),
+        },
+      ],
+      [
+        text === undefined
+          ? 'design.edge-crowded.hintContent'
+          : 'design.edge-crowded.hintText',
+        { margin: round1(margin.value) },
+      ],
+    ),
   };
 }
 

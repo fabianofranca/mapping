@@ -27,6 +27,7 @@ export const NODE_KEYS = [
   'as',
   'annotationAs',
   'children',
+  'ref',
 ] as const;
 
 /** A node as the operation takes it and `get_tree` writes it. */
@@ -38,6 +39,8 @@ export interface IntentNode {
   readonly as?: string;
   readonly annotationAs?: string;
   readonly children?: readonly IntentNode[];
+  /** The reference of an existing instance: only `update_tree` takes it (`create_tree` refuses it). */
+  readonly ref?: string;
 }
 
 /** The path of the `index`-th child of the node at `parent`: `tree.children[1].children[0]`. */
@@ -76,6 +79,8 @@ export interface TreeNode {
   readonly slot: string | undefined;
   readonly as: string | undefined;
   readonly annotationAs: string | undefined;
+  /** The reference of the existing instance the node updates (only read when the scan allows `ref`). */
+  readonly ref: string | undefined;
   /** The number of children that are objects (the ones in the list). */
   readonly childCount: number;
 }
@@ -108,12 +113,16 @@ function problem(
   };
 }
 
-const KEY_LIST = NODE_KEYS.map((key) => `\`${key}\``).join(', ');
+const keyList = (keys: readonly string[]): string =>
+  keys.map((key) => `\`${key}\``).join(', ');
 
-function unknownKeyMessage(key: string): string {
+/** The keys a creation accepts: `ref` belongs to the update of a tree only. */
+const CREATION_KEYS = NODE_KEYS.filter((key) => key !== 'ref');
+
+function unknownKeyMessage(key: string, allowRef: boolean): string {
   return key === 'rect'
     ? "`rect` is not a key of a node: a tree carries no geometry (the size comes from the type and the position from the parent's slot; only the root has a start point, `at`)"
-    : `unknown key \`${key}\` of a node (the keys are ${KEY_LIST})`;
+    : `unknown key \`${key}\` of a node (the keys are ${keyList(allowRef ? NODE_KEYS : CREATION_KEYS)})`;
 }
 
 /** What a well-typed key of a node is: its check and the words for the message. */
@@ -136,7 +145,14 @@ const KEY_TYPES: Readonly<
     wants: 'a text (an alias like `$name`)',
   },
   children: { test: (v) => Array.isArray(v), wants: 'a list of nodes' },
+  ref: {
+    test: (v) => typeof v === 'string' && v !== '',
+    wants: 'a text (the reference of an existing instance)',
+  },
 };
+
+/** What a node's `ref` is when the operation does not update a tree (decision 7 of #3609). */
+const REF_REFUSED = '`ref` names an existing instance: use update_tree to change it';
 
 /** The type rule of a key, for the node keys only: `constructor` and the like are unknown keys. */
 function keyType(key: string): (typeof KEY_TYPES)[keyof typeof KEY_TYPES] | undefined {
@@ -146,13 +162,22 @@ function keyType(key: string): (typeof KEY_TYPES)[keyof typeof KEY_TYPES] | unde
 }
 
 /** The problems of the keys of one node object. */
-function keyProblems(path: string, node: Record<string, unknown>): TreeProblem[] {
+function keyProblems(
+  path: string,
+  node: Record<string, unknown>,
+  allowRef: boolean,
+): TreeProblem[] {
   const found: TreeProblem[] = [];
   for (const key of Object.keys(node)) {
     // A key set to `undefined` is no key (JSON cannot carry it): an in-process caller may build the node that way.
     if (node[key] === undefined) continue;
+    if (key === 'ref' && !allowRef) {
+      found.push(problem(path, REF_REFUSED, { key }));
+      continue;
+    }
     const kind = keyType(key);
-    if (kind === undefined) found.push(problem(path, unknownKeyMessage(key), { key }));
+    if (kind === undefined)
+      found.push(problem(path, unknownKeyMessage(key, allowRef), { key }));
     else if (!kind.test(node[key])) {
       found.push(problem(path, `\`${key}\` of a node must be ${kind.wants}`, { key }));
     }
@@ -173,6 +198,7 @@ function treeNode(
   parent: number | null,
   depth: number,
   node: Record<string, unknown>,
+  allowRef: boolean,
 ): TreeNode {
   const children = typed<unknown[]>(node, 'children') ?? [];
   return {
@@ -185,6 +211,7 @@ function treeNode(
     slot: typed<string>(node, 'slot'),
     as: typed<string>(node, 'as'),
     annotationAs: typed<string>(node, 'annotationAs'),
+    ref: allowRef ? typed<string>(node, 'ref') : undefined,
     childCount: children.filter((child) => isRecord(child)).length,
   };
 }
@@ -229,13 +256,24 @@ export function limitProblems(tree: unknown): TreeProblem[] {
   return found;
 }
 
+/** What a scan accepts beyond the creation's shape. */
+export interface ScanOptions {
+  /** The node key `ref` (the reference of an existing instance): only the tree update takes it. */
+  readonly allowRef?: boolean;
+}
+
 /**
  * Reads the shape of a tree: the object nodes in pre-order and every problem of the shape (a node that is not an
  * object, an unknown key, a key of the wrong type, a `children` that is not a list), by node path, and the limits.
  * A tree over a limit gives the limit's problem and no nodes. The problems are not capped (see `checkIntentTree`).
  * `rootPath` names the root in the node paths (`tree` for an operation; a pattern file's states use `states[0].tree`).
  */
-export function scanIntentTree(tree: unknown, rootPath: string = ROOT_PATH): TreeScan {
+export function scanIntentTree(
+  tree: unknown,
+  rootPath: string = ROOT_PATH,
+  options: ScanOptions = {},
+): TreeScan {
+  const allowRef = options.allowRef === true;
   const limits = limitProblems(tree);
   if (limits.length > 0) return { nodes: [], problems: limits };
   const nodes: TreeNode[] = [];
@@ -253,9 +291,9 @@ export function scanIntentTree(tree: unknown, rootPath: string = ROOT_PATH): Tre
       );
       continue;
     }
-    problems.push(...keyProblems(path, value));
+    problems.push(...keyProblems(path, value, allowRef));
     const index = nodes.length;
-    nodes.push(treeNode(path, parent, depth, value));
+    nodes.push(treeNode(path, parent, depth, value, allowRef));
     const children = typed<unknown[]>(value, 'children') ?? [];
     // Reversed, so the stack gives the children in order and a node still comes before its siblings' subtrees.
     for (let i = children.length - 1; i >= 0; i--) {

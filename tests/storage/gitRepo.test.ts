@@ -848,6 +848,18 @@ describe('stamp', () => {
     expect(await reader.stamp()).not.toBe(before);
   });
 
+  it('changes when MERGE_HEAD appears and again when it goes away (decision 28)', async () => {
+    const { memory, reader } = await opened();
+    const { hash } = await reader.readHead();
+    const before = await reader.stamp();
+    memory.put('.git/MERGE_HEAD', `${hash as string}\n`);
+    const during = await reader.stamp();
+    expect(during).not.toBe(before);
+    const git = (await memory.getDirectoryHandle('.git')) as MemoryDirectory;
+    await git.removeEntry('MERGE_HEAD');
+    expect(await reader.stamp()).toBe(before);
+  });
+
   it('reads the hash HEAD resolves to fresh, not from the memoized packed-refs', async () => {
     const repo = newRepo();
     seed(repo);

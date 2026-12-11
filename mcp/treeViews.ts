@@ -3,6 +3,7 @@ import {
   MAX_TREE_NODES,
   projectIndex,
   readTrees,
+  type IntentNode,
   type TreeEntry,
 } from '../src/model';
 import { ToolError } from './errors';
@@ -27,6 +28,8 @@ export interface TreeArgs extends OpenArgs {
   readonly ref: string;
   /** Each node path's marking reference, in every entry. */
   readonly refs?: boolean | undefined;
+  /** Each node of `tree` carries `ref`, the marking reference `update_tree` takes. */
+  readonly nodeRefs?: boolean | undefined;
 }
 
 /** What stops the entry from being created again as one tree: more nodes or more levels than a tree holds. */
@@ -45,7 +48,19 @@ function limitWarning(entry: TreeEntry): string | null {
   return warnings.length === 0 ? null : warnings.join('; ');
 }
 
-function entryView(refs: Refs, entry: TreeEntry, withRefs: boolean) {
+/** The tree with `ref` on each node, from the entry's node paths (`tree`, `tree.children[0]`, ...). */
+function treeWithRefs(refs: Refs, entry: TreeEntry): IntentNode {
+  const walk = (node: IntentNode, path: string): IntentNode => ({
+    ...node,
+    ref: refs.ref('m', entry.paths[path]!),
+    ...(node.children === undefined
+      ? {}
+      : { children: node.children.map((c, i) => walk(c, `${path}.children[${i}]`)) }),
+  });
+  return walk(entry.tree, 'tree');
+}
+
+function entryView(refs: Refs, entry: TreeEntry, withRefs: boolean, nodeRefs: boolean) {
   const omitted = entry.omitted.map((o) => ({
     reason: o.reason,
     ref: refs.ref('m', o.markingId),
@@ -58,7 +73,7 @@ function entryView(refs: Refs, entry: TreeEntry, withRefs: boolean) {
     ...(entry.at === undefined ? {} : { at: entry.at }),
     ...(entry.inside === undefined ? {} : { inside: refs.ref('m', entry.inside) }),
     nodes: entry.nodes,
-    tree: entry.tree,
+    tree: nodeRefs ? treeWithRefs(refs, entry) : entry.tree,
     omitted,
     ...(entry.omittedMore > 0 ? { omittedMore: entry.omittedMore } : {}),
     ...(withRefs
@@ -131,7 +146,9 @@ export async function treeResponse(
   );
   return {
     container: refs.ref('i', containerId),
-    trees: entries.map((entry) => entryView(refs, entry, args.refs === true)),
+    trees: entries.map((entry) =>
+      entryView(refs, entry, args.refs === true, args.nodeRefs === true),
+    ),
     ...extra,
   };
 }

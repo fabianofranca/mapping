@@ -1,0 +1,13 @@
+{
+  "title": "Profile",
+  "rows": [
+    {
+      "label": "Name",
+      "value": "Ada"
+    },
+    {
+      "label": "Role",
+      "value": "Engineer"
+    }
+  ]
+}

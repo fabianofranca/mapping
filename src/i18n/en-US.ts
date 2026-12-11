@@ -1,4 +1,5 @@
 import { catalogEnUS } from './catalog';
+import { designEnUS } from './design';
 import { modelMessagesEnUS } from './modelMessages';
 import { historyEnUS } from './history';
 import { reviewEnUS } from './review';
@@ -15,6 +16,7 @@ export const enUS = {
   ...perspectivesEnUS,
   ...pagesEnUS,
   ...catalogEnUS,
+  ...designEnUS,
   ...modelMessagesEnUS,
   'app.title': 'Mapping',
   'app.loading': 'Loading…',
@@ -72,6 +74,7 @@ export const enUS = {
   'status.retry': 'Retry',
   'status.unexported': 'Unexported changes',
   'status.readOnly': 'Read-only',
+  'status.mergeInProgress': 'Merge in progress',
 
   'editor.addImages': 'Add images',
   'editor.importing': 'Importing {current} of {total}…',
@@ -390,6 +393,8 @@ export const enUS = {
   'format.import.format': 'Format',
   'format.import.target': 'Target',
   'format.import.targetNone': 'None (the plugin creates it)',
+  'format.import.marking': 'Marking',
+  'format.import.markingNone': 'None (the plugin creates what it reads)',
   'format.import.chooseFile': 'Choose file…',
   'format.import.noFile': 'No file chosen',
   'format.import.preview': 'Preview',
@@ -417,6 +422,8 @@ export const enUS = {
   'format.import.error.save':
     'The pending changes could not be saved, so nothing was imported. Fix the save error and try again.',
   'format.import.error.container': 'The target container is no longer in the project.',
+  'format.import.error.marking':
+    'The marking is no longer in the project. Choose another one, or None, and preview again.',
   'format.import.error.apply': 'The result cannot be applied. At {path}: {message}',
   'format.import.error.more': '({count} more problem(s) not shown.)',
   'format.import.error.locked':
@@ -1865,6 +1872,7 @@ export const enUS = {
   'shortcuts.key.tapWithMulti': 'tap, with two or more selected',
   'shortcuts.key.rightButton': 'right button',
   'shortcuts.contextMenu': 'Open the canvas context menu',
+  'container.design.none': 'No design finding',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

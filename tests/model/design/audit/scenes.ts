@@ -2,6 +2,8 @@ import type { ComponentDrawing, FrameNode, Rect, SceneNode } from '../../../../s
 import {
   baseNode,
   type EllipseNode,
+  type PathNode,
+  type Stroke,
   type Matrix,
   type Paint,
   type RectNode,
@@ -47,6 +49,12 @@ interface NodeOptions {
   readonly opacity?: number;
   readonly visible?: boolean;
   readonly blendMode?: BlendMode;
+  /** A solid stroke (paints and width). */
+  readonly stroke?: { readonly paints: readonly Paint[]; readonly width?: number };
+}
+
+function strokeOf(o: NonNullable<NodeOptions['stroke']>): Stroke {
+  return { paints: o.paints, width: o.width ?? 1, align: 'inside' };
 }
 
 function common(id: string, o: NodeOptions) {
@@ -63,6 +71,7 @@ function common(id: string, o: NodeOptions) {
     ...(o.opacity === undefined ? {} : { opacity: o.opacity }),
     ...(o.visible === undefined ? {} : { visible: o.visible }),
     ...(o.blendMode === undefined ? {} : { blendMode: o.blendMode }),
+    ...(o.stroke === undefined ? {} : { stroke: strokeOf(o.stroke) }),
   });
 }
 
@@ -71,6 +80,15 @@ export function rect(
   o: NodeOptions & { readonly radius?: RectNode['cornerRadius'] } = {},
 ): RectNode {
   return { ...common(id, o), type: 'rect', cornerRadius: o.radius ?? 0 };
+}
+
+export function path(id: string, o: NodeOptions = {}): PathNode {
+  return {
+    ...common(id, { size: [24, 24], ...o }),
+    type: 'path',
+    d: 'M0 0L24 24',
+    fillRule: 'nonzero',
+  };
 }
 
 export function ellipse(id: string, o: NodeOptions = {}): EllipseNode {
@@ -148,9 +166,10 @@ export function drawingOf(
   children: readonly SceneNode[],
   at: Rect = R(0, 0, 200, 100),
   slotOf: ReadonlyMap<string, string | null> = new Map(),
+  rootPaint: Pick<NodeOptions, 'fills' | 'stroke'> = {},
 ): ComponentDrawing {
   const root: FrameNode = {
-    ...frame('root', children),
+    ...frame('root', children, rootPaint),
     transform: [1, 0, 0, 1, at.x, at.y],
     width: at.width,
     height: at.height,
@@ -186,6 +205,8 @@ export interface SceneSpec {
   readonly children: readonly SceneNode[];
   /** The marking's rectangle (container pixels); default 200 x 100 at the origin. */
   readonly rect?: Rect;
+  /** The fill and stroke of the drawing's root shape. */
+  readonly rootPaint?: Pick<NodeOptions, 'fills' | 'stroke'>;
 }
 
 const LEAF = { ui: 'ui/button', blocks: 'blocks/action' } as const;
@@ -222,7 +243,7 @@ export function sceneScreen(
     specs.map((s) => {
       const id = built.ids[s.key]!;
       const marking = project.markings.find((m) => m.id === id)!;
-      return [id, drawingOf(id, s.children, marking.rect)];
+      return [id, drawingOf(id, s.children, marking.rect, new Map(), s.rootPaint)];
     }),
   );
   return { ...built, project, drawings };

@@ -369,6 +369,28 @@ const SHAPES = {
   history: {
     d: ['M2.5 8a5.5 5.5 0 1 0 1.6-3.9', 'M2.5 2.5v3h3', 'M8 5v3.2l2 1.3'],
   },
+  // The branch strip (stage #4763): a branch, a merge and a commit.
+  branch: {
+    d: [
+      'M4.5 5v6',
+      'M4.5 2a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M4.5 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M11.5 4a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M11.5 7c0 2.5-7 1.5-7 4',
+    ],
+  },
+  merge: {
+    d: [
+      'M4.5 5v6',
+      'M4.5 2a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M4.5 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M11.5 9a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z',
+      'M4.5 5c0 2.5 7 1.5 7 4',
+    ],
+  },
+  commit: {
+    d: ['M2 8h3.5', 'M10.5 8H14', 'M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z'],
+  },
 } as const satisfies Record<string, IconShape>;
 
 export type IconName = keyof typeof SHAPES;
