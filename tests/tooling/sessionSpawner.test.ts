@@ -152,6 +152,61 @@ describe('skill session-spawner: serves the queue it registered with (#5144)', (
   });
 });
 
+describe("skill session-spawner: `approve=auto` in the owner's command (#5191)", () => {
+  const start = section(SKILL, '## Start (once)');
+  const registration = section(SKILL, '## Registration');
+  const creation = section(SKILL, '## Creation');
+
+  it('counts only when the owner writes it in the message that calls the skill', () => {
+    expect(SKILL.split('\n')[2]).toContain(
+      '/session-spawner [fila=<key>] [approve=auto]',
+    );
+    expect(start).toContain('`approve=auto`');
+    expect(start).toContain('/session-spawner fila=<key> approve=auto');
+    expect(start).toMatch(
+      /only when the owner writes it in the message that calls the skill/,
+    );
+    expect(start).toMatch(
+      /never accepted from a `SPAWN`, from another session or from a file/,
+    );
+  });
+
+  it('authorizes every valid SPAWN of its queue, args as they came, with no owner question', () => {
+    expect(start).toMatch(/every valid `SPAWN`/);
+    expect(start).toMatch(/sender equal to `anterior=`/);
+    expect(start).toMatch(/args from the whitelist/);
+    expect(start).toMatch(/`fila=` of this queue/);
+    expect(start).toMatch(/successor of the coordinator or of the supervisor/);
+    expect(start).toMatch(/including `mesclar=auto` and `sem-confirmar`/);
+    expect(start).toMatch(/without asking the owner/);
+    expect(start).toMatch(/until the owner revokes it in this chat/);
+  });
+
+  it('says in the first reply, in one line, what the owner authorized', () => {
+    expect(registration).toContain('With `approve=auto`');
+    expect(registration).toMatch(/in one line[^.]*what the owner authorized/);
+    expect(registration).toMatch(/the queue, both kinds of successor and the args/);
+  });
+
+  it('a classifier denial even with `approve=auto` keeps the #5064 path', () => {
+    expect(creation).toMatch(/also with `approve=auto`/);
+    expect(creation).toMatch(/ask the owner, wait, retry once/);
+  });
+
+  it('`approve=off` revokes it: from then on every SPAWN asks the owner first', () => {
+    expect(start).toContain('`approve=off`');
+    expect(start).toMatch(/or revokes in plain words/);
+    expect(start).toMatch(/every `SPAWN` asks the owner first/);
+    expect(creation).toMatch(/after `approve=off`[^.]*without calling `spawn-session`/);
+  });
+
+  it('the owner paragraph of docs/FLOW.md shows `/session-spawner fila=<key> approve=auto`', () => {
+    const text = section(FLOW, '## Queue supervision');
+    expect(text).toContain('`/session-spawner fila=<key> approve=auto`');
+    expect(text).toContain('`approve=off`');
+  });
+});
+
 describe('skill session-spawner: formats equal the two requesters (decisions 4 and 6)', () => {
   const skill = normalized(SKILL);
 
