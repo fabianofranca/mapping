@@ -8930,11 +8930,6 @@ jq -c '[.patterns[] | {id, appliesIn}]' "$REPO/libraries/material3-compose/mater
 
 **Entry criterion.** The main test scripts (R0 to R122) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
-````
-
-| Step | Action | Expected |
-| --- | --- | --- |
-
 #### RP — Installed app (PWA)
 
 **Why it runs apart.** The installed app opens in a window of its own that Playwright over CDP does not control, and installing takes the tab there. That is why RP is done by the owner, by hand, and **never mixed with an ordinary round**. It needs an `https:` address (main version or preview; section 1) and the computer's Chrome or Edge.
@@ -9098,7 +9093,7 @@ One template only, for the full round, the directed one and the advanced test. W
 ## What got in the way
 
 - (including what got in the way of whoever tested: ambiguous step in this guide, expected result that cannot be observed, workaround that had to be used)
-````
+```
 
 **Range rule.** Consecutive steps of the same test script that passed without a note become **one row** (the range, e.g. `R11.1 to R11.10 | | ✅ |`). A step with ❌, "not executed" or a note has its own row, and the range restarts after it. In the directed round by findings, the range only joins steps of the same originating finding (the **Source finding** column of the range repeats the finding). The **Summary** still counts per step: the range does not change the total.
 
