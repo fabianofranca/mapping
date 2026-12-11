@@ -19,3 +19,38 @@ export const projectNotice = signal<ProjectNoticeKey | null>(null);
 export function dismissProjectNotice(): void {
   projectNotice.value = null;
 }
+
+/** What a project switch changed in the project, by kind (the History rows' words: "2 created, 1 changed"). */
+export interface SwitchSummary {
+  readonly created: number;
+  readonly removed: number;
+  readonly moved: number;
+  readonly changed: number;
+  readonly replaced: number;
+}
+
+/**
+ * The notice of a branch switch or delete (stage #5063, decision 24), shown at the top of the editor
+ * or of the start screen until dismissed, the next switch or the project closes. Session UI state
+ * like `projectNotice`: a toast would not survive the reopen.
+ */
+export type BranchNotice =
+  /** Switched to `branch`; `previous` is the branch `HEAD` was on (`null`: detached), for "Back to …". */
+  | {
+      readonly kind: 'switched';
+      readonly branch: string;
+      readonly previous: string | null;
+      readonly summary: SwitchSummary;
+    }
+  /** Switched to `branch`, which has no `project`: the project closed. */
+  | {
+      readonly kind: 'project-missing';
+      readonly branch: string;
+      readonly project: string;
+    };
+
+export const branchNotice = signal<BranchNotice | null>(null);
+
+export function dismissBranchNotice(): void {
+  branchNotice.value = null;
+}

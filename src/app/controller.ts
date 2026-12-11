@@ -65,8 +65,19 @@ import {
 } from '../ui/specPackageImport';
 import { reportError } from '../utils/report';
 import { displayImagesOf } from './displayImagesOf';
-import { closeHistoryView, forgetProjectHistory } from './historyView';
-import { err, guarded, inconsistentResult, ok, type AppResult } from './appResult';
+import {
+  closeHistoryView,
+  forgetProjectHistory,
+  registerSwitchHooks,
+} from './historyView';
+import {
+  err,
+  guarded,
+  inconsistentResult,
+  ok,
+  type AppErrorCode,
+  type AppResult,
+} from './appResult';
 import { runFormat } from './formatRunner';
 import type { HistoryViewState } from './historyCarry';
 import { bindPageLifecycle } from './pageLifecycle';
@@ -704,6 +715,41 @@ export async function closeProject(): Promise<void> {
     await Promise.all([recents.refreshLocalProjects(), recents.refreshRecentFolders()]);
   }
 }
+
+/** What `reopenAfterSwitch` found in the folder after a branch switch. */
+export type ReopenAfterSwitch =
+  | { readonly status: 'opened'; readonly project: Project }
+  /** The target's project could not be opened: the project is closed (the open's usual error is reported). */
+  | { readonly status: 'failed'; readonly error: AppErrorCode };
+
+/**
+ * Opens the project again from the same folder after a branch switch (stage #5063, decision 17): as
+ * **Open folder** does, then it replaces `previous`, whose History view, History state, display and
+ * suspended session (nothing left to save) are released. The undo history of the new session is empty.
+ * If the target's project cannot be opened, the project closes and the failure is returned.
+ */
+export async function reopenAfterSwitch(
+  previous: OpenProject,
+): Promise<ReopenAfterSwitch> {
+  // The files were already rewritten: whatever goes wrong, the stale suspended project must not stay open.
+  const fail = async (error: AppErrorCode): Promise<ReopenAfterSwitch> => {
+    await closeProject();
+    return { status: 'failed', error };
+  };
+  if (previous.handle === undefined) return fail('not-found');
+  await closeHistoryView();
+  const opened = await openFolderHandle(previous.handle);
+  if (!opened.ok) return fail(opened.error);
+  forgetProjectHistory(previous);
+  previous.display.dispose();
+  await previous.session
+    .close()
+    .catch((e: unknown) => reportError('session.closeAfterSwitch', e));
+  const project = openProject.peek()?.session.store.project.peek();
+  return project ? { status: 'opened', project } : fail('not-found');
+}
+
+registerSwitchHooks({ reopen: reopenAfterSwitch, close: () => closeProject() });
 
 // ---- Library Catalog, without a project (Library stage, B5) ----
 

@@ -87,6 +87,9 @@ export interface FakeHistory extends GitHistory {
     selectChanges: ReturnType<typeof vi.fn>;
     clearSelection: ReturnType<typeof vi.fn>;
     createBranch: ReturnType<typeof vi.fn>;
+    planSwitch: ReturnType<typeof vi.fn>;
+    switchBranch: ReturnType<typeof vi.fn>;
+    branchRowInfo: ReturnType<typeof vi.fn>;
     commitPlan: ReturnType<typeof vi.fn>;
     commit: ReturnType<typeof vi.fn>;
     mergeRowInfo: ReturnType<typeof vi.fn>;
@@ -131,6 +134,9 @@ export function fakeHistory(
     createBranch: vi.fn(() =>
       Promise.resolve({ status: 'created', name: 'x', switched: true }),
     ),
+    planSwitch: vi.fn(() => Promise.resolve({ status: 'error' })),
+    switchBranch: vi.fn(() => Promise.resolve({ status: 'error' })),
+    branchRowInfo: vi.fn(() => Promise.resolve(null)),
     commitPlan: vi.fn(() => Promise.resolve(DEFAULT_PLAN)),
     commit: vi.fn(() =>
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
@@ -162,6 +168,7 @@ export function fakeHistory(
     mergeInProgress,
     endedMerges,
     branchActionsBlocked,
+    switching: signal(null),
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
