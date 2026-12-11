@@ -377,6 +377,53 @@ describe('pasteItems with foreign (decisions 5 to 8, 10)', () => {
     expect(free.entries[0]?.id).not.toBe('E1');
   });
 
+  it('renews and remaps the rows of a table inside an object field', () => {
+    const nested = chipSpec((sp) => {
+      withIcons(sp);
+      const chip = sp.layers[0].annotationTypes[0];
+      chip.fields.push({
+        key: 'deep',
+        type: 'object',
+        fields: [
+          { key: 'inner', type: 'table', columns: [{ key: 'text', type: 'string' }] },
+        ],
+      });
+    });
+    let src = chipProject(nested);
+    src = addChip(src, 'B1');
+    src = addChip(src, 'B2');
+    src = set(src, 'B1', { deep: { inner: [{ _id: 'N1', text: 'a' }] } });
+    src = set(src, 'B2', { link: null, target: { annotationId: 'B1' } });
+    src = {
+      ...src,
+      annotations: src.annotations.map((a) =>
+        a.id === 'B2'
+          ? {
+              ...a,
+              values: {
+                form: { link: { annotationId: 'B1', key: 'deep.inner', rowId: 'N1' } },
+              },
+            }
+          : a,
+      ),
+    };
+    const snap = copySnapshot(src, M1);
+    const target1 = dest((p) => p, nested);
+    const { project } = pasteItems(target1, snap, target(), ids(), new Map(), {
+      foreign: true,
+    });
+    const [b1, b2] = ['B1', 'B2'].map(
+      (_, i) => annotationsOf(project).filter((a) => a.type?.typeId === 'chip')[i],
+    ) as Annotation[];
+    const row = ((b1.values as any).deep.inner as any[])[0];
+    expect(row._id).not.toBe('N1');
+    expect((b2.values as any).form.link).toEqual({
+      annotationId: b1.id,
+      key: 'deep.inner',
+      rowId: row._id,
+    });
+  });
+
   it('keeps a reference outside the copy when the target has that annotation', () => {
     const withA3 = dest((p) => {
       const q = createMarking(p, {

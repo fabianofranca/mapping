@@ -149,6 +149,10 @@ function withNewRowIds(
     return id;
   };
   const fresh = (v: JsonValue): JsonValue => {
+    // An `object` field holds tables too: its values are searched for rows.
+    if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
+      return Object.fromEntries(Object.entries(v).map(([k, inner]) => [k, fresh(inner)]));
+    }
     if (
       !Array.isArray(v) ||
       !v.every((r) => typeof r === 'object' && r !== null && '_id' in r)
