@@ -95,13 +95,13 @@ function visit(root: SceneNode): Visit[] {
 const named = (root: SceneNode, name: string) =>
   visit(root).filter((v) => v.node.name === name);
 
-describe('notes library version 10', () => {
+describe('notes library version 11', () => {
   it('the package is valid at the new version, with the icon set and twelve files', () => {
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-    expect(current.version).toBe(10);
+    expect(current.version).toBe(11);
     expect(current.formatVersion).toBe(39);
     expect(current.icons).toBe('icons.json');
     expect(NOTES_FILES.size).toBe(12);
@@ -315,16 +315,14 @@ describe('the Links rows', () => {
     expect(drawn.links?.[0]?.box.width).toBeGreaterThan(100);
   });
 
-  it('show the label, or the address when the label is empty, and an address that is no link warns and has no box', () => {
+  it('show the label, or the address when the label is empty, and an address that is no link has no box and no warning', () => {
     const drawn = draw({
       links: [link('', 'https://example.com/a'), link('Plain', 'example.com')],
     });
     const labels = named(drawn.root, 'link-label').map((v) => (v.node as TextNode).text);
     expect(labels).toEqual(['https://example.com/a', 'Plain']);
     expect(drawn.links?.map((l) => l.href)).toEqual(['https://example.com/a']);
-    expect(drawn.warnings.join('\n')).toMatch(
-      /invalid value in action\.open: example\.com/,
-    );
+    expect(drawn.warnings).toEqual([]);
   });
 
   it('use the mapping icon for a mapping:// address and the link icon for the rest', () => {
@@ -337,6 +335,79 @@ describe('the Links rows', () => {
     });
     expect(icons).toHaveLength(2);
     expect(icons[0]).not.toBe(icons[1]);
+  });
+});
+
+/** The icon name, the icon's color and the label's color of each link row. */
+function linkRows(drawn: ReturnType<typeof draw>) {
+  return named(drawn.root, 'link-row').map((v) => {
+    const [icon, label] = (v.node as { children: readonly SceneNode[] }).children;
+    const stroke = (
+      icon as { children: readonly { stroke?: { paints: { color?: string }[] } }[] }
+    ).children[0]?.stroke?.paints[0];
+    const fill = label?.fills[0];
+    return {
+      icon: icon?.name,
+      iconColor: stroke?.color,
+      labelColor: fill?.type === 'solid' ? fill.color : undefined,
+    };
+  });
+}
+
+describe('a link row draws as a link exactly when it opens (decision 12 of #4134)', () => {
+  const plain = linkRows(draw({ links: [link('x', 'plain text')] }))[0]!;
+  const linked = linkRows(draw({ links: [link('x', 'https://example.com')] }))[0]!;
+
+  it('the link and the key colors differ, so the cases below tell them apart', () => {
+    expect(plain.iconColor).toBeDefined();
+    expect(linked.iconColor).toBeDefined();
+    expect(linked.iconColor).not.toBe(plain.iconColor);
+    expect(linked.labelColor).not.toBe(plain.labelColor);
+  });
+
+  it('a trailing space: the link icon and color, one link box with the trimmed address, no message', () => {
+    const drawn = draw({ links: [link('', 'https://example.com ')] });
+    const [rowOfDrawn] = linkRows(drawn);
+    expect(rowOfDrawn).toEqual(linked);
+    expect(drawn.links?.map((l) => l.href)).toEqual(['https://example.com']);
+    expect(drawn.warnings).toEqual([]);
+  });
+
+  it.each(['https://', 'https://exa mple.com'])(
+    '%s: the link icon and the key color, no link box and no message',
+    (address) => {
+      const drawn = draw({ links: [link('', address)] });
+      expect(linkRows(drawn)[0]).toEqual({ ...plain, icon: 'link' });
+      expect(drawn.links ?? []).toEqual([]);
+      expect(drawn.warnings).toEqual([]);
+    },
+  );
+
+  it('a leading space on a mapping:// address: the mapping icon, the link color and one link box', () => {
+    const drawn = draw({ links: [link('', ' mapping://p/m/aaaaaaaa')] });
+    const [r] = linkRows(drawn);
+    expect(r?.icon).toBe('mapping');
+    expect(r?.iconColor).toBe(linked.iconColor);
+    expect(r?.labelColor).toBe(linked.labelColor);
+    expect(drawn.links?.map((l) => l.href)).toEqual(['mapping://p/m/aaaaaaaa']);
+    expect(drawn.warnings).toEqual([]);
+  });
+
+  it('the rows of today draw as before', () => {
+    const drawn = draw({
+      links: [
+        link('', 'https://example.com'),
+        link('', 'mapping://p/m/aaaaaaaa'),
+        link('', 'http://a.test'),
+      ],
+    });
+    expect(linkRows(drawn).map((r) => r.icon)).toEqual(['link', 'mapping', 'link']);
+    expect(linkRows(drawn).every((r) => r.iconColor === linked.iconColor)).toBe(true);
+    expect(drawn.links).toHaveLength(3);
+    const empty = draw({ links: [link('', 'https://example.com/a')] });
+    expect(named(empty.root, 'link-label').map((v) => (v.node as TextNode).text)).toEqual(
+      ['https://example.com/a'],
+    );
   });
 });
 
@@ -363,7 +434,7 @@ describe("the note's table (RN6)", () => {
     return fill?.type === 'solid' ? fill.color.toLowerCase() : undefined;
   };
 
-  it('rows gain the optional Type and Required columns (still version 10)', () => {
+  it('rows gain the optional Type and Required columns (still version 11)', () => {
     const rows = noteType.fields.find((f) => f.key === 'rows')!;
     expect(rows.type === 'table' && rows.columns).toMatchObject([
       { key: 'key', required: true },
@@ -374,7 +445,7 @@ describe("the note's table (RN6)", () => {
     const [, , type, required] = rows.type === 'table' ? rows.columns : [];
     expect(type?.required).toBeUndefined();
     expect(required?.required).toBeUndefined();
-    expect(current.version).toBe(10);
+    expect(current.version).toBe(11);
   });
 
   it('a light card draws the column header Key and Value, with Type only when some row fills it', () => {
