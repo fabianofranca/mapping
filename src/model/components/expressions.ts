@@ -200,13 +200,32 @@ export function isStyleFieldName(name: string): boolean {
   return name.startsWith(STYLE_PREFIX);
 }
 
-/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`). */
+export const AUTHOR_PREFIX = '$author.';
+export const EDITOR_PREFIX = '$editor.';
+
+/** The six names the engine delivers (`photo` is not one: the chip draws the face). */
+export const AUTHORSHIP_FIELDS: readonly string[] = [
+  '$author.name',
+  '$author.mention',
+  '$author.date',
+  '$editor.name',
+  '$editor.mention',
+  '$editor.date',
+];
+
+/** Is the name in the `$author.*` or `$editor.*` family (valid or not: the prefix is enough)? */
+export function isAuthorshipFieldName(name: string): boolean {
+  return name.startsWith(AUTHOR_PREFIX) || name.startsWith(EDITOR_PREFIX);
+}
+
+/** A name that is not a type field: the `repeat` index or a pseudo-field the engine delivers (`$anchor.*`, `$container.*`, `$style.name`, `$author.*`, `$editor.*`). */
 export function isReservedFieldName(name: string): boolean {
   return (
     name === INDEX_FIELD ||
     isAnchorFieldName(name) ||
     isContainerFieldName(name) ||
-    isStyleFieldName(name)
+    isStyleFieldName(name) ||
+    isAuthorshipFieldName(name)
   );
 }
 

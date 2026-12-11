@@ -8,4 +8,6 @@
 
 ## Adicionado
 
+- The `$author.*` and `$editor.*` pseudo-fields (AU5, #4883): a component (`formatVersion` 4, no new version) reads `$author.name`, `$author.mention` and `$author.date` of the marking's creator and the same three for the last edit, set only when someone else edited; the date is `YYYY-MM-DD` in the local time zone, all are empty without stamps and in a preview, and a bare `$author.mention` in a `markdown` run item draws the person's chip. Any other `$author.<x>` is `field does not exist`; before `formatVersion` 4 they are `only allowed with formatVersion 4`; an older app refuses a library that uses them.
+
 - The MCP (AU3, #4881): `get_marking` of a marking and of an arrow returns `created` and `edited` as stored (`by` absent when unknown, each key only when present); `list_markings` rows are unchanged and the MCP never writes the stamps. The guide, `docs/MCP.md` and `docs/MODEL.md` say so.

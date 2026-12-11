@@ -3,6 +3,7 @@ import type { InstanceContainer } from './components/container';
 import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
 import { projectIndex } from './projectIndex';
+import { authorshipDrawingValues } from './components/authorship';
 import { STYLE_NAME_FIELD } from './components/expressions';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
@@ -318,6 +319,33 @@ export function mentionDrawingValues(
 }
 
 /**
+ * The reserved `$author.*` and `$editor.*` values of the annotation's marking or arrow (stage #4196, decision 20), and
+ * the faces of the people they name joined to `$mentionFaces` (so a bare `$author.mention` draws the chip). A preview
+ * with no such marking, and one with no stamps, add nothing.
+ */
+function addAuthorship(
+  p: Project,
+  annotation: Annotation,
+  values: Record<string, FieldValue>,
+  people: PeopleLookup | undefined,
+): void {
+  const index = projectIndex(p);
+  const owner =
+    index.markings.get(annotation.markingId) ?? index.arrows.get(annotation.markingId);
+  const { values: reserved, faces } = authorshipDrawingValues(owner, people);
+  Object.assign(values, reserved);
+  if (faces.length === 0) return;
+  const rows = Array.isArray(values[MENTION_FACES_FIELD])
+    ? (values[MENTION_FACES_FIELD] as unknown as readonly FieldRow[])
+    : [];
+  const known = new Set(rows.map((row) => String((row as { email?: unknown }).email)));
+  const added = faces
+    .filter((face) => !known.has(face.email))
+    .map((face) => ({ ...face }));
+  values[MENTION_FACES_FIELD] = [...rows, ...added] as unknown as FieldValue;
+}
+
+/**
  * Values of the type's fields for the drawing, in the type's order: `string`/`date`/`enum` as
  * text (or `null`), `number` as a number, `table` as the list of rows (only the `repeat` node
  * reads it), `ref` resolved one level
@@ -361,6 +389,7 @@ export function drawingValues(
   if (style !== undefined) values[STYLE_NAME_FIELD] = style.name;
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
+  addAuthorship(p, annotation, values, people);
   return { values, warnings };
 }
 
