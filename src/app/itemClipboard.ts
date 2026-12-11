@@ -19,6 +19,7 @@ import {
 } from '../model';
 import { copySnapshot, type CopyRef, type CopySnapshot } from '../model/copySnapshot';
 import { cropToPng } from '../storage/imageCrop';
+import type { ProjectStorage } from '../storage/types';
 import {
   isItemSelected,
   peekSelectedItems,
@@ -233,14 +234,38 @@ export function copyShortcutTarget(editor: EditorContextValue): CopyTarget | nul
 // ---------------------------------------------------------------------------
 // The tab's copy (stage #3249, decisions 1 and 2): what Ctrl+C takes besides the reference.
 
-/** What Ctrl+C copied in this tab: the project, the clipboard text it wrote and the frozen copy. */
+/**
+ * What Ctrl+C copied in this tab: the project, the clipboard text it wrote and the frozen copy. `copyId` and `source`
+ * (stage #3869, decisions 1 and 13) tell a paste where the copy came from: another copy of the same project is
+ * another project, and `source` reads its image files (only through `readImage`).
+ */
 export interface TabCopy {
   readonly projectId: string;
+  /** The source session's `storage.copyId`; missing when the storage has none. */
+  readonly copyId?: string;
   readonly text: string;
   readonly snapshot: CopySnapshot;
+  /** The source session's storage, used only through `copySourceOf`. */
+  readonly source: ProjectStorage;
+  /** `Date.now()` at Ctrl+C: the newest copy pastes. */
+  readonly copiedAt: number;
 }
 
-// Module level: it survives switching projects in the tab; a reload loses it.
+/**
+ * Is the copy from the open project itself (decision 1)? Same `projectId` and same `copyId`, a missing `copyId` on
+ * either side comparing `projectId` only. Anything else is a cross-project paste.
+ */
+export function isSameProject(
+  copy: Pick<TabCopy, 'projectId' | 'copyId'>,
+  editor: Pick<EditorContextValue, 'store' | 'session'>,
+): boolean {
+  const project = editor.store.project.peek();
+  if (!project || copy.projectId !== project.project.id) return false;
+  const copyId = editor.session.storage.copyId;
+  return copy.copyId === undefined || copyId === undefined || copy.copyId === copyId;
+}
+
+// Module level: it survives switching projects in the tab (decision 1 of #3869: it pastes in another one).
 let currentCopy: TabCopy | null = null;
 
 /** The tab's copy, or `null` before the first Ctrl+C. */
@@ -342,7 +367,15 @@ export async function copyItemsToTab(
   if (!project || refs.length === 0) return false;
   const snapshot = copySnapshot(project, refs);
   const { text, data } = copyText(editor, project, snapshot.roots);
-  currentCopy = { projectId: project.project.id, text, snapshot };
+  const { storage } = editor.session;
+  currentCopy = {
+    projectId: project.project.id,
+    ...(storage.copyId === undefined ? {} : { copyId: storage.copyId }),
+    text,
+    snapshot,
+    source: storage,
+    copiedAt: Date.now(),
+  };
   const ok = await writeClipboardText(
     text,
     data === null ? undefined : { mime: ITEM_CLIPBOARD_MIME, data },

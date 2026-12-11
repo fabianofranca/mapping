@@ -487,6 +487,24 @@ describe('copy, paste and duplicate menu items', () => {
     expect(paste.getAttribute('title')).toBe(t('paste.nothing'));
   });
 
+  it("Paste is enabled with another project's copy", async () => {
+    const { harness } = setup();
+    selectItems(harness.ui, [{ kind: 'marking', id: 'M3' }]);
+    await copyItemsToTab(harness.context);
+    cleanup();
+    const base = sampleProject();
+    const other = createHarness(
+      { ...base, project: { ...base.project, id: 'another-project' } },
+      false,
+      { editing: true, copyId: 'other' },
+    );
+    renderMenu(other);
+    openMenu(other, null);
+    const paste = screen.getByRole('menuitem', { name: new RegExp(t('copy.paste')) });
+    expect((paste as HTMLButtonElement).disabled).toBe(false);
+    expect(paste.getAttribute('title')).toBeNull();
+  });
+
   it('pastes at the click point from the empty-place menu', async () => {
     const { harness, canvas } = setup();
     const user = userEvent.setup();

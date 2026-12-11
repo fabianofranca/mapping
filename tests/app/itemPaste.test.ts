@@ -12,12 +12,15 @@ import { sampleProject } from '../model/fixtures';
 
 const writeText = vi.fn(() => Promise.resolve());
 
-function setup(readOnly = false, editing = true, projectId?: string) {
+function setup(readOnly = false, editing = true, projectId?: string, copyId?: string) {
   const base = sampleProject();
   const project = projectId
     ? { ...base, project: { ...base.project, id: projectId } }
     : base;
-  const harness = createHarness(project, readOnly, { editing });
+  const harness = createHarness(project, readOnly, {
+    editing,
+    ...(copyId === undefined ? {} : { copyId }),
+  });
   const canvas = {
     viewportCenter: vi.fn(() => ({ x: 3000, y: 2500 })),
     revealSelection: vi.fn(),
@@ -85,15 +88,112 @@ describe('pasteTabCopy', () => {
     expect(created?.containerId).toBeNull();
   });
 
-  it('refuses another project with its toast', async () => {
+  it('copyItemsToTab records the copyId, the source storage and the time', async () => {
     const { harness } = setup();
     select(harness, 'M3');
     await copyItemsToTab(harness.context);
     const copy = tabCopy();
-    expect(copy).not.toBeNull();
+    expect(copy?.copyId).toBe('harness');
+    expect(copy?.source).toBe(harness.context.session.storage);
+    expect(typeof copy?.copiedAt).toBe('number');
+  });
+
+  it('pastes into another project through the session with a source', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
     const other = setup(false, true, 'another-project');
+    const spy = vi.spyOn(other.harness.context.session, 'pasteItems');
+    const before = other.harness.project().markings.length;
+    expect(await pasteTabCopy(other.harness.context)).toBe(true);
+    expect(spy.mock.calls[0]?.[3]).toBeDefined();
+    expect(other.harness.project().markings).toHaveLength(before + 1);
+  });
+
+  it('a copy of the same project with another copyId is a cross-project paste', async () => {
+    const { harness } = setup(false, true, undefined, 'copy-a');
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    const other = setup(false, true, undefined, 'copy-b');
+    const spy = vi.spyOn(other.harness.context.session, 'pasteItems');
+    expect(await pasteTabCopy(other.harness.context)).toBe(true);
+    expect(spy.mock.calls[0]?.[3]).toBeDefined();
+  });
+
+  it('the same project and copyId pastes with no source', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    const spy = vi.spyOn(harness.context.session, 'pasteItems');
+    await pasteTabCopy(harness.context);
+    expect(spy.mock.calls[0]?.[3]).toBeUndefined();
+  });
+
+  it('a refusal of a cross-project paste names what the target lacks', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    const other = setup(false, true, 'another-project');
+    vi.spyOn(other.harness.context.session, 'pasteItems').mockResolvedValue({
+      ok: false,
+      error: 'spec-missing',
+      need: { code: 'spec-missing', spec: 'Material 3' },
+    });
     expect(await pasteTabCopy(other.harness.context)).toBe(false);
-    expect(other.harness.ui.toast.peek()).toBe(t('paste.otherProject'));
+    expect(other.harness.ui.toast.peek()).toBe(
+      t('paste.applySpec', { spec: 'Material 3' }),
+    );
+  });
+
+  it('spec-missing on a same-project paste keeps paste.specMissing', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    vi.spyOn(harness.context.session, 'pasteItems').mockResolvedValue({
+      ok: false,
+      error: 'spec-missing',
+    });
+    await pasteTabCopy(harness.context);
+    expect(harness.ui.toast.peek()).toBe(t('paste.specMissing'));
+  });
+
+  it.each([
+    [
+      { code: 'type-missing', spec: 'S', item: 'Btn' },
+      'paste.specLacks',
+      { spec: 'S', item: 'Btn' },
+    ],
+    [{ code: 'icon-pack-missing', pack: 'P' }, 'paste.addIconPack', { pack: 'P' }],
+    [
+      { code: 'style-missing', style: 'St', type: 'Ty' },
+      'paste.createStyle',
+      { style: 'St', type: 'Ty' },
+    ],
+  ] as const)('refusal %j', async (need, key, params) => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    const other = setup(false, true, 'another-project');
+    vi.spyOn(other.harness.context.session, 'pasteItems').mockResolvedValue({
+      ok: false,
+      error: need.code,
+      need,
+    } as never);
+    await pasteTabCopy(other.harness.context);
+    expect(other.harness.ui.toast.peek()).toBe(t(key, params));
+  });
+
+  it('source-missing shows its toast', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    await copyItemsToTab(harness.context);
+    const other = setup(false, true, 'another-project');
+    vi.spyOn(other.harness.context.session, 'pasteItems').mockResolvedValue({
+      ok: false,
+      error: 'source-missing',
+    } as never);
+    await pasteTabCopy(other.harness.context);
+    expect(other.harness.ui.toast.peek()).toBe(t('paste.sourceMissing'));
   });
 
   it('in View shows the edit toast and pastes nothing', async () => {
