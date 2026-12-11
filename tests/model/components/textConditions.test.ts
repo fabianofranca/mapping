@@ -149,6 +149,54 @@ const textNode = (extra: Record<string, unknown>) => ({
 });
 const V4 = 'only allowed with formatVersion 4';
 
+describe('$valueKind link (decision 10 of #4134)', () => {
+  const isLink = (v: string | number) =>
+    evaluateCondition(kind(field('v'), 'link'), { v });
+
+  it('is true for a live link, trimmed first', () => {
+    for (const v of [
+      'https://example.com',
+      'http://a.b/c?d=1',
+      'mapping://p/m/aaaaaaaa',
+      ' https://example.com ',
+    ])
+      expect(isLink(v)).toBe(true);
+  });
+
+  it('is false for anything that does not open', () => {
+    for (const v of [
+      'https://',
+      'http://',
+      'https://exa mple.com',
+      '#anchor',
+      'example.com',
+      'https://a.b/\u0001c',
+      '',
+      42,
+    ])
+      expect(isLink(v)).toBe(false);
+  });
+
+  it('is not exclusive: a link is still text and the other kinds are unchanged', () => {
+    const is = (v: string, k: string) => evaluateCondition(kind(field('v'), k), { v });
+    expect(is('https://example.com', 'text')).toBe(true);
+    expect(is('https://example.com', 'number')).toBe(false);
+    expect(is('42', 'number')).toBe(true);
+    expect(is('42', 'link')).toBe(false);
+    expect(is('"x"', 'quoted')).toBe(true);
+    expect(is('true', 'boolean')).toBe(true);
+    expect(is('{a}', 'variable')).toBe(true);
+  });
+
+  it('still refuses "url"', () => {
+    expect(
+      validateComponent(component(textNode({ visible: kind(field('v'), 'url') }))),
+    ).toEqual([
+      'template.children[0].visible.$valueKind[1]: expected one of: quoted, number, boolean, variable, text, link',
+    ]);
+  });
+});
+
 describe('validation of the text conditions', () => {
   it('accepts both in visible, $if, $and and italic', () => {
     const cond = starts(field('key'), '## ');
@@ -187,8 +235,8 @@ describe('validation of the text conditions', () => {
     ).toEqual(['template.children[0].visible.$startsWith[0]: expected text or a number']);
   });
 
-  it('wants a literal kind among the five', () => {
-    for (const k of ['quoted', 'number', 'boolean', 'variable', 'text'])
+  it('wants a literal kind among the six', () => {
+    for (const k of ['quoted', 'number', 'boolean', 'variable', 'text', 'link'])
       expect(
         validateComponent(component(textNode({ visible: kind(field('v'), k) }))),
       ).toEqual([]);
@@ -197,7 +245,7 @@ describe('validation of the text conditions', () => {
     ) as string[];
     expect(issues).toHaveLength(1);
     expect(issues[0]).toBe(
-      'template.children[0].visible.$valueKind[1]: expected one of: quoted, number, boolean, variable, text',
+      'template.children[0].visible.$valueKind[1]: expected one of: quoted, number, boolean, variable, text, link',
     );
     expect(
       validateComponent(component(textNode({ visible: kind(field('v'), field('k')) }))),

@@ -74,7 +74,7 @@ export type Direction = 'ltr' | 'rtl';
 export const DIRECTIONS: readonly Direction[] = ['ltr', 'rtl'];
 
 /** The kinds `$valueKind` tells apart. */
-export type ValueKind = 'quoted' | 'number' | 'boolean' | 'variable' | 'text';
+export type ValueKind = 'quoted' | 'number' | 'boolean' | 'variable' | 'text' | 'link';
 
 export type Condition =
   /** "True" field: non-empty and different from `"não"`, `"false"`, `"0"`, `"off"`. */
