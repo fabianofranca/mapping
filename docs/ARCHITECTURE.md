@@ -593,7 +593,7 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   budget asserts structurally that no tree was laid out and keeps its time ratio only as a 4× guard.
 - **The design audit in a batch** (stage #3587, DA6): `plan_changes`, `propose_changes` and `revise_proposal` audit, after the
   batch, only the containers that hold a marking it created, changed or deleted and those it changed itself
-  (`changedContainers`, `mcp/drawingProof.ts`), with the nine design checks in the effective drawing mode, on the drawings
+  (`changedContainers`, `mcp/drawingProof.ts`), with the eleven design checks in the effective drawing mode, on the drawings
   that `batchAudits` already built for the accessibility audit and the drawing proof (the batch draws each project once and
   computes the changed markings once). The project before the batch is audited only for a container whose audit after has a
   finding, so a batch that touches no component instance audits nothing. Each audit is memoized per project object and
