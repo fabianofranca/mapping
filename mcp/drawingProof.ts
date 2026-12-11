@@ -3,10 +3,6 @@ import {
   type AccessibilityAudit,
   type AuditFinding,
   createDrawingCache,
-  effectiveDensity,
-  effectiveDirection,
-  effectiveDrawingMode,
-  sameDrawingMode,
   projectIndex,
   projectIssues,
   SLOT_OVERFLOW,
@@ -17,7 +13,11 @@ import {
   type DrawingCache,
   type DrawingSlotIssue,
   type Project,
+  changedMarkings,
 } from '../src/model';
+
+// The containers a batch touched live in the model; re-exported for the callers that read them with the touch warnings.
+export { changedContainers } from '../src/model';
 import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
 import { anyApproximate, sceneFamilies } from './approximateText';
 import { auditWarning } from './auditViews';
@@ -50,42 +50,8 @@ const KIND_OF_PREFIX: readonly [string, OverflowItem['kind']][] = [
   ['content larger than the box', 'content'],
 ];
 
-const json = (value: unknown) => JSON.stringify(value);
-
-/** Equality by reference first: the most common case is the object not having changed, and `stringify` is expensive. */
-const differs = (a: unknown, b: unknown) => a !== b && json(a) !== json(b);
-
 /** One drawing cache per font reader: consecutive proofs of the same project reuse the instances. */
 const drawingCaches = new WeakMap<FontBook, DrawingCache>();
-
-/** The space changed what applies in it for the drawing: effective mode, density or reading direction. */
-function spaceChanged(before: Project, after: Project, containerId: string | null) {
-  return (
-    !sameDrawingMode(
-      effectiveDrawingMode(before, containerId),
-      effectiveDrawingMode(after, containerId),
-    ) ||
-    effectiveDensity(before, containerId) !== effectiveDensity(after, containerId) ||
-    effectiveDirection(before, containerId) !== effectiveDirection(after, containerId)
-  );
-}
-
-/** Markings the batch created or changed (rectangle, annotation, mode, density, direction). */
-function changedMarkings(before: Project, after: Project): Set<string> {
-  const old = projectIndex(before);
-  const next = projectIndex(after);
-  const touched = new Set<string>();
-  for (const marking of after.markings) {
-    const previous = old.markings.get(marking.id);
-    const changed =
-      previous === undefined ||
-      differs(previous, marking) ||
-      spaceChanged(before, after, marking.containerId) ||
-      annotationsChanged(old.annotations, next.annotationsByMarking, marking.id);
-    if (changed) touched.add(marking.id);
-  }
-  return touched;
-}
 
 /** The changed markings and whoever depends on their drawing (their followers and owners). */
 function touchedMarkings(
@@ -96,45 +62,6 @@ function touchedMarkings(
   const touched = new Set(changed);
   addDependents(projectIndex(after), touched);
   return touched;
-}
-
-/**
- * The containers the design audit reads after a batch (stage #3587, decision 20): the ones that hold a marking the batch
- * created, changed (`changed`, the same set the touch warnings read) or deleted, and the ones the batch itself changed
- * (size, container classes, background, density, direction or drawing mode). Only containers that still exist, in the
- * project's order.
- */
-export function changedContainers(
-  before: Project,
-  after: Project,
-  changed: ReadonlySet<string>,
-): readonly string[] {
-  const next = projectIndex(after);
-  const old = projectIndex(before);
-  const held = new Set<string>();
-  for (const id of changed) {
-    const container = next.markings.get(id)?.containerId;
-    if (container != null) held.add(container);
-    // A marking that moved out of a container changes that container too (its sets, gaps and actions).
-    const left = old.markings.get(id)?.containerId;
-    if (left != null) held.add(left);
-  }
-  for (const [id, marking] of old.markings) {
-    if (!next.markings.has(id) && marking.containerId != null) {
-      held.add(marking.containerId);
-    }
-  }
-  return after.containers
-    .filter((c) => {
-      if (held.has(c.id)) return true;
-      const previous = old.containers.get(c.id);
-      return (
-        previous === undefined ||
-        differs(previous, c) ||
-        spaceChanged(before, after, c.id)
-      );
-    })
-    .map((c) => c.id);
 }
 
 /**
@@ -153,16 +80,6 @@ function addDependents(
     const parent = next.markings.get(id)?.parentId;
     if (parent != null) touched.add(parent);
   }
-}
-
-type Annotations = ReturnType<typeof projectIndex>['annotations'];
-
-function annotationsChanged(
-  old: Annotations,
-  byMarking: ReturnType<typeof projectIndex>['annotationsByMarking'],
-  markingId: string,
-): boolean {
-  return (byMarking.get(markingId) ?? []).some((a) => differs(old.get(a.id), a));
 }
 
 function itemOf(message: string, missing: number, approximate: boolean): OverflowItem {

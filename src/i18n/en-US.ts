@@ -1,4 +1,5 @@
 import { catalogEnUS } from './catalog';
+import { designEnUS } from './design';
 import { modelMessagesEnUS } from './modelMessages';
 import { historyEnUS } from './history';
 import { reviewEnUS } from './review';
@@ -15,6 +16,7 @@ export const enUS = {
   ...perspectivesEnUS,
   ...pagesEnUS,
   ...catalogEnUS,
+  ...designEnUS,
   ...modelMessagesEnUS,
   'app.title': 'Mapping',
   'app.loading': 'Loading…',
@@ -1870,6 +1872,7 @@ export const enUS = {
   'shortcuts.key.tapWithMulti': 'tap, with two or more selected',
   'shortcuts.key.rightButton': 'right button',
   'shortcuts.contextMenu': 'Open the canvas context menu',
+  'container.design.none': 'No design finding',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

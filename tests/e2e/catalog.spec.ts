@@ -4,6 +4,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createProject, projectAction, enterEdit } from './helpers';
 
+// The list's component buttons: the "Design rules" entry (`design:`) is not a component.
+const COMPONENT_BUTTONS = 'button[data-type-id]:not([data-type-id="design:"])';
+
 // Library stage, B5: Catalog opened from the home screen (no project) and from inside the project.
 
 const PACKAGE_DIR = 'tests/fixtures/material3';
@@ -50,13 +53,13 @@ test('Open library: list, Button page and playground that redraws', async ({ pag
   const validation = screen.getByRole('region', { name: 'Package validation' });
   await expect(validation).toContainText('0 error(s) and 2 warning(s)');
   const list = screen.getByRole('navigation', { name: 'Components' });
-  await expect(list.locator('button[data-type-id]')).toHaveCount(17);
+  await expect(list.locator(COMPONENT_BUTTONS)).toHaveCount(17);
 
   // Search filters the list.
   await screen.getByRole('searchbox', { name: 'Search components' }).fill('chip');
   await expect(list.locator('button[data-type-id]')).toHaveCount(1);
   await screen.getByRole('searchbox', { name: 'Search components' }).fill('');
-  await expect(list.locator('button[data-type-id]')).toHaveCount(17);
+  await expect(list.locator(COMPONENT_BUTTONS)).toHaveCount(17);
 
   // Button page.
   await list.locator('button[data-type-id="m3-button"]').click();

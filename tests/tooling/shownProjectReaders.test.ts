@@ -70,6 +70,8 @@ const ALLOWLIST = [
   'src/app/useImageIntake.tsx',
   // Diagnostics of the real project.
   'src/ui/DiagnosticsView.tsx',
+  // The design audits (stage #3637, A3): the review's "before" side is the current project (`design.proposalDesign`).
+  'src/ui/EditorContext.tsx',
   // "Drawing mode" field of the container (CF6): reads the applied specializations of the real project (like the ContainerDialog); disabled in the review.
   'src/ui/ContainerDrawingModeField.tsx',
   // "Container classes" of the container (CX3): reads the applied specializations and the real project's density to show the computed classes (like the drawing mode field); disabled in the review.

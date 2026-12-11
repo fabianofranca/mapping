@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import type { TranslationKey } from '../../i18n';
 import type { CatalogDocument } from '../../model';
 import { docFolderAccess, type DocFolderAccess } from '../../storage/docRepoFolders';
 import { DocumentBody } from './CatalogPage';
@@ -24,6 +25,13 @@ export function LibraryDocumentPage({
         <p class="muted catalog-page-meta">
           <code title={t('catalog.documentId')}>{document.id}</code>
         </p>
+        {document.topics.length > 0 && (
+          <ul class="catalog-document-topics" aria-label={t('catalog.documentTopics')}>
+            {document.topics.map((topic) => (
+              <li key={topic}>{t(`design.topic.${topic}` as TranslationKey)}</li>
+            ))}
+          </ul>
+        )}
       </header>
       <section class="catalog-section">
         <DocumentBody

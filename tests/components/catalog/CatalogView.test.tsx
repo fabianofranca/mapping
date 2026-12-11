@@ -88,7 +88,8 @@ describe('list', () => {
   it('lists the 17 components per layer, with the container icon and without size', () => {
     view();
     const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
-    expect(within(list).getAllByRole('button').length).toBe(17);
+    // 17 components and the "Design rules" entry (B2)
+    expect(within(list).getAllByRole('button').length).toBe(18);
     const column = entryButton('Column');
     expect(
       within(column).getByRole('img', { name: t('library.container') }),
@@ -856,7 +857,9 @@ describe('layout list: maximize (CP4, #4368)', () => {
     };
     const catalog: Catalog = {
       ...base,
-      documents: [{ id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null }],
+      documents: [
+        { id: 'guide', name: 'Guide', docText: 'Hello', docExternal: null, topics: [] },
+      ],
       formats: [format],
     };
     const { user } = view({ layout: 'list' }, catalog);
@@ -1392,5 +1395,38 @@ describe('Mode menu (CP6, decision 21 of #4347)', { timeout: 30_000 }, () => {
   it('a library with no tokens has a fixed light frame', () => {
     view({ initialTypeId: 'button', renderer: modeRenderer() });
     expect(new Set(frames())).toEqual(new Set(['var(--color-preview-surface)']));
+  });
+});
+
+describe('Design rules entry (B2, decision 12 of #3637)', () => {
+  it('shows the entry when the specialization loaded, after the formats entry position', () => {
+    view();
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    const buttons = within(list).getAllByRole('button');
+    expect(buttons.at(-1)).toBe(
+      screen.getByRole('button', { name: t('catalog.design') }),
+    );
+  });
+
+  it('is not shown when the specialization did not load', () => {
+    view({}, buildCatalog([], { proofs: false }));
+    expect(screen.queryByRole('button', { name: t('catalog.design') })).toBeNull();
+  });
+
+  it('opens the page, and aria-current follows it like the formats entry', async () => {
+    const { user } = view();
+    const entry = screen.getByRole('button', { name: t('catalog.design') });
+    expect(entry.getAttribute('aria-current')).toBeNull();
+    await user.click(entry);
+    expect(screen.getByRole('article', { name: t('catalog.design.page') })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: t('catalog.design') })
+        .getAttribute('aria-current'),
+    ).toBe('true');
+    const first = document.querySelector<HTMLElement>(
+      'button[data-type-id]:not([data-type-id="design:"])',
+    );
+    expect(first?.getAttribute('aria-current')).toBeNull();
   });
 });

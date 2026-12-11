@@ -633,3 +633,53 @@ describe('file formats (stage #2035, AF3)', () => {
     expect(catalog.formats).toEqual([]);
   });
 });
+
+describe('document topics', () => {
+  const build = (formatVersion: number, topics?: string[]) =>
+    buildCatalog(
+      [
+        {
+          path: 'ui.json',
+          text: JSON.stringify({
+            format: 'mapping-spec',
+            formatVersion,
+            id: 'ui',
+            name: 'UI',
+            version: 1,
+            layers: [
+              {
+                id: 'controls',
+                name: 'Controls',
+                color: '#336699',
+                annotationTypes: [{ id: 'button', name: 'Button', fields: [] }],
+              },
+            ],
+            documents: [
+              {
+                id: 'guide',
+                name: 'Guide',
+                doc: 'guide.md',
+                ...(topics === undefined ? {} : { topics }),
+              },
+            ],
+          }),
+        },
+      ],
+      { proofs: false },
+    );
+
+  it('keeps the document topics', () => {
+    expect(build(29, ['spacing', 'layout']).documents[0]?.topics).toEqual([
+      'spacing',
+      'layout',
+    ]);
+  });
+
+  it('is an empty list without topics', () => {
+    expect(build(29).documents[0]?.topics).toEqual([]);
+  });
+
+  it('is an empty list below formatVersion 29', () => {
+    expect(build(28).documents[0]?.topics).toEqual([]);
+  });
+});

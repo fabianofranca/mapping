@@ -14,6 +14,7 @@ import {
   type Project,
 } from '../../src/model';
 import { createEditorDerived } from '../../src/store/derived';
+import { createDesignAudit } from '../../src/store/designAudit';
 import { createProjectStore } from '../../src/store/history';
 import { projectInPerspective } from '../../src/store/perspectiveShown';
 import { createEditorUi } from '../../src/store/ui';
@@ -407,6 +408,79 @@ describe('review of a large proposal with materialized components', () => {
       expect(acceptAll).toBeLessThan(CAPS.acceptAll);
       expect(reject).toBeLessThan(CAPS.reject);
       expect(apply).toBeLessThan(CAPS.apply);
+    },
+  );
+});
+
+// On-demand design audits (stage #3637, phase A3, decision 20): the review's Design group over the file's large proposal
+// and a container's section over a large container. Budgets: about twice the measure (see the logged lines).
+describe('on-demand design audits', () => {
+  budgetIt(
+    "the review's Design group of 2000 changes is built once, then read from the memo",
+    BUDGET_OPTIONS,
+    async () => {
+      const { base, proposal } = bigScenario(1000);
+      const { review, session } = await openHarness({
+        project: base,
+        proposals: [proposal],
+      });
+      review.open('P1');
+      const derived = createEditorDerived(
+        session.store,
+        createEditorUi(),
+        review.derived.shownProject,
+        review.components,
+      );
+      const design = createDesignAudit({
+        committed: session.store.committed,
+        proposalId: review.proposalId,
+        preview: review.derived.preview,
+        shown: review.derived.shownProject,
+        catalog: review.components.catalog,
+        drawingsOf: derived.drawingsOf,
+      });
+      let start = performance.now();
+      const first = design.proposalDesign();
+      const build = performance.now() - start;
+      start = performance.now();
+      for (let i = 0; i < 100; i++) expect(design.proposalDesign()).toBe(first);
+      const memo = performance.now() - start;
+      console.info(
+        `[perf] design group (2000 changes): build ${build.toFixed(0)} ms; 100 memo reads ${memo.toFixed(1)} ms`,
+      );
+      expect(build).toBeLessThan(2000);
+      expect(memo).toBeLessThan(50);
+    },
+  );
+
+  budgetIt(
+    "a container's Design section on a large container is audited once per project version",
+    BUDGET_OPTIONS,
+    () => {
+      const project = buildLargeProject({ images: 1, markingsPerImage: 2000 });
+      const store = createProjectStore();
+      store.load(project);
+      const derived = createEditorDerived(store, createEditorUi(), store.committed);
+      const design = createDesignAudit({
+        committed: store.committed,
+        proposalId: signal<string | null>(null),
+        preview: signal(null),
+        shown: store.committed,
+        catalog: signal(new Map()),
+        drawingsOf: derived.drawingsOf,
+      });
+      const id = project.containers[0]!.id;
+      let start = performance.now();
+      const first = design.containerDesign(id);
+      const build = performance.now() - start;
+      start = performance.now();
+      for (let i = 0; i < 100; i++) expect(design.containerDesign(id)).toBe(first);
+      const memo = performance.now() - start;
+      console.info(
+        `[perf] container design (2000 markings): build ${build.toFixed(0)} ms; 100 memo reads ${memo.toFixed(1)} ms`,
+      );
+      expect(build).toBeLessThan(1000);
+      expect(memo).toBeLessThan(50);
     },
   );
 });

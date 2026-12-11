@@ -15,7 +15,7 @@ import {
 import type { CheckInput, CheckRun } from './checks';
 import type { ActiveRule } from './scope';
 import { drawnTexts, type DrawnRun, type DrawnText } from './texts';
-import type { DesignFinding, DesignSkip } from './types';
+import { findingTexts, skipTexts, type DesignFinding, type DesignSkip } from './types';
 
 // The contrast check of the design audit (stage #3587, decision 16): `contrast-low`, the one `must` check. The color
 // of a text composited over what is painted under it (`backdrop.ts`), the WCAG 2.x ratio against the minimum of its
@@ -26,10 +26,6 @@ export * from './colorMath';
 
 const CHECK = 'contrast-low';
 const RULE = 'color.text-contrast';
-
-/** The sentence of the hint about what the rule cannot know (decision 16: no automatic exemption). */
-const HINT =
-  'Darken the text or lighten the background until the ratio reaches the minimum; the rule does not cover inactive controls or pure decoration, so if that is what this is, say so in the rationale.';
 
 /** One piece of a text with a size, a weight and a color: the whole text, or one run of a rich text. */
 interface Sample {
@@ -179,7 +175,7 @@ function judgeMode(
 }
 
 /** The modes the check reads: the effective one first, then the context's other modes without repeats. */
-function modesOf(
+export function modesOf(
   input: CheckInput,
 ): readonly { mode: DrawingMode; drawings: ComponentDrawings; pinned?: DrawingMode }[] {
   const effective = effectiveDrawingMode(input.project, input.containerId) ?? {};
@@ -193,7 +189,7 @@ function modesOf(
 }
 
 /** The ratio as people read it: two decimals, never rounded up to the minimum it is under. */
-function shownRatio(ratio: number, min: number): number {
+export function shownRatio(ratio: number, min: number): number {
   const rounded = Math.round(ratio * 100) / 100;
   return rounded >= min ? Math.floor(ratio * 100) / 100 : rounded;
 }
@@ -223,8 +219,13 @@ function findingOf(
     expected: { min: failure.min },
     ...(active.changed === undefined ? {} : { changed: active.changed }),
     drawingModes: modes,
-    message: `The text "${failure.sample}" has a contrast of ${ratio}:1 (${text} on ${background}), below the ${failure.min}:1 the rule asks for.`,
-    hint: HINT,
+    ...findingTexts(
+      [
+        'design.contrast-low.message',
+        { sample: failure.sample, ratio, text, background, min: failure.min },
+      ],
+      ['design.contrast-low.hint', {}],
+    ),
   };
 }
 
@@ -234,7 +235,12 @@ function backdropSkip(count: number): DesignSkip {
     rule: RULE,
     reason: 'backdrop-unknown',
     count,
-    message: `${count} ${count === 1 ? 'text sits' : 'texts sit'} over a gradient, an image or a blend mode, so the color behind ${count === 1 ? 'it' : 'them'} is unknown and ${count === 1 ? 'its' : 'their'} contrast was not judged.`,
+    ...skipTexts(
+      count === 1
+        ? 'design.skip.backdrop-unknown.one'
+        : 'design.skip.backdrop-unknown.many',
+      { count },
+    ),
   };
 }
 
