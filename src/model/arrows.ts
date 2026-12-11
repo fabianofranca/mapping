@@ -275,15 +275,34 @@ export function arrowRoute(p: Project, arrow: Arrow): ArrowRoute | null {
   const from = markings.get(arrow.from);
   const to = markings.get(arrow.to);
   if (!from || !to) return null;
-  const fromRect = markingCanvasRectOf(p, from);
-  const toRect = markingCanvasRectOf(p, to);
   const { placement } = arrowPointsSpace(p, arrow);
-  const via = arrow.points.map((pt) => toCanvasPoint(placement, pt));
-  const elbow = arrow.style === 'elbow';
+  return routeBetween(
+    markingCanvasRectOf(p, from),
+    markingCanvasRectOf(p, to),
+    arrow.style,
+    arrow.fromSide,
+    arrow.toSide,
+    arrow.points.map((pt) => toCanvasPoint(placement, pt)),
+  );
+}
+
+/**
+ * The route between two boxes (`arrowRoute`'s body, with no project): the boxes, the waypoints `via` and the sides
+ * (`null` = automatic) are all in the same space, and so is the result. The viewer calls it with its instances' boxes.
+ */
+export function routeBetween(
+  fromRect: Rect,
+  toRect: Rect,
+  style: ArrowStyle,
+  fromSideGiven: ArrowSide | null,
+  toSideGiven: ArrowSide | null,
+  via: readonly ArrowPoint[],
+): ArrowRoute {
+  const elbow = style === 'elbow';
   const fromSide =
-    arrow.fromSide ?? autoArrowSide(fromRect, (!elbow && via[0]) || centerOf(toRect));
+    fromSideGiven ?? autoArrowSide(fromRect, (!elbow && via[0]) || centerOf(toRect));
   const toSide =
-    arrow.toSide ??
+    toSideGiven ??
     autoArrowSide(toRect, (!elbow && via[via.length - 1]) || centerOf(fromRect));
   const a = sideAnchor(fromRect, fromSide);
   const b = sideAnchor(toRect, toSide);
