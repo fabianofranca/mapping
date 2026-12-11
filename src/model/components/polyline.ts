@@ -17,6 +17,17 @@
  *   keeps every run as a subpath.
  */
 
+import type { Expr, FieldRow, FieldValue, FieldValues } from './componentFormat';
+import {
+  columnsOf,
+  evaluate,
+  fillRowScope,
+  readPath,
+  referencedFields,
+  rowsOf,
+  toNumber,
+  type EvalContext,
+} from './expressions';
 import { monotonePath } from './monotoneCurve';
 
 export interface PolylinePoint {
@@ -73,8 +84,8 @@ function runsOf(points: readonly (PolylinePoint | undefined)[]): PolylinePoint[]
   return runs;
 }
 
-/** The range: each bound pinned by `bounds`, or the minimum or maximum of every valid point. */
-function rangeOf(runs: readonly PolylinePoint[][], bounds: PolylineBounds): Range {
+/** The extremes of the valid points; an axis with no valid point stays `Infinity`/`-Infinity`. */
+function extremesOf(runs: readonly (readonly PolylinePoint[])[]): Range {
   const seen = { xMin: Infinity, xMax: -Infinity, yMin: Infinity, yMax: -Infinity };
   for (const run of runs)
     for (const { x, y } of run) {
@@ -83,12 +94,75 @@ function rangeOf(runs: readonly PolylinePoint[][], bounds: PolylineBounds): Rang
       seen.yMin = Math.min(seen.yMin, y);
       seen.yMax = Math.max(seen.yMax, y);
     }
+  return seen;
+}
+
+/** The range: each bound pinned by `bounds`, or the minimum or maximum of every valid point. */
+function rangeOf(runs: readonly PolylinePoint[][], bounds: PolylineBounds): Range {
+  const seen = extremesOf(runs);
   return {
     xMin: bounds.xMin ?? seen.xMin,
     xMax: bounds.xMax ?? seen.xMax,
     yMin: bounds.yMin ?? seen.yMin,
     yMax: bounds.yMax ?? seen.yMax,
   };
+}
+
+/**
+ * The data range of several lists of points (the series of one `repeat`): the minimum and maximum of every valid
+ * point of every list, the rule `polylineGeometry` applies to one list. `undefined` when no list has a valid point.
+ */
+export function dataRangeOf(
+  lists: readonly (readonly (PolylinePoint | undefined)[])[],
+): Required<PolylineBounds> | undefined {
+  const valid = lists.map((list) =>
+    list.filter((point): point is PolylinePoint => point !== undefined),
+  );
+  if (valid.every((list) => list.length === 0)) return undefined;
+  return extremesOf(valid);
+}
+
+/** The columns of a `polyline`'s table: the keys of its rows, and the names `x` and `y` cite that are no type field. */
+function columnsOfLine(
+  node: PolylineSource,
+  rows: readonly FieldRow[],
+  values: FieldValues,
+): string[] {
+  const columns = new Set(columnsOf(rows));
+  if (rows.length > 0)
+    for (const key of referencedFields([node.x, node.y]))
+      if (!(key in values)) columns.add(key);
+  return [...columns];
+}
+
+/** What reads a polyline's points: the table's field and the numbers per row. */
+export interface PolylineSource {
+  readonly field: string;
+  readonly x?: Expr<number>;
+  readonly y: Expr<number>;
+}
+
+/**
+ * The points of a polyline for the given values, one per row of its `field`; a row with no number in `x` or `y` is a
+ * gap (`undefined`). Without `x`, the point's `x` is the row's index. A row's columns shadow a type field of the same
+ * name and `$index` is the row's position. `context` carries what the expressions' colors and fonts resolve with.
+ */
+export function polylinePointsOf(
+  node: PolylineSource,
+  values: FieldValues,
+  context?: EvalContext,
+): (PolylinePoint | undefined)[] {
+  const rows = rowsOf(readPath(values, node.field));
+  const columns = columnsOfLine(node, rows, values);
+  const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
+    toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, context));
+  const base: Record<string, FieldValue> = { ...values };
+  return rows.map((row, i) => {
+    const scope = fillRowScope(base, row, i, columns);
+    const x = node.x === undefined ? i : read(node.x, scope);
+    const y = read(node.y, scope);
+    return x === undefined || y === undefined ? undefined : { x, y };
+  });
 }
 
 /** Where `value` falls between `min` and `max` (0 at `min`, 1 at `max`); the middle when they are equal. */

@@ -128,7 +128,7 @@ describe('a repeat inside a repeat: validation', () => {
     expect(parsed.ok).toBe(true);
   });
 
-  it('slot and polyline stay refused inside a nested repeat', () => {
+  it('a slot stays refused and a polyline is accepted inside a nested repeat (stage #4134)', () => {
     const errors = errorsOf(
       raw({
         template: frame([{ type: 'slot' }, { type: 'polyline', field: 'p', y: 'v' }]),
@@ -138,9 +138,7 @@ describe('a repeat inside a repeat: validation', () => {
     expect(errors).toContain(
       `${base}.children[0].type: slot is not allowed inside a repeat`,
     );
-    expect(errors).toContain(
-      `${base}.children[1].type: polyline is not allowed inside a repeat`,
-    );
+    expect(errors.filter((e) => e.includes('polyline'))).toEqual([]);
   });
 
   it('a runs table is accepted inside a nested repeat (stage #4134)', () => {
