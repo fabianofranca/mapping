@@ -1,6 +1,6 @@
 ---
 name: via-rapida
-description: 'Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, docs/HARNESSES.md, AGENTS.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.'
+description: 'Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, docs/HARNESSES.md, AGENTS.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines outside `tests/tooling/**`) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.'
 compatibility: Requires git, gh (REST API via gh api), Python 3 (for painel.py), and Node.js. Manual mode runs anywhere with the fallbacks in docs/HARNESSES.md; queue mode (fila=<id>) requires session actions. A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.
 ---
 
@@ -43,14 +43,14 @@ Check before creating anything, from the issue and the code, and again before th
 - only files in `.agents/skills/**`, the `.claude/skills/<name>` links, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md`, `docs/HARNESSES.md`, `AGENTS.md`, `CLAUDE.md`, `.github/**`, `scripts/ci/**` and `tests/tooling/**`, plus the epic's two records (`changelog/` and `docs/design-system/`);
 - excluding `.agents/skills/spec-author/` (its `SKILL.md` is an input of the MCP release and would call for a new version) and `.agents/skills/implementar-fila/painel/index.html` (the page needs to be published on the queue panel); no file in the diff is a release input (`isReleaseInput` of `scripts/release/releaseInputs.mjs`);
 - in `painel.py`, nothing that changes the "Toca em:" comparison, the slots, the exclusive ones or the draining (the `vagas:`, `começar agora:`, `drenando para a exclusiva:` and `fichas a refazer:` lines of `show` and the `toca` and `conflito` subcommands);
-- up to **80 lines** inserted plus removed in `git diff --numstat origin/main...HEAD`, not counting `changelog/` and `docs/design-system/`;
+- up to **80 lines** inserted plus removed in `git diff --numstat origin/main...HEAD`, not counting `changelog/`, `docs/design-system/` and `tests/tooling/**` (subtract their rows from the numstat; the tests are still required where this skill or `docs/PROCESS.md` asks for them);
 - the issue says what to do, with a single reading (no owner decision pending).
 
 **Refusal before creating anything:** comment on the issue `Via rápida recusada: <criterion>`, do not touch the label and finish; the issue goes on through the detailing.
 
 **In queue mode** the refusal, before or after creating anything, also comments `Via rápida recusada: <criterion>`, puts the labels back to the previous ones without `via-rapida` and without `in-progress` (a `roadmap` stays `roadmap`, a `bug` stays `bug`; the issue goes on through `/detalhar-backlog`), sends the coordinator `Via rápida #<n> recusada: <criterion>` via `message-session` and finishes.
 
-**Refusal after creating** (diff above 80 lines, file outside the list, a pending decision found along the way): close the epic's PR without merging, put back the earlier label (full list, without `in-progress`), comment the reason and finish.
+**Refusal after creating** (diff above 80 lines outside `tests/tooling/**`, file outside the list, a pending decision found along the way): close the epic's PR without merging, put back the earlier label (full list, without `in-progress`), comment the reason and finish.
 
 ## Conflict with the queue
 
@@ -83,7 +83,7 @@ In queue mode the swap is the same (the session does it; the coordinator changes
 6. With CI green, rename the two records with the date (`git mv`; date and PR number in the changelog title; `## Sincronização` "Sem impacto…" and `## Ficou sem gravar` "None." in the DS one), push and wait for CI again.
 7. Check the conflict before the merge ("Conflict with the queue"), merge ("Merge") and comment on the issue: the PR, the review (findings and what was done), the decisions made and what was left for later (each item becomes `roadmap` or `bug` with `Origem: via rápida #<n>`; the `roadmap` carries the `impact:` label and the line `Impacto: <level> — <why>`, as in "Impact" of `docs/PROCESS.md`).
 
-**Step 7 in queue mode:** the comment is the same, without the merge. After the CI green and the records renamed, send the coordinator `Via rápida #<n> pronta: <PR link>`, then the review line as it is in the PR Summary ("Review `/code-review <level>`: N findings, X fixed, Y applied, Z discarded") and `CI vermelho depois do PR: <k>`, and finish. The channel is `message-session` to the `fila=` id, checking `status: delivered` (repeat once; without it, comment "Aviso não entregue: <text>" on the issue), as in item 7 of "For the phase session". One PR of up to 80 lines needs no context handover.
+**Step 7 in queue mode:** the comment is the same, without the merge. After the CI green and the records renamed, send the coordinator `Via rápida #<n> pronta: <PR link>`, then the review line as it is in the PR Summary ("Review `/code-review <level>`: N findings, X fixed, Y applied, Z discarded") and `CI vermelho depois do PR: <k>`, and finish. The channel is `message-session` to the `fila=` id, checking `status: delivered` (repeat once; without it, comment "Aviso não entregue: <text>" on the issue), as in item 7 of "For the phase session". One PR of up to 80 lines outside `tests/tooling/**` needs no context handover.
 
 Every text on GitHub ends with the attribution footer.
 
