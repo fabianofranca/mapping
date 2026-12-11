@@ -504,7 +504,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R118');
+      expect(prompt).toContain('R0 to R119');
     });
   });
 
@@ -573,7 +573,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R118');
+      expect(prompt).toContain('R0 to R119');
     });
   });
 
@@ -649,11 +649,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R118');
+      expect(prompt).toContain('R0 to R119');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R118.');
+      expect(prompt).toContain('R5, R8 and R9 to R119.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });

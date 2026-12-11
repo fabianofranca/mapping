@@ -40,6 +40,7 @@ import type {
   RepeatTemplate,
   MarkdownRunTemplate,
   MarkupRunTemplate,
+  PolylineTemplate,
   RunsTableTemplate,
   TemplateNode,
   TextRunItem,
@@ -65,6 +66,12 @@ import { defaultMonoFamily, type ResolvedTokens } from './tokens';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
 import type { ModelMessage } from '../modelMessage';
+import {
+  dataRangeOf,
+  polylinePointsOf,
+  type PolylineBounds,
+  type PolylinePoint,
+} from './polyline';
 import {
   INDEX_FIELD,
   columnsOf,
@@ -221,6 +228,109 @@ function scopedFieldEntry(
   return undefined;
 }
 
+/** The columns of the `table` named `field` (a type field or a scoped row field), or none while the name is unknown. */
+type TableColumns = (field: string) => ReadonlySet<string> | undefined;
+
+/** A node's `field` that names a column of the row: the row's extra field. */
+function renamedField(
+  field: unknown,
+  columns: ReadonlySet<string>,
+  scope: string,
+): unknown {
+  return typeof field === 'string' && columns.has(fieldRoot(field))
+    ? `${scope}:${field}`
+    : field;
+}
+
+/**
+ * The body of a `$join` in the row's scope (stage #4134): its `field` follows the row's column, and its `template`
+ * is scoped except for the names the joined table's own columns and `$index` stand for (the innermost row first).
+ */
+function scopedJoin(
+  body: Record<string, unknown>,
+  columns: ReadonlySet<string>,
+  scope: string,
+  lines: ReadonlySet<string>,
+  tables: TableColumns | undefined,
+): Record<string, unknown> {
+  const field = renamedField(body.field, columns, scope);
+  const own = typeof field === 'string' ? tables?.(field) : undefined;
+  const outer = new Set([...columns].filter((c) => c !== INDEX_FIELD && !own?.has(c)));
+  return Object.fromEntries(
+    Object.entries(body).map(([key, item]) => [
+      key,
+      key === 'field'
+        ? field
+        : scoped(item, key === 'template' ? outer : columns, scope, lines, tables),
+    ]),
+  );
+}
+
+/** A `runs` list in the row's scope: a runs table keeps its `template` (it scopes when it expands) and follows the column in its `field`. */
+function scopedRuns(
+  runs: readonly unknown[],
+  columns: ReadonlySet<string>,
+  scope: string,
+  lines: ReadonlySet<string>,
+  tables: TableColumns | undefined,
+): unknown[] {
+  return runs.map((item) =>
+    isRunsTable(item)
+      ? { ...item, field: renamedField(item.field, columns, scope) }
+      : scoped(item, columns, scope, lines, tables),
+  );
+}
+
+/** The keys of a `polyline` that read one row of its own table: its own columns and `$index` stay unscoped there. */
+const POLYLINE_ROW_KEYS: ReadonlySet<string> = new Set(['x', 'y']);
+
+/**
+ * A `polyline` in the row's scope (stage #4134): its `field` follows the row's column, and the `x` and `y` it reads per
+ * point are scoped except for the names the table's own columns and `$index` stand for (the innermost row first). The
+ * bounds are read in the instance's scope, so they follow the row like any other key.
+ */
+function scopedPolyline(
+  body: Record<string, unknown>,
+  columns: ReadonlySet<string>,
+  scope: string,
+  lines: ReadonlySet<string>,
+  tables: TableColumns | undefined,
+): Record<string, unknown> {
+  const field = renamedField(body.field, columns, scope);
+  const own = typeof field === 'string' ? tables?.(field) : undefined;
+  const outer = new Set([...columns].filter((c) => c !== INDEX_FIELD && !own?.has(c)));
+  return Object.fromEntries(
+    Object.entries(body).map(([key, item]) => [
+      key,
+      key === 'field'
+        ? field
+        : scoped(
+            item,
+            POLYLINE_ROW_KEYS.has(key) ? outer : columns,
+            scope,
+            lines,
+            tables,
+          ),
+    ]),
+  );
+}
+
+/** The entries that hold rows of a table in the row's scope: the body of a `$join` and a `runs` list (none for any other key). */
+function scopedRowsEntry(
+  key: string,
+  item: unknown,
+  columns: ReadonlySet<string>,
+  scope: string,
+  lines: ReadonlySet<string>,
+  tables: TableColumns | undefined,
+): unknown {
+  if (key === 'runs' && Array.isArray(item))
+    return scopedRuns(item, columns, scope, lines, tables);
+  if (key !== '$join' || typeof item !== 'object' || item === null || Array.isArray(item))
+    return undefined;
+  return scopedJoin(item as Record<string, unknown>, columns, scope, lines, tables);
+}
+
 /** An entry of the JSON in the row's scope: replaces the field key that is a column with the extra field. */
 function scopedEntry(
   key: string,
@@ -228,48 +338,106 @@ function scopedEntry(
   columns: ReadonlySet<string>,
   scope: string,
   lines: ReadonlySet<string>,
+  tables?: TableColumns,
 ): unknown {
   const field = scopedFieldEntry(key, item, columns, scope);
   if (field !== undefined) return field;
   // A `$lines` of a node on the same row comes to cite its count, with the row's scope.
   if (key === '$lines' && typeof item === 'string' && lines.has(linesNodeName(item)))
     return `${scope}:${linesNodeName(item)}`;
-  return scoped(item, columns, scope, lines);
+  const rows = scopedRowsEntry(key, item, columns, scope, lines, tables);
+  if (rows !== undefined) return rows;
+  return scoped(item, columns, scope, lines, tables);
+}
+
+/** What a `repeat` keeps of its own in the row's scope: its `template` as it is, its `field` renamed. */
+function scopedRepeatEntry(
+  key: string,
+  item: unknown,
+  columns: ReadonlySet<string>,
+  scope: string,
+): unknown {
+  if (key === 'template') return item;
+  return key === 'field' ? renamedField(item, columns, scope) : undefined;
 }
 
 /**
  * Copies the JSON replacing the field keys that are columns with the row's extra field. A nested `repeat`'s
  * `field` is renamed too (a `table` column of this row is read from the row's extra field), but its `template` is
  * left as it is: it is scoped when the inner `repeat` expands, innermost row first (decision 20 of #4119), so an
- * inner column shadows an outer one of the same name.
+ * inner column shadows an outer one of the same name. A `$join`, a runs table and a `polyline` in the row read their
+ * `table` the same way (decisions 3 and 4 of #4134).
  */
 function scoped(
   value: unknown,
   columns: ReadonlySet<string>,
   scope: string,
   lines: ReadonlySet<string>,
+  tables?: TableColumns,
 ): unknown {
   if (Array.isArray(value))
-    return value.map((item) => scoped(item, columns, scope, lines));
+    return value.map((item) => scoped(item, columns, scope, lines, tables));
   if (typeof value !== 'object' || value === null) return value;
-  const record = value as { type?: unknown; name?: unknown; field?: unknown };
+  const record = value as { type?: unknown; name?: unknown };
+  if (record.type === 'polyline')
+    return scopedPolyline(
+      value as Record<string, unknown>,
+      columns,
+      scope,
+      lines,
+      tables,
+    );
   const isRepeat = record.type === 'repeat';
   const copy = Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      isRepeat && key === 'template'
-        ? item
-        : isRepeat &&
-            key === 'field' &&
-            typeof item === 'string' &&
-            columns.has(fieldRoot(item))
-          ? `${scope}:${item}`
-          : scopedEntry(key, item, columns, scope, lines),
+      (isRepeat ? scopedRepeatEntry(key, item, columns, scope) : undefined) ??
+        scopedEntry(key, item, columns, scope, lines, tables),
     ]),
   );
   const cited =
     record.type === 'text' && typeof record.name === 'string' && lines.has(record.name);
   return cited ? { ...copy, linesScope: scope } : copy;
+}
+
+/** The `polyline`s with `range: "shared"` of a row, at their position in it (the same node of every row has the same path). */
+function mapSharedLines(
+  node: TemplateNode,
+  path: string,
+  fn: (line: PolylineTemplate, path: string) => PolylineTemplate,
+): TemplateNode {
+  if (node.type === 'polyline') return node.range === 'shared' ? fn(node, path) : node;
+  if (node.type !== 'frame' || node.children === undefined) return node;
+  return {
+    ...node,
+    children: node.children.map((child, i) =>
+      mapSharedLines(child, `${path}/${i}`, fn),
+    ) as FrameTemplate['children'],
+  };
+}
+
+/** Whether a row template holds a `polyline` with `range: "shared"` of its own (a nested `repeat` settles its own). */
+function hasSharedLine(node: TemplateNode): boolean {
+  if (node.type === 'polyline') return node.range === 'shared';
+  if (node.type !== 'frame' || node.children === undefined) return false;
+  return node.children.some(hasSharedLine);
+}
+
+/** A shared polyline with every bound it does not declare taken from the shared range. */
+function withSharedBounds(
+  line: PolylineTemplate,
+  range: Required<PolylineBounds> | undefined,
+): PolylineTemplate {
+  // The polyline is settled by its own `repeat`: an enclosing one never reads it again.
+  if (range === undefined) return { ...line, range: 'own' };
+  return {
+    ...line,
+    range: 'own',
+    xMin: line.xMin ?? range.xMin,
+    xMax: line.xMax ?? range.xMax,
+    yMin: line.yMin ?? range.yMin,
+    yMax: line.yMax ?? range.yMax,
+  };
 }
 
 /** One row being expanded: its scope prefix (`$r0_1`), the columns it carries and the `$lines` names of its `template`. */
@@ -364,6 +532,19 @@ export function expandRepeats(
   };
 
   /**
+   * The columns of the `table` a scoped `$join`, runs table or `polyline` names (its own columns shadow the enclosing
+   * rows'). A name that is a column of an enclosing row is read from that row's extra field (innermost first).
+   */
+  const tableColumnsOf: TableColumns = (field) => {
+    const root = fieldRoot(field);
+    const owner = [...chain].reverse().find((outer) => outer.columns.has(root));
+    const key = owner === undefined ? field : `${owner.scope}:${field}`;
+    if (owner === undefined && !(root in extra) && !(root in values)) return undefined;
+    const source = owner !== undefined || root in extra ? extra : values;
+    return new Set(columnsOf(rowsOf(readPath(source, key))));
+  };
+
+  /**
    * The rows of a `table` field (a `repeat` or a runs table) and their columns. The field is a type field or, in
    * a nested `repeat`, the scoped name of a `table` column of an enclosing row (an extra field).
    */
@@ -406,9 +587,17 @@ export function expandRepeats(
    * or `$if` template picks the run of each row, with the row's columns and `$index` in scope; a
    * row that picks none gives no run.
    */
-  const expandRunsTable = (item: RunsTableTemplate): TextRunTemplate[] => {
+  const expandRunsTable = (
+    item: RunsTableTemplate,
+    name: string | undefined,
+  ): TextRunTemplate[] => {
     const n = counter++;
-    const { rows, columns } = tableRows(item.field, item.template);
+    const { rows: all, columns } = tableRows(item.field, item.template);
+    // The runs are template instances too: they count toward the total cap with the rows (decision 5 of #4134).
+    const room = Math.max(0, REPEAT_TOTAL_LIMIT - drawn);
+    if (all.length > room) warnTotalLimited(name, 'text');
+    const rows = all.slice(0, room);
+    drawn += rows.length;
     columns.add(INDEX_FIELD);
     const branching = isBranchingTemplate(item.template);
     // One merged object for the whole item: the scope names are unique per row, so a row's entries
@@ -421,7 +610,10 @@ export function expandRepeats(
         extra[key] = name === INDEX_FIELD ? i : (row[name] ?? null);
         merged[key] = extra[key] ?? null;
       }
-      const copy = scoped(item.template, columns, scope, new Set());
+      // The row's own columns first, then each enclosing row's, innermost to outermost (like `scopedRow`).
+      let copy = scoped(item.template, columns, scope, new Set(), tableColumnsOf);
+      for (const outer of [...chain].reverse())
+        copy = scoped(copy, outer.columns, outer.scope, outer.lines, tableColumnsOf);
       if (!branching) return [copy as TextRunTemplate];
       const run = evaluate<TextRunTemplate | undefined>(
         copy as Expr<TextRunTemplate | undefined>,
@@ -501,30 +693,58 @@ export function expandRepeats(
       (item: TextRunItem): readonly TextRunItem[] => {
         if (isMarkdownItem(item)) return expandMarkdown(item);
         if (isMarkupItem(item)) return expandMarkup(item, node.name ?? 'text');
-        return isRunsTable(item) ? expandRunsTable(item) : [item];
+        return isRunsTable(item) ? expandRunsTable(item, node.name) : [item];
       },
     );
     return { ...node, runs };
   };
 
   /** The warning of the total cap, once: it names the first `repeat` that was cut. */
-  const warnTotalLimited = (node: RepeatTemplate): void => {
+  const warnTotalLimited = (name: string | undefined, kind: string): void => {
     if (totalWarned) return;
     totalWarned = true;
     messages.push(
       templateMessage('engine.repeatTotalLimited', {
         limit: REPEAT_TOTAL_LIMIT,
-        name: node.name ?? 'repeat',
+        name: name ?? kind,
       }),
     );
   };
 
   /** A row's `template` in its scope: the row's own columns first, then each enclosing row's, innermost to outermost. */
   const scopedRow = (template: unknown, own: RowScope): TemplateNode => {
-    let copy = scoped(template, own.columns, own.scope, own.lines);
+    let copy = scoped(template, own.columns, own.scope, own.lines, tableColumnsOf);
     for (const outer of [...chain].reverse())
-      copy = scoped(copy, outer.columns, outer.scope, outer.lines);
+      copy = scoped(copy, outer.columns, outer.scope, outer.lines, tableColumnsOf);
     return copy as TemplateNode;
+  };
+
+  /**
+   * `range: "shared"` (decision 8 of #4134): each bound a shared polyline of the rows does not declare becomes the
+   * minimum or maximum of that polyline's valid points over every row of this `repeat`, written as a literal into each
+   * row's copy. A polyline sits at the same place in every row, so its path groups its points.
+   */
+  const shareRanges = (
+    rows: readonly FrameTemplate[],
+    template: TemplateNode,
+  ): FrameTemplate[] => {
+    if (!hasSharedLine(template)) return [...rows];
+    const lists = new Map<string, (PolylinePoint | undefined)[][]>();
+    const scope = { ...values, ...extra };
+    for (const row of rows)
+      mapSharedLines(row, '', (line, path) => {
+        const points = polylinePointsOf(line, scope);
+        lists.set(path, [...(lists.get(path) ?? []), points]);
+        return line;
+      });
+    if (lists.size === 0) return [...rows];
+    const ranges = new Map([...lists].map(([path, list]) => [path, dataRangeOf(list)]));
+    return rows.map(
+      (row) =>
+        mapSharedLines(row, '', (line, path) =>
+          withSharedBounds(line, ranges.get(path)),
+        ) as FrameTemplate,
+    );
   };
 
   const expandRepeat = (node: RepeatTemplate): FrameTemplate => {
@@ -536,7 +756,7 @@ export function expandRepeats(
     const children: FrameTemplate[] = [];
     for (const [i, row] of rows.entries()) {
       if (drawn >= REPEAT_TOTAL_LIMIT) {
-        warnTotalLimited(node);
+        warnTotalLimited(node.name, 'repeat');
         break;
       }
       drawn += 1;
@@ -563,7 +783,7 @@ export function expandRepeats(
         gap: node.gap ?? 0,
         ...wrapKeys(node),
       },
-      children,
+      children: shareRanges(children, node.template),
     };
   };
 

@@ -54,8 +54,8 @@ import { describe, expect, it } from 'vitest';
 // Closing of #4355 (merge of main into the epic of #4355): R110 (from main) stayed in block 6, which measures 331,086 with R105 and exceeds 326,000; R105 (17 steps, from the epic) went to block 1, which measures 316,000 with it and keeps its base under the base ceiling (blocks 2 and 3 pass 50,000 with it).
 // AT1 of #4525 (before the merge of main) had raised it by 2,000 (312,000 -> 314,000) for the bullet of the `**Automated:**` mark (1.1 thousand characters in the introduction of section 8, in every guide); the merge of main (326,000) holds it.
 // MN9 of #4149 raised it by 2,000 (326,000 -> 328,000): the new script R97 (21 steps) went to block 5, the smallest at the detailing, which measures 327,825 with it; no other block of 326,000 holds it either.
-// MV4 of #4306 raised it by 3,000 (328,000 -> 331,000): the new script R118 (12 steps, about 15,000 characters) went to block 6, the roomiest (about 315,900 before it), which measures 330,860 with it; no other block of 328,000 holds it.
-const MAX_BLOCK_GUIDE_CHARS = 331_000;
+// Closing of #4306 (merge of main into the epic): R118 (12 steps, from the epic, about 15,000 characters) and R119 (13 steps, from main) both sit in block 6, which measures 351,394 with them and exceeds 337,000; the ceiling went up by 15,000 (337,000 -> 352,000), the smallest round figure that holds it.
+const MAX_BLOCK_GUIDE_CHARS = 352_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -79,6 +79,8 @@ const MAX_BLOCK_GUIDE_CHARS = 331_000;
 // A3 of #3609 raised it by 1,000 (52,000 -> 53,000): R114 (from the epic, 11 steps) went to block 2, as the stage's phase says, and its guide items (the row of the start table and the work-folder bullet) took block 2's base to 52,525.
 // B4 of #3609 raised it by 1,000 (53,000 -> 54,000): R115 (from the epic, 12 steps) joined R114 in block 2, as the stage's decision 30 says, and its introduction, setup block and bullet took block 2's base past 53,000.
 // Closing of #3609 (merge of main into the epic) raised it by 2,000 (57,000 -> 59,000): the epic's R114 and R115 (23 steps) join main's R107, R109, R113 and R100 in block 2, still the lightest, which took the base to 57,959.
+// A3 of #4134 raised it by 1,000 (56,000 -> 57,000): the new script R119 (13 steps) went to block 2, the lightest, and its guide items belong to the base, which took it to 56,100.
+// Closing of #4134 (merge of main into the epic) keeps main's 59,000 base ceiling; R119 (13 steps, about 21,500 characters) fits no block of 328,000 (block 2 with it measures 348,868), so it went to block 6, the roomiest, and the stage raised the ceiling by 9,000 (328,000 -> 337,000): block 6 with it measures about 336,500 and block 2, with the epic's R112.9a, 328,322.
 const MAX_BLOCK_BASE_CHARS = 59_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
@@ -92,7 +94,7 @@ const { automatedMark } = (await import('../../scripts/testing/round-guide.mjs')
 /** The steps with the `**Automated:**` mark (stage #4525, decision 6): the Steps column does not count them. */
 const automatedSteps = new Set<string>();
 
-/** The steps of the main test scripts (R0 to R118), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R119), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -185,7 +187,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R118 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R119 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -215,7 +217,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R106.'))).toHaveLength(18);
     expect(steps.filter((s) => s.startsWith('R110.'))).toHaveLength(16);
     expect(steps.filter((s) => s.startsWith('R111.'))).toHaveLength(16);
-    expect(steps.filter((s) => s.startsWith('R112.'))).toHaveLength(16);
+    expect(steps.filter((s) => s.startsWith('R112.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R107.'))).toHaveLength(21);
     expect(steps.filter((s) => s.startsWith('R114.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R115.'))).toHaveLength(12);
@@ -229,7 +231,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
   });
 
-  it('every step from R0 to R118 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R119 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

@@ -1844,7 +1844,18 @@ function checkNode(
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
     path: ['d', 'viewBox', 'fillRule', 'mirror'],
-    polyline: ['field', 'x', 'y', 'xMin', 'xMax', 'yMin', 'yMax', 'curve', 'mirror'],
+    polyline: [
+      'field',
+      'x',
+      'y',
+      'xMin',
+      'xMax',
+      'yMin',
+      'yMax',
+      'range',
+      'curve',
+      'mirror',
+    ],
     slot: ['label', 'layout', 'clip', 'provide', 'id', 'fallback', 'childOverflow'],
     repeat: [
       'field',
@@ -2279,10 +2290,10 @@ function isPathExpression(src: unknown): boolean {
 const POLYLINE_NUMBER_KEYS = ['x', 'y', 'xMin', 'xMax', 'yMin', 'yMax'];
 
 /**
- * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `curve`
- * (`linear` or `smooth`) and `mirror` optional. Whether `field` is a `table` of the type and what
+ * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `range`
+ * (the literal `own` or `shared`), `curve` (`linear` or `smooth`) and `mirror` optional. Whether `field` is a `table` of the type and what
  * `x` and `y` read is level 2's business (`library.polylineNotTable`); the sizes refuse `hug`
- * (see `checkNodeSizes`) and the nesting inside a `repeat` is refused by `checkRepeat`.
+ * (see `checkNodeSizes`); inside a `repeat` it is valid at any level.
  */
 function checkPolyline(value: Rec, path: string, out: Ctx): void {
   if (!('field' in value)) add(out, join(path, 'field'), 'required field');
@@ -2290,6 +2301,7 @@ function checkPolyline(value: Rec, path: string, out: Ctx): void {
   if (!('y' in value)) add(out, join(path, 'y'), 'required field');
   for (const key of POLYLINE_NUMBER_KEYS)
     if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
+  if ('range' in value) oneOf(['own', 'shared'])(value.range, join(path, 'range'), out);
   if ('curve' in value)
     checkExpr(value.curve, join(path, 'curve'), oneOf(['linear', 'smooth']), out);
   if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
@@ -2372,7 +2384,7 @@ function checkRepeatLayout(value: Rec, path: string, out: Ctx): void {
     add(out, join(path, 'layout.type'), 'repeat.layout: use row, column or grid');
 }
 
-/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `slot` or `polyline`; a `repeat` nests from version 4). */
+/** `repeat`: the `table` field, the direction, the spacing and the `template` (a frame, without `slot`; a `repeat` nests from version 4). */
 function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
@@ -2393,8 +2405,6 @@ function checkRepeat(value: Rec, path: string, out: Ctx): void {
   for (const nested of forbiddenInRepeat(template, at)) {
     add(out, nested.path, `${nested.type} is not allowed inside a repeat`);
   }
-  for (const table of runsTablesInRepeat(template, at))
-    add(out, table, 'a runs table cannot be inside a repeat');
 }
 
 /** `position` belongs to the `repeat` itself, never to the root of its row's `template` (the generated frame inherits it). */
@@ -2403,22 +2413,8 @@ function checkRowTemplateRootKeys(template: unknown, at: string, out: Ctx): void
     add(out, join(at, 'position'), 'not valid on the root');
 }
 
-/** The runs tables of the text nodes in a row's template (not entering a nested `repeat`). */
-function runsTablesInRepeat(node: unknown, path: string, found: string[] = []): string[] {
-  if (!isRecord(node) || node.type === 'repeat') return found;
-  if (node.type === 'text' && Array.isArray(node.runs))
-    node.runs.forEach((item: unknown, i) => {
-      if (isRunsTable(item)) found.push(`${join(path, 'runs')}[${i}]`);
-    });
-  if (Array.isArray(node.children))
-    node.children.forEach((child: unknown, i) =>
-      runsTablesInRepeat(child, `${join(path, 'children')}[${i}]`, found),
-    );
-  return found;
-}
-
 /**
- * The `slot`s and `polyline`s in a row's template, without entering the `template` of a nested
+ * The `slot`s in a row's template (a `polyline` is valid there from stage #4134), without entering the `template` of a nested
  * `repeat`: its own `checkRepeat` already reports what is inside (only once). A nested `repeat` is valid
  * from formatVersion 4 (`nestedRepeatIssues`).
  */
@@ -2428,8 +2424,7 @@ function forbiddenInRepeat(
   found: { path: string; type: string }[] = [],
 ): { path: string; type: string }[] {
   if (!isRecord(node)) return found;
-  if (node.type === 'slot' || node.type === 'polyline')
-    found.push({ path: join(path, 'type'), type: node.type });
+  if (node.type === 'slot') found.push({ path: join(path, 'type'), type: node.type });
   if (node.type !== 'repeat' && Array.isArray(node.children))
     node.children.forEach((child: unknown, i) =>
       forbiddenInRepeat(child, `${join(path, 'children')}[${i}]`, found),
@@ -3017,16 +3012,15 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
   return out;
 }
 
-/** Where a `$join` cannot stand: inside another `$join`'s `template`, a `repeat`'s `template` (or a runs table's) or a `polyline`'s `x`/`y`. */
-type JoinScope = 'none' | 'join' | 'repeat' | 'polyline';
+/** Where a `$join` cannot stand: inside another `$join`'s `template` or a `polyline`'s `x`/`y` (a `repeat`'s or a runs table's `template` is fine). */
+type JoinScope = 'none' | 'join' | 'polyline';
 
 const JOIN_REFUSAL: Readonly<Record<Exclude<JoinScope, 'none'>, string>> = {
   join: '$join cannot be nested',
-  repeat: '$join is not allowed inside a repeat',
   polyline: '$join is not allowed inside a polyline',
 };
 
-/** The scope the value under `key` of `node` is in: a row's `template` or a polyline's `x`/`y` opens one. */
+/** The scope the value under `key` of `node` is in: a polyline's `x`/`y` opens one (a `repeat`'s or a runs table's `template` keeps the enclosing one). */
 function joinChildScope(
   node: Record<string, unknown>,
   key: string,
@@ -3034,13 +3028,13 @@ function joinChildScope(
   runsItem: boolean,
 ): JoinScope {
   if (!isRowsNode(node, runsItem) || !rowScopeKeys(node).includes(key)) return scope;
-  return node.type === 'polyline' ? 'polyline' : 'repeat';
+  return node.type === 'polyline' ? 'polyline' : scope;
 }
 
 /**
  * Where a `$join` stands (decision 13 of #3436): not inside another `$join`'s `template` (`$join cannot be nested`),
- * not inside a `repeat`'s `template` or a runs table's (`$join is not allowed inside a repeat`), nor in a `polyline`'s
- * `x`/`y` (a number position that reads one row). The path is that of the `$join` key.
+ * nor in a `polyline`'s `x`/`y` (a number position that reads one row; `$join is not allowed inside a polyline`). It is
+ * valid in a `repeat`'s `template` and a runs table's (stage #4134). The path is that of the `$join` key.
  */
 function joinScopeIssues(template: unknown): ComponentIssue[] {
   const out: ComponentIssue[] = [];

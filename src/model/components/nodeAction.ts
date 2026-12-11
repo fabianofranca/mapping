@@ -34,7 +34,9 @@ export function isLiveLink(text: string): boolean {
 export function linkOf(value: unknown): { href?: string; invalid?: string } {
   if (value === undefined || value === null || value === '') return {};
   const text = String(value);
-  return isLiveLink(text) ? { href: text } : { invalid: text };
+  const trimmed = text.trim();
+  if (trimmed === '') return {};
+  return isLiveLink(trimmed) ? { href: trimmed } : { invalid: text };
 }
 
 /** The bounding box of the node's box (`width` × `height`) through the matrix, normalized (a mirror flips the sign). */

@@ -128,6 +128,8 @@ const MISSING_TODAY: string[] = [
   'component:node.polyline.curve',
   'component:node.polyline.field',
   'component:node.polyline.mirror',
+  // `range` (stage #4134, decision 8): covered by tests/model/components/rowsInRepeat.test.ts, tests/fixtures/nested-rows/ (A3) and its script.
+  'component:node.polyline.range',
   'component:node.polyline.x',
   'component:node.polyline.xMax',
   'component:node.polyline.xMin',

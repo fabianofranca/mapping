@@ -134,14 +134,43 @@ describe('polyline: what the parser refuses', () => {
     ]);
   });
 
-  it('is `polyline is not allowed inside a repeat`', () => {
+  it('is accepted inside a repeat, at any level (stage #4134, A2)', () => {
     const repeat = {
       type: 'repeat',
       field: 'series',
       template: { type: 'frame', children: [line()] },
     };
+    expect(errorsOf(repeat)).toEqual([]);
+    const outer = {
+      type: 'repeat',
+      field: 'charts',
+      template: { type: 'frame', children: [repeat] },
+    };
+    expect(errorsOf(outer)).toEqual([]);
+  });
+
+  it('still refuses a `slot` inside a repeat', () => {
+    const repeat = {
+      type: 'repeat',
+      field: 'series',
+      template: { type: 'frame', children: [{ type: 'slot' }, line()] },
+    };
     expect(errorsOf(repeat)).toEqual([
-      `${AT}.template.children[0].type: polyline is not allowed inside a repeat`,
+      `${AT}.template.children[0].type: slot is not allowed inside a repeat`,
+    ]);
+  });
+
+  it('accepts `range` as the literal `own` or `shared`', () => {
+    expect(errorsOf(line({ range: 'own' }))).toEqual([]);
+    expect(errorsOf(line({ range: 'shared' }))).toEqual([]);
+  });
+
+  it('refuses another `range` literal and an expression', () => {
+    expect(errorsOf(line({ range: 'both' }))).toEqual([
+      `${AT}.range: expected one of: own, shared`,
+    ]);
+    expect(errorsOf(line({ range: { $field: 'mode' } }))).toEqual([
+      `${AT}.range: expected one of: own, shared`,
     ]);
   });
 
