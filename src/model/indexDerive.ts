@@ -51,6 +51,8 @@ export interface MarkingGroup {
   readonly canvasRoots: readonly Marking[];
   readonly anchoredBy: ReadonlyMap<string, readonly Marking[]>;
   readonly anchorOf: ReadonlyMap<string, string>;
+  /** The markings of each space (key = `containerId`, `null` = the canvas of every page), in array order. */
+  readonly bySpace: ReadonlyMap<string | null, readonly Marking[]>;
 }
 
 /** The indexes of the annotations that the project's single pass over `annotations` builds without the tuples. */
@@ -113,11 +115,13 @@ class MarkingChanges {
   readonly anchorOf = new Map<string, string>();
   readonly children: ListChanges<string | null, Marking>;
   readonly anchoredBy: ListChanges<string, Marking>;
+  readonly bySpace: ListChanges<string | null, Marking>;
   canvasRoots: readonly Marking[];
 
   constructor(private readonly prev: MarkingGroup) {
     this.children = new ListChanges(prev.children);
     this.anchoredBy = new ListChanges(prev.anchoredBy);
+    this.bySpace = new ListChanges(prev.bySpace);
     this.canvasRoots = prev.canvasRoots;
   }
 
@@ -129,6 +133,9 @@ class MarkingChanges {
   replace(before: Marking, after: Marking, last: boolean): boolean {
     if (this.prev.markings.get(before.id) !== before) return false;
     if (before.anchor?.to !== after.anchor?.to) return false;
+    // Same position in the array, same space: the marking stays where it is in its space's list.
+    if (before.containerId !== after.containerId) return false;
+    if (!this.bySpace.replace(before.containerId, before, after)) return false;
     if (!movesBetweenLists(before, after)) return this.replaceInPlace(before, after);
     return last && this.moveToEnd(before, after);
   }
@@ -174,6 +181,7 @@ class MarkingChanges {
     if (!this.prev.markings.has(m.id) && !this.markings.has(m.id))
       this.markings.set(m.id, m);
     this.children.push(m.parentId, m);
+    this.bySpace.push(m.containerId, m);
     if (isCanvasRoot(m)) this.canvasRoots = [...this.canvasRoots, m];
     if (m.anchor == null) return;
     this.anchoredBy.push(m.anchor.to, m);
@@ -187,6 +195,7 @@ class MarkingChanges {
       canvasRoots: this.canvasRoots,
       anchoredBy: this.anchoredBy.result(),
       anchorOf: layered(this.prev.anchorOf, this.anchorOf),
+      bySpace: this.bySpace.result(),
     };
   }
 }

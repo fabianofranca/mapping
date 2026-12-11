@@ -106,7 +106,7 @@ function levelObstacles(
   excluded: ReadonlySet<string>,
 ): Rect[] {
   const crosses = (r: Rect): boolean => area === null || rectsOverlap(r, area);
-  const obstacles = p.markings
+  const obstacles = (projectIndex(p).markingsBySpace.get(containerId) ?? [])
     .filter((m) => isLevelObstacle(m, containerId, pageId, excluded) && crosses(m.rect))
     .map((m) => m.rect);
   if (containerId !== null) return obstacles;
