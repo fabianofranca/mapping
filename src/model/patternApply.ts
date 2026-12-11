@@ -8,6 +8,7 @@ import type { TextMeasurer } from './components/instantiate';
 import { ModelError } from './errors';
 import type { TreeProblem } from './intentTree';
 import { layoutAfterOperation } from './materializedLayout';
+import { qualifyTree } from './patternSearch';
 import type { PeopleLookup } from './mentions';
 import type { IntentNode } from './intentTree';
 import type { ContainerBackground, Project } from './types';
@@ -21,6 +22,11 @@ import type { ContainerBackground, Project } from './types';
 export interface PatternScreenArgs {
   /** The pattern, as the Catalog read it: only a pattern whose file loaded can be created. */
   readonly pattern: CatalogPattern;
+  /**
+   * The id of the library the pattern belongs to. The file may write its types bare (`card`): with it the trees are
+   * qualified as `<specId>/<typeId>` (as the MCP does), so a second library with the same ids is not ambiguous.
+   */
+  readonly specId?: string;
   readonly width: number;
   readonly height: number;
   /** `#RRGGBB` or a color token reference; the caller resolves a preset's `background`. */
@@ -65,6 +71,7 @@ interface Frame {
 function framesOf(
   pattern: CatalogPattern,
   states: boolean,
+  specId: string | undefined,
 ): { readonly frames: readonly Frame[] } | { readonly problem: TreeProblem } {
   const { file } = pattern;
   if (file === null) {
@@ -76,14 +83,16 @@ function framesOf(
     };
   }
   const name = pattern.pattern.name;
-  const main: Frame = { name, tree: file.tree };
+  const qualify = (tree: IntentNode) =>
+    specId === undefined ? tree : qualifyTree(tree, specId);
+  const main: Frame = { name, tree: qualify(file.tree) };
   if (!states) return { frames: [main] };
   return {
     frames: [
       main,
       ...file.states.map((state) => ({
         name: `${name} · ${state.name ?? state.id}`,
-        tree: state.tree,
+        tree: qualify(state.tree),
       })),
     ],
   };
@@ -186,7 +195,7 @@ export function createPatternScreen(
   args: PatternScreenArgs,
   ctx: PatternScreenContext,
 ): PatternScreenOutcome {
-  const planned = framesOf(args.pattern, args.states);
+  const planned = framesOf(args.pattern, args.states, args.specId);
   if ('problem' in planned) return { ok: false, problems: [planned.problem] };
   const { frames } = planned;
   try {

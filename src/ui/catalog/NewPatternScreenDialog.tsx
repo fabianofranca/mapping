@@ -84,6 +84,7 @@ function FormError({ message }: { readonly message: string | null }) {
 /** The action's arguments for the chosen size: a ready-made one brings its color and classes, Custom white and none. */
 function screenArgs(
   pattern: CatalogPattern,
+  specId: string,
   project: Project | null,
   chosen: ContainerPreset | undefined,
   size: { readonly width: number; readonly height: number },
@@ -91,6 +92,7 @@ function screenArgs(
 ): NewPatternScreenArgs {
   return {
     pattern,
+    specId,
     ...size,
     background:
       chosen === undefined ? DEFAULT_CONTAINER_BACKGROUND : presetColor(project, chosen),
@@ -136,7 +138,7 @@ export function NewPatternScreenDialog({
       return;
     }
     const outcome = onCreate(
-      screenArgs(pattern, project, chosen, { width: w, height: h }, states),
+      screenArgs(pattern, specId, project, chosen, { width: w, height: h }, states),
     );
     if (outcome.ok) return onClose();
     setInvalidSize(false);

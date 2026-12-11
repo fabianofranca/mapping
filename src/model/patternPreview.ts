@@ -137,7 +137,10 @@ function previewBase(
   const classes = preset?.classes;
   return {
     project,
-    size: preset ?? DEFAULT_SIZE,
+    size:
+      preset === undefined
+        ? DEFAULT_SIZE
+        : { width: preset.width, height: preset.height },
     background: preset?.background ?? DEFAULT_BACKGROUND,
     classes: classes === undefined ? null : classes,
   } satisfies PreviewBase;

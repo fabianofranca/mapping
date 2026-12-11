@@ -120,14 +120,19 @@ function drawItem(
 /** The previews already computed, by pattern, then by drawing mode: reopening a page does not create the trees again. */
 const previews = new WeakMap<
   CatalogPattern,
-  { readonly measure: unknown; readonly byMode: Map<string, PatternPreview> }
+  {
+    readonly measure: unknown;
+    /** The fonts epoch the scenes were laid out under: text measured before a font loaded has other line breaks. */
+    readonly fontsEpoch: number;
+    readonly byMode: Map<string, PatternPreview>;
+  }
 >();
 
 function previewOf(input: PatternImagesInput): PatternPreview {
   const { pattern, renderer, modeKey } = input;
   let held = previews.get(pattern);
-  if (held?.measure !== renderer.measure) {
-    held = { measure: renderer.measure, byMode: new Map() };
+  if (held?.measure !== renderer.measure || held.fontsEpoch !== input.fontsEpoch) {
+    held = { measure: renderer.measure, fontsEpoch: input.fontsEpoch, byMode: new Map() };
     previews.set(pattern, held);
   }
   let preview = held.byMode.get(modeKey);

@@ -4,7 +4,13 @@ import {
   createPatternScreen,
   type PatternScreenContext,
 } from '../../src/model/patternApply';
-import { approximateMeasurer, layoutAfterOperation, type Project } from '../../src/model';
+import {
+  applySpecialization,
+  approximateMeasurer,
+  layoutAfterOperation,
+  type Project,
+} from '../../src/model';
+import type { IntentNode } from '../../src/model/intentTree';
 import {
   SCREEN_LIBRARIES,
   libraryFiles,
@@ -178,6 +184,54 @@ describe('createPatternScreen: what goes wrong', () => {
 
   it('fails for a size the container rules refuse, with the project untouched', () => {
     const out = create('team-list', { width: 0 });
+    expect(out.ok).toBe(false);
+  });
+});
+
+describe('createPatternScreen: bare type ids and a second library', () => {
+  const bare = (node: IntentNode): IntentNode => ({
+    ...node,
+    type: node.type.replace(/^ui\//, ''),
+    ...(node.children === undefined ? {} : { children: node.children.map(bare) }),
+  });
+  const withBareFile = (): CatalogPattern => {
+    const file = patternOf('team-list').file!;
+    return {
+      ...patternOf('team-list'),
+      file: {
+        tree: bare(file.tree),
+        states: file.states.map((s) => ({ ...s, tree: bare(s.tree) })),
+      },
+    };
+  };
+  const twoLibraries = (): Project => {
+    let n = 0;
+    return applySpecialization(
+      loaded.base,
+      { ...loaded.spec, id: 'ui2' },
+      {
+        newId: () => `TW${++n}`,
+        packageSpecName: 'ui2.spec.json',
+      },
+    );
+  };
+
+  it("qualifies the file's bare types with the library id, so another library with the same ids does not make them ambiguous", () => {
+    const out = createPatternScreen(
+      twoLibraries(),
+      { pattern: withBareFile(), ...SIZE, states: true, specId: 'ui' },
+      context(),
+    );
+    if (!out.ok) throw new Error(JSON.stringify(out.problems));
+    expect(out.containerIds.length).toBeGreaterThan(1);
+  });
+
+  it('without the library id the bare types stay ambiguous (what the editor path used to do)', () => {
+    const out = createPatternScreen(
+      twoLibraries(),
+      { pattern: withBareFile(), ...SIZE, states: false },
+      context(),
+    );
     expect(out.ok).toBe(false);
   });
 });

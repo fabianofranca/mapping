@@ -5,6 +5,7 @@ import {
   approximateMeasurer,
   buildCatalog,
   type CatalogPattern,
+  type TextMeasurer,
 } from '../../../src/model';
 import {
   usePatternImages,
@@ -30,8 +31,8 @@ let counter = 0;
 const rasterize = vi.fn(() => `data:image/png;base64,fake${counter++}`);
 
 /** A renderer whose frames run only when the test says so. */
-function manualRenderer() {
-  const renderer = createCatalogRenderer(approximateMeasurer, rasterize);
+function manualRenderer(measurer: TextMeasurer = approximateMeasurer) {
+  const renderer = createCatalogRenderer(measurer, rasterize);
   const queue = new Map<number, () => void>();
   let next = 0;
   const frame = (callback: () => void) => {
@@ -156,6 +157,18 @@ describe('usePatternImages', () => {
     again({ renderer, fontsEpoch: 1 });
     while (step());
     expect(rasterize).toHaveBeenCalledTimes(2 * TREES);
+  });
+
+  it('lays the trees out again when the fonts epoch changes (the cached scenes were measured with the old fonts)', () => {
+    const measure = vi.fn<TextMeasurer>((...args) => approximateMeasurer(...args));
+    const { renderer, step } = manualRenderer(measure);
+    const { again } = mount({ renderer });
+    while (step());
+    const before = measure.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    again({ renderer, fontsEpoch: 1 });
+    while (step());
+    expect(measure.mock.calls.length).toBeGreaterThan(before);
   });
 
   it('cancels the pending frame when it closes', () => {
