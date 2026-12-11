@@ -11,6 +11,7 @@
 export { createViewer } from './viewer';
 export type { DrawingModeInput, Viewer, ViewerInput, ViewerOptions } from './viewer';
 export type { AllowOrigin } from './allowOrigin';
+export type { ViewerArrow } from './arrows';
 export { ScreenRenderer } from '../src/canvas/components/screenRenderer';
 export type {
   InstanceWarnings,

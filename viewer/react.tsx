@@ -7,7 +7,7 @@
  *   unmounts and mounts again, and each cycle creates and discards its own viewer without leaking.
  * - The callbacks (`onHover`, `onClick`, `onLink`, `onWarnings`, `onSource`) are read through a ref:
  *   passing a new function on every render does NOT recreate the viewer.
- * - `library`/`screen`/`source`/`sourceSystem`/`drawingMode`/`direction`/`classes` → `update` (`source`,
+ * - `library`/`screen`/`source`/`sourceSystem`/`drawingMode`/`direction`/`classes`/`arrows` → `update` (`source`,
  *   the external JSON, wins over `screen` and is translated by the specialization's origin;
  *   `onSource` receives each computation), `selection` → `setSelection`, `hover` → `setHover`,
  *   `fontsVersion` → `redraw`.
@@ -40,6 +40,8 @@ export interface MappingViewerProps {
   readonly direction?: ViewerOptions['direction'];
   /** Chosen container classes (set id → class id) of the screen computed from `source`; compared by content. */
   readonly classes?: ViewerOptions['classes'];
+  /** Arrows between instances, by instance id (image only); compared by identity: keep the array stable. */
+  readonly arrows?: ViewerOptions['arrows'];
   readonly onSource?: ViewerOptions['onSource'];
   readonly selection?: readonly string[];
   readonly hover?: string | undefined;
@@ -84,6 +86,7 @@ export function MappingViewer(props: MappingViewerProps): JSX.Element {
     drawingMode,
     direction,
     classes,
+    arrows,
     selection,
     hover,
     fontsVersion,
@@ -112,6 +115,7 @@ export function MappingViewer(props: MappingViewerProps): JSX.Element {
       drawingMode: initial.drawingMode,
       direction: initial.direction,
       classes: initial.classes,
+      arrows: initial.arrows,
       measure: initial.measure,
       fonts: initial.fonts,
       selectionColor: initial.selectionColor,
@@ -143,8 +147,9 @@ export function MappingViewer(props: MappingViewerProps): JSX.Element {
       drawingMode,
       direction,
       classes,
+      arrows,
     });
-  }, [library, screen, source, sourceSystem, drawingMode, direction, classes]);
+  }, [library, screen, source, sourceSystem, drawingMode, direction, classes, arrows]);
 
   useEffect(() => {
     viewerRef.current?.setSelection(selection ?? NO_SELECTION);

@@ -1,7 +1,9 @@
 import { colorOverWhite } from './components/tokens';
-import { effectiveDrawingMode } from './drawingMode';
+import type { FieldValues } from './components/componentFormat';
+import { effectiveDrawingMode, type DrawingModeSelection } from './drawingMode';
 import { memoByProject, projectIndex, typeKey, type ProjectIndex } from './projectIndex';
 import { tokenTablesOf } from './projectTokens';
+import type { Spec, SpecAnnotationType } from './spec';
 import { resolvedValues } from './styleResolve';
 import type {
   ArrowLine,
@@ -92,18 +94,6 @@ function variantValue(
   return declared?.type === 'enum' ? declared.default : undefined;
 }
 
-/** The case of `variants` the annotation's value picks. */
-function caseOf(
-  p: Project,
-  index: ProjectIndex,
-  declared: Declared,
-): SpecArrowCase | undefined {
-  const variants = declared.arrows.variants;
-  if (variants === undefined) return undefined;
-  const value = variantValue(p, index, declared.annotation, variants.field);
-  return value === undefined ? undefined : variants.cases[value];
-}
-
 /** The container both ends are in, else `null` (the project's mode): `arrowPointsSpace`'s container. */
 function sharedContainer(index: ProjectIndex, arrow: Arrow): string | null {
   const from = index.markings.get(arrow.from);
@@ -112,19 +102,15 @@ function sharedContainer(index: ProjectIndex, arrow: Arrow): string | null {
   return from.containerId === to.containerId ? from.containerId : null;
 }
 
-/** `#RRGGBB` of a look color in the arrow's drawing mode; a token that does not resolve gives `null`. */
-function colorOf(
-  p: Project,
+/** `#RRGGBB` of a look color in a drawing mode; a token that does not resolve gives `null`. */
+function colorFrom(
   color: SpecArrowColor | undefined,
-  specId: string | undefined,
-  containerId: string | null,
+  spec: Pick<Spec, 'tokens'> | null | undefined,
+  selection: DrawingModeSelection | undefined,
 ): string | null {
   if (color === undefined) return null;
   if (typeof color === 'string') return color.toUpperCase();
-  const spec = p.specializations.find((s) => s.id === specId)?.spec;
-  const value = tokenTablesOf(spec?.tokens)?.get(effectiveDrawingMode(p, containerId))[
-    color.$token
-  ];
+  const value = tokenTablesOf(spec?.tokens)?.get(selection)[color.$token];
   return typeof value === 'string' ? (colorOverWhite(value) ?? null) : null;
 }
 
@@ -144,14 +130,60 @@ function resolveLook(
 ): ArrowLook | undefined {
   const declared = deciding(index, arrow);
   if (declared === undefined) return undefined;
+  const type = declared.annotation.type;
+  const typeDef =
+    type === null ? undefined : index.types.get(typeKey(type.specId, type.typeId));
+  if (type === null || typeDef === undefined) return undefined;
+  const field = declared.arrows.variants?.field;
+  // The annotation's own meaning of the deciding field (a linked field follows its style) picks the case.
+  const values: FieldValues =
+    field === undefined
+      ? {}
+      : { [field]: variantValue(p, index, declared.annotation, field) };
+  return lookOfType(
+    p.specializations.find((s) => s.id === type.specId)?.spec,
+    typeDef.type,
+    values,
+    effectiveDrawingMode(p, sharedContainer(index, arrow)),
+  );
+}
+
+/** The `variants` case the values pick: the field's value, else its enum `default`, else none. */
+function pickedCase(
+  type: SpecAnnotationType,
+  arrows: SpecArrows,
+  values: FieldValues,
+): SpecArrowCase | undefined {
+  const variants = arrows.variants;
+  if (variants === undefined) return undefined;
+  const raw = values[variants.field];
+  if (typeof raw === 'string' && raw !== '') return variants.cases[raw];
+  const declared = type.fields.find((f) => f.key === variants.field);
+  const fallback = declared?.type === 'enum' ? declared.default : undefined;
+  return fallback === undefined ? undefined : variants.cases[fallback];
+}
+
+/**
+ * The look an annotation type's `arrows` gives, with no project (the viewer's): the base, the `variants` case the
+ * `values` pick (else the field's `default`, else the base) and the color read from the specialization's tokens in
+ * the drawing mode `selection`. A type that declares no `arrows` gives today's look.
+ */
+export function lookOfType(
+  spec: Pick<Spec, 'tokens'> | null | undefined,
+  type: SpecAnnotationType,
+  values: FieldValues,
+  selection: DrawingModeSelection | undefined,
+): ArrowLook {
+  const arrows = type.arrows;
+  if (arrows === undefined) return DEFAULT_ARROW_LOOK;
+  const picked = pickedCase(type, arrows, values);
   // The case replaces the keys it declares; the base gives the rest.
-  const merged: SpecArrowCase = { ...declared.arrows, ...caseOf(p, index, declared) };
-  const container = sharedContainer(index, arrow);
+  const merged: SpecArrowCase = { ...arrows, ...picked };
   return lookOf(
     merged.line ?? 'solid',
     merged.start ?? 'none',
     merged.end ?? 'arrow',
-    colorOf(p, merged.color, declared.annotation.type?.specId, container),
+    colorFrom(merged.color, spec, selection),
   );
 }
 

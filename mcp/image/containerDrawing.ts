@@ -1,5 +1,6 @@
 import {
   createDrawingCache,
+  type ArrowPaletteEntry,
   type DrawingModeMap,
   type ComponentCatalog,
   type ComponentDrawing,
@@ -9,6 +10,7 @@ import {
 } from '../../src/model';
 import { splitOverlay } from '../../src/model/components/overlay';
 import { checkpoint } from '../cancel';
+import { arrowDrawing, arrowsToDraw } from './arrowDrawing';
 import { imageRefsOf, type ImageResolver, type PackageImages } from './packageImages';
 import {
   personPhotoRefsOf,
@@ -16,7 +18,7 @@ import {
   type PersonPhotos,
 } from './personPhotos';
 import type { Raster } from './raster';
-import { paintScene, type SceneView } from './sceneRaster';
+import { paintScene, type SceneDrawing, type SceneView } from './sceneRaster';
 import type { TextMeasurer } from '../../src/model/components/instantiate';
 import { builtinFontBook, measurerFor, type FontBook } from './textMeasurer';
 
@@ -44,6 +46,12 @@ export interface PaintOptions {
   readonly direction?: ReadingDirection;
   /** The request's signal (stage #3560, decision 11): the paint stops, between its stages, when it is aborted. */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * Draws the container's arrows (stage #4306, decision 10) after the component drawings and their overlays, in
+   * this palette entry (the one of the drawn background); absent = none. Only the arrows whose two ends are in
+   * `markingIds` (when given) and whose ends are not hidden.
+   */
+  readonly arrows?: { readonly palette: ArrowPaletteEntry };
 }
 
 const caches = new WeakMap<FontBook, ReturnType<typeof createDrawingCache>>();
@@ -78,6 +86,10 @@ interface Selected {
   readonly count: number;
   readonly measure: TextMeasurer;
   readonly fonts: FontBook;
+  /** The project the drawings were built from (the pinned mode and direction applied). */
+  readonly project: Project;
+  /** The markings of the container whose drawing is hidden (the arrows on them are not drawn). */
+  readonly hiddenIds: ReadonlySet<string>;
 }
 
 /**
@@ -116,7 +128,7 @@ function selectDrawings(
   const project =
     options.direction === undefined ? moded : withDirection(moded, options.direction);
   // Only this container's drawings are built (stage #3560, decision 10): a render does not pay for its siblings.
-  const selected = [
+  const ofContainer = [
     ...cache(
       project,
       source.catalog,
@@ -126,14 +138,70 @@ function selectDrawings(
       containerId,
       source.people,
     ).values(),
-  ].filter(
+  ].filter((d) => d.containerId === containerId);
+  // What sits in a slot hidden by `visible`, or under one, is not drawn (as in the app).
+  const selected = ofContainer.filter(
     (d) =>
-      d.containerId === containerId &&
-      // What sits in a slot hidden by `visible`, or under one, is not drawn (as in the app).
       d.hidden !== true &&
       (options.markingIds === undefined || options.markingIds.has(d.markingId)),
   );
-  return { drawings: withOverlays(selected), count: selected.length, measure, fonts };
+  const hiddenIds = new Set(
+    ofContainer.filter((d) => d.hidden === true).map((d) => d.markingId),
+  );
+  return {
+    drawings: withOverlays(selected),
+    count: selected.length,
+    measure,
+    fonts,
+    project,
+    hiddenIds,
+  };
+}
+
+/**
+ * The scene drawings of the container's arrows (none without `options.arrows`), at the view's scale, and how many
+ * arrows they draw. They go after the component drawings in the one `paintScene` call.
+ */
+function arrowsOf(
+  selected: Selected,
+  containerId: string,
+  view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
+  options: PaintOptions,
+): { drawings: readonly SceneDrawing[]; count: number; view: typeof view } {
+  if (options.arrows === undefined) return { drawings: [], count: 0, view };
+  const arrows = arrowsToDraw(selected.project, containerId, {
+    markingIds: options.markingIds,
+    hiddenIds: selected.hiddenIds,
+  });
+  // The arrow nodes are in output pixels (`arrowScene`'s scale): the view maps them back with the ratio of the
+  // axis scale to that one, so the positions are exact and the sizes keep the canvas's.
+  const scale = Math.sqrt(view.scaleX * view.scaleY);
+  const drawn = arrowDrawing(arrows, options.arrows.palette, scale, selected.measure);
+  return {
+    drawings: drawn.drawings,
+    count: drawn.count,
+    view: { ...view, scaleX: view.scaleX / scale, scaleY: view.scaleY / scale },
+  };
+}
+
+/** Paints the component drawings with `view`, then the arrows with the view the arrows need. */
+function paintAll(
+  raster: Raster,
+  selected: Selected,
+  containerId: string,
+  view: Omit<SceneView, 'photos' | 'images'>,
+  extra: Pick<SceneView, 'images' | 'photos'>,
+  options: PaintOptions,
+): number {
+  paintScene(raster, selected.drawings, selected.measure, { ...view, ...extra });
+  const arrows = arrowsOf(selected, containerId, view, options);
+  if (arrows.count > 0) {
+    paintScene(raster, arrows.drawings, selected.measure, {
+      ...arrows.view,
+      fonts: selected.fonts,
+    });
+  }
+  return arrows.count;
 }
 
 /**
@@ -148,18 +216,23 @@ export function paintContainerDrawings(
   view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
   options: PaintOptions = {},
 ): number {
-  const { drawings, count, measure, fonts } = selectDrawings(
-    source,
+  const selected = selectDrawings(source, containerId, options);
+  paintAll(
+    raster,
+    selected,
     containerId,
+    { ...view, fonts: selected.fonts },
+    {},
     options,
   );
-  paintScene(raster, drawings, measure, { ...view, fonts });
-  return count;
+  return selected.count;
 }
 
 /** What `paintContainerDrawingsWithImages` did: the drawings painted and why an image was not drawn. */
 export interface PaintedContainer {
   readonly count: number;
+  /** How many arrows were drawn (`0` without `options.arrows`). */
+  readonly arrows: number;
   /** One line for each package image that is the placeholder (missing, corrupt, over a limit). */
   readonly notes: readonly string[];
 }
@@ -195,19 +268,20 @@ export async function paintContainerDrawingsWithImages(
   view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
   options: PaintOptions = {},
 ): Promise<PaintedContainer> {
-  const { drawings, count, measure, fonts } = selectDrawings(
-    source,
+  const selected = selectDrawings(source, containerId, options);
+  await checkpoint(options.signal);
+  const images = await loadImages(source, selected.drawings);
+  const photos = await loadPhotos(source, selected.drawings);
+  const arrows = paintAll(
+    raster,
+    selected,
     containerId,
+    { ...view, fonts: selected.fonts },
+    {
+      ...(images === undefined ? {} : { images }),
+      ...(photos === undefined ? {} : { photos }),
+    },
     options,
   );
-  await checkpoint(options.signal);
-  const images = await loadImages(source, drawings);
-  const photos = await loadPhotos(source, drawings);
-  paintScene(raster, drawings, measure, {
-    ...view,
-    fonts,
-    ...(images === undefined ? {} : { images }),
-    ...(photos === undefined ? {} : { photos }),
-  });
-  return { count, notes: images?.notes ?? [] };
+  return { count: selected.count, arrows, notes: images?.notes ?? [] };
 }

@@ -66,6 +66,7 @@ import {
 import type { AllowOrigin } from './allowOrigin';
 import { createViewerRemoteImages } from './remoteImages';
 import { VIEWER_LABELS } from './labels';
+import { buildArrowGroup, type ViewerArrow } from './arrows';
 import { mentionValuesOf, screenWithMentions } from './mentionValues';
 import { createPackageImages } from '../src/storage/packageImages';
 import { konvaMeasurer } from '../src/canvas/components/konvaMeasurer';
@@ -105,6 +106,12 @@ export interface ViewerInput {
    * ready-made `screen` (without `source`) ignores it and is drawn with its own `Screen.classes`.
    */
   readonly classes: Readonly<Record<string, string>> | undefined;
+  /**
+   * Arrows between instances of the screen, by instance id (image only: they are never hit, hovered or clicked). Each
+   * one takes the look the library's type `typeId` declares (`arrows`, the case `values` picks, in the `drawingMode`);
+   * an arrow whose end is not an instance of the screen is skipped. Compared by identity, like `screen`.
+   */
+  readonly arrows: readonly ViewerArrow[] | undefined;
 }
 
 /** The same chosen classes by content (an absent value equals an empty one). */
@@ -128,6 +135,8 @@ export interface ViewerOptions {
   readonly sourceSystem?: string;
   /** Initial mode of the drawing tokens (see `ViewerInput.drawingMode`); changed through `update`. */
   readonly drawingMode?: DrawingModeInput;
+  /** Initial arrows (see `ViewerInput.arrows`); changed through `update`. */
+  readonly arrows?: readonly ViewerArrow[];
   /** Initial reading direction (see `ViewerInput.direction`); changed through `update`. */
   readonly direction?: Direction;
   /** Initial chosen container classes (see `ViewerInput.classes`); changed through `update`. */
@@ -312,6 +321,8 @@ export function createViewer(
   // mixes only with the drawings of the content layer, never with the background (decision 3 of #3131).
   const background = new Layer();
   const content = new Layer();
+  // The arrows sit between the drawings and the overlay; the layer never listens to the pointer.
+  const arrowLayer = new Layer({ listening: false });
   const overlay = new Layer({ listening: false });
   const screenGroup = new Group();
   const artboard = new Rect({ fill: '#FFFFFF', visible: false });
@@ -325,7 +336,7 @@ export function createViewer(
     visible: false,
   });
   overlay.add(hoverRect);
-  stage.add(background, content, overlay);
+  stage.add(background, content, arrowLayer, overlay);
 
   const measure = options.measure ?? konvaMeasurer;
   const fonts: HostFonts = options.fonts ?? viewerHostFonts();
@@ -366,6 +377,7 @@ export function createViewer(
   let sourceSystem: string | undefined = options.sourceSystem;
   let direction: Direction | undefined = options.direction;
   let classes: Readonly<Record<string, string>> | undefined = options.classes;
+  let arrows: readonly ViewerArrow[] | undefined = options.arrows;
   /** The effective screen: the one computed from `source` (if defined) or `passedScreen`. */
   let screen: Screen | undefined = passedScreen;
   let selection: readonly string[] = [];
@@ -422,11 +434,47 @@ export function createViewer(
     }
     // Konva redraws the layers right away when resizing (once, already with the new scale);
     // with no size change, the frame takes care of it.
+    syncArrows();
     if (resized) stage._resizeDOM();
     else if (screen) draw();
   };
 
   const boxOf = (id: string): Box | undefined => renderer.instanceOf(id)?.box;
+
+  /** What the arrows layer was built from: it is rebuilt only when one of these changes. */
+  let arrowsKey: readonly unknown[] = [];
+  let arrowGroup: Group | undefined;
+
+  /** Rebuilds the arrows layer when the arrows, the screen, the library, the mode or the framing changed. */
+  const syncArrows = (force = false): void => {
+    const key = [
+      arrows,
+      screen,
+      library,
+      drawingMode === undefined ? '' : selectionKey(library?.tokens, drawingMode),
+      stage.scaleX(),
+    ];
+    if (!force && key.every((part, i) => part === arrowsKey[i])) return;
+    arrowsKey = key;
+    arrowGroup?.destroy();
+    arrowGroup = undefined;
+    if (screen && arrows !== undefined && arrows.length > 0) {
+      arrowGroup = buildArrowGroup({
+        arrows,
+        boxOf: (id) => renderer.instanceOf(id)?.box,
+        library,
+        selection:
+          library === undefined || drawingMode === undefined
+            ? undefined
+            : selectionOf(library.tokens, drawingMode),
+        background: screen.background,
+        scale: stage.scaleX(),
+        measure,
+      });
+      if (arrowGroup) arrowLayer.add(arrowGroup);
+    }
+    draw();
+  };
 
   /** Hover and selection follow the current boxes (the screen may have changed). */
   const syncOverlay = (): void => {
@@ -499,6 +547,7 @@ export function createViewer(
       ...(direction !== undefined ? { direction } : {}),
     });
     if (screen && fittedKey !== fitKeyOf(screen)) applyFit();
+    syncArrows(changed || force);
     syncOverlay();
     if (changed || force) emitWarnings();
   };
@@ -630,6 +679,7 @@ export function createViewer(
         // with `source`, the screen comes out of the library already with the mode's tokens
         if (changed && source !== undefined) recompute = true;
       }
+      if ('arrows' in input) arrows = input.arrows;
       if ('screen' in input && input.screen !== passedScreen) {
         passedScreen = input.screen;
         if (source === undefined) recompute = true; // with `source`, `screen` is ignored

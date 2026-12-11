@@ -1,4 +1,4 @@
-# Proposals record who decided each change (stage #4168) — [Não lançado] (épico `epic/review-deciders`, PR #5036, MCP 0.124.0, schema v30 unchanged)
+# Proposals record who decided each change (stage #4168) — 2026-12-11 (épico `epic/review-deciders`, PR #5036, MCP 0.125.0, schema v30 unchanged)
 
 ## Adicionado
 

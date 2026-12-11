@@ -44,7 +44,7 @@ function stageOf(el: HTMLElement): Konva.Stage {
 /** The stage's layers, bottom to top: the screen background, the drawings (content) and the hover/selection overlay. */
 const BACKGROUND = 0;
 const CONTENT = 1;
-const OVERLAY = 2;
+const OVERLAY = 3; // after the arrows layer (index 2)
 
 function overlayRects(stage: Konva.Stage): Konva.Rect[] {
   const layer = stage.getLayers()[OVERLAY];
@@ -90,7 +90,7 @@ describe('createViewer', () => {
       height: SAMPLE_SCREEN.height,
     });
     // The background has a layer of its own, below the drawings: a `blendMode` never mixes with it.
-    expect(stage.getLayers()).toHaveLength(3);
+    expect(stage.getLayers()).toHaveLength(4);
     expect(stage.getLayers()[BACKGROUND]?.getChildren()).toEqual([artboard]);
     const group = stage.getLayers()[CONTENT]?.getChildren()[0] as Konva.Group;
     // The group holds only the instances, in drawing order.
