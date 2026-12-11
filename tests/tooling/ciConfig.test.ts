@@ -1022,6 +1022,12 @@ describe('step "dist/index.html size"', () => {
     expect(step).not.toContain('::error');
   });
 
+  it('cannot turn the job red by itself: continue-on-error and its own timeout (code review of #4973)', () => {
+    const head = step.slice(0, step.indexOf('        run: |'));
+    expect(head).toContain('        continue-on-error: true');
+    expect(head).toMatch(/^ {8}timeout-minutes: \d+$/m);
+  });
+
   it('measures the base: the PR base sha, a worktree, the lockfile comparison and the script', () => {
     expect(step).toContain('${{ github.event.pull_request.base.sha }}');
     expect(step).toContain('git worktree add --detach');

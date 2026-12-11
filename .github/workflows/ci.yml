@@ -330,6 +330,8 @@ jobs:
       # its base go to the job summary and a growth above 100 KiB is a `::warning`. It never fails the job: a base
       # that cannot be built is "not measured", and the script's own failure becomes a warning too.
       - name: dist/index.html size
+        continue-on-error: true
+        timeout-minutes: 8
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
