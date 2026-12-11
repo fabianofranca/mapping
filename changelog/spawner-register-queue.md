@@ -1,4 +1,4 @@
-# The session spawner registers with the queue it serves — [Não lançado] (épico `epic/spawner-register-queue`, PR #<n>, MCP unchanged, schema v30 unchanged)
+# The session spawner registers with the queue it serves — [Não lançado] (épico `epic/spawner-register-queue`, PR #0, MCP unchanged, schema v30 unchanged)
 
 ## Alterado
 
