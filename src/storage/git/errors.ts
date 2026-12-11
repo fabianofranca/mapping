@@ -76,7 +76,16 @@ export type GitWriteReason =
   // Discard with no merge in progress, and the folder holds no repository.
   | 'unsafe-path'
   | 'no-merge'
-  | 'no-repository';
+  | 'no-repository'
+  // A branch switch (decisions 4 and 10 to 13 of stage #5063): a path that is a file on one side
+  // and a folder on the other, an untracked file or folder where the target writes, a branch
+  // checked out in a linked worktree, the branch that is already current, and a remote whose
+  // fetch refspec does not map the branch to the remote-tracking ref (BR2).
+  | 'file-folder'
+  | 'in-the-way'
+  | 'checked-out-elsewhere'
+  | 'current-branch'
+  | 'tracking-refspec';
 
 export type GitWriteRefusal =
   /** `<file>.lock` exists (decision 3); `file` is its path under `.git`, as `index.lock`. */

@@ -3,9 +3,13 @@ import { inflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   branchNameError,
+  checkedOutElsewhere,
   listBranches,
   type BranchNameError,
 } from '../../src/storage/git/branches';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openGitRepo, type GitRepo } from '../../src/storage/git/repo';
 import { GitFixture } from '../support/gitFixture';
 
@@ -130,5 +134,54 @@ describe('branchNameError: one rule each', () => {
   it('does not call a sibling prefix a clash', () => {
     expect(branchNameError('feature-b', ['feature'])).toBeNull();
     expect(branchNameError('feature/b', ['feature/a'])).toBeNull();
+  });
+});
+
+describe('checkedOutElsewhere', () => {
+  async function gitDirOf(prepare: (fixture: GitFixture) => void) {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    fixture.commit('first', { 'a.txt': 'one\n' });
+    prepare(fixture);
+    return { fixture, git: await (await fixture.toMemory()).getDirectoryHandle('.git') };
+  }
+
+  /** What `git worktree list --porcelain` names, except the main worktree's. */
+  function gitLinked(fixture: GitFixture): string[] {
+    const blocks = fixture.git('worktree', 'list', '--porcelain').trim().split('\n\n');
+    return blocks
+      .slice(1)
+      .flatMap((block) => block.split('\n'))
+      .filter((line) => line.startsWith('branch '))
+      .map((line) => line.slice('branch '.length))
+      .sort();
+  }
+
+  it('is empty when there is no linked worktree', async () => {
+    const { git } = await gitDirOf(() => undefined);
+    expect([...(await checkedOutElsewhere(git))]).toEqual([]);
+  });
+
+  it('names the branches of the linked worktrees, not the main one', async () => {
+    const { fixture, git } = await gitDirOf((f) => {
+      f.git('branch', 'one');
+      f.git('branch', 'two/deep');
+      f.git('branch', 'free');
+      const base = mkdtempSync(join(tmpdir(), 'mapping-wt-'));
+      f.git('worktree', 'add', '-q', join(base, 'one'), 'one');
+      f.git('worktree', 'add', '-q', join(base, 'two'), 'two/deep');
+    });
+    const found = [...(await checkedOutElsewhere(git))].sort();
+    expect(found).toEqual(gitLinked(fixture));
+    expect(found).toEqual(['refs/heads/one', 'refs/heads/two/deep']);
+  });
+
+  it('skips a detached linked worktree', async () => {
+    const { fixture, git } = await gitDirOf((f) => {
+      const base = mkdtempSync(join(tmpdir(), 'mapping-wt-'));
+      f.git('worktree', 'add', '-q', '--detach', join(base, 'd'));
+    });
+    expect(gitLinked(fixture)).toEqual([]);
+    expect([...(await checkedOutElsewhere(git))]).toEqual([]);
   });
 });
