@@ -304,3 +304,51 @@ describe('the keyboard', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('Delete branch… (stage #5063, BR5, decisions 8 and 10)', () => {
+  it('is on local rows only, disabled with its reason on the current branch', () => {
+    mount(history());
+    fireEvent.click(menuOf('refs/heads/main'));
+    expect(itemNamed('Delete branch').disabled).toBe(true);
+    expect(itemNamed('Delete branch').title).toBe(
+      'Switch to another branch before deleting this one.',
+    );
+    cleanup();
+    mount(history());
+    fireEvent.click(menuOf('refs/remotes/origin/fix'));
+    expect(items().some((i) => i.textContent?.includes('Delete branch'))).toBe(false);
+  });
+
+  it('is disabled while a merge is in progress', () => {
+    const h = history();
+    h.set.mergeInProgress({ proposalId: 'p', branchLabel: 'x' } as never);
+    mount(h);
+    fireEvent.click(menuOf('refs/heads/old'));
+    expect(itemNamed('Delete branch').disabled).toBe(true);
+    expect(itemNamed('Delete branch').title).toBe('Finish or discard the merge first.');
+  });
+
+  it('plans from the click and opens the confirmation for the answer', async () => {
+    const h = history();
+    h.spies.planDelete.mockResolvedValue({
+      status: 'plan',
+      plan: {
+        name: 'old',
+        ref: 'refs/heads/old',
+        tip: H('c'),
+        unreached: { commits: [], capped: false, cut: false },
+        remote: null,
+      },
+    });
+    const { onClose } = mount(h);
+    fireEvent.click(menuOf('refs/heads/old'));
+    fireEvent.click(itemNamed('Delete branch'));
+    expect(h.spies.planDelete).toHaveBeenCalledWith('old');
+    expect(onClose).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-delete-branch-dialog="plain"]'),
+      ).not.toBeNull(),
+    );
+  });
+});

@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { Branch, BranchList } from '../../storage/git/branches';
 import { shortHash } from '../../storage/git/history';
-import type { BranchRowInfo, GitHistory } from '../../store/gitHistory';
+import type { BranchRowInfo, DeleteOutcome, GitHistory } from '../../store/gitHistory';
 import type { MergeCandidate } from '../../store/gitMerge';
 import type { SwitchOutcome, SwitchTargetRef } from '../../store/gitSwitch';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
 import { TextField } from '../controls';
 import { useOptionalEditor } from '../EditorContext';
 import { Popover } from '../Popover';
+import { DeleteFlow } from './DeleteBranchDialog';
 import { SwitchFlow } from './SwitchDialogs';
 import { BranchDialogs, useBranchDialog } from './useBranchDialog';
 
@@ -109,6 +110,7 @@ interface Context {
   readonly onSwitch: (row: PickerRow) => void;
   readonly onNew: (row: PickerRow) => void;
   readonly onMerge: (row: PickerRow) => void;
+  readonly onDelete: (row: PickerRow) => void;
 }
 
 /** Why Switch is not available on this row; `undefined` when it is. */
@@ -151,6 +153,15 @@ function writeItems(row: PickerRow, ctx: Context): ActionMenuItem[] {
       onSelect: () => ctx.onMerge(row),
       disabled: ctx.blocked,
       title: blocked,
+    });
+  }
+  if (row.remote === null) {
+    // Delete is for local branches only (decision 8); the current one cannot be deleted.
+    items.push({
+      label: t('history.picker.delete'),
+      onSelect: () => ctx.onDelete(row),
+      disabled: row.current || ctx.blocked,
+      title: row.current ? t('history.picker.deleteCurrent') : blocked,
     });
   }
   return items;
@@ -386,6 +397,21 @@ function useSwitch(history: GitHistory) {
   return { flow, start, end: () => setFlow(null) };
 }
 
+/** Delete branch…: the plan is read from the click (it needs no permission); the dialog shows its answer. */
+function useDelete(history: GitHistory) {
+  const [flow, setFlow] = useState<{
+    readonly name: string;
+    readonly outcome: DeleteOutcome;
+  } | null>(null);
+  const start = (name: string): void => {
+    void history.planDelete(name).then(
+      (outcome) => setFlow({ name, outcome }),
+      () => setFlow({ name, outcome: { status: 'error' } }),
+    );
+  };
+  return { flow, start, end: () => setFlow(null) };
+}
+
 /** The picker's open state, and the props of the button that opens it (it never counts as an outside click). */
 export function useBranchPicker() {
   const [open, setOpen] = useState(false);
@@ -417,6 +443,7 @@ export function BranchPickerHost({
 }) {
   const dialogs = useBranchDialog();
   const sw = useSwitch(history);
+  const del = useDelete(history);
   const inReview = useOptionalEditor()?.review.proposalId.value != null;
   const close = (): void => {
     onClose();
@@ -439,6 +466,10 @@ export function BranchPickerHost({
       onClose();
       dialogs.open('merge', { candidate: candidateOf(row) });
     },
+    onDelete: (row) => {
+      del.start(row.name);
+      onClose();
+    },
   };
   return (
     <>
@@ -457,6 +488,14 @@ export function BranchPickerHost({
         prepared={dialogs.prepared}
         close={dialogs.close}
       />
+      {del.flow !== null && (
+        <DeleteFlow
+          history={history}
+          name={del.flow.name}
+          initial={del.flow.outcome}
+          onClose={del.end}
+        />
+      )}
       {sw.flow !== null && (
         <SwitchFlow
           history={history}

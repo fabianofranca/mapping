@@ -47,6 +47,13 @@ export type BranchNotice =
       readonly kind: 'project-missing';
       readonly branch: string;
       readonly project: string;
+    }
+  /** Deleted `branch` (it was at `tip`); `section` is the removed `[branch]` config text, for Undo. */
+  | {
+      readonly kind: 'deleted';
+      readonly branch: string;
+      readonly tip: string;
+      readonly section: string | null;
     };
 
 export const branchNotice = signal<BranchNotice | null>(null);

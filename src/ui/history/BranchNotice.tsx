@@ -2,10 +2,12 @@ import { useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { branchNotice, dismissBranchNotice } from '../../store/banners';
 import type { GitHistory } from '../../store/gitHistory';
+import type { UndoOutcome } from '../../store/gitBranchDelete';
 import type { SwitchOutcome, SwitchTargetRef } from '../../store/gitSwitch';
 import { Banner } from '../Banner';
 import { Button } from '../controls';
-import { summaryText } from './branchText';
+import { shortHash } from '../../storage/git/history';
+import { summaryText, undoFailureText } from './branchText';
 import { SwitchFlow } from './SwitchDialogs';
 
 // The notice of a branch switch (stage #5063, BR4, decision 24): where the project is now and what
@@ -74,6 +76,62 @@ function SwitchedNotice({
   );
 }
 
+type Deleted = Extract<NonNullable<typeof branchNotice.value>, { kind: 'deleted' }>;
+
+/** **Undo** runs from the click (the write permission needs its activation); a failure stays in the notice. */
+function DeletedNotice({
+  notice,
+  history,
+}: {
+  readonly notice: Deleted;
+  readonly history: GitHistory | null;
+}) {
+  const [failure, setFailure] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const undo = (): void => {
+    if (history === null) return;
+    setRunning(true);
+    setFailure(null);
+    const settle = (outcome: UndoOutcome): void => {
+      setRunning(false);
+      if (outcome.status === 'restored') return;
+      setFailure(
+        outcome.status === 'invalid'
+          ? t('history.delete.undoFail.taken', { name: notice.branch })
+          : undoFailureText(outcome),
+      );
+    };
+    void history.undoDelete().then(settle, () => settle({ status: 'error' }));
+  };
+  return (
+    <Banner
+      tone="info"
+      role="status"
+      onDismiss={dismissBranchNotice}
+      action={
+        history !== null && (
+          <Button size="sm" data-branch-undo disabled={running} onClick={undo}>
+            {t('history.delete.undo')}
+          </Button>
+        )
+      }
+    >
+      <span data-branch-notice="deleted">
+        {t('history.delete.notice', {
+          branch: notice.branch,
+          hash: shortHash(notice.tip),
+        })}
+      </span>
+      {failure !== null && (
+        <span class="field-error" role="alert" data-branch-undo-failure>
+          {' '}
+          {failure}
+        </span>
+      )}
+    </Banner>
+  );
+}
+
 /**
  * The branch notice, or nothing. `history` is the open project's History (`null` on the start screen
  * or without a repository): without it **Back** is hidden.
@@ -83,6 +141,8 @@ export function BranchNotice({ history }: { readonly history: GitHistory | null 
   if (notice === null) return null;
   if (notice.kind === 'switched')
     return <SwitchedNotice notice={notice} history={history} />;
+  if (notice.kind === 'deleted')
+    return <DeletedNotice notice={notice} history={history} />;
   return (
     <Banner tone="info" role="status" onDismiss={dismissBranchNotice}>
       <span data-branch-notice="project-missing">
