@@ -1,5 +1,12 @@
 import { hasSlotComponent } from './componentCatalog';
-import { issueParts, modelMessage, type ModelMessage } from './modelMessage';
+import {
+  issueParts,
+  modelMessage,
+  type IssueLike,
+  type ModelMessage,
+} from './modelMessage';
+import { readPatternFile, type PatternFile } from './patternFile';
+import type { SpecPattern } from './specPatterns';
 import type {
   ComponentFile,
   FieldValues,
@@ -14,7 +21,7 @@ import {
   resolvePath,
 } from './components/library';
 import { screenFromSource } from './components/origin';
-import { parseComponentText, type ComponentIssue } from './components/parseComponent';
+import { parseComponentText } from './components/parseComponent';
 import { type FrameNode, baseNode, translate } from './components/scene';
 import { renderOrder } from './components/screen';
 import { addSampleBlocks, structureContent } from './catalogStructure';
@@ -209,6 +216,20 @@ export interface CatalogLayer {
   readonly entries: readonly CatalogEntry[];
 }
 
+/**
+ * A screen pattern of the library (stage #3658, decision 13): the entry as written, the pattern file read, the
+ * first problem when it does not load and the document's text.
+ */
+export interface CatalogPattern {
+  readonly pattern: SpecPattern;
+  /** The pattern file, `null` when it is missing or has a problem (see `problem`). */
+  readonly file: PatternFile | null;
+  /** The first problem of the file when it does not load; shown on the page. Absent when it loads. */
+  readonly problem?: ModelMessage;
+  /** The text of the pattern's `doc`; `null` without `doc` or with the file missing. */
+  readonly docText: string | null;
+}
+
 export interface Catalog {
   readonly spec: Spec | null;
   readonly report: LibraryReport;
@@ -217,6 +238,8 @@ export interface Catalog {
   readonly documents: readonly CatalogDocument[];
   /** The file formats the specialization declares, each with its plugin's and examples' texts; empty without any (before v20). */
   readonly formats: readonly CatalogFormat[];
+  /** The screen patterns the specialization lists, in its order; empty without any. */
+  readonly patterns: readonly CatalogPattern[];
   /** The engine's library (origins for external-system examples); `null` if it was not built. */
   readonly library: Library | null;
 }
@@ -398,6 +421,7 @@ export function buildCatalog(
       layers: [],
       documents: [],
       formats: [],
+      patterns: [],
       library: null,
     };
 
@@ -513,8 +537,41 @@ export function buildCatalog(
     layers: withResolvedComponents(built),
     documents,
     formats,
+    patterns: patternsOf(spec, texts, resolve),
     library,
   };
+}
+
+/** One pattern: its file read (or the first problem) and its document's text. */
+function patternOf(
+  pattern: SpecPattern,
+  texts: ReadonlyMap<string, string>,
+  resolve: (ref: string) => string,
+): CatalogPattern {
+  const path = resolve(pattern.file);
+  const text = texts.get(path);
+  const docText =
+    pattern.doc === undefined ? null : (texts.get(resolve(pattern.doc)) ?? null);
+  if (text === undefined) {
+    const problem = modelMessage(
+      'catalog.fileMissing',
+      { path },
+      `missing file (${path})`,
+    );
+    return { pattern, file: null, problem, docText };
+  }
+  const read = readPatternFile(text);
+  if (read.file !== null) return { pattern, file: read.file, docText };
+  return { pattern, file: null, problem: parseProblem(read.problems[0]), docText };
+}
+
+/** The specialization's patterns, in its order; a broken file never hides the others. */
+function patternsOf(
+  spec: Spec,
+  texts: ReadonlyMap<string, string>,
+  resolve: (ref: string) => string,
+): CatalogPattern[] {
+  return (spec.patterns ?? []).map((pattern) => patternOf(pattern, texts, resolve));
 }
 
 /** The declared file formats with the texts of their plugin and examples, read from the package files. */
@@ -585,7 +642,7 @@ export function findEntry(catalog: Catalog, typeId: string): CatalogEntry | unde
 }
 
 /** The problem of a component that failed to parse: the parser's first error, with a translatable reason. */
-function parseProblem(issue: ComponentIssue | undefined): ModelMessage {
+function parseProblem(issue: IssueLike | undefined): ModelMessage {
   if (issue === undefined) {
     return modelMessage('catalog.invalidComponent', {}, 'invalid component');
   }
