@@ -3,3 +3,4 @@
 ## Alterado
 
 - Stage in progress (#3658, with #3633 and #3659): screen patterns in the Catalog and "New screen" from a pattern (A), when to use a component and the search by purpose (B), Material 3 (Compose) carries screen patterns (C). The entries of each phase are added as the phases land.
+- The component page of the Catalog shows a "When to use" block under the header: when to use the type, when not, its other names, its related types as links and its profile (role, kind and emphasis, each marked declared or inferred), whatever `catalogPage` says (stage #3658, B1).
