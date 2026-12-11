@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { t } from '../../i18n';
+import { t, type TranslationKey } from '../../i18n';
 import {
   type Catalog,
   type CatalogDocument,
   type CatalogEntry,
   type FormatRunner,
+  type CatalogSearchMatch,
   type Project,
   findEntry,
+  searchCatalog,
 } from '../../model';
 import type { LibraryReport } from '../../model/library';
 import type { TokenSelection } from '../../model/components/tokens';
@@ -102,6 +104,35 @@ function matches(entry: CatalogEntry, query: string): boolean {
 
 function matchesDocument(document: CatalogDocument, query: string): boolean {
   return `${document.name} ${document.id}`.toLowerCase().includes(query);
+}
+
+/** One ranked result: the entry, its layer's name and the first reason the search gave for it. */
+interface RankedResult {
+  readonly entry: CatalogEntry;
+  readonly layerName: string;
+  readonly match: CatalogSearchMatch;
+}
+
+/** The ranked matches as list items, in rank order (a match with no entry in the catalog is left out). */
+function rankedResults(
+  catalog: Catalog,
+  matches: readonly CatalogSearchMatch[],
+): RankedResult[] {
+  const layerNames = new Map(catalog.layers.map((layer) => [layer.id, layer.name]));
+  return matches.flatMap((match) => {
+    const entry = findEntry(catalog, match.typeId);
+    return entry === undefined
+      ? []
+      : [{ entry, layerName: layerNames.get(entry.layerId) ?? '', match }];
+  });
+}
+
+/** The reason line of a result: "<place>: <words>", the place translated. */
+function whyLine(match: CatalogSearchMatch): string {
+  return t('catalog.view.why', {
+    place: t(`catalog.view.in.${match.why.in}` as TranslationKey),
+    words: match.why.words,
+  });
 }
 
 interface ValidationLineProps {
@@ -201,15 +232,23 @@ export function CatalogView({
   const [navigation, setNavigation] = useState(0);
 
   const needle = query.trim().toLowerCase();
+  // The search by purpose (B2): with text and a ranking, the "Results" section in rank order; with
+  // nothing ranked, today's filter by name, id and description.
+  const results = useMemo(() => {
+    const answer = searchCatalog(catalog, query);
+    return answer.mode === 'ranked' ? rankedResults(catalog, answer.matches) : null;
+  }, [catalog, query]);
   const layers = useMemo(
     () =>
-      catalog.layers
-        .map((layer) => ({
-          ...layer,
-          entries: layer.entries.filter((entry) => matches(entry, needle)),
-        }))
-        .filter((layer) => layer.entries.length > 0),
-    [catalog, needle],
+      results !== null
+        ? []
+        : catalog.layers
+            .map((layer) => ({
+              ...layer,
+              entries: layer.entries.filter((entry) => matches(entry, needle)),
+            }))
+            .filter((layer) => layer.entries.length > 0),
+    [catalog, needle, results],
   );
   const documents = useMemo(
     () => catalog.documents.filter((d) => matchesDocument(d, needle)),
@@ -437,7 +476,40 @@ export function CatalogView({
                 </ul>
               </section>
             )}
-            {layers.length === 0 && documents.length > 0 ? null : layers.length === 0 ? (
+            {results !== null && results.length > 0 && (
+              <section class="catalog-layer" aria-label={t('catalog.view.results')}>
+                <h3 class="catalog-layer-name">{t('catalog.view.results')}</h3>
+                <ul class="catalog-entries">
+                  {results.map(({ entry, layerName, match }) => (
+                    <li key={entry.type.id}>
+                      {/* Exception to Button: list option of catalog types (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+                      <button
+                        type="button"
+                        class="catalog-entry"
+                        data-type-id={entry.type.id}
+                        aria-current={
+                          !formatsOpen &&
+                          !designOpen &&
+                          selectedDocument === undefined &&
+                          selected?.type.id === entry.type.id
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={() => select(entry.type.id)}
+                      >
+                        <span class="catalog-entry-name">{entry.type.name}</span>
+                        <span class="catalog-entry-layer">{layerName}</span>
+                        {entry.container && <ContainerMark />}
+                        <TypeNoticeBadge type={entry.type} />
+                        <span class="catalog-entry-why">{whyLine(match)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {(results?.length ?? 0) > 0 ||
+            (layers.length === 0 && documents.length > 0) ? null : layers.length === 0 ? (
               <p class="muted">
                 {catalog.layers.length === 0
                   ? t('catalog.view.empty')
