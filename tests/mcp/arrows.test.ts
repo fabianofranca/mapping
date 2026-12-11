@@ -14,7 +14,7 @@ import { connect, type Connection } from './workspace';
 
 // Arrows and `near` in the MCP (ME4): `create_arrow`, `update_arrow`, `delete_arrow` in the batch and in the
 // proposal, `near` in `create_marking`, `arrows` in `get_marking`, the arrow read and annotated by id
-// and `get_marking_image` refusing the arrow (`arrow`).
+// and `get_marking_image` refusing an arrow between containers or on the canvas (`arrow`).
 
 interface Plan {
   valid: boolean;
@@ -233,12 +233,13 @@ describe('arrow read, annotated and refused where it does not fit', () => {
     expect(String(delError.hint)).toContain('delete_arrow');
   });
 
-  it('get_marking_image refuses the arrow with the arrow error and a hint', async () => {
+  it('get_marking_image refuses an arrow between containers or on the canvas with the arrow error and a hint', async () => {
     const error = errorOf(
       await mcp.call('get_marking_image', { project, ref: arrowRef }),
     );
     expect(error.code).toBe('arrow');
-    expect(String(error.hint)).toContain('get_marking');
+    // Stage #4306 (MV2): only an arrow between containers or on the canvas has no image, and the hint says where to look.
+    expect(String(error.hint)).toContain('render_container');
   });
 
   it('create_arrow and update_arrow refuse points', async () => {

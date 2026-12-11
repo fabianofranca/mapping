@@ -6,6 +6,8 @@ import {
   DEFAULT_ARROW_LOOK,
   addAnnotation,
   arrowLook,
+  findSpecType,
+  lookOfType,
   setContainerDrawingAxis,
   setProjectDrawingAxis,
   type Arrow,
@@ -255,5 +257,60 @@ describe('arrowLook of relation types (start, markers, color, variants)', () => 
   it('no deciding annotation is the default look', () => {
     const p = rel();
     expect(arrowLook(p, arrowOf(p))).toEqual(dashedBase);
+  });
+});
+
+describe('lookOfType (the look of a type, with no project)', () => {
+  const rel = () => withRelSpec(arrowProject());
+  const specOf = (p: Project) => p.specializations.find((x) => x.id === 'rels')?.spec;
+  const typeOf = (p: Project, typeId: string) => {
+    const found = findSpecType(p, { specId: 'rels', typeId });
+    if (!found) throw new Error('no type');
+    return found.type;
+  };
+
+  it.each([['composition'], ['dependency'], ['other'], [undefined]])(
+    'gives what arrowLook gives for the relation kind %s',
+    (kind) => {
+      const p = withRel(rel(), 'r1', 'rel', kind);
+      const values = kind === undefined ? {} : { kind };
+      expect(lookOfType(specOf(p), typeOf(p, 'rel'), values, p.drawingMode)).toBe(
+        arrowLook(p, arrowOf(p)),
+      );
+    },
+  );
+
+  it('reads the token color in the drawing mode it is given', () => {
+    let p = withRel(rel(), 'r1', 'rel', 'composition');
+    p = setProjectDrawingAxis(p, 'mode', 'dark');
+    const look = lookOfType(
+      specOf(p),
+      typeOf(p, 'rel'),
+      { kind: 'composition' },
+      p.drawingMode,
+    );
+    expect(look.color).toBe('#A98BFF');
+    expect(look).toBe(arrowLook(p, arrowOf(p)));
+  });
+
+  it('a literal color and a type with no variants work with no values', () => {
+    const p = withRel(rel(), 'r1', 'plainrel');
+    const look = lookOfType(specOf(p), typeOf(p, 'plainrel'), {}, undefined);
+    expect(look).toBe(arrowLook(p, arrowOf(p)));
+    expect(look.color).toBe('#112233');
+  });
+
+  it("a type that declares no arrows, and no specialization, give today's look", () => {
+    const p = withLooksSpec(arrowProject());
+    const plain = findSpecType(p, { specId: 'looks', typeId: 'plain' })?.type;
+    if (!plain) throw new Error('no type');
+    expect(lookOfType(undefined, plain, {}, undefined)).toBe(DEFAULT_ARROW_LOOK);
+  });
+
+  it('a token with no specialization gives no color', () => {
+    const p = rel();
+    expect(
+      lookOfType(undefined, typeOf(p, 'rel'), { kind: 'composition' }, undefined).color,
+    ).toBeNull();
   });
 });

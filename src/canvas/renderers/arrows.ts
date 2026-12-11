@@ -11,7 +11,7 @@
 import Konva from 'konva/lib/Core';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { Text as KonvaText } from 'konva/lib/shapes/Text';
-import { projectIndex, type Placement, type Rect } from '../../model';
+import { ARROW_PALETTE, projectIndex, type Placement, type Rect } from '../../model';
 import { visibleArea, type Frame } from '../frame';
 import {
   arrowPathLength,
@@ -29,9 +29,9 @@ import type { CanvasTokens } from '../theme';
 import { arrowDetail, type ArrowEnd } from './arrowDetail';
 import { HALO_WIDTH, fontStyle } from './metrics';
 
-/** Inner inset and maximum width of the label (screen px). */
-const LABEL_PADDING = 4;
-const LABEL_MAX_WIDTH = 200;
+/** Inner inset and maximum width of the label (screen px): the model's palette holds them (the same in both themes). */
+const { labelPadding: LABEL_PADDING, labelMaxWidth: LABEL_MAX_WIDTH } =
+  ARROW_PALETTE.light;
 
 /**
  * What the level of detail reads from the frame: the zoom and the visible area, the selection, the

@@ -54,7 +54,8 @@ import { describe, expect, it } from 'vitest';
 // Closing of #4355 (merge of main into the epic of #4355): R110 (from main) stayed in block 6, which measures 331,086 with R105 and exceeds 326,000; R105 (17 steps, from the epic) went to block 1, which measures 316,000 with it and keeps its base under the base ceiling (blocks 2 and 3 pass 50,000 with it).
 // AT1 of #4525 (before the merge of main) had raised it by 2,000 (312,000 -> 314,000) for the bullet of the `**Automated:**` mark (1.1 thousand characters in the introduction of section 8, in every guide); the merge of main (326,000) holds it.
 // MN9 of #4149 raised it by 2,000 (326,000 -> 328,000): the new script R97 (21 steps) went to block 5, the smallest at the detailing, which measures 327,825 with it; no other block of 326,000 holds it either.
-const MAX_BLOCK_GUIDE_CHARS = 337_000;
+// Closing of #4306 (merge of main into the epic): R118 (12 steps, from the epic, about 15,000 characters) and R119 (13 steps, from main) both sit in block 6, which measures 351,394 with them and exceeds 337,000; the ceiling went up by 15,000 (337,000 -> 352,000), the smallest round figure that holds it.
+const MAX_BLOCK_GUIDE_CHARS = 352_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -227,6 +228,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R105.'))).toHaveLength(17);
     expect(steps.filter((s) => s.startsWith('R116.'))).toHaveLength(11);
     expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
+    expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
   });
 
   it('every step from R0 to R119 is in exactly one block, and R0 in all of them', () => {

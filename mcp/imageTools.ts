@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import {
   containerBackgroundColor,
   isBackgroundContainer,
+  paletteFor,
   projectIndex,
   type ExifOrientation,
   type Marking,
@@ -279,8 +280,9 @@ export async function markingImage(
   // bundled font or the library's) in the region the output shows.
   const bgContainer = isBackgroundContainer(image);
   let imageNotes: readonly string[] = [];
+  let arrowsDrawn = 0;
   if (bgContainer) {
-    ({ notes: imageNotes } = await paintContainerDrawingsWithImages(
+    ({ notes: imageNotes, arrows: arrowsDrawn } = await paintContainerDrawingsWithImages(
       loaded.raster,
       {
         project: refs.project,
@@ -295,6 +297,12 @@ export async function markingImage(
         scaleX: loaded.scaleX,
         scaleY: loaded.scaleY,
         clip: region,
+      },
+      {
+        // The arrows between the components, on the container's drawn background (stage #4306, decision 11).
+        arrows: {
+          palette: paletteFor(containerBackgroundColor(refs.project, image.id)),
+        },
       },
     ));
   }
@@ -351,8 +359,9 @@ export async function markingImage(
       ...(bgContainer
         ? {
             drawing: 'rendered',
+            arrows: arrowsDrawn,
             drawingNote:
-              "drawing of the components with real text (bundled font or the library's), shadow, dashes, gradients, icons and the images of the library package; a remote image becomes a placeholder",
+              "drawing of the components and the arrows between them with real text (bundled font or the library's), shadow, dashes, gradients, icons and the images of the library package; a remote image becomes a placeholder",
           }
         : {}),
       format,

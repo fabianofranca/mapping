@@ -768,9 +768,9 @@ export function drawableMarking(refs: Refs, id: string, ref: string) {
   if (projectIndex(refs.project).arrows.has(id)) {
     throw new ToolError(
       'arrow',
-      'an arrow has no image: it is a line between two markings',
+      'an arrow has no drawing of its own: it is a line between two markings',
       {
-        hint: 'ask for the image of the source or target marking (`from`/`to` of get_marking on the arrow)',
+        hint: 'get_marking_image of the arrow returns its crop and both ends when they are in one container; render_container draws the arrows whose two ends are in it',
       },
     );
   }
