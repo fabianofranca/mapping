@@ -1,6 +1,7 @@
 import {
   containerBackgroundColor,
   isBackgroundContainer,
+  paletteFor,
   projectIndex,
   type ReadingDirection,
   type Marking,
@@ -48,6 +49,11 @@ export interface RenderOptions {
   /** A window of the container, in container pixels (`render_container` only; clipped to the container). */
   readonly region?: PixelRect;
   readonly format?: ImageFormat;
+  /**
+   * Draws the arrows whose two ends are in the drawn space (default `true`; stage #4306, decision 2): `false` draws
+   * none. The response's `arrows` is how many were drawn.
+   */
+  readonly arrows?: boolean;
   /** The request's signal (stage #3560, decision 11): the render stops at its next stage when it is aborted. */
   readonly signal?: AbortSignal | undefined;
 }
@@ -132,6 +138,36 @@ function pinnedMode(refs: Refs, mode: DrawingModeInput | undefined) {
   return mode === undefined ? undefined : drawingModeToPin(refs.project, mode);
 }
 
+/**
+ * The arrow palette of the drawn background (decision 8): the container's resolved background color in the effective
+ * drawing mode; a file, or `background: "none"`, takes the light one.
+ */
+export function arrowPaletteOf(
+  refs: Refs,
+  container: ProjectContainer,
+  background: 'image' | 'none',
+  pinned: TokenSelection | undefined,
+) {
+  const color =
+    background === 'none' || !isBackgroundContainer(container)
+      ? null
+      : containerBackgroundColor(refs.project, container.id, pinned);
+  return paletteFor(color);
+}
+
+/** The `arrows` paint option: the arrows with the drawn background's palette, unless the call said `arrows: false`. */
+function arrowOption(
+  options: RenderOptions,
+  refs: Refs,
+  container: ProjectContainer,
+  background: 'image' | 'none',
+  pinned: TokenSelection | undefined,
+) {
+  return options.arrows === false
+    ? {}
+    : { arrows: { palette: arrowPaletteOf(refs, container, background, pinned) } };
+}
+
 /** A drawn window of a container: the raster before `encodeImage` and the fields of the response. */
 interface DrawnRegion {
   readonly raster: Raster;
@@ -191,6 +227,7 @@ async function drawRegion(
       ...(markingIds === undefined ? {} : { markingIds }),
       ...(pinned === undefined ? {} : { drawingMode: pinned }),
       ...(options.direction === undefined ? {} : { direction: options.direction }),
+      ...arrowOption(options, refs, container, background, pinned),
       signal: options.signal,
     },
   );
@@ -210,6 +247,7 @@ async function drawRegion(
       direction: options.direction ?? null,
       region: rectJson(region),
       drawings: drawn.count,
+      arrows: drawn.arrows,
       ...(warnings.length === 0 ? {} : { warning: warnings.join('; ') }),
       note: "the server's drawing (bundled free font or the library's), not a capture of the app; the images of the library package are drawn from its files; a remote image becomes a placeholder",
     },

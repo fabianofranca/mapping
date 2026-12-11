@@ -334,6 +334,6 @@ describe('get_marking_image on the canvas marking', () => {
       await mcp.call('get_marking_image', { project, ref: arrow.id }),
     );
     expect(error.code).toBe('arrow');
-    expect(String(error.hint)).toContain('get_marking');
+    expect(String(error.hint)).toContain('render_container');
   });
 });
