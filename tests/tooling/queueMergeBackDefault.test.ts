@@ -17,7 +17,7 @@ describe('merge-back is the default (#5104)', () => {
     for (const term of [
       'every `start` carries `--merge-back`',
       '`--file-hold` only by the owner',
-      'queue rule',
+      'recorded with `rule add`',
       'without that rule',
     ]) {
       expect(step7, term).toContain(term);
@@ -26,16 +26,30 @@ describe('merge-back is the default (#5104)', () => {
   });
 
   it('docs/FLOW.md "Between deliveries": merge-back is the default and the file hold is the exception', () => {
-    const bullet = FLOW.split('\n').find((l) => l.startsWith('- **Between deliveries.**')) ?? '';
+    const bullet =
+      FLOW.split('\n').find((l) => l.startsWith('- **Between deliveries.**')) ?? '';
     expect(bullet).toContain('the default');
     expect(bullet).toContain('only by the owner');
     expect(bullet).toContain('A shared file is not a dependency');
   });
 
   it('supervisionar-fila: the file-hold bullet says merge-back is the default', () => {
-    const diag = section(SUPERVISOR, 'Diagnosing the queue');
+    const diag = section(SUPERVISOR, '## Diagnosing the queue');
     const bullet = diag.split('\n').find((l) => l.includes('`arquivo X com #N`')) ?? '';
     expect(bullet).toContain('Merge-back is the default mode');
-    expect(bullet).toContain('`--merge-back` (#5104)');
+    expect(bullet).toContain('`--merge-back` (#5104;');
+  });
+});
+
+describe('merge-back default: the texts that described file hold as the rule (#5104 review)', () => {
+  it('implementar-fila "Parallel": the file condition is file-hold mode only', () => {
+    const parallel = section(QUEUE, '## Parallel');
+    const bullet =
+      parallel.split('\n').find((l) => l.includes('have no file in common')) ?? '';
+    expect(bullet).toContain('in file-hold mode only');
+  });
+
+  it('docs/FLOW.md: the toca= comparison holds stages apart only in file-hold mode', () => {
+    expect(FLOW).toContain("only in the owner's file-hold mode");
   });
 });
