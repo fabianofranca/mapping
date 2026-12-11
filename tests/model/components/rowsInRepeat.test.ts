@@ -562,7 +562,7 @@ describe('a polyline inside a repeat reads the current row’s sub-table', () =>
     const ys: number[] = [];
     const visit = (node: SceneNode): void => {
       if (node.type === 'frame' && node.children.some((c) => c.type === 'group'))
-        ys.push(node.y);
+        ys.push(node.transform[5]);
       if (node.type === 'frame') node.children.forEach(visit);
     };
     visit(out.root);
