@@ -116,7 +116,7 @@ describe('skill session-spawner: serves the queue it registered with (#5144)', (
     expect(registration).toContain('`fila=<key>`');
     expect(registration).toContain('Run the repository skill session-spawner');
     expect(registration).toContain('with these arguments: fila=<key>');
-    expect(registration).toContain('in plain words');
+    expect(registration).toContain("a word of the owner's first message");
     expect(registration).toContain('`[A-Za-z0-9_-]+`');
     expect(registration).toContain('`painel.py queues <store> --key <key>`');
     expect(registration).toContain('`folder:`');
@@ -136,9 +136,16 @@ describe('skill session-spawner: serves the queue it registered with (#5144)', (
     expect(list).toContain('**Only its queue:**');
     expect(list).toContain('`SPAWN recusado: fila`');
     expect(list).toMatch(
-      /names another queue, or has none while `<key>` is not `default`/,
+      /names another queue \(an absent `fila=` and `fila=default` both mean `default`\)/,
     );
     expect(list).toMatch(/successor's message is the request's, checked against `<key>`/);
+    expect(section(SKILL, '## Small context')).toContain('`roles <folder>`');
+    expect(section(SKILL, '## Registration')).toContain(
+      'with the same `fila=<key>` unless it is `default`',
+    );
+    expect(section(SKILL, '## Context notice')).toContain(
+      'add `Use fila=<key>.` to the notice',
+    );
     expect(section(SKILL, '## Context notice')).toContain(
       "`roles` on the served queue's `<folder>`",
     );
