@@ -293,6 +293,10 @@ export type SyncResult = 'unchanged' | 'reloaded' | 'conflict' | 'busy';
  */
 export type AdoptProjectError = 'read-only' | 'busy' | 'conflict' | 'write-failed';
 
+/** `suspend` refuses `busy` with a gesture in progress, a save in error, the conflict dialog open or a closed session. */
+export type SuspendResult =
+  { readonly ok: true } | { readonly ok: false; readonly error: 'busy' };
+
 export type AdoptProjectResult =
   | { readonly ok: true; readonly revision: number }
   | { readonly ok: false; readonly error: AdoptProjectError };
@@ -425,6 +429,18 @@ export interface ProjectSession {
    * must already be in the folder. Never rejects; refuses in a read-only session.
    */
   adoptProject(project: Project): Promise<AdoptProjectResult>;
+  /**
+   * Hands the project's files to a git switch (stage #5063, decision 16): flushes, then refuses `busy` with a
+   * gesture in progress, a save in error or the conflict dialog open. Once suspended the editor is read-only,
+   * every write job (the project, proposals, conversations, people) refuses `read-only` and the external-change
+   * check does not run. The switch is then the second writer of `mapping.json` (decision 15), and the app opens
+   * the project again; a switch that refuses or fails before writing gives the session back with `resume`.
+   */
+  suspend(): Promise<SuspendResult>;
+  /** Undoes `suspend`. */
+  resume(): void;
+  /** The session is suspended for a switch. */
+  readonly suspended: ReadonlySignal<boolean>;
   /** Imports the images: writes each file and adds it to the project (one undo entry each). */
   addImages(files: readonly File[], options?: AddImagesOptions): Promise<AddImagesResult>;
   /**
@@ -645,14 +661,18 @@ export function openSession(options: SessionOptions): ProjectSession {
   });
   const fileOf = (p: Project): Project => fileProject(p, perspective.localIds.peek());
   const now = options.now ?? (() => new Date().toISOString());
+  /** Suspended for a git switch (decision 16): no write job runs and the external check stays quiet. */
+  const suspended = signal(false);
   const proposals = createProposalStore({
     storage,
     initial: options.proposals,
     now,
+    readOnly: () => suspended.peek(),
     onChanged: () => options.onChanged?.(),
   });
   const threads = createThreadStore({
     storage,
+    readOnly: () => suspended.peek(),
     ...(options.threads === undefined ? {} : { initial: options.threads }),
     resolvedLoaded: options.threadsResolvedLoaded ?? options.threads !== undefined,
     onChanged: () => options.onChanged?.(),
@@ -1267,7 +1287,7 @@ export function openSession(options: SessionOptions): ProjectSession {
   /** The autosave's write (the queue's `save()`): nothing to do if the disk already has the committed one. */
   const persist = async () => {
     const p = store.committed.peek();
-    if (!p || onDisk(p)) return;
+    if (!p || onDisk(p) || suspended.peek()) return;
     try {
       await measure(
         () => (wrotePackage ? 'library' : 'save'),
@@ -1617,7 +1637,8 @@ export function openSession(options: SessionOptions): ProjectSession {
    * right before swapping the project.
    */
   const syncProject = async (images: boolean): Promise<SyncResult> => {
-    if (closed || !store.project.peek() || conflict.peek()) return 'unchanged';
+    if (closed || suspended.peek() || !store.project.peek() || conflict.peek())
+      return 'unchanged';
     if (store.gestureActive.peek()) return 'busy';
     // A scheduled or queued save: it checks the file itself before saving.
     if (saver.status.peek() === 'saving') return 'busy';
@@ -1659,7 +1680,7 @@ export function openSession(options: SessionOptions): ProjectSession {
   // in it and get the same promise (one in progress and at most one waiting).
   let pendingSync: { promise: Promise<SyncResult>; images: boolean } | null = null;
   const sync = (syncOptions: { readonly images?: boolean } = {}): Promise<SyncResult> => {
-    if (!watchable || closed || !store.project.peek())
+    if (!watchable || closed || suspended.peek() || !store.project.peek())
       return Promise.resolve('unchanged');
     if (pendingSync) {
       pendingSync.images ||= syncOptions.images === true;
@@ -1768,6 +1789,33 @@ export function openSession(options: SessionOptions): ProjectSession {
   const adoptProject = (project: Project): Promise<AdoptProjectResult> =>
     saver.enqueue(() => adoptProjectJob(project));
 
+  const suspendable = (): boolean =>
+    !closed &&
+    !!store.project.peek() &&
+    !store.gestureActive.peek() &&
+    !conflict.peek() &&
+    saver.status.peek() !== 'error';
+
+  const suspend = async (): Promise<SuspendResult> => {
+    if (suspended.peek()) return { ok: true };
+    if (!suspendable()) return { ok: false, error: 'busy' };
+    if (!(await saver.flush()).ok) return { ok: false, error: 'busy' };
+    // Edits come in between the awaits: whatever is not on disk by now is not handed over.
+    if (!suspendable() || !idle()) return { ok: false, error: 'busy' };
+    batch(() => {
+      suspended.value = true;
+      store.setSuspended(true);
+    });
+    return { ok: true };
+  };
+
+  const resume = (): void => {
+    batch(() => {
+      suspended.value = false;
+      store.setSuspended(false);
+    });
+  };
+
   const resolveConflict = async (choice: 'reload' | 'keep') => {
     if (!conflict.peek()) return;
     if (choice === 'keep') {
@@ -1850,6 +1898,9 @@ export function openSession(options: SessionOptions): ProjectSession {
         proposals.writing()),
     resolveConflict,
     adoptProject,
+    suspend,
+    resume,
+    suspended,
 
     async addImages(files, addOptions = {}) {
       const added: string[] = [];

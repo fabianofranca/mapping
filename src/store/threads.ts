@@ -47,7 +47,9 @@ export type ThreadStoreError =
   | 'duplicate-message'
   /** The thread the operation returned fails the format validation. */
   | 'invalid'
-  | 'write-failed';
+  | 'write-failed'
+  /** The session is suspended for a git switch (or read-only): nothing is written. */
+  | 'read-only';
 
 export type ThreadOutcome =
   | { readonly ok: true; readonly thread: Thread }
@@ -118,6 +120,8 @@ export interface ThreadStoreOptions {
    * when the session opened reading only `comments/`.
    */
   readonly resolvedLoaded?: boolean;
+  /** `true` while the session is suspended (BR3): `create`, `mutate` and `remove` refuse `read-only`. */
+  readonly readOnly?: () => boolean;
   /** After each successful write or removal (the "Changes not exported" indicator). */
   readonly onChanged?: () => void;
 }
@@ -508,6 +512,10 @@ export function createThreadStore(options: ThreadStoreOptions): ThreadStore {
     publish();
   };
 
+  const refused = { ok: false, error: 'read-only' } as const;
+  const removeGuarded = (id: string) =>
+    options.readOnly?.() ? Promise.resolve(refused) : removeNow(id);
+
   return {
     list,
     problems,
@@ -516,14 +524,20 @@ export function createThreadStore(options: ThreadStoreOptions): ThreadStore {
       const copies = known.get(id);
       return copies ? viewOf(copies) : null;
     },
-    mutate: (id, operation) => enqueue(() => mutateNow(id, operation)),
-    create: (thread) => enqueue(() => createNow(thread)),
-    remove: (id) => enqueue(() => removeNow(id)),
+    mutate: (id, operation) =>
+      enqueue(() =>
+        options.readOnly?.() ? Promise.resolve(refused) : mutateNow(id, operation),
+      ),
+    create: (thread) =>
+      enqueue(() =>
+        options.readOnly?.() ? Promise.resolve(refused) : createNow(thread),
+      ),
+    remove: (id) => enqueue(() => removeGuarded(id)),
     async removeMany(ids) {
       const removed: string[] = [];
       const failed: string[] = [];
       for (const id of ids) {
-        const result = await enqueue(() => removeNow(id));
+        const result = await enqueue(() => removeGuarded(id));
         (result.ok ? removed : failed).push(id);
       }
       return { removed, failed };

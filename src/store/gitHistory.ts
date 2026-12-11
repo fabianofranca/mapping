@@ -18,7 +18,8 @@ import {
 import type { Inflate } from '../storage/git/inflate';
 import { openGitRepo, type GitRepo } from '../storage/git/repo';
 import type { SnapshotFiles } from '../storage/git/snapshotStorage';
-import { listBranches, type BranchList } from '../storage/git/branches';
+import { listBranches, type Branch, type BranchList } from '../storage/git/branches';
+import { AHEAD_CAP, countAhead, isAncestor } from '../storage/git/mergeBase';
 import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders';
 import { reportError } from '../utils/report';
 import {
@@ -48,6 +49,14 @@ import {
   type MergeRowInfo,
   type PrepareMergeOutcome,
 } from './gitMerge';
+import {
+  planSwitchOutcome,
+  runSwitch,
+  type SwitchChoice,
+  type SwitchEnv,
+  type SwitchOutcome,
+  type SwitchTargetRef,
+} from './gitSwitch';
 import type { ProposalStore } from './proposals';
 import {
   EMPTY_ID,
@@ -177,6 +186,22 @@ export type HistorySelection =
   /** "Changes in this commit": the first parent against the commit. */
   | { readonly kind: 'changes'; readonly key: string };
 
+/** The branch picker's row against the current commit; a count at `AHEAD_CAP` with `capped` reads "1000+". */
+export interface BranchRowInfo {
+  readonly ahead: number;
+  readonly aheadCapped: boolean;
+  readonly behind: number;
+  readonly behindCapped: boolean;
+  /** The tip is an ancestor of `HEAD` (or its commit). */
+  readonly merged: boolean;
+}
+
+export interface SwitchProgress {
+  readonly branch: string;
+  readonly done: number;
+  readonly total: number;
+}
+
 export interface GitHistory {
   readonly connection: ReadonlySignal<HistoryConnection>;
   /** Looks for the repository (the project folder itself, then the connected folder) and lists it. */
@@ -220,6 +245,22 @@ export interface GitHistory {
    * as the start never switches. Reloads the list after a write.
    */
   createBranch(request: NewBranchRequest): Promise<NewBranchOutcome>;
+  /** The switch that is writing (decision 18): the branch and how many files it has written; `null` otherwise. */
+  readonly switching: ReadonlySignal<SwitchProgress | null>;
+  /**
+   * What switching to `target` needs from the person (decisions 3, 5 and 7): `ready` when nothing, otherwise the
+   * status of the first dialog (`changes`, `detached`, `project-missing`) or why it refuses. Saves the open
+   * project first, so the plan reads the disk; writes nothing and asks no permission.
+   */
+  planSwitch(target: SwitchTargetRef): Promise<SwitchOutcome>;
+  /**
+   * Switches to `target` as `choice` says (only from a click: it asks for the write permission first). The
+   * session is suspended while it writes and the project reopens from the folder (decisions 15 to 17), so a
+   * `switched` outcome comes with this History already disposed; any other status leaves the project as it was.
+   */
+  switchBranch(target: SwitchTargetRef, choice: SwitchChoice): Promise<SwitchOutcome>;
+  /** What a row of the branch picker shows (decision 1): ahead, behind and merged against `HEAD`. Reads commits only. */
+  branchRowInfo(branch: Pick<Branch, 'ref' | 'hash'>): Promise<BranchRowInfo | null>;
   /** What a commit would commit now: the dialog's files, author and refusal. Writes nothing. */
   commitPlan(): Promise<CommitPlanResult>;
   /**
@@ -292,6 +333,14 @@ export interface GitHistoryDeps {
    * The open project's proposals and session, for the merge (decisions 25, 29 and 31). Without them
    * Prepare and Discard answer `error`, and a merge commit sees every merge proposal as missing.
    */
+  /**
+   * What the switch needs of the app (decisions 15 to 17): the session's `suspend` and `resume`, the open
+   * project for the summary, and the reopen and close of the project. Without them `switchBranch` answers `error`.
+   */
+  readonly switch?: Pick<
+    SwitchEnv,
+    'suspend' | 'resume' | 'project' | 'reopen' | 'close'
+  >;
   readonly merge?: {
     readonly proposals: Pick<ProposalStore, 'create' | 'remove' | 'get'>;
     readonly adoptProject: MergeDeps['adoptProject'];
@@ -387,6 +436,10 @@ function countChanges(
   return { counts, total: changes.length };
 }
 
+/** A session's `flush()` result says `ok: false` when a pending change did not reach the disk; anything else is fine. */
+const flushedOk = (result: unknown): boolean =>
+  !(typeof result === 'object' && result !== null && Reflect.get(result, 'ok') === false);
+
 export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const delay = deps.delay ?? 400;
   const connection = signal<HistoryConnection>({ status: 'idle' });
@@ -415,6 +468,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     mergeInProgress.value = next;
   };
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
+  const switching = signal<SwitchProgress | null>(null);
   const canWrite = computed(
     () => writeAccess.value === 'granted' || writeAccess.value === 'prompt',
   );
@@ -1121,6 +1175,93 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return outcome;
   };
 
+  /** The switch's environment, or `null` before the connection is ready or without the app's hooks. */
+  const switchEnv = (target: SwitchTargetRef): SwitchEnv | null =>
+    root === null || deps.switch === undefined
+      ? null
+      : {
+          root,
+          projectPath: path,
+          inflate: deps.inflate,
+          flush: async () =>
+            deps.flush === undefined ? true : flushedOk(await deps.flush()),
+          commit: async (request) => {
+            const env = commitEnv();
+            return env === null ? { status: 'error' } : commitSafely(env, request);
+          },
+          progress: (progress) => {
+            switching.value =
+              progress === null ? null : { branch: target.name, ...progress };
+          },
+          ...deps.switch,
+        };
+
+  const planSwitch = async (target: SwitchTargetRef): Promise<SwitchOutcome> => {
+    try {
+      const env = switchEnv(target);
+      return env === null ? { status: 'error' } : await planSwitchOutcome(env, target);
+    } catch (error) {
+      reportError('history.switchPlan', error);
+      return { status: 'error' };
+    }
+  };
+
+  /** "Switch to this branch": asks for the permission first (the click's activation), then runs the flow. */
+  const switchBranch = async (
+    target: SwitchTargetRef,
+    choice: SwitchChoice,
+  ): Promise<SwitchOutcome> => {
+    let outcome: SwitchOutcome;
+    try {
+      if (!(await ensureWrite())) return { status: 'permission' };
+      const env = switchEnv(target);
+      if (env === null) return { status: 'error' };
+      outcome = await runSwitch(env, target, choice);
+    } catch (error) {
+      reportError('history.switch', error);
+      switching.value = null;
+      return { status: 'error' };
+    }
+    // A refusal after the branch was created (Create branch and switch) or a failure leaves a list to read again.
+    if ((outcome.status === 'refused' || outcome.status === 'error') && !disposed) {
+      await reloadAfterWrite();
+    }
+    return outcome;
+  };
+
+  /** Ahead, behind and merged by pair of tips, one walk at a time (the walks share the reader's cache). */
+  const rowCache = new Map<string, BranchRowInfo>();
+  let rowChain: Promise<unknown> = Promise.resolve();
+  const branchRowInfo = (
+    branch: Pick<Branch, 'ref' | 'hash'>,
+  ): Promise<BranchRowInfo | null> => {
+    const current = repo;
+    if (current === null) return Promise.resolve(null);
+    const run = rowChain.then(async () => {
+      const { hash: head } = await current.readHead();
+      if (head === null) return null;
+      const key = `${head}:${branch.hash}`;
+      const known = rowCache.get(key);
+      if (known) return known;
+      const ahead = await countAhead(current, head, branch.hash, AHEAD_CAP);
+      const behind = await countAhead(current, branch.hash, head, AHEAD_CAP);
+      const info: BranchRowInfo = {
+        ahead: ahead.count,
+        aheadCapped: ahead.capped,
+        behind: behind.count,
+        behindCapped: behind.capped,
+        merged: await isAncestor(current, branch.hash, head),
+      };
+      rowCache.set(key, info);
+      return info;
+    });
+    rowChain = run.catch(() => undefined);
+    return run.catch((error: unknown) => {
+      reportError('history.branchRow', error);
+      return null;
+    });
+  };
+
   const rowKeys = (): readonly string[] => [
     ...(uncommitted.peek().status === 'changes' ? [WORKING_ID] : []),
     ...rows.peek().map((r) => r.hash),
@@ -1258,6 +1399,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     branchActionsBlocked,
     canWrite,
     createBranch,
+    switching,
+    planSwitch,
+    switchBranch,
+    branchRowInfo,
     commitPlan,
     commit,
     commitMerge: commit,

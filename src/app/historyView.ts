@@ -21,7 +21,12 @@ import { enterHistoryLayout, leaveHistoryLayout } from '../store/toolWindows';
 import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
 import { reportError } from '../utils/report';
-import type { HistoryInfo, OpenProject } from './controller';
+import {
+  closeProject,
+  reopenAfterSwitch,
+  type HistoryInfo,
+  type OpenProject,
+} from './controller';
 import { nextWanted, viewSourceOf, type HistoryViewState } from './historyCarry';
 
 // The History view (stage #3219, GH3, decision 9): a read-only session over a commit or a pair,
@@ -107,6 +112,13 @@ export function projectHistory(open: OpenProject): GitHistory | null {
       openProject: session.store.committed,
       workingFiles: workingFilesOf(session.storage, () => session.store.committed.peek()),
       flush: () => session.flush(),
+      switch: {
+        suspend: () => session.suspend(),
+        resume: () => session.resume(),
+        project: () => session.store.committed.peek(),
+        reopen: () => reopenAfterSwitch(open),
+        close: () => closeProject(),
+      },
       merge: {
         proposals: session.proposals,
         adoptProject: (project) => session.adoptProject(project),
