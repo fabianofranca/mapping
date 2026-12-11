@@ -412,9 +412,9 @@ describe('pasteItems with foreign (decisions 5 to 8, 10)', () => {
     const { project } = pasteItems(target1, snap, target(), ids(), new Map(), {
       foreign: true,
     });
-    const [b1, b2] = ['B1', 'B2'].map(
-      (_, i) => annotationsOf(project).filter((a) => a.type?.typeId === 'chip')[i],
-    ) as Annotation[];
+    const chips = annotationsOf(project).filter((a) => a.type?.typeId === 'chip');
+    const b1 = chips[0] as Annotation;
+    const b2 = chips[1] as Annotation;
     const row = ((b1.values as any).deep.inner as any[])[0];
     expect(row._id).not.toBe('N1');
     expect((b2.values as any).form.link).toEqual({
