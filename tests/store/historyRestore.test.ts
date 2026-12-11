@@ -152,7 +152,14 @@ function comparable(text: string | null) {
   };
   const keep = ['containers', 'markings', 'layers', 'annotations', 'specializations'];
   const out: Record<string, unknown> = { ...data };
-  for (const key of keep) out[key] = sortedById(data[key] as { id: string }[]);
+  // A restore is applied through the store, so the person who applies it signs the markings (stage #4196, decision 14).
+  const unsigned = (items: { id: string }[]) =>
+    items.map(
+      ({ created: _c, edited: _e, ...rest }: Record<string, unknown> & { id: string }) =>
+        rest,
+    );
+  for (const key of keep)
+    out[key] = sortedById(unsigned(data[key] as { id: string }[]) as { id: string }[]);
   out.project = { ...data.project, name: null, updatedAt: null };
   out.revision = null;
   out.arrivals = null;
