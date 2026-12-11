@@ -411,6 +411,25 @@ export const historyEnUS = {
     '{project} does not exist in {branch}; the project was closed.',
   // BR4 store-agent keys
   'history.newBranch.fromBranch': "{name}'s tip",
+  // BR4 picker keys
+  'history.picker.label': 'Branches',
+  'history.picker.fetchNote': 'As of the last fetch',
+  'history.picker.current': 'current',
+  'history.picker.merged': 'merged',
+  'history.picker.empty': 'No branch matches.',
+  'history.picker.counts': '↑{ahead} ↓{behind}',
+  'history.picker.countsTitle':
+    '{ahead} only on this branch, {behind} only on the current one',
+  'history.picker.menu': 'Actions for {name}',
+  'history.picker.switch': 'Switch to this branch',
+  'history.picker.newFrom': 'New branch from here…',
+  'history.picker.mergeInto': 'Merge into {branch}…',
+  'history.picker.copy': 'Copy name',
+  'history.picker.onThis': 'You are on this branch',
+  'history.picker.localExists': 'The local branch {name} exists: switch to it',
+  'history.picker.leaveReview': 'Leave the review first',
+  'history.picker.progress': 'Switching to {branch}… {done} of {total} files',
+  'history.picker.open': 'Branches: {name}',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -819,5 +838,23 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     '{project} não existe em {branch}; o projeto foi fechado.',
   // BR4 store-agent keys
   'history.newBranch.fromBranch': 'Ponta de {name}',
+  // BR4 picker keys
+  'history.picker.label': 'Branches',
+  'history.picker.fetchNote': 'Até o último fetch',
+  'history.picker.current': 'atual',
+  'history.picker.merged': 'mesclada',
+  'history.picker.empty': 'Nenhuma branch corresponde.',
+  'history.picker.counts': '↑{ahead} ↓{behind}',
+  'history.picker.countsTitle': '{ahead} só nesta branch, {behind} só na atual',
+  'history.picker.menu': 'Ações de {name}',
+  'history.picker.switch': 'Trocar para esta branch',
+  'history.picker.newFrom': 'Nova branch a partir daqui…',
+  'history.picker.mergeInto': 'Mesclar em {branch}…',
+  'history.picker.copy': 'Copiar nome',
+  'history.picker.onThis': 'Você está nesta branch',
+  'history.picker.localExists': 'A branch local {name} existe: troque para ela',
+  'history.picker.leaveReview': 'Saia da revisão primeiro',
+  'history.picker.progress': 'Trocando para {branch}… {done} de {total} arquivos',
+  'history.picker.open': 'Branches: {name}',
 };
 // portuguese-guard:end

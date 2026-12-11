@@ -1,15 +1,11 @@
-import { useState } from 'preact/hooks';
-import { openMergeReview } from '../../app/historyView';
-import { openProject } from '../../app/controller';
 import { t } from '../../i18n';
 import { shortHash } from '../../storage/git/history';
 import type { GitHistory } from '../../store/gitHistory';
 import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
 import { Flag } from '../review/Flag';
-import { CommitDialog } from './CommitDialog';
-import { MergeBranchDialog } from './MergeBranchDialog';
-import { NewBranchDialog } from './NewBranchDialog';
+import { BranchPickerHost, useBranchPicker } from './BranchPicker';
+import { BranchDialogs, useBranchDialog } from './useBranchDialog';
 
 // The branch strip of the History window (stage #4763, GW2): the branch `HEAD` is on, Refresh and
 // the write actions. It publishes `data-history-branch` (the branch's short name, or `detached`)
@@ -23,15 +19,29 @@ function branchTitle(name: string | null, hash: string | null): string {
   return t('history.branch.detached', { hash: hash === null ? '' : shortHash(hash) });
 }
 
-function BranchInfo({ history }: { readonly history: GitHistory }) {
+function BranchInfo({
+  history,
+  picker,
+}: {
+  readonly history: GitHistory;
+  readonly picker: ReturnType<typeof useBranchPicker>;
+}) {
   const branch = history.branch.value;
   const name = branch?.name ?? null;
   const hash = branch?.hash ?? null;
   return (
     <div class="history-branch-info">
       <span class="history-branch-name">
-        <Icon name="branch" />
-        <strong>{branchTitle(name, hash)}</strong>
+        <Button
+          variant="ghost"
+          size="sm"
+          buttonRef={picker.anchorRef}
+          title={t('history.picker.open', { name: branchTitle(name, hash) })}
+          {...picker.triggerProps}
+        >
+          <Icon name="branch" />
+          <strong>{branchTitle(name, hash)}</strong>
+        </Button>
       </span>
       {name !== null && hash !== null && (
         <span class="muted history-branch-caption">
@@ -45,23 +55,26 @@ function BranchInfo({ history }: { readonly history: GitHistory }) {
 /** New branch… and Merge branch…: only where the app can write. */
 function WriteActions({
   blocked,
+  busy,
   onNew,
   onMerge,
 }: {
   readonly blocked: boolean;
+  /** A switch is writing the folder. */
+  readonly busy: boolean;
   readonly onNew: () => void;
   readonly onMerge: () => void;
 }) {
   const title = blocked ? t('history.branch.blocked') : undefined;
   return (
     <>
-      <Button size="sm" disabled={blocked} title={title} onClick={onNew}>
+      <Button size="sm" disabled={blocked || busy} title={title} onClick={onNew}>
         <Icon name="branch" />
         {t('history.branch.new')}
       </Button>
       <Button
         size="sm"
-        disabled={blocked}
+        disabled={blocked || busy}
         title={title}
         data-history-merge
         onClick={onMerge}
@@ -70,6 +83,21 @@ function WriteActions({
         {t('history.branch.merge')}
       </Button>
     </>
+  );
+}
+
+/** The progress line of a switch (decision 18): which branch and how many files are written. */
+function SwitchProgressLine({ history }: { readonly history: GitHistory }) {
+  const progress = history.switching.value;
+  if (progress === null) return null;
+  return (
+    <span class="muted history-switch-progress" role="status" data-switch-progress>
+      {t('history.picker.progress', {
+        branch: progress.branch,
+        done: progress.done,
+        total: progress.total,
+      })}
+    </span>
   );
 }
 
@@ -83,47 +111,12 @@ function MergeBadge() {
   );
 }
 
-type BranchDialog = 'new' | 'merge' | 'commit' | null;
-
-function BranchDialogs({
-  history,
-  dialog,
-  prepared,
-  close,
-}: {
-  readonly history: GitHistory;
-  readonly dialog: BranchDialog;
-  readonly prepared: (noConflict: boolean, proposalId: string | null) => void;
-  readonly close: () => void;
-}) {
-  return (
-    <>
-      {dialog === 'new' && <NewBranchDialog history={history} onClose={close} />}
-      {dialog === 'merge' && (
-        <MergeBranchDialog history={history} onPrepared={prepared} onClose={close} />
-      )}
-      {dialog === 'commit' && <CommitDialog history={history} onClose={close} />}
-    </>
-  );
-}
-
-/** The open dialog; a merge with no conflict goes straight to the commit, one with conflicts to its review. */
-function useBranchDialog() {
-  const [dialog, setDialog] = useState<BranchDialog>(null);
-  const prepared = (noConflict: boolean, proposalId: string | null): void => {
-    if (noConflict) setDialog('commit');
-    else {
-      setDialog(null);
-      if (proposalId !== null) openMergeReview(openProject.value, proposalId);
-    }
-  };
-  return { dialog, setDialog, prepared };
-}
-
 export function HistoryBranchBar({ history }: { readonly history: GitHistory }) {
-  const { dialog, setDialog, prepared } = useBranchDialog();
+  const { dialog, open, close, prepared } = useBranchDialog();
   const branch = history.branch.value;
+  const switching = history.switching.value !== null;
   const blocked = history.branchActionsBlocked.value;
+  const picker = useBranchPicker();
   return (
     <div
       class="history-branch-bar"
@@ -131,7 +124,8 @@ export function HistoryBranchBar({ history }: { readonly history: GitHistory }) 
       data-history-branch={branch?.name ?? 'detached'}
       data-history-head={branch?.hash ?? ''}
     >
-      <BranchInfo history={history} />
+      <BranchInfo history={history} picker={picker} />
+      <SwitchProgressLine history={history} />
       {blocked && <MergeBadge />}
       <div class="history-branch-actions">
         <IconButton
@@ -144,16 +138,23 @@ export function HistoryBranchBar({ history }: { readonly history: GitHistory }) 
         {history.canWrite.value && (
           <WriteActions
             blocked={blocked}
-            onNew={() => setDialog('new')}
-            onMerge={() => setDialog('merge')}
+            busy={switching}
+            onNew={() => open('new')}
+            onMerge={() => open('merge')}
           />
         )}
       </div>
+      <BranchPickerHost
+        history={history}
+        open={picker.open}
+        onClose={picker.close}
+        anchorRef={picker.anchorRef}
+      />
       <BranchDialogs
         history={history}
         dialog={dialog}
         prepared={prepared}
-        close={() => setDialog(null)}
+        close={close}
       />
     </div>
   );

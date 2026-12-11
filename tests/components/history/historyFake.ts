@@ -9,6 +9,7 @@ import type {
   HistorySelection,
   RowSummary,
   MergeInProgressState,
+  SwitchProgress,
   UncommittedState,
   WriteAccess,
 } from '../../../src/store/gitHistory';
@@ -76,6 +77,7 @@ export interface FakeHistory extends GitHistory {
     writeAccess(value: WriteAccess): void;
     canWrite(value: boolean): void;
     mergeInProgress(value: MergeInProgressState | null): void;
+    switching(value: SwitchProgress | null): void;
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
@@ -120,6 +122,7 @@ export function fakeHistory(
   const writeAccess = signal<WriteAccess>('prompt');
   const canWrite = signal(true);
   const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const switching = signal<SwitchProgress | null>(null);
   const endedMerges = signal<ReadonlySet<string>>(new Set());
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
@@ -168,7 +171,7 @@ export function fakeHistory(
     mergeInProgress,
     endedMerges,
     branchActionsBlocked,
-    switching: signal(null),
+    switching,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -187,6 +190,7 @@ export function fakeHistory(
       branches: (v: BranchList) => (branches.value = v),
       writeAccess: (v: WriteAccess) => (writeAccess.value = v),
       canWrite: (v: boolean) => (canWrite.value = v),
+      switching: (v: SwitchProgress | null) => (switching.value = v),
       mergeInProgress: (v: MergeInProgressState | null) => {
         const was = mergeInProgress.value?.proposalId ?? null;
         if (was !== null && was !== (v?.proposalId ?? null)) {
