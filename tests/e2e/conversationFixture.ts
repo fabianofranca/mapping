@@ -13,6 +13,7 @@ import {
 } from '../../src/model';
 import {
   FIXTURE_PROPOSAL_ID,
+  FIXTURE_PROPOSAL_TITLE,
   fixtureFiles,
   fixtureProject,
   fixtureProposal,
@@ -46,7 +47,7 @@ export function linkedThread(): Thread {
         id: 'm1',
         author: { kind: 'agent', name: 'Claude Code', email: null },
         at: NOW,
-        text: `Here is the checkout proposal [Checkout from Figma](${url}).`,
+        text: `Here is the checkout proposal [${FIXTURE_PROPOSAL_TITLE}](${url}).`,
         proposal: FIXTURE_PROPOSAL_ID,
       },
     ],

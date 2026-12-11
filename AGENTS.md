@@ -6,7 +6,7 @@ Mapping: a web app to mark rectangular areas on images, organize them into layer
 
 **Before any task of a stage, read its GitHub issue and [`docs/PROCESS.md`](docs/PROCESS.md)** (label `ready` or `in-progress`, with the phase sub-issues and comments). Work on **one phase at a time**, in order, and tick the finished checkboxes in the phase sub-issue. The reference is in `docs/` (`MODEL.md`, `ARCHITECTURE.md`, `FORMAT.md`, `SPEC-FORMAT.md`, `COMMENT-FORMAT.md`, `MCP.md`, `AGENT-GUIDE.md`, `DESIGN-SYSTEM.md`); the plan of finished stages is in the closed `in-progress` issues. Manual test scripts: `docs/TESTING.md`; the cloud tester's prompt: `docs/TESTING-NUVEM.md`.
 
-Repository skills live in `.agents/skills/` (multi-harness layout and symlinks in [`docs/HARNESSES.md`](docs/HARNESSES.md)): **`spec-author`** writes and validates specializations (`docs/SPEC-FORMAT.md`; its prompt gives the origin, `id`, `formatVersion` and platforms, template at the end). **`detalhar-backlog`** coordinates Opus subagents (at high or medium effort by the skill's criteria, no manual prompt) that detail as `ready` stages every `roadmap` and `bug` not `ready` yet: first it proposes merging issues into one epic, and questions reach the owner through the question picker (`docs/FLOW.md`). **`implementar-fila`** coordinates sequential implementation of `ready` stages (ordered by `**Depende de:**`), with phases, tester, fixes until the ❌ are zero and the "Fila de desenvolvimento" panel; each epic's merge waits for the owner unless `mesclar=auto` is written by them (`docs/FLOW.md`). To use `spec-author` in a mapped repository, copy the folder to its skills folder or your user skills folder. `examples/workspace/` is the skeleton of a central folder of mappings (server, roots, skill and `AGENTS.md` for any MCP client). The **interactive guide** (`public/guide/`, generated) and the **example project** (`examples/full-example/` and the zip) come from one source; see `docs/GUIDE.md`. `viewer/` is the embeddable viewer (package `mapping-viewer`), with the React demo in `viewer/demo/`; structure and commands in `viewer/README.md`.
+Repository skills live in `.agents/skills/` (multi-harness layout and symlinks in [`docs/HARNESSES.md`](docs/HARNESSES.md)): **`spec-author`** writes and validates specializations (`docs/SPEC-FORMAT.md`; its prompt gives the origin, `id`, `formatVersion` and platforms, template at the end). **`detalhar-backlog`** coordinates Opus subagents that detail as `ready` stages every `roadmap` and `bug` not `ready` yet: first it proposes merging issues into one epic, and questions reach the owner through the question picker (`docs/FLOW.md`). **`implementar-fila`** coordinates sequential implementation of `ready` stages (ordered by `**Depende de:**`), with phases, tester, fixes until the ❌ are zero and the "Fila de desenvolvimento" panel; each epic's merge waits for the owner unless `mesclar=auto` is written by them (`docs/FLOW.md`). To use `spec-author` in a mapped repository, copy the folder to its skills folder or your user skills folder. `examples/workspace/` is the skeleton of a central folder of mappings (server, roots, skill and `AGENTS.md` for any MCP client). The **interactive guide** (`public/guide/`, generated) and the **example project** (`examples/full-example/` and the zip) come from one source; see `docs/GUIDE.md`. `viewer/` is the embeddable viewer (package `mapping-viewer`), with the React demo in `viewer/demo/`; structure and commands in `viewer/README.md`.
 
 ## Stack
 
@@ -24,21 +24,22 @@ npm run build     # generates dist/index.html
 npm test          # vitest
 npm run test:coverage # vitest with a coverage report
 npm run test:durations # regenerates tests/support/durations.json (balances the CI shards)
-npm run test:queue # only the queue tooling tests
-npm run test:perf # only the performance budgets
-npm run test:scale # growth tests (n and 4n markings, ratio < 6×)
-npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings); outside CI, like `test:e2e`
-npm run perf:app # like perf:canvas, on a 14 MB project; needs `build` and `build:mcp`
+npm run test:queue # only the queue tooling tests (CI: `queue-tests` job)
+npm run test:perf # only the performance budgets (own CI step)
+npm run test:scale # growth tests (n and 4n markings, ratio < 6×); outside npm test, CI after test:perf
+npm run perf:canvas # canvas in real Chromium on dist/index.html (2,000 and 5,000 markings)
+npm run perf:app # like perf:canvas, on a 14 MB project; needs `build`, `build:mcp`
 npm run perf:mcp # like perf:app, MCP over stdio; needs `build:mcp`
+npm run perf:batch # like perf:mcp, R75.13's batch
 npm run perf:catalog # like perf:app; needs `build`
-npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build and PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
+npm run test:e2e  # Playwright on dist/index.html; runs in CI (locally: build, PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome>)
 npm run build:mcp # generates dist-mcp/mapping-mcp.js (MCP server)
-npm run dev:viewer # viewer demo (viewer/demo)
+npm run dev:viewer # demo of the embeddable viewer in a React host
 npm run build:viewer # generates dist-viewer/ (mapping-viewer.js, mapping-viewer-react.js, types/)
 npm run build:example # generates examples/full-example.zip and examples/full-example/specs/
-npm run build:guide # generates public/guide/index.html (the guide; `build` runs it)
+npm run build:guide # generates public/guide/index.html (the guide; `npm run build` runs it; a test checks it)
 npm run lint      # eslint + prettier --check
-npm run lint:ci   # lint with a cache in .cache/ (CI only)
+npm run lint:ci   # the same lint with a cache in .cache/ (only CI uses it)
 npm run typecheck # tsc --noEmit (app and mcp/); types are only checked here: `build` and `build:mcp` do not run `tsc`
 ```
 
@@ -57,7 +58,6 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
 - A free layer lives only while it has annotations: `dropEmptiedLayers` runs in `store.apply` and at the end of the MCP batch, never on load, undo or redo.
 - **A specialization's code only runs isolated:** format plugins in QuickJS (`mcp/pluginRunner.ts`) or, in the app and the viewer, in a sandbox iframe and Worker (`src/app/formatRunner.ts`, `viewer/formatSandbox.ts`); never `eval`, `new Function` or `node:vm` on it.
 - `mapping.json` is only written by the session (`src/store/session.ts`): it checks the file (`revision` and content) before writing and writes `revision + 1`; no other code writes to the project storage. `people/` too (`src/store/people.ts`), with `shared.json` and the shared `people/` (`store/sharedFolder.ts`). The one exception is the git merge driver (`mcp/mergeDriver.ts`): it writes only git's result file (`%A`) and a new `proposals/<id>/`. External changes (MCP, editor) become a reload or the "Project changed outside the app" dialog.
-- **Git writer** (`src/storage/git/`): browser-only; git's lock protocol; never `mapping.json` (`docs/ARCHITECTURE.md`).
 - The canvas draws at most once per frame (`requestAnimationFrame`); pan and zoom do not recompute data that depends only on the project.
 - A gesture (drag/resize) produces **one** undo history entry.
 - Konva is isolated in `src/canvas/` (imperative `CanvasController`). Preact components do not import Konva, except `CanvasHost`. Do not use `react-konva`.
@@ -78,8 +78,9 @@ Before finishing any task: `npm run lint && npm run typecheck && npm test && npm
 
 ## Code
 
-- **Language:** everything in the repository and on GitHub is in **English**: identifiers, file names, comments, documentation, tests, error and MCP messages, commit messages, titles and bodies of issues and PRs, and the comments and reports that agents write on GitHub. Brazilian Portuguese (pt-BR) stays only where decision 2 of #741 allows: `src/i18n/pt-BR.ts` and the `pt-BR` parts of the bilingual modules of `src/i18n/`, the pt-BR strings of the interactive guide, the locale tests that check pt-BR text, the declared fixtures, the protocol terms (`PROTOCOL_TERMS`, only inside backticks or quotes) and `mappings-workspace/`. The app UI stays bilingual (same keys); chats with the owner stay in Portuguese.
-  - **Guard:** `tests/tooling/portugueseGuard.test.ts` (in `npm test`) walks the versioned text files and fails, with file and line, on Portuguese characters or common Portuguese words outside the exception list in `tests/tooling/portugueseAllowlist.ts` (files, folders, lines and `portuguese-guard` blocks, each with a reason, plus `PROTOCOL_TERMS`). New Portuguese gets translated; a new exception needs a reason that fits the cases above, a new frozen term a script, skill or test that matches it.
+- **Language:** everything in the repository and on GitHub is in **English**: identifiers, file names, comments, docs, tests, error and MCP messages, commit messages, and issues, PRs and agent comments on GitHub. Brazilian Portuguese (pt-BR) stays only where decision 2 of #741 allows: `src/i18n/pt-BR.ts` and the `pt-BR` parts of the bilingual modules of `src/i18n/`, the pt-BR strings of the interactive guide, the locale tests that check pt-BR text, the declared fixtures, the protocol terms (`PROTOCOL_TERMS`, only inside backticks or quotes) and `mappings-workspace/`. The app UI stays bilingual (same keys); chats with the owner stay in Portuguese.
+  - **Guard:** `tests/tooling/portugueseGuard.test.ts` fails, with file and line, on Portuguese characters or common Portuguese words outside the exception list in `tests/tooling/portugueseAllowlist.ts` (each with a reason). New Portuguese gets translated; a new exception needs a reason that fits the cases above, a new frozen term a script, skill or test that matches it.
+- **Design-tool names:** write "a design tool" or `design-tool`, never a tool's name; `tests/tooling/designToolGuard.test.ts` fails on one outside `tests/tooling/designToolAllowlist.ts` (only the signature extractor's reader).
 - **Spelling:** American English (`color`, `behavior`, `center`, `canceled`); external values stay as they come.
 - TypeScript strict, no `any` (use `unknown` + validation).
 - Small, functional components; logic outside them.
