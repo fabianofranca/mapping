@@ -12,7 +12,7 @@ name: Deploy
 #
 # Every deploy writes `deploy.json` at the site root with the published `main` commit: what is
 # published already passed the whole ci.yml (lint, typecheck, tests, performance, build,
-# build:mcp, size budget and e2e) when it was published.
+# build:mcp and e2e) when it was published.
 # - Without preview (push to `main`): `main` must pass the checks, otherwise nothing is published.
 # - With preview: the branch must pass. With a `sha` whose check runs `check` and `e2e` (from the
 #   PR's CI) are `success`, it already passed: `checks-preview` is skipped and that SHA is
