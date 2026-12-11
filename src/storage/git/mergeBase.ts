@@ -180,6 +180,11 @@ class Commits {
     return commit;
   }
 
+  /** Is the commit one of `.git/shallow`: its parents exist, but this clone does not have them. */
+  cutsBelow(hash: string): boolean {
+    return this.repo.shallow.has(hash);
+  }
+
   /** The commit's parents; a commit of `.git/shallow` has none, whatever its object says. */
   parentsOf(hash: string, commit: GitCommit): readonly string[] {
     return this.repo.shallow.has(hash) ? [] : commit.parents;
@@ -319,11 +324,14 @@ async function queueParents(
   commits: Commits,
   frontier: Frontier,
   node: Popped,
-): Promise<void> {
+): Promise<boolean> {
+  let cut = commits.cutsBelow(node.hash);
   for (const parent of commits.parentsOf(node.hash, node.commit)) {
     const commit = await commits.load(parent);
     if (commit) frontier.add(parent, commit, node.flags & (FROM_HEAD | FROM_TIP));
+    else cut = true;
   }
+  return cut;
 }
 
 /** Can a commit still waiting drop one of the counted commits (it is not older than the oldest)? */
@@ -337,6 +345,64 @@ function waitsForCounted(
   return frontier.waitsSince(oldest);
 }
 
+interface AheadWalk {
+  /** The commits only the tip reaches, newest first (the order they came out of the walk). */
+  readonly commits: readonly string[];
+  readonly capped: boolean;
+  /** A commit that is counted ended at the cut of a shallow clone or at a missing parent. */
+  readonly cut: boolean;
+}
+
+/** The frontier with `heads` and `tip` queued, or `null` when there is nothing to walk. */
+async function seedAhead(
+  commits: Commits,
+  heads: readonly string[],
+  tip: string,
+): Promise<Frontier | null> {
+  const tipCommit = await commits.load(tip);
+  if (!tipCommit || heads.includes(tip)) return null;
+  const frontier = new Frontier(FROM_HEAD);
+  for (const head of heads) {
+    const headCommit = await commits.load(head);
+    if (headCommit) frontier.add(head, headCommit, FROM_HEAD);
+  }
+  frontier.add(tip, tipCommit, FROM_TIP);
+  return frontier;
+}
+
+/**
+ * The commits reachable from `tip` and from none of `heads`: `git rev-list tip --not heads…`,
+ * stopping after `cap`. A commit of `.git/shallow` and a parent that is not in the repository end
+ * their branch of the walk, and a counted commit whose branch ended that way marks the walk `cut`.
+ */
+async function walkAhead(
+  repo: GitRepo,
+  heads: readonly string[],
+  tip: string,
+  cap: number,
+): Promise<AheadWalk> {
+  const commits = new Commits(repo);
+  const frontier = await seedAhead(commits, heads, tip);
+  if (!frontier) return { commits: [], capped: false, cut: false };
+  // A commit that pops before `head`'s walk reaches it (a clock skew) is counted for now and
+  // dropped when it pops again with `FROM_HEAD`, so the count is the one of `rev-list`.
+  // Once nothing live waits, the walk goes on while a commit of `head`'s side that is no older
+  // than the oldest counted one waits: with equal dates (commits made within one second) it can
+  // still reach a counted commit and drop it, as `rev-list` does.
+  const ahead = new Map<string, number>();
+  const cutAt = new Set<string>();
+  while (frontier.hasLive || waitsForCounted(frontier, ahead)) {
+    const node = frontier.pop();
+    if (!node) break;
+    if (node.flags & FROM_HEAD) ahead.delete(node.hash);
+    else if (ahead.set(node.hash, node.commit.committer.timestamp).size > cap)
+      return { commits: [...ahead.keys()].slice(0, cap), capped: true, cut: false };
+    if (await queueParents(commits, frontier, node)) cutAt.add(node.hash);
+  }
+  const cut = [...cutAt].some((hash) => ahead.has(hash));
+  return { commits: [...ahead.keys()], capped: false, cut };
+}
+
 /**
  * The commits reachable from `tip` and not from `head`, as `git rev-list --count head..tip`,
  * stopping at `cap` (a count of `cap` with `capped` says there are more). A commit of
@@ -348,28 +414,34 @@ export async function countAhead(
   tip: string,
   cap: number = AHEAD_CAP,
 ): Promise<AheadCount> {
-  const commits = new Commits(repo);
-  const tipCommit = await commits.load(tip);
-  if (!tipCommit || head === tip) return { count: 0, capped: false };
-  const frontier = new Frontier(FROM_HEAD);
-  const headCommit = await commits.load(head);
-  if (headCommit) frontier.add(head, headCommit, FROM_HEAD);
-  frontier.add(tip, tipCommit, FROM_TIP);
-  // A commit that pops before `head`'s walk reaches it (a clock skew) is counted for now and
-  // dropped when it pops again with `FROM_HEAD`, so the count is the one of `rev-list`.
-  // Once nothing live waits, the walk goes on while a commit of `head`'s side that is no older
-  // than the oldest counted one waits: with equal dates (commits made within one second) it can
-  // still reach a counted commit and drop it, as `rev-list` does.
-  const ahead = new Map<string, number>();
-  while (frontier.hasLive || waitsForCounted(frontier, ahead)) {
-    const node = frontier.pop();
-    if (!node) break;
-    if (node.flags & FROM_HEAD) ahead.delete(node.hash);
-    else if (ahead.set(node.hash, node.commit.committer.timestamp).size > cap)
-      return { count: cap, capped: true };
-    await queueParents(commits, frontier, node);
-  }
-  return { count: ahead.size, capped: false };
+  const walk = await walkAhead(repo, [head], tip, cap);
+  return { count: walk.commits.length, capped: walk.capped };
+}
+
+export interface UniqueCommits {
+  /** Newest first; at most `cap` of them. */
+  readonly commits: readonly string[];
+  /** The list stopped at the cap: there are more. */
+  readonly capped: boolean;
+  /**
+   * The history was cut (a shallow clone or a missing commit) below a commit counted here, so
+   * commits that others reach may be listed, or some unique ones missed: the danger path, which a
+   * caller reads as "there are unique commits".
+   */
+  readonly cut: boolean;
+}
+
+/**
+ * The commits only `tip` reaches (decision 22 of stage #5063): `git rev-list tip --not others…`,
+ * newest first, stopping at `cap`. It reads commit objects only.
+ */
+export async function uniqueCommits(
+  repo: GitRepo,
+  others: readonly string[],
+  tip: string,
+  cap: number = AHEAD_CAP,
+): Promise<UniqueCommits> {
+  return walkAhead(repo, others, tip, cap);
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { DirectoryHandleLike } from '../folder';
+import { readGitFile } from './gitFiles';
 import type { GitRepo } from './repo';
 
 /**
@@ -140,4 +142,44 @@ export function branchNameError(
     }
   }
   return null;
+}
+
+const decoder = new TextDecoder();
+
+/**
+ * The branches (`refs/heads/...`) checked out in the linked worktrees (decision 10 of stage
+ * #5063): the `HEAD` of each `.git/worktrees/<name>`. The main worktree's own `HEAD` is not listed,
+ * and a detached linked worktree names no branch. A switch or a delete of one of them refuses.
+ */
+export async function checkedOutElsewhere(
+  gitDir: DirectoryHandleLike,
+): Promise<ReadonlySet<string>> {
+  const found = new Set<string>();
+  const worktrees = await worktreesFolder(gitDir);
+  if (!worktrees) return found;
+  for await (const entry of worktrees.values()) {
+    if (entry.kind !== 'directory') continue;
+    const branch = await linkedBranch(entry);
+    if (branch !== null) found.add(branch);
+  }
+  return found;
+}
+
+async function worktreesFolder(
+  gitDir: DirectoryHandleLike,
+): Promise<DirectoryHandleLike | null> {
+  try {
+    return await gitDir.getDirectoryHandle('worktrees');
+  } catch (error) {
+    const name = (error as { name?: string } | null)?.name;
+    if (name === 'NotFoundError' || name === 'TypeMismatchError') return null;
+    throw error;
+  }
+}
+
+/** The branch ref a linked worktree's `HEAD` names, `null` when it is detached or unreadable. */
+async function linkedBranch(worktree: DirectoryHandleLike): Promise<string | null> {
+  const bytes = await readGitFile(worktree, ['HEAD']);
+  const line = bytes ? decoder.decode(bytes).split('\n')[0]?.trim() : undefined;
+  return line?.startsWith('ref: refs/heads/') ? line.slice('ref: '.length) : null;
 }
