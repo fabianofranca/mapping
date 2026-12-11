@@ -121,6 +121,84 @@ describe('list', () => {
     expect(screen.getByText(t('catalog.view.noMatch'))).toBeTruthy();
   });
 
+  it('text with ranked matches: one "Results" section in rank order, each with name, layer and reason', async () => {
+    const { user } = view();
+    await user.type(
+      screen.getByRole('searchbox', { name: t('catalog.view.search') }),
+      'chip',
+    );
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    const results = within(list).getByRole('region', { name: t('catalog.view.results') });
+    const items = within(results).getAllByRole('button');
+    expect(items[0]!.getAttribute('data-type-id')).toBe('m3-chip');
+    const first = items[0]!;
+    expect(within(first).getByText('Chip')).toBeTruthy();
+    expect(first.querySelector('.catalog-entry-layer')?.textContent).not.toBe('');
+    expect(first.querySelector('.catalog-entry-why')?.textContent).toBe(
+      `${t('catalog.view.in.name')}: chip`,
+    );
+    // The layers give way to the section: no layer heading is left.
+    expect(list.querySelectorAll('section.catalog-layer').length).toBe(1);
+    // The formats item stays hidden while there is text.
+    expect(within(list).queryByText(t('catalog.formats'))).toBeNull();
+  });
+
+  it('the arrow keys move through the results', async () => {
+    const { user } = view();
+    await user.type(
+      screen.getByRole('searchbox', { name: t('catalog.view.search') }),
+      'action',
+    );
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    const items = within(list).getAllByRole('button');
+    expect(items.length).toBeGreaterThan(1);
+    items[0]!.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(items[1]);
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(items[0]);
+  });
+
+  it('nothing ranked: the list is the filter by name, grouped by layer as before', async () => {
+    const { user } = view();
+    await user.type(
+      screen.getByRole('searchbox', { name: t('catalog.view.search') }),
+      'hi',
+    );
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    expect(
+      within(list).queryByRole('region', { name: t('catalog.view.results') }),
+    ).toBeNull();
+    expect(list.querySelectorAll('.catalog-layer-name').length).toBeGreaterThan(0);
+    expect(list.querySelector('.catalog-entry-why')).toBeNull();
+    expect(within(list).getByText('Chip')).toBeTruthy();
+  });
+
+  it('documents keep the name filter next to the results', async () => {
+    const catalog: Catalog = {
+      ...base,
+      documents: [
+        {
+          id: 'guide',
+          name: 'Chip guide',
+          docText: 'Hello',
+          docExternal: null,
+          topics: [],
+        },
+        { id: 'other', name: 'Other', docText: 'Hello', docExternal: null, topics: [] },
+      ],
+    };
+    const { user } = view({}, catalog);
+    await user.type(
+      screen.getByRole('searchbox', { name: t('catalog.view.search') }),
+      'chip',
+    );
+    const list = screen.getByRole('navigation', { name: t('catalog.view.components') });
+    expect(list.querySelector('[data-type-id="doc:guide"]')).toBeTruthy();
+    expect(list.querySelector('[data-type-id="doc:other"]')).toBeNull();
+    expect(list.querySelector('[data-type-id="m3-chip"]')).toBeTruthy();
+  });
+
   it('choosing an item opens its page (the first one comes open in the split)', async () => {
     const { user } = view();
     expect(screen.getByRole('article', { name: 'Top app bar' })).toBeTruthy();

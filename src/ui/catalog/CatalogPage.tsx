@@ -10,6 +10,7 @@ import {
   rawMessage,
   type Project,
   catalogPageLayout,
+  catalogUsage,
   type CatalogSectionId,
   catalogSurface,
   codeLink,
@@ -38,6 +39,7 @@ import { Playground } from './Playground';
 import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import { CatalogPageIndex } from './CatalogPageIndex';
+import { UsageBlock } from './UsageBlock';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -797,6 +799,7 @@ export function CatalogPage({
     .filter((id) => titles[id] !== '')
     .map((id) => ({ id, title: titles[id] }));
   const showIndex = index && indexEntries.length > 0;
+  const usage = catalogUsage(catalog, entry);
   return (
     <article
       class={showIndex ? 'catalog-page catalog-page-indexed' : 'catalog-page'}
@@ -807,7 +810,7 @@ export function CatalogPage({
         <CatalogPageIndex
           entries={indexEntries}
           headingId={section}
-          rows={layout.sections.length + 1}
+          rows={layout.sections.length + (usage === null ? 1 : 2)}
           page={pageRef}
         />
       )}
@@ -849,6 +852,8 @@ export function CatalogPage({
           </p>
         )}
       </header>
+
+      {usage !== null && <UsageBlock usage={usage} onLink={onLink} />}
 
       {layout.sections.map((id) => (
         <section key={id} class="catalog-section" {...sectionName(id)}>
