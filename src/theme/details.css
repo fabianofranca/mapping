@@ -2098,3 +2098,25 @@ button.layer-group-label:hover {
   flex: 1;
   min-width: 0;
 }
+
+/* Authorship lines under the identity block (stage #4196): "Created by <face> Name · when". */
+.authorship {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
+.authorship-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.authorship-name {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
