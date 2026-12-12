@@ -18,6 +18,7 @@ import {
   type Project,
 } from '../../src/model';
 import { expectValid, sampleProject } from './fixtures';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 const v1Text = readFileSync(
   new URL('../fixtures/mapping-v1.json', import.meta.url),
@@ -41,7 +42,7 @@ describe('migration v1 → v2', () => {
     expect(result.migratedFrom).toBe(1);
     expect(result.readOnly).toBe(false);
     const p = result.project;
-    expect(p.schemaVersion).toBe(31);
+    expect(p.schemaVersion).toBe(SCHEMA_VERSION);
     expect(p.containers.every((i) => i.name === null)).toBe(true);
     expect(p.annotations.every((a) => a.parentAnnotationId === null)).toBe(true);
     // The original data stay identical.
@@ -86,7 +87,7 @@ describe('migration v1 → v2', () => {
 
   it('saving the migrated v1 yields a stable v16 (round-trip)', () => {
     const saved = serialize(load(v1Text));
-    expect(JSON.parse(saved).schemaVersion).toBe(31);
+    expect(JSON.parse(saved).schemaVersion).toBe(SCHEMA_VERSION);
     expect(serialize(load(saved))).toBe(saved);
   });
 

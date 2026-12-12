@@ -30,7 +30,14 @@ import {
   type SpecField,
   type SpecObjectField,
   type SpecRefAccepts,
+  type SpecTableColumn,
 } from './spec';
+import {
+  SECTION_KEY,
+  cellFits,
+  tableColumnsOf,
+  type ResolvedColumn,
+} from './tableColumns';
 import type { TableShape } from './tableTree';
 import type { Annotation, JsonValue, Project, TableRow } from './types';
 
@@ -47,6 +54,8 @@ export type AnnotationIssueCode =
   | 'unknown-option'
   /** Key that does not exist in the type. */
   | 'unknown-field'
+  /** A cell of a custom column that does not fit the column's type (v32); the value stays stored. */
+  | 'column-type'
   /** The type (or the specialization) no longer exists. */
   | 'unknown-type'
   /** Typed outside its type's layer, or free in a specialization layer. */
@@ -198,6 +207,86 @@ function unknownColumns(
   return Object.keys(row)
     .filter((col) => col !== '_id' && !table.columns.some((c) => c.key === col))
     .map((col) => ({ code: 'unknown-field', key, rowId, column: col }));
+}
+
+/**
+ * The issues of the rows of a `customColumns` table (v32, decisions 14 and 15): a cell is read against the resolved
+ * column that has its id. A value under an id that is not a current column is `unknown-field` (it stays stored; not
+ * reported on a row that comes from the style), a cell that does not fit its column's type is `column-type`, an empty
+ * `required` (fixed) column is `required-empty`. A section row is valid only in a `sections` table, with a title that
+ * is not empty and trimmed, and has no cells.
+ */
+function customRowIssues(
+  p: Project,
+  a: Annotation,
+  key: string,
+  table: SpecTableColumn,
+  value: JsonValue | undefined,
+  fromStyle: boolean,
+): AnnotationIssue[] {
+  const columns = tableColumnsOf(p, a, key).columns;
+  return tableRows(value).flatMap((row) =>
+    row[SECTION_KEY] !== undefined
+      ? sectionRowIssues(key, table, row, fromStyle)
+      : dataRowIssues(key, columns, row, fromStyle),
+  );
+}
+
+/** The issues of a section row: its title, and a cell it should not have. */
+function sectionRowIssues(
+  key: string,
+  table: SpecTableColumn,
+  row: TableRow,
+  fromStyle: boolean,
+): AnnotationIssue[] {
+  const title = row[SECTION_KEY];
+  const bad =
+    table.sections !== true ||
+    typeof title !== 'string' ||
+    title.trim() === '' ||
+    title !== title.trim();
+  const issues: AnnotationIssue[] = bad
+    ? [{ code: 'invalid-value', key, rowId: row._id, column: SECTION_KEY }]
+    : [];
+  if (!fromStyle) {
+    for (const cell of Object.keys(row)) {
+      if (cell !== '_id' && cell !== SECTION_KEY) {
+        issues.push({ code: 'unknown-field', key, rowId: row._id, column: cell });
+      }
+    }
+  }
+  return issues;
+}
+
+/** The issues of a data row of a custom-columns table: unknown ids, required cells and cells of the wrong type. */
+function dataRowIssues(
+  key: string,
+  columns: readonly ResolvedColumn[],
+  row: TableRow,
+  fromStyle: boolean,
+): AnnotationIssue[] {
+  const issues = fromStyle ? [] : unknownCells(key, columns, row);
+  for (const col of columns) {
+    const cell = row[col.id];
+    const at = { key, rowId: row._id, column: col.id };
+    if (cell === undefined || isEmptyValue(cell)) {
+      if (col.required) issues.push({ code: 'required-empty', ...at });
+    } else if (!cellFits(cell, col.type)) {
+      issues.push({ code: 'column-type', ...at });
+    }
+  }
+  return issues;
+}
+
+/** `unknown-field` items of the cells of a custom-columns row under an id that is not a current column. */
+function unknownCells(
+  key: string,
+  columns: readonly { readonly id: string }[],
+  row: TableRow,
+): AnnotationIssue[] {
+  return Object.keys(row)
+    .filter((cell) => cell !== '_id' && !columns.some((c) => c.id === cell))
+    .map((column) => ({ code: 'unknown-field', key, rowId: row._id, column }));
 }
 
 /** An empty nested table: no value, `null` or no rows (a nested cell is a list, so `''` is not empty but invalid). */
@@ -434,8 +523,11 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
         issues.push({ code: 'required-empty', key });
       if (tableRows(value).length !== rows.length)
         issues.push({ code: 'invalid-value', key });
+      const fromStyle = meanings[key]?.from === 'style';
       issues.push(
-        ...tableRowIssues(p, a, key, field, value, meanings[key]?.from === 'style'),
+        ...(field.customColumns === true
+          ? customRowIssues(p, a, key, field, value, fromStyle)
+          : tableRowIssues(p, a, key, field, value, fromStyle)),
       );
       continue;
     }

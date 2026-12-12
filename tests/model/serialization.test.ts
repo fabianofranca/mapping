@@ -55,7 +55,7 @@ describe('serialization', () => {
   it('uses 2 spaces, a fixed key order and a trailing newline', () => {
     const text = serialize(emptyProject());
     expect(text.endsWith('}\n')).toBe(true);
-    expect(text.split('\n')[1]).toBe('  "schemaVersion": 31,');
+    expect(text.split('\n')[1]).toBe(`  "schemaVersion": ${SCHEMA_VERSION},`);
     expect(Object.keys(JSON.parse(text))).toEqual([
       'schemaVersion',
       'revision',

@@ -10,6 +10,7 @@ import {
   COORDINATE_SYSTEM,
   READING_DIRECTIONS,
   SCHEMA_VERSION,
+  TABLE_COLUMN_TYPES,
   type JsonValue,
   type ProjectFile,
 } from './types';
@@ -254,6 +255,23 @@ export const jsonValue: z.ZodType<JsonValue> = z.lazy(() =>
 /** The citation of an annotation type: the applied specialization and the type in it. */
 const annotationTypeRefSchema = z.object({ specId: id, typeId: id });
 
+/**
+ * The custom columns of an annotation or a style (v32): a list per `customColumns` table field. The rules of the
+ * list (id, trimmed unique names, at least one column, every `fixed` one) are invariants (`tableColumnInvariants.ts`);
+ * an empty list reads as absent and an empty object as none, so neither is ever written back.
+ */
+export const tableColumnsSchema = z
+  .record(
+    z.string(),
+    z.array(
+      z.object({ id: z.string(), name: z.string(), type: z.enum(TABLE_COLUMN_TYPES) }),
+    ),
+  )
+  .transform((columns) => {
+    const kept = Object.entries(columns).filter(([, list]) => list.length > 0);
+    return kept.length === 0 ? undefined : Object.fromEntries(kept);
+  });
+
 export const annotationSchema = z
   .object({
     id,
@@ -271,6 +289,8 @@ export const annotationSchema = z
       .nullable()
       .optional()
       .transform((style) => style ?? undefined),
+    /** The custom columns of the annotation (v32); absent when there is none. */
+    columns: tableColumnsSchema.optional(),
   })
   .superRefine((a, ctx) => {
     // Free: `type` and `values` null. Typed: both filled in and no entries.
@@ -302,6 +322,8 @@ export const styleSchema = z.object({
   name: z.string(),
   type: annotationTypeRefSchema,
   values: z.record(z.string(), jsonValue),
+  /** The custom columns the style sets (v32); absent when there is none. */
+  columns: tableColumnsSchema.optional(),
 });
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deserialize, migrations, serialize } from '../../src/model';
 import { sampleProject } from './fixtures';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Preparation for R3.8 (v8) and R3.8b (v10) of `docs/TESTING.md`: the guide says to edit a
 // `mapping.json` v16 by hand. This test makes the same text swaps and checks that opening
@@ -25,7 +26,7 @@ function v15Text(): string {
 
 /** Swap as the preparation says: version, `containers` → `images` and `containerId` → `imageId`. */
 function prepared(text: string, version: number, renameKeys: boolean): string {
-  let out = text.replace('"schemaVersion": 31', `"schemaVersion": ${version}`);
+  let out = text.replace('"schemaVersion": 32', `"schemaVersion": ${version}`);
   if (renameKeys) {
     out = out
       .replaceAll('"containers"', '"images"')
@@ -37,7 +38,7 @@ function prepared(text: string, version: number, renameKeys: boolean): string {
 describe('guide preparation (R3.8 and R3.8b): the hand-edited file opens', () => {
   it('the saved v16 uses containers/containerId and swapping the version alone is rejected', () => {
     const text = v15Text();
-    expect(text).toContain('"schemaVersion": 31');
+    expect(text).toContain('"schemaVersion": 32');
     expect(text).toContain('"containers"');
     expect(text).toContain('"containerId"');
     const result = deserialize(prepared(text, 8, false), migrations, new Map());
@@ -54,7 +55,7 @@ describe('guide preparation (R3.8 and R3.8b): the hand-edited file opens', () =>
       );
       if (!result.ok) throw new Error(JSON.stringify(result.error));
       expect(result.migratedFrom).toBe(version);
-      expect(result.project.schemaVersion).toBe(31);
+      expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
       expect(result.project.containers.length).toBeGreaterThan(0);
       expect(result.project.markings.length).toBeGreaterThan(0);
     },

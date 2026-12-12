@@ -113,6 +113,13 @@ export const specMessages = {
   'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
   'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
   'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
+  // Custom table columns (`customColumns`, `sections`, `fixed`)
+  'spec.customColumnType':
+    'a column of a table with customColumns is a string or a number, not "{type}"',
+  'spec.requiredNotFixed': 'only a fixed column can be required',
+  'spec.fixedNeedsCustomColumns':
+    'only allowed on a column of a table with customColumns',
+  'spec.customColumnsNested': 'only allowed on a top-level table',
   'spec.rowLabelRequired': 'required in a table with tags',
   'spec.rowLabelNotStringColumn': '"{key}" must be a string column of the table',
   // Instantiation code (`code`)

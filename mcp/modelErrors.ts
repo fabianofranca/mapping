@@ -129,6 +129,13 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'icon-pack-name-taken': 'another icon pack already has that name (case-insensitive)',
   'invalid-icon-pack':
     'the icon pack id or content is not valid (id [a-z0-9][a-z0-9-]*; a `mapping-icons` file with at least one icon)',
+  'not-custom-columns': 'the field is not a table with customColumns',
+  'unknown-column': 'the table has no column with that id',
+  'column-name-empty': 'the column name is empty',
+  'column-name-taken':
+    'another column of the table already has that name (case-insensitive)',
+  'fixed-column': 'a fixed column cannot be renamed, retyped or removed',
+  'last-column': 'a table keeps at least one column',
 };
 
 /** Hint about the next step for the model errors that have one. */

@@ -6,6 +6,7 @@ import { isRecord } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
 import { sameFieldValue } from './specStyles';
+import { columnsDetached, resetColumns } from './tableColumns';
 import {
   emptyOf,
   isEmptyStored,
@@ -268,12 +269,16 @@ export function updateStyle(
 
 /** The annotation that leaves its style (decision 18): the style's linked values are written into the cleared fields. */
 function detached(p: Project, a: Annotation, newId: () => string): Annotation {
-  const { style: _style, ...rest } = a;
+  const { style: _style, columns: _columns, ...rest } = a;
   void _style;
+  void _columns;
+  // The resolved columns of the style stay with the annotation (decision 16).
+  const columns = columnsDetached(p, a);
+  const kept = columns === undefined ? rest : { ...rest, columns };
   const style = styleOf(p, a);
   const type = a.type === null ? null : findSpecType(p, a.type);
-  if (style === undefined || type === null || a.values === null) return rest;
-  return { ...rest, values: valuesDetached(a.values, type.type, style, newId) };
+  if (style === undefined || type === null || a.values === null) return kept;
+  return { ...kept, values: valuesDetached(a.values, type.type, style, newId) };
 }
 
 /** Detach (decision 18): the annotation writes its style's linked values into the fields it stored empty and leaves the style. */
@@ -338,11 +343,17 @@ export function applyStyle(
 ): Project {
   const { a, style, type } = styledTarget(p, annotationId, styleId);
   const newId = idFactory(options);
-  const base = detached(p, a, newId);
+  const detachedBase = detached(p, a, newId);
+  // The columns the new style sets replace the annotation's own copy of them (applying a style resets what it sets).
+  const { columns: ownColumns, ...base } = detachedBase;
+  const kept = Object.entries(ownColumns ?? {}).filter(
+    ([k]) => style.columns?.[k] === undefined,
+  );
   const next: Annotation = {
     ...base,
     values: valuesWithStyle(base.values ?? {}, type, style, newId, true),
     style: styleId,
+    ...(kept.length === 0 ? {} : { columns: Object.fromEntries(kept) }),
   };
   return {
     ...p,
@@ -368,6 +379,20 @@ function withCleared(p: Project, annotationId: string, keys: readonly string[]):
   };
 }
 
+/** The annotation without its own `columns` of `keys` (or of every field when `keys` is `null`): it follows its style. */
+function withoutOwnColumns(
+  p: Project,
+  annotationId: string,
+  keys: readonly string[] | null,
+): Project {
+  const a = annotationOf(p, annotationId);
+  if (a.columns === undefined) return p;
+  let next = p;
+  for (const key of keys ?? Object.keys(a.columns))
+    next = resetColumns(next, annotationId, key);
+  return next;
+}
+
 /** The annotation, which must use a style that exists (`unknown-style` when it uses none or a missing one). */
 function styledAnnotation(p: Project, annotationId: string): Annotation {
   const a = annotationOf(p, annotationId);
@@ -383,15 +408,23 @@ export function resetStyleField(p: Project, annotationId: string, key: string): 
   const type = a.type === null ? null : findSpecType(p, a.type);
   if (type === null) return p;
   if (!fieldOf(type.type, key)) fail('unknown-field', key);
-  return withCleared(
-    p,
+  return withoutOwnColumns(
+    withCleared(
+      p,
+      annotationId,
+      styleOverrides(p, a, type.type).filter((k) => k === key),
+    ),
     annotationId,
-    styleOverrides(p, a, type.type).filter((k) => k === key),
+    [key],
   );
 }
 
 /** Reset of the style (decision 18): clears every override, so the annotation follows its style in everything it sets. */
 export function resetStyle(p: Project, annotationId: string): Project {
   const a = styledAnnotation(p, annotationId);
-  return withCleared(p, annotationId, styleOverrides(p, a));
+  return withoutOwnColumns(
+    withCleared(p, annotationId, styleOverrides(p, a)),
+    annotationId,
+    null,
+  );
 }
