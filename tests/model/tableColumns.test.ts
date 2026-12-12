@@ -258,6 +258,18 @@ describe('style link', () => {
     ).toBe('style');
   });
 
+  it('resetting drops the own columns only: the rows stay the note data (CL2, R126.9)', () => {
+    const rows = [{ _id: 'r1', price: '3' }];
+    const p = withItems(
+      addColumn(styled(), holder, FIELD, { newId: counter('a') }),
+      rows,
+    );
+    for (const reset of [resetStyleField(p, 'A1', FIELD), resetStyle(p, 'A1')]) {
+      expect(ann(reset).columns).toBeUndefined();
+      expect(ann(reset).values?.[FIELD]).toEqual(rows);
+    }
+  });
+
   it('a project of this fixture has no invariant problem', () => {
     expect(validateProject(styled())).toEqual([]);
   });

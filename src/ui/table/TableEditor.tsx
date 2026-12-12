@@ -264,9 +264,14 @@ function useAddSection(
         : undefined;
     const id = onAddSection(afterRowId);
     if (id === undefined) return;
-    requestFocus(() =>
-      gridRef.current?.querySelector<HTMLElement>(`[data-row-id="${id}"] input`),
-    );
+    // The title opens with its default text selected, so typing replaces it (R126.3).
+    requestFocus(() => {
+      const input = gridRef.current?.querySelector<HTMLInputElement>(
+        `[data-row-id="${id}"] input`,
+      );
+      input?.select();
+      return input;
+    });
   };
 }
 
