@@ -1,6 +1,7 @@
 import { t, type TranslationKey } from '../../i18n';
 import type { GitWriteReason, GitWriteRefusal } from '../../storage/git/errors';
 import type { SwitchSummary } from '../../store/banners';
+import type { UndoOutcome } from '../../store/gitBranchDelete';
 import type { SwitchOutcome, SwitchTargetRef } from '../../store/gitSwitch';
 import { commitSummary } from './commitSummary';
 import { shellWord } from './MergeInTerminalDialog';
@@ -91,5 +92,61 @@ export function switchFailureText(outcome: SwitchOutcome): string | null {
       return t('history.switch.fail.commit');
     default:
       return null;
+  }
+}
+
+/** What the person types to delete this branch: `git branch -D <name>`. */
+export function deleteCommand(name: string): string {
+  return `git branch -D ${shellWord(name)}`;
+}
+
+/** The command that deletes the branch on its remote (decision 9): the one it tracks, else `origin`. */
+export function remoteDeleteCommand(name: string, remote: string | null): string {
+  return `git push ${shellWord(remote ?? 'origin')} --delete ${shellWord(name)}`;
+}
+
+/** Why a delete refused, with the terminal command that does it (decision 10); `command` is `null` when none helps. */
+export function deleteRefusalText(
+  refusal: GitWriteRefusal,
+  name: string,
+): { readonly reason: string; readonly command: string | null } {
+  const command = deleteCommand(name);
+  switch (refusal.kind) {
+    case 'locked':
+      return {
+        reason: t('history.switch.refusal.locked', { file: refusal.file }),
+        command,
+      };
+    case 'ref-moved':
+    case 'index-changed':
+      return { reason: t('history.delete.fail.changed'), command: null };
+    case 'unsupported-write':
+      switch (refusal.reason) {
+        case 'current-branch':
+          return { reason: t('history.delete.refusal.current'), command: null };
+        case 'checked-out-elsewhere':
+          return { reason: t('history.switch.refusal.elsewhere'), command };
+        case 'merge-in-progress':
+          return { reason: t('history.switch.refusal.mergeInProgress'), command };
+        default:
+          return {
+            reason: t('history.delete.refusal.other', { reason: refusal.reason }),
+            command,
+          };
+      }
+  }
+}
+
+/** Why Undo did not bring the branch back (`invalid`, a name taken meanwhile, has its own sentence in the notice). */
+export function undoFailureText(outcome: UndoOutcome): string {
+  switch (outcome.status) {
+    case 'refused':
+      return outcome.refusal.kind === 'locked'
+        ? t('history.switch.refusal.locked', { file: outcome.refusal.file })
+        : t('history.delete.undoFail.error');
+    case 'permission':
+      return t('history.switch.fail.permission');
+    default:
+      return t('history.delete.undoFail.error');
   }
 }

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { inflateSync } from 'node:zlib';
@@ -6,6 +8,7 @@ import { replaceFile, updateRef } from '../../src/storage/git/gitFiles';
 import type { DirectoryHandleLike } from '../../src/storage/folder';
 import {
   createBranch,
+  deleteRef,
   moveBranch,
   readHeadFresh,
   readRefFresh,
@@ -627,6 +630,65 @@ describe('switchHead against real git', () => {
     expect(await readHeadFresh(repo.gitDir)).toEqual({
       ref: 'refs/heads/main',
       hash: second,
+    });
+  });
+});
+
+describe('deleteRef', () => {
+  it('removes a loose ref, its reflog and the folders it leaves empty, never refs/heads', async () => {
+    const { fixture, root, first } = await setup((f) =>
+      f.git('branch', 'a/b/c', 'HEAD~1'),
+    );
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect(await deleteRef(git, 'refs/heads/a/b/c', first)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    await fixture.fromMemory(root);
+    expect(fixture.git('for-each-ref', 'refs/heads/a').trim()).toBe('');
+    expect(existsSync(join(fixture.dir, '.git', 'refs/heads/a'))).toBe(false);
+    expect(existsSync(join(fixture.dir, '.git', 'logs/refs/heads/a'))).toBe(false);
+    expect(existsSync(join(fixture.dir, '.git', 'refs/heads'))).toBe(true);
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('removes only its own line (and peel line) from packed-refs, every other byte kept', async () => {
+    const { fixture, root, first } = await setup((f) => {
+      f.git('branch', 'gone', 'HEAD~1');
+      f.git('branch', 'stay', 'HEAD');
+      f.git('tag', '-a', '-m', 'v', 'v1', 'HEAD~1');
+      f.git('pack-refs', '--all', '--prune');
+    });
+    const before = readFileSync(join(fixture.dir, '.git', 'packed-refs'), 'utf8');
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect((await deleteRef(git, 'refs/heads/gone', first)).ok).toBe(true);
+    await fixture.fromMemory(root);
+    const after = readFileSync(join(fixture.dir, '.git', 'packed-refs'), 'utf8');
+    expect(after).toBe(
+      before
+        .split('\n')
+        .filter((line) => !line.endsWith(' refs/heads/gone'))
+        .join('\n'),
+    );
+    expect(fixture.git('rev-parse', 'v1^{}').trim()).toBe(first);
+  });
+
+  it('refuses ref-moved when the ref is not the expected one, and locked on its own lock', async () => {
+    const { root, second } = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect(await deleteRef(git, 'refs/heads/x', second)).toEqual({
+      ok: false,
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/x' },
+    });
+    const heads = (await git.getDirectoryHandle('refs')).getDirectoryHandle(
+      'heads',
+    ) as unknown as Promise<DirectoryHandleLike>;
+    await (
+      await (await heads).getFileHandle('x.lock', { create: true })
+    ).createWritable();
+    expect(await deleteRef(git, 'refs/heads/x', second)).toEqual({
+      ok: false,
+      refusal: { kind: 'locked', file: 'refs/heads/x.lock' },
     });
   });
 });

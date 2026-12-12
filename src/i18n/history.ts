@@ -430,6 +430,38 @@ export const historyEnUS = {
   'history.picker.leaveReview': 'Leave the review first',
   'history.picker.progress': 'Switching to {branch}… {done} of {total} files',
   'history.picker.open': 'Open the branch list ({name})',
+  // BR5 delete keys
+  'history.picker.delete': 'Delete branch…',
+  'history.picker.deleteCurrent': 'Switch to another branch before deleting this one.',
+  'history.delete.title': 'Delete branch {name}',
+  'history.delete.plain':
+    'Delete the branch {name}? Every commit on it is also on another branch, so none is lost.',
+  'history.delete.danger':
+    'No other branch has the commits below. Once {name} is deleted they belong to no branch: Undo or the tip hash is the only way back.',
+  'history.delete.commits': 'Commits only on {name}',
+  'history.delete.more': 'and {count} more',
+  'history.delete.moreUnknown':
+    'and possibly more: the history is cut or too long to count',
+  'history.delete.tip': 'Tip of {name}',
+  'history.delete.copyTip': 'Copy',
+  'history.delete.tipCopied': 'Copied',
+  'history.delete.anyway': 'Delete anyway',
+  'history.delete.confirm': 'Delete',
+  'history.delete.remote':
+    'This does not delete the branch on the remote. To delete it there too, run:',
+  'history.delete.refusal.title': 'Cannot delete {branch}',
+  'history.delete.refusal.copy': 'Delete in the terminal instead:',
+  'history.delete.refusal.current': 'This is the branch you are on.',
+  'history.delete.refusal.other': 'The app cannot delete here ({reason}).',
+  'history.delete.fail.error': 'Could not delete. Nothing was changed.',
+  'history.delete.fail.missing': 'The branch no longer exists.',
+  'history.delete.fail.changed':
+    'The branch changed since this was shown. Close this and open Delete branch again.',
+  'history.delete.notice': 'Branch {branch} deleted (was {hash})',
+  'history.delete.undo': 'Undo',
+  'history.delete.undoFail.error': 'Could not bring the branch back.',
+  'history.delete.undoFail.taken':
+    'A branch named {name} exists now, so it cannot be brought back.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -856,5 +888,37 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.picker.leaveReview': 'Saia da revisão primeiro',
   'history.picker.progress': 'Trocando para {branch}… {done} de {total} arquivos',
   'history.picker.open': 'Abrir a lista de branches ({name})',
+  // BR5 delete keys
+  'history.picker.delete': 'Apagar branch…',
+  'history.picker.deleteCurrent': 'Troque para outra branch antes de apagar esta.',
+  'history.delete.title': 'Apagar a branch {name}',
+  'history.delete.plain':
+    'Apagar a branch {name}? Todos os commits dela também estão em outra branch, então nenhum se perde.',
+  'history.delete.danger':
+    'Nenhuma outra branch tem os commits abaixo. Depois de apagar {name} eles não pertencem a nenhuma branch: Desfazer ou o hash da ponta é o único caminho de volta.',
+  'history.delete.commits': 'Commits só em {name}',
+  'history.delete.more': 'e mais {count}',
+  'history.delete.moreUnknown':
+    'e possivelmente mais: o histórico está cortado ou é longo demais para contar',
+  'history.delete.tip': 'Ponta de {name}',
+  'history.delete.copyTip': 'Copiar',
+  'history.delete.tipCopied': 'Copiado',
+  'history.delete.anyway': 'Apagar mesmo assim',
+  'history.delete.confirm': 'Apagar',
+  'history.delete.remote':
+    'Isto não apaga a branch no remoto. Para apagá-la lá também, rode:',
+  'history.delete.refusal.title': 'Não é possível apagar {branch}',
+  'history.delete.refusal.copy': 'Apague pelo terminal:',
+  'history.delete.refusal.current': 'Esta é a branch em que você está.',
+  'history.delete.refusal.other': 'O app não pode apagar aqui ({reason}).',
+  'history.delete.fail.error': 'Não foi possível apagar. Nada foi alterado.',
+  'history.delete.fail.missing': 'A branch não existe mais.',
+  'history.delete.fail.changed':
+    'A branch mudou desde que isto foi mostrado. Feche e abra Apagar branch de novo.',
+  'history.delete.notice': 'Branch {branch} apagada (estava em {hash})',
+  'history.delete.undo': 'Desfazer',
+  'history.delete.undoFail.error': 'Não foi possível trazer a branch de volta.',
+  'history.delete.undoFail.taken':
+    'Já existe uma branch chamada {name}, então não dá para trazê-la de volta.',
 };
 // portuguese-guard:end

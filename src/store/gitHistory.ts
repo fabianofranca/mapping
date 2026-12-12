@@ -30,6 +30,15 @@ import {
   type CommitPlanResult,
   type CommitRequest,
 } from './gitCommit';
+import { branchNotice } from './banners';
+import {
+  deleteSafely,
+  planDeleteOutcome,
+  undoSafely,
+  type BranchDeleteEnv,
+  type DeleteOutcome,
+  type UndoOutcome,
+} from './gitBranchDelete';
 import {
   newBranchSafely,
   type NewBranchOutcome,
@@ -70,6 +79,7 @@ import {
 export { historyProposalId } from './historySession';
 export type { HistorySource, HistoryTarget } from './historySession';
 export type { NewBranchOutcome, NewBranchRequest } from './gitNewBranch';
+export type { DeleteOutcome, UndoOutcome } from './gitBranchDelete';
 export type {
   DiscardMergeOutcome,
   MergeCandidate,
@@ -259,6 +269,23 @@ export interface GitHistory {
    * `switched` outcome comes with this History already disposed; any other status leaves the project as it was.
    */
   switchBranch(target: SwitchTargetRef, choice: SwitchChoice): Promise<SwitchOutcome>;
+  /**
+   * What deleting `branch` needs from the person (decisions 8 and 10): `plan` with the commits only it reaches
+   * (the plain or the danger dialog), or why it refuses. Writes nothing and asks no permission.
+   */
+  planDelete(branch: string): Promise<DeleteOutcome>;
+  /**
+   * Deletes `branch` as `git branch -D` does (only from a click: it asks for the write permission first and
+   * reloads the list after). `confirmUnreached` is **Delete anyway**; `tip` is the one the dialog showed.
+   * Sets the notice with Undo.
+   */
+  deleteBranch(
+    branch: string,
+    confirmUnreached: boolean,
+    tip?: string,
+  ): Promise<DeleteOutcome>;
+  /** Undo of the last delete (the notice's data): the branch comes back at the same tip. Only from a click. */
+  undoDelete(): Promise<UndoOutcome>;
   /** What a row of the branch picker shows (decision 1): ahead, behind and merged against `HEAD`. Reads commits only. */
   branchRowInfo(branch: Pick<Branch, 'ref' | 'hash'>): Promise<BranchRowInfo | null>;
   /** What a commit would commit now: the dialog's files, author and refusal. Writes nothing. */
@@ -330,10 +357,6 @@ export interface GitHistoryDeps {
   /** Saves the open project to its folder: a commit stages what is on disk. Default: nothing. */
   readonly flush?: () => Promise<unknown>;
   /**
-   * The open project's proposals and session, for the merge (decisions 25, 29 and 31). Without them
-   * Prepare and Discard answer `error`, and a merge commit sees every merge proposal as missing.
-   */
-  /**
    * What the switch needs of the app (decisions 15 to 17): the session's `suspend` and `resume`, the open
    * project for the summary, and the reopen and close of the project. Without them `switchBranch` answers `error`.
    */
@@ -341,6 +364,10 @@ export interface GitHistoryDeps {
     SwitchEnv,
     'suspend' | 'resume' | 'project' | 'reopen' | 'close'
   >;
+  /**
+   * The open project's proposals and session, for the merge (decisions 25, 29 and 31). Without them
+   * Prepare and Discard answer `error`, and a merge commit sees every merge proposal as missing.
+   */
   readonly merge?: {
     readonly proposals: Pick<ProposalStore, 'create' | 'remove' | 'get'>;
     readonly adoptProject: MergeDeps['adoptProject'];
@@ -1129,6 +1156,68 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return outcome;
   };
 
+  const deleteEnv = (): BranchDeleteEnv | null =>
+    root === null ? null : { root, inflate: deps.inflate };
+
+  /** "Delete branch…" before the dialog: the plan, written nothing. */
+  const planDelete = async (branch: string): Promise<DeleteOutcome> => {
+    try {
+      const env = deleteEnv();
+      return env === null ? { status: 'error' } : await planDeleteOutcome(env, branch);
+    } catch (error) {
+      reportError('history.deletePlan', error);
+      return { status: 'error' };
+    }
+  };
+
+  /** "Delete": asks for the permission first (the click's activation), then plans again and writes. */
+  const deleteBranch = async (
+    branch: string,
+    confirmUnreached: boolean,
+    tip?: string,
+  ): Promise<DeleteOutcome> => {
+    let outcome: DeleteOutcome;
+    try {
+      if (!(await ensureWrite())) return { status: 'permission' };
+      const env = deleteEnv();
+      if (env === null) return { status: 'error' };
+      outcome = await deleteSafely(env, branch, confirmUnreached, tip);
+    } catch (error) {
+      reportError('history.deleteBranch', error);
+      return { status: 'error' };
+    }
+    const stale = ['deleted', 'refused', 'missing', 'unreached'];
+    if (stale.includes(outcome.status)) {
+      if (!disposed) await reloadAfterWrite();
+    }
+    return outcome;
+  };
+
+  /** **Undo** of the deleted notice: asks for the permission first, then brings the branch back. */
+  const undoDelete = async (): Promise<UndoOutcome> => {
+    const notice = branchNotice.value;
+    if (notice === null || notice.kind !== 'deleted') return { status: 'error' };
+    let outcome: UndoOutcome;
+    try {
+      if (!(await ensureWrite())) return { status: 'permission' };
+      const env = deleteEnv();
+      if (env === null) return { status: 'error' };
+      outcome = await undoSafely(env, {
+        name: notice.branch,
+        tip: notice.tip,
+        section: notice.section,
+      });
+    } catch (error) {
+      reportError('history.undoDelete', error);
+      return { status: 'error' };
+    }
+    if (outcome.status === 'restored') {
+      branchNotice.value = null;
+      if (!disposed) await reloadAfterWrite();
+    }
+    return outcome;
+  };
+
   /** After a write that changed the repository: a reload already in flight began before it, so read again. */
   const reloadAfterWrite = async (): Promise<void> => {
     if (reloading !== null) await reloading.catch(() => undefined);
@@ -1426,6 +1515,9 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     switching,
     planSwitch,
     switchBranch,
+    planDelete,
+    deleteBranch,
+    undoDelete,
     branchRowInfo,
     commitPlan,
     commit,
