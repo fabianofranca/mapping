@@ -13,6 +13,7 @@ import {
   type Project,
   type ResolvedColumn,
   type RowParent,
+  type SpecColumn,
   type SpecField,
   type TableRow,
 } from '../../model';
@@ -108,8 +109,9 @@ function customProps(
   field: TableFieldDef,
   actions: Actions,
   chrome: 'field' | 'pane',
+  nested = false,
 ) {
-  if (!isCustomColumnsField(project, annotation, field.key)) return undefined;
+  if (nested || !isCustomColumnsField(project, annotation, field.key)) return undefined;
   const columns = tableColumnsOf(project, annotation, field.key).columns;
   return {
     field: customTableField(field, columns),
@@ -226,6 +228,29 @@ function receivedBy(
   );
 }
 
+/** The rows to draw: a nested level's own, else the field's (a style-bound table follows its style). */
+function rowsOf(
+  project: Project,
+  annotation: Annotation,
+  field: TableFieldDef,
+  level: BoundTableProps['level'],
+): { rows: readonly TableRow[]; followsStyle: boolean } {
+  return level
+    ? { rows: level.rows, followsStyle: false }
+    : styledTableRows(project, annotation, field);
+}
+
+/** The text of an object or ref cell (its summary), for the search and the accessible name. */
+function cellTextOf(
+  project: Project,
+  row: TableRow,
+  column: SpecColumn,
+): string | undefined {
+  if (column.type === 'object')
+    return objectCellSummary(project, column, row[column.key], displayTexts()).text;
+  return column.type === 'ref' ? refCellText(project, row[column.key]) : undefined;
+}
+
 /**
  * A `table` field (or a nested level of it, `level`) bound to an annotation of the project: connects `TableEditor` to
  * the store actions, the pending items, the received references and the cite menu. Shared by the Details
@@ -244,18 +269,14 @@ export function BoundTable({
   const iconSet = useIconSetOf(annotation.type?.specId);
   // Every action and read goes by the top-level field's key: a row is found in its tree at any level.
   const { rootKey, parent } = scopeOf(field, level);
-  const { rows, followsStyle } = level
-    ? { rows: level.rows, followsStyle: false }
-    : styledTableRows(project, annotation, field);
+  const { rows, followsStyle } = rowsOf(project, annotation, field, level);
   const backlinks = getBacklinks(project, annotation.id);
   const issues = useIssuesOf(annotation.id).filter(
     (i) => i.key === rootKey && i.rowId !== undefined,
   );
   const resolved = typeOfAnnotation(project, annotation);
   // A `customColumns` table draws the columns it resolves to (its own, its style's or the declared ones).
-  const custom = level
-    ? undefined
-    : customProps(project, annotation, field, actions, chrome);
+  const custom = customProps(project, annotation, field, actions, chrome, !!level);
 
   return (
     <TableEditor
@@ -280,17 +301,17 @@ export function BoundTable({
       }
       {...(subTables ? { subTables } : {})}
       widthKey={widthKeyOf(resolved, level)}
-      cellText={(row, column) => {
-        if (column.type === 'object')
-          return objectCellSummary(project, column, row[column.key], displayTexts()).text;
-        return column.type === 'ref' ? refCellText(project, row[column.key]) : undefined;
-      }}
+      cellText={(row, column) => cellTextOf(project, row, column)}
       renderObjectCell={(cell) => <ObjectSummaryCell project={project} cell={cell} />}
       onAddRow={() => actions.addTableRow(annotation.id, rootKey, parent).ok}
       onSetCell={(rowId, column, value) =>
-        custom
-          ? actions.setColumnCell(annotation.id, rootKey, rowId, column, value)
-          : actions.setTableCell(annotation.id, rootKey, rowId, column, value)
+        (custom ? actions.setColumnCell : actions.setTableCell)(
+          annotation.id,
+          rootKey,
+          rowId,
+          column,
+          value,
+        )
       }
       onMoveRow={(rowId, to) => actions.moveTableRow(annotation.id, rootKey, rowId, to)}
       onRemoveRow={(rowId) => actions.removeTableRow(annotation.id, rootKey, rowId)}

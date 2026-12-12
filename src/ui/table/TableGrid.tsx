@@ -646,8 +646,7 @@ function ValueCell({
   readonly column: SpecColumn;
   readonly name: string;
 }) {
-  const { field, readOnly, cellIssue, linkedCell, iconSet, iconPacks, onSetCell } =
-    ctx.props;
+  const { field, cellIssue } = ctx.props;
   const issue = cellIssue?.(row, column.key);
   const label = `${fieldLabel(column)} (${name})`;
   return (
@@ -661,33 +660,53 @@ function ValueCell({
         {fieldLabel(column)}
         {column.required ? t('typed.requiredMark') : ''}
       </span>
-      {column.type === 'table' ? (
-        // A nested table column with no "N rows ›" cell (the creation form): its row count, read-only.
-        <span>
-          {Array.isArray(row[column.key]) ? (row[column.key] as unknown[]).length : 0}
-        </span>
-      ) : column.type === 'ref' ? (
-        <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
-      ) : column.type === 'object' ? (
-        ctx.props.renderObjectCell?.({ row, column, label })
-      ) : customType(ctx, column) === 'boolean' ? (
-        <BooleanCell ctx={ctx} row={row} column={column} />
-      ) : (
-        <SimpleEditor
-          field={column}
-          value={row[column.key]}
-          label={label}
-          readOnly={readOnly}
-          invalid={issue !== undefined}
-          title={issue}
-          enumControl="select"
-          linked={linkedCell?.(row, column)}
-          iconSet={iconSet}
-          iconPacks={iconPacks}
-          onSet={(next) => onSetCell(row._id, column.key, next)}
-        />
-      )}
+      <ValueEditor ctx={ctx} row={row} column={column} label={label} issue={issue} />
     </span>
+  );
+}
+
+function ValueEditor({
+  ctx,
+  row,
+  column,
+  label,
+  issue,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly column: SpecColumn;
+  readonly label: string;
+  readonly issue: string | undefined;
+}) {
+  const { readOnly, linkedCell, iconSet, iconPacks, onSetCell } = ctx.props;
+  if (column.type === 'table') {
+    // A nested table column with no "N rows ›" cell (the creation form): its row count, read-only.
+    return (
+      <span>
+        {Array.isArray(row[column.key]) ? (row[column.key] as unknown[]).length : 0}
+      </span>
+    );
+  }
+  if (column.type === 'ref')
+    return <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />;
+  if (column.type === 'object')
+    return ctx.props.renderObjectCell?.({ row, column, label });
+  if (customType(ctx, column) === 'boolean')
+    return <BooleanCell ctx={ctx} row={row} column={column} />;
+  return (
+    <SimpleEditor
+      field={column}
+      value={row[column.key]}
+      label={label}
+      readOnly={readOnly}
+      invalid={issue !== undefined}
+      title={issue}
+      enumControl="select"
+      linked={linkedCell?.(row, column)}
+      iconSet={iconSet}
+      iconPacks={iconPacks}
+      onSet={(next) => onSetCell(row._id, column.key, next)}
+    />
   );
 }
 
