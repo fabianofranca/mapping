@@ -12,9 +12,17 @@ describe('ColorField errors', () => {
   it('shows the message when the store refuses the value and clears it when the value changes from outside', () => {
     const refuse = vi.fn(() => ({ ok: false as const, error: 'no' }) as never);
     const view = render(
-      <ColorField label="tint" value={null} required={false} readOnly={false} onSet={refuse} />,
+      <ColorField
+        label="tint"
+        value={null}
+        required={false}
+        readOnly={false}
+        onSet={refuse}
+      />,
     );
-    fireEvent.click(screen.getAllByRole('button', { name: /^#[0-9A-F]{6}$/ })[0] as HTMLElement);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /^#[0-9A-F]{6}$/ })[0] as HTMLElement,
+    );
     expect(screen.getByRole('alert')).toBeTruthy();
     view.rerender(
       <ColorField

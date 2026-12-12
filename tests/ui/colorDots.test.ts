@@ -39,7 +39,10 @@ describe('ColorDots palette', () => {
     expect(dots().map((d) => d.getAttribute('aria-label'))).toEqual([...LAYER_PALETTE]);
     cleanup();
     field(null, ['#112233', '#445566']);
-    expect(dots().map((d) => d.getAttribute('aria-label'))).toEqual(['#112233', '#445566']);
+    expect(dots().map((d) => d.getAttribute('aria-label'))).toEqual([
+      '#112233',
+      '#445566',
+    ]);
   });
 
   it('lays the dots out in 6 columns', () => {
