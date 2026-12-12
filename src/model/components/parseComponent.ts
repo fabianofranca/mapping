@@ -795,7 +795,7 @@ function checkInkOnExpr(value: Rec, path: string, check: Check, out: Ctx): void 
     check.tokenKind === 'color' && check.anyTokenKind !== true && check !== checkProvided;
   if (!kindOk) return add(out, path, '$inkOn is only valid where a color is expected');
   checkKeys(value, ['$inkOn'], path, out);
-  checkExpr(value.$inkOn, join(path, '$inkOn'), check, out);
+  checkExpr(value.$inkOn, join(path, '$inkOn'), checkColor, out);
 }
 
 /**

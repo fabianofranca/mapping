@@ -208,6 +208,10 @@ describe('the parser', () => {
     const old = parseComponent(withFill({ $inkOn: '#CDE8FF' }, 3));
     expect(old.ok).toBe(false);
     expect(parseComponent(withFill({ $inkOn: '#CDE8FF', extra: 1 })).ok).toBe(false);
+    // The inner expression is a plain color, never a gradient.
+    expect(parseComponent(withFill({ $inkOn: { type: 'linear', stops: [] } })).ok).toBe(
+      false,
+    );
     expect(parseComponent(component({ $inkOn: '#CDE8FF' })).ok).toBe(false);
   });
 });

@@ -1914,7 +1914,7 @@ A line with a scale of its own: an `M` for the first row (`$index` below 1) and 
 }
 ```
 
-- **Editor canvas only.** The editor's scene asks for placeholders (`drawingValues` with `placeholders: true`, set only in `src/store/derived.ts`). Every other drawing gets `""`: image and file-format exports, the MCP renders and `measure_component`, the viewer, the Catalog and Palette previews, and the layout (`layoutAfterOperation`). No size, measure or layout ever depends on it.
+- **Editor canvas only.** Only what the editor's canvas paints asks for placeholders (`drawingValues` with `placeholders: true`, set only for `paintDrawingsOf` in `src/store/derived.ts`); `drawingsOf`, `viewDrawingsOf` and the scenes that the audit and the pending items read carry none. Every other drawing gets `""`: image and file-format exports, the MCP renders and `measure_component`, the viewer, the Catalog and Palette previews, and the layout (`layoutAfterOperation`). No size, measure or layout ever depends on it.
 - **Where it applies:** where a text (or a `$concat` part) is expected. Anywhere else it is `$placeholder is only valid where a text is expected`, at the expression's path; any other key is `unknown key`.
 - **The key** must be a field of the type: another one is the usual `field does not exist` (the library validator). A field with no `placeholder` gives `""`.
 

@@ -1276,7 +1276,7 @@
           "properties": {
             "$inkOn": {
               "description": "formatVersion 4. A text color with a contrast of 4.5:1 or more over the color the inner expression gives, keeping its hue; an input that is not a #RRGGBB gives the ink for #FFFFFF. Valid only where a color is expected (parseComponent checks the position and the version; the schema does not).",
-              "$ref": "#/$defs/expr_fill"
+              "$ref": "#/$defs/expr_color"
             }
           }
         },
