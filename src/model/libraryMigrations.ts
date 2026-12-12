@@ -804,6 +804,25 @@ function booleanCells(
   return { rows: next, changed };
 }
 
+/**
+ * The rows without the empty cells of the listed columns: a column the table no longer declares leaves no `null`
+ * cell behind (it would read as an `unknown-field` pending item), and an empty cell holds no value to lose.
+ */
+function dropEmptyCells(
+  rows: readonly JsonValue[],
+  keys: ReadonlySet<string>,
+): { rows: JsonValue[]; touched: boolean } {
+  let touched = false;
+  const next = rows.map((r): JsonValue => {
+    if (!isRecord(r)) return r;
+    const empty = Object.keys(r).filter((k) => keys.has(k) && isEmptyValue(r[k]));
+    if (empty.length === 0) return r;
+    touched = true;
+    return Object.fromEntries(Object.entries(r).filter(([k]) => !empty.includes(k)));
+  });
+  return { rows: next, touched };
+}
+
 function customColumnsIn(
   p: Project,
   next: Spec,
@@ -813,20 +832,25 @@ function customColumnsIn(
   const rows = a.values ? rowsOf(a.values, step.field) : null;
   if (!a.values || rows === null || a.columns?.[step.field] !== undefined) return null;
   const declared = declaredColumns(next, step);
-  const items = step.columns.filter(
-    (item) => !declared.some((d) => d.id === keyOf(item)) && hasData(rows, keyOf(item)),
-  );
-  if (items.length === 0) return null;
-  const listed = items.map((item) => listedColumn(p, next.id, step, item, rows));
+  const gone = step.columns.filter((item) => !declared.some((d) => d.id === keyOf(item)));
+  const items = gone.filter((item) => hasData(rows, keyOf(item)));
   const booleans = new Map(
     items.flatMap((item) =>
       typeof item === 'string' ? [] : [[item.key, item.true] as const],
     ),
   );
   const converted = booleanCells(rows, booleans);
+  const cleaned = dropEmptyCells(converted.rows, new Set(gone.map(keyOf)));
+  const values =
+    converted.changed === 0 && !cleaned.touched
+      ? a.values
+      : { ...a.values, [step.field]: cleaned.rows };
+  if (items.length === 0) {
+    return values === a.values ? null : { values, changed: converted.changed };
+  }
+  const listed = items.map((item) => listedColumn(p, next.id, step, item, rows));
   return {
-    values:
-      converted.changed === 0 ? a.values : { ...a.values, [step.field]: converted.rows },
+    values,
     columns: { ...a.columns, [step.field]: [...declared, ...listed] },
     changed: converted.changed,
   };

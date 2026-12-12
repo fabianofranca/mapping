@@ -41,9 +41,10 @@ const component = catalog.get(NOTES_ID)!.byType.get('note')!;
 // As the app hands the values: every field present, empty ones null.
 const EMPTY = {
   title: null,
+  tags: null,
   text: null,
   rows: null,
-  textAfter: null,
+  details: null,
   links: null,
   card: null,
   color: null,
@@ -96,14 +97,14 @@ function visit(root: SceneNode): Visit[] {
 const named = (root: SceneNode, name: string) =>
   visit(root).filter((v) => v.node.name === name);
 
-describe('notes library version 12', () => {
+describe('notes library version 13', () => {
   it('the package is valid at the new version, with the icon set and twelve files', () => {
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-    expect(current.version).toBe(12);
-    expect(current.formatVersion).toBe(39);
+    expect(current.version).toBe(13);
+    expect(current.formatVersion).toBe(41);
     expect(current.icons).toBe('icons.json');
     expect(NOTES_FILES.size).toBe(12);
   });
@@ -111,9 +112,10 @@ describe('notes library version 12', () => {
   it('the note offers Card, Color, Accent, Icon and Links, with a "Look" group and a dashed arrow', () => {
     expect(noteType.fields.map((f) => f.key)).toEqual([
       'title',
+      'tags',
       'text',
       'rows',
-      'textAfter',
+      'details',
       'links',
       'card',
       'color',
@@ -166,10 +168,9 @@ describe('notes library version 12', () => {
     );
   });
 
-  it('the update from version 8 is additive: no break, no migration needed', () => {
+  it('the update from version 8 breaks Text after and the color names, and the migration of version 10 covers both', () => {
     const changes = diffSpecs(v8, current);
-    expect(changes.filter((c) => c.kind === 'breaking')).toEqual([]);
-    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.filter((c) => c.kind === 'breaking').length).toBeGreaterThan(0);
     expect(missingMigrations(v8, current)).toEqual([]);
   });
 
@@ -182,13 +183,20 @@ describe('notes library version 12', () => {
       title: 'Limit',
       text: 'Only sign up with an approved limit.',
       rows: [row('source', 'cart'), row('total', '149.90')],
-      textAfter: 'Source: pricing.',
-      color: 'blue',
+      details: 'Source: pricing.',
+      color: '#D6E8FF',
     };
+    // The version 8 component reads the old field and color names.
+    const oldValues = { ...values, textAfter: values.details, color: 'blue' };
     const box = { x: 0, y: 0, width: 240, height: 200 };
-    const before = instantiate(parsed.component, { ...EMPTY, ...values } as never, box, {
-      measure: approximateMeasurer,
-    });
+    const before = instantiate(
+      parsed.component,
+      { ...EMPTY, ...oldValues } as never,
+      box,
+      {
+        measure: approximateMeasurer,
+      },
+    );
     const after = draw(values, box);
     // The sticky rows gained dotted leaders (decision 26), so the value boxes move; the rest stays.
     for (const name of ['title', 'text', 'key', 'text-after']) {
@@ -433,35 +441,14 @@ describe("the note's table (RN6)", () => {
     return fill?.type === 'solid' ? fill.color.toLowerCase() : undefined;
   };
 
-  it('rows gain the optional Type and Required columns (still version 12)', () => {
+  it('rows are a custom-columns table with sections; Type and Required are annotation columns now (version 13)', () => {
     const rows = noteType.fields.find((f) => f.key === 'rows')!;
+    expect(rows).toMatchObject({ customColumns: true, sections: true });
     expect(rows.type === 'table' && rows.columns).toMatchObject([
-      { key: 'key', required: true },
+      { key: 'key' },
       { key: 'value' },
-      { key: 'type', type: 'string', label: 'Type' },
-      { key: 'required', type: 'enum', label: 'Required', options: ['yes', 'no'] },
     ]);
-    const [, , type, required] = rows.type === 'table' ? rows.columns : [];
-    expect(type?.required).toBeUndefined();
-    expect(required?.required).toBeUndefined();
-    expect(current.version).toBe(12);
-  });
-
-  it('a light card draws the column header Key and Value, with Type only when some row fills it', () => {
-    const plain = draw({ card: 'light', rows: [row('a', '1')] }, BOX);
-    expect(textOf(plain.root, 'head-key')).toEqual(['Key']);
-    expect(textOf(plain.root, 'head-value')).toEqual(['Value']);
-    expect(named(plain.root, 'head-type')).toEqual([]);
-    expect(named(plain.root, 'head-required')).toEqual([]);
-
-    const typed = draw({ card: 'light', rows: [trow('a', '1', 'number')] }, BOX);
-    expect(textOf(typed.root, 'head-type')).toEqual(['Type']);
-    expect(textOf(typed.root, 'head-required')).toEqual(['']);
-
-    const required = draw({ card: 'dark', rows: [trow('a', '1', '', 'yes')] }, BOX);
-    expect(textOf(required.root, 'head-required')).toEqual(['Required']);
-    expect(textOf(required.root, 'head-type')).toEqual(['']);
-    for (const drawn of [plain, typed, required]) expect(drawn.warnings).toEqual([]);
+    expect(current.version).toBe(13);
   });
 
   it('a row whose key starts with "## " is a section: the key without the prefix, in bold, over the full width', () => {
@@ -535,7 +522,7 @@ describe("the note's table (RN6)", () => {
   });
 
   it('the text after rows is a footnote with the info icon on a card, plain text on the sticky', () => {
-    const values = { rows: [row('a', '1')], textAfter: 'Source: pricing.' };
+    const values = { rows: [row('a', '1')], details: 'Source: pricing.' };
     for (const card of ['light', 'dark'] as const) {
       const drawn = draw({ card, ...values }, BOX);
       expect(named(drawn.root, 'info'), card).toHaveLength(1);
@@ -545,9 +532,9 @@ describe("the note's table (RN6)", () => {
     expect(named(sticky.root, 'info')).toEqual([]);
     expect(textOf(sticky.root, 'text-after')).toEqual(['Source: pricing.']);
     // A card with no rows keeps the text after as plain text too.
-    expect(
-      named(draw({ card: 'light', textAfter: 'Source.' }, BOX).root, 'info'),
-    ).toEqual([]);
+    expect(named(draw({ card: 'light', details: 'Source.' }, BOX).root, 'info')).toEqual(
+      [],
+    );
   });
 
   it('the sticky draws dotted leaders between key and value, with no header and no count', () => {
@@ -608,16 +595,6 @@ describe("the note's table (RN6)", () => {
     const [value] = named(sticky.root, 'value');
     expect(value!.node.width).toBeLessThan(216);
   });
-
-  it('a light note with a section and four typed values draws the header Key, Value and Type and the footer', () => {
-    const drawn = draw({ card: 'light', title: 'GET /users', rows: REQUEST }, BOX);
-    expect(textOf(drawn.root, 'head-key')).toEqual(['Key']);
-    expect(textOf(drawn.root, 'head-value')).toEqual(['Value']);
-    expect(textOf(drawn.root, 'head-type')).toEqual(['Type']);
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
-    expect(textOf(drawn.root, 'count')).toEqual(['4 rows']);
-    expect(drawn.warnings).toEqual([]);
-  });
 });
 
 describe('contrast (decision 19)', () => {
@@ -628,8 +605,8 @@ describe('contrast (decision 19)', () => {
       { card: 'sticky', color },
       20,
     ]),
-    ['light', { card: 'light' }, 30],
-    ['dark', { card: 'dark' }, 30],
+    ['light', { card: 'light' }, 28],
+    ['dark', { card: 'dark' }, 28],
     // The compact card draws only the chip's name and the title.
     ['compact', { card: 'compact' }, 2],
   ];
@@ -639,7 +616,7 @@ describe('contrast (decision 19)', () => {
       {
         title: 'checkout_started',
         text: 'Sent when the **checkout** opens, see `cart` and [the policy](https://example.com).\n\n- first\n- second',
-        textAfter: 'A `remark` under the rows.',
+        details: 'A `remark` under the rows.',
         rows: [
           { key: '## Request', value: '', type: '', required: '' },
           { key: 'source', value: '{cart}', type: 'string', required: 'yes' },

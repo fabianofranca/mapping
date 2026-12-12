@@ -49,7 +49,7 @@ import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
 /** The `formatVersion` of the bundled notes library: it declares `mentions` (39) and nothing newer, so it stays at 39 while the current version moves on. */
-const NOTES_FORMAT_VERSION = 39;
+const NOTES_FORMAT_VERSION = 41;
 
 const ROOT = join(__dirname, '../../libraries/notes');
 
@@ -136,13 +136,14 @@ describe('package libraries/notes', () => {
     });
   });
 
-  it('the note fields, in order: title, text, rows, textAfter, links, card, color, accent, icon, author, width, height; none required', () => {
+  it('the note fields, in order: title, tags, text, rows, details, links, card, color, accent, icon, author, width, height; none required', () => {
     const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
     expect(type.fields.map((f) => f.key)).toEqual([
       'title',
+      'tags',
       'text',
       'rows',
-      'textAfter',
+      'details',
       'links',
       'card',
       'color',
@@ -154,13 +155,13 @@ describe('package libraries/notes', () => {
     ]);
     for (const field of type.fields) expect(field.required, field.key).toBeUndefined();
     const field = (key: string) => type.fields.find((f) => f.key === key)!;
-    expect(field('textAfter')).toMatchObject({ type: 'string', label: 'Text after' });
+    expect(field('details')).toMatchObject({ type: 'string', label: 'Details' });
     expect(field('color')).toMatchObject({
-      type: 'enum',
+      type: 'color',
       label: 'Color',
-      options: ['yellow', 'blue', 'green', 'pink', 'orange', 'gray'],
+      default: '#FFF1A8',
+      swatches: ['#FFF1A8', '#D6E8FF', '#D7F5DC', '#FFD9E8', '#FFE0C2', '#E9EAEC'],
     });
-    expect('default' in field('color')).toBe(false);
     for (const key of ['width', 'height']) {
       expect(field(key), key).toMatchObject({ type: 'number' });
       expect('default' in field(key), key).toBe(false);
@@ -168,11 +169,10 @@ describe('package libraries/notes', () => {
     expect(field('width').label).toBe('Width');
     expect(field('height').label).toBe('Height');
     const rows = field('rows');
+    expect(rows).toMatchObject({ customColumns: true, sections: true });
     expect(rows.type === 'table' && rows.columns).toMatchObject([
-      { key: 'key', type: 'string', required: true },
+      { key: 'key', type: 'string' },
       { key: 'value', type: 'string' },
-      { key: 'type', type: 'string' },
-      { key: 'required', type: 'enum' },
     ]);
   });
 
@@ -200,7 +200,7 @@ describe('applyBundledLibrary', () => {
     expect(applied.project.specializations).toEqual([
       expect.objectContaining({
         id: 'notes',
-        version: 12,
+        version: 13,
         file: 'specs/notes/notes.spec.json',
       }),
     ]);
@@ -255,7 +255,7 @@ function notesV2(): Spec {
   return parsed.spec;
 }
 
-describe('update of the notes library from version 1 to 12', () => {
+describe('update of the notes library from version 1 to 13', () => {
   function withV1(): Project {
     let p = applySpecialization(project(), notesV1(), { newId: () => 'LN' });
     p = createMarking(p, {
@@ -295,7 +295,7 @@ describe('update of the notes library from version 1 to 12', () => {
   it('updates: the version goes up and the note moves to the English ids with its text', () => {
     const p = withV1();
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 12 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 13 });
     expect(next.layers.map((l) => l.id)).toEqual(p.layers.map((l) => l.id));
     const note = next.annotations.find((a) => a.id === 'AN1')!;
     expect(note.type).toEqual({ specId: NOTES_ID, typeId: 'note' });
@@ -325,9 +325,10 @@ describe('Note type', () => {
   // As the app hands the values: every field present, empty ones null.
   const empty = {
     title: null,
+    tags: null,
     text: null,
     rows: null,
-    textAfter: null,
+    details: null,
     links: null,
     card: null,
     color: null,
@@ -372,7 +373,7 @@ describe('Note type', () => {
     expect(catalog.get(NOTES_ID)?.byType.has('tabela')).toBe(false);
   });
 
-  it('an empty note is valid; a row with no key is the only issue', () => {
+  it('an empty note is valid, and so is an empty row (no column is required)', () => {
     let p = notesProject();
     p = createMarking(p, {
       id: 'T1',
@@ -389,9 +390,7 @@ describe('Note type', () => {
     });
     expect(getAnnotationIssues(p, 'AT1')).toEqual([]);
     p = addTableRow(p, 'AT1', 'rows', 'R1');
-    expect(getAnnotationIssues(p, 'AT1')).toEqual([
-      { code: 'required-empty', key: 'rows', rowId: 'R1', column: 'key' },
-    ]);
+    expect(getAnnotationIssues(p, 'AT1')).toEqual([]);
   });
 
   it('draws the title and one row per record, key on the left and value on the right', () => {
@@ -442,12 +441,12 @@ describe('Note type', () => {
     ]);
   });
 
-  it('the order is title, text, rows, text after', () => {
+  it('the order is title, text, rows, details', () => {
     const { root } = draw({
       title: 'Title',
       text: 'Before',
       rows: [{ key: 'k', value: 'v' }],
-      textAfter: 'After',
+      details: 'After',
     });
     const texts = collectTexts(root);
     expect(texts.map((t) => t.text)).toEqual(['Title', 'Before', 'k', 'v', 'After']);
@@ -457,24 +456,24 @@ describe('Note type', () => {
     expect(ys[4]).toBeGreaterThan(ys[2]!);
   });
 
-  it('text and text after alone: each is drawn when it has a value', () => {
+  it('text and details alone: each is drawn when it has a value', () => {
     expect(collectTexts(draw({ text: 'Only text' }).root).map((t) => t.text)).toEqual([
       'Only text',
     ]);
-    expect(
-      collectTexts(draw({ textAfter: 'Only after' }).root).map((t) => t.text),
-    ).toEqual(['Only after']);
+    expect(collectTexts(draw({ details: 'Only after' }).root).map((t) => t.text)).toEqual(
+      ['Only after'],
+    );
   });
 
   it.each(Object.entries(NOTE_COLORS))(
     '%s: the fill and every text use the pair of the decision',
     (color, [fill, text]) => {
       const { root } = draw({
-        color,
+        color: fill,
         title: 'T',
         text: 'x',
         rows: [{ key: 'k', value: 'v' }],
-        textAfter: 'y',
+        details: 'y',
       });
       expect(root.fills).toEqual([{ type: 'solid', color: fill }]);
       const texts = collectTexts(root);
@@ -484,20 +483,20 @@ describe('Note type', () => {
     },
   );
 
-  it('an empty color draws yellow, and the field has no default', () => {
+  it('an empty color draws yellow, and the field default is the yellow', () => {
     const { root } = draw({ title: 'T', text: 'x' });
     expect(root.fills).toEqual([{ type: 'solid', color: '#FFF1A8' }]);
     expect(collectTexts(root)[0]!.node.fills).toEqual([
       { type: 'solid', color: '#3B3200' },
     ]);
     const field = type.fields.find((f) => f.key === 'color')!;
-    expect('default' in field).toBe(false);
+    expect(field).toMatchObject({ default: '#FFF1A8' });
   });
 
   it('the color is the same in every drawing mode', () => {
     for (const mode of ['light', 'dark']) {
       let p = setContainerDrawingMode(noteProject(), 'I1', { mode });
-      p = setFieldValue(p, 'AT1', 'color', 'blue');
+      p = setFieldValue(p, 'AT1', 'color', '#D6E8FF');
       const { values } = drawingValues(
         p,
         p.annotations.find((a) => a.id === 'AT1')!,
@@ -539,8 +538,7 @@ describe('Catalog with the Note', () => {
       title: 'Title',
       text: 'Write your comment here.',
       rows: null,
-      textAfter: null,
-      color: null,
+      details: null,
     });
     expect(findEntry(catalog, 'tabela')).toBeUndefined();
   });
@@ -548,7 +546,7 @@ describe('Catalog with the Note', () => {
   it('the fields reach the Catalog with the rows column', () => {
     expect(entry.fields.find((f) => f.key === 'rows')).toMatchObject({
       type: 'table',
-      columns: [{ key: 'key' }, { key: 'value' }, { key: 'type' }, { key: 'required' }],
+      columns: [{ key: 'key' }, { key: 'value' }],
     });
   });
 
@@ -982,9 +980,9 @@ describe('Decorative notes types: the specialization', () => {
     }
   });
 
-  it('is version 12 at formatVersion 39 (the notes library does not follow the current one), with the three types after the text', () => {
+  it('is version 13 at formatVersion 41, with the three types after the text', () => {
     const spec = notesV2();
-    expect(spec.version).toBe(12);
+    expect(spec.version).toBe(13);
     expect(spec.formatVersion).toBe(NOTES_FORMAT_VERSION);
     expect(layerTypes().map((t) => t.id)).toEqual([
       'note',
@@ -995,12 +993,12 @@ describe('Decorative notes types: the specialization', () => {
     ]);
   });
 
-  it('the note title, text and text after accept mentions; no other field does', () => {
+  it('the note title, text and details accept mentions; no other field does', () => {
     const withMentions = (id: string) =>
       typeOf(id)!
         .fields.filter((f) => f.type === 'string' && f.mentions === true)
         .map((f) => f.key);
-    expect(withMentions('note')).toEqual(['title', 'text', 'textAfter']);
+    expect(withMentions('note')).toEqual(['title', 'text', 'details']);
     for (const id of ['text', 'frame', 'bracket', 'line'])
       expect(withMentions(id), id).toEqual([]);
   });
@@ -1088,7 +1086,7 @@ describe('Decorative notes types: the specialization', () => {
     expect(impact.losses).toEqual([]);
     expect(impact.pending).toEqual([]);
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 12 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 13 });
     const text = next.annotations.find((a) => a.id === 'AT1')!;
     expect(text.type).toEqual({ specId: NOTES_ID, typeId: 'text' });
     expect(text.values).toMatchObject({ text: 'Label' });
@@ -1336,9 +1334,9 @@ const PORTUGUESE_IDS = [
 ];
 
 describe('English ids of the notes library', () => {
-  it('the package validates at formatVersion 39', () => {
+  it('the package validates at formatVersion 41', () => {
     const spec = notesV2();
-    expect(spec).toMatchObject({ id: 'notes', version: 12, formatVersion: 39 });
+    expect(spec).toMatchObject({ id: 'notes', version: 13, formatVersion: 41 });
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
@@ -1382,10 +1380,11 @@ describe('English ids of the notes library', () => {
     }
   });
 
-  it('declares one migration from each earlier version 1..7 to 12', () => {
-    expect(notesV2().migrations?.map((m) => [m.from, m.to])).toEqual(
-      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
-    );
+  it('declares one migration from each earlier version 1..7 to 10 and 10..12 to 13', () => {
+    expect(notesV2().migrations?.map((m) => [m.from, m.to])).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
+      ...[10, 11, 12].map((from) => [from, 13]),
+    ]);
   });
 });
 
