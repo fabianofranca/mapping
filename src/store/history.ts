@@ -65,9 +65,14 @@ export interface ApplyOptions {
 /** The options of a project-wide action (a library update, a style edit, a pack deletion): no edits are recorded. */
 export const PROJECT_WIDE: ApplyOptions = { recordEdits: false };
 
+/** The options of a geometry action (a resize by field writes the size into an annotation): no edit is recorded. */
+export const GEOMETRY_ONLY: ApplyOptions = { recordEdits: false };
+
 export interface GestureOptions {
   /** The final operation of the gesture (it settles); the other previews do not. */
   readonly final?: boolean;
+  /** `false` when the gesture is geometry (a drag, a resize): it never marks anyone as the editor. Default `true`. */
+  readonly recordEdits?: boolean;
 }
 
 /** A history entry: the project from before the transition and its effect. */
@@ -510,7 +515,7 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
         base,
         deps.layout,
         final,
-        at === null ? undefined : stampAt(at, true),
+        at === null ? undefined : stampAt(at, options.recordEdits !== false),
       );
       if (!result.ok) return result;
       gestureAt = at;

@@ -26,7 +26,7 @@ import { ModelError } from '../model/errors';
 import { pathText, toPath } from '../model/objectPath';
 import { crossProjectNeeds, type CrossProjectNeed } from '../model/crossProjectPaste';
 import * as paste from '../model/pasteItems';
-import { PROJECT_WIDE } from './history';
+import { GEOMETRY_ONLY, PROJECT_WIDE } from './history';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
@@ -421,10 +421,12 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     if (!last) return { ok: false, error: 'no-project' };
     const result = store.updateGesture((base) => settledAfterLayout(base, last, op), {
       final: true,
+      recordEdits: false,
     });
     if (result.ok) return result;
     store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)), {
       final: true,
+      recordEdits: false,
     });
     return result;
   };
@@ -1091,6 +1093,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               rectOptions(p, markingId),
               resized,
             ) ?? mainResized(p, markingId, rect, rectOptions(p, markingId)),
+          GEOMETRY_ONLY,
         ),
       ),
     /** Fine adjustment from the panel: the value is limited by the rules (see `adjustMarkingRect`). */
@@ -1107,6 +1110,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               rectOptions(p, markingId),
               adjusted,
             ) ?? adjusted(p, markingId, field, value),
+          GEOMETRY_ONLY,
         ),
       ),
     moveMarking: (markingId: string, dx: number, dy: number) =>
