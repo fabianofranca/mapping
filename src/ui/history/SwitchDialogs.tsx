@@ -16,6 +16,7 @@ import { useOptionalEditor } from '../EditorContext';
 import { branchNameMessage } from './branchNameMessage';
 import { refusalText, switchFailureText } from './branchText';
 import { CommitDialog } from './CommitDialog';
+import { useSubjects } from './DeleteBranchDialog';
 import { Command, shellWord } from './MergeInTerminalDialog';
 
 // The switch dialogs (stage #5063, BR4, decisions 3, 5, 7 and 10). The caller (the picker, the notice's
@@ -407,24 +408,28 @@ function moreText(commits: DetachedCommits): string | null {
 }
 
 function DetachedBody({
+  history,
   commits,
   name,
   setName,
   message,
 }: {
+  readonly history: GitHistory;
   readonly commits: DetachedCommits;
   readonly name: string;
   readonly setName: (value: string) => void;
   readonly message: string | null;
 }) {
   const more = moreText(commits);
+  const shown = commits.hashes.slice(0, LISTED);
+  const subjects = useSubjects(history, shown);
   return (
     <div class="switch-dialog" data-switch-dialog="detached">
       <p>{t('history.switch.detached.body')}</p>
       <ul class="commit-files" role="list">
-        {commits.hashes.slice(0, LISTED).map((hash) => (
+        {shown.map((hash) => (
           <li key={hash} class="commit-file" data-switch-commit={hash}>
-            {shortHash(hash)}
+            <code>{shortHash(hash)}</code> {subjects.get(hash) ?? ''}
           </li>
         ))}
       </ul>
@@ -480,7 +485,7 @@ function DetachedDialog({
         </>
       }
     >
-      <DetachedBody commits={commits} name={name} setName={setName} message={message} />
+      <DetachedBody history={history} commits={commits} name={name} setName={setName} message={message} />
       <Failure text={flow.failure} />
     </Dialog>
   );

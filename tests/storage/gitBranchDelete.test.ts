@@ -406,3 +406,79 @@ describe('Undo', () => {
     );
   });
 });
+
+/** A root where writing `.git/config` fails with a `SecurityError` (reading it still works). */
+function configWriteRefused(dir: DirectoryHandleLike, inGit = false): DirectoryHandleLike {
+  return new Proxy(dir, {
+    get(target, prop) {
+      if (prop === 'getFileHandle') {
+        return async (name: string, options?: { create?: boolean }) => {
+          const handle = await target.getFileHandle(name, options);
+          if (!inGit || name !== 'config') return handle;
+          return new Proxy(handle, {
+            get(h, key) {
+              if (key === 'createWritable') {
+                return () =>
+                  Promise.reject(
+                    new DOMException(
+                      'An attempt was made to break through the security policy of the user agent.',
+                      'SecurityError',
+                    ),
+                  );
+              }
+              const value = Reflect.get(h, key, h) as unknown;
+              return typeof value === 'function'
+                ? (value as (...args: unknown[]) => unknown).bind(h)
+                : value;
+            },
+          });
+        };
+      }
+      if (prop === 'getDirectoryHandle') {
+        return async (name: string, options?: { create?: boolean }) =>
+          configWriteRefused(
+            await target.getDirectoryHandle(name, options),
+            !inGit && name === '.git',
+          );
+      }
+      const value = Reflect.get(target, prop, target) as unknown;
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
+describe('the config write Chrome refuses (#5063 finding 1.2)', () => {
+  const withSection = (f: GitFixture) => {
+    f.git('branch', 'x', 'HEAD~1');
+    f.git('config', 'branch.x.description', 'kept');
+  };
+
+  it('opens the config that exists without create: the delete goes through, the section is gone', async () => {
+    const s = await setup(withSection);
+    const plan = await planOf(chromeGitPolicy(s.root), 'x');
+    const done = await remove(s, plan);
+    expect(done.ok).toBe(true);
+    await onDisk(s);
+    expect(tryGit(s.fixture, 'rev-parse', '--verify', 'refs/heads/x')).toBe(false);
+    expect(tryGit(s.fixture, 'config', '--get-regexp', '^branch\\.x\\.')).toBe(false);
+    expect(s.fixture.git('fsck', '--strict').length).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a config write that is refused leaves the ref, the reflog and the section as they were', async () => {
+    const s = await setup(withSection);
+    const plan = await planOf(chromeGitPolicy(s.root), 'x');
+    const configBefore = readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8');
+    await expect(remove(s, plan, configWriteRefused(s.root))).rejects.toThrow();
+    await onDisk(s);
+    expect(s.fixture.git('rev-parse', 'x').trim()).toBe(plan.tip);
+    expect(existsSync(join(s.fixture.dir, '.git', 'logs', 'refs', 'heads', 'x'))).toBe(
+      true,
+    );
+    expect(readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8')).toBe(
+      configBefore,
+    );
+    expect(existsSync(join(s.fixture.dir, '.git', 'index.lock'))).toBe(false);
+  });
+});

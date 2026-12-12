@@ -81,7 +81,7 @@ export interface SwitchEnv {
   readonly now?: () => RefClock;
 }
 
-/** A commit only the detached `HEAD` reaches (`hash` and its subject), newest first. */
+/** The commits only the detached `HEAD` reaches, newest first (the dialog reads each subject from the repository). */
 export interface DetachedCommits {
   readonly hashes: readonly string[];
   /** The list stopped at the cap, or the history was cut: there may be more. */

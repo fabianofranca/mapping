@@ -63,6 +63,15 @@ describe('the status bar branch item', () => {
     expect(item()?.textContent).toContain('Detached at bbbbbbb');
   });
 
+  it('gives way to the build item in a narrow bar: it shrinks with an ellipsis (finding V.2)', () => {
+    const history = fakeHistory();
+    history.set.branch({ ref: null, name: null, hash: HASHES[1] });
+    mocks.history = history;
+    bar();
+    expect(item()?.classList.contains('status-item-s')).toBe(true);
+    expect(item()?.querySelector('.status-item-text')).not.toBeNull();
+  });
+
   it('opens the same picker on a click', () => {
     mocks.history = fakeHistory();
     bar();

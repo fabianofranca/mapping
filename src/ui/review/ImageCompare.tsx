@@ -35,15 +35,16 @@ function BitmapCanvas({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !bitmap) return;
+    // A bitmap the display map released meanwhile (`close()` after the next frame) has no size: draw
+    // nothing instead of throwing `InvalidStateError` from this effect (finding 4.2).
+    if (bitmap.width === 0 && bitmap.height === 0) return;
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
-    let ctx: CanvasRenderingContext2D | null = null;
     try {
-      ctx = canvas.getContext('2d');
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
     } catch {
-      // No 2D canvas (test environment): the reserved space stays.
+      // No 2D canvas (test environment) or a bitmap closed since the check: the reserved space stays.
     }
-    ctx?.drawImage(bitmap, 0, 0);
   }, [bitmap]);
   if (!bitmap) {
     return (

@@ -20,7 +20,7 @@ import { Command } from './MergeInTerminalDialog';
 const LISTED = 10;
 const ignore = (): void => undefined;
 
-function useSubjects(
+export function useSubjects(
   history: GitHistory,
   hashes: readonly string[],
 ): ReadonlyMap<string, string> {

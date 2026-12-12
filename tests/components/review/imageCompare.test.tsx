@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locale } from '../../../src/store/settings';
 import { ImageCompare } from '../../../src/ui/review/ImageCompare';
 
@@ -9,6 +9,33 @@ beforeEach(() => {
   locale.value = 'en-US';
 });
 afterEach(cleanup);
+
+describe('ImageCompare — a released bitmap (finding 4.2)', () => {
+  const closed = { width: 0, height: 0, close: () => undefined } as unknown as ImageBitmap;
+  const open = { width: 4, height: 3, close: () => undefined } as unknown as ImageBitmap;
+
+  it('draws nothing from a closed bitmap and does not throw', () => {
+    const draw = vi.fn(() => {
+      throw new DOMException('The image source is detached', 'InvalidStateError');
+    });
+    const spy = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage: draw } as unknown as CanvasRenderingContext2D);
+    expect(() =>
+      render(
+        <ImageCompare
+          before={{ status: 'ready', bitmap: closed }}
+          after={{ status: 'ready', bitmap: open }}
+          beforeName="a.png"
+          afterName="b.png"
+        />,
+      ),
+    ).not.toThrow();
+    // The closed side never reaches drawImage; the open one throws inside the guard.
+    expect(draw).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+});
 
 describe('ImageCompare', () => {
   it('slide: the handle moves with the arrows; Home shows only the before, End only the after', () => {
