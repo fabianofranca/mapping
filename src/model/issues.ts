@@ -23,6 +23,7 @@ import {
 } from './specLookup';
 import { resolvedValues, styleOf } from './styleResolve';
 import { isRecord } from './isRecord';
+import { unknownTagIds } from './tags';
 import { conditionHolds, shownAt } from './specFieldDisplay';
 import { checkSimpleValue, isEmptyValue } from './typed';
 import {
@@ -57,6 +58,8 @@ export type AnnotationIssueCode =
   | 'unknown-field'
   /** A cell of a custom column that does not fit the column's type (v32); the value stays stored. */
   | 'column-type'
+  /** A tag id of a `tagSet` value that is not a tag of the field's set (v32); the id stays stored. */
+  | 'unknown-tag'
   /** The type (or the specialization) no longer exists. */
   | 'unknown-type'
   /** Typed outside its type's layer, or free in a specialization layer. */
@@ -549,6 +552,9 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
     }
     const problem = checkSimpleValue(field, value);
     if (problem) issues.push({ code: problem, key });
+    else if (field.type === 'tagSet' && unknownTagIds(p, field.set, value).length > 0) {
+      issues.push({ code: 'unknown-tag', key });
+    }
   }
 
   if (a.parentAnnotationId === null) {

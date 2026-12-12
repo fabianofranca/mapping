@@ -130,6 +130,7 @@ function checkedField(
   at: string,
 ): JsonValue {
   if (field.type === 'ref') return fail('style-ref-field', at);
+  if (field.type === 'tagSet') return fail('style-tag-field', at);
   if (field.type === 'object') return checkedObject(field, value, newId, at);
   if (field.type === 'table') return checkedRows(field, value, newId, at);
   const problem = checkSimpleValue(field, value);
@@ -214,6 +215,7 @@ function checkedValues(
   for (const [key, value] of Object.entries(values)) {
     const field = fieldOf(type, key) ?? fail('unknown-field', key);
     if (field.type === 'ref') fail('style-ref-field', key);
+    if (field.type === 'tagSet') fail('style-tag-field', key);
     if (isEmptyStored(value, field)) continue;
     result[key] = checkedValue(field, value, newId, columns);
   }

@@ -1467,6 +1467,23 @@ v32 adds one optional key, **`columns`**, to each annotation (`annotations[]`) a
 
 **Why the version changes.** The schema of an older app strips unknown keys, so it would delete the user's columns on save without a trace. With v32 it opens the project read-only instead.
 
+### Tags (`tags`, v32)
+
+v32 also adds an optional key at the root of `mapping.json`, **`tags`**: the tags of the project's tag sets, written after `iconPacks` and before `pages`. A **tag set** is the name a `tagSet` field of a specialization cites in its `set`; a set has no entity (it exists while a field cites it or a tag holds it).
+
+```json
+"tags": [
+  { "id": "…", "set": "topics", "name": "Urgent", "color": "#D32F2F" },
+  { "id": "…", "set": "topics", "name": "Later", "color": "#1976D2", "icon": "check", "description": "…" }
+]
+```
+
+- **Fields.** `id` (unique), `set` (`[a-z0-9][a-z0-9-]*`), `name`, `color` (`#RRGGBB`), and the optional `icon` (an `icon` value: a name of the library's set or `<pack>:<name>`) and `description`, written in that order and only when set. An empty list or an absent key means no tags; an empty list is never written.
+- **Name.** Trimmed, not empty and unique in its set without regard to case; the same name may exist in two sets.
+- **The value.** A `tagSet` field's value in an annotation's `values` is a list of tag ids, unique, in the order they were added, never written empty. An id that is not a tag of the field's set stays stored and is the `unknown-tag` pending item (nothing is lost; the tags of a project that the value came from, for instance, are not in this one).
+- **Operations** (`src/model/tags.ts`): create (the color is the first palette color the set does not use, starting over when all are used), assign, unassign, rename (to a name another tag of the set already has it merges: that tag's markings move to the existing tag, with no duplicates, and the renamed one leaves the set), recolor, icon, description, and delete (removes the id from every value). The usage count is the number of annotations whose value holds the id.
+- **Invariants** (reported, never repaired): `tags-id`, `tags-set`, `tags-name`, `tags-color`, `tags-icon`.
+
 ### Migration v31 → v32
 
 Adds nothing: the keys are absent. The file only gets the number bumped on save (in folder mode the original goes first to `backups/`, as in any migration).
