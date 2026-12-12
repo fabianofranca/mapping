@@ -18,14 +18,14 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ### `libraries/notes/`
 
-**What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not. The note's title, text and text after accept mentions: typing `@` opens the project's people (library version 9).
+**What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not. The note's title, text and details accept mentions: typing `@` opens the project's people (library version 9).
 
 **How to open.** It ships with the app and is applied by itself to every new project. To see the design and the documentation without a project: **Open library** on the home screen and pick the folder. With a project open: **Catalog** (`Ctrl+Shift+9`), **Components** tab, **Notes** library; in the **Palette** tab, **Add**.
 
 **What you can see.**
 
 - The floating marking: the note sits on top of everything, belongs to no screen and does not move with it (`floating` on the `note` type).
-- The note (`note`): fields `title`, `text`, `rows` (a table of the `key` and `value` columns, drawn row by row by the `repeat` node), `textAfter` and `color` (`yellow`, `blue`, `green`, `pink`, `orange`, `gray`), a card with a shadow. A part with no value takes no room, so a note with only rows is a table.
+- The note (`note`): fields `title`, `tags`, `text`, `rows` (a table whose columns are `key` and `value` by default, or the note's own, with section rows; drawn row by row by the `repeat` node), `details` and `color` (any color; the palette offers six pastel tones), a card with a shadow. A part with no value takes no room, so a note with only rows is a table.
 - The text (`text`, not floating): `family` (a font token of an applied library or a family stack), `align` (`start`, `center`, `end`) and `color` by token name or `#RRGGBB`, read by `$tokenNamed`.
 - One document per type (`docs/note.md`, `docs/text.md`) and one named example on each type.
 - Simple sizing: `size`, `minSize` and `sizing` with `fill`; conditions with `$has` to hide the empty title.
