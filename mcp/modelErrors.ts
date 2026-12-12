@@ -140,6 +140,9 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'tag-name-empty': 'the tag name is empty',
   'tag-name-taken': 'another tag of the set already has that name (case-insensitive)',
   'last-column': 'a table keeps at least one column',
+  'not-sections-table':
+    'the field is not a table that allows section rows (`sections: true`)',
+  'section-title-empty': 'the section title is empty',
 };
 
 /** Hint about the next step for the model errors that have one. */

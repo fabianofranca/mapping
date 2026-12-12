@@ -1,14 +1,17 @@
 import {
   fieldLabel,
   getBacklinks,
+  isCustomColumnsField,
   objectCellSummary,
   refsBrokenBy,
   removeTableRow,
   resolvedValues,
+  tableColumnsOf,
   tableRows,
   typeOfAnnotation,
   type Annotation,
   type Project,
+  type ResolvedColumn,
   type RowParent,
   type SpecField,
   type TableRow,
@@ -23,6 +26,8 @@ import { RefCell, refCellText } from '../RefCell';
 import { FieldStyleNote } from '../StyleField';
 import { displayTexts, issueMessage } from '../typedText';
 import { useIssuesOf } from '../useIssues';
+import { t } from '../../i18n';
+import { customTableField, type ColumnControls } from './ColumnMenu';
 import { TableEditor } from './TableEditor';
 import type { ObjectCellContext, SubTableCell, TableGridProps } from './TableGrid';
 
@@ -69,6 +74,58 @@ export function styledTableRows(
   return {
     rows: tableRows(followsStyle ? values.value : annotation.values?.[field.key]),
     followsStyle,
+  };
+}
+
+/**
+ * What edits the columns and sections of a `customColumns` table of the annotation (stage #5100, A4): each call is
+ * one store action over the annotation's own list (a styled annotation that changes a column writes its own, decision 16).
+ */
+function columnControlsOf(
+  annotationId: string,
+  field: TableFieldDef,
+  columns: readonly ResolvedColumn[],
+  actions: Actions,
+): ColumnControls {
+  const holder = { annotationId } as const;
+  return {
+    columns,
+    sections: field.sections === true,
+    onAdd: () => actions.addColumn(holder, field.key),
+    onRename: (id, name) => actions.renameColumn(holder, field.key, id, name),
+    onType: (id, type) => actions.retypeColumn(holder, field.key, id, type),
+    onMove: (id, index) => actions.moveColumn(holder, field.key, id, index),
+    onRemove: (id) => actions.removeColumn(holder, field.key, id),
+    onSectionTitle: (rowId, title) =>
+      actions.setSectionTitle(annotationId, field.key, rowId, title),
+  };
+}
+
+/** The resolved columns of a `customColumns` table and what draws and edits them (none for any other table). */
+function customProps(
+  project: Project,
+  annotation: Annotation,
+  field: TableFieldDef,
+  actions: Actions,
+  chrome: 'field' | 'pane',
+) {
+  if (!isCustomColumnsField(project, annotation, field.key)) return undefined;
+  const columns = tableColumnsOf(project, annotation, field.key).columns;
+  return {
+    field: customTableField(field, columns),
+    props: {
+      columnControls: columnControlsOf(annotation.id, field, columns, actions),
+      editColumns: chrome === 'pane',
+      onAddSection: (afterRowId?: string) => {
+        const added = actions.addSection(
+          annotation.id,
+          field.key,
+          t('typed.sectionNewTitle'),
+          afterRowId,
+        );
+        return added.ok ? added.value : undefined;
+      },
+    },
   };
 }
 
@@ -195,10 +252,15 @@ export function BoundTable({
     (i) => i.key === rootKey && i.rowId !== undefined,
   );
   const resolved = typeOfAnnotation(project, annotation);
+  // A `customColumns` table draws the columns it resolves to (its own, its style's or the declared ones).
+  const custom = level
+    ? undefined
+    : customProps(project, annotation, field, actions, chrome);
 
   return (
     <TableEditor
-      field={field}
+      field={custom?.field ?? field}
+      {...custom?.props}
       {...nestedProps(level)}
       rows={rows}
       readOnly={readOnly || followsStyle}
@@ -226,7 +288,9 @@ export function BoundTable({
       renderObjectCell={(cell) => <ObjectSummaryCell project={project} cell={cell} />}
       onAddRow={() => actions.addTableRow(annotation.id, rootKey, parent).ok}
       onSetCell={(rowId, column, value) =>
-        actions.setTableCell(annotation.id, rootKey, rowId, column, value)
+        custom
+          ? actions.setColumnCell(annotation.id, rootKey, rowId, column, value)
+          : actions.setTableCell(annotation.id, rootKey, rowId, column, value)
       }
       onMoveRow={(rowId, to) => actions.moveTableRow(annotation.id, rootKey, rowId, to)}
       onRemoveRow={(rowId) => actions.removeTableRow(annotation.id, rootKey, rowId)}

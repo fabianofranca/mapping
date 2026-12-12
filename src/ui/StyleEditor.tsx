@@ -3,6 +3,8 @@ import { t } from '../i18n';
 import {
   fieldLabel,
   isLinkedField,
+  SECTION_KEY,
+  styleColumnsOf,
   styleState,
   styleableFields,
   type JsonValue,
@@ -19,6 +21,7 @@ import type { ActionResult } from '../store/history';
 import { IconButton } from './controls';
 import { useEditor } from './EditorContext';
 import { SimpleEditor, StringEditor, type SimpleEditorProps } from './FieldEditors';
+import { customTableField, type ColumnControls } from './table/ColumnMenu';
 import { TableEditor } from './TableField';
 import { TypedForm } from './TypedForm';
 
@@ -84,6 +87,16 @@ export function StyleEditor({
           readOnly={readOnly}
           iconSet={iconSet}
           iconPacks={project.iconPacks}
+          columns={
+            field.type === 'table' && field.customColumns === true
+              ? styleControls(
+                  style.id,
+                  field,
+                  styleColumnsOf(project, style, field.key),
+                  actions,
+                )
+              : undefined
+          }
           onWrite={(next) => write(field.key, next)}
         />
       ))}
@@ -108,7 +121,31 @@ export function StyleEditor({
   );
 }
 
+type Actions = ReturnType<typeof useEditor>['actions'];
+
+/** The controls of a style's `customColumns` table: the same menus as the Table window, writing `Style.columns` (decision 20 of #5100). */
+function styleControls(
+  styleId: string,
+  field: Extract<SpecField, { type: 'table' }>,
+  columns: ColumnControls['columns'],
+  actions: Actions,
+): ColumnControls {
+  const holder = { styleId } as const;
+  return {
+    columns,
+    sections: field.sections === true,
+    onAdd: () => actions.addColumn(holder, field.key),
+    onRename: (id, name) => actions.renameColumn(holder, field.key, id, name),
+    onType: (id, type) => actions.retypeColumn(holder, field.key, id, type),
+    onMove: (id, index) => actions.moveColumn(holder, field.key, id, index),
+    onRemove: (id) => actions.removeColumn(holder, field.key, id),
+    // A section row's title is a row value of the style: the table rewrites it (`TableValue`).
+    onSectionTitle: () => ({ ok: true, value: undefined }),
+  };
+}
+
 interface FieldRowProps {
+  readonly columns?: ColumnControls | undefined;
   readonly field: SpecField;
   readonly value: JsonValue | undefined;
   readonly invalid: boolean;
@@ -126,6 +163,7 @@ function StyleFieldRow({
   readOnly,
   iconSet,
   iconPacks,
+  columns,
   onWrite,
 }: FieldRowProps) {
   const id = useId();
@@ -155,7 +193,13 @@ function StyleFieldRow({
         )}
       </div>
       {field.type === 'table' ? (
-        <TableValue field={field} value={value} readOnly={readOnly} onWrite={onWrite} />
+        <TableValue
+          field={field}
+          value={value}
+          readOnly={readOnly}
+          columns={columns}
+          onWrite={onWrite}
+        />
       ) : field.type === 'object' ? (
         <ObjectValue field={field} value={value} readOnly={readOnly} onWrite={onWrite} />
       ) : (
@@ -214,16 +258,43 @@ interface TableValueProps {
   readonly field: Extract<SpecField, { type: 'table' }>;
   readonly value: JsonValue | undefined;
   readonly readOnly: boolean;
+  readonly columns?: ColumnControls | undefined;
   readonly onWrite: (next: JsonValue | null) => ActionResult;
 }
 
 /** A table's rows in the style: add, edit a cell, move and remove (each one write of the whole value). */
-function TableValue({ field, value, readOnly, onWrite }: TableValueProps) {
+function TableValue({ field, value, readOnly, columns, onWrite }: TableValueProps) {
   const rows = rowsOf(value);
   const write = (next: readonly TableRow[]) => onWrite(next.length === 0 ? null : next);
+  const controls: ColumnControls | undefined = columns && {
+    ...columns,
+    onSectionTitle: (rowId, title) =>
+      title.trim() === ''
+        ? { ok: false, error: 'section-title-empty' }
+        : write(
+            rows.map((row) =>
+              row._id === rowId ? { ...row, [SECTION_KEY]: title.trim() } : row,
+            ),
+          ),
+  };
   return (
     <TableEditor
-      field={field}
+      field={controls ? customTableField(field, controls.columns) : field}
+      {...(controls
+        ? {
+            columnControls: controls,
+            editColumns: true,
+            onAddSection: (afterRowId?: string) => {
+              const id = crypto.randomUUID();
+              const at = rows.findIndex((r) => r._id === afterRowId) + 1;
+              const section = { _id: id, [SECTION_KEY]: t('typed.sectionNewTitle') };
+              const spot = afterRowId === undefined || at === 0 ? rows.length : at;
+              return write([...rows.slice(0, spot), section, ...rows.slice(spot)]).ok
+                ? id
+                : undefined;
+            },
+          }
+        : {})}
       rows={rows}
       readOnly={readOnly}
       onAddRow={() => write([...rows, { _id: crypto.randomUUID() }]).ok}

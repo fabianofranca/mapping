@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import {
   fieldLabel,
+  isSectionRow,
   type JsonValue,
   type RowParent,
   type SpecColumn,
@@ -21,7 +22,7 @@ import {
   type TableWidthScope,
 } from '../../store/tableColumns';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
-import { Button } from '../controls';
+import { Button, Choice, TextField } from '../controls';
 import {
   useDetailsExtension,
   type DetailsExtension,
@@ -41,6 +42,7 @@ import {
   SELECT_ARROW,
   type TextMeasure,
 } from './columnFit';
+import { ColumnMenu, type ColumnControls } from './ColumnMenu';
 import { ColumnResizer } from './ColumnResizer';
 
 // The grid of a `table` field: the numbered # column, the drag handle, in-cell editing, the ⋯ menu
@@ -140,14 +142,28 @@ export interface TableGridProps {
   readonly gridRef?: RefObject<HTMLDivElement | null>;
   /** Where focus goes when the confirmation closes and no row is left (the "+ Row" button). */
   readonly emptyFocus?: RefObject<HTMLElement | null>;
+  /**
+   * A `customColumns` table (stage #5100, A4): `field` already carries the resolved columns; this adds the column menus,
+   * "+ Column", the `boolean` cells and the editable section rows. Absent: the table is drawn as declared.
+   */
+  readonly columnControls?: ColumnControls;
+  /** `true` where the Table window edits the columns and sections (the menus and "+ Column"; the Details only show them). */
+  readonly editColumns?: boolean;
 }
 
 /** The row's name: its `rowLabel` value, or "Row n". */
 function rowNameOf(field: TableFieldDef, row: TableRow, index: number): string {
   const name = field.rowLabel ? row[field.rowLabel] : null;
+  if (typeof name === 'number') return String(name);
   return typeof name === 'string' && name !== ''
     ? name
     : t('typed.row', { n: index + 1 });
+}
+
+/** The `#` of each row: section rows are not numbered, so the data rows count 1, 2, 3 around them (decision 18). */
+function dataNumbers(rows: readonly TableRow[]): readonly number[] {
+  let n = 0;
+  return rows.map((row) => (isSectionRow(row) ? 0 : ++n));
 }
 
 /**
@@ -261,6 +277,7 @@ export function TableGrid(props: TableGridProps) {
   const requestFocus = useFocusRequest();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const widths = useColumnWidths(props, grid);
+  const numbers = dataNumbers(rows);
 
   /**
    * Focus on closing "References will break" (the row menu closes before the dialog
@@ -291,7 +308,7 @@ export function TableGrid(props: TableGridProps) {
 
   return (
     <>
-      {rows.length === 0 ? (
+      {rows.length === 0 && !props.columnControls ? (
         <p class="muted">{t('typed.noRows')}</p>
       ) : (
         <div
@@ -303,7 +320,13 @@ export function TableGrid(props: TableGridProps) {
         >
           <GridHead ctx={ctx} widths={widths} />
           {rows.map((row, index) => (
-            <GridRow key={row._id} ctx={ctx} row={row} index={index} />
+            <GridRow
+              key={row._id}
+              ctx={ctx}
+              row={row}
+              index={index}
+              number={numbers[index] ?? index + 1}
+            />
           ))}
         </div>
       )}
@@ -366,6 +389,7 @@ function GridHead({
             {fieldLabel(c)}
             {c.required ? t('typed.requiredMark') : ''}
           </span>
+          <HeadMenu ctx={ctx} columnId={c.key} />
           <ColumnResizer
             name={fieldLabel(c)}
             width={widths.widthOf(c.key)}
@@ -392,32 +416,74 @@ function GridHead({
       ) : (
         <span role="columnheader" aria-hidden="true" />
       )}
+      {ctx.props.columnControls && ctx.props.editColumns && (
+        <span class="grid-head-add" role="columnheader">
+          <Button
+            size="sm"
+            class="button-link"
+            disabled={ctx.props.readOnly}
+            onClick={() => ctx.props.columnControls?.onAdd()}
+          >
+            {t('typed.addColumn')}
+          </Button>
+        </span>
+      )}
     </div>
   );
 }
 
-function rowClass(dragging: boolean, added: boolean): string {
-  if (dragging) return 'grid-row is-dragging';
-  return added ? 'grid-row is-added' : 'grid-row';
+/** The menu on a custom column's header (the Table window only). */
+function HeadMenu({
+  ctx,
+  columnId,
+}: {
+  readonly ctx: GridContext;
+  readonly columnId: string;
+}) {
+  const { columnControls, editColumns, readOnly, rows } = ctx.props;
+  const column = columnControls?.columns.find((c) => c.id === columnId);
+  if (!columnControls || !editColumns || !column) return null;
+  return (
+    <ColumnMenu
+      column={column}
+      controls={columnControls}
+      readOnly={readOnly}
+      valueCount={rows.filter((r) => !isSectionRow(r) && hasValue(r[columnId])).length}
+    />
+  );
+}
+
+function hasValue(cell: JsonValue | undefined): boolean {
+  return cell !== undefined && cell !== null && cell !== '';
+}
+
+function rowClass(dragging: boolean, added: boolean, section: boolean): string {
+  const base = section ? 'grid-row grid-section' : 'grid-row';
+  if (dragging) return `${base} is-dragging`;
+  return added ? `${base} is-added` : base;
 }
 
 function GridRow({
   ctx,
   row,
   index,
+  number,
 }: {
   readonly ctx: GridContext;
   readonly row: TableRow;
   readonly index: number;
+  readonly number: number;
 }) {
   const { field, rows, readOnly, rowNote, subTables } = ctx.props;
   const { drag, extra, move } = ctx;
-  const name = rowNameOf(field, row, index);
+  const name = isSectionRow(row)
+    ? String(row._section)
+    : rowNameOf(field, row, number - 1);
   const note = rowNote?.(row);
   const added = extra?.added.has(row._id) === true;
   return (
     <div
-      class={rowClass(drag.state?.from === index, added)}
+      class={rowClass(drag.state?.from === index, added, isSectionRow(row))}
       role="row"
       data-drag-row=""
       data-row-id={row._id}
@@ -434,13 +500,19 @@ function GridRow({
       <span class="grid-cell grid-cell-grip" role="cell">
         {!readOnly && <RowGrip ctx={ctx} index={index} name={name} />}
       </span>
-      <RowNumber ctx={ctx} index={index} name={name} added={added} />
-      {valueColumnsOf(ctx.props).map((column) => (
-        <ValueCell key={column.key} ctx={ctx} row={row} column={column} name={name} />
-      ))}
-      {subTables?.map((s) => (
-        <SubTableButton key={s.key} cell={s} row={row} />
-      ))}
+      {isSectionRow(row) ? (
+        <SectionCells ctx={ctx} row={row} />
+      ) : (
+        <>
+          <RowNumber ctx={ctx} number={number} name={name} added={added} />
+          {valueColumnsOf(ctx.props).map((column) => (
+            <ValueCell key={column.key} ctx={ctx} row={row} column={column} name={name} />
+          ))}
+          {subTables?.map((s) => (
+            <SubTableButton key={s.key} cell={s} row={row} />
+          ))}
+        </>
+      )}
       <span class="grid-cell grid-cell-menu" role="cell">
         {/* With the extension (review), the actions column is left empty: the marker belongs to the field. */}
         {!ctx.ext && <RowMenu ctx={ctx} row={row} index={index} name={name} />}
@@ -476,12 +548,12 @@ function RowGrip({
 
 function RowNumber({
   ctx,
-  index,
+  number,
   name,
   added,
 }: {
   readonly ctx: GridContext;
-  readonly index: number;
+  readonly number: number;
   readonly name: string;
   readonly added: boolean;
 }) {
@@ -497,9 +569,51 @@ function RowNumber({
           <Icon name="plus" />
         </span>
       )}
-      <span class="grid-row-index">{index + 1}</span>
+      <span class="grid-row-index">{number}</span>
       <strong class="grid-row-title">{name}</strong>
     </span>
+  );
+}
+
+/** A section row (decision 19): "§" in the `#` cell, then "Section" and its title, which edits inline, over the value columns. */
+function SectionCells({
+  ctx,
+  row,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+}) {
+  const { columnControls, editColumns, readOnly, subTables } = ctx.props;
+  const span = valueColumnsOf(ctx.props).length + (subTables?.length ?? 0);
+  const title = String(row._section);
+  return (
+    <>
+      <span
+        class="grid-cell grid-cell-num grid-section-mark"
+        role="cell"
+        aria-hidden="true"
+      >
+        {t('typed.sectionMark')}
+      </span>
+      <span
+        class="grid-cell grid-section-title"
+        role="cell"
+        data-focus={`${ctx.props.rootKey ?? ctx.props.field.key}:${row._id}:_section`}
+        style={{ gridColumn: `3 / span ${Math.max(1, span)}` }}
+      >
+        <span class="grid-section-label">{t('typed.section')}</span>
+        {columnControls && editColumns && !readOnly ? (
+          <TextField
+            size="sm"
+            aria-label={t('typed.sectionTitle')}
+            value={title}
+            onCommit={(text) => columnControls.onSectionTitle(row._id, text).ok}
+          />
+        ) : (
+          <strong class="grid-section-text">{title}</strong>
+        )}
+      </span>
+    </>
   );
 }
 
@@ -556,6 +670,8 @@ function ValueCell({
         <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
       ) : column.type === 'object' ? (
         ctx.props.renderObjectCell?.({ row, column, label })
+      ) : customType(ctx, column) === 'boolean' ? (
+        <BooleanCell ctx={ctx} row={row} column={column} />
       ) : (
         <SimpleEditor
           field={column}
@@ -573,6 +689,31 @@ function ValueCell({
       )}
     </span>
   );
+}
+
+/** A `boolean` cell of a custom column: a check, true or false (an empty cell is false). */
+function BooleanCell({
+  ctx,
+  row,
+  column,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly column: SpecColumn;
+}) {
+  return (
+    <Choice
+      label={fieldLabel(column)}
+      checked={row[column.key] === true}
+      disabled={ctx.props.readOnly}
+      onChange={(e) => ctx.props.onSetCell(row._id, column.key, e.currentTarget.checked)}
+    />
+  );
+}
+
+/** The type a custom column really has (a `boolean` is drawn from a text column). */
+function customType(ctx: GridContext, column: SpecColumn): string | undefined {
+  return ctx.props.columnControls?.columns.find((c) => c.id === column.key)?.type;
 }
 
 function RefValue({
