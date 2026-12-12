@@ -1,10 +1,10 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 39,
+  "formatVersion": 41,
   "id": "notes",
   "name": "Notes",
-  "version": 12,
-  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people. Version 11 draws a link row as a link exactly when a click opens it. Version 12 adds an author footer to the note: the creator's face and name with the creation date, and \"edited by\" when someone else changed it last, which the Author field can hide.",
+  "version": 13,
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people. Version 11 draws a link row as a link exactly when a click opens it. Version 12 adds an author footer to the note: the creator's face and name with the creation date, and \"edited by\" when someone else changed it last, which the Author field can hide. Version 13 turns the note into a card with Tags, placeholders on the title and text, Details instead of Text after, a Color that takes any color (the six pastels are its swatches), rows with columns of their own and sections, and a Look that shows only the fields that apply.",
   "icons": "icons.json",
   "layers": [
     {
@@ -26,26 +26,34 @@
               "label": "Title",
               "type": "string",
               "description": "Short summary of the note; shown in bold at the top of the sticky note. Can be left empty.",
-              "mentions": true
+              "mentions": true,
+              "placeholder": "Title"
+            },
+            {
+              "key": "tags",
+              "label": "Tags",
+              "type": "tagSet",
+              "set": "topics",
+              "description": "The tags of the note, from the topics of this specialization. Drawn as chips under the title (as dots on the compact look). Can be left empty."
             },
             {
               "key": "text",
               "label": "Text",
               "type": "string",
               "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty.",
-              "mentions": true
+              "mentions": true,
+              "placeholder": "Write your comment here."
             },
             {
               "key": "rows",
               "label": "Rows",
               "type": "table",
-              "description": "One row per record: the key on the left and the value on the right (the properties of an event, the parameters of a call), with the optional Type and Required columns. A row whose key starts with \"## \" is a section title. The order of the rows is the drawing order.",
+              "description": "One row per record: by default the key on the left and the value on the right (the properties of an event, the parameters of a call); more columns can be added to a note, and a section row titles a group of rows. The order of the rows is the drawing order.",
               "columns": [
                 {
                   "key": "key",
                   "label": "Key",
                   "type": "string",
-                  "required": true,
                   "description": "The name of the data item (a property, a parameter)."
                 },
                 {
@@ -53,25 +61,14 @@
                   "label": "Value",
                   "type": "string",
                   "description": "The value or its description. On a card it is colored by what it looks like: a \"quoted\" text, a number, true or false, and a {variable}; any other text stays plain."
-                },
-                {
-                  "key": "type",
-                  "label": "Type",
-                  "type": "string",
-                  "description": "The data type of the item (string, number), for a table of parameters. The Type column shows on a card only when some row fills it."
-                },
-                {
-                  "key": "required",
-                  "label": "Required",
-                  "type": "enum",
-                  "options": ["yes", "no"],
-                  "description": "Whether the item is required, for a table of parameters. The Required column shows on a card only when some row fills it."
                 }
-              ]
+              ],
+              "customColumns": true,
+              "sections": true
             },
             {
-              "key": "textAfter",
-              "label": "Text after",
+              "key": "details",
+              "label": "Details",
               "type": "string",
               "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines and the same markdown as the text. Can be left empty.",
               "mentions": true
@@ -103,29 +100,54 @@
               "type": "enum",
               "options": ["sticky", "light", "dark", "compact"],
               "group": "look",
-              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky."
+              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky.",
+              "default": "sticky"
             },
             {
               "key": "color",
               "label": "Color",
-              "type": "enum",
-              "options": ["yellow", "blue", "green", "pink", "orange", "gray"],
-              "description": "Color of the sticky note: the fill and the text color go together. Only the sticky look reads it. Empty draws yellow.",
-              "group": "look"
+              "type": "color",
+              "description": "Color of the sticky note: the fill, with the text color following it. Only the sticky look reads it. The palette offers the six pastel tones, and any color can be chosen. Empty draws #FFF1A8.",
+              "group": "look",
+              "swatches": [
+                "#FFF1A8",
+                "#D6E8FF",
+                "#D7F5DC",
+                "#FFD9E8",
+                "#FFE0C2",
+                "#E9EAEC"
+              ],
+              "default": "#FFF1A8",
+              "visibleWhen": {
+                "card": "sticky"
+              }
             },
             {
               "key": "accent",
               "label": "Accent",
               "type": "color",
               "group": "look",
-              "description": "The color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray."
+              "description": "The color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray.",
+              "visibleWhen": {
+                "$any": [
+                  {
+                    "card": ["light", "dark", "compact"]
+                  },
+                  {
+                    "$style": true
+                  }
+                ]
+              }
             },
             {
               "key": "icon",
               "label": "Icon",
               "type": "icon",
               "group": "look",
-              "description": "The icon drawn in the kind chip before the style's name. Empty draws a dot. The chip shows only when the annotation has a style."
+              "description": "The icon drawn in the kind chip before the style's name. Empty draws a dot. The chip shows only when the annotation has a style.",
+              "visibleWhen": {
+                "$style": true
+              }
             },
             {
               "key": "author",
@@ -133,7 +155,10 @@
               "type": "enum",
               "options": ["show", "hide"],
               "group": "look",
-              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does, and neither does a note shorter than 96 high. Empty draws show."
+              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does, and neither does a note shorter than 96 high. Empty draws show.",
+              "visibleWhen": {
+                "card": ["sticky", "light", "dark"]
+              }
             },
             {
               "key": "width",
@@ -153,7 +178,8 @@
               "name": "Business rule",
               "values": {
                 "title": "Limit",
-                "text": "Only sign up with an approved limit."
+                "text": "Only sign up with an approved limit.",
+                "color": "#D6E8FF"
               }
             },
             {
@@ -175,7 +201,8 @@
                 ],
                 "card": "light",
                 "width": 280,
-                "height": 220
+                "height": 220,
+                "details": "Source: the tracking plan."
               }
             }
           ],
@@ -1041,6 +1068,141 @@
           "type": "line",
           "from": "orientacao",
           "to": "orientation"
+        }
+      ]
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "steps": [
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "textAfter",
+          "to": "details"
+        },
+        {
+          "op": "map-values",
+          "type": "note",
+          "field": "color",
+          "values": {
+            "yellow": "#FFF1A8",
+            "blue": "#D6E8FF",
+            "green": "#D7F5DC",
+            "pink": "#FFD9E8",
+            "orange": "#FFE0C2",
+            "gray": "#E9EAEC"
+          }
+        },
+        {
+          "op": "custom-columns",
+          "type": "note",
+          "field": "rows",
+          "columns": [
+            "type",
+            {
+              "key": "required",
+              "type": "boolean",
+              "true": "yes"
+            }
+          ]
+        },
+        {
+          "op": "section-rows",
+          "type": "note",
+          "field": "rows",
+          "column": "key",
+          "prefix": "## "
+        }
+      ]
+    },
+    {
+      "from": 11,
+      "to": 13,
+      "steps": [
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "textAfter",
+          "to": "details"
+        },
+        {
+          "op": "map-values",
+          "type": "note",
+          "field": "color",
+          "values": {
+            "yellow": "#FFF1A8",
+            "blue": "#D6E8FF",
+            "green": "#D7F5DC",
+            "pink": "#FFD9E8",
+            "orange": "#FFE0C2",
+            "gray": "#E9EAEC"
+          }
+        },
+        {
+          "op": "custom-columns",
+          "type": "note",
+          "field": "rows",
+          "columns": [
+            "type",
+            {
+              "key": "required",
+              "type": "boolean",
+              "true": "yes"
+            }
+          ]
+        },
+        {
+          "op": "section-rows",
+          "type": "note",
+          "field": "rows",
+          "column": "key",
+          "prefix": "## "
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "steps": [
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "textAfter",
+          "to": "details"
+        },
+        {
+          "op": "map-values",
+          "type": "note",
+          "field": "color",
+          "values": {
+            "yellow": "#FFF1A8",
+            "blue": "#D6E8FF",
+            "green": "#D7F5DC",
+            "pink": "#FFD9E8",
+            "orange": "#FFE0C2",
+            "gray": "#E9EAEC"
+          }
+        },
+        {
+          "op": "custom-columns",
+          "type": "note",
+          "field": "rows",
+          "columns": [
+            "type",
+            {
+              "key": "required",
+              "type": "boolean",
+              "true": "yes"
+            }
+          ]
+        },
+        {
+          "op": "section-rows",
+          "type": "note",
+          "field": "rows",
+          "column": "key",
+          "prefix": "## "
         }
       ]
     }

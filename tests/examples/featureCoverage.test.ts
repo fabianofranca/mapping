@@ -82,25 +82,18 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
-  // `placeholder` on a string field and `swatches` on a color field or column (formatVersion 41, stage #5100, B1): no
-  // distributed library or example adopts them in this phase. Covered by tests/model/specFieldTuning.test.ts and
-  // tests/model/specMapValuesColor.test.ts.
-  'spec:layers[].annotationTypes[].fields[].placeholder',
-  'spec:layers[].annotationTypes[].fields[].swatches',
+  // `placeholder` and `swatches` on a table column (formatVersion 41, stage #5100, B1): the notes library adopts them on
+  // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
   'spec:layers[].annotationTypes[].fields[].columns[].swatches',
-  // `customColumns`, `sections` and `fixed` on a table and its columns (formatVersion 41, stage #5100, A1): no distributed
-  // library or example adopts them in this phase. Covered by tests/model/tableColumns.test.ts.
-  'spec:layers[].annotationTypes[].fields[].customColumns',
+  // `fixed` and the nested forms of `customColumns` and `sections` (formatVersion 41, stage #5100, A1): the notes library
+  // adopts `customColumns` and `sections` on its top-level `rows` only. Covered by tests/model/tableColumns.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].customColumns',
-  'spec:layers[].annotationTypes[].fields[].sections',
   'spec:layers[].annotationTypes[].fields[].columns[].sections',
   'spec:layers[].annotationTypes[].fields[].fixed',
   'spec:layers[].annotationTypes[].fields[].columns[].fixed',
-  // The `tagSet` field type and its `set` (formatVersion 41, stage #5100, C1): no distributed library or example adopts
-  // them in this phase. Covered by tests/model/tags.test.ts.
-  'spec:layers[].annotationTypes[].fields[].type=tagSet',
-  'spec:layers[].annotationTypes[].fields[].set',
+  // The `tagSet` field type and its `set` inside a column (formatVersion 41, stage #5100, C1): the notes library adopts
+  // them on a top-level field only. Covered by tests/model/tags.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].type=tagSet',
   'spec:layers[].annotationTypes[].fields[].columns[].set',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
@@ -253,18 +246,6 @@ const MISSING_TODAY: string[] = [
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].op=copy-field',
   'spec:migrations[].steps[].when',
-  // `custom-columns` and `section-rows` migration steps (formatVersion 41, stage #5100, A2): no distributed library
-  // has migrated a table to custom columns yet (the notes library adopts them in D); covered by
-  // tests/model/migrationCustomColumns.test.ts.
-  'spec:migrations[].steps[].op=custom-columns',
-  'spec:migrations[].steps[].op=section-rows',
-  'spec:migrations[].steps[].columns',
-  'spec:migrations[].steps[].columns[].key',
-  'spec:migrations[].steps[].columns[].type',
-  'spec:migrations[].steps[].columns[].type=boolean',
-  'spec:migrations[].steps[].columns[].true',
-  'spec:migrations[].steps[].column',
-  'spec:migrations[].steps[].prefix',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.
