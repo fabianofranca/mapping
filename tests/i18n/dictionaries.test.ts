@@ -234,6 +234,8 @@ describe('dictionaries', () => {
       // "{name} ({count})" and "+{count}": only parameters and symbols, the same in both languages (deciders' faces, #4168 DB4).
       'review.deciders.person',
       'review.deciders.more',
+      // "Tags" is the same word in both languages (the List's Tags menu, C3 of #5100).
+      'list.tags',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

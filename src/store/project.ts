@@ -32,6 +32,7 @@ import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
 import { createIconPackActions } from './iconPackActions';
 import { createdFromStyle, createStyleActions } from './styleActions';
+import { createTagActions } from './tagActions';
 import { textMeasurer } from './textMeasure';
 import { withViewDrawingMode, type ViewDrawingMode } from './viewDrawingMode';
 
@@ -1572,6 +1573,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
 
     // Type styles (stage #4147, TS7): apply, detach and reset, each one history entry.
     ...createStyleActions({ store: projectStore, newId }),
+    // Tags (stage #5100, C3): create, assign and unassign, each one history entry.
+    ...createTagActions({ store: projectStore, newId }),
     // Icon packs (stage #4147, TS8): create, rename, add and remove icons, delete, each one history entry.
     ...createIconPackActions({ store: projectStore }),
 
