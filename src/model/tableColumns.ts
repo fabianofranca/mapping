@@ -460,6 +460,71 @@ export function removeColumn(
   );
 }
 
+/** One column of a list an agent writes: the `id` is optional (a new column without one gets its own). */
+export interface ColumnInput {
+  readonly id?: string | undefined;
+  readonly name: string;
+  readonly type: TableColumnType;
+}
+
+/**
+ * Sets the whole list of the table `fieldKey` of a holder (the MCP, decision 24 of #5100): each column keeps the `id`
+ * it carries (a new one without it gets `c` plus a short id), the names are trimmed and unique without case, the list
+ * has at least one column and every `fixed` one with its name and type. The rows are not touched: a cell under an id the
+ * list no longer has stays stored (the unknown-column pending item). `null` drops the holder's own list (it follows
+ * its style, else the declared columns again).
+ */
+export function setColumnsList(
+  p: Project,
+  holder: ColumnHolder,
+  fieldKey: string,
+  input: readonly ColumnInput[] | null,
+  options: ColumnOptions = {},
+): Project {
+  const target = targetOf(p, holder, fieldKey);
+  if (input === null) {
+    return holder.styleId === undefined
+      ? resetColumns(p, holder.annotationId, fieldKey)
+      : writeColumns(p, holder, fieldKey, null, (v) => v);
+  }
+  const list = listOf(fieldKey, input, options.newId ?? (() => crypto.randomUUID()));
+  for (const fixed of target.columns.filter((c) => c.fixed)) {
+    const same = list.find((c) => c.id === fixed.id);
+    if (same === undefined || same.name !== fixed.name || same.type !== fixed.type) {
+      fail('fixed-column', fixed.id);
+    }
+  }
+  return writeColumns(p, holder, fieldKey, list, (v) => v);
+}
+
+/** Is `id` free to name a new column of `list`: not empty, not `_id` or `_section`, and not taken? */
+function freeId(list: readonly TableColumn[], id: string): boolean {
+  const reserved = id === '' || id === '_id' || id === SECTION_KEY;
+  return !reserved && !list.some((c) => c.id === id);
+}
+
+/** The columns an agent wrote as the stored list: ids given or new, names checked, types known. */
+function listOf(
+  fieldKey: string,
+  input: readonly ColumnInput[],
+  newId: () => string,
+): TableColumn[] {
+  if (input.length === 0) fail('invalid-arguments', `columns.${fieldKey}: no columns`);
+  const list: TableColumn[] = [];
+  for (const column of input) {
+    if (!TABLE_COLUMN_TYPES.includes(column.type)) fail('invalid-arguments', column.type);
+    const id = column.id ?? newColumnId(list, newId);
+    if (!freeId(list, id)) {
+      fail(
+        'invalid-arguments',
+        `columns.${fieldKey}: the id "${id}" is not valid or repeats`,
+      );
+    }
+    list.push({ id, name: checkedName(list, column.name), type: column.type });
+  }
+  return list;
+}
+
 /** Resetting the field to its style (decision 16): drops the annotation's own list of `fieldKey`. */
 export function resetColumns(
   p: Project,

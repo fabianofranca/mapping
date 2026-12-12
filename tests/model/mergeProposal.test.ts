@@ -135,6 +135,21 @@ describe('buildMergeProposal', () => {
     expect(styled.formatVersion).toBe(PROPOSAL_STYLES_FORMAT_VERSION);
     expect(styled.formatVersion).toBe(18);
     expect(styled.merge).toBeDefined();
+    // A conflict on custom columns needs 20 (the reader refuses a `columns.<key>` field below it).
+    const columns = {
+      ...change,
+      id: 'c3',
+      kind: 'update' as const,
+      entity: 'style' as const,
+      field: 'columns.items',
+      from: null,
+      to: [{ id: 'a', name: 'A', type: 'string' }],
+    };
+    const withColumns = buildMergeProposal(
+      { ...result, conflicts: [...result.conflicts, change, columns] },
+      { id: 'MERGE7', createdAt: AT },
+    );
+    expect(withColumns.formatVersion).toBe(20);
   });
 });
 

@@ -4,10 +4,13 @@ import type { MergeKept, MergeResult } from './projectMerge';
 import {
   PROPOSAL_FORMAT,
   PROPOSAL_MERGE_FORMAT_VERSION,
+  PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION,
+  PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_STYLES_FORMAT_VERSION,
   type Change,
   type Proposal,
 } from './proposal';
+import { usesColumns } from './proposalColumns';
 import { usesStyles } from './proposalStyles';
 
 // The merge proposal (stage #3220, MG2, decisions 14 and 15): the proposal that the git merge
@@ -30,6 +33,16 @@ function keptLine(k: MergeKept): string {
   return `Kept as ours, not reviewable here: ${entity} ${k.id}${field}`;
 }
 
+/** 20 with custom columns, 18 with styles, else 16: the least version that can carry the conflicts. */
+function mergeVersionFor(
+  conflicts: readonly Change[],
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
+  if (usesColumns(conflicts)) return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
+  return usesStyles(conflicts)
+    ? PROPOSAL_STYLES_FORMAT_VERSION
+    : PROPOSAL_MERGE_FORMAT_VERSION;
+}
+
 /**
  * The merge proposal of a merge with conflicts: `baseRevision` is the merged project's revision, the changes
  * are the conflicts (ids `c1`…), `operations` is empty and `merge.kept` lists what stayed as ours. The
@@ -42,9 +55,7 @@ export function buildMergeProposal(
   const lines = result.kept.map(keptLine);
   return {
     format: PROPOSAL_FORMAT,
-    formatVersion: usesStyles(result.conflicts)
-      ? PROPOSAL_STYLES_FORMAT_VERSION
-      : PROPOSAL_MERGE_FORMAT_VERSION,
+    formatVersion: mergeVersionFor(result.conflicts),
     id: args.id,
     title: `Merge of mapping.json: ${result.conflicts.length} conflicting changes`,
     description: lines.length === 0 ? null : lines.join('\n'),

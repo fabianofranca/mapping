@@ -4,7 +4,14 @@ import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
 import { projectIndex } from './projectIndex';
 import { authorshipDrawingValues } from './components/authorship';
-import { STYLE_NAME_FIELD, placeholderKey } from './components/expressions';
+import {
+  COLUMN_FIELD_PREFIX,
+  SECTION_FIELD,
+  STYLE_NAME_FIELD,
+  columnsKey,
+  placeholderKey,
+} from './components/expressions';
+import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumns';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
   AnchorSide,
@@ -212,6 +219,136 @@ function tableValue(
   });
 }
 
+/** Is the field a table whose columns or section rows the annotation chooses (`customColumns` or `sections`)? */
+function hasColumnsTable(
+  field: SpecField,
+): field is Extract<SpecField, { type: 'table' }> {
+  return (
+    field.type === 'table' && (field.customColumns === true || field.sections === true)
+  );
+}
+
+/** What one top-level field gives the drawing: its value and, for a table with chosen columns, the resolved columns. */
+function fieldValues(
+  p: Project,
+  annotation: Annotation,
+  field: SpecField,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): Record<string, FieldValue> {
+  if (!hasColumnsTable(field))
+    return {
+      [field.key]: entryValue(
+        p,
+        annotation,
+        field,
+        field.key,
+        value,
+        warnings,
+        texts,
+        people,
+      ),
+    };
+  return {
+    [field.key]: columnsTableValue(p, annotation, field, value, warnings, texts, people),
+    [columnsKey(field.key)]: columnRowsOf(p, annotation, field.key),
+  };
+}
+
+/** The resolved columns of a table, one row each, in the form a `repeat` over `columns` reads (decision 22 of #5100). */
+function columnRowsOf(
+  p: Project,
+  annotation: Annotation,
+  fieldKey: string,
+): readonly FieldRow[] {
+  return tableColumnsOf(p, annotation, fieldKey).columns.map((c, index): FieldRow => ({
+    [`${COLUMN_FIELD_PREFIX}name`]: c.name,
+    [`${COLUMN_FIELD_PREFIX}id`]: c.id,
+    [`${COLUMN_FIELD_PREFIX}type`]: c.type,
+    [`${COLUMN_FIELD_PREFIX}index`]: index,
+  }));
+}
+
+const cellKind = (type: string): 'number' | 'string' =>
+  type === 'number' ? 'number' : 'string';
+
+/** The declared column a resolved column keeps its own reading from: the one with its id, when it is still the same kind. */
+function declaredOfKind(
+  declared: readonly SpecColumn[],
+  column: ResolvedColumn,
+): SpecColumn | undefined {
+  const spec = declared.find((d) => d.key === column.id);
+  return spec !== undefined && cellKind(spec.type) === cellKind(column.type)
+    ? spec
+    : undefined;
+}
+
+/** A cell of a custom column: a declared column of the same kind keeps its own reading; the rest is read by the column's type. */
+function customCell(
+  p: Project,
+  annotation: Annotation,
+  declared: readonly SpecColumn[],
+  column: ResolvedColumn,
+  at: string,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): FieldValue {
+  if (value === undefined || isEmptyValue(value)) return null;
+  const spec = declaredOfKind(declared, column);
+  if (spec !== undefined)
+    return entryValue(p, annotation, spec, at, value, warnings, texts, people);
+  return typedCell(column.type, value);
+}
+
+/** The value of a custom column's cell by the column's type: a boolean is `"true"` or `"false"`, what does not fit is empty. */
+function typedCell(type: ResolvedColumn['type'], value: JsonValue): FieldValue {
+  if (type === 'boolean') return typeof value === 'boolean' ? String(value) : null;
+  if (type === 'number')
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' ? String(value) : null;
+}
+
+/**
+ * The value of a top-level `table` with `customColumns` or `sections`: one entry per row, keyed by the resolved
+ * column's id (a boolean is `"true"` or `"false"`, an empty cell `null`); a section row is `{ "$section": <title> }`
+ * and carries no cell.
+ */
+function columnsTableValue(
+  p: Project,
+  annotation: Annotation,
+  field: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): readonly FieldRow[] {
+  const columns = tableColumnsOf(p, annotation, field.key).columns;
+  return tableRows(value).map((row, index) => {
+    if (isSectionRow(row)) return { [SECTION_FIELD]: String(row._section) };
+    const out: Record<string, FieldValue> = {};
+    for (const column of columns) {
+      const at = `${field.key}[${index + 1}].${column.id}`;
+      out[column.id] = customCell(
+        p,
+        annotation,
+        field.columns,
+        column,
+        at,
+        row[column.id],
+        warnings,
+        texts,
+        people,
+      );
+    }
+    return out as FieldRow;
+  });
+}
+
 /**
  * The value of an `object` field (or column) as the engine reads it: one key per inner field, in the object's
  * order (an absent or malformed stored object gives every key empty), each inner value as `entryValue` gives it,
@@ -374,15 +511,9 @@ export function drawingValues(
   const values: Record<string, FieldValue> = {};
   const warnings: ModelMessage[] = [];
   for (const field of type.fields) {
-    values[field.key] = entryValue(
-      p,
-      annotation,
-      field,
-      field.key,
-      raw[field.key],
-      warnings,
-      texts,
-      people,
+    Object.assign(
+      values,
+      fieldValues(p, annotation, field, raw[field.key], warnings, texts, people),
     );
   }
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.

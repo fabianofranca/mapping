@@ -1,3 +1,4 @@
+import type { BatchColumns } from './batchAnnotations';
 import type { BatchRuleCode } from './batchMarkings';
 import { isRecord } from './isRecord';
 import type { ModelErrorCode } from './errors';
@@ -22,6 +23,7 @@ export const ROOT_PATH = 'tree';
 export const NODE_KEYS = [
   'type',
   'values',
+  'columns',
   'name',
   'slot',
   'as',
@@ -34,6 +36,8 @@ export const NODE_KEYS = [
 export interface IntentNode {
   readonly type: string;
   readonly values?: Readonly<Record<string, JsonValue>>;
+  /** The custom columns of the `customColumns` table fields (stage #5100): only a creation takes them. */
+  readonly columns?: BatchColumns;
   readonly name?: string | null;
   readonly slot?: string;
   readonly as?: string;
@@ -75,6 +79,7 @@ export interface TreeNode {
   /** `null` when the node has no usable `type` (a problem was listed). */
   readonly type: string | null;
   readonly values: Readonly<Record<string, JsonValue>> | undefined;
+  readonly columns: BatchColumns | undefined;
   readonly name: string | null | undefined;
   readonly slot: string | undefined;
   readonly as: string | undefined;
@@ -119,10 +124,13 @@ const keyList = (keys: readonly string[]): string =>
 /** The keys a creation accepts: `ref` belongs to the update of a tree only. */
 const CREATION_KEYS = NODE_KEYS.filter((key) => key !== 'ref');
 
+/** The keys an update accepts: the `columns` of an instance are changed with `update_annotation`. */
+const UPDATE_KEYS = NODE_KEYS.filter((key) => key !== 'columns');
+
 function unknownKeyMessage(key: string, allowRef: boolean): string {
   return key === 'rect'
     ? "`rect` is not a key of a node: a tree carries no geometry (the size comes from the type and the position from the parent's slot; only the root has a start point, `at`)"
-    : `unknown key \`${key}\` of a node (the keys are ${keyList(allowRef ? NODE_KEYS : CREATION_KEYS)})`;
+    : `unknown key \`${key}\` of a node (the keys are ${keyList(allowRef ? UPDATE_KEYS : CREATION_KEYS)})`;
 }
 
 /** What a well-typed key of a node is: its check and the words for the message. */
@@ -134,6 +142,10 @@ const KEY_TYPES: Readonly<
     wants: 'a text (the annotation type)',
   },
   values: { test: (v) => isRecord(v), wants: "an object (the type's fields)" },
+  columns: {
+    test: (v) => isRecord(v),
+    wants: 'an object (the columns of each `customColumns` table field)',
+  },
   name: { test: (v) => v === null || typeof v === 'string', wants: 'a text or `null`' },
   slot: {
     test: (v) => typeof v === 'string',
@@ -175,7 +187,7 @@ function keyProblems(
       found.push(problem(path, REF_REFUSED, { key }));
       continue;
     }
-    const kind = keyType(key);
+    const kind = key === 'columns' && allowRef ? undefined : keyType(key);
     if (kind === undefined)
       found.push(problem(path, unknownKeyMessage(key, allowRef), { key }));
     else if (!kind.test(node[key])) {
@@ -207,6 +219,7 @@ function treeNode(
     depth,
     type: typed<string>(node, 'type') ?? null,
     values: typed<Record<string, JsonValue>>(node, 'values'),
+    columns: typed<BatchColumns>(node, 'columns'),
     name: typed<string | null>(node, 'name'),
     slot: typed<string>(node, 'slot'),
     as: typed<string>(node, 'as'),

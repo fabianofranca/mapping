@@ -176,6 +176,26 @@ const values = shared(
   'AnnotationValues',
 );
 
+/**
+ * `columns` of an annotation or a style (stage #5100, decision 24): by `customColumns` table field, the whole list of
+ * columns or `null` (drop the annotation's own list: it follows its style, else the declared columns again).
+ */
+const columnsArg = shared(
+  z.record(
+    z.string(),
+    z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: z.string(),
+          type: z.enum(['string', 'number', 'boolean']),
+        }),
+      )
+      .nullable(),
+  ),
+  'ColumnsArg',
+);
+
 const owner = shared(
   item(
     'Owner annotation (same marking; another layer, or the same one for a typed annotation whose type accepts it)',
@@ -723,6 +743,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         "What the style sets, by field `key` of the type (only the type's own fields; a `ref` field fails with `style-ref-field`, a key that is not a field with `unknown-field`, a value the field refuses with `invalid-value`). An empty value is not kept. Absent: the style sets nothing yet. A linked field (`enum`, `number`, `color`, `icon`, or `appearance: true`) of an annotation that uses the style follows it until the annotation stores a value of its own.",
       ),
+    columns: columnsArg.optional(),
   }),
   z.object({
     op: z.literal('update_style'),
@@ -738,6 +759,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         'A patch of what the style sets: a key given replaces or sets that field, a key with the value `null` is removed from the style, the keys left out stay as they are. The users follow at once (a linked field the annotation never chose follows the new value).',
       ),
+    columns: columnsArg.optional(),
   }),
   z.object({
     op: z.literal('delete_style'),
@@ -930,6 +952,7 @@ export const operationSchema = z.discriminatedUnion('op', [
           ),
         name: name.optional(),
         values: values.optional(),
+        columns: columnsArg.optional(),
         style: annotationStyle.optional(),
       })
       .optional()
@@ -1196,6 +1219,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     name: name.optional(),
     entries: entries.optional(),
     values: values.optional(),
+    columns: columnsArg.optional(),
     style: annotationStyle.optional(),
     owner,
     role: z
@@ -1220,6 +1244,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     values: values
       .optional()
       .describe('Only the fields given change (see `values` in create_annotation).'),
+    columns: columnsArg.optional(),
     style: styleRef
       .nullable()
       .optional()

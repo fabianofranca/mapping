@@ -1,4 +1,5 @@
 import type { PeopleLookup } from './mentions';
+import { COLUMNS_FIELD_PREFIX, columnsWithField } from './proposalColumns';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
 import { isSameAspect, scaleRect } from './containers';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
@@ -535,6 +536,13 @@ function withField(
         };
       }
       if (field === 'style') return annotationWithStyle(a, to);
+      if (field.startsWith(COLUMNS_FIELD_PREFIX)) {
+        const columns = columnsWithField(a.columns, field, to);
+        if (columns === null) return null;
+        const { columns: _old, ...rest } = a;
+        void _old;
+        return columns === undefined ? rest : { ...rest, columns };
+      }
       return { ...a, [field]: to };
     }
     case 'specialization':

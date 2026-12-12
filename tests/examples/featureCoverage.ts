@@ -315,6 +315,10 @@ export const EXPR_OPS = [
   '$placeholder',
   '$inkOn',
   '$rows',
+  '$columns',
+  '$sections',
+  '$column',
+  '$section',
   '$size',
   '$lines',
   '$provided',
@@ -412,6 +416,7 @@ export const EXTRA_KEYS: Record<(typeof NODE_TYPES)[number], readonly string[]> 
   repeat: [
     'field',
     'count',
+    'columns',
     'direction',
     'gap',
     'distribute',
