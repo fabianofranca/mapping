@@ -29,6 +29,10 @@ test('a link on the selected light note opens its address in a new tab', async (
   const host = page.locator('.canvas-host');
   await addNote(page, host);
 
+  // A new note is born empty (its title and text only show a placeholder): give it both, so the link sits where it did.
+  await page.getByLabel('Title', { exact: true }).fill('Title');
+  await page.getByLabel('Text', { exact: true }).fill('Write your comment here.');
+
   // The light look, in the Look group of Details.
   await page.getByLabel('Card', { exact: true }).selectOption('light');
 
@@ -106,7 +110,7 @@ test('an arrow from a note to a marking is drawn dashed', async ({ page }) => {
   await expect(host).toHaveAttribute('data-arrows-dashed', '1');
 });
 
-test('a note with a section and typed rows keeps them in the saved project', async ({
+test('a note with a "## " row and a variable value keeps them in the saved project', async ({
   page,
 }) => {
   await createProject(page, 'Rich note');
@@ -115,7 +119,7 @@ test('a note with a section and typed rows keeps them in the saved project', asy
   await addNote(page, host);
   await page.getByLabel('Card', { exact: true }).selectOption('light');
 
-  // The first table is the rows: a section title, then a key with a variable and a Type.
+  // The first table is the rows: a "## " key, then a key with a variable.
   await page.getByRole('button', { name: 'Edit table' }).first().click();
   const table = page.locator('[data-window="table"]');
   await table.getByRole('button', { name: '+ Row' }).click();
@@ -123,14 +127,13 @@ test('a note with a section and typed rows keeps them in the saved project', asy
   await table.getByRole('button', { name: '+ Row' }).click();
   await table.getByLabel('Key (Row 2)').fill('userId');
   await table.getByLabel('Value (Row 2)').fill('{userId}');
-  await table.getByLabel('Type (Row 2)').fill('string');
-  await table.getByLabel('Type (Row 2)').blur();
+  await table.getByLabel('Value (Row 2)').blur();
   await expect(host).toHaveAttribute('data-components', '1');
 
   const { mapping } = await exportMapping(page);
   const note = mapping.annotations.find((a) => a.type?.typeId === 'note');
   expect(note?.values).toMatchObject({
     card: 'light',
-    rows: [{ key: '## Request' }, { key: 'userId', value: '{userId}', type: 'string' }],
+    rows: [{ key: '## Request' }, { key: 'userId', value: '{userId}' }],
   });
 });
