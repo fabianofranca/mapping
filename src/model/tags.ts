@@ -141,6 +141,15 @@ export interface NewTag {
   readonly description?: string;
 }
 
+/** The `icon` and `description` keys a new tag carries: only the ones given (the description trimmed, not empty). */
+function optionalTagKeys(input: NewTag): { icon?: string; description?: string } {
+  const description = input.description?.trim() ?? '';
+  return {
+    ...(input.icon === undefined ? {} : { icon: checkedIcon(input.icon) }),
+    ...(description === '' ? {} : { description }),
+  };
+}
+
 /**
  * Create (decision 28): the name is trimmed, not empty and unique in the set without case (`tag-name-empty`,
  * `tag-name-taken`); the color is the first palette color the set does not use. A set name that is not
@@ -148,22 +157,16 @@ export interface NewTag {
  */
 export function createTag(p: Project, input: NewTag): Project {
   if (!TAG_SET_RE.test(input.set)) fail('invalid-name', input.set);
-  if (
-    input.id !== undefined &&
-    (input.id === '' || (p.tags ?? []).some((t) => t.id === input.id))
-  ) {
-    fail('duplicate-id', input.id);
-  }
+  const id = input.id ?? crypto.randomUUID();
+  if (id === '' || (p.tags ?? []).some((t) => t.id === id)) fail('duplicate-id', id);
   const name = checkedName(p, input.set, input.name);
-  const description = input.description?.trim();
   const tag: Tag = {
-    id: input.id ?? crypto.randomUUID(),
+    id,
     set: input.set,
     name,
     color:
       input.color === undefined ? nextTagColor(p, input.set) : checkedColor(input.color),
-    ...(input.icon === undefined ? {} : { icon: checkedIcon(input.icon) }),
-    ...(description === undefined || description === '' ? {} : { description }),
+    ...optionalTagKeys(input),
   };
   return { ...p, tags: [...(p.tags ?? []), tag] };
 }
