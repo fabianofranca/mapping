@@ -1602,7 +1602,6 @@
 .review-panel .select-control:disabled + .select-chevron,
 .review-panel .segmented-item:disabled,
 .review-panel .choice:has(:disabled),
-.review-panel .swatch:has(input:disabled),
 .review-panel .swatch-theme:has(input:disabled),
 .review-panel .identity .icon-button:disabled {
   opacity: 1;
