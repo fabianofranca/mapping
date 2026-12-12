@@ -564,3 +564,137 @@ export function isCustomColumnsField(
 ): boolean {
   return customTableOf(p, annotation.type, fieldKey) !== null;
 }
+
+// ---------------------------------------------------------------------------------------
+// Cells and section rows of a `customColumns` table (stage #5100, A4: the Table window writes them)
+
+/** The cell of a row after `value` is set under `columnId`: empty clears it (an empty cell is absent). */
+function withCell(row: TableRow, columnId: string, value: JsonValue): TableRow {
+  if (value === null || value === '') return withoutCell(row, columnId);
+  return { ...row, [columnId]: value };
+}
+
+/** Rewrites the rows of `fieldKey` of an annotation (not its columns), keeping the list as it is. */
+function writeRows(
+  p: Project,
+  annotationId: string,
+  fieldKey: string,
+  rows: (list: readonly JsonValue[]) => readonly JsonValue[],
+): Project {
+  const target = targetOf(p, { annotationId }, fieldKey);
+  const stored = target.values[fieldKey];
+  const next = rows(Array.isArray(stored) ? stored : []);
+  const a = target.annotation as Annotation;
+  const values = { ...target.values, [fieldKey]: next as JsonValue };
+  return {
+    ...p,
+    annotations: p.annotations.map((x) => (x.id === a.id ? { ...a, values } : x)),
+  };
+}
+
+/**
+ * Sets the cell of the data row `rowId` under the column `columnId` of a `customColumns` table (`null` or an empty
+ * text clears it). The value must fit the column's type (`invalid-value`); a section row has no cells.
+ */
+export function setColumnCell(
+  p: Project,
+  annotationId: string,
+  fieldKey: string,
+  rowId: string,
+  columnId: string,
+  value: JsonValue,
+): Project {
+  const target = targetOf(p, { annotationId }, fieldKey);
+  const column = columnOf(target, columnId);
+  if (!cellFits(value, column.type)) fail('invalid-value', columnId);
+  let found = false;
+  const next = writeRows(p, annotationId, fieldKey, (list) =>
+    list.map((row) => {
+      if (!isRecord(row) || row._id !== rowId) return row;
+      if (isSectionRow(row)) fail('invalid-value', rowId);
+      found = true;
+      return withCell(row as TableRow, columnId, value);
+    }),
+  );
+  return found ? next : fail('not-found', rowId);
+}
+
+/** The text of a section title: trimmed, never empty (`section-title-empty`). */
+function checkedTitle(title: string): string {
+  const text = title.trim();
+  if (text === '') fail('section-title-empty', title);
+  return text;
+}
+
+/** `true` when the field is a `customColumns` table that allows section rows. */
+function sectionsAllowed(p: Project, annotation: Annotation, fieldKey: string): boolean {
+  const table = customTableOf(p, annotation.type, fieldKey);
+  return table !== null && table.sections === true;
+}
+
+/**
+ * Adds a section row `{ _id, _section }` after the row `afterRowId` (at the end without it) of a table with
+ * `sections: true` (decision 15 of #5100); the title is trimmed and not empty.
+ */
+export function addSectionRow(
+  p: Project,
+  annotationId: string,
+  fieldKey: string,
+  rowId: string,
+  title: string,
+  afterRowId?: string,
+): Project {
+  const a = annotationOf(p, annotationId) ?? fail('not-found', annotationId);
+  if (!sectionsAllowed(p, a, fieldKey)) fail('not-sections-table', fieldKey);
+  const section = { _id: rowId, [SECTION_KEY]: checkedTitle(title) } as JsonValue;
+  return writeRows(p, annotationId, fieldKey, (list) => {
+    if (list.some((r) => isRecord(r) && r._id === rowId)) fail('duplicate-id', rowId);
+    const at =
+      afterRowId === undefined
+        ? list.length
+        : list.findIndex((r) => isRecord(r) && r._id === afterRowId) + 1;
+    if (afterRowId !== undefined && at === 0) fail('not-found', afterRowId);
+    return [...list.slice(0, at), section, ...list.slice(at)];
+  });
+}
+
+/** Sets the title of the section row `rowId` (trimmed, not empty). */
+export function setSectionTitle(
+  p: Project,
+  annotationId: string,
+  fieldKey: string,
+  rowId: string,
+  title: string,
+): Project {
+  const text = checkedTitle(title);
+  let found = false;
+  const next = writeRows(p, annotationId, fieldKey, (list) =>
+    list.map((row) => {
+      if (!isRecord(row) || row._id !== rowId || !isSectionRow(row)) return row;
+      found = true;
+      return { ...row, [SECTION_KEY]: text } as JsonValue;
+    }),
+  );
+  return found ? next : fail('not-found', rowId);
+}
+
+/** How many data rows of `rows` have a value under `columnId` (what removing the column drops). */
+export function columnValueCount(rows: readonly JsonValue[], columnId: string): number {
+  return rows.filter((row) => {
+    if (!isRecord(row) || isSectionRow(row)) return false;
+    const cell = row[columnId];
+    return cell !== undefined && cell !== null && cell !== '';
+  }).length;
+}
+
+/** The columns a style's `customColumns` table resolves to: the style's own list, else the declared ones (the style editor draws these). */
+export function styleColumnsOf(
+  p: Project,
+  style: Style,
+  fieldKey: string,
+): readonly ResolvedColumn[] {
+  const table = fieldTable(p, style.type, fieldKey);
+  const declared = table === null ? [] : declaredOf(table);
+  const own = style.columns?.[fieldKey];
+  return own === undefined || own.length === 0 ? declared : resolvedFrom(own, declared);
+}

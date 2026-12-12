@@ -31,6 +31,7 @@ import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './hi
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
 import { createIconPackActions } from './iconPackActions';
+import { createColumnActions } from './columnActions';
 import { createdFromStyle, createStyleActions } from './styleActions';
 import { createTagActions } from './tagActions';
 import { textMeasurer } from './textMeasure';
@@ -1573,6 +1574,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
 
     // Type styles (stage #4147, TS7): apply, detach and reset, each one history entry.
     ...createStyleActions({ store: projectStore, newId }),
+    // Custom columns and section rows (stage #5100, A4): each one history entry.
+    ...createColumnActions({ store: projectStore, newId }),
     // Tags (stage #5100, C3): create, assign and unassign, each one history entry.
     ...createTagActions({ store: projectStore, newId }),
     // Icon packs (stage #4147, TS8): create, rename, add and remove icons, delete, each one history entry.
