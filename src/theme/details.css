@@ -387,69 +387,40 @@ code.props-text {
   gap: var(--space-1-5);
 }
 
-.swatch,
 .swatch-theme {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font: var(--t-text-small);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
   cursor: pointer;
 }
 
-.swatch input,
 .swatch-theme input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.swatch-color {
-  width: var(--size-target-min);
-  height: var(--size-target-min);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
-}
-
-.swatch-theme {
-  min-height: var(--size-target-min);
-  padding: 0 var(--space-2);
-  font: var(--t-text-small);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
-}
-
-.swatch input:checked + .swatch-color,
 .swatch-theme:has(input:checked) {
   box-shadow:
     0 0 0 2px var(--color-surface),
     0 0 0 4px var(--color-accent);
 }
 
-.swatch:has(input:focus-visible),
 .swatch-theme:has(input:focus-visible) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-full);
 }
 
-.swatch:has(input:disabled),
 .swatch-theme:has(input:disabled) {
   opacity: var(--opacity-disabled);
   cursor: default;
-}
-
-.swatch-custom {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: var(--t-text-small);
-}
-
-.swatch-custom input {
-  width: var(--size-target-min);
-  height: var(--size-target-min);
-  padding: 0;
-  cursor: pointer;
 }
 
 /* Badges: specialization and annotation type */
@@ -1809,56 +1780,6 @@ button.layer-group-label:hover {
 .hidden-fields-text {
   font: var(--t-text-small);
   color: var(--color-text-muted);
-}
-
-/* `color` field: swatch (with the native picker over it) + hex text */
-.color-input {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.color-input > .input {
-  flex: 1;
-  min-width: 0;
-}
-
-.color-input > .field-error {
-  flex-basis: 100%;
-}
-
-.color-input-swatch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-
-.color-input-chip {
-  width: var(--size-control);
-  height: var(--size-control);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
-}
-
-.color-input-native {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.color-input-native:disabled {
-  cursor: default;
-}
-
-.color-input-swatch:has(.color-input-native:focus-visible) .color-input-chip {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 /* `icon` field: trigger button and the popover grid */

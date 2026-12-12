@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { t } from '../i18n';
 import { MARKING_COLOR_PALETTE, type ProjectContainer } from '../model';
+import { ColorDots } from './ColorField';
 import { useEditor } from './EditorContext';
 
 interface MarkingColorFieldProps {
@@ -42,7 +43,7 @@ export function MarkingColorField({
           {t('image.markingColor')}
         </span>
       )}
-      <div class="swatches" role="radiogroup" aria-labelledby={labelId}>
+      <div class="swatches" role="group" aria-labelledby={labelId}>
         <label class="swatch-theme">
           <input
             type="radio"
@@ -53,28 +54,13 @@ export function MarkingColorField({
           />
           <span>{t('image.markingColorTheme')}</span>
         </label>
-        {MARKING_COLOR_PALETTE.map((color) => (
-          <label key={color} class="swatch" title={color}>
-            <input
-              type="radio"
-              name={name}
-              aria-label={color}
-              checked={current === color}
-              disabled={disabled}
-              onChange={() => set(color)}
-            />
-            <span class="swatch-color" style={{ background: color }} aria-hidden="true" />
-          </label>
-        ))}
-        <label class="swatch-custom">
-          <span>{t('layer.customColor')}</span>
-          <input
-            type="color"
-            value={(current ?? MARKING_COLOR_PALETTE[0] ?? '#FFFFFF').toLowerCase()}
-            disabled={disabled}
-            onChange={(e) => set(e.currentTarget.value)}
-          />
-        </label>
+        <ColorDots
+          label={t('image.markingColor')}
+          colors={MARKING_COLOR_PALETTE}
+          value={current}
+          disabled={disabled}
+          onPick={set}
+        />
       </div>
       <small class="muted">{t('image.markingColorHint')}</small>
       {below}

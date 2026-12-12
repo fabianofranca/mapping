@@ -449,6 +449,7 @@ export function SimpleEditor({
           id={id}
           label={label}
           value={text === '' ? null : text}
+          swatches={field.swatches}
           required={required}
           readOnly={readOnly}
           invalid={bad}
