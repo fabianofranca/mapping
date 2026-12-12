@@ -467,7 +467,7 @@ describe('R25.51 to R25.57: the fiel-img project through the MCP (CF9, CF10)', (
 
   it('the fiel-img project built here matches what R25.50 leaves on disk', () => {
     const project = readProject(imgDir);
-    expect(project.schemaVersion).toBe(30);
+    expect(project.schemaVersion).toBe(31);
     expect(project.markings).toHaveLength(1);
     expect(project.markings[0]!.rect).toEqual({ x: 40, y: 40, width: 160, height: 48 });
     expect(imgRef).toMatch(/^mapping:\/\/fiel-img\/m\//);

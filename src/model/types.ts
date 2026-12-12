@@ -1,11 +1,12 @@
 import type { TokenSelection } from './components/tokens';
 import type { IconSet } from './components/icons';
 import type { Spec } from './spec';
+import type { AuthorStamp } from './authorship';
 
-// Types of the `mapping.json` (schema v30). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v31). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -211,6 +212,16 @@ export interface Marking {
    * Moving the anchor takes the anchored ones along; resizing it does not.
    */
   readonly anchor?: MarkingAnchor | null;
+  /**
+   * Who created the marking and when (v31, authorship): written only by the store's stamp. Absent = unknown (every
+   * marking from before v31); never `null`.
+   */
+  readonly created?: AuthorStamp;
+  /**
+   * Who last changed the marking's content (its name or its annotations) and when (v31): written only by the store's
+   * stamp. Absent = never edited or unknown; never `null`.
+   */
+  readonly edited?: AuthorStamp;
 }
 
 /** Side of a marking where the arrow attaches (v13). */
@@ -250,6 +261,10 @@ export interface Arrow {
   readonly name: string | null;
   /** Locked: the route and the ends do not change; selection and annotations stay free. */
   readonly locked: boolean;
+  /** Who created the arrow and when (v31, authorship): as on `Marking.created`. */
+  readonly created?: AuthorStamp;
+  /** Who last changed the arrow's content (its name or its annotations) and when (v31): as on `Marking.edited`. */
+  readonly edited?: AuthorStamp;
 }
 
 /** Point (container pixels or canvas units, depending on who uses it). */

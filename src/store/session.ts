@@ -594,6 +594,8 @@ export function openSession(options: SessionOptions): ProjectSession {
   >();
   const store = createProjectStore({
     now: options.now,
+    // Authorship (stage #4196, decision 12): the effective identity at the time of each stamp; `who` is built below.
+    author: () => who.effective.peek(),
     // Undo and redo never switch the page; the page state says where the change was.
     onStep: (step) => page.noteStep(step),
     // The continuous layout (stage #3136): the catalog and the fonts epoch are read at the time of use, as the

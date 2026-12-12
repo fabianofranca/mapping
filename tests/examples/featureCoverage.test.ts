@@ -273,7 +273,6 @@ const MISSING_TODAY: string[] = [
   'component:node.repeat.lineGap',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
-  'component:run.text',
   'component:run.weight',
   'component:run.italic',
   'component:run.color',

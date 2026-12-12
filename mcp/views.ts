@@ -1,5 +1,6 @@
 import { drawingAxesJson, effectiveModeMap } from './drawingModeInput';
 import { tokenIndex } from '../src/model/tokenIndex';
+import type { AuthorStamp } from '../src/model/authorship';
 import { writtenSpec } from '../src/model/serialization';
 import {
   containerBackgroundColor,
@@ -459,6 +460,18 @@ function anchorView(refs: Refs, marking: Marking): Json | null {
   };
 }
 
+/** The authorship stamps as stored (decision 17, stage #4196): each key only when present, `by` only when known. */
+function authorshipView(item: Pick<Marking | Arrow, 'created' | 'edited'>): Json {
+  const stamp = (s: AuthorStamp): Json => ({
+    ...(s.by === undefined ? {} : { by: { name: s.by.name, email: s.by.email } }),
+    at: s.at,
+  });
+  return {
+    ...(item.created === undefined ? {} : { created: stamp(item.created) }),
+    ...(item.edited === undefined ? {} : { edited: stamp(item.edited) }),
+  };
+}
+
 /** Everything about the marking (`get_marking`). With `platform`, `code` shows only that platform. */
 export async function markingView(
   ctx: CodeContext,
@@ -535,6 +548,7 @@ export async function markingView(
       source: lockState,
     },
     needsReview: marking.needsReview,
+    ...authorshipView(marking),
     parent: marking.parentId === null ? null : refs.ref('m', marking.parentId),
     // Anchor (v20): the marking this one is attached to and those attached to it.
     anchor: anchorView(refs, marking),
@@ -638,6 +652,7 @@ export async function arrowView(
     to: arrowEnd(refs, arrow.to),
     style: arrow.style,
     lock: { locked: arrow.locked },
+    ...authorshipView(arrow),
     perspectives: perspectivesOfArrow(p, arrow.id),
     ...(platform !== undefined ? { platform } : {}),
     layers,

@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v30)
+# Format of `mapping.json` (schema v31)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -102,7 +102,7 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 
 | Field              | Type    | Description                                                                                                                                 |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`    | `30`    | Schema version.                                                                                                                             |
+| `schemaVersion`    | `31`    | Schema version.                                                                                                                             |
 | `revision`         | integer | Write counter (v6, see below).                                                                                                              |
 | `app`              | string  | Always `"mapping"` (reading also accepts `"mapeador-imagens"`).                                                                             |
 | `coordinateSystem` | string  | Always `"image-pixels-exif-oriented"`: image pixels, EXIF applied.                                                                          |
@@ -139,11 +139,12 @@ computed by the app since v13, stored for a materialized marking since v27); `sl
 `rect` (`{ x, y, width, height }`, **whole pixels of the container's original image**, `x`/`y` ≥ 0; in the canvas marking,
 **whole canvas units**, `x`/`y` may be negative);
 `needsReview` (boolean, for the interface only); `locked` (boolean, v5: see below); `floating` (boolean, v13: see below); `decorative` (boolean, v25, optional: see "Fields of v25");
-`source` (`null` or source, v8: see below); `anchor` (v20, optional: the anchor; `align` has the corner values since v22; see "Fields of v20" and "Fields of v22").
+`source` (`null` or source, v8: see below); `anchor` (v20, optional: the anchor; `align` has the corner values since v22; see "Fields of v20" and "Fields of v22");
+`created` and `edited` (v31, optional: who created the marking and who last changed its content, each with the date; absent when unknown, never `null`; see "Fields of v31").
 
 **`arrows[]`** (v13): `id` (in the same space as the markings' ids); `from` and `to` (marking ids, different); `fromSide` and `toSide`
 (`top`, `right`, `bottom`, `left` or `null`); `points` (waypoints of the route); `style` (`straight`, `curve` or `elbow`);
-`name` (`string` or `null`); `locked` (boolean). See "Fields of v13 (arrows)".
+`name` (`string` or `null`); `locked` (boolean); `created` and `edited` (v31, optional, as on a marking). See "Fields of v13 (arrows)" and "Fields of v31".
 
 **`perspectives[]`** (v16): `id`; `name`; `items` (`{ root, x, y }`); `arrows` (v28, optional: `{ arrow, fromSide, toSide, points, style }`, the perspective's own layout of an arrow). **`arrivals[]`** (v16): `{ root, from, fromName }`.
 See "Fields of v16 (perspectives)", "Fields of v28 (arrow layout per perspective)" and "Fields of v29 (perspectives without layers)".
@@ -1399,6 +1400,40 @@ v30 adds two optional root lists and one optional annotation field. Each is abse
 
 Adds nothing: the keys are absent. The file only gets the number bumped on save.
 
+## Fields of v31 (authorship)
+
+v31 adds two optional keys to each marking (`markings[]`) and to each arrow (`arrows[]`): **`created`** (who created it and when) and **`edited`** (who last changed its content and when). Nothing else carries them: an annotation records nothing of its own, and a change to one counts on the marking or arrow that owns it. A container, a layer, a page and a style have no authorship.
+
+```json
+{
+  "id": "M1",
+  "name": "Note",
+  "created": {
+    "by": { "name": "Ana Costa", "email": "ana@example.com" },
+    "at": "2026-12-10T10:00:00.000Z"
+  },
+  "edited": {
+    "by": { "name": "Bruno Lima", "email": "bruno@example.com" },
+    "at": "2026-12-11T09:30:00.000Z"
+  }
+}
+```
+
+- **Shape.** Each is `{ "by": { "name", "email" }, "at": "<ISO 8601>" }`. `by` follows the rule of a conversation's `resolved.by`: `name` and `email` are trimmed and not empty. `at` is read like every other date (a time zone becomes UTC). `by` is absent when nobody was identified (`{ "at": "…" }`); `at` is always there. An empty object, an empty name or email and a bad `at` make the file invalid, like any schema error. There is no other invariant and no repair.
+- **Absent means unknown.** Every marking and arrow from before v31 has neither key, and so has one nobody created or changed through the app. `created` and `edited` are never written empty or `null`.
+- **Order.** `created` then `edited` are the last keys of the marking and of the arrow, written only when present; `by` holds `name` then `email`, and the stamp holds `by` then `at`.
+- **What counts as a creation.** A marking or arrow that was not there before the change. A paste or a duplicate is a new marking: the copy gets its own `created` (the person who pasted) and no `edited`, whatever the original carried.
+- **What counts as an edit.** Content only: the marking's (or arrow's) `name`, and its annotations: one added, removed, moved to or from it, or changed in any stored key (`name`, `type`, `layerId`, `values`, `entries`, `style`, `parentAnnotationId`, `parentRole`). The creator's own edit writes `edited` too; a reader decides what to show.
+- **What never counts.** Geometry (a move, a resize), the container or the page, the parent and the slot, the lock, `floating`, `decorative`, an anchor, `needsReview`, `source`, the order, and anything the settle or the layout changes. Project-wide actions (applying, updating or removing a specialization, editing or deleting a style, deleting an icon pack) record no edits either.
+- **Who writes.** Only the app's store, after an operation, with the session's effective identity and the same instant as `project.updatedAt`; with no identity it writes only `at`, and an edit then drops the previous editor's name, so a change is never put on the wrong person. A model operation, the MCP and a proposal never write them: a proposal carries no authorship (the proposal `formatVersion` does not change) and `computeChanges` does not compare `created` or `edited`. The person who applies a proposal signs what it created or changed. Undo and redo restore the snapshots, authorship included.
+- **The merge.** Authorship never conflicts. After a git merge, each marking and arrow takes `created` from ours, else from theirs, and `edited` from the side that changed it from the base (the later `at` when both did, ours on a tie).
+
+**Why the version changes.** The schema of an older app strips unknown keys, so it would delete every author on save without a trace. With v31 it opens the project read-only instead.
+
+### Migration v30 → v31
+
+Adds nothing: the keys are absent. The file only gets the number bumped on save.
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1409,7 +1444,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). On save, the
-file becomes v30 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). On save, the
+file becomes v31 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
-Files of a newer version open read-only (an older app opens a v30 project read-only).
+Files of a newer version open read-only (an older app opens a v31 project read-only).

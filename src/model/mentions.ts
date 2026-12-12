@@ -111,6 +111,11 @@ function derivedFace(email: string, name: string): MentionFace {
   };
 }
 
+/** The face of a person the lookup lacks, from the name a stamp stored (initials of the name, color from the email). */
+export function storedNameFace(email: string, name: string): MentionFace {
+  return derivedFace(normalizeEmail(email), name);
+}
+
 /**
  * The face of `email` (compared normalized). A profile gives its current name, initials, color, id and photo; a
  * conversation author without a profile, the stored name and the derived color; an email the lookup lacks, the email

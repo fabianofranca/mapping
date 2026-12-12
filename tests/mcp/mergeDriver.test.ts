@@ -664,3 +664,40 @@ describe('the merge driver with type styles and icon packs (real bundle, real gi
     expect(JSON.parse(copied).icons).toHaveProperty('b');
   });
 });
+
+describe('the merge driver merges authorship (stage #4196, AU2)', () => {
+  it('writes the merged `created` and `edited` stamps to the result file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const base = baseProject();
+    const stamp = {
+      by: { name: 'Bruno Lima', email: 'bruno@example.com' },
+      at: '2026-12-10T11:00:00.000Z',
+    };
+    const stamped = (p: Project): Project => ({
+      ...p,
+      markings: p.markings.map((m) =>
+        m.id === 'M1' ? { ...m, created: stamp, edited: stamp } : m,
+      ),
+    });
+    writeFileSync(join(dir, 'base'), serialize(base));
+    writeFileSync(join(dir, 'ours'), serialize(renameMarking(base, 'M2', 'Ours handle')));
+    writeFileSync(join(dir, 'theirs'), serialize(stamped(base)));
+    const outcome = await runMergeDriver(
+      {
+        base: join(dir, 'base'),
+        ours: join(dir, 'ours'),
+        theirs: join(dir, 'theirs'),
+        path: 'p/mapping.json',
+      },
+      new Date('2026-12-03T12:00:00.000Z'),
+      { cwd: dir, env: { PATH: join(dir, 'nowhere') } },
+    );
+    expect(outcome.code).toBe(0);
+    const merged = deserialize(readFileSync(join(dir, 'ours'), 'utf8'));
+    if (!merged.ok) throw new Error('unreadable result');
+    const m1 = merged.project.markings.find((m) => m.id === 'M1');
+    expect(m1?.created).toEqual(stamp);
+    expect(m1?.edited).toEqual(stamp);
+  });
+});
