@@ -348,6 +348,11 @@ const MISSING_TODAY: string[] = [
   'component:expr.$sections',
   'component:expr.$column',
   'component:expr.$section',
+  // `tags` source of `repeat`, `$tags` and `$tag` (stage #5100, C2): no distributed library draws tags yet. Covered by
+  // tests/model/tagsDrawing.test.ts and tests/mcp/tags.test.ts.
+  'component:node.repeat.tags',
+  'component:expr.$tags',
+  'component:expr.$tag',
   'component:expr.$inkOn',
   // The text operations (stage #3288, TX1 and TX2; `$length` and `$slice` are adopted by the note's table since #4150, RN6):
   // the others have no example package, because each package needs its

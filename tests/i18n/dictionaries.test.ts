@@ -106,6 +106,7 @@ describe('dictionaries', () => {
       'language.en-US',
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
+      'review.entity.tag',
       // The branch dialog: "Commit" is the same word in both languages; the commit line is only
       // {parameters}; the name placeholder is a literal.
       'history.newBranch.commit',
