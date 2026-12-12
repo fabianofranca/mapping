@@ -2,12 +2,7 @@ import type { DirectoryHandleLike } from '../folder';
 import { checkedOutElsewhere, listBranches } from './branches';
 import { parseGitConfig, withoutBranchSection, type ConfigSettings } from './config';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
-import {
-  readGitFile,
-  withLock,
-  writeConfigUnder,
-  writeGitFileUnder,
-} from './gitFiles';
+import { readGitFile, withLock, writeConfigUnder, writeGitFileUnder } from './gitFiles';
 import type { Inflate } from './inflate';
 import { uniqueCommits } from './mergeBase';
 import {

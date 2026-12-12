@@ -11,7 +11,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ImageCompare — a released bitmap (finding 4.2)', () => {
-  const closed = { width: 0, height: 0, close: () => undefined } as unknown as ImageBitmap;
+  const closed = {
+    width: 0,
+    height: 0,
+    close: () => undefined,
+  } as unknown as ImageBitmap;
   const open = { width: 4, height: 3, close: () => undefined } as unknown as ImageBitmap;
 
   it('draws nothing from a closed bitmap and does not throw', () => {

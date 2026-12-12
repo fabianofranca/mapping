@@ -485,7 +485,13 @@ function DetachedDialog({
         </>
       }
     >
-      <DetachedBody history={history} commits={commits} name={name} setName={setName} message={message} />
+      <DetachedBody
+        history={history}
+        commits={commits}
+        name={name}
+        setName={setName}
+        message={message}
+      />
       <Failure text={flow.failure} />
     </Dialog>
   );

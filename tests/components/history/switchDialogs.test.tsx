@@ -20,7 +20,11 @@ afterEach(cleanup);
 
 const TARGET: SwitchTargetRef = { kind: 'local', name: 'feature' };
 
-function setup(initial: SwitchOutcome, target: SwitchTargetRef = TARGET, subjectOf?: string) {
+function setup(
+  initial: SwitchOutcome,
+  target: SwitchTargetRef = TARGET,
+  subjectOf?: string,
+) {
   const history = fakeHistory();
   if (subjectOf !== undefined) {
     (history as { repo: unknown }).repo = () => ({

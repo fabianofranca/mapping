@@ -408,7 +408,10 @@ describe('Undo', () => {
 });
 
 /** A root where writing `.git/config` fails with a `SecurityError` (reading it still works). */
-function configWriteRefused(dir: DirectoryHandleLike, inGit = false): DirectoryHandleLike {
+function configWriteRefused(
+  dir: DirectoryHandleLike,
+  inGit = false,
+): DirectoryHandleLike {
   return new Proxy(dir, {
     get(target, prop) {
       if (prop === 'getFileHandle') {
