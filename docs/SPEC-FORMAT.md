@@ -2483,31 +2483,31 @@ Every break needs an entry in `migrations` at the root of the new version. Each 
   - **Level 2 (comparison with the previous version):** an `add-field` of a field (or column) that the previous version already had, with no earlier `remove-field` of it in the same entry, is the warning `library.fieldAlreadyInVersion`, at `migrations[i].steps[j].field`: nothing came back, so the step says nothing.
 - **`custom-columns` and `section-rows` (v41, stage #5100).** A library version that turns a `table` field into a `customColumns` one (and, with `sections: true`, lets it hold section rows) says what happens to the data of the old columns:
 
-  ```json
-  {
-    "from": 11,
-    "to": 12,
-    "steps": [
-      {
-        "op": "custom-columns",
-        "type": "note",
-        "field": "rows",
-        "columns": ["type", { "key": "required", "type": "boolean", "true": "yes" }]
-      },
-      {
-        "op": "section-rows",
-        "type": "note",
-        "field": "rows",
-        "column": "key",
-        "prefix": "## "
-      }
-    ]
-  }
-  ```
+```json
+{
+  "from": 11,
+  "to": 12,
+  "steps": [
+    {
+      "op": "custom-columns",
+      "type": "note",
+      "field": "rows",
+      "columns": ["type", { "key": "required", "type": "boolean", "true": "yes" }]
+    },
+    {
+      "op": "section-rows",
+      "type": "note",
+      "field": "rows",
+      "column": "key",
+      "prefix": "## "
+    }
+  ]
+}
+```
 
-  - **`custom-columns`.** `columns` lists one or more columns that the previous version's table had and this version's no longer has; each item is the column's `key`, or `{ "key", "type": "boolean", "true": "<text>" }`. Each annotation and each style of `type` whose rows have a value in a listed column gets `columns[field]`: the table's new declared columns, then the listed columns that have data, **in the step's order**. The cells keep their key as the column's id and nothing is lost: the column is named by the old column's `label` (else its `key`) and is `number` for an old `number` column, `string` for any other (an `enum` becomes text); a boolean item is a boolean column, where a cell equal to `true`'s text becomes `true`, any other filled cell `false` and an empty cell is dropped. An annotation with no data in the listed columns gets no entry (it follows the style, else the declared columns). The step **covers the `removed-field` break of each column it lists** (`field.column`), so the library validator and `missingMigrations` accept the removal; it covers nothing else.
-  - **`section-rows`.** The row whose `column` cell starts with `prefix` and whose other cells are all empty becomes a section row `{ "_id", "_section": "<the rest, trimmed>" }`; a row with another cell filled, or with nothing after the prefix, stays a data row, so nothing is lost. It rewrites style rows too and covers no break.
-  - **Checks (level 1).** Both steps are only allowed from `formatVersion` 41 (`only allowed with formatVersion 41`, at `op`). `field` is a **top-level** `table` of this version: with `customColumns: true` for `custom-columns` (`spec.migrationNotCustomColumns`), with `sections: true` for `section-rows` (`spec.migrationNotSections`; `spec.migrationFieldTopLevel` for a dotted path). No listed column exists in the new table (the old side), and none is listed twice (`spec.migrationColumnRepeated`); the `column` of `section-rows` is a column of the new table. `columns` is not empty and `prefix` is not empty. Both report their counts like the other steps: `annotations` is the number of annotations and styles that changed and `values` the boolean cells (`custom-columns`) or the rows (`section-rows`) that were rewritten; neither causes a loss.
+- **`custom-columns`.** `columns` lists one or more columns that the previous version's table had and this version's no longer has; each item is the column's `key`, or `{ "key", "type": "boolean", "true": "<text>" }`. Each annotation and each style of `type` whose rows have a value in a listed column gets `columns[field]`: the table's new declared columns, then the listed columns that have data, **in the step's order**. The cells keep their key as the column's id and nothing is lost: the column is named by the old column's `label` (else its `key`) and is `number` for an old `number` column, `string` for any other (an `enum` becomes text); a boolean item is a boolean column, where a cell equal to `true`'s text becomes `true`, any other filled cell `false` and an empty cell is dropped. An annotation with no data in the listed columns gets no entry (it follows the style, else the declared columns). The step **covers the `removed-field` break of each column it lists** (`field.column`), so the library validator and `missingMigrations` accept the removal; it covers nothing else.
+- **`section-rows`.** The row whose `column` cell starts with `prefix` and whose other cells are all empty becomes a section row `{ "_id", "_section": "<the rest, trimmed>" }`; a row with another cell filled, or with nothing after the prefix, stays a data row, so nothing is lost. It rewrites style rows too and covers no break.
+- **Checks (level 1).** Both steps are only allowed from `formatVersion` 41 (`only allowed with formatVersion 41`, at `op`). `field` is a **top-level** `table` of this version: with `customColumns: true` for `custom-columns` (`spec.migrationNotCustomColumns`), with `sections: true` for `section-rows` (`spec.migrationNotSections`; `spec.migrationFieldTopLevel` for a dotted path). No listed column exists in the new table (the old side), and none is listed twice (`spec.migrationColumnRepeated`); the `column` of `section-rows` is a column of the new table. `columns` is not empty and `prefix` is not empty. Both report their counts like the other steps: `annotations` is the number of annotations and styles that changed and `values` the boolean cells (`custom-columns`) or the rows (`section-rows`) that were rewritten; neither causes a loss.
 
 - **Roles (v12).** In the three role steps, `type` is the type of the **owner** (the one with `childRoles`), identified by the `id` it has **at that point of the chain**: after a `rename-type` of the owner, the new id. `rename-role` and `set-role` only fill in or swap the role and never remove a child; `set-role` **fills in and never overwrites** (a child that already has a role stays as it is). The `childType` of `set-role` can be an old id when the step comes **before** the child's `rename-type`. Coverage: a `removed-role` of a role `r` of type `T` is covered by `rename-role` with `type: T, from: r` or by `remove-role` with `type: T, role: r`; `roles-required` of `T` is covered by any `set-role` with `type: T` (the children that no step reaches are left with the `missing-role` pending item). A v11 specialization only declares these steps after moving up to 12.
 - The field key of a step (`field`, `from`, `to`) is the field's `key` **or** a dotted path through tables and objects (`table.column`, `table.sub.column`, `variant.category`, `items.price.amount`, up to 4 levels counting tables and objects together; see "Migration paths"): the column of a `table` and the inner field of an `object` also store data, so changing one (removing it, changing its `type`, making it required) is a break and is covered by the same step.
