@@ -1181,10 +1181,10 @@ export const enUS = {
   'tagsPane.delete': 'Delete',
   'tagsPane.deleteTitle': 'Delete tag?',
   'tagsPane.deleteBody':
-    'Delete the tag “{name}”? It leaves the {count} markings that hold it.',
+    'Delete the tag “{name}”? It leaves every marking that holds it ({count}).',
   'tagsPane.mergeTitle': 'Merge tags?',
   'tagsPane.mergeBody':
-    'There is already a tag “{name}” ({count} markings). Merge the two? The markings of “{from}” take “{name}” and “{from}” leaves the set.',
+    'There is already a tag “{name}” ({count}). Merge the two? The markings of “{from}” take “{name}” and “{from}” leaves the set.',
   'tagsPane.merge': 'Merge',
   'tagsPane.usedBy': 'Used by: {fields}',
   'styleWin.type': 'Type',

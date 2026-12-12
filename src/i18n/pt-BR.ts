@@ -1188,10 +1188,10 @@ export const ptBR: Dictionary = {
   'tagsPane.delete': 'Excluir',
   'tagsPane.deleteTitle': 'Excluir tag?',
   'tagsPane.deleteBody':
-    'Excluir a tag “{name}”? Ela sai das {count} marcações que a têm.',
+    'Excluir a tag “{name}”? Ela sai de toda marcação que a tem ({count}).',
   'tagsPane.mergeTitle': 'Juntar tags?',
   'tagsPane.mergeBody':
-    'Já existe a tag “{name}” ({count} marcações). Juntar as duas? As marcações de “{from}” passam a ter “{name}” e “{from}” sai do conjunto.',
+    'Já existe a tag “{name}” ({count}). Juntar as duas? As marcações de “{from}” passam a ter “{name}” e “{from}” sai do conjunto.',
   'tagsPane.merge': 'Juntar',
   'tagsPane.usedBy': 'Usado por: {fields}',
   'styleWin.type': 'Tipo',

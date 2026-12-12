@@ -112,6 +112,7 @@ function renderDialog(
     case 'specConfig':
       return (
         <SpecConfigWindow
+          key={`${dialog.specId}:${dialog.tagSet ?? ''}`}
           project={project}
           specId={dialog.specId}
           {...(dialog.typeId === undefined ? {} : { typeId: dialog.typeId })}

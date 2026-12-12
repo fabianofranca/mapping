@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import {
   LAYER_PALETTE,
   fieldLabel,
+  nameKey,
   projectIndex,
   tagUsageCounts,
   tagsOfSet,
@@ -67,10 +68,10 @@ function usageText(count: number): string {
 
 /** The first name `Tag n` (n from 1) no tag of the set has, ignoring case. */
 function freeTagName(tags: readonly Tag[]): string {
-  const taken = new Set(tags.map((x) => fold(x.name.trim())));
+  const taken = new Set(tags.map((x) => nameKey(x.name)));
   for (let n = 1; ; n++) {
     const name = t('tagsPane.newName', { n });
-    if (!taken.has(fold(name))) return name;
+    if (!taken.has(nameKey(name))) return name;
   }
 }
 
@@ -143,6 +144,7 @@ export function TagsPane({ project, specId, tagSet, readOnly }: TagsPaneProps) {
             tag={current}
             count={counts[current.id] ?? 0}
             readOnly={readOnly}
+            onSelect={setSelected}
           />
         )}
       </div>
@@ -164,10 +166,12 @@ interface TagFormProps {
   readonly tag: Tag;
   readonly count: number;
   readonly readOnly: boolean;
+  /** Selects a tag of the list (the one that remains after a merge). */
+  readonly onSelect: (id: string) => void;
 }
 
 /** The form of the selected tag. */
-function TagForm({ project, specId, tag, count, readOnly }: TagFormProps) {
+function TagForm({ project, specId, tag, count, readOnly, onSelect }: TagFormProps) {
   const { actions } = useEditor();
   const iconSet = useIconSetOf(specId);
   const [problem, setProblem] = useState<string | null>(null);
@@ -177,7 +181,7 @@ function TagForm({ project, specId, tag, count, readOnly }: TagFormProps) {
   const rename = (text: string): boolean => {
     const name = text.trim();
     const clash = tagsOfSet(project, tag.set).find(
-      (x) => x.id !== tag.id && fold(x.name.trim()) === fold(name),
+      (x) => x.id !== tag.id && nameKey(x.name) === nameKey(name),
     );
     if (name !== '' && clash !== undefined) {
       setMerging({ name, into: clash });
@@ -245,7 +249,7 @@ function TagForm({ project, specId, tag, count, readOnly }: TagFormProps) {
           count={countOf(project, merging.into)}
           onCancel={() => setMerging(null)}
           onConfirm={() => {
-            actions.renameTag(tag.id, merging.name);
+            if (actions.renameTag(tag.id, merging.name).ok) onSelect(merging.into.id);
             setMerging(null);
           }}
         />
@@ -307,7 +311,13 @@ function MergeDialog({ from, into, count, onCancel, onConfirm }: MergeDialogProp
         </>
       }
     >
-      <p>{t('tagsPane.mergeBody', { name: into.name, count, from: from.name })}</p>
+      <p>
+        {t('tagsPane.mergeBody', {
+          name: into.name,
+          count: usageText(count),
+          from: from.name,
+        })}
+      </p>
     </Dialog>
   );
 }
@@ -335,7 +345,7 @@ function DeleteDialog({ tag, count, onCancel, onConfirm }: DeleteDialogProps) {
         </>
       }
     >
-      <p>{t('tagsPane.deleteBody', { name: tag.name, count })}</p>
+      <p>{t('tagsPane.deleteBody', { name: tag.name, count: usageText(count) })}</p>
     </Dialog>
   );
 }

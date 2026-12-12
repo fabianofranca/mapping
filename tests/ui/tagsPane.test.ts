@@ -137,7 +137,11 @@ describe('Tags tab', () => {
     await typeInto(name, 'error');
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.textContent).toContain(
-      t('tagsPane.mergeBody', { name: 'Error', count: 1, from: 'Navigation' }),
+      t('tagsPane.mergeBody', {
+        name: 'Error',
+        count: t('styleWin.usersOne'),
+        from: 'Navigation',
+      }),
     );
     expect(tag(harness, 'T1')).toBeDefined();
     fireEvent.click(within(dialog).getByRole('button', { name: t('common.cancel') }));
@@ -155,13 +159,39 @@ describe('Tags tab', () => {
     ).toEqual(['T3']);
   });
 
+  it('a name that differs only by an accent is not a clash: it renames, as the model does', async () => {
+    const harness = mount({ tab: 'tags' });
+    fireEvent.click(within(rows()[2]!).getByRole('button'));
+    await typeInto(screen.getByRole('textbox', { name: t('tagsPane.name') }), 'cafe');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(tag(harness, 'T1')?.name).toBe('cafe');
+  });
+
+  it('after a merge the tag that remains is the selected one', async () => {
+    mount({ tab: 'tags' });
+    fireEvent.click(within(rows()[2]!).getByRole('button'));
+    await typeInto(screen.getByRole('textbox', { name: t('tagsPane.name') }), 'error');
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: t('tagsPane.merge'),
+      }),
+    );
+    const name = screen.getByRole('textbox', {
+      name: t('tagsPane.name'),
+    }) as HTMLInputElement;
+    expect(name.value).toBe('Error');
+  });
+
   it('deletes after a confirmation that says how many markings hold the tag', () => {
     const harness = mount({ tab: 'tags' });
     fireEvent.click(within(rows()[2]!).getByRole('button'));
     fireEvent.click(screen.getByRole('button', { name: t('tagsPane.delete') }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.textContent).toContain(
-      t('tagsPane.deleteBody', { name: 'Navigation', count: 2 }),
+      t('tagsPane.deleteBody', {
+        name: 'Navigation',
+        count: t('styleWin.users', { count: 2 }),
+      }),
     );
     fireEvent.click(within(dialog).getByRole('button', { name: t('common.delete') }));
     expect(tag(harness, 'T1')).toBeUndefined();
