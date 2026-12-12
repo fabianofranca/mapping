@@ -11,6 +11,7 @@ import {
 } from '../model';
 import { getIn, pathText } from '../model/objectPath';
 import { shownAt } from '../model/specFieldDisplay';
+import { styleOf } from '../model/styleResolve';
 import { isSectionCollapsed, toggleSection } from '../store/ui';
 import { ActionMenu } from './ActionMenu';
 import { useCiteMenuItems } from './CiteMenuItems';
@@ -73,7 +74,13 @@ function useVisibleInner(
   // The stored values, the style's where a linked field follows it: the inner conditions read the siblings' meaning.
   const values = resolved ? resolvedPlain(project, annotation, resolved.type) : {};
   const shown = (inner: SpecField) =>
-    resolved != null && shownAt(resolved.type, [...path, inner.key], values);
+    resolved != null &&
+    shownAt(
+      resolved.type,
+      [...path, inner.key],
+      values,
+      styleOf(project, annotation) !== undefined,
+    );
   const keep = (inner: SpecField) => {
     const innerKey = pathText([...path, inner.key]);
     const at = `values.${innerKey}`;
