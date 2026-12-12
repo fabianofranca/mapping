@@ -172,7 +172,9 @@ async function resolveCopy(
   // Same project and copy: today's path. Anything else reads the files from the source (decisions 1 and 2).
   return {
     snapshot: tab.snapshot,
-    source: isSameProject(tab, editor) ? undefined : copySourceOf(tab.source),
+    source: isSameProject(tab, editor)
+      ? undefined
+      : copySourceOf(tab.readImage ? { readImage: tab.readImage } : tab.source),
   };
 }
 

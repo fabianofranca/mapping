@@ -109,6 +109,16 @@ describe('pasteTabCopy', () => {
     expect(typeof copy?.copiedAt).toBe('number');
   });
 
+  it('the copy reads image files through the session, which still finds a deleted container (trash)', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    const blob = new Blob(['x']);
+    const read = vi.spyOn(harness.context.session, 'readImage').mockResolvedValue(blob);
+    await copyItemsToTab(harness.context);
+    expect(await tabCopy()?.readImage?.('images/a.png')).toBe(blob);
+    expect(read).toHaveBeenCalledWith('images/a.png');
+  });
+
   it('pastes into another project through the session with a source', async () => {
     const { harness } = setup();
     select(harness, 'M3');

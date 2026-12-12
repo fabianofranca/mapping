@@ -11,7 +11,7 @@ import { localLibrary, recentFolderHandle } from './recents';
  * The same-tab source: the source session's storage, narrowed to `readImage`. It stays readable after that session
  * closes (a folder storage keeps its handle, a local one reads through the open library).
  */
-export function copySourceOf(storage: ProjectStorage): CopySource {
+export function copySourceOf(storage: Pick<ProjectStorage, 'readImage'>): CopySource {
   return { readImage: (path) => storage.readImage(path) };
 }
 

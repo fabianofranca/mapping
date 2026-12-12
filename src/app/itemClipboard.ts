@@ -257,6 +257,11 @@ export interface TabCopy {
   readonly snapshot: CopySnapshot;
   /** The source session's storage, used only through `copySourceOf`. */
   readonly source: ProjectStorage;
+  /**
+   * The source session's `readImage`: it also finds the file of a container deleted in the source while undo can
+   * bring it back (its trash), which the bare storage no longer holds.
+   */
+  readonly readImage?: (path: string) => Promise<Blob | null>;
   /** `Date.now()` at Ctrl+C: the newest copy pastes. */
   readonly copiedAt: number;
 }
@@ -468,6 +473,7 @@ export async function copyItemsToTab(
     text,
     snapshot,
     source: storage,
+    readImage: (path) => editor.session.readImage(path),
     copiedAt: Date.now(),
   };
   const ok = await writeClipboardText(
