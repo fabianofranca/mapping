@@ -1,4 +1,5 @@
 import type { DirectoryHandleLike } from '../folder';
+import type { AttrSource } from './attributes';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
 import { GitFormatError } from './errors';
 import {
@@ -18,7 +19,7 @@ import {
   type GitIndexEntry,
 } from './gitIndex';
 import { sha1 as nativeSha1 } from './hash';
-import { parseGitConfig, trackingMerge, withBranchSection } from './config';
+import { decodeConfig, parseGitConfig, trackingMerge, withBranchSection } from './config';
 import {
   bestEffort,
   entryAt,
@@ -45,7 +46,14 @@ import type { GitHead } from './repo';
 import { requireBorn, type RepoWriteState } from './repoState';
 import type { SwitchPlan, UncommittedChange } from './switchPlan';
 import type { TakenPath } from './treeMerge';
-import { compareWorktree, MAX_FILE_BYTES, type WorktreeStatus } from './worktree';
+import {
+  checkAttributePaths,
+  checkWritePaths,
+  compareWorktree,
+  loadAttributeSources,
+  MAX_FILE_BYTES,
+  type WorktreeStatus,
+} from './worktree';
 import { dropFile, fileAt, folderAt, putFile } from './worktreeWrite';
 
 /**
@@ -204,6 +212,21 @@ async function checkRefs(
   return { ok: true, value: merge };
 }
 
+/** The refusal for a path Discard would write back as a plain file but is not one (decision 8). */
+async function unrestorable(
+  request: SwitchWriteRequest,
+  state: RepoWriteState,
+  path: string,
+  entry: GitTreeEntry | null,
+  cache: Map<string, AttrSource | null>,
+): Promise<GitWriteRefusal | null> {
+  if (entry === null) return null;
+  const mode = checkWritePaths([{ path, mode: entry.mode }], state.config.fileMode);
+  if (mode) return mode;
+  const sources = await loadAttributeSources(request.root, state.repo.gitDir, path, cache);
+  return checkAttributePaths([path], sources);
+}
+
 async function restoresFor(
   request: SwitchWriteRequest,
   state: RepoWriteState,
@@ -211,11 +234,15 @@ async function restoresFor(
   if (request.mode !== 'discard') return { ok: true, value: [] };
   const written = new Set(request.plan.paths.map((t) => t.path));
   const restores: Restore[] = [];
+  const attrCache = new Map<string, AttrSource | null>();
   for (const { path } of request.plan.uncommitted) {
     if (written.has(path)) continue;
     const entry = await entryAt(state.repo, request.head.hash as string, path);
     // A gitlink or a folder at the path is not a file the app can put back.
     if (entry !== null && entry.type !== 'blob') return refused('submodule', path);
+    // Put back as a plain file: a symlink, an executable or a filtered path would lose what it is.
+    const bad = await unrestorable(request, state, path, entry, attrCache);
+    if (bad) return { ok: false, refusal: bad };
     restores.push({ path, entry });
   }
   return { ok: true, value: restores };
@@ -505,6 +532,8 @@ async function writeBranch(
 ): Promise<GitWriteRefusal | null> {
   const { target } = request;
   if (target.remote === null || ready.merge === null) return null;
+  const text = decodeConfig(undo.config);
+  if (text === null) return { kind: 'unsupported-write', reason: 'non-utf8-config' };
   const created = await createBranch(ready.git, {
     name: target.branch,
     hash: target.commit,
@@ -515,7 +544,6 @@ async function writeBranch(
   if (!created.ok) return created.refusal;
   undo.state.branchCreated = true;
   await after('branch');
-  const text = new TextDecoder().decode(undo.config ?? new Uint8Array());
   const next = withBranchSection(text, target.branch, target.remote, ready.merge);
   const config = await writeConfigUnder(
     ready.git,

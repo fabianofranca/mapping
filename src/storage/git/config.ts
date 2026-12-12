@@ -399,3 +399,16 @@ export function trackingMerge(
   );
   return mapped ? `refs/heads/${name}` : null;
 }
+
+/**
+ * `.git/config` as text, or `null` when it is not valid UTF-8: the edits below work on text, so a
+ * file that would not round-trip is refused instead of having its other bytes replaced.
+ */
+export function decodeConfig(bytes: Uint8Array | null): string | null {
+  if (bytes === null) return '';
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}

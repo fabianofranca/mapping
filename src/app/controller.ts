@@ -64,6 +64,7 @@ import {
   type PackageReadResult,
 } from '../ui/specPackageImport';
 import { reportError } from '../utils/report';
+import { dismissBranchNotice } from '../store/banners';
 import { displayImagesOf } from './displayImagesOf';
 import {
   closeHistoryView,
@@ -320,6 +321,8 @@ async function openLoaded(
     },
   });
   const display = displayImagesOf(session);
+  // A branch notice belongs to the project it came from; a switch sets its own after the reopen.
+  dismissBranchNotice();
   openProject.value = {
     kind: storage.kind,
     session,
@@ -702,6 +705,7 @@ export async function closeProject(): Promise<void> {
   await closeHistoryView();
   forgetProjectHistory(current);
   const name = current.session.store.project.peek()?.project.name;
+  dismissBranchNotice();
   openProject.value = null;
   pendingExport = null;
   current.display.dispose();

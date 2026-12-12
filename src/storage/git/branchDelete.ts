@@ -1,6 +1,6 @@
 import type { DirectoryHandleLike } from '../folder';
 import { checkedOutElsewhere, listBranches } from './branches';
-import { parseGitConfig, withoutBranchSection, type ConfigSettings } from './config';
+import { decodeConfig, parseGitConfig, withoutBranchSection, type ConfigSettings } from './config';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
 import { readGitFile, withLock, writeConfigUnder, writeGitFileUnder } from './gitFiles';
 import type { Inflate } from './inflate';
@@ -26,6 +26,13 @@ const HEADS = 'refs/heads/';
 /** Commits listed per branch: past this the dialog says "and N more" with the walk capped. */
 export const UNREACHED_CAP = 1000;
 const encoder = new TextEncoder();
+
+function unsupportedConfig(): { ok: false; refusal: GitWriteRefusal } {
+  return {
+    ok: false,
+    refusal: { kind: 'unsupported-write', reason: 'non-utf8-config' },
+  };
+}
 const decoder = new TextDecoder();
 
 /** The commits only this branch reaches (`git rev-list <name> --not <every other branch>`), newest first. */
@@ -198,7 +205,9 @@ async function deleteUnderLock(
   const blocked = await refusalFor(git, plan.ref);
   if (blocked) return { ok: false, refusal: blocked };
   const config = await readGitFile(git, ['config']);
-  const edited = withoutBranchSection(config ? decoder.decode(config) : '', plan.name);
+  const text = decodeConfig(config);
+  if (text === null) return unsupportedConfig();
+  const edited = withoutBranchSection(text, plan.name);
   if (edited.removed !== null) {
     const written = await writeConfigUnder(git, config, encoder.encode(edited.text));
     if (!written.ok) return written;
@@ -276,6 +285,8 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
       return { ok: false, refusal: { kind: 'ref-moved', ref: `${HEADS}${name}` } };
     }
     const config = await readGitFile(git, ['config']);
+    const configText = decodeConfig(config);
+    if (configText === null) return unsupportedConfig();
     const made = await createBranch(git, {
       name,
       hash: tip,
@@ -284,7 +295,7 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
       options: request.options,
     });
     if (!made.ok || section === null) return made;
-    const text = withRestoredSection(config ? decoder.decode(config) : '', name, section);
+    const text = withRestoredSection(configText, name, section);
     // No half-made undo: the branch is not there without its tracking section.
     const dropBranch = (): Promise<unknown> =>
       deleteRef(git, `${HEADS}${name}`, tip).catch(() => undefined);

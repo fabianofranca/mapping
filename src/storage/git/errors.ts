@@ -85,7 +85,9 @@ export type GitWriteReason =
   | 'in-the-way'
   | 'checked-out-elsewhere'
   | 'current-branch'
-  | 'tracking-refspec';
+  | 'tracking-refspec'
+  // `.git/config` is not valid UTF-8: editing it as text would not keep its other bytes (BR2, BR5).
+  | 'non-utf8-config';
 
 export type GitWriteRefusal =
   /** `<file>.lock` exists (decision 3); `file` is its path under `.git`, as `index.lock`. */

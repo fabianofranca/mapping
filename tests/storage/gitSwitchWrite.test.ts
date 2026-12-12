@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -481,6 +481,24 @@ describe('writeSwitch review findings', () => {
     await onDisk(s);
     expect(readFileSync(join(fixture.dir, 'sub/e.txt'), 'utf8')).toBe('e mine\n');
     expect(fixture.git('status', '--porcelain')).toBe(statusBefore);
+  });
+
+  it('refuses a discard of an executable file, which it would put back without its mode', async () => {
+    const fixture = new GitFixture();
+    fixture.commit('script', { 'run.sh': 'echo one\n' });
+    chmodSync(join(fixture.dir, 'run.sh'), 0o755);
+    fixture.git('add', 'run.sh');
+    fixture.git('commit', '-q', '-m', 'script mode');
+    twoBranches(fixture);
+    writeFileSync(join(fixture.dir, 'run.sh'), 'echo mine\n');
+    const s = await setup(fixture);
+    expect(s.plan.uncommitted.map((u) => u.path)).toContain('run.sh');
+    const result = await writeSwitch(request(s, 'discard'));
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'executable', path: 'run.sh' },
+    });
+    expect(readFileSync(join(fixture.dir, 'run.sh'), 'utf8')).toBe('echo mine\n');
   });
 
   it('refuses a discard of a path HEAD tracks as something other than a file', async () => {

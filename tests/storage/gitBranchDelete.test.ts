@@ -175,6 +175,27 @@ describe('deleting a branch equals git branch -D', () => {
     expect(existsSync(join(s.fixture.dir, '.git', 'refs/heads/x.lock'))).toBe(false);
   });
 
+  it('refuses, writing nothing, when .git/config is not valid UTF-8 (its bytes would not be kept)', async () => {
+    const s = await setup((f) => {
+      f.git('branch', 'x', 'HEAD~1');
+      f.git('config', 'branch.x.remote', 'origin');
+      const config = join(f.dir, '.git', 'config');
+      writeFileSync(
+        config,
+        Buffer.concat([readFileSync(config), Buffer.from('# Jos\xe9\n', 'latin1')]),
+      );
+    });
+    const plan = await planOf(chromeGitPolicy(s.root), 'x');
+    const result = await remove(s, plan);
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'non-utf8-config' },
+    });
+    await onDisk(s);
+    expect(s.fixture.git('rev-parse', '--verify', 'x').trim()).toBe(plan.tip);
+    expect(readFileSync(join(s.fixture.dir, '.git', 'config')).includes(0xe9)).toBe(true);
+  });
+
   it('never touches a remote-tracking branch', async () => {
     const s = await setup((f) => {
       f.git('branch', 'x', 'HEAD~1');
