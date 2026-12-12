@@ -310,6 +310,11 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/tokenNamedParse.test.ts, tokenNamedEngine.test.ts, tests/model/projectTokens.test.ts
   // and tests/mcp/tokenNamed.test.ts.
   'component:expr.$tokenNamed',
+  // `$placeholder` and `$inkOn` (stage #5100, B2): no distributed library uses them yet (the notes library adopts them
+  // in a later phase). Covered by tests/model/componentPlaceholder.test.ts, tests/model/inkOn.test.ts and
+  // tests/store/derivedPlaceholder.test.ts.
+  'component:expr.$placeholder',
+  'component:expr.$inkOn',
   // The text operations (stage #3288, TX1 and TX2; `$length` and `$slice` are adopted by the note's table since #4150, RN6):
   // the others have no example package, because each package needs its
   // `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/textOps.test.ts,
