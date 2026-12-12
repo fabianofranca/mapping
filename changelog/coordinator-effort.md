@@ -1,4 +1,4 @@
-# The coordinator successor is Sonnet at effort medium — [Não lançado] (épico `epic/coordinator-effort`, MCP unchanged, schema v30 unchanged)
+# The coordinator successor is Sonnet at effort medium — [Não lançado] (épico `epic/coordinator-effort`, PR #5228, MCP unchanged, schema v30 unchanged)
 
 ## Corrigido
 
