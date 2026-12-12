@@ -3,7 +3,7 @@ import type { IconSet } from './components/icons';
 import type { Spec } from './spec';
 import type { AuthorStamp } from './authorship';
 
-// Types of the `mapping.json` (schema v31). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
 export const SCHEMA_VERSION = 32;
