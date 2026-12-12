@@ -914,6 +914,8 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
   if (op === '$rows' || op === '$size' || op === '$lines')
     return checkCountExpr(op, value, path, check, out);
   if (isTextOp(op)) return checkTextExpr(op, value, path, check, out);
+  if (op === '$placeholder') return checkPlaceholderExpr(value, path, check, out);
+  if (op === '$inkOn') return checkInkOnExpr(value, path, check, out);
   switch (op) {
     case '$field':
       checkKeys(value, ['$field', 'default'], path, out);
@@ -951,10 +953,6 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
       return;
     case '$tokenNamed':
       return checkTokenNamedExpr(value, path, check, out);
-    case '$placeholder':
-      return checkPlaceholderExpr(value, path, check, out);
-    case '$inkOn':
-      return checkInkOnExpr(value, path, check, out);
     case '$join':
       return checkJoinExpr(value, path, out);
     case '$concat':
@@ -2888,6 +2886,10 @@ function isComparisonOrTextCondition(key: string): boolean {
 
 /** The new v4 expression keys (operations, comparisons, `$rows` and `$size`). */
 function isV4OnlyOp(key: string): boolean {
+  return key === '$placeholder' || key === '$inkOn' || isOlderV4OnlyOp(key);
+}
+
+function isOlderV4OnlyOp(key: string): boolean {
   return (
     isNumericOp(key) ||
     key === '$rows' ||
@@ -2895,8 +2897,6 @@ function isV4OnlyOp(key: string): boolean {
     key === '$lines' ||
     key === '$provided' ||
     key === '$tokenNamed' ||
-    key === '$placeholder' ||
-    key === '$inkOn' ||
     key === '$join' ||
     isTextOp(key) ||
     key === '$direction' ||
