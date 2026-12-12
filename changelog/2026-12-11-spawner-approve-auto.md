@@ -1,4 +1,4 @@
-# Spawner `approve=auto` — [Não lançado]
+# Spawner `approve=auto` — 2026-12-11 (épico `epic/spawner-approve-auto`, PR #5198, MCP unchanged, schema v30 unchanged)
 
 ## Adicionado
 
