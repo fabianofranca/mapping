@@ -227,7 +227,6 @@ export const ptBR: Dictionary = {
   'layer.title': 'Camadas',
   'layer.name': 'Nome da camada',
   'layer.color': 'Cor da camada {name}',
-  'layer.customColor': 'Outra cor',
   'layer.more': 'Mais ações da camada {name}',
   'layer.deleteCount': '{name}: {count}',
 
@@ -1136,10 +1135,8 @@ export const ptBR: Dictionary = {
   'typed.required': 'obrigatório',
   'typed.enumNone': '—',
   'typed.invalidNumber': 'Digite um número (use ponto ou vírgula para decimais).',
-  'typed.invalidColor': 'Digite uma cor no formato #RRGGBB (por exemplo #12ABEF).',
   'typed.invalidIcon':
     'Digite o nome de um ícone (letras, dígitos, - ou _) ou <pacote>:<nome>.',
-  'typed.colorPlaceholder': '#RRGGBB',
   'typed.colorPick': 'Escolher a cor de {name}',
   'typed.iconNone': 'Nenhum',
   'typed.iconSearch': 'Buscar ícones',

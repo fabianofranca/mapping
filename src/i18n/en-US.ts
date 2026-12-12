@@ -226,7 +226,6 @@ export const enUS = {
   'layer.title': 'Layers',
   'layer.name': 'Layer name',
   'layer.color': 'Color of layer {name}',
-  'layer.customColor': 'Other color',
   'layer.more': 'More actions for layer {name}',
   'layer.deleteCount': '{name}: {count}',
 
@@ -1131,9 +1130,7 @@ export const enUS = {
   'typed.required': 'required',
   'typed.enumNone': '(none)',
   'typed.invalidNumber': 'Type a number (use a dot or comma for decimals).',
-  'typed.invalidColor': 'Type a color as #RRGGBB (for example #12ABEF).',
   'typed.invalidIcon': 'Type an icon name (letters, digits, - or _) or <pack>:<name>.',
-  'typed.colorPlaceholder': '#RRGGBB',
   'typed.colorPick': 'Pick a color for {name}',
   'typed.iconNone': 'None',
   'typed.iconSearch': 'Search icons',

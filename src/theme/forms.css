@@ -101,3 +101,72 @@
   font-weight: 600;
   color: var(--color-text-muted);
 }
+
+/* One color control (`ColorDots`, decision 11 of #5100): 24px dots in a 6-column grid and a "+" last. */
+.color-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.color-input > .field-error {
+  flex-basis: 100%;
+}
+
+.color-dots {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, var(--size-control));
+  gap: var(--space-1-5);
+}
+
+.color-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.color-dot[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
+}
+
+.color-dot-plus[data-custom='false'] {
+  border-style: dashed;
+}
+
+.color-dot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.color-dot:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.color-dots[aria-invalid='true'] .color-dot-plus {
+  border-color: var(--color-danger);
+}
+
+.color-dots-native {
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
