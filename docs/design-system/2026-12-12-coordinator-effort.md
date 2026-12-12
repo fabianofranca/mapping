@@ -1,4 +1,4 @@
-# The coordinator successor is Sonnet at effort medium — [Não lançado] (épico `epic/coordinator-effort`)
+# The coordinator successor is Sonnet at effort medium — 2026-12-12 (épico `epic/coordinator-effort`)
 
 ## Pendências
 
