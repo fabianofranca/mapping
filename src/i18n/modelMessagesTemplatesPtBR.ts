@@ -364,6 +364,10 @@ export const templatePtBR: {
   'model.spec.fieldGroupEmpty': 'o grupo de campos "{group}" não tem campo',
   'model.spec.fieldGroupIdInvalid': 'id de grupo de campos inválido; use [a-z0-9-]+',
   'model.spec.topLevelOnly': 'só é válido em um campo, não em uma coluna de table',
+  'model.spec.swatchesOnlyColor': 'só é permitido em campo ou coluna color',
+  'model.spec.swatchesCount': 'deve listar de 1 a {max} cores',
+  'model.spec.swatchesRepeated': '"{value}" está repetido',
+  'model.spec.notAColor': '"{value}" não é uma cor #RRGGBB',
   'model.spec.visibleWhenUnknownField': 'o campo "{key}" não existe no tipo',
   'model.spec.visibleWhenSelf':
     'o visibleWhen de um campo não pode citar o próprio campo',
@@ -371,6 +375,11 @@ export const templatePtBR: {
     'o visibleWhen de um grupo não pode citar um campo do grupo: {key}',
   'model.spec.visibleWhenFieldType':
     'visibleWhen só cita campos enum, string ou number: "{key}" é {type}',
+  'model.spec.visibleWhenInnerKey':
+    '"{key}" não é permitido no visibleWhen de um campo interno de um object',
+  'model.spec.visibleWhenAnyList': '"$any" deve ser uma lista de uma ou mais condições',
+  'model.spec.visibleWhenAnyNested': '"$any" não pode ficar dentro de outro "$any"',
+  'model.spec.visibleWhenStyleBoolean': '"$style" deve ser true ou false',
   'model.spec.visibleWhenRequired':
     'um campo obrigatório não pode ficar oculto: tire required ou visibleWhen',
   'model.spec.docShape': 'deve ser texto (arquivo do pacote) ou um objeto { repo, path }',

@@ -210,6 +210,11 @@ const PLAIN_SOURCES_VERSION = 22;
 // the arrow look on a type that applies to arrows (`arrows` with `start`, the new markers, `color` and `variants`;
 // see `specArrows.ts`, `ARROW_LOOKS_VERSION`) and `inlineFormats` at the root (the tag tables of a marked-up text;
 // see `inlineFormats.ts`, `INLINE_FORMATS_VERSION`, an alias of the same number).
+// version 41 is 40 plus the field resources of the stage #5100 (the number is provisional until the closing; every
+// gate reads `SPEC_FIELD_RESOURCES_FORMAT_VERSION`): `placeholder` on a top-level `string` field, `swatches` on a
+// `color` field or column, `$any` and `$style` in a `visibleWhen` (on a field and on a field group) and a `map-values`
+// step into a field that became `color`; all of them outside the version contract except the `map-values` rule, which
+// widens what covers a `field-type` break (see `specFieldTuning.ts`, `specFieldDisplay.ts` and `specVersions.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -222,12 +227,18 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 40;
+export const SPEC_FORMAT_VERSION = 41;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
 ] as const;
+/**
+ * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
+ * `swatches`, `$any` and `$style` in a `visibleWhen`, and a `map-values` into a `color` field. Every gate reads this
+ * constant, never a bare number.
+ */
+export const SPEC_FIELD_RESOURCES_FORMAT_VERSION = 41;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -510,12 +521,25 @@ export type SpecSimpleColumn =
        * top-level fields only). It never restricts the value.
        */
       mentions?: boolean;
+      /**
+       * A gray text Details shows in the empty control (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, top-level fields only,
+       * not empty). It is never a value: no default, no pending item, no code hint.
+       */
+      placeholder?: string;
     })
   | (SpecFieldBase & { type: 'number'; default?: number })
   | (SpecFieldBase & { type: 'date'; default?: string })
   | (SpecFieldBase & { type: 'enum'; options: string[]; default?: string })
   /** A `#RRGGBB` text (`formatVersion` 31). */
-  | (SpecFieldBase & { type: 'color'; default?: string })
+  | (SpecFieldBase & {
+      type: 'color';
+      default?: string;
+      /**
+       * The palette Details shows for the field (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`): 1 to `SWATCHES_MAX` distinct
+       * `#RRGGBB` values (compared without case). It suggests and never limits.
+       */
+      swatches?: string[];
+    })
   /** An icon of the library's set (`check`) or of a project pack (`brand:bolt`) (`formatVersion` 31). */
   | (SpecFieldBase & { type: 'icon'; default?: string })
   | SpecPersonField;
@@ -1015,6 +1039,10 @@ const fieldShape = z
     // `formatVersion` 39 (the version is a gate in `checkNoV39Keys`; the field type and a column are `checkField`).
     multiple: z.boolean().optional(),
     mentions: z.boolean().optional(),
+    // `SPEC_FIELD_RESOURCES_FORMAT_VERSION` (the version is a gate in `checkNoFieldResources`; the field type, the
+    // placement and the values are `checkFieldResources`).
+    placeholder: z.string().optional(),
+    swatches: z.array(z.unknown()).optional(),
   })
   .strict();
 
@@ -1092,6 +1120,49 @@ function checkSuggestions(
   }
 }
 
+/** The most colors a `swatches` palette lists. */
+export const SWATCHES_MAX = 24;
+
+/**
+ * `placeholder` and `swatches` (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`; the version is `checkNoFieldResources`):
+ * `placeholder` only on a top-level `string` field and not empty; `swatches` only on a `color` field or column, 1 to
+ * `SWATCHES_MAX` distinct `#RRGGBB` values (compared without case).
+ */
+function checkFieldResources(
+  field: RawField,
+  scope: FieldScope,
+  ctx: z.RefinementCtx,
+  path: (string | number)[],
+): void {
+  const add = (sub: (string | number)[], message: string | SpecMsg) =>
+    addSpecIssue(ctx, [...path, ...sub], message);
+  if (field.placeholder !== undefined) {
+    if (scope.parent !== 'type') add(['placeholder'], specMsg('spec.topLevelOnly'));
+    else if (field.type !== 'string') {
+      add(['placeholder'], specMsg('spec.onlyStringField'));
+    } else if (field.placeholder === '') add(['placeholder'], specMsg('spec.notEmpty'));
+  }
+  const { swatches } = field;
+  if (swatches === undefined) return;
+  if (field.type !== 'color') {
+    add(['swatches'], specMsg('spec.swatchesOnlyColor'));
+    return;
+  }
+  if (swatches.length === 0 || swatches.length > SWATCHES_MAX) {
+    add(['swatches'], specMsg('spec.swatchesCount', { max: SWATCHES_MAX }));
+  }
+  const seen = new Set<string>();
+  swatches.forEach((value, i) => {
+    if (typeof value !== 'string') return add(['swatches', i], specMsg('spec.mustBeText'));
+    if (!isColorValue(value)) {
+      return add(['swatches', i], specMsg('spec.notAColor', { value }));
+    }
+    const key = value.toLowerCase();
+    if (seen.has(key)) add(['swatches', i], specMsg('spec.swatchesRepeated', { value }));
+    seen.add(key);
+  });
+}
+
 /**
  * `person` and `mentions` (`formatVersion` 39; the version is `checkNoV39Keys`): `multiple` only on a `person`
  * field, `mentions` only on a `string` field, and both only on a top-level field. A `person` takes no `tags`.
@@ -1161,6 +1232,7 @@ function checkField(
   // Removed type: the whole field is ignored (with a warning from whoever imports), nothing is checked.
   if (type === REMOVED_FIELD_TYPE) return;
   checkNotices(field.notices, ctx, path);
+  checkFieldResources(field, scope, ctx, path);
   if (type === 'object') {
     checkPersonKeys(field, column, add);
     checkObjectField(field, ctx, path, scope);
@@ -1491,6 +1563,7 @@ function innerCiteProblem(
   target: RawField | undefined,
   self: string,
 ): SpecMsg | undefined {
+  if (key.startsWith('$')) return specMsg('spec.visibleWhenInnerKey', { key });
   if (target === undefined) return specMsg('spec.visibleWhenUnknownSibling', { key });
   if (key === self) return specMsg('spec.visibleWhenSelf');
   if (!CITABLE_INNER.has(target.type)) {
@@ -2365,6 +2438,37 @@ function checkNoV31Keys(
             only([...at, 'columns', ci, 'type']);
           }
         });
+      });
+    });
+  });
+}
+
+/**
+ * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder` and `swatches` (on a field, a table column or an inner
+ * field of an object, at any level) are `only allowed with formatVersion N` at the exact path of the key.
+ */
+function checkNoFieldResources(
+  layers: readonly {
+    annotationTypes: readonly { fields: readonly RawField[] }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const walk = (field: unknown, at: (string | number)[]) => {
+    if (!isRecord(field)) return;
+    for (const key of ['placeholder', 'swatches'] as const) {
+      if (field[key] !== undefined) {
+        addSpecIssue(ctx, [...at, key], onlyFormat(SPEC_FIELD_RESOURCES_FORMAT_VERSION));
+      }
+    }
+    for (const key of ['columns', 'fields'] as const) {
+      const members = field[key];
+      if (Array.isArray(members)) members.forEach((m, i) => walk(m, [...at, key, i]));
+    }
+  };
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      type.fields.forEach((field, fi) => {
+        walk(field, ['layers', li, 'annotationTypes', ti, 'fields', fi]);
       });
     });
   });
@@ -3856,6 +3960,10 @@ export const specSchema = z
     if (spec.formatVersion < MENTIONS_VERSION) checkNoV39Keys(spec.layers, ctx);
     // v38: `notes` on the type. Before it, an error at the exact path.
     if (spec.formatVersion < CATALOG_NOTES_VERSION) checkNoNotes(spec.layers, ctx);
+    // v41: `placeholder` and `swatches`. Before it, an error at the exact path.
+    if (spec.formatVersion < SPEC_FIELD_RESOURCES_FORMAT_VERSION) {
+      checkNoFieldResources(spec.layers, ctx);
+    }
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);
     // v6: `containers`. Before it, an error at the exact path.
@@ -3902,6 +4010,7 @@ export const specSchema = z
         columnOf,
         valueProblem,
         isRemoved: (field) => field.type === REMOVED_FIELD_TYPE,
+        resourcesVersion: SPEC_FIELD_RESOURCES_FORMAT_VERSION,
       });
     }
     const layerIds = new Set<string>();
@@ -3934,7 +4043,7 @@ export const specSchema = z
     checkAcceptsAnnotations(spec, typeLayer, ctx);
     checkSlotKeys(spec, typeLayer, ctx);
     checkAccessibilityKeys(spec, ctx);
-    checkFieldDisplay(spec, ctx);
+    checkFieldDisplay(spec, ctx, SPEC_FIELD_RESOURCES_FORMAT_VERSION);
     checkFileFormats(spec, ctx);
     checkContainerClasses(spec, ctx);
     checkContainerBackgrounds(spec, ctx);
