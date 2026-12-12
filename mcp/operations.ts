@@ -54,11 +54,7 @@ const perspective = shared(
   'PerspectiveRef',
 );
 
-const tagRef = z
-  .string()
-  .describe(
-    'Tag: id, `set/name` or alias `$name` of a `create_tag` (see `tags` in get_project).',
-  );
+const tagRef = z.string().describe('Tag: id, `set/name` or `$alias`.');
 
 const styleRef = z
   .string()
@@ -780,18 +776,18 @@ export const operationSchema = z.discriminatedUnion('op', [
     set: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]*$/, 'set: lowercase letters, numbers and "-"'),
-    name: z.string().describe('Unique in the set without case (`tag-name-taken`).'),
-    color: z.string().optional().describe('`#RRGGBB`; absent: the next palette color.'),
+    name: z.string(),
+    color: z.string().optional(),
     icon: z.string().optional(),
     description: z.string().optional(),
   }),
   z.object({
     op: z.literal('update_tag'),
     tag: tagRef,
-    name: z.string().optional().describe('A name the set has MERGES the two tags.'),
+    name: z.string().optional().describe('An existing name merges.'),
     color: z.string().optional(),
-    icon: z.string().nullable().optional().describe('`null` removes it.'),
-    description: z.string().nullable().optional().describe('`null` removes it.'),
+    icon: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
   }),
   z.object({ op: z.literal('delete_tag'), tag: tagRef }),
   // Specializations
@@ -930,7 +926,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     inside: item('Parent marking')
       .optional()
       .describe(
-        "Stores this marking as the parent of the new one (reference, id or alias of a marking in the batch or in the project): either a component marking with a slot, where the child goes after the last child (`slot` picks the slot), or an observation marking (a plain one, or a type without a component), where the child is born at the component's size, centered in it, unless `rect` gives its rectangle. Requires `annotation` of a type with a component (`invalid-parent` if the target can neither receive it nor be a parent, or if `container` is another one). With a component target the whole `rect` is ignored (the slot's layout decides the position and the size; with an `ignored-argument` warning). Full slot: the child stays attached to the component, with an `ignored-argument` warning. Does not apply with `near`. Without `inside`, the parent is the one the geometry gives at creation (the smallest marking that fully contains the rectangle, of either nature) and is stored from then on.",
+        "Stores this marking as the parent of the new one (reference, id or alias): a component marking with a slot (the child goes after the last child; `slot` picks the slot) or an observation marking (the child is born at the component's size, centered, unless `rect` gives it). Requires `annotation` of a type with a component (`invalid-parent` if the target can neither receive it nor be a parent, or if `container` is another one). With a component target `rect` is ignored (`ignored-argument` warning); a full slot keeps the child attached, with the same warning. Does not apply with `near`. Without `inside`, the parent is the one the geometry gives at creation and is stored from then on.",
       ),
     slot: z
       .string()
@@ -1134,7 +1130,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('fit_marking'),
     marking: item('Marking').describe(
-      "**Fit to materialization**: lays out the tree of a materialized marking (a component marking) and writes the result: every axis takes the size its materialization gives (the fixed axes at `size`, `hug` by the content, `fill` by the parent or the room, a `$field` axis by its field; the children of a `row`, `column`, `grid` or aligned `none` slot at the slot's positions), the top-left corner of the tree's root stays. An axis that reads an empty number field first writes the current size into that field. The layout is continuous (every operation of a batch leaves the trees it touched at their materialization), so this is only for a marking whose stored rectangle differs from it, which `size-differs` in `issues` lists (an old project, or a rectangle edited by hand); a lock does not stop it. The summary gives the rectangle before and after (or says that nothing changed). It fails with `not-fittable` (an observation marking: nothing materializes it) and `not-found`.",
+      "**Fit to materialization**: lays out the tree of a materialized marking (a component marking) and writes the result: every axis takes the size its materialization gives (fixed axes at `size`, `hug` by the content, `fill` by the parent or the room, a `$field` axis by its field; children of a `row`, `column`, `grid` or aligned `none` slot at the slot's positions); the tree root's top-left corner stays. An axis that reads an empty number field first writes the current size into that field. Layout is continuous, so this is only for a marking whose stored rectangle differs from it (`size-differs` in `issues`); a lock does not stop it. The summary gives the rectangle before and after. Fails with `not-fittable` (an observation marking) and `not-found`.",
     ),
   }),
   z.object({
@@ -1146,7 +1142,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('snap_to_anchor'),
     marking: item('Marking').describe(
-      "A marking with `anchor` (see `update_marking`). It is snapped to the anchor: the rectangle comes from the `side`, the `align` and the `offset` (what the anchor does not specify comes from the `anchor` at the component's root; its `offset` is in units × `density`), with the size the marking already has (use `fit_marking` first so the size follows the content). Clamped inside the container, with a warning when that was needed. Call it after changing the marking's size or anchoring it: nothing snaps by itself (only moving the anchor takes the anchored markings along). When it snaps, the marking's children and the markings anchored to it (with their children and anchored ones) move by the same offset. The summary gives the rectangle before and after (or says that nothing changed). It fails with `not-anchored` (no anchor) and `locked` (locked geometry that would change).",
+      "A marking with `anchor` (see `update_marking`). It is snapped to the anchor: the rectangle comes from the `side`, the `align` and the `offset` (the rest comes from the `anchor` at the component's root; its `offset` is in units × `density`), with the size the marking already has (use `fit_marking` first). Clamped inside the container, with a warning when needed. Call it after changing the size or anchoring: nothing snaps by itself (only moving the anchor takes the anchored markings along). Its children and the markings anchored to it move by the same offset. The summary gives the rectangle before and after. Fails with `not-anchored` and `locked`.",
     ),
   }),
   z.object({
@@ -1191,7 +1187,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .nullable()
       .optional()
       .describe(
-        "Sets the stored parent of a **materialized** marking (an instance of a type with a component; see `nature` in `get_marking`): a component marking with a slot (use `slot`) or an observation marking. The marking goes after the last child of the slot and, if the parent is in another container or on another page, takes the marking and its children there with the sizes kept in component units (`rect` is its place in the parent's pixels; without it, the same place converted). `null` makes it loose: it keeps its place and has no parent. Never aim a rectangle to change a parent: the stored parent does not follow the geometry. Errors: `parent-by-geometry` (the marking is an observation one: its parent comes from the geometry), `slot-missing`, `invalid-parent` (itself, a descendant, a floating or decorative marking) and `locked` when the space or the rectangle changes. Does not apply with `container`.",
+        "Sets the stored parent of a **materialized** marking (an instance of a type with a component; see `nature` in `get_marking`): a component marking with a slot (use `slot`) or an observation marking. It goes after the last child of the slot and, if the parent is in another container or page, takes its children there with sizes kept in component units (`rect` is its place in the parent's pixels; without it, the same place converted). `null` makes it loose: it keeps its place, no parent. Never aim a rectangle to change a parent. Errors: `parent-by-geometry` (an observation marking), `slot-missing`, `invalid-parent` (itself, a descendant, a floating or decorative marking) and `locked`. Does not apply with `container`.",
       ),
     slot: z
       .string()
