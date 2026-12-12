@@ -20,6 +20,7 @@ import type {
 import { isRowsNode, isRunsKey, rowScopeKeys } from './componentFormat';
 import { isLiveLink } from './nodeAction';
 import { textUnits } from './textUnits';
+import { inkOn } from '../inkOn';
 
 /** Numeric operations (format 4): the key and the arity (list of `min` or more, or fixed). */
 export const NUMERIC_OPS: Readonly<
@@ -137,6 +138,11 @@ export function linesCitations(tree: unknown, out: Set<string> = new Set()): Set
     else linesCitations(value, out);
   }
   return out;
+}
+
+/** The values field where the drawing delivers the placeholder of the field `key` (`$placeholder`; the editor canvas only). */
+export function placeholderKey(key: string): string {
+  return `$placeholder:${key}`;
 }
 
 /** Values offered by the ancestors' slots (inherited color, v4), by name, already resolved. */
@@ -450,6 +456,8 @@ const EXPR_KEYS = [
   '$lines',
   '$provided',
   '$tokenNamed',
+  '$placeholder',
+  '$inkOn',
   ...TEXT_OPS,
 ];
 
@@ -510,6 +518,15 @@ export function evaluate<T>(
       : evaluate(e.default, values, fallback, ctx);
   }
   if ('$tokenNamed' in expr) return evaluateTokenNamed<T>(expr, values, fallback, ctx);
+  // `$placeholder`: the field's placeholder where the drawing carries it (the editor canvas), else "" (no size reads it).
+  if ('$placeholder' in expr) {
+    const text = values[placeholderKey(expr.$placeholder as string)];
+    return (typeof text === 'string' ? text : '') as T;
+  }
+  // `$inkOn`: the readable text color over the color the inner expression gives (`$token` was applied before).
+  if ('$inkOn' in expr) {
+    return inkOn(evaluate<unknown>(expr.$inkOn as Expr<unknown>, values, '', ctx)) as T;
+  }
   return evaluateComputed(expr, values, fallback);
 }
 
@@ -807,7 +824,11 @@ function collectCitations(
     if (isRepeat && key === 'field' && typeof value === 'string') {
       add(value);
     } else if (
-      (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
+      (key === '$field' ||
+        key === '$has' ||
+        key === '$switch' ||
+        key === '$rows' ||
+        key === '$placeholder') &&
       typeof value === 'string'
     ) {
       // `$index` is a `repeat` row's index, `$anchor.*` come from the anchor and `$container.*` from the

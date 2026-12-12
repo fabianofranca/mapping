@@ -1564,6 +1564,8 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 | `{ "$token": "primary" }`                                                            | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                                                                                                                                                                          |
 | `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`            | `formatVersion` 4. The value that an ancestor offers through its slot's `provide`, or that an enclosing frame or `component` node of the drawing offers through its `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Provided values (`provide`, `$provided` and `inherit`, `formatVersion` 4)"). |
 | `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }`      | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.                                                                                                                                                              |
+| `{ "$placeholder": "label" }`                                                        | `formatVersion` 4. Text only: the field's `placeholder`, **on the editor canvas only**; `""` everywhere else (see "Placeholder and readable ink").                                                                                                                                                                                                                                                                 |
+| `{ "$inkOn": { "$field": "color" } }`                                                | `formatVersion` 4. Color only: a text color with contrast 4.5:1 or more over the color inside, keeping its hue (see "Placeholder and readable ink").                                                                                                                                                                                                                                                               |
 
 ```json
 {
@@ -1896,6 +1898,38 @@ A line with a scale of its own: an `M` for the first row (`$index` below 1) and 
 - **Built-in tokens:** `font-sans` and `font-mono` (family) exist in every library and are the stacks `"Mapping Sans", sans-serif` and `"Mapping Mono", monospace`, the embedded faces that the app canvas, the Catalog, the viewer (unless its `fonts` option overrides them) and the MCP all register and draw with (see "Text measurement"). The interface's own `--font-sans` is a different, system stack and does not enter the drawing. The specialization can redefine them in `tokens.values`, and its definition wins over the host's. Text without `font.family` uses `font-sans`.
 - **Mode:** the drawing follows the project's and the container's mode (`drawingMode`, see `docs/FORMAT.md`); with no mode chosen, it uses the **first** of `tokens.modes`, and an undeclared mode falls back to the first, without a warning. A `frame` or a `component` node can pin an axis for its own drawing (see "Pinned drawing mode (`drawingMode`, `formatVersion` 4)").
 - **Validation:** `parseComponent` checks the shape and the position and delivers the file's list of `$token`s; the library validator (`validate_library`, level 2) cross-checks it against the specialization's `tokens` and rejects a nonexistent token (`token "x" does not exist in the specialization tokens`) and one of the wrong type (`token "primary" is a color, but a number is expected here`), with the node's path (`template.children[0].fill`). Without `tokens` in the specialization, only the built-in ones exist. The **drawing proof** runs one pass per entry of each axis of `tokens.axes` (the other axes at their default, so the passes add up, they are not the product); its messages cite `mode light` for the `mode` axis and `theme=dark` for a named axis.
+
+### Placeholder and readable ink (`$placeholder`, `$inkOn`, `formatVersion` 4)
+
+`{ "$placeholder": "<field key>" }` gives the `placeholder` of a top-level `string` field of the type (`docs/SPEC-FORMAT.md`), so a note can draw its hint in the empty box:
+
+```json
+{
+  "type": "text",
+  "text": {
+    "$if": { "$has": "label" },
+    "then": { "$field": "label" },
+    "else": { "$placeholder": "label" }
+  }
+}
+```
+
+- **Editor canvas only.** The editor's scene asks for placeholders (`drawingValues` with `placeholders: true`, set only in `src/store/derived.ts`). Every other drawing gets `""`: image and file-format exports, the MCP renders and `measure_component`, the viewer, the Catalog and Palette previews, and the layout (`layoutAfterOperation`). No size, measure or layout ever depends on it.
+- **Where it applies:** where a text (or a `$concat` part) is expected. Anywhere else it is `$placeholder is only valid where a text is expected`, at the expression's path; any other key is `unknown key`.
+- **The key** must be a field of the type: another one is the usual `field does not exist` (the library validator). A field with no `placeholder` gives `""`.
+
+`{ "$inkOn": <color expression> }` gives a `#RRGGBB` text color with a contrast of **4.5:1 or more** against the color the inner expression gives, keeping its hue (`src/model/inkOn.ts`, pure): lightness 0.16 on a light background (relative luminance above 0.18) or 0.90 on a dark one, saturation capped at 0.9, lightness stepped by 0.02 until the contrast reaches 4.5:1. An input that is not a `#RRGGBB` gives the ink for `#FFFFFF`.
+
+```json
+{
+  "type": "text",
+  "text": { "$field": "label" },
+  "color": { "$inkOn": { "$field": "color", "default": "#FFFFFF" } }
+}
+```
+
+- **Where it applies:** the same color positions as `$tokenNamed` (`fill`, `color`, `stroke.color`, the color of a gradient stop…), not a `provide` or a `component` value: `$inkOn is only valid where a color is expected`. It takes no other key.
+- In a `formatVersion` lower than 4 both are `only allowed with formatVersion 4`, at the key's path.
 
 ### A token named by a field value (`$tokenNamed`, `formatVersion` 4)
 
@@ -2596,6 +2630,8 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 
 ## Known limits
 
+- **`$placeholder` and `$inkOn` in an old app or MCP.** Both enter `formatVersion` 4 without bumping the version. An app or MCP from before them refuses a component that uses them with `unknown key: $placeholder` or `unknown key: $inkOn`, at the expression's path, and never draws it wrongly.
+- **A `hug` component that draws `$placeholder` may overflow on the canvas only.** Layout, export and the MCP measure without the placeholder text, so a `hug` box is sized for the empty field; the editor's canvas draws the placeholder inside it and the text can go past the box (never saved, never exported).
 - **`drawingMode` in an old app or MCP.** The key enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a frame or a `component` node that uses it with `unknown key: drawingMode`, at its path, and never draws it; update the app or MCP before using it.
 - **A frame pins a literal only, and a pin leaves child markings alone.** A section chosen by a field is an inner component drawn by a `component` node with `drawingMode`. A `slot`, a `repeat` and a shape node take no `drawingMode`, and a child marking in a slot follows its space's mode (only the slot's `provide` carries the pin). There is no `mode` argument on `$token`.
 - **`$join` in an old app or MCP.** The expression enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a component that uses it with `unknown key: $join`, at the expression's path, and never draws it wrongly; update the MCP before opening a library that uses it.

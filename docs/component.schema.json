@@ -802,6 +802,17 @@
           }
         },
         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$placeholder"],
+          "properties": {
+            "$placeholder": {
+              "description": "formatVersion 4. The `placeholder` of the type's text field of that key, drawn only on the editor canvas; every other drawing (exports, MCP renders, the viewer, previews, the layout) and a field with no placeholder give an empty text, so no size depends on it. The field must exist (the library validator checks it).",
+              "$ref": "#/$defs/fieldKey"
+            }
+          }
+        },
+        {
           "$ref": "#/$defs/varRef"
         }
       ]
@@ -891,6 +902,17 @@
             },
             "default": {
               "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$placeholder"],
+          "properties": {
+            "$placeholder": {
+              "description": "formatVersion 4. The `placeholder` of the type's text field of that key, drawn only on the editor canvas; every other drawing (exports, MCP renders, the viewer, previews, the layout) and a field with no placeholder give an empty text, so no size depends on it. The field must exist (the library validator checks it).",
+              "$ref": "#/$defs/fieldKey"
             }
           }
         },
@@ -1022,6 +1044,17 @@
               "$ref": "#/$defs/expr_string"
             },
             "default": {
+              "$ref": "#/$defs/expr_color"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$inkOn"],
+          "properties": {
+            "$inkOn": {
+              "description": "formatVersion 4. A text color with a contrast of 4.5:1 or more over the color the inner expression gives, keeping its hue; an input that is not a #RRGGBB gives the ink for #FFFFFF. Valid only where a color is expected (parseComponent checks the position and the version; the schema does not).",
               "$ref": "#/$defs/expr_color"
             }
           }
@@ -1232,6 +1265,17 @@
               "$ref": "#/$defs/expr_string"
             },
             "default": {
+              "$ref": "#/$defs/expr_fill"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$inkOn"],
+          "properties": {
+            "$inkOn": {
+              "description": "formatVersion 4. A text color with a contrast of 4.5:1 or more over the color the inner expression gives, keeping its hue; an input that is not a #RRGGBB gives the ink for #FFFFFF. Valid only where a color is expected (parseComponent checks the position and the version; the schema does not).",
               "$ref": "#/$defs/expr_fill"
             }
           }

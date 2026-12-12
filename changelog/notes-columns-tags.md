@@ -4,6 +4,7 @@
 
 - Stage #5100 (integrated delivery with #5099, #5101 and #5102): each phase adds its items here.
 - Field resources of the specialization format (B1, #5105): `placeholder` on a top-level `string` field (the hint shown while it is empty), `swatches` on a `color` field or column (1 to 24 distinct `#RRGGBB`, the palette the picker offers first), `$any` (a list of conditions, any of which holds) and `$style` (whether the annotation has a project style) in a `visibleWhen` of a top-level field or of a group, and a `map-values` migration step into a field that became a `color` (its targets are `#RRGGBB`; it covers the `enum` to `color` break). Each key below the new `formatVersion` is `only allowed with formatVersion 41` at its own path; `docs/spec.schema.json`, `docs/SPEC-FORMAT.md` and the specialization help carry them. Details does not pass the style to `$style` yet (a later phase wires it).
+- Component expressions `$placeholder` and `$inkOn` (B2, #5106; component `formatVersion` 4 stays): `{ "$placeholder": "<field>" }` draws a field's `placeholder` on the editor canvas only (every export, MCP render, viewer, preview and the layout get `""`, so no size depends on it), and `{ "$inkOn": <color> }` gives a text color with contrast 4.5:1 or more over a color, keeping its hue (`src/model/inkOn.ts`). `docs/component.schema.json`, `docs/COMPONENT-FORMAT.md` and the `spec-author` skill carry them.
 
 ## Alterado
 

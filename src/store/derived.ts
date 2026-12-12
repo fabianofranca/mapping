@@ -674,6 +674,8 @@ export function createEditorDerived(
         t('annotation.untitled'),
         undefined,
         components.people?.value,
+        // The editor's canvas draws each field's placeholder (`$placeholder`); no other drawing does (decision 7 of #5100).
+        true,
       );
     };
   const drawings = drawingsWith(drawingCache);

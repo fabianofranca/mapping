@@ -127,6 +127,16 @@ export type Expr<T> =
    * place's default. Only where a color or font-family `$token` is valid.
    */
   | { readonly $tokenNamed: Expr<string>; readonly default?: Expr<T> }
+  /**
+   * Text only (v4, decision 7 of #5100): the `placeholder` of the type's field `$placeholder`, only when the drawing is for
+   * the editor's canvas (`drawingValues` with `placeholders: true`); every other drawing, and a field with none, gives `""`.
+   */
+  | { readonly $placeholder: string }
+  /**
+   * Color only (v4, decision 8 of #5100): a text color with a contrast of 4.5:1 or more over the color the inner expression
+   * gives, keeping its hue (`inkOn`); an input that is not a `#RRGGBB` gives the ink for `#FFFFFF`.
+   */
+  | { readonly $inkOn: Expr<string> }
   /** Text only: concatenates the parts (numbers become text). */
   | { readonly $concat: readonly Expr<string | number>[] }
   /**

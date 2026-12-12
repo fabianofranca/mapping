@@ -4,7 +4,7 @@ import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
 import { projectIndex } from './projectIndex';
 import { authorshipDrawingValues } from './components/authorship';
-import { STYLE_NAME_FIELD } from './components/expressions';
+import { STYLE_NAME_FIELD, placeholderKey } from './components/expressions';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
   AnchorSide,
@@ -364,6 +364,7 @@ export function drawingValues(
   type: SpecAnnotationType,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
   people?: PeopleLookup,
+  options: DrawingValuesOptions = {},
 ): DrawingValues {
   // What the annotation means: a linked field it stores empty follows its style (an annotation with none reads its own).
   const raw: Record<string, JsonValue | undefined> =
@@ -390,7 +391,27 @@ export function drawingValues(
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   addAuthorship(p, annotation, values, people);
+  if (options.placeholders === true) addPlaceholders(type, values);
   return { values, warnings };
+}
+
+/** What `drawingValues` adds beyond the annotation's own values. */
+export interface DrawingValuesOptions {
+  /**
+   * Deliver each field's `placeholder` for `$placeholder` (decision 7 of #5100). Only the editor's scene sets it
+   * (`src/store/derived.ts`): every other drawing leaves it out, so `$placeholder` is `""` and no size depends on it.
+   */
+  readonly placeholders?: boolean;
+}
+
+/** The `placeholder` of each field that declares one, under the reserved key `$placeholder` reads. */
+function addPlaceholders(
+  type: SpecAnnotationType,
+  values: Record<string, FieldValue>,
+): void {
+  for (const field of type.fields)
+    if (field.type === 'string' && field.placeholder !== undefined)
+      values[placeholderKey(field.key)] = field.placeholder;
 }
 
 /**
