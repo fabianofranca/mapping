@@ -20,18 +20,24 @@ import { IconPacksPane } from './IconPacksPane';
 import { useIconSetOf } from './IconPickerField';
 import { StyleEditor } from './StyleEditor';
 import { StylePreview } from './StylePreview';
+import { TagsPane } from './TagsPane';
 
 // The configuration window of one library (stage #4147, TS8, decision 31): the Styles tab (the styles of each type that
 // has a field a style can set: new, rename, duplicate, delete with the count, values, "From the library", the styles
-// whose type is gone) and the Icons tab (the project's icon packs). Every change is a store action, one undo entry.
+// whose type is gone), the Icons tab (the project's icon packs) and the Tags tab (stage #5100, C4: the tags of the sets
+// the library's fields cite). Every change is a store action, one undo entry.
 
-type Tab = 'styles' | 'icons';
+type Tab = 'styles' | 'icons' | 'tags';
 
 interface SpecConfigWindowProps {
   readonly project: Project;
   readonly specId: string;
   /** Opens the Styles tab on this type (from "Configure styles…" in Details). */
   readonly typeId?: string;
+  /** Opens on this tab (the Details Tags field's "Configure tags…" asks for `tags`). */
+  readonly tab?: Tab;
+  /** The tag set the Tags tab shows first. */
+  readonly tagSet?: string;
   readonly readOnly: boolean;
   /** The renderer of the previews; the production one when absent. */
   readonly renderer?: CatalogRenderer;
@@ -58,11 +64,13 @@ export function SpecConfigWindow({
   project,
   specId,
   typeId,
+  tab: initialTab = 'styles',
+  tagSet,
   readOnly,
   renderer,
   onClose,
 }: SpecConfigWindowProps) {
-  const [tab, setTab] = useState<Tab>('styles');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const types = styledTypes(project, specId);
   const specName = types[0]?.spec.name ?? specId;
   return (
@@ -79,9 +87,10 @@ export function SpecConfigWindow({
         tabs={[
           { id: 'styles', label: t('styleWin.tabStyles') },
           { id: 'icons', label: t('styleWin.tabIcons') },
+          { id: 'tags', label: t('styleWin.tabTags') },
         ]}
       />
-      {tab === 'styles' ? (
+      {tab === 'styles' && (
         <StylesTab
           project={project}
           specId={specId}
@@ -90,8 +99,15 @@ export function SpecConfigWindow({
           readOnly={readOnly}
           renderer={renderer}
         />
-      ) : (
-        <IconPacksPane project={project} readOnly={readOnly} />
+      )}
+      {tab === 'icons' && <IconPacksPane project={project} readOnly={readOnly} />}
+      {tab === 'tags' && (
+        <TagsPane
+          project={project}
+          specId={specId}
+          readOnly={readOnly}
+          {...(tagSet === undefined ? {} : { tagSet })}
+        />
       )}
     </Dialog>
   );

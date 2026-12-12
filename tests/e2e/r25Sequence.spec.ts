@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import type { Rect } from './helpers';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // R25.3 to R25.12 redone through the interface, in order, with the `m3-fiel` library. After
 // each step the test reads mapping.json and checks the `rect` of ALL markings; in the steps
@@ -176,7 +177,7 @@ test('R25.3 to R25.12: no marking moves without a request', async ({ page }) => 
 
   let raw = await settled(page);
   let mapping = expectRects(raw, {}, 'R25.3');
-  expect(mapping.schemaVersion).toBe(31);
+  expect(mapping.schemaVersion).toBe(SCHEMA_VERSION);
   expect(mapping.containers).toMatchObject([{ name: 'Screens', background: '#DDEEFF' }]);
 
   // R25.4: Card, Text field and Divider.

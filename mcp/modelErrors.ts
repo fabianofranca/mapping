@@ -123,12 +123,26 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'style-name-taken': 'a style of that type already has that name (case-insensitive)',
   'style-type-mismatch': 'the style belongs to another annotation type',
   'style-ref-field': 'a style never sets a `ref` field',
+  'style-tag-field': 'a style never sets a `tagSet` field (the tags belong to the note)',
   'unknown-icon-pack': 'the project has no icon pack with that id',
   'unknown-pack-icon': 'the icon pack has no icon with that name',
   'icon-pack-name-empty': 'the icon pack name is empty',
   'icon-pack-name-taken': 'another icon pack already has that name (case-insensitive)',
   'invalid-icon-pack':
     'the icon pack id or content is not valid (id [a-z0-9][a-z0-9-]*; a `mapping-icons` file with at least one icon)',
+  'not-custom-columns': 'the field is not a table with customColumns',
+  'unknown-column': 'the table has no column with that id',
+  'column-name-empty': 'the column name is empty',
+  'column-name-taken':
+    'another column of the table already has that name (case-insensitive)',
+  'fixed-column': 'a fixed column cannot be renamed, retyped or removed',
+  'unknown-tag': 'no tag with that id in the field set',
+  'tag-name-empty': 'the tag name is empty',
+  'tag-name-taken': 'another tag of the set already has that name (case-insensitive)',
+  'last-column': 'a table keeps at least one column',
+  'not-sections-table':
+    'the field is not a table that allows section rows (`sections: true`)',
+  'section-title-empty': 'the section title is empty',
 };
 
 /** Hint about the next step for the model errors that have one. */

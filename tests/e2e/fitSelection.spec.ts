@@ -70,9 +70,15 @@ test('Fit selection: button, shortcut, no selection and with focus in a field', 
     );
     const box = await host.boundingBox();
     if (!box) throw new Error('canvas has no size');
+    // The framed box leaves the minimap strip free (fix CL1, 1.4): its height token and two `space-2`.
+    const reserve = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const px = (name: string) => Number.parseFloat(css.getPropertyValue(name));
+      return px('--size-minimap-height') + 2 * px('--space-2');
+    });
     return {
       dx: x + w / 2 - box.width / 2,
-      dy: y + h / 2 - box.height / 2,
+      dy: y + h / 2 - (box.height - reserve) / 2,
       fits: x >= 0 && y >= 0 && x + w <= box.width && y + h <= box.height,
     };
   };

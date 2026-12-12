@@ -9,6 +9,7 @@ import {
   selectedRect,
   type Point,
 } from './helpers';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Stage 2.5: lock of markings and images. When locked, the marking does not move, is not
 // deleted, but stays selectable.
@@ -85,7 +86,7 @@ test('the Alt+L shortcut locks and unlocks the selection, and locked goes to the
 
   await page.keyboard.press('Alt+L');
   const locked = await exportMapping(page);
-  expect(locked.mapping.schemaVersion).toBe(31);
+  expect(locked.mapping.schemaVersion).toBe(SCHEMA_VERSION);
   expect(locked.mapping.markings.map((m) => m.locked)).toEqual([true]);
   expect(locked.mapping.containers.map((i) => i.locked)).toEqual([false]);
   // Download closes the export dialog; the selection stays on the marking.

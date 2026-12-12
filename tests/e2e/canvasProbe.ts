@@ -47,6 +47,19 @@ export async function selectInTree(page: Page, name: string): Promise<void> {
 export async function frameSelection(page: Page): Promise<void> {
   await page.keyboard.press('Shift+2');
   await page.waitForTimeout(400);
+  // Fit selection leaves the minimap strip free (fix CL1, 1.4), so the box sits above the center; the
+  // script's keyboard zoom works around the center, so pan the box back to it first.
+  const host = page.locator('.canvas-host');
+  for (let i = 0; i < 3; i++) {
+    const b = await selectionBox(page);
+    const hostBox = await host.boundingBox();
+    if (!hostBox) return;
+    const dy = b.y + b.h / 2 - (hostBox.y + hostBox.height / 2);
+    if (Math.abs(dy) < 1) return;
+    await page.mouse.move(hostBox.x + 5, hostBox.y + 5);
+    await page.mouse.wheel(0, dy);
+    await page.waitForTimeout(120);
+  }
 }
 
 /** The selection box in page pixels (position and size), from `data-selection-box`. */

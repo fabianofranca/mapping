@@ -17,12 +17,17 @@ export function isEmptyValue(
   field?: { readonly type: string; readonly fields?: readonly SpecColumn[] },
 ): boolean {
   if (value === undefined || value === null || value === '') return true;
-  if (field?.type === 'person') return isEmptyList(value);
+  if (isListField(field)) return isEmptyList(value);
   return (
     field?.type === 'object' &&
     isRecord(value) &&
     isEmptyObject(value, field.fields ?? [])
   );
+}
+
+/** A field whose value is a list of its own: a `person` (`multiple`) and a `tagSet`. */
+function isListField(field: { readonly type: string } | undefined): boolean {
+  return field?.type === 'person' || field?.type === 'tagSet';
 }
 
 /** An object is empty when every inner value is and it holds no key the fields do not name. */
@@ -56,6 +61,15 @@ export function isEmptyFieldValue(
   return isEmptyValue(value, field);
 }
 
+/** The value of a `tagSet` field: a list of non-empty ids with no repeats (whether each is a tag is `unknown-tag`). */
+export function isTagIdList(value: JsonValue | undefined): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && id !== '') &&
+    new Set(value).size === value.length
+  );
+}
+
 export type ValueProblem = 'invalid-value' | 'unknown-option';
 
 type Check = (field: SpecSimpleColumn, value: JsonValue) => ValueProblem | null;
@@ -77,6 +91,7 @@ const CHECKS: { readonly [T in SpecSimpleColumn['type']]: Check } = {
   icon: (_field, value) => ok(isIconValue(value)),
   person: (field, value) =>
     personValueProblem(field.type === 'person' && field.multiple === true, value),
+  tagSet: (_field, value) => ok(isTagIdList(value)),
 };
 
 /** Checks a non-empty value against a simple field (or column). */

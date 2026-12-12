@@ -88,8 +88,8 @@ function expectIssue(spec: Json, path: string, message: string): void {
 }
 
 describe('formatVersion 19: the version number', () => {
-  it('40 is the current version and 19 is still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(N + 21);
+  it('41 is the current version and 19 is still accepted', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(N + 22);
     expect(SPEC_FORMAT_VERSIONS).toContain(N);
   });
 });
@@ -172,7 +172,7 @@ describe('copy-field: level 1 (one file)', () => {
     expectIssue(
       withSteps([{ op: 'zz' }]),
       `${S0}.op`,
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
     );
   });
 

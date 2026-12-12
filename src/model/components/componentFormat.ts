@@ -127,6 +127,16 @@ export type Expr<T> =
    * place's default. Only where a color or font-family `$token` is valid.
    */
   | { readonly $tokenNamed: Expr<string>; readonly default?: Expr<T> }
+  /**
+   * Text only (v4, decision 7 of #5100): the `placeholder` of the type's field `$placeholder`, only when the drawing is for
+   * the editor's canvas (`drawingValues` with `placeholders: true`); every other drawing, and a field with none, gives `""`.
+   */
+  | { readonly $placeholder: string }
+  /**
+   * Color only (v4, decision 8 of #5100): a text color with a contrast of 4.5:1 or more over the color the inner expression
+   * gives, keeping its hue (`inkOn`); an input that is not a `#RRGGBB` gives the ink for `#FFFFFF`.
+   */
+  | { readonly $inkOn: Expr<string> }
   /** Text only: concatenates the parts (numbers become text). */
   | { readonly $concat: readonly Expr<string | number>[] }
   /**
@@ -1135,6 +1145,18 @@ export interface RepeatTemplate extends Omit<TemplateNodeBase, 'direction'> {
   /** Key of the type's `table` field whose rows repeat (exactly one of `field` and `count`). */
   readonly field?: string;
   /**
+   * `formatVersion` 4: the key of a `table` field whose resolved columns repeat (stage #5100, decision 22): one copy
+   * per column, in order, reading `{ "$column": "name" | "id" | "type" | "index" }` and, inside a row copy of a
+   * `repeat` over the same table, `{ "$column": "value" }` (that row's cell). Exactly one of `field`, `count` and `columns`.
+   */
+  readonly columns?: string;
+  /**
+   * `formatVersion` 4: the key of a `tagSet` field whose tags repeat (stage #5100, decision 32): one copy per tag of the
+   * field's value, in value order (an id that is not a tag of the field's set is skipped), reading
+   * `{ "$tag": "name" | "color" | "icon" | "index" }`. Exactly one of `field`, `count`, `columns` and `tags`.
+   */
+  readonly tags?: string;
+  /**
    * `formatVersion` 4: the `template` repeats `max(0, floor(count))` times, up to 1000 (above that,
    * 1000 with the warning `repeat limited to 1000 rows: <node name>`). Inside it,
    * `{ "$field": "$index" }` is the
@@ -1406,6 +1428,7 @@ export interface ResolvedComponentField {
     | 'color'
     | 'icon'
     | 'person'
+    | 'tagSet'
     | 'table'
     | 'ref'
     | 'object';

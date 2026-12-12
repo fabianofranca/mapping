@@ -193,6 +193,21 @@ async function cancelled(
   }
 }
 
+/**
+ * The client gives up as soon as the validation has run its first step (a step of the proofs reached `seen.steps`): the
+ * cancel never depends on how fast the machine starts the work, so a loaded runner cannot cancel before any step ran.
+ */
+async function cancelledOnceRunning(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<void> {
+  const controller = new AbortController();
+  const rejected = expect(call(name, args, controller.signal)).rejects.toBeDefined();
+  while (seen.steps === 0) await sleep(5);
+  controller.abort();
+  await rejected;
+}
+
 /** The calls of the four tools over the large library, by the arguments the cancel cases share. */
 const FOUR_TOOLS: readonly [string, string, () => [string, Record<string, unknown>]][] = [
   ['validate_library', 'validate_library', () => ['validate_library', { path: 'lib' }]],
@@ -218,13 +233,13 @@ const FOUR_TOOLS: readonly [string, string, () => [string, Record<string, unknow
 describe('a cancelled library validation stops between the steps of the proofs', () => {
   for (const [label, , build] of FOUR_TOOLS) {
     it(
-      `${label}, cancelled ~200 ms in, stops before the last step and the next call answers at once`,
+      `${label}, cancelled once the first step ran, stops before the last step and the next call answers at once`,
       { timeout: 30_000 },
       async () => {
         // The steps last 4 ms each: the whole validation takes seconds, far beyond the cancel.
         seen.stepMs = 4;
         const [name, args] = build();
-        await cancelled(name, args, 200);
+        await cancelledOnceRunning(name, args);
         // The work stops at the next checkpoint (about 50 ms of work plus the step in progress), and it stays stopped.
         await sleep(400);
         const ran = seen.steps;

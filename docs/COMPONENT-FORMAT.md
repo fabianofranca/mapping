@@ -1564,6 +1564,8 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 | `{ "$token": "primary" }`                                                            | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                                                                                                                                                                          |
 | `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`            | `formatVersion` 4. The value that an ancestor offers through its slot's `provide`, or that an enclosing frame or `component` node of the drawing offers through its `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Provided values (`provide`, `$provided` and `inherit`, `formatVersion` 4)"). |
 | `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }`      | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.                                                                                                                                                              |
+| `{ "$placeholder": "label" }`                                                        | `formatVersion` 4. Text only: the field's `placeholder`, **on the editor canvas only**; `""` everywhere else (see "Placeholder and readable ink").                                                                                                                                                                                                                                                                 |
+| `{ "$inkOn": { "$field": "color" } }`                                                | `formatVersion` 4. Color only: a text color with contrast 4.5:1 or more over the color inside, keeping its hue (see "Placeholder and readable ink").                                                                                                                                                                                                                                                               |
 
 ```json
 {
@@ -1589,6 +1591,28 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 | `{ "$valueKind": [<text>, "<kind>"] }`     | `formatVersion` 4. The trimmed text is of that kind (see "Text conditions").                             |
 
 **`$field` in a condition reads the field by truthiness**, never as text: the field is true when it is not empty and the value, ignoring case, is not `""`, `"não"`, `"nao"`, `"no"`, `"false"`, `"0"` or `"off"`; a number is true when different from 0. This is how booleans work: **a boolean is an `enum` field with `["sim", "não"]`**, and `{ "$field": "selected" }` holds for `sim`. The same applies in `visible: { "$field": "x" }`. The operators `$eq`, `$has`, `$not`, `$and`, `$or`, `$direction`, `$startsWith`, `$valueKind`, `$gt`, `$gte`, `$lt` and `$lte` can appear directly in `visible` and `italic`; `$field` stays an expression.
+
+**Repeat over the columns of a table: `columns` (`formatVersion` 4).** A table field with `customColumns` or `sections` (`docs/SPEC-FORMAT.md`) has columns the user chooses (stage #5100), so a drawing cannot name them. A `repeat` takes `"columns": "<table field>"` in place of `field` and `count` (exactly one of the three) and draws **one copy of its `template` per resolved column**, in order: the annotation's own list, else its style's, else the declared columns. Inside the `template`, `{ "$column": "name" | "id" | "type" | "index" | "value" }` reads the column:
+
+```json
+{
+  "type": "repeat",
+  "columns": "items",
+  "direction": "row",
+  "template": {
+    "type": "frame",
+    "children": [
+      { "type": "text", "text": { "$column": "name" }, "font": { "weight": 600 } }
+    ]
+  }
+}
+```
+
+- **`name`, `id`, `type`, `index`.** The column's name, its id (a declared column's `key`), its type (`string`, `number` or `boolean`) and its position from 0 (text for the first three, a number for the last).
+- **`value`: the current row's cell.** In the `template` of a `repeat` by `field` over **the same table** (the column header row and the data rows of one table), a `columns` `repeat` reads `{ "$column": "value" }` as that row's cell in each column: the text or the number; a boolean cell is `"true"` or `"false"`; an empty cell, `""`. Anywhere else `value` is empty.
+- **`$column` only inside a `columns` `repeat`'s `template`** (`$column is only valid inside a repeat over columns`), and `$index` there is the column's position as in any `repeat`.
+- **The field** must be a `table` field of the type (the library validator says so as for `field`); a `columns` `repeat` over a table that has neither `customColumns` nor `sections` has no columns to draw.
+- `columns` in a `formatVersion` lower than 4 is an error (`only allowed with formatVersion 4`, at the key's path); it counts toward the same 1000 rows of each `repeat` and 2000 in all.
 
 An expression that cites a field that the **type does not declare** is a library validator error (the drawing cannot find the value); a type field that the drawing does not use is a warning (the drawing is the `template`, the root `weight` and the root `sizing`: a field read only by the `sizing` or the `weight` counts as used), **unless the type's `code` uses it**: a key of `params` or of `values`, the `field` of `variants` (or of its cases) or a whole word of the `notes` (this is the case of `width`, `height`, `weight` and `contentDescription`, which become a modifier or an argument in the code and do not change the drawing).
 
@@ -1896,6 +1920,57 @@ A line with a scale of its own: an `M` for the first row (`$index` below 1) and 
 - **Built-in tokens:** `font-sans` and `font-mono` (family) exist in every library and are the stacks `"Mapping Sans", sans-serif` and `"Mapping Mono", monospace`, the embedded faces that the app canvas, the Catalog, the viewer (unless its `fonts` option overrides them) and the MCP all register and draw with (see "Text measurement"). The interface's own `--font-sans` is a different, system stack and does not enter the drawing. The specialization can redefine them in `tokens.values`, and its definition wins over the host's. Text without `font.family` uses `font-sans`.
 - **Mode:** the drawing follows the project's and the container's mode (`drawingMode`, see `docs/FORMAT.md`); with no mode chosen, it uses the **first** of `tokens.modes`, and an undeclared mode falls back to the first, without a warning. A `frame` or a `component` node can pin an axis for its own drawing (see "Pinned drawing mode (`drawingMode`, `formatVersion` 4)").
 - **Validation:** `parseComponent` checks the shape and the position and delivers the file's list of `$token`s; the library validator (`validate_library`, level 2) cross-checks it against the specialization's `tokens` and rejects a nonexistent token (`token "x" does not exist in the specialization tokens`) and one of the wrong type (`token "primary" is a color, but a number is expected here`), with the node's path (`template.children[0].fill`). Without `tokens` in the specialization, only the built-in ones exist. The **drawing proof** runs one pass per entry of each axis of `tokens.axes` (the other axes at their default, so the passes add up, they are not the product); its messages cite `mode light` for the `mode` axis and `theme=dark` for a named axis.
+
+### Placeholder and readable ink (`$placeholder`, `$inkOn`, `formatVersion` 4)
+
+`{ "$placeholder": "<field key>" }` gives the `placeholder` of a top-level `string` field of the type (`docs/SPEC-FORMAT.md`), so a note can draw its hint in the empty box:
+
+```json
+{
+  "type": "text",
+  "text": {
+    "$if": { "$has": "label" },
+    "then": { "$field": "label" },
+    "else": { "$placeholder": "label" }
+  }
+}
+```
+
+- **Editor canvas only.** Only what the editor's canvas paints asks for placeholders (`drawingValues` with `placeholders: true`, set only for `paintDrawingsOf` in `src/store/derived.ts`); `drawingsOf`, `viewDrawingsOf` and the scenes that the audit and the pending items read carry none. Every other drawing gets `""`: image and file-format exports, the MCP renders and `measure_component`, the viewer, the Catalog and Palette previews, and the layout (`layoutAfterOperation`). No size, measure or layout ever depends on it.
+- **Where it applies:** where a text (or a `$concat` part) is expected. Anywhere else it is `$placeholder is only valid where a text is expected`, at the expression's path; any other key is `unknown key`.
+- **The key** must be a field of the type: another one is the usual `field does not exist` (the library validator). A field with no `placeholder` gives `""`.
+
+`{ "$inkOn": <color expression> }` gives a `#RRGGBB` text color with a contrast of **4.5:1 or more** against the color the inner expression gives, keeping its hue (`src/model/inkOn.ts`, pure): lightness 0.16 on a light background (relative luminance above 0.18) or 0.90 on a dark one, saturation capped at 0.9, lightness stepped by 0.02 until the contrast reaches 4.5:1. An input that is not a `#RRGGBB` gives the ink for `#FFFFFF`.
+
+```json
+{
+  "type": "text",
+  "text": { "$field": "label" },
+  "color": { "$inkOn": { "$field": "color", "default": "#FFFFFF" } }
+}
+```
+
+- **Where it applies:** the same color positions as `$tokenNamed` (`fill`, `color`, `stroke.color`, the color of a gradient stop…), not a `provide` or a `component` value: `$inkOn is only valid where a color is expected`. It takes no other key.
+- In a `formatVersion` lower than 4 both are `only allowed with formatVersion 4`, at the key's path.
+
+### Columns and sections of a table (`$columns`, `$sections`, `$section`, `formatVersion` 4)
+
+Three expressions read what a table with `customColumns` or `sections` holds (stage #5100); `$column` is described with the `columns` source of `repeat`.
+
+- **`{ "$columns": "<table field>" }`** is the number of **resolved columns** of the field (its own list, its style's or the declared columns). A number: it is valid wherever `$rows` is.
+- **`{ "$sections": "<table field>" }`** is the number of **section rows** of the field. `$rows` keeps counting every row, section rows included, so the data rows are `$rows` minus `$sections`.
+- **`{ "$section": true }`** inside the `template` of a `repeat` by `field` is that row's **section title**, or `""` on a data row: `$if` on `{ "$has": … }` is not needed, an `$eq` of it with `""` tells a section row from a data row. Outside a `repeat`: `$section is only valid inside a repeat`.
+- Each of them is `only allowed with formatVersion 4` below 4. The component's `formatVersion` stays 4: an older MCP refuses a library that uses them at their path.
+
+### Tags of a `tagSet` field (`repeat` over `tags`, `$tag`, `$tags`, `formatVersion` 4)
+
+A `tagSet` field (stage #5100, specialization `formatVersion` 41) holds a list of tag ids. A component draws them by name, color and icon with a `repeat` whose source is `tags`:
+
+- **`{ "type": "repeat", "tags": "<tagSet field>", "template": <a frame> }`**: one copy per tag the field holds, in the order of the value. An id that is no tag of the field's set is skipped, and an empty value draws nothing. `tags` is exclusive with `field`, `count` and `columns`.
+- **`{ "$tag": "name" | "color" | "icon" | "index" }`** inside that `template` is the current tag's name, color (`#RRGGBB`), icon (`""` when the tag has none) or 0-based position. Outside a `repeat` over `tags`: `$tag is only valid inside a repeat over tags`.
+- **`{ "$tags": "<tagSet field>" }`** is the number of tags the field holds (the ids that are tags of the set), valid wherever `$rows` is.
+- A `tagSet` field read with `$field` is the known tag names joined by `, ` (empty when there are none), so a plain `text` shows them without a `repeat`.
+- Each of them is `only allowed with formatVersion 4` below 4. The component's `formatVersion` stays 4: an older MCP refuses a library that uses them at their path.
 
 ### A token named by a field value (`$tokenNamed`, `formatVersion` 4)
 
@@ -2596,6 +2671,8 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 
 ## Known limits
 
+- **`$placeholder` and `$inkOn` in an old app or MCP.** Both enter `formatVersion` 4 without bumping the version. An app or MCP from before them refuses a component that uses them with `unknown key: $placeholder` or `unknown key: $inkOn`, at the expression's path, and never draws it wrongly.
+- **A `hug` component that draws `$placeholder` may overflow on the canvas only.** Layout, export and the MCP measure without the placeholder text, so a `hug` box is sized for the empty field; the editor's canvas draws the placeholder inside it and the text can go past the box (never saved, never exported).
 - **`drawingMode` in an old app or MCP.** The key enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a frame or a `component` node that uses it with `unknown key: drawingMode`, at its path, and never draws it; update the app or MCP before using it.
 - **A frame pins a literal only, and a pin leaves child markings alone.** A section chosen by a field is an inner component drawn by a `component` node with `drawingMode`. A `slot`, a `repeat` and a shape node take no `drawingMode`, and a child marking in a slot follows its space's mode (only the slot's `provide` carries the pin). There is no `mode` argument on `$token`.
 - **`$join` in an old app or MCP.** The expression enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a component that uses it with `unknown key: $join`, at the expression's path, and never draws it wrongly; update the MCP before opening a library that uses it.

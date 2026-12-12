@@ -29,6 +29,7 @@ import {
   type Proposed,
 } from './proposalSupport';
 import { connect, createWorkspace, type Connection, type Workspace } from './workspace';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Batch writing: plan_changes (preview) and propose_changes (proposal the user reviews)
 // through dist-mcp/mapping-mcp.js, over stdio, in a temporary folder. The 3a.5 acceptance: create
@@ -772,7 +773,7 @@ describe('project with an old schema', () => {
     expect(readProposal(dir, proposed.proposal.id).baseRevision).toBe(0);
 
     const saved = acceptAllAndApply(dir, proposed.proposal.id);
-    expect(saved.schemaVersion).toBe(31);
+    expect(saved.schemaVersion).toBe(SCHEMA_VERSION);
     expect(saved.platformRepos).toEqual({});
     expect(saved.layers.at(-1)!.name).toBe('Notas');
   });

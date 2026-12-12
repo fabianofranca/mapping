@@ -76,6 +76,7 @@ export type FieldType =
   | 'color'
   | 'icon'
   | 'person'
+  | 'tagSet'
   | 'table'
   | 'ref'
   | 'object';

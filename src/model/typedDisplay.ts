@@ -18,8 +18,9 @@ import type {
   SpecSimpleColumn,
 } from './spec';
 import { conditionHolds, shownAt } from './specFieldDisplay';
+import { tagSetText } from './tags';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
-import { resolvedPlain } from './styleResolve';
+import { resolvedPlain, styleOf } from './styleResolve';
 import { checkSimpleValue, isEmptyValue, valueText } from './typed';
 import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
 
@@ -348,7 +349,13 @@ export function typedDisplayLines(
       continue;
     }
     if (field.type === 'object') {
-      const summary = objectSummary(p, field, value, texts, shownAt(type, [key], values));
+      const summary = objectSummary(
+        p,
+        field,
+        value,
+        texts,
+        shownAt(type, [key], values, styleOf(p, a) !== undefined),
+      );
       if (summary.text !== '' || summary.alert) {
         lines.push({
           kind: 'value',
@@ -382,7 +389,8 @@ export function typedDisplayLines(
       kind: 'value',
       key,
       label,
-      text: cellText(value),
+      // A tag set shows the tag names, as the chips and the readers do (the stored value holds ids).
+      text: field.type === 'tagSet' ? tagSetText(p, field.set, value) : cellText(value),
       alert: simpleAlert(field, value),
     });
   }

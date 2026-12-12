@@ -1,15 +1,112 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { LAYER_PALETTE } from '../model';
 import { isColorValue } from '../model/specStyles';
 import type { ActionResult } from '../store/history';
-import { TextField } from './controls';
+
+/** Dots per row of the grid (decision 11 of #5100). */
+const DOT_COLUMNS = 6;
+
+interface ColorDotsProps {
+  /** Accessible name of the group. */
+  readonly label: string;
+  /** The palette: `#RRGGBB` values, upper case. */
+  readonly colors: readonly string[];
+  /** The stored `#RRGGBB` (or empty). */
+  readonly value: string | null;
+  readonly id?: string;
+  readonly disabled?: boolean;
+  /** Pending item in the value: invalid state. */
+  readonly invalid?: boolean;
+  readonly title?: string;
+  /** A palette dot was chosen. */
+  readonly onPick: (color: string) => void;
+  /** The native picker (the "+") gave a color; defaults to `onPick`. */
+  readonly onPickCustom?: (color: string) => void;
+}
+
+/** The value as a valid upper-case color, else `null`. */
+function validColor(value: string | null): string | null {
+  return value !== null && isColorValue(value) ? value.toUpperCase() : null;
+}
+
+/**
+ * The one color control: 24px dots in a 6-column grid (the chosen one with a dark ring) and a "+" last.
+ * The "+" is dashed while the value is in the palette or empty; a value outside the palette paints it
+ * and marks it as chosen. It opens the native color picker.
+ */
+export function ColorDots({
+  label,
+  colors,
+  value,
+  id,
+  disabled = false,
+  invalid = false,
+  title,
+  onPick,
+  onPickCustom = onPick,
+}: ColorDotsProps) {
+  const native = useRef<HTMLInputElement>(null);
+  const current = validColor(value);
+  const outside = current !== null && !colors.includes(current);
+  return (
+    <div
+      id={id}
+      class="color-dots"
+      role="group"
+      aria-label={label}
+      aria-invalid={invalid ? true : undefined}
+      title={title}
+      data-columns={DOT_COLUMNS}
+    >
+      {colors.map((color) => (
+        <button
+          key={color}
+          type="button"
+          class="color-dot"
+          style={{ background: color }}
+          aria-label={color}
+          aria-pressed={current === color}
+          disabled={disabled}
+          onClick={() => onPick(color)}
+        />
+      ))}
+      <button
+        type="button"
+        class="color-dot color-dot-plus"
+        data-testid="color-dots-plus"
+        data-custom={outside}
+        style={outside ? { background: current } : undefined}
+        aria-label={t('typed.colorPick', { name: label })}
+        aria-pressed={outside}
+        disabled={disabled}
+        onClick={() => native.current?.click()}
+      >
+        {outside ? null : '+'}
+      </button>
+      <input
+        ref={native}
+        type="color"
+        class="color-dots-native"
+        data-testid="color-dots-native"
+        tabIndex={-1}
+        aria-hidden="true"
+        disabled={disabled}
+        value={(current ?? '#000000').toLowerCase()}
+        onChange={(e) => onPickCustom(e.currentTarget.value.toUpperCase())}
+      />
+    </div>
+  );
+}
 
 interface ColorFieldProps {
-  /** Accessible name of the text control. */
+  /** Accessible name of the control. */
   readonly label: string;
   readonly id?: string;
   /** The stored `#RRGGBB` (or empty). */
   readonly value: string | null;
+  /** The field's `swatches` (decision 5 of #5100); without them, the app's palette. */
+  readonly swatches?: readonly string[];
   readonly required: boolean;
   readonly readOnly: boolean;
   /** Pending item in the value: invalid state. */
@@ -19,20 +116,15 @@ interface ColorFieldProps {
   readonly onSet: (value: string | null) => ActionResult;
 }
 
-/** The swatch color of a value: the value itself when valid, else an empty swatch. */
-function swatchBackground(value: string | null): string | undefined {
-  return value !== null && isColorValue(value) ? value : undefined;
-}
-
 /**
- * Editor of a `color` field: a swatch, a hex text field (`#RRGGBB`, written in upper case) and the
- * native color picker. An invalid text is not saved; an empty one clears the field.
+ * Editor of a `color` field: the dot grid and the "+". The palette suggests and never limits; the value
+ * is always `#RRGGBB`, written in upper case. Clearing stays in the field's ⋮ menu.
  */
 export function ColorField({
   label,
   id,
   value,
-  required,
+  swatches,
   readOnly,
   invalid = false,
   title,
@@ -41,49 +133,22 @@ export function ColorField({
   const [error, setError] = useState<string | null>(null);
   // A value that changes from outside (undo, redo, a proposal, a reload) ends the old error.
   useEffect(() => setError(null), [value]);
-  const save = (next: string | null): boolean => {
-    const result = onSet(next);
+  const save = (next: string): void => {
+    const result = onSet(next.toUpperCase());
     setError(result.ok ? null : t('typed.invalidValue'));
-    return result.ok;
   };
-  const commitText = (typed: string): boolean => {
-    const text = typed.trim();
-    if (text === '') return save(null);
-    if (!isColorValue(text)) {
-      setError(t('typed.invalidColor'));
-      return false;
-    }
-    return save(text.toUpperCase());
-  };
-  const background = swatchBackground(value);
+  const palette = swatches?.map((c) => c.toUpperCase()) ?? LAYER_PALETTE;
   return (
     <div class="color-input">
-      <label class="color-input-swatch" data-testid="color-swatch">
-        <span
-          class="color-input-chip"
-          style={background === undefined ? undefined : { background }}
-          aria-hidden="true"
-        />
-        <input
-          type="color"
-          class="color-input-native"
-          aria-label={t('typed.colorPick', { name: label })}
-          disabled={readOnly}
-          value={(background ?? '#000000').toLowerCase()}
-          onChange={(e) => save(e.currentTarget.value.toUpperCase())}
-        />
-      </label>
-      <TextField
+      <ColorDots
         id={id}
-        size="sm"
+        label={label}
+        colors={palette}
+        value={value}
+        disabled={readOnly}
         invalid={invalid || error !== null}
         title={title}
-        aria-label={label}
-        aria-required={required}
-        placeholder={t('typed.colorPlaceholder')}
-        disabled={readOnly}
-        value={value ?? ''}
-        onCommit={commitText}
+        onPick={save}
       />
       {error !== null && (
         <p class="field-error" role="alert">

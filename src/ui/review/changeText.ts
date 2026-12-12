@@ -383,6 +383,7 @@ const ENTITY_KEYS = {
   perspective: 'review.entity.perspective',
   style: 'review.entity.style',
   iconPack: 'review.entity.iconPack',
+  tag: 'review.entity.tag',
 } as const satisfies Record<Change['entity'], TranslationKey>;
 
 /** The entity type in full ("Layer"). */
@@ -531,6 +532,12 @@ function perspectiveChangeText(names: ReviewNames, c: Change): string | null {
   });
 }
 
+/** A tag's name: the whole value a creation or removal carries (an update names no object, the title says the field). */
+function tagSubject(c: Change): string | null {
+  const whole = c.kind === 'create' ? c.to : c.kind === 'remove' ? c.from : null;
+  return isRecord(whole) ? text(whole.name) : null;
+}
+
 /** Name of the change's object, for the titles ("Annotation onClick", "Layer Events"). */
 function subjectName(names: ReviewNames, c: Change): string | null {
   switch (c.entity) {
@@ -545,6 +552,8 @@ function subjectName(names: ReviewNames, c: Change): string | null {
       return c.entityId;
     case 'perspective':
       return perspectiveName(names, c.entityId);
+    case 'tag':
+      return tagSubject(c);
     default:
       return itemSubject(names, c.entity, c.entityId);
   }
@@ -891,6 +900,8 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
       return styleName(names, c.entityId);
     case 'iconPack':
       return iconPackName(names, c.entityId);
+    case 'tag':
+      return [text(value.name), text(value.set)].filter(Boolean).join(' · ');
   }
 }
 

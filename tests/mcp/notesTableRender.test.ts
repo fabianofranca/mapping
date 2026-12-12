@@ -75,11 +75,6 @@ function project(card: string, name: string): Project {
     p = addTableRow(p, ANNOTATION, 'rows', `R${i}`);
     p = setTableCell(p, ANNOTATION, 'rows', `R${i}`, 'key', key);
     p = setTableCell(p, ANNOTATION, 'rows', `R${i}`, 'value', value);
-    // One Type, so the Type column and its header show.
-    if (key === 'retries')
-      p = setTableCell(p, ANNOTATION, 'rows', `R${i}`, 'type', 'number');
-    if (key === 'userId')
-      p = setTableCell(p, ANNOTATION, 'rows', `R${i}`, 'required', 'yes');
   });
   return { ...p, project: { ...p.project, name, updatedAt: NOW } };
 }

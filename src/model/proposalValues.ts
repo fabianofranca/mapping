@@ -1,3 +1,4 @@
+import { COLUMNS_FIELD_PREFIX, columnsFieldValue } from './proposalColumns';
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
@@ -12,6 +13,7 @@ import {
   currentIconPackValue,
   currentStyleValue,
 } from './proposalStyles';
+import { currentTagValue } from './proposalTags';
 import { isRecord, parseRefValue } from './refs';
 import { writtenSpec } from './serialization';
 import type {
@@ -156,6 +158,7 @@ export function annotationValue(a: Annotation): JsonValue {
     values: a.values,
     entries: a.entries,
     style: a.style,
+    columns: a.columns,
   });
 }
 
@@ -363,6 +366,7 @@ export function annotationTypeField(a: Annotation): JsonValue {
 }
 
 export function annotationField(a: Annotation, field: string): JsonValue | undefined {
+  if (field.startsWith(COLUMNS_FIELD_PREFIX)) return columnsFieldValue(a, field);
   if (field.startsWith(VALUES_FIELD_PREFIX)) {
     const key = field.slice(VALUES_FIELD_PREFIX.length);
     // A missing field counts as empty (`null`), as when reading the typed ones.
@@ -485,6 +489,8 @@ export function currentValue(p: Project, c: Change): JsonValue | undefined {
       return currentStyleValue(p, c);
     case 'iconPack':
       return currentIconPackValue(p, c);
+    case 'tag':
+      return currentTagValue(p, c);
   }
 }
 

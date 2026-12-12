@@ -11,6 +11,7 @@ import {
   seedFreeLayer,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Authorship in the MCP reads (AU3, stage #4196, decision 17): `get_marking` of a marking and of an arrow carries
 // `created` and `edited` as stored, only when present; the compact rows do not change; the MCP never writes them.
@@ -190,7 +191,7 @@ describe('what does not change', () => {
         project,
       }),
     );
-    expect(data.schemaVersion).toBe(31);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.migratedFrom).toBe(30);
   });
 });

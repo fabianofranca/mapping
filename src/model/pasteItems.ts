@@ -60,6 +60,7 @@ import type {
   Project,
   ProjectContainer,
   Rect,
+  Style,
   TypedValues,
 } from './types';
 
@@ -825,11 +826,20 @@ function withLiveStyle(
   ) {
     return a;
   }
-  const { style: styleId, ...rest } = a;
+  const { style: styleId, ...left } = a;
   const source = snapshot.styles.find((s) => s.id === styleId);
+  // The style's custom columns stay with the annotation (decision 16), as `detachStyle` does.
+  const rest = withStyleColumns(left, source);
   const found = type === null ? null : findSpecType(p, type);
   if (source === undefined || found === null || rest.values === null) return rest;
   return { ...rest, values: valuesDetached(rest.values, found.type, source, ids.newId) };
+}
+
+/** The annotation with the style's column lists of the fields it has no list of its own for. */
+function withStyleColumns(a: Annotation, style: Style | undefined): Annotation {
+  if (style?.columns === undefined) return a;
+  const columns = { ...style.columns, ...a.columns };
+  return Object.keys(columns).length === 0 ? a : { ...a, columns };
 }
 
 /** The target with the copy's free layers recreated, and the annotations of a paste inside the project they came from. */

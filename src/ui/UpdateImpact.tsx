@@ -123,6 +123,22 @@ function valueStepLabel(step: StepOf<'map-values' | 'fill-field'>): string {
   });
 }
 
+/** Label of the steps that turn a table into custom columns and section rows. */
+function columnStepLabel(step: StepOf<'custom-columns' | 'section-rows'>): string {
+  if (step.op === 'section-rows') {
+    return t('spec.impact.op.sectionRows', {
+      type: step.type,
+      field: step.field,
+      prefix: step.prefix,
+    });
+  }
+  return t('spec.impact.op.customColumns', {
+    type: step.type,
+    field: step.field,
+    columns: step.columns.map((c) => (typeof c === 'string' ? c : c.key)).join(', '),
+  });
+}
+
 /** Readable label of a declared migration step. */
 export function stepLabel(step: SpecMigrationStep): string {
   if (isRoleStep(step)) return roleStepLabel(step);
@@ -139,6 +155,8 @@ export function stepLabel(step: SpecMigrationStep): string {
       return valueStepLabel(step);
     case 'copy-field':
       return copyFieldLabel(step);
+    default:
+      return columnStepLabel(step);
   }
 }
 

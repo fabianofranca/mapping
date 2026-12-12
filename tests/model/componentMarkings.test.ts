@@ -672,7 +672,7 @@ describe('floating type (notes library)', () => {
     );
   });
 
-  it('creates the floating marking on the canvas, centered on center, with the preview', () => {
+  it('creates the floating marking on the canvas, centered on center, born empty (placeholders)', () => {
     const p = addNote(notesProject(), 'N1', { center: { x: 3000, y: 500 } });
     const m = marking(p, 'N1');
     expect(m).toMatchObject({ floating: true, containerId: null, parentId: null });
@@ -681,10 +681,8 @@ describe('floating type (notes library)', () => {
     const annotation = p.annotations.find((a) => a.id === 'A_N1')!;
     expect(annotation.type).toEqual({ specId: NOTES_SPEC_ID, typeId: 'note' });
     expect(annotation.layerId).toBe(p.layers.find((l) => l.spec !== null)?.id);
-    expect(annotation.values).toMatchObject({
-      title: 'Title',
-      text: 'Write your comment here.',
-    });
+    // Title and Text declare a placeholder, so the note is born empty (the hint is drawn by the editor only).
+    expect(annotation.values).toMatchObject({ title: null, text: null });
     expectValid(p);
   });
 

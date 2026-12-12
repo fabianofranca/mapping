@@ -14,7 +14,12 @@ import {
   type Project,
 } from '../model';
 import { pathText, toPath } from '../model/objectPath';
-import { fieldDisplay } from '../model/specFieldDisplay';
+import { styleOf } from '../model/styleResolve';
+import {
+  annotationSizeFields,
+  detailsFieldDisplay,
+  hiddenSizeFields,
+} from './detailsFields';
 import {
   expandSections,
   isSectionCollapsed,
@@ -108,7 +113,7 @@ function TypedBody({
   readonly readOnly: boolean;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }) {
-  const { actions, review, ui, configureStyles: request } = useEditor();
+  const { actions, review, ui, configureStyles: request, derived } = useEditor();
   // "Configure styles…" of the Style row opens the configuration window on the annotation's type (stage #4147, TS8).
   const configureStyles = () => {
     request.value = annotation.type;
@@ -164,9 +169,23 @@ function TypedBody({
       )
       .map((f) => f.key),
   );
-  const base = fieldDisplay(type, annotation.values ?? {}, keep);
+  // A size field the component's `sizing` reads is edited in Marking › Size, not listed (decision 10 of #5100); a `$style`
+  // condition reads whether the annotation has a project style (decision 4).
+  const sizeFields = hiddenSizeFields(
+    annotationSizeFields(project, derived.catalog.value, annotation, type),
+    keep,
+  );
+  const hasStyle = styleOf(project, annotation) !== undefined;
+  const values = annotation.values ?? {};
+  const base = detailsFieldDisplay(type, values, keep, hasStyle, sizeFields);
   const display = showAll
-    ? fieldDisplay(type, annotation.values ?? {}, new Set(type.fields.map((f) => f.key)))
+    ? detailsFieldDisplay(
+        type,
+        values,
+        new Set(type.fields.map((f) => f.key)),
+        hasStyle,
+        sizeFields,
+      )
     : base;
   const groupSection = (groupId: string) =>
     ({ kind: 'fieldGroup', id: `${resolved.spec.id}/${type.id}/${groupId}` }) as const;

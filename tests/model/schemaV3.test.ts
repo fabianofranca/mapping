@@ -8,6 +8,7 @@ import {
 } from '../../src/model';
 import { sampleProject } from './fixtures';
 import { legacyJson } from './legacyShape';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 const without = (item: Record<string, unknown>, keys: string[]) =>
   Object.fromEntries(Object.entries(item).filter(([key]) => !keys.includes(key)));
@@ -56,14 +57,14 @@ describe('migration v2 → v3', () => {
     const result = deserialize(v2Text());
     if (!result.ok) throw new Error('failed');
     expect(result.migratedFrom).toBe(2);
-    expect(result.project.schemaVersion).toBe(31);
+    expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(result.project.containers.every((i) => i.markingColor === null)).toBe(true);
     expect(withoutEntryIds(result.project)).toEqual(withoutEntryIds(sampleProject()));
   });
 
   it('saving the migrated v2 yields a stable v16 (round-trip)', () => {
     const saved = serialize(load(v2Text()));
-    expect(JSON.parse(saved).schemaVersion).toBe(31);
+    expect(JSON.parse(saved).schemaVersion).toBe(SCHEMA_VERSION);
     expect(serialize(load(saved))).toBe(saved);
   });
 });

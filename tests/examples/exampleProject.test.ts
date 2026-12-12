@@ -28,6 +28,7 @@ import {
   exampleFiles,
   folderFiles,
 } from '../../scripts/exampleProject.mjs';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // `examples/full-example/` is the example project (the source); the zip and the guide (`public/guide/`)
 // come from it. The zip is what the person downloads from the repository (the app does not embed it).
@@ -60,7 +61,7 @@ describe('example project zip', () => {
 
   it('opens like "Open zip": mapping.json valid in the current schema, no migration', async () => {
     const { project } = await readExample();
-    expect(project.schemaVersion).toBe(31);
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(project.revision).toBe(1);
     const read = await readProjectZip(new Blob([readFileSync(EXAMPLE_ZIP)]));
     const parsed = read.ok

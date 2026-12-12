@@ -1,0 +1,1048 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 39,
+  "id": "notes",
+  "name": "Notes",
+  "version": 12,
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people. Version 11 draws a link row as a link exactly when a click opens it. Version 12 adds an author footer to the note: the creator's face and name with the creation date, and \"edited by\" when someone else changed it last, which the Author field can hide.",
+  "icons": "icons.json",
+  "layers": [
+    {
+      "id": "notes",
+      "name": "Notes",
+      "color": "#F5C400",
+      "annotationTypes": [
+        {
+          "id": "note",
+          "name": "Note",
+          "description": "Loose comment on the canvas (this screen is for X, a business rule, the properties of an event). It can carry a kind chip (when the annotation has a style), a title, a formatted text, a table of key and value rows, a text after the rows and links that open; each part is drawn only when filled. It comes in four looks: sticky note, light card, dark card and compact. It belongs to no screen: it sits on top of everything and neither carries nor is carried by what is underneath. The relation to a screen or an element is an arrow, drawn dashed with a dot.",
+          "labelField": "title",
+          "floating": true,
+          "component": "components/note.json",
+          "doc": "docs/note.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "description": "Short summary of the note; shown in bold at the top of the sticky note. Can be left empty.",
+              "mentions": true
+            },
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "description": "The comment itself, drawn under the title and above the rows. Accepts multiple lines (Shift+Enter breaks the line; Enter confirms while the field is a single line, and in the multi-line area Enter also inserts a line) and restricted markdown: **bold**, `code`, `- ` list lines and [label](address) links, drawn as the label in the link color. Heading, quote and table markers are not drawn (the line shows as plain text). Can be left empty.",
+              "mentions": true
+            },
+            {
+              "key": "rows",
+              "label": "Rows",
+              "type": "table",
+              "description": "One row per record: the key on the left and the value on the right (the properties of an event, the parameters of a call), with the optional Type and Required columns. A row whose key starts with \"## \" is a section title. The order of the rows is the drawing order.",
+              "columns": [
+                {
+                  "key": "key",
+                  "label": "Key",
+                  "type": "string",
+                  "required": true,
+                  "description": "The name of the data item (a property, a parameter)."
+                },
+                {
+                  "key": "value",
+                  "label": "Value",
+                  "type": "string",
+                  "description": "The value or its description. On a card it is colored by what it looks like: a \"quoted\" text, a number, true or false, and a {variable}; any other text stays plain."
+                },
+                {
+                  "key": "type",
+                  "label": "Type",
+                  "type": "string",
+                  "description": "The data type of the item (string, number), for a table of parameters. The Type column shows on a card only when some row fills it."
+                },
+                {
+                  "key": "required",
+                  "label": "Required",
+                  "type": "enum",
+                  "options": ["yes", "no"],
+                  "description": "Whether the item is required, for a table of parameters. The Required column shows on a card only when some row fills it."
+                }
+              ]
+            },
+            {
+              "key": "textAfter",
+              "label": "Text after",
+              "type": "string",
+              "description": "A second text, drawn under the rows (a remark about the table, a source). Accepts multiple lines and the same markdown as the text. Can be left empty.",
+              "mentions": true
+            },
+            {
+              "key": "links",
+              "label": "Links",
+              "type": "table",
+              "description": "One row per link, drawn under the text, one line each, in the link color with an icon (mapping for a mapping:// address, link for any other). Clicking the line on a selected note opens the address: an external page in a new tab, a mapping:// reference by going to the item.",
+              "columns": [
+                {
+                  "key": "label",
+                  "label": "Label",
+                  "type": "string",
+                  "description": "The text shown for the link. Empty shows the address."
+                },
+                {
+                  "key": "address",
+                  "label": "Address",
+                  "type": "string",
+                  "required": true,
+                  "description": "An absolute http:// or https:// address, or a mapping:// reference. Any other text draws as plain text and does not open."
+                }
+              ]
+            },
+            {
+              "key": "card",
+              "label": "Card",
+              "type": "enum",
+              "options": ["sticky", "light", "dark", "compact"],
+              "group": "look",
+              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky."
+            },
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "enum",
+              "options": ["yellow", "blue", "green", "pink", "orange", "gray"],
+              "description": "Color of the sticky note: the fill and the text color go together. Only the sticky look reads it. Empty draws yellow.",
+              "group": "look"
+            },
+            {
+              "key": "accent",
+              "label": "Accent",
+              "type": "color",
+              "group": "look",
+              "description": "The color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray."
+            },
+            {
+              "key": "icon",
+              "label": "Icon",
+              "type": "icon",
+              "group": "look",
+              "description": "The icon drawn in the kind chip before the style's name. Empty draws a dot. The chip shows only when the annotation has a style."
+            },
+            {
+              "key": "author",
+              "label": "Author",
+              "type": "enum",
+              "options": ["show", "hide"],
+              "group": "look",
+              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does, and neither does a note shorter than 96 high. Empty draws show."
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "description": "Width of the note in the component's units. Dragging its side handles, or typing it in Details, writes it. Empty draws the default width."
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "description": "Height of the note in the component's units. Dragging its top and bottom handles, or typing it in Details, writes it. Empty draws the default height."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Business rule",
+              "values": {
+                "title": "Limit",
+                "text": "Only sign up with an approved limit."
+              }
+            },
+            {
+              "name": "Event with links",
+              "values": {
+                "title": "sign_up",
+                "text": "Fired when the person finishes the **sign-up**; sends `user_id`.",
+                "rows": [
+                  {
+                    "key": "plan",
+                    "value": "free"
+                  }
+                ],
+                "links": [
+                  {
+                    "label": "Event spec",
+                    "address": "https://example.com/events/sign_up"
+                  }
+                ],
+                "card": "light",
+                "width": 280,
+                "height": 220
+              }
+            }
+          ],
+          "arrows": {
+            "line": "dashed",
+            "end": "dot"
+          },
+          "fieldGroups": [
+            {
+              "id": "look",
+              "name": "Look",
+              "description": "How the card is drawn: its look, the sticky color, the accent and the chip icon."
+            }
+          ]
+        },
+        {
+          "id": "text",
+          "name": "Text",
+          "description": "Plain text with no frame: a label, a title or a caption, loose on the canvas or inside a container, with optional size, weight, color, font family and alignment. Where it lives is decided by geometry, as for any marking; inside a container it follows the container. Turn Floating on to put it above everything.",
+          "labelField": "text",
+          "component": "components/text.json",
+          "doc": "docs/text.md",
+          "fields": [
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "required": true,
+              "description": "The text itself. Accepts multiple lines: Shift+Enter breaks the line."
+            },
+            {
+              "key": "size",
+              "label": "Size",
+              "type": "number",
+              "description": "Font size in the component's units (multiplied by the container's density). Empty draws 14."
+            },
+            {
+              "key": "weight",
+              "label": "Weight",
+              "type": "enum",
+              "options": ["regular", "medium", "semibold", "bold"],
+              "description": "Font weight. Empty draws regular."
+            },
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "string",
+              "description": "Text color: the name of a color token of an applied library (such as on-surface) or a literal color as #RRGGBB. A name that no applied library declares and that is not a color draws #1F1F1F, like an empty value."
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "enum",
+              "options": ["auto", "fixed"],
+              "description": "auto: the box follows the text and a line breaks only where one was typed. fixed: the text wraps at the marking's width and only the height follows. Empty draws auto."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width",
+              "type": "number",
+              "description": "Width of the box in the component's units while Width is fixed: the text wraps there and only the height follows. Dragging the side handles, or typing it in Details, writes it. Shown only when Width is fixed.",
+              "visibleWhen": {
+                "width": "fixed"
+              }
+            },
+            {
+              "key": "family",
+              "label": "Family",
+              "type": "string",
+              "description": "Font family: the name of a font-family token of an applied library (such as font-mono) or a family or CSS stack (such as Roboto Mono). Empty draws font-sans."
+            },
+            {
+              "key": "align",
+              "label": "Alignment",
+              "type": "enum",
+              "options": ["start", "center", "end"],
+              "description": "Horizontal alignment of the lines inside the box: start, center or end. It shows when the box is wider than the text, as with a fixed width. Empty is start."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Column label",
+              "values": {
+                "text": "enabled",
+                "size": 12,
+                "color": "#49454F"
+              }
+            }
+          ]
+        },
+        {
+          "id": "frame",
+          "name": "Frame",
+          "description": "A rectangular frame, solid or dashed, with an optional fill and corner radius: it groups a region of a documentation page (a grid of samples, a section) or, filled, paints a background behind samples. Decorative: it lives in its space, follows its container and never contains other markings, so a sample inside it stays a child of whatever contains the frame.",
+          "decorative": true,
+          "component": "components/frame.json",
+          "doc": "docs/frame.md",
+          "fields": [
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "string",
+              "description": "Color of the drawing: the name of a color token of an applied library (such as outline) or a literal color as #RRGGBB. A name that no applied library declares and that is not a color draws #79747E, like an empty value."
+            },
+            {
+              "key": "thickness",
+              "label": "Thickness",
+              "type": "number",
+              "description": "Stroke width in the component's units. Empty draws 1; 0 draws no outline."
+            },
+            {
+              "key": "style",
+              "label": "Style",
+              "type": "enum",
+              "options": ["solid", "dashed"],
+              "description": "solid: a continuous stroke. dashed: a dashed stroke (6 on, 4 off). Empty draws solid."
+            },
+            {
+              "key": "radius",
+              "label": "Radius",
+              "type": "number",
+              "description": "Corner radius in the component's units. Empty draws 0."
+            },
+            {
+              "key": "fill",
+              "label": "Fill",
+              "type": "string",
+              "description": "Fill of the box: the name of a color token of an applied library or a literal color as #RRGGBB. Empty, or a name that is not a color, draws no fill."
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "description": "Width of the frame in the component's units. Dragging its side handles, or typing it in Details, writes it. Empty draws the default width."
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "description": "Height of the frame in the component's units. Dragging its top and bottom handles, or typing it in Details, writes it. Empty draws the default height."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Dashed section",
+              "values": {
+                "color": "#79747E",
+                "style": "dashed",
+                "radius": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "bracket",
+          "name": "Bracket",
+          "description": "A bracket beside a group of rows or items: an outline on three sides, open on the side the field names. Decorative: it never contains other markings.",
+          "decorative": true,
+          "component": "components/bracket.json",
+          "doc": "docs/bracket.md",
+          "fields": [
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "string",
+              "description": "Color of the drawing: the name of a color token of an applied library (such as outline) or a literal color as #RRGGBB. A name that no applied library declares and that is not a color draws #79747E, like an empty value."
+            },
+            {
+              "key": "thickness",
+              "label": "Thickness",
+              "type": "number",
+              "description": "Stroke width in the component's units. Empty draws 1; 0 draws no outline."
+            },
+            {
+              "key": "style",
+              "label": "Style",
+              "type": "enum",
+              "options": ["solid", "dashed"],
+              "description": "solid: a continuous stroke. dashed: a dashed stroke (6 on, 4 off). Empty draws solid."
+            },
+            {
+              "key": "open",
+              "label": "Open side",
+              "type": "enum",
+              "options": ["right", "left", "bottom", "top"],
+              "description": "The side with no stroke: right draws \"[\" (the default), left \"]\", bottom and top the horizontal brackets. Empty draws right."
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "description": "Width of the bracket in the component's units. Dragging its side handles, or typing it in Details, writes it. Empty draws the default width."
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "description": "Height of the bracket in the component's units. Dragging its top and bottom handles, or typing it in Details, writes it. Empty draws the default height."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Beside three rows",
+              "values": {
+                "open": "right",
+                "thickness": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "line",
+          "name": "Line",
+          "description": "A straight divider through the middle of its box, along its whole width or height. Decorative: it never contains other markings.",
+          "decorative": true,
+          "component": "components/line.json",
+          "doc": "docs/line.md",
+          "fields": [
+            {
+              "key": "color",
+              "label": "Color",
+              "type": "string",
+              "description": "Color of the drawing: the name of a color token of an applied library (such as outline) or a literal color as #RRGGBB. A name that no applied library declares and that is not a color draws #79747E, like an empty value."
+            },
+            {
+              "key": "thickness",
+              "label": "Thickness",
+              "type": "number",
+              "description": "Stroke width in the component's units. Empty draws 1; 0 draws no outline."
+            },
+            {
+              "key": "style",
+              "label": "Style",
+              "type": "enum",
+              "options": ["solid", "dashed"],
+              "description": "solid: a continuous stroke. dashed: a dashed stroke (6 on, 4 off). Empty draws solid."
+            },
+            {
+              "key": "orientation",
+              "label": "Orientation",
+              "type": "enum",
+              "options": ["horizontal", "vertical"],
+              "description": "horizontal runs along the whole width, vertical along the whole height. Empty draws horizontal."
+            },
+            {
+              "key": "width",
+              "label": "Width",
+              "type": "number",
+              "description": "Width of the line in the component's units. Dragging its side handles, or typing it in Details, writes it. Empty draws the default width."
+            },
+            {
+              "key": "height",
+              "label": "Height",
+              "type": "number",
+              "description": "Height of the line in the component's units. Dragging its top and bottom handles, or typing it in Details, writes it. Empty draws the default height."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Section divider",
+              "values": {
+                "orientation": "horizontal",
+                "style": "dashed"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "migrations": [
+    {
+      "from": 1,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        }
+      ]
+    },
+    {
+      "from": 2,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "tabela",
+          "to": "note"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        }
+      ]
+    },
+    {
+      "from": 3,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "tabela",
+          "to": "note"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        }
+      ]
+    },
+    {
+      "from": 4,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "tabela",
+          "to": "note"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        }
+      ]
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "tabela",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "tamanho",
+          "to": "size"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "peso",
+          "to": "weight"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "largura",
+          "to": "width"
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "width",
+          "values": {
+            "fixa": "fixed"
+          }
+        }
+      ]
+    },
+    {
+      "from": 6,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "textoDepois",
+          "to": "textAfter"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "tamanho",
+          "to": "size"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "peso",
+          "to": "weight"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "largura",
+          "to": "width"
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "width",
+          "values": {
+            "fixa": "fixed"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "familia",
+          "to": "family"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "alinhamento",
+          "to": "align"
+        }
+      ]
+    },
+    {
+      "from": 7,
+      "to": 10,
+      "steps": [
+        {
+          "op": "rename-type",
+          "from": "nota",
+          "to": "note"
+        },
+        {
+          "op": "rename-type",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-type",
+          "from": "moldura",
+          "to": "frame"
+        },
+        {
+          "op": "rename-type",
+          "from": "colchete",
+          "to": "bracket"
+        },
+        {
+          "op": "rename-type",
+          "from": "linha",
+          "to": "line"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "titulo",
+          "to": "title"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "linhas",
+          "to": "rows"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.chave",
+          "to": "rows.key"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "rows.valor",
+          "to": "rows.value"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "textoDepois",
+          "to": "textAfter"
+        },
+        {
+          "op": "rename-field",
+          "type": "note",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "texto",
+          "to": "text"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "tamanho",
+          "to": "size"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "peso",
+          "to": "weight"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "largura",
+          "to": "width"
+        },
+        {
+          "op": "map-values",
+          "type": "text",
+          "field": "width",
+          "values": {
+            "fixa": "fixed"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "familia",
+          "to": "family"
+        },
+        {
+          "op": "rename-field",
+          "type": "text",
+          "from": "alinhamento",
+          "to": "align"
+        },
+        {
+          "op": "rename-field",
+          "type": "frame",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "frame",
+          "from": "espessura",
+          "to": "thickness"
+        },
+        {
+          "op": "rename-field",
+          "type": "frame",
+          "from": "estilo",
+          "to": "style"
+        },
+        {
+          "op": "map-values",
+          "type": "frame",
+          "field": "style",
+          "values": {
+            "solido": "solid",
+            "tracejado": "dashed"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "frame",
+          "from": "raio",
+          "to": "radius"
+        },
+        {
+          "op": "rename-field",
+          "type": "frame",
+          "from": "fundo",
+          "to": "fill"
+        },
+        {
+          "op": "rename-field",
+          "type": "bracket",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "bracket",
+          "from": "espessura",
+          "to": "thickness"
+        },
+        {
+          "op": "rename-field",
+          "type": "bracket",
+          "from": "estilo",
+          "to": "style"
+        },
+        {
+          "op": "map-values",
+          "type": "bracket",
+          "field": "style",
+          "values": {
+            "solido": "solid",
+            "tracejado": "dashed"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "bracket",
+          "from": "aberto",
+          "to": "open"
+        },
+        {
+          "op": "map-values",
+          "type": "bracket",
+          "field": "open",
+          "values": {
+            "direita": "right",
+            "esquerda": "left",
+            "baixo": "bottom",
+            "cima": "top"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "line",
+          "from": "cor",
+          "to": "color"
+        },
+        {
+          "op": "rename-field",
+          "type": "line",
+          "from": "espessura",
+          "to": "thickness"
+        },
+        {
+          "op": "rename-field",
+          "type": "line",
+          "from": "estilo",
+          "to": "style"
+        },
+        {
+          "op": "map-values",
+          "type": "line",
+          "field": "style",
+          "values": {
+            "solido": "solid",
+            "tracejado": "dashed"
+          }
+        },
+        {
+          "op": "rename-field",
+          "type": "line",
+          "from": "orientacao",
+          "to": "orientation"
+        }
+      ]
+    }
+  ]
+}

@@ -164,6 +164,13 @@ export function resolvedPlain(
   return result;
 }
 
+/** The annotation keeps its own `columns` of a table the style also sets columns for (it overrides the style's list). */
+function overridesColumns(style: Style, annotation: Annotation, key: string): boolean {
+  return (
+    style.columns?.[key] !== undefined && (annotation.columns?.[key]?.length ?? 0) > 0
+  );
+}
+
 /**
  * The keys of the linked fields the annotation overrides: the style sets them (with a valid value) and the annotation
  * stores a non-empty value of its own (decision 18). `[]` without a style. The "n changes" of the Style row is its length.
@@ -181,8 +188,9 @@ export function styleOverrides(
   return resolvedType.fields
     .filter(
       (field) =>
-        styleLinkedValue(style, field) !== undefined &&
-        !isEmptyStored(stored[field.key], field),
+        (styleLinkedValue(style, field) !== undefined &&
+          !isEmptyStored(stored[field.key], field)) ||
+        overridesColumns(style, annotation, field.key),
     )
     .map((field) => field.key);
 }

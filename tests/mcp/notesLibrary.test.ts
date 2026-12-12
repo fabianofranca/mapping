@@ -81,7 +81,7 @@ describe('create_project with the notes library', () => {
     expect(project.issues.total).toBe(0);
   });
 
-  it('get_specialization returns notes: formatVersion 39, the floating note and the plain text', async () => {
+  it('get_specialization returns notes: formatVersion 41, the floating note and the plain text', async () => {
     const data = ok(
       await mcp.call<{
         id: string;
@@ -96,7 +96,7 @@ describe('create_project with the notes library', () => {
       }>('get_specialization', { project: 'with-notes', specId: 'notes' }),
     );
     expect(data).toMatchObject({ id: 'notes', file: 'specs/notes/notes.spec.json' });
-    expect(data.spec.formatVersion).toBe(39);
+    expect(data.spec.formatVersion).toBe(41);
     const types = data.spec.layers.flatMap((l) => l.annotationTypes);
     expect(types.map((t) => t.id)).toEqual(['note', 'text', 'frame', 'bracket', 'line']);
     expect(types[0]).toMatchObject({

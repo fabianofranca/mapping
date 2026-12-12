@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createProject, exportMapping, projectAction, enterEdit } from './helpers';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // D2 (#1104): the Density field in the container Details and in New container, the suggestion from the
 // preset sizes and Apply, in the real app.
@@ -86,7 +87,7 @@ test('3x capture: suggestion, Apply, undo in one entry and density saving', asyn
   await expect(custom).toHaveValue('2.625');
 
   const { mapping } = await exportMapping(page);
-  expect(mapping.schemaVersion).toBe(31);
+  expect(mapping.schemaVersion).toBe(SCHEMA_VERSION);
   expect(mapping.containers).toHaveLength(1);
   expect(mapping.containers[0]).toMatchObject({
     width: 1080,

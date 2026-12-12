@@ -9,6 +9,7 @@ import { openSession, type ProjectSession } from '../../src/store/session';
 import { NOW } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -65,7 +66,7 @@ describe('session: v13 project', () => {
       docRepos: unknown;
       annotations: { parentRole: unknown }[];
     };
-    expect(saved.schemaVersion).toBe(31);
+    expect(saved.schemaVersion).toBe(SCHEMA_VERSION);
     expect(saved.docRepos).toEqual({});
     expect(saved.annotations.every((a) => a.parentRole === null)).toBe(true);
     expect(session.backupSaved.value).toBe(13);

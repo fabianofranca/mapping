@@ -12,6 +12,14 @@ import { isRecord } from './isRecord';
 import type { Change } from './proposal';
 import { jsonValue } from './schema';
 import { ICON_PACK_ID_RE, iconPackFile } from './styleInvariants';
+import {
+  columnsFieldKey,
+  columnsFieldSchema,
+  columnsFieldValue,
+  columnsFieldsChanged,
+  columnsWholeSchema,
+  columnsWithField,
+} from './proposalColumns';
 import type { Annotation, JsonValue, Project, ProjectIconPack, Style } from './types';
 
 // Type styles and icon packs in a proposal (stage #4147, formatVersion 18): the `style` and `iconPack` change
@@ -94,6 +102,7 @@ export function styleValue(s: Style): JsonValue {
     name: s.name,
     type: { specId: s.type.specId, typeId: s.type.typeId },
     values: s.values,
+    ...(s.columns === undefined ? {} : { columns: s.columns }),
   });
 }
 
@@ -126,6 +135,7 @@ export function currentStyleValue(p: Project, c: FieldHolder): JsonValue | undef
   if (style === undefined) return undefined;
   if (c.kind !== 'update' || c.field === null) return styleValue(style);
   if (c.field === 'name') return style.name;
+  if (columnsFieldKey(c.field) !== null) return columnsFieldValue(style, c.field);
   const key = styleValueKey(c.field);
   return key === null ? undefined : entryOf(style.values, key);
 }
@@ -151,7 +161,13 @@ const id = z.string().min(1, 'cannot be empty');
 const typeRef = z.object({ specId: id, typeId: id }).strict();
 
 const styleWhole = z
-  .object({ id, name: text, type: typeRef, values: z.record(z.string(), jsonValue) })
+  .object({
+    id,
+    name: text,
+    type: typeRef,
+    values: z.record(z.string(), jsonValue),
+    columns: columnsWholeSchema.optional(),
+  })
   .strict();
 
 /** The `mapping-icons` content of a pack: a valid file, or `null` for a pack whose file is missing. */
@@ -213,7 +229,10 @@ export function styleFieldSchema(
   field: string,
 ): z.ZodType | null {
   if (field === 'name') return text;
-  if (entity === 'style') return styleValueKey(field) === null ? null : jsonValue;
+  if (entity === 'style') {
+    if (columnsFieldKey(field) !== null) return columnsFieldSchema;
+    return styleValueKey(field) === null ? null : jsonValue;
+  }
   const name = packIconName(field);
   return name !== null && ICON_NAME_PATTERN.test(name) ? iconDefinition.nullable() : null;
 }
@@ -339,6 +358,13 @@ export function styleChanges(base: Project, after: Project): Draft[] {
       return [
         ...nameDraft(header, was.name, next.name),
         ...fieldDrafts(header, STYLE_VALUES_PREFIX, was.values, next.values),
+        ...columnsFieldsChanged(was, next).flatMap((field): Draft[] => {
+          const from = columnsFieldValue(was, field) ?? null;
+          const to = columnsFieldValue(next, field) ?? null;
+          return sameJson(from, to)
+            ? []
+            : [{ ...header, kind: 'update', field, from, to }];
+        }),
       ];
     },
   );
@@ -394,6 +420,7 @@ export function decodeStyle(value: JsonValue): Style {
     name: (v.name as string).trim(),
     type: { specId: type.specId as string, typeId: type.typeId as string },
     values: (isRecord(v.values) ? v.values : {}) as Style['values'],
+    ...(isRecord(v.columns) ? { columns: v.columns as unknown as Style['columns'] } : {}),
   };
 }
 
@@ -416,6 +443,13 @@ export function styleWithField(style: Style, field: string, to: JsonValue): Styl
   if (field === 'name') {
     const name = trimmed(to);
     return name === null ? null : { ...style, name };
+  }
+  if (columnsFieldKey(field) !== null) {
+    const columns = columnsWithField(style.columns, field, to);
+    if (columns === null) return null;
+    const { columns: _old, ...rest } = style;
+    void _old;
+    return columns === undefined ? rest : { ...rest, columns };
   }
   const key = styleValueKey(field);
   if (key === null) return null;

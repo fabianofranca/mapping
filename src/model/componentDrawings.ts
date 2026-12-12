@@ -266,6 +266,11 @@ export type DrawingCache = (
   containerId?: string,
   /** The names mentions and person fields draw (`drawingValues`); a different lookup redraws. Absent = nobody is known. */
   people?: PeopleLookup,
+  /**
+   * Draw each field's `placeholder` for `$placeholder` (decision 7 of #5100). Only the editor's canvas passes `true`; the
+   * exports, the MCP renders, the viewer, the previews and the layout leave it out, so no size reads it.
+   */
+  placeholders?: boolean,
 ) => ComponentDrawings;
 
 interface Entry {
@@ -279,6 +284,8 @@ interface Entry {
   readonly measure: TextMeasurer;
   /** The names the values were read with (compared by identity). */
   readonly people: PeopleLookup | undefined;
+  /** Whether the values carried the fields' placeholders. */
+  readonly placeholders: boolean;
   readonly epoch: number;
   /** Effective drawing mode of the marking (axis → entry; `undefined` = the first entry of each axis). */
   readonly mode: DrawingModeSelection | undefined;
@@ -1305,6 +1312,7 @@ export function createDrawingCache(): DrawingCache {
     untitled: string;
     containerId: string | undefined;
     people: PeopleLookup | undefined;
+    placeholders: boolean;
     result: ComponentDrawings;
   } | null = null;
 
@@ -1316,6 +1324,7 @@ export function createDrawingCache(): DrawingCache {
     untitled = DEFAULT_LABEL_TEXTS.untitled,
     containerId,
     people,
+    placeholders = false,
   ) => {
     if (
       last !== null &&
@@ -1325,7 +1334,8 @@ export function createDrawingCache(): DrawingCache {
       last.epoch === epoch &&
       last.untitled === untitled &&
       last.containerId === containerId &&
-      last.people === people
+      last.people === people &&
+      last.placeholders === placeholders
     ) {
       return last.result;
     }
@@ -1339,6 +1349,7 @@ export function createDrawingCache(): DrawingCache {
         untitled,
         containerId,
         people,
+        placeholders,
         result: NO_DRAWINGS,
       };
       return NO_DRAWINGS;
@@ -1402,6 +1413,7 @@ export function createDrawingCache(): DrawingCache {
         mc.type,
         { ...DEFAULT_LABEL_TEXTS, untitled },
         people,
+        { placeholders },
       );
       // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
       const own = screen ? NO_CHILDREN : (children.get(marking.id) ?? NO_CHILDREN);
@@ -1436,6 +1448,7 @@ export function createDrawingCache(): DrawingCache {
         before.component === mc.component &&
         before.measure === measure &&
         before.people === people &&
+        before.placeholders === placeholders &&
         before.epoch === epoch &&
         sameDrawingMode(before.mode, mode) &&
         sameSpecTokens(before.specTokens, specTokens) &&
@@ -1516,6 +1529,7 @@ export function createDrawingCache(): DrawingCache {
         valueWarnings,
         measure,
         people,
+        placeholders,
         epoch,
         mode,
         specTokens,
@@ -1554,7 +1568,17 @@ export function createDrawingCache(): DrawingCache {
       );
       if (same) result = previous;
     }
-    last = { p, catalog, measure, epoch, untitled, containerId, people, result };
+    last = {
+      p,
+      catalog,
+      measure,
+      epoch,
+      untitled,
+      containerId,
+      people,
+      placeholders,
+      result,
+    };
     return result;
   };
 }

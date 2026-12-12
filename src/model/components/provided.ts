@@ -97,6 +97,7 @@ interface FieldShape {
     | 'color'
     | 'icon'
     | 'person'
+    | 'tagSet'
     | 'table'
     | 'ref'
     | 'object';

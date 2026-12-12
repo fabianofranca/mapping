@@ -33,7 +33,9 @@ import {
 } from './proposalValues';
 import { siblingPosition } from './markings';
 import { perspectiveChanges } from './proposalPerspectives';
+import { columnsFieldsChanged } from './proposalColumns';
 import { iconPackChanges, styleChanges } from './proposalStyles';
+import { tagChanges } from './proposalTags';
 import { materializedIds } from './nature';
 import { proposalAnchors, simulateApplied } from './proposalAnchors';
 import { projectIndex } from './projectIndex';
@@ -262,6 +264,8 @@ function annotationChanges(
     for (const key of keys) fields.push(`${VALUES_FIELD_PREFIX}${key}`);
     const entryIds = new Set([...after.entries, ...before.entries].map((e) => e.id));
     for (const entryId of entryIds) fields.push(`${ENTRIES_FIELD_PREFIX}${entryId}`);
+    // The custom columns of each table field (formatVersion 20).
+    fields.push(...columnsFieldsChanged(before, after));
   }
   diff.entity(
     'annotation',
@@ -473,6 +477,8 @@ export function computeChanges(
   // Type styles and icon packs (formatVersion 18): whole creations and removals, `name` and key-level updates.
   for (const draft of styleChanges(base, after)) diff.push(draft);
   for (const draft of iconPackChanges(base, after)) diff.push(draft);
+  // Tags (formatVersion 20): whole creations and removals, `name`, `color`, `icon` and `description` updates.
+  for (const draft of tagChanges(base, after)) diff.push(draft);
 
   // Layers: creation, fields, removal and, last, the order.
   const baseLayers = byId(base.layers);

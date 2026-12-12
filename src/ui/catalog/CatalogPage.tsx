@@ -78,6 +78,7 @@ const TYPE_LABEL = {
   color: 'catalog.page.type.color',
   icon: 'catalog.page.type.icon',
   person: 'catalog.page.type.person',
+  tagSet: 'catalog.page.type.tagSet',
   table: 'catalog.page.type.table',
   object: 'catalog.page.type.object',
   ref: 'catalog.page.type.ref',

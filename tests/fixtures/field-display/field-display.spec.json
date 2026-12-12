@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 40,
+  "formatVersion": 41,
   "id": "field-display",
   "name": "Test field display",
   "version": 1,
@@ -43,6 +43,12 @@
               "key": "label",
               "type": "string",
               "default": "text"
+            },
+            {
+              "key": "emphasis",
+              "type": "string",
+              "codeOnly": true,
+              "visibleWhen": { "$any": [{ "label": "alert" }, { "$style": true }] }
             }
           ]
         },

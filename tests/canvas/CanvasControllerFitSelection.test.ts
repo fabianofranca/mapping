@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
 import { FIT_PADDING, MAX_ZOOM } from '../../src/canvas/viewport';
 import { createMarking } from '../../src/model';
+import { tokenValue } from '../../src/theme/tokens';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { selectItems, setEditing } from '../../src/store/ui';
 import { canvasProject, editorFor, installFakeCanvas } from './harness';
@@ -11,6 +12,10 @@ import { canvasProject, editorFor, installFakeCanvas } from './harness';
 
 const WIDTH = 380;
 const HEIGHT = 700;
+// The framed box leaves the minimap strip free (fix CL1, 1.4): its height token and two `space-2`.
+const MINIMAP_RESERVE =
+  Number.parseInt(tokenValue('size-minimap-height', 'light'), 10) +
+  2 * Number.parseInt(tokenValue('space-2', 'light'), 10);
 
 /** Screen box of a canvas rectangle in the current view. */
 function screenBox(
@@ -71,7 +76,7 @@ describe('CanvasController: fitSelection', () => {
       height: 100,
     });
     expect(box.x + box.width / 2).toBeCloseTo(WIDTH / 2);
-    expect(box.y + box.height / 2).toBeCloseTo(HEIGHT / 2);
+    expect(box.y + box.height / 2).toBeCloseTo((HEIGHT - MINIMAP_RESERVE) / 2);
     // The width is the limit: the box takes the screen minus the margin on both sides.
     expect(box.width).toBeCloseTo(WIDTH - 2 * FIT_PADDING);
     controller.destroy();
@@ -89,7 +94,7 @@ describe('CanvasController: fitSelection', () => {
       height: 200,
     });
     expect(box.x + box.width / 2).toBeCloseTo(WIDTH / 2);
-    expect(box.y + box.height / 2).toBeCloseTo(HEIGHT / 2);
+    expect(box.y + box.height / 2).toBeCloseTo((HEIGHT - MINIMAP_RESERVE) / 2);
     controller.destroy();
   });
 
@@ -109,7 +114,7 @@ describe('CanvasController: fitSelection', () => {
       height: 250,
     });
     expect(box.x + box.width / 2).toBeCloseTo(WIDTH / 2);
-    expect(box.y + box.height / 2).toBeCloseTo(HEIGHT / 2);
+    expect(box.y + box.height / 2).toBeCloseTo((HEIGHT - MINIMAP_RESERVE) / 2);
     expect(box.x).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
     expect(box.x + box.width).toBeLessThanOrEqual(WIDTH - FIT_PADDING + 1e-6);
     controller.destroy();

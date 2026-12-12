@@ -1,5 +1,6 @@
 import {
   addBatchTypedAnnotation,
+  setBatchColumns,
   setBatchValues,
   type AnnotationResolver,
   type RowAliases,
@@ -191,6 +192,8 @@ export class BatchContext {
             { ...args, ownerId: null },
             rowAliases,
           ),
+        setColumns: (p, annotationId, columns) =>
+          setBatchColumns(p, annotationId, columns),
         setValues: (p, annotationId, values) =>
           setBatchValues(res, p, annotationId, values, rowAliases),
       },

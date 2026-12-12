@@ -215,7 +215,7 @@ describe('schema v31', () => {
     const migrated = migrate(v30, 30, migrations);
     expect(migrated.ok).toBe(true);
     const project = opened(v30);
-    expect(project.schemaVersion).toBe(31);
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
     for (const m of project.markings) {
       expect(m).not.toHaveProperty('created');
       expect(m).not.toHaveProperty('edited');

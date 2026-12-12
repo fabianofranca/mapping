@@ -16,6 +16,7 @@ import { hashOf, ok, errorOf } from './proposalSupport';
 import { applyPerspectiveOp } from '../../mcp/perspectiveOps';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Perspectives through the MCP (stage #659, PE4): the reads (the writes are in `perspectivesWrite.test.ts`). `get_project` brings the summary and the
 // arrival marks, `get_perspective` the roots with their position, `get_marking` and `get_container`
@@ -178,7 +179,7 @@ afterAll(async () => {
 describe('get_project', () => {
   it('summarizes the perspectives and brings the arrival marks', async () => {
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'persp' }));
-    expect(data.schemaVersion).toBe(31);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.perspectives).toEqual([{ id: id('P1'), name: 'Analytics', roots: 2 }]);
     expect(data.perspectives[0]).not.toHaveProperty('hiddenLayers');
     expect(data.arrivals).toEqual([
@@ -196,7 +197,7 @@ describe('get_project', () => {
     const path = join(base, 'v15', 'mapping.json');
     const before = hashOf(path);
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'v15' }));
-    expect(data).toMatchObject({ schemaVersion: 31, migratedFrom: 15 });
+    expect(data).toMatchObject({ schemaVersion: SCHEMA_VERSION, migratedFrom: 15 });
     expect(data.perspectives).toEqual([]);
     expect(data.arrivals).toEqual([]);
     expect(hashOf(path)).toBe(before);

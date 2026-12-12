@@ -30,3 +30,47 @@
   justify-content: flex-end;
   padding: var(--space-1);
 }
+
+/* Custom columns (stage #5100, A4; board 4): the menu on a column header, "+ Column" at the right end of the header. */
+.grid-head .grid-head-cell .action-menu {
+  flex: 0 0 auto;
+  margin-inline-start: var(--space-0-5);
+}
+
+.grid-head .grid-head-add {
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* A section row (decision 19): "§" in the # cell, "Section" and its title over the value columns. */
+.grid-row.grid-section {
+  background: var(--color-bg);
+}
+
+.grid-section-mark {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.grid-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.grid-section-label {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+
+.grid-section-title .input,
+.grid-section-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+}

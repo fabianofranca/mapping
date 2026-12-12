@@ -4,7 +4,17 @@ import { specContainerClasses, unitsOf } from './containerClasses';
 import { effectiveDensity } from './density';
 import { projectIndex } from './projectIndex';
 import { authorshipDrawingValues } from './components/authorship';
-import { STYLE_NAME_FIELD } from './components/expressions';
+import {
+  COLUMN_FIELD_PREFIX,
+  SECTION_FIELD,
+  STYLE_NAME_FIELD,
+  TAG_FIELD_PREFIX,
+  columnsKey,
+  placeholderKey,
+  tagsKey,
+} from './components/expressions';
+import { tagsOfSet } from './tags';
+import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumns';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
   AnchorSide,
@@ -36,7 +46,8 @@ import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { findSpecType } from './specLookup';
 import { toPath } from './objectPath';
 import { isEmptyValue } from './typed';
-import type { Annotation, JsonValue, Project, Rect } from './types';
+import type { Annotation, JsonValue, Project, Rect, Tag } from './types';
+import { isTagIdList } from './fieldValues';
 
 // Drawing values (Library stage, B3): the typed annotation's values in the form the component
 // engine reads (`FieldValues`): text, number or empty. `ref` fields are resolved **one level**;
@@ -212,6 +223,169 @@ function tableValue(
   });
 }
 
+/** Is the field a table whose columns or section rows the annotation chooses (`customColumns` or `sections`)? */
+function hasColumnsTable(
+  field: SpecField,
+): field is Extract<SpecField, { type: 'table' }> {
+  return (
+    field.type === 'table' && (field.customColumns === true || field.sections === true)
+  );
+}
+
+/** What one top-level field gives the drawing: its value and, for a table with chosen columns, the resolved columns. */
+function fieldValues(
+  p: Project,
+  annotation: Annotation,
+  field: SpecField,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): Record<string, FieldValue> {
+  if (field.type === 'tagSet') return tagSetValues(p, field, value);
+  if (!hasColumnsTable(field))
+    return {
+      [field.key]: entryValue(
+        p,
+        annotation,
+        field,
+        field.key,
+        value,
+        warnings,
+        texts,
+        people,
+      ),
+    };
+  return {
+    [field.key]: columnsTableValue(p, annotation, field, value, warnings, texts, people),
+    [columnsKey(field.key)]: columnRowsOf(p, annotation, field.key),
+  };
+}
+
+/** The tags of a `tagSet` value that are tags of its set, in the order of the value (an unknown id is skipped). */
+function knownTags(
+  p: Project,
+  set: string,
+  value: JsonValue | undefined,
+): readonly Tag[] {
+  if (!isTagIdList(value)) return [];
+  const byId = new Map(tagsOfSet(p, set).map((t) => [t.id, t]));
+  return value.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * What a `tagSet` field gives the drawing (decision 32 of #5100): its value is the tag names, comma separated (empty
+ * without tags), and `$tags:<key>` carries one row per tag in value order for a `repeat` over `tags`.
+ */
+function tagSetValues(
+  p: Project,
+  field: Extract<SpecField, { type: 'tagSet' }>,
+  value: JsonValue | undefined,
+): Record<string, FieldValue> {
+  const tags = knownTags(p, field.set, value);
+  return {
+    [field.key]: tags.length === 0 ? null : tags.map((t) => t.name).join(', '),
+    [tagsKey(field.key)]: tags.map((t, index): FieldRow => ({
+      [`${TAG_FIELD_PREFIX}name`]: t.name,
+      [`${TAG_FIELD_PREFIX}color`]: t.color,
+      [`${TAG_FIELD_PREFIX}icon`]: t.icon ?? '',
+      [`${TAG_FIELD_PREFIX}index`]: index,
+    })),
+  };
+}
+
+/** The resolved columns of a table, one row each, in the form a `repeat` over `columns` reads (decision 22 of #5100). */
+function columnRowsOf(
+  p: Project,
+  annotation: Annotation,
+  fieldKey: string,
+): readonly FieldRow[] {
+  return tableColumnsOf(p, annotation, fieldKey).columns.map((c, index): FieldRow => ({
+    [`${COLUMN_FIELD_PREFIX}name`]: c.name,
+    [`${COLUMN_FIELD_PREFIX}id`]: c.id,
+    [`${COLUMN_FIELD_PREFIX}type`]: c.type,
+    [`${COLUMN_FIELD_PREFIX}index`]: index,
+  }));
+}
+
+const cellKind = (type: string): 'number' | 'string' =>
+  type === 'number' ? 'number' : 'string';
+
+/** The declared column a resolved column keeps its own reading from: the one with its id, when it is still the same kind. */
+function declaredOfKind(
+  declared: readonly SpecColumn[],
+  column: ResolvedColumn,
+): SpecColumn | undefined {
+  const spec = declared.find((d) => d.key === column.id);
+  return spec !== undefined && cellKind(spec.type) === cellKind(column.type)
+    ? spec
+    : undefined;
+}
+
+/** A cell of a custom column: a declared column of the same kind keeps its own reading; the rest is read by the column's type. */
+function customCell(
+  p: Project,
+  annotation: Annotation,
+  declared: readonly SpecColumn[],
+  column: ResolvedColumn,
+  at: string,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): FieldValue {
+  if (value === undefined || isEmptyValue(value)) return null;
+  const spec = declaredOfKind(declared, column);
+  if (spec !== undefined)
+    return entryValue(p, annotation, spec, at, value, warnings, texts, people);
+  return typedCell(column.type, value);
+}
+
+/** The value of a custom column's cell by the column's type: a boolean is `"true"` or `"false"`, what does not fit is empty. */
+function typedCell(type: ResolvedColumn['type'], value: JsonValue): FieldValue {
+  if (type === 'boolean') return typeof value === 'boolean' ? String(value) : null;
+  if (type === 'number')
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' ? String(value) : null;
+}
+
+/**
+ * The value of a top-level `table` with `customColumns` or `sections`: one entry per row, keyed by the resolved
+ * column's id (a boolean is `"true"` or `"false"`, an empty cell `null`); a section row is `{ "$section": <title> }`
+ * and carries no cell.
+ */
+function columnsTableValue(
+  p: Project,
+  annotation: Annotation,
+  field: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue | undefined,
+  warnings: ModelMessage[],
+  texts: LabelTexts,
+  people?: PeopleLookup,
+): readonly FieldRow[] {
+  const columns = tableColumnsOf(p, annotation, field.key).columns;
+  return tableRows(value).map((row, index) => {
+    if (isSectionRow(row)) return { [SECTION_FIELD]: String(row._section) };
+    const out: Record<string, FieldValue> = {};
+    for (const column of columns) {
+      const at = `${field.key}[${index + 1}].${column.id}`;
+      out[column.id] = customCell(
+        p,
+        annotation,
+        field.columns,
+        column,
+        at,
+        row[column.id],
+        warnings,
+        texts,
+        people,
+      );
+    }
+    return out as FieldRow;
+  });
+}
+
 /**
  * The value of an `object` field (or column) as the engine reads it: one key per inner field, in the object's
  * order (an absent or malformed stored object gives every key empty), each inner value as `entryValue` gives it,
@@ -364,6 +538,7 @@ export function drawingValues(
   type: SpecAnnotationType,
   texts: LabelTexts = DEFAULT_LABEL_TEXTS,
   people?: PeopleLookup,
+  options: DrawingValuesOptions = {},
 ): DrawingValues {
   // What the annotation means: a linked field it stores empty follows its style (an annotation with none reads its own).
   const raw: Record<string, JsonValue | undefined> =
@@ -373,15 +548,9 @@ export function drawingValues(
   const values: Record<string, FieldValue> = {};
   const warnings: ModelMessage[] = [];
   for (const field of type.fields) {
-    values[field.key] = entryValue(
-      p,
-      annotation,
-      field,
-      field.key,
-      raw[field.key],
-      warnings,
-      texts,
-      people,
+    Object.assign(
+      values,
+      fieldValues(p, annotation, field, raw[field.key], warnings, texts, people),
     );
   }
   // The style's name, a reserved field like `$container.*` that the measure, the arrange and the drawing all read.
@@ -390,7 +559,27 @@ export function drawingValues(
   // The mentions' stored text and faces, for the chip a `markdown` item draws (read by nobody yet).
   if (people !== undefined) Object.assign(values, mentionReserved(type, raw, people));
   addAuthorship(p, annotation, values, people);
+  if (options.placeholders === true) addPlaceholders(type, values);
   return { values, warnings };
+}
+
+/** What `drawingValues` adds beyond the annotation's own values. */
+export interface DrawingValuesOptions {
+  /**
+   * Deliver each field's `placeholder` for `$placeholder` (decision 7 of #5100). Only the editor's scene sets it
+   * (`src/store/derived.ts`): every other drawing leaves it out, so `$placeholder` is `""` and no size depends on it.
+   */
+  readonly placeholders?: boolean;
+}
+
+/** The `placeholder` of each field that declares one, under the reserved key `$placeholder` reads. */
+function addPlaceholders(
+  type: SpecAnnotationType,
+  values: Record<string, FieldValue>,
+): void {
+  for (const field of type.fields)
+    if (field.type === 'string' && field.placeholder !== undefined)
+      values[placeholderKey(field.key)] = field.placeholder;
 }
 
 /**

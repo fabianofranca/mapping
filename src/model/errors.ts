@@ -109,13 +109,28 @@ export type ModelErrorCode =
   | 'style-name-taken'
   | 'style-type-mismatch'
   | 'style-ref-field'
+  | 'style-tag-field'
   // Icon packs (v30): an unknown pack or icon, a pack name that is empty or already used, content that is not a valid
   // `mapping-icons` file (or an id that does not fit the pattern)
   | 'unknown-icon-pack'
   | 'unknown-pack-icon'
   | 'icon-pack-name-empty'
   | 'icon-pack-name-taken'
-  | 'invalid-icon-pack';
+  | 'invalid-icon-pack'
+  // Custom table columns (v32): the field is not a `customColumns` table, an unknown column, a name that is empty or
+  // already used, a `fixed` column renamed, retyped or removed, the last column removed
+  | 'not-custom-columns'
+  | 'unknown-column'
+  | 'column-name-empty'
+  | 'column-name-taken'
+  | 'fixed-column'
+  | 'last-column'
+  | 'not-sections-table'
+  | 'section-title-empty'
+  // Tags (v32): a tag id that is not a tag (or not of the field's set), a name that is empty or already in the set
+  | 'unknown-tag'
+  | 'tag-name-empty'
+  | 'tag-name-taken';
 
 /**
  * Structured facts that some errors carry (a plain, serializable object). The model keeps

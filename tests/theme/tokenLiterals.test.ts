@@ -107,6 +107,8 @@ describe('literals outside the tokens', () => {
   it('every var(--token) used exists (or is local to the component)', () => {
     const local = new Set([
       '--layer-color',
+      // Color of a tag, written by `TagSetField` and the List's Tags menu.
+      '--tag-color',
       // Color of the guide annotation, written by the page script.
       '--c',
       '--cols',

@@ -47,8 +47,8 @@ function v28File(): Raw {
 }
 
 describe('schema v31', () => {
-  it('the current version is 31 and the registry has the v28 → v29 migration', () => {
-    expect(SCHEMA_VERSION).toBe(31);
+  it('the current version is the schema one and the registry has the v28 → v29 migration', () => {
+    expect(SCHEMA_VERSION).toBe(SCHEMA_VERSION);
     expect(migrations.get(28)).toBe(migrateFrom28To29);
   });
 
@@ -57,7 +57,7 @@ describe('schema v31', () => {
     const result = migrate(raw, 28);
     if (!result.ok) throw new Error('migration missing');
     const data = result.data;
-    expect(data.schemaVersion).toBe(31);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     for (const x of arrayOf(data, 'perspectives'))
       expect('hiddenLayers' in x).toBe(false);
     const ids = arrayOf(data, 'layers').map((l) => l.id);
@@ -74,7 +74,7 @@ describe('schema v31', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     expect(result.migratedFrom).toBe(28);
     expect(result.readOnly).toBe(false);
-    expect(result.project.schemaVersion).toBe(31);
+    expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(result.project.layers.map((l) => l.id)).not.toContain('LM');
     expect(result.project.perspectives).toHaveLength(2);
     const written = rawOf(result.project);

@@ -8,6 +8,9 @@ import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 // its siblings in the same object); the pending items, the code hints (`codeBlueprint.ts`) and the free version of
 // the values (`typed.ts`) read it through `shownAt` / `conditionHolds` (the drawing and the MCP reads of the raw
 // values still do not).
+// From `SPEC_FIELD_RESOURCES_FORMAT_VERSION` (stage #5100, B1, decision 4) a `visibleWhen` of a top-level field or of a
+// group also takes `$any` (a list of conditions, any of which holds) and `$style` (whether the annotation has a project
+// style); the resolver takes that flag, so Details, the pending items and the code hints agree.
 // No browser APIs: reusable by the MCP server.
 
 /** First `formatVersion` of `fieldGroups`, `group` and `visibleWhen`. */
@@ -19,10 +22,19 @@ const GROUP_ID_RE = /^[a-z0-9-]+$/;
 /** A value of a condition: the stored value of the controlling field, or any of a list of them. */
 export type SpecVisibleWhenValue = string | number;
 
-/** `{ "<key>": <value> | [<values>] }`: a list means any of its values, several keys mean all of them. */
-export type SpecVisibleWhen = Readonly<
-  Record<string, SpecVisibleWhenValue | readonly SpecVisibleWhenValue[]>
->;
+/**
+ * `{ "<key>": <value> | [<values>] }`: a list means any of its values, several keys mean all of them. From
+ * `SPEC_FIELD_RESOURCES_FORMAT_VERSION` two keys that start with `$` are not field keys: `$any` (a list of conditions,
+ * any of which holds; never nested) and `$style` (`true` holds when the annotation has a project style, `false` when it
+ * has none).
+ */
+export interface SpecVisibleWhen {
+  readonly [key: string]:
+    | SpecVisibleWhenValue
+    | readonly SpecVisibleWhenValue[]
+    | boolean
+    | readonly SpecVisibleWhen[];
+}
 
 /** A group of fields of a type (`fieldGroups`): a collapsible subheading in Details. */
 export interface SpecFieldGroup {
@@ -86,8 +98,14 @@ interface CheckType {
 
 type Path = (string | number)[];
 
-const onlyFormat = (): SpecMsg =>
-  specMsg('spec.onlyFormat', { version: String(FIELD_DISPLAY_VERSION) });
+const onlyFormat = (version: number = FIELD_DISPLAY_VERSION): SpecMsg =>
+  specMsg('spec.onlyFormat', { version: String(version) });
+
+/** Whether the keys of `SPEC_FIELD_RESOURCES_FORMAT_VERSION` (`$any`, `$style`) are allowed, and that version. */
+interface Gate {
+  readonly ok: boolean;
+  readonly version: number;
+}
 
 /** Types of field that a condition can cite. */
 const CITABLE = new Set(['enum', 'string', 'number']);
@@ -130,6 +148,9 @@ interface Citing {
   self?: string;
   /** Keys of the fields of the group that holds the condition (a group condition only). */
   own?: ReadonlySet<string>;
+  gate: Gate;
+  /** The condition is an item of a `$any` (which cannot hold another one). */
+  nested?: boolean;
 }
 
 /** The problem with citing `target` from this condition; `undefined` if it can be cited. */
@@ -147,6 +168,51 @@ function citeProblem(
   return undefined;
 }
 
+/** The keys of a `visibleWhen` that are not field keys (decision 4 of stage #5100). */
+const META_KEYS: ReadonlySet<string> = new Set(['$any', '$style']);
+
+/** `$any`: a list of one or more conditions, each checked like the condition that holds it, never nested. */
+function checkAny(
+  wanted: unknown,
+  path: Path,
+  fields: ReadonlyMap<string, CheckField>,
+  citing: Citing,
+  ctx: z.RefinementCtx,
+): void {
+  if (citing.nested) return addSpecIssue(ctx, path, specMsg('spec.visibleWhenAnyNested'));
+  if (!Array.isArray(wanted) || wanted.length === 0) {
+    return addSpecIssue(ctx, path, specMsg('spec.visibleWhenAnyList'));
+  }
+  wanted.forEach((item: unknown, i) => {
+    if (!isRecord(item)) {
+      return addSpecIssue(ctx, [...path, i], specMsg('spec.mustBeObject'));
+    }
+    if (Object.keys(item).length === 0) {
+      return addSpecIssue(ctx, [...path, i], specMsg('spec.notEmpty'));
+    }
+    checkCondition(item, [...path, i], fields, { ...citing, nested: true }, ctx);
+  });
+}
+
+/** `$any` and `$style` of a condition: the version first, then the shape of each. */
+function checkMetaKey(
+  key: string,
+  wanted: unknown,
+  path: Path,
+  fields: ReadonlyMap<string, CheckField>,
+  citing: Citing,
+  ctx: z.RefinementCtx,
+): void {
+  if (!citing.gate.ok) return addSpecIssue(ctx, path, onlyFormat(citing.gate.version));
+  if (key === '$style') {
+    if (typeof wanted !== 'boolean') {
+      addSpecIssue(ctx, path, specMsg('spec.visibleWhenStyleBoolean'));
+    }
+    return;
+  }
+  checkAny(wanted, path, fields, citing, ctx);
+}
+
 /** A `visibleWhen` (of a field or of a group): the keys it cites and each value. */
 function checkCondition(
   when: unknown,
@@ -157,6 +223,10 @@ function checkCondition(
 ): void {
   if (!isRecord(when)) return;
   for (const [key, wanted] of Object.entries(when)) {
+    if (META_KEYS.has(key)) {
+      checkMetaKey(key, wanted, [...path, key], fields, citing, ctx);
+      continue;
+    }
     const target = fields.get(key);
     const problem = citeProblem(key, target, citing);
     if (problem !== undefined) {
@@ -199,6 +269,7 @@ function checkFieldEntry(
   fields: ReadonlyMap<string, CheckField>,
   path: Path,
   ctx: z.RefinementCtx,
+  gate: Gate,
 ): void {
   const at: Path = [...path, 'fields', fi];
   if (field.group !== undefined && !groupConditions.has(field.group)) {
@@ -213,7 +284,7 @@ function checkFieldEntry(
       field.visibleWhen,
       [...at, 'visibleWhen'],
       fields,
-      { self: field.key },
+      { self: field.key, gate },
       ctx,
     );
   }
@@ -233,6 +304,7 @@ function checkGroupEntry(
   members: ReadonlySet<string>,
   path: Path,
   ctx: z.RefinementCtx,
+  gate: Gate,
 ): void {
   const at: Path = [...path, 'fieldGroups', gi];
   if (members.size === 0) {
@@ -247,14 +319,19 @@ function checkGroupEntry(
       group.visibleWhen,
       [...at, 'visibleWhen'],
       fields,
-      { own: members },
+      { own: members, gate },
       ctx,
     );
   }
 }
 
 /** From 26: the groups, the fields' `group` and the conditions of a type. */
-function checkTypeDisplay(type: CheckType, path: Path, ctx: z.RefinementCtx): void {
+function checkTypeDisplay(
+  type: CheckType,
+  path: Path,
+  ctx: z.RefinementCtx,
+  gate: Gate,
+): void {
   const indexOf = checkGroupIds(type, path, ctx);
   const fields = new Map<string, CheckField>();
   for (const field of type.fields) {
@@ -265,14 +342,14 @@ function checkTypeDisplay(type: CheckType, path: Path, ctx: z.RefinementCtx): vo
     if (!groupConditions.has(group.id)) groupConditions.set(group.id, group.visibleWhen);
   }
   type.fields.forEach((field, fi) =>
-    checkFieldEntry(field, fi, groupConditions, fields, path, ctx),
+    checkFieldEntry(field, fi, groupConditions, fields, path, ctx, gate),
   );
   (type.fieldGroups ?? []).forEach((group, gi) => {
     if (indexOf.get(group.id) !== gi) return;
     const members = new Set(
       type.fields.filter((f) => f.group === group.id).map((f) => f.key),
     );
-    checkGroupEntry(group, gi, fields, members, path, ctx);
+    checkGroupEntry(group, gi, fields, members, path, ctx, gate);
   });
 }
 
@@ -281,7 +358,9 @@ function checkTypeDisplay(type: CheckType, path: Path, ctx: z.RefinementCtx): vo
  * from it, the rules of decisions 3 to 5 (unknown and empty groups, what a condition may cite,
  * the value of each key, and `required` with a condition). These checks are for top-level fields and groups;
  * an inner field of an object takes `visibleWhen` on its siblings (checked in `spec.ts`), a table column none
- * (`spec.topLevelOnly`, in the field check).
+ * (`spec.topLevelOnly`, in the field check). `resourcesVersion` is `SPEC_FIELD_RESOURCES_FORMAT_VERSION` (passed in
+ * by `spec.ts`, which owns it): from it a condition may carry `$any` and `$style`, below it each is `only allowed with
+ * formatVersion N` at its exact path.
  */
 export function checkFieldDisplay(
   spec: {
@@ -289,14 +368,19 @@ export function checkFieldDisplay(
     layers: readonly { annotationTypes: readonly CheckType[] }[];
   },
   ctx: z.RefinementCtx,
+  resourcesVersion: number,
 ): void {
+  const gate: Gate = {
+    ok: spec.formatVersion >= resourcesVersion,
+    version: resourcesVersion,
+  };
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
       const path: Path = ['layers', li, 'annotationTypes', ti];
       if (spec.formatVersion < FIELD_DISPLAY_VERSION) {
         checkNoFieldDisplay(type, path, ctx);
       } else {
-        checkTypeDisplay(type, path, ctx);
+        checkTypeDisplay(type, path, ctx, gate);
       }
     });
   });
@@ -324,15 +408,26 @@ export interface FieldDisplay<F extends DisplayFieldLike = DisplayFieldLike> {
 
 /**
  * Whether a condition holds. It reads the stored value; absent or `null` reads the `default` of the
- * cited field, and with none it matches nothing. A list means any of its values; several keys, all.
+ * cited field, and with none it matches nothing. A list means any of its values; several keys, all. `$style` holds
+ * when `hasStyle` is what it says, `$any` when any of its conditions holds.
  */
 function holds(
   when: SpecVisibleWhen | undefined,
   values: Readonly<Record<string, unknown>>,
   byKey: ReadonlyMap<string, DisplayFieldLike>,
+  hasStyle: boolean,
 ): boolean {
   if (when === undefined) return true;
   return Object.entries(when).every(([key, wanted]) => {
+    if (key === '$style') return wanted === hasStyle;
+    if (key === '$any') {
+      return (
+        Array.isArray(wanted) &&
+        (wanted as readonly SpecVisibleWhen[]).some((item) =>
+          holds(item, values, byKey, hasStyle),
+        )
+      );
+    }
     const stored = values[key] ?? byKey.get(key)?.default;
     if (stored === undefined || stored === null) return false;
     const list: readonly unknown[] = Array.isArray(wanted) ? wanted : [wanted];
@@ -348,8 +443,9 @@ export function conditionHolds(
   when: SpecVisibleWhen | undefined,
   values: Readonly<Record<string, unknown>>,
   siblings: readonly DisplayFieldLike[],
+  hasStyle = false,
 ): boolean {
-  return holds(when, values, firstByKey(siblings));
+  return holds(when, values, firstByKey(siblings), hasStyle);
 }
 
 /** Index of the first field of each key. */
@@ -365,20 +461,21 @@ function shownPredicate<F extends DisplayFieldLike>(
   values: Readonly<Record<string, unknown>>,
   keep: ReadonlySet<string>,
   groups: ReadonlyMap<string, SpecFieldGroup>,
+  hasStyle: boolean,
 ): (field: F) => boolean {
   const byKey = firstByKey(type.fields);
   const groupOk = new Map<string, boolean>();
   const holdsFor = (group: SpecFieldGroup): boolean => {
     let ok = groupOk.get(group.id);
     if (ok === undefined) {
-      ok = holds(group.visibleWhen, values, byKey);
+      ok = holds(group.visibleWhen, values, byKey, hasStyle);
       groupOk.set(group.id, ok);
     }
     return ok;
   };
   return (field) => {
     if (keep.has(field.key)) return true;
-    if (!holds(field.visibleWhen, values, byKey)) return false;
+    if (!holds(field.visibleWhen, values, byKey, hasStyle)) return false;
     const group = field.group === undefined ? undefined : groups.get(field.group);
     return group === undefined || holdsFor(group);
   };
@@ -388,7 +485,8 @@ function shownPredicate<F extends DisplayFieldLike>(
  * What Details shows of a type (decisions 4, 7 and 8): the fields in the declared order, each group at
  * the position of its first field with its fields together, a field only while its condition and its
  * group's hold, a group only with a field to show. `keep` lists keys shown even if hidden (a pending
- * item, a review mark) and takes their group along. Pure: no browser API.
+ * item, a review mark) and takes their group along. `hasStyle` is whether the annotation has a project style (`$style`
+ * of a condition). Pure: no browser API.
  */
 export function fieldDisplay<F extends DisplayFieldLike>(
   type: {
@@ -397,9 +495,10 @@ export function fieldDisplay<F extends DisplayFieldLike>(
   },
   values: Readonly<Record<string, unknown>>,
   keep: ReadonlySet<string>,
+  hasStyle = false,
 ): FieldDisplay<F> {
   const groups = firstById(type.fieldGroups ?? []);
-  const shown = shownPredicate(type, values, keep, groups);
+  const shown = shownPredicate(type, values, keep, groups, hasStyle);
   const items: DisplayItem<F>[] = [];
   const placed = new Set<string>();
   for (const field of type.fields) {
@@ -438,7 +537,8 @@ const asValues = (value: unknown): Readonly<Record<string, unknown>> =>
  * (decision 10 of #4557): the top-level field's `group` condition and own `visibleWhen`, the `visibleWhen`
  * of every enclosing object and the field's own, each reading its siblings in the same object (the stored
  * value, else the sibling's `default`; a list means any, several keys all). `false` for a path that names
- * no field. Pure: no browser API.
+ * no field. `hasStyle` is whether the annotation has a project style (the top-level field's and group's `$style`; an inner
+ * field takes none). Pure: no browser API.
  */
 export function shownAt(
   type: {
@@ -447,13 +547,13 @@ export function shownAt(
   },
   path: readonly string[],
   values: Readonly<Record<string, unknown>>,
+  hasStyle = false,
 ): boolean {
   const [first, ...rest] = path;
   const top = type.fields.find((f) => f.key === first);
   if (top === undefined) return false;
-  if (!shownPredicate(type, values, new Set(), firstById(type.fieldGroups ?? []))(top)) {
-    return false;
-  }
+  const groups = firstById(type.fieldGroups ?? []);
+  if (!shownPredicate(type, values, new Set(), groups, hasStyle)(top)) return false;
   return innerShown(top, rest, values[top.key]);
 }
 
@@ -470,6 +570,6 @@ function innerShown(
   const field = siblings.find((f) => f.key === first);
   if (field === undefined) return false;
   const values = asValues(stored);
-  if (!holds(field.visibleWhen, values, firstByKey(siblings))) return false;
+  if (!holds(field.visibleWhen, values, firstByKey(siblings), false)) return false;
   return innerShown(field, rest, values[field.key]);
 }

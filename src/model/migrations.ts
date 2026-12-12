@@ -475,6 +475,14 @@ export const migrateFrom29To30: Migration = (data) => data;
  */
 export const migrateFrom30To31: Migration = (data) => data;
 
+/**
+ * v31 → v32 (custom table columns and tags, stage #5100): only the version changes. `columns` on an annotation and on a
+ * style, and the project's `tags` (a later phase), are optional (absent reads as none) and are written only when not
+ * empty; the new version exists so that an earlier app opens a file that holds them read-only, instead of dropping the
+ * keys when writing. It adds nothing.
+ */
+export const migrateFrom31To32: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -507,6 +515,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [28, migrateFrom28To29],
   [29, migrateFrom29To30],
   [30, migrateFrom30To31],
+  [31, migrateFrom31To32],
 ]);
 
 export type MigrationResult =

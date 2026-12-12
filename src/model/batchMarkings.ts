@@ -1,4 +1,5 @@
 import { checkAnchorTarget, setMarkingAnchor, setNewMarkingAnchor } from './anchors';
+import type { BatchColumns } from './batchAnnotations';
 import {
   ignoredSizeNote,
   ignoredSlotRectNote,
@@ -178,8 +179,11 @@ export interface AnnotateHooks {
       readonly layer: string | undefined;
       readonly name: string | null | undefined;
       readonly values: Readonly<Record<string, JsonValue>> | undefined;
+      readonly columns?: BatchColumns | undefined;
     },
   ): Project;
+  /** Sets the custom columns of a typed annotation (before its values). */
+  setColumns?(p: Project, annotationId: string, columns: BatchColumns): Project;
   /** Sets the values of a typed annotation, field by field. */
   setValues(
     p: Project,
@@ -234,6 +238,7 @@ export interface CreateMarkingArgs {
         readonly layer?: string | undefined;
         readonly name?: string | null | undefined;
         readonly values?: Readonly<Record<string, JsonValue>> | undefined;
+        readonly columns?: BatchColumns | undefined;
       }
     | undefined;
   readonly annotationAs?: string | undefined;
@@ -1088,6 +1093,11 @@ function fillAnnotation(
   if (annotation.name !== undefined) {
     project = renameAnnotation(project, annotationId, annotation.name);
   }
+  if (annotation.columns !== undefined) {
+    if (ctx.annotate.setColumns === undefined)
+      throw new ModelError('invalid-arguments', 'columns are not supported here');
+    project = ctx.annotate.setColumns(project, annotationId, annotation.columns);
+  }
   if (annotation.values === undefined) return project;
   project = ctx.annotate.setValues(project, annotationId, annotation.values);
   if (rectFromComponent && hasTableValue(annotation.values)) {
@@ -1127,6 +1137,7 @@ function createPlainMarking(
     layer: annotation.layer,
     name: annotation.name,
     values: annotation.values,
+    columns: annotation.columns,
   });
   return { project, annotationId };
 }

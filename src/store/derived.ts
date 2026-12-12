@@ -97,6 +97,7 @@ import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages'
 import type { ProjectStore } from './history';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
+import { annotationsHoldingTags } from './tagActions';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
 import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
@@ -204,6 +205,12 @@ export interface EditorDerived {
    * previews and the image export call it; reads the same signals.
    */
   viewDrawingsOf(p: Project | null): ComponentDrawings;
+  /**
+   * What the canvas paints: `viewDrawingsOf(p)` with each field's `placeholder` drawn for `$placeholder` (decision 7 of
+   * #5100). Nothing else reads it: exports, audits, pending items and placement use `drawingsOf`/`viewDrawingsOf`, which
+   * carry no placeholder, so no size or finding depends on one.
+   */
+  paintDrawingsOf(p: Project | null): ComponentDrawings;
   /**
    * Markings whose drawing is visible: they have a drawing, the image is a container without a file
    * or the person
@@ -645,6 +652,25 @@ function intersectOnly(
   return new Set([...first].filter((id) => rest.every((set) => set.has(id))));
 }
 
+const placeholderDeclared = new WeakMap<Project, boolean>();
+
+/** Does any specialization of the project declare a `placeholder` on a field? (Memoized per project object.) */
+function declaresPlaceholder(p: Project | null): boolean {
+  if (p === null) return false;
+  let found = placeholderDeclared.get(p);
+  if (found === undefined) {
+    found = p.specializations.some((s) =>
+      s.spec?.layers.some((layer) =>
+        layer.annotationTypes.some((type) =>
+          type.fields.some((f) => f.type === 'string' && f.placeholder !== undefined),
+        ),
+      ),
+    );
+    placeholderDeclared.set(p, found);
+  }
+  return found;
+}
+
 export function createEditorDerived(
   store: ProjectStore,
   ui: EditorUi,
@@ -661,7 +687,7 @@ export function createEditorDerived(
   // the dragged marking is the only one re-instantiated, and the others keep the same object.
   const drawingCache = createDrawingCache();
   const drawingsWith =
-    (cache: ReturnType<typeof createDrawingCache>) =>
+    (cache: ReturnType<typeof createDrawingCache>, placeholders = false) =>
     (p: Project | null): ComponentDrawings => {
       const catalog = components.catalog.value;
       // Without components (most projects) there is nothing to traverse on every edit.
@@ -674,6 +700,7 @@ export function createEditorDerived(
         t('annotation.untitled'),
         undefined,
         components.people?.value,
+        placeholders,
       );
     };
   const drawings = drawingsWith(drawingCache);
@@ -687,6 +714,14 @@ export function createEditorDerived(
     const seen = withViewDrawingMode(p, ui.viewDrawingMode.value);
     return seen === p ? drawingsOf(p) : viewDrawings(seen);
   };
+  // What the canvas paints (decision 7 of #5100): the person's view with each field's `placeholder` drawn for
+  // `$placeholder`. Its own cache, so the exports, the audit, the pending items and the placement read drawings
+  // without it (no size, finding or output depends on a placeholder). A project that declares none shares the view's.
+  const paintDrawings = drawingsWith(createDrawingCache(), true);
+  const paintDrawingsOf = (p: Project | null): ComponentDrawings =>
+    declaresPlaceholder(p)
+      ? paintDrawings(withViewDrawingMode(p, ui.viewDrawingMode.value))
+      : viewDrawingsOf(p);
 
   // Model pending items plus what only the drawing knows: "the component does not fit" and the
   // children a slot does not accept or that go past its `max` (decisions 7 and 10 of #1080). Without a
@@ -934,6 +969,7 @@ export function createEditorDerived(
         ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
         ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
         ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
+        ui.listTags.value.size > 0 ? annotationsHoldingTags(p, ui.listTags.value) : null,
       ]),
     });
   });
@@ -1138,6 +1174,7 @@ export function createEditorDerived(
     floatingMarkings,
     drawingsOf,
     viewDrawingsOf,
+    paintDrawingsOf,
     drawnMarkings,
     drawingLayers,
     drawingSpecs,

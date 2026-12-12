@@ -312,61 +312,6 @@ button.tree-toggle:hover {
   height: var(--control-check);
 }
 
-.palette {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.palette-color {
-  width: var(--size-touch);
-  height: var(--size-touch);
-  border: 2px solid var(--color-border-control);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.palette-color[aria-pressed='true'] {
-  border-color: var(--color-text);
-}
-
-.palette-custom {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--t-text-small);
-}
-
-.palette-custom input {
-  width: var(--size-touch);
-  height: var(--size-touch);
-  padding: 0;
-  cursor: pointer;
-}
-
-/* Palette inside the layer popover: 5-column grid and the free color below. */
-.popover .palette {
-  display: grid;
-  grid-template-columns: repeat(5, var(--control-height));
-  gap: var(--space-1);
-}
-
-.popover .palette-color {
-  width: var(--control-height);
-  height: var(--control-height);
-}
-
-.popover .palette-custom {
-  grid-column: 1 / -1;
-  justify-content: space-between;
-}
-
-.popover .palette-custom input {
-  width: var(--control-height);
-  height: var(--control-height);
-}
-
 .annotations {
   display: flex;
   flex-direction: column;

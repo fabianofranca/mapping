@@ -82,6 +82,25 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // The notes library v13 (stage #5100, D2) counts data rows with `$sections` and strips no prefix any more, so
+  // `$join`, `$length` and `$slice` have no distributed example; covered by tests/model/components/.
+  'component:expr.$join',
+  'component:expr.$length',
+  'component:expr.$slice',
+  // `placeholder` and `swatches` on a table column (formatVersion 41, stage #5100, B1): the notes library adopts them on
+  // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
+  'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
+  'spec:layers[].annotationTypes[].fields[].columns[].swatches',
+  // `fixed` and the nested forms of `customColumns` and `sections` (formatVersion 41, stage #5100, A1): the notes library
+  // adopts `customColumns` and `sections` on its top-level `rows` only. Covered by tests/model/tableColumns.test.ts.
+  'spec:layers[].annotationTypes[].fields[].columns[].customColumns',
+  'spec:layers[].annotationTypes[].fields[].columns[].sections',
+  'spec:layers[].annotationTypes[].fields[].fixed',
+  'spec:layers[].annotationTypes[].fields[].columns[].fixed',
+  // The `tagSet` field type and its `set` inside a column (formatVersion 41, stage #5100, C1): the notes library adopts
+  // them on a top-level field only. Covered by tests/model/tags.test.ts.
+  'spec:layers[].annotationTypes[].fields[].columns[].type=tagSet',
+  'spec:layers[].annotationTypes[].fields[].columns[].set',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',
@@ -243,10 +262,6 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/textWrap.test.ts, tests/e2e/textMetrics.spec.ts and by script R25.
   // Rich text of component v4 (stage #747, CF4): the distributed libraries do not migrate; covered
   // by tests/model/components/richText.test.ts, tests/e2e/ and by script R25.
-  // Row wrap (stage #898, MC4): `repeat` with `wrap` is not adopted by any distributed
-  // library (Material 3 uses `layout.wrap` in the flow-row in MC6); covered by
-  // tests/model/components/wrapLayout.test.ts and by script R25.
-  'component:node.repeat.wrap',
   // `span` and `weight` (stage #1078, L3): Material 3 does not adopt them (the grid and
   // `repeat.layout` do, in L5); `span` has an example since the Uneven grid of `drawing-extras` (stage #1903, DX6);
   // covered by tests/model/components/gridInstantiate.test.ts, gridParse.test.ts,
@@ -270,7 +285,6 @@ const MISSING_TODAY: string[] = [
   // the notes and Kotlin libraries declare no `accessibility`). Covered by tests/model/specTouchSpacing.test.ts.
   'spec:accessibility.touchTarget.spacing',
   'spec:layers[].annotationTypes[].accessibility.touchTarget.spacing',
-  'component:node.repeat.lineGap',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
   'component:run.weight',
@@ -303,6 +317,22 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/tokenNamedParse.test.ts, tokenNamedEngine.test.ts, tests/model/projectTokens.test.ts
   // and tests/mcp/tokenNamed.test.ts.
   'component:expr.$tokenNamed',
+  // `$placeholder` and `$inkOn` (stage #5100, B2): no distributed library uses them yet (the notes library adopts them
+  // in a later phase). Covered by tests/model/componentPlaceholder.test.ts, tests/model/inkOn.test.ts and
+  // tests/store/derivedPlaceholder.test.ts.
+  'component:expr.$placeholder',
+  // `columns` source of `repeat` and `$columns`, `$sections`, `$column`, `$section` (stage #5100, A3): no distributed
+  // library draws a table of chosen columns yet (the notes library adopts them in D). Covered by
+  // tests/model/columnsDrawing.test.ts and tests/mcp/tableColumns.test.ts.
+  'component:expr.$columns',
+  'component:expr.$sections',
+  'component:expr.$column',
+  'component:expr.$section',
+  // `tags` source of `repeat`, `$tags` and `$tag` (stage #5100, C2): no distributed library draws tags yet. Covered by
+  // tests/model/tagsDrawing.test.ts and tests/mcp/tags.test.ts.
+  'component:expr.$tags',
+  'component:expr.$tag',
+  'component:expr.$inkOn',
   // The text operations (stage #3288, TX1 and TX2; `$length` and `$slice` are adopted by the note's table since #4150, RN6):
   // the others have no example package, because each package needs its
   // `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/textOps.test.ts,

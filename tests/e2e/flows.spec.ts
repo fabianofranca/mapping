@@ -12,6 +12,7 @@ import {
   selectedRect,
 } from './helpers';
 import { openFreeLayerProject, addAnnotationIn } from './freeLayerFixture';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 const SDUI = join(process.cwd(), 'examples', 'specs', 'sdui.json');
 const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
@@ -33,7 +34,7 @@ test('new project → image → marking → annotation → zip with the mapping.
   await page.getByLabel('Value').press('Enter');
 
   const { mapping, files } = await exportMapping(page);
-  expect(mapping.schemaVersion).toBe(31);
+  expect(mapping.schemaVersion).toBe(SCHEMA_VERSION);
   expect(files).toContain('images/tela.webp');
   expect(mapping.containers).toHaveLength(1);
   expect(mapping.containers[0]).toMatchObject({
@@ -133,7 +134,7 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   await createProject(page, 'Windows');
 
   // Status bar and breadcrumbs with no selection.
-  await expect(page.getByText('schema v31')).toBeVisible();
+  await expect(page.getByText('schema v32')).toBeVisible();
   await expect(page.locator('.crumbs')).toContainText('Nothing selected');
 
   // Tree and Details open by default; the List opens from the strip.

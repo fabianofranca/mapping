@@ -29,6 +29,7 @@ import {
   perspectiveWholeSchema,
   usesPerspectives,
 } from './proposalPerspectives';
+import { COLUMNS_FIELD_PREFIX, columnsFieldSchema, usesColumns } from './proposalColumns';
 import {
   annotationStyleSchema,
   checkStylesHeader,
@@ -36,6 +37,12 @@ import {
   styleWholeSchema,
   usesStyles,
 } from './proposalStyles';
+import {
+  checkTagsHeader,
+  tagFieldSchema,
+  tagWholeSchema,
+  usesTags,
+} from './proposalTags';
 import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
@@ -87,7 +94,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 ] as const;
 
 /**
@@ -362,6 +369,17 @@ export const PROPOSAL_STYLES_FORMAT_VERSION = 18;
  */
 export const PROPOSAL_REVIEWERS_FORMAT_VERSION = 19;
 
+/**
+ * Proposal version that carries the custom table columns and, with stage #5100's C2, the `tag` entity (provisional
+ * until the closing): the annotation's and the style's `columns.<field key>` field (the whole list of that table
+ * field, `null` = the holder's own list is dropped) and the `columns` of a created or removed annotation or style.
+ * An earlier reader would drop a created annotation's `columns` without a trace, so only 20 represents them ("columns
+ * only exist in formatVersion 20 or later"). 20 includes what 19 and the earlier ones have; creation and revision
+ * write it only when a change carries columns (or tags), and a 20 never goes down. Gate of every later phase of the
+ * stage that touches the proposal format.
+ */
+export const PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION = 20;
+
 /** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
 export const MERGE_KEPT_ENTITIES = [
   'specialization',
@@ -377,6 +395,7 @@ export const MERGE_KEPT_ENTITIES = [
   'perspective',
   'style',
   'iconPack',
+  'tag',
   'arrival',
   'projectInfo',
 ] as const satisfies readonly (
@@ -493,6 +512,13 @@ function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (
+    current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION ||
+    usesColumns(changes) ||
+    usesTags(changes)
+  ) {
+    return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
+  }
   if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
     return PROPOSAL_REVIEWERS_FORMAT_VERSION;
   }
@@ -614,7 +640,8 @@ export type ChangeEntity =
   | 'annotation'
   | 'perspective'
   | 'style'
-  | 'iconPack';
+  | 'iconPack'
+  | 'tag';
 
 export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'specialization',
@@ -630,6 +657,7 @@ export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'perspective',
   'style',
   'iconPack',
+  'tag',
 ];
 
 /**
@@ -1010,6 +1038,7 @@ const entitySchemas: Record<ChangeEntity, z.ZodType> = {
   perspective: perspectiveWholeSchema('create'),
   style: styleWholeSchema('style'),
   iconPack: styleWholeSchema('iconPack'),
+  tag: tagWholeSchema,
 };
 
 /** The schema of the whole value of a creation or removal. */
@@ -1105,12 +1134,17 @@ function fieldSchema(entity: ChangeEntity, field: string): z.ZodType | null {
       if (field.startsWith(ENTRIES_FIELD_PREFIX)) {
         return field.length > ENTRIES_FIELD_PREFIX.length ? entryValue : null;
       }
+      if (field.startsWith(COLUMNS_FIELD_PREFIX)) {
+        return field.length > COLUMNS_FIELD_PREFIX.length ? columnsFieldSchema : null;
+      }
       return has(annotationFieldSchemas, field) ? annotationFieldSchemas[field] : null;
     case 'perspective':
       return perspectiveFieldSchema(field);
     case 'style':
     case 'iconPack':
       return styleFieldSchema(entity, field);
+    case 'tag':
+      return tagFieldSchema(field);
     default:
       return null;
   }
@@ -1184,6 +1218,7 @@ const changeSchema = z
     }
     if (c.entity === 'perspective') checkPerspectiveHeader(c, add);
     checkStylesHeader(c, add);
+    checkTagsHeader(c, add);
     // A marking (and annotation) without a container belongs to a canvas marking; only the image
     // requires the id.
     if (c.entity === 'image' && c.imageId === null) add(['imageId'], 'required');
@@ -1486,6 +1521,42 @@ function checkStylesVersion(
   });
 }
 
+/**
+ * Custom columns exist from formatVersion 20: an earlier file with a `columns.<key>` field or a `columns` in the
+ * whole value of an annotation or a style is refused (a reader of an earlier version would drop the `columns` of a
+ * created annotation without a trace).
+ */
+function checkColumnsVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesColumns([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `columns only exist in formatVersion ${PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
+/** Tags exist from formatVersion 20: an earlier file with the `tag` entity is refused. */
+function checkTagsVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesTags([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `tags only exist in formatVersion ${PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 /** `{ name, email }` of a `by`: the same rule as a conversation's `resolved.by` (`threadResolverSchema`). */
 const proposalPersonSchema = z.object({
   name: z.string().trim().min(1, 'cannot be empty'),
@@ -1553,10 +1624,11 @@ export const proposalSchema = z
         z.literal(17),
         z.literal(18),
         z.literal(19),
+        z.literal(20),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 or 19',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 or 20',
       },
     ),
     id: proposalId,
@@ -1648,6 +1720,8 @@ export const proposalSchema = z
     checkPerspectivesVersion(p, add);
     checkStylesVersion(p, add);
     checkReviewersVersion(p, add);
+    checkColumnsVersion(p, add);
+    checkTagsVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

@@ -20,6 +20,7 @@ import type {
 import { isRowsNode, isRunsKey, rowScopeKeys } from './componentFormat';
 import { isLiveLink } from './nodeAction';
 import { textUnits } from './textUnits';
+import { inkOn } from '../inkOn';
 
 /** Numeric operations (format 4): the key and the arity (list of `min` or more, or fixed). */
 export const NUMERIC_OPS: Readonly<
@@ -139,6 +140,11 @@ export function linesCitations(tree: unknown, out: Set<string> = new Set()): Set
   return out;
 }
 
+/** The values field where the drawing delivers the placeholder of the field `key` (`$placeholder`; the editor canvas only). */
+export function placeholderKey(key: string): string {
+  return `$placeholder:${key}`;
+}
+
 /** Values offered by the ancestors' slots (inherited color, v4), by name, already resolved. */
 export type ProvidedValues = Readonly<Record<string, string | number>>;
 
@@ -149,6 +155,72 @@ export function providedKey(name: string): string {
 
 /** The field name of a `repeat` row's index (`{ "$field": "$index" }`). */
 export const INDEX_FIELD = '$index';
+
+/** The row field that holds a section row's title (`{ "$section": true }`); a data row does not carry it. */
+export const SECTION_FIELD = '$section';
+
+/** The row fields a `repeat` over `columns` delivers: `$column_name`, `$column_id`, `$column_type`, `$column_index`, `$column_value`. */
+export const COLUMN_FIELD_PREFIX = '$column_';
+
+/** What `{ "$column": … }` reads of a column in a `repeat` over `columns`. */
+export const COLUMN_PARTS = ['name', 'id', 'type', 'index', 'value'] as const;
+
+/** The row fields a `repeat` over `tags` delivers: `$tag_name`, `$tag_color`, `$tag_icon`, `$tag_index`. */
+export const TAG_FIELD_PREFIX = '$tag_';
+
+/** What `{ "$tag": … }` reads of a tag in a `repeat` over `tags`. */
+export const TAG_PARTS = ['name', 'color', 'icon', 'index'] as const;
+
+/** The values key where the drawing delivers the tags of the `tagSet` field `field` (`$tags:<field>`: one row per known tag, in value order). */
+export const TAGS_KEY_PREFIX = '$tags:';
+export function tagsKey(field: string): string {
+  return `${TAGS_KEY_PREFIX}${field}`;
+}
+
+/** The values key where the drawing delivers the resolved columns of the table `field` (`$columns:<field>`: one row per column). */
+export const COLUMNS_KEY_PREFIX = '$columns:';
+export function columnsKey(field: string): string {
+  return `${COLUMNS_KEY_PREFIX}${field}`;
+}
+
+/**
+ * `{ "$column": "name" }`, `{ "$tag": "name" }` and `{ "$section": true }` read a row field of the `repeat` they sit in: the same as
+ * `{ "$field": "$column_name" }` and `{ "$field": "$section" }`, which is the form the engine scopes per row. Returns
+ * the same object when nothing in it is one of the three.
+ */
+export function desugarRowPseudo<T>(value: T): T {
+  if (Array.isArray(value)) return desugarList(value) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  const record = value as Record<string, unknown>;
+  const field = pseudoField(record);
+  return (field === undefined ? desugarEntries(record) : { $field: field }) as T;
+}
+
+/** The row field `{ "$column": … }` or `{ "$section": true }` stands for; `undefined` for any other object. */
+function pseudoField(record: Record<string, unknown>): string | undefined {
+  const keys = Object.keys(record);
+  if (keys.length !== 1) return undefined;
+  if (keys[0] === '$column' && typeof record.$column === 'string')
+    return `${COLUMN_FIELD_PREFIX}${record.$column}`;
+  if (keys[0] === '$tag' && typeof record.$tag === 'string')
+    return `${TAG_FIELD_PREFIX}${record.$tag}`;
+  return keys[0] === '$section' && record.$section === true ? SECTION_FIELD : undefined;
+}
+
+function desugarList(list: readonly unknown[]): readonly unknown[] {
+  const next = list.map((item) => desugarRowPseudo(item));
+  return next.some((item, i) => item !== list[i]) ? next : list;
+}
+
+function desugarEntries(record: Record<string, unknown>): Record<string, unknown> {
+  const entries = Object.entries(record).map(([key, item]) => [
+    key,
+    desugarRowPseudo(item),
+  ]);
+  return entries.some(([, item], i) => item !== Object.values(record)[i])
+    ? Object.fromEntries(entries)
+    : record;
+}
 
 /** The values field where the engine delivers the instance's direction (`{ "$direction": … }` outside a node). */
 export const DIRECTION_FIELD = '$direction';
@@ -222,6 +294,11 @@ export function isAuthorshipFieldName(name: string): boolean {
 export function isReservedFieldName(name: string): boolean {
   return (
     name === INDEX_FIELD ||
+    name === SECTION_FIELD ||
+    name.startsWith(COLUMN_FIELD_PREFIX) ||
+    name.startsWith(COLUMNS_KEY_PREFIX) ||
+    name.startsWith(TAG_FIELD_PREFIX) ||
+    name.startsWith(TAGS_KEY_PREFIX) ||
     isAnchorFieldName(name) ||
     isContainerFieldName(name) ||
     isStyleFieldName(name) ||
@@ -298,12 +375,20 @@ function rowCount(value: FieldValue): number {
   return Array.isArray(value) ? value.length : 0;
 }
 
-/** `$rows`, `$lines` and `$size`: the number the expression produces, or none. */
+/** `$rows`, `$columns`, `$sections`, `$tags`, `$lines` and `$size`: the number the expression produces, or none. */
 function evaluateCount(
   expr: Record<string, unknown>,
   values: FieldValues,
 ): number | undefined {
   if ('$rows' in expr) return rowCount(readPath(values, expr.$rows as string));
+  if ('$columns' in expr) return rowCount(values[columnsKey(expr.$columns as string)]);
+  if ('$sections' in expr) {
+    const rows = readPath(values, expr.$sections as string);
+    return Array.isArray(rows)
+      ? rows.filter((row) => SECTION_FIELD in (row as object)).length
+      : 0;
+  }
+  if ('$tags' in expr) return rowCount(values[tagsKey(expr.$tags as string)]);
   if ('$lines' in expr) return toNumber(values[linesKey(expr.$lines as string)]);
   return toNumber(values[sizeKey(expr.$size === 'height' ? 'height' : 'width')]);
 }
@@ -446,10 +531,15 @@ const EXPR_KEYS = [
   '$concat',
   '$join',
   '$rows',
+  '$columns',
+  '$sections',
+  '$tags',
   '$size',
   '$lines',
   '$provided',
   '$tokenNamed',
+  '$placeholder',
+  '$inkOn',
   ...TEXT_OPS,
 ];
 
@@ -510,6 +600,15 @@ export function evaluate<T>(
       : evaluate(e.default, values, fallback, ctx);
   }
   if ('$tokenNamed' in expr) return evaluateTokenNamed<T>(expr, values, fallback, ctx);
+  // `$placeholder`: the field's placeholder where the drawing carries it (the editor canvas), else "" (no size reads it).
+  if ('$placeholder' in expr) {
+    const text = values[placeholderKey(expr.$placeholder as string)];
+    return (typeof text === 'string' ? text : '') as T;
+  }
+  // `$inkOn`: the readable text color over the color the inner expression gives (`$token` was applied before).
+  if ('$inkOn' in expr) {
+    return inkOn(evaluate<unknown>(expr.$inkOn as Expr<unknown>, values, '', ctx)) as T;
+  }
   return evaluateComputed(expr, values, fallback);
 }
 
@@ -558,9 +657,11 @@ function namedTokenValue(
   return ctx?.tokenNamed?.(name, kind, pin) ?? literalOfKind(name, kind);
 }
 
+const COUNT_KEYS = ['$rows', '$columns', '$sections', '$tags', '$size', '$lines'];
+
 /** `$rows`, `$size`, `$lines`, the numeric and text operations and `$concat`: what needs no context. */
 function evaluateComputed<T>(expr: object, values: FieldValues, fallback: T): T {
-  if ('$rows' in expr || '$size' in expr || '$lines' in expr) {
+  if (COUNT_KEYS.some((key) => key in expr)) {
     const n = evaluateCount(expr as Record<string, unknown>, values);
     return (n === undefined ? fallback : n) as T;
   }
@@ -804,15 +905,33 @@ function collectCitations(
     // `repeat` and `polyline`: count the `table` field and the expressions of the node itself; the `template` (or the
     // `x` and `y`) reads the columns of the row (`repeatInnerFields`), not the type's fields.
     if (rowKeys.includes(key)) continue;
-    if (isRepeat && key === 'field' && typeof value === 'string') {
+    if (
+      isRepeat &&
+      (key === 'field' || key === 'columns' || key === 'tags') &&
+      typeof value === 'string'
+    ) {
       add(value);
     } else if (
-      (key === '$field' || key === '$has' || key === '$switch' || key === '$rows') &&
+      (key === '$field' ||
+        key === '$has' ||
+        key === '$switch' ||
+        key === '$rows' ||
+        key === '$columns' ||
+        key === '$sections' ||
+        key === '$tags' ||
+        key === '$placeholder') &&
       typeof value === 'string'
     ) {
       // `$index` is a `repeat` row's index, `$anchor.*` come from the anchor and `$container.*` from the
       // container: they are not type fields.
-      if (key === '$rows' || !isReservedFieldName(value)) add(value);
+      if (
+        key === '$rows' ||
+        key === '$columns' ||
+        key === '$sections' ||
+        key === '$tags' ||
+        !isReservedFieldName(value)
+      )
+        add(value);
     } else if (key === '$eq' && Array.isArray(value) && typeof value[0] === 'string') {
       if (!isReservedFieldName(value[0])) add(value[0]);
     } else {

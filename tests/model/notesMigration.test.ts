@@ -59,12 +59,13 @@ const HISTORY: readonly [number, Spec][] = [
   [7, v7],
 ];
 
-describe('the migrations of the notes library v12', () => {
-  it('is version 12, with one entry from each earlier version 1..7', () => {
-    expect(current.version).toBe(12);
-    expect(current.migrations?.map((m) => [m.from, m.to])).toEqual(
-      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
-    );
+describe('the migrations of the notes library v13', () => {
+  it('is version 13, with one entry from each earlier version 1..7 (to 10) and 10..12 (to 13)', () => {
+    expect(current.version).toBe(13);
+    expect(current.migrations?.map((m) => [m.from, m.to])).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7].map((from) => [from, 10]),
+      ...[10, 11, 12].map((from) => [from, 13]),
+    ]);
   });
 
   it('carries the tabela → note step in versions 2 to 5, the ones that had a table', () => {
@@ -111,7 +112,7 @@ describe('the migrations of the notes library v12', () => {
       expect(ops, JSON.stringify(step)).toContain(JSON.stringify(step));
   });
 
-  it.each(HISTORY)('version %i: no missing migration to version 12', (version, spec) => {
+  it.each(HISTORY)('version %i: no missing migration to version 13', (version, spec) => {
     expect(spec.version).toBe(version);
     expect(missingMigrations(spec, current)).toEqual([]);
   });
@@ -166,8 +167,8 @@ const FULL_NOTE: Old = {
     title: 'Event',
     text: 'Sent once.',
     rows: CHECKOUT_NEW,
-    textAfter: 'See the tracking plan.',
-    color: 'blue',
+    details: 'See the tracking plan.',
+    color: '#D6E8FF',
   },
 };
 const TEXT_V5: Old = {
@@ -320,7 +321,7 @@ const CASES: readonly [string, Spec, readonly Old[]][] = [
   ],
 ];
 
-describe.each(CASES)('updating a %s project to notes v12', (_name, spec, olds) => {
+describe.each(CASES)('updating a %s project to notes v13', (_name, spec, olds) => {
   const before = oldProject(spec, olds);
 
   it('is not additive, has no missing migration, no loss and no pending item', () => {
@@ -333,7 +334,7 @@ describe.each(CASES)('updating a %s project to notes v12', (_name, spec, olds) =
 
   it('moves every annotation to the English type and keeps every value under the new key and value', () => {
     const after = updateSpecialization(before, current, { newId: () => 'X' });
-    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 12 });
+    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 13 });
     for (const old of olds) {
       const annotation = after.annotations.find((a) => a.id === old.id)!;
       expect(annotation.type, old.id).toEqual({ specId: NOTES_ID, typeId: old.becomes });

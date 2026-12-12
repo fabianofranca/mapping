@@ -19,6 +19,7 @@ import {
   type ToolReply,
   type Issue,
 } from './r25ScriptSupport';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // The NODE steps of the manual script R25 (docs/TESTING.md, R25.1 to R25.60; stage #4525, phase AT6): the
 // ones that need only the shell (the libraries `r25Libraries.ts` builds the way the setup does), the MCP
@@ -467,7 +468,7 @@ describe('R25.51 to R25.57: the fiel-img project through the MCP (CF9, CF10)', (
 
   it('the fiel-img project built here matches what R25.50 leaves on disk', () => {
     const project = readProject(imgDir);
-    expect(project.schemaVersion).toBe(31);
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(project.markings).toHaveLength(1);
     expect(project.markings[0]!.rect).toEqual({ x: 40, y: 40, width: 160, height: 48 });
     expect(imgRef).toMatch(/^mapping:\/\/fiel-img\/m\//);

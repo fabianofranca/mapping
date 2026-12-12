@@ -164,8 +164,9 @@ function scanEntry(
   rows: boolean,
   inRow: boolean,
 ): void {
-  const isField = rows && key === 'field' && typeof value === 'string';
-  const name = rows && key === 'field' ? undefined : citedName(key, value);
+  const source = rows && (key === 'field' || key === 'columns');
+  const isField = source && typeof value === 'string';
+  const name = source ? undefined : citedName(key, value);
   if (name !== undefined) note(out, key, name, at);
   else if (!isField) fieldReferences(value, at, out, isRunsKey(node, key), inRow);
   else if (!inRow && !out.has(value)) out.set(value, at);
@@ -201,7 +202,11 @@ function walk(
   if (!isRecord(node)) return;
   if (isRowsNode(node, runsItem)) {
     visit(node, path, scopes, true);
-    const own = scopeOf(resolveField(node.field, scopes, fields));
+    // A `repeat` over `columns` reads one row per column: its row expressions name no column of the table.
+    const own =
+      typeof node.columns === 'string'
+        ? NO_SCOPE
+        : scopeOf(resolveField(node.field, scopes, fields));
     for (const key of rowScopeKeys(node))
       walk(node[key], `${path}.${key}`, [own, ...scopes], fields, visit);
     return;
@@ -251,6 +256,16 @@ function rowCitationIssues(
   }
 }
 
+/** Where a rows node names its table: its `columns` (a `repeat` over the columns) or its `field`. */
+function sourcePath(node: Record<string, unknown>, at: string): string {
+  return `${at}.${typeof node.columns === 'string' ? 'columns' : 'field'}`;
+}
+
+/** The key a rows node reads its table from: `columns` of a `repeat` over the columns, else `field`. */
+function rowsSource(node: Record<string, unknown>): unknown {
+  return typeof node.columns === 'string' ? node.columns : node.field;
+}
+
 /**
  * The drawing's `repeat`s, `polyline`s and `$join`s, at every level: the cited field is a `table` column of an
  * enclosing row or a `table` field of the type (error if it exists and is not; a nested one that exists nowhere is
@@ -269,13 +284,16 @@ export function repeatChecks(
   const used = new Set<string>();
   walk(rawTemplate, 'template', [], fields, (node, at, scopes, rows) => {
     if (!rows) return;
-    const resolved = resolveField(node.field, scopes, fields);
-    const key = typeof node.field === 'string' ? node.field : '';
+    const overColumns = typeof node.columns === 'string';
+    const resolved = resolveField(rowsSource(node), scopes, fields);
+    const source = rowsSource(node);
+    const key = typeof source === 'string' ? source : '';
     if (resolved.kind === 'other' || (resolved.kind === 'missing' && scopes.length > 0)) {
       // A nonexistent top-level field was already pointed out ("the drawing uses the field ..., which the type does not declare").
-      out.error(path, `${at}.field`, notTableCode(node, at), {
+      const fieldType = resolved.kind === 'other' ? resolved.fieldType : 'nonexistent';
+      out.error(path, sourcePath(node, at), notTableCode(node, at), {
         key,
-        fieldType: resolved.kind === 'other' ? resolved.fieldType : 'nonexistent',
+        fieldType,
         typeId: type.id,
       });
     }
@@ -284,7 +302,7 @@ export function repeatChecks(
     rowCitationIssues(
       node,
       at,
-      [scopeOf(resolved), ...scopes],
+      [overColumns ? NO_SCOPE : scopeOf(resolved), ...scopes],
       fields,
       type,
       (where, code, params) => out.error(path, where, code, params),

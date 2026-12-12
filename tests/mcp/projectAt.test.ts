@@ -17,6 +17,7 @@ import {
 import { GitFixture } from '../support/gitFixture';
 import { cadastroProject } from '../model/specFixtures';
 import { allIds, uuidFor, withUuids } from './workspace';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // `get_project_at` (stage #3229, GR2): a project in a subfolder of a real git repository, read at an earlier
 // commit (an older schema, migrated), compared with the saved project and with another commit. In process
@@ -144,7 +145,7 @@ describe('get_project_at: the project at a commit', () => {
   it('gives the get_project summary of an older schema, migrated, with the commit', async () => {
     const data = await call(client, { project: 'cadastro', commit: 'HEAD~1' });
     expect(data).toMatchObject({
-      schemaVersion: 31,
+      schemaVersion: SCHEMA_VERSION,
       migratedFrom: 5,
       readOnly: false,
       commit: {

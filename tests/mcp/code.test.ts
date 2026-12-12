@@ -10,6 +10,7 @@ import {
 } from './codeWorkspace';
 import { acceptAllAndApply, hashOf, propose } from './proposalSupport';
 import { codeOf, connect, type Call, type Connection } from './workspace';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Stage 3b.4 and stage 9 (R3 of the guide): get_code_hints, get_marking with the types' `code`,
 // find_by_code by the types' `path` and `symbol`, a batch with a repository (sent as a
@@ -481,7 +482,7 @@ describe('get_marking, get_annotation and get_project', () => {
 
   it('get_project carries the platforms and the local clone; a platform without a local path raises no warning', async () => {
     const data = ok(await mcp.call('get_project', { project: 'cadastro' }));
-    expect(data.schemaVersion).toBe(31);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.platforms).toEqual([
       expect.objectContaining({
         id: 'android',
@@ -510,7 +511,7 @@ describe('get_marking, get_annotation and get_project', () => {
 
   it('a v8 project with the code field removed opens migrated, without its values', async () => {
     const data = ok(await mcp.call('get_project', { project: 'antigo' }));
-    expect(data.schemaVersion).toBe(31);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.migratedFrom).toBe(8);
     const screen = ok(
       await mcp.call<Annotation>('get_annotation', { ref: refOf('antigo', 'a', 'AS') }),
@@ -789,7 +790,7 @@ describe('plan_changes: repositories per platform and nonexistent field', () => 
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const saved = parsed.project;
-    expect(saved.schemaVersion).toBe(31);
+    expect(saved.schemaVersion).toBe(SCHEMA_VERSION);
     expect(saved.revision).toBe(1);
     expect(saved.platformRepos).toEqual({
       android: { localPath: '../../..' },

@@ -134,6 +134,8 @@ class Created {
       path = `style(${type} › ${text(to.name)})`;
     } else if (kind === 'iconPack') {
       path = `iconPack(${text(to.name)})`;
+    } else if (kind === 'tag') {
+      path = `tag(${text(to.set)} › ${text(to.name)})`;
     } else {
       path = `#${key}`;
     }

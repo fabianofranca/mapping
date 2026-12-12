@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createProject, exportMapping, projectAction, enterEdit } from './helpers';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Library stage, B3: container and components drawn on the product canvas.
 
@@ -59,7 +60,7 @@ test('container with a Library component, with no saved drawing', async ({ page 
 
   // The mapping.json keeps the marking and the annotation, nothing of the drawing.
   const { mapping } = await exportMapping(page);
-  expect(mapping.schemaVersion).toBe(31);
+  expect(mapping.schemaVersion).toBe(SCHEMA_VERSION);
   expect(mapping.containers).toHaveLength(1);
   expect(mapping.containers[0]).toMatchObject({ file: null, background: '#FFFFFF' });
   expect(mapping.markings).toHaveLength(1);

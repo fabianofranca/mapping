@@ -26,8 +26,10 @@ import {
 import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
+import { TagSetField } from './TagSetField';
 import { takesMentions } from './people/personOptions';
 import { useMentions } from './people/usePeople';
+import { placeholderOf } from './detailsFields';
 
 // Shared pieces of the typed fields: the editor of a simple value (field or table cell)
 // and the list of incoming references.
@@ -90,6 +92,8 @@ interface MultilineProps {
   readonly readOnly: boolean;
   readonly invalid: boolean;
   readonly required: boolean;
+  /** The hint of the field while it is empty (decision 2 of #5100). */
+  readonly placeholder?: string | undefined;
   /** Focuses on mount, with the cursor at the end (the Shift+Enter switch). */
   readonly autoFocus: boolean;
   /** Focus arrived mid-Enter: that same Enter's break does not enter the new field. */
@@ -122,6 +126,7 @@ function MultilineEditor({
   readOnly,
   invalid,
   required,
+  placeholder,
   autoFocus,
   swallowBreak = false,
   suggestions,
@@ -163,6 +168,7 @@ function MultilineEditor({
         aria-label={label}
         aria-required={required}
         rows={MULTILINE_ROWS}
+        placeholder={placeholder}
         disabled={readOnly}
         invalid={invalid}
         value={current}
@@ -269,6 +275,7 @@ export function StringEditor(props: SimpleEditorProps) {
         readOnly={readOnly}
         invalid={invalid || error !== null}
         required={field.required === true}
+        placeholder={placeholderOf(field)}
         autoFocus={draft !== null || focusOnMount}
         swallowBreak={focusOnMount}
         onEnterCommit={() => {
@@ -322,6 +329,8 @@ export interface SimpleEditorProps {
    * the column's minimum width).
    */
   readonly enumControl?: 'auto' | 'select';
+  /** The annotation a `tagSet` field edits (its chips assign and unassign tags of the project). */
+  readonly annotationId?: string;
   /**
    * `linkedRef` (`string` field): the targets of the sibling `ref` enter the list before the fixed
    * suggestions; when confirming with one of them chosen, `onSetLinked` saves the text and the
@@ -344,6 +353,7 @@ export function SimpleEditor({
   title,
   onSet,
   enumControl = 'auto',
+  annotationId,
   linked,
   iconSet,
   iconPacks,
@@ -363,6 +373,20 @@ export function SimpleEditor({
   let editor;
 
   switch (field.type) {
+    case 'tagSet':
+      editor =
+        annotationId === undefined ? null : (
+          <TagSetField
+            id={id}
+            field={field}
+            annotationId={annotationId}
+            value={value}
+            label={label}
+            readOnly={readOnly}
+            invalid={bad}
+          />
+        );
+      break;
     case 'string':
       editor = (
         <MentionBox text={text} enabled={mention.enabled}>
@@ -375,6 +399,7 @@ export function SimpleEditor({
             aria-required={required}
             disabled={readOnly}
             value={text}
+            placeholder={placeholderOf(field)}
             suggestions={
               linked
                 ? mergeLinkedItems(linked.items, field.suggestions ?? [])
@@ -442,6 +467,7 @@ export function SimpleEditor({
           id={id}
           label={label}
           value={text === '' ? null : text}
+          swatches={field.swatches}
           required={required}
           readOnly={readOnly}
           invalid={bad}
