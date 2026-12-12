@@ -373,6 +373,13 @@ export const templatePtBR: {
   'model.spec.swatchesOnlyColor': 'só é permitido em campo ou coluna color',
   'model.spec.swatchesCount': 'deve listar de 1 a {max} cores',
   'model.spec.swatchesRepeated': '"{value}" está repetido',
+  'model.spec.migrationNotCustomColumns':
+    'o campo "{key}" do tipo "{typeId}" precisa ser uma tabela com "customColumns" nesta versão',
+  'model.spec.migrationNotSections':
+    'o campo "{key}" do tipo "{typeId}" precisa ser uma tabela com "sections" nesta versão',
+  'model.spec.migrationColumnRepeated': 'a coluna "{key}" já aparece neste passo',
+  'model.spec.migrationFieldTopLevel':
+    '"{key}" não é um campo do nível mais externo: custom-columns e section-rows só valem em uma tabela do nível mais externo',
   'model.spec.notAColor': '"{value}" não é uma cor #RRGGBB',
   'model.spec.visibleWhenUnknownField': 'o campo "{key}" não existe no tipo',
   'model.spec.visibleWhenSelf':
@@ -436,7 +443,7 @@ export const templatePtBR: {
   'model.spec.migrationModeRemoveType': 'use "convert" ou "delete"',
   'model.spec.migrationModeRemoveRole': 'use "clear" ou "unlink"',
   'model.spec.migrationOpInvalid':
-    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" ou "add-field"',
+    '"op" inválido; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" ou "section-rows"',
   'model.spec.notEmptyList': 'não pode ser vazia',
   'model.spec.copyFieldWhenValue': 'deve ser texto, número ou uma lista não vazia deles',
   'model.spec.copyFieldWhenKind':

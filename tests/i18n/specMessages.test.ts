@@ -1330,6 +1330,53 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     ),
   ],
   [
+    'spec.migrationNotCustomColumns',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({ op: 'custom-columns', type: 't', field: 'tb', columns: ['gone'] })(s)
+    ),
+  ],
+  [
+    'spec.migrationNotSections',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({
+        op: 'section-rows',
+        type: 't',
+        field: 'tb',
+        column: 'c',
+        prefix: '## ',
+      })(s)
+    ),
+  ],
+  [
+    'spec.migrationColumnRepeated',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'tb',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'string' }],
+        },
+      ]),
+      steps({ op: 'custom-columns', type: 't', field: 'tb', columns: ['gone', 'gone'] })(
+        s,
+      )
+    ),
+  ],
+  [
+    'spec.migrationFieldTopLevel',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({ op: 'custom-columns', type: 't', field: 'tb.c', columns: ['gone'] })(s)
+    ),
+  ],
+  [
     'spec.fieldRefTooDeep',
     steps({ op: 'remove-field', type: 't', field: 'a.b.c.d.e.f' }),
   ],

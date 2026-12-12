@@ -247,6 +247,18 @@ const MISSING_TODAY: string[] = [
   // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].op=copy-field',
   'spec:migrations[].steps[].when',
+  // `custom-columns` and `section-rows` migration steps (formatVersion 41, stage #5100, A2): no distributed library
+  // has migrated a table to custom columns yet (the notes library adopts them in D); covered by
+  // tests/model/migrationCustomColumns.test.ts.
+  'spec:migrations[].steps[].op=custom-columns',
+  'spec:migrations[].steps[].op=section-rows',
+  'spec:migrations[].steps[].columns',
+  'spec:migrations[].steps[].columns[].key',
+  'spec:migrations[].steps[].columns[].type',
+  'spec:migrations[].steps[].columns[].type=boolean',
+  'spec:migrations[].steps[].columns[].true',
+  'spec:migrations[].steps[].column',
+  'spec:migrations[].steps[].prefix',
   // Component layout v4 (stage #747, CF2): the distributed libraries do not migrate to
   // format 4 in this stage ('Out' decision of #747); covered by
   // tests/model/components/layoutFidelity.test.ts, layoutV4Parse.test.ts and by script R25.
