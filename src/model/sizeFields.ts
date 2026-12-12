@@ -190,7 +190,7 @@ function citedFields(node: unknown, out: Set<string>): void {
 /**
  * The `number` fields of the type that the component's `sizing` reads through a `$field`, in any branch (stage #5100,
  * decision 10). A static scan: it does not depend on the values, so a field read only in one branch (the compact note's
- * Height) is named too. Details leaves these fields out of the list; **Marcação › Tamanho** edits them.
+ * Height) is named too. Details leaves these fields out of the list; **Marking** › **Size** edits them.
  */
 export function sizingFieldKeys(
   component: { readonly sizing?: unknown },
