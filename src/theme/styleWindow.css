@@ -134,3 +134,26 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
+
+/* The Tags tab (stage #5100, C4; board 6) */
+.tags-pane-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tags-pane-row,
+.tags-pane-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tags-pane .style-list-item {
+  gap: var(--space-2);
+}
+
+.tags-pane-footer {
+  margin: 0;
+}
