@@ -614,7 +614,8 @@ function covers(step: SpecMigrationStep, change: SpecChange): boolean {
     case 'removed-field':
       return (
         (step.op === 'remove-field' && step.type === typeId && step.field === fieldKey) ||
-        (step.op === 'rename-field' && step.type === typeId && step.from === fieldKey)
+        (step.op === 'rename-field' && step.type === typeId && step.from === fieldKey) ||
+        coversColumn(step, typeId, fieldKey)
       );
     case 'removed-option':
       return (
@@ -639,6 +640,22 @@ function covers(step: SpecMigrationStep, change: SpecChange): boolean {
   }
 }
 
+/** A `custom-columns` step covers the `removed-field` of each column it lists (`field.column`): the data moves to the annotations. */
+function coversColumn(
+  step: SpecMigrationStep,
+  typeId: string | undefined,
+  fieldKey: string | undefined,
+): boolean {
+  return (
+    step.op === 'custom-columns' &&
+    step.type === typeId &&
+    step.columns.some(
+      (item) =>
+        `${step.field}.${typeof item === 'string' ? item : item.key}` === fieldKey,
+    )
+  );
+}
+
 /** `removed-role` and `roles-required` (the other codes have no role step). */
 function coversRole(step: SpecMigrationStep, change: SpecChange): boolean {
   const { typeId, role } = change;
@@ -661,6 +678,7 @@ function coversRole(step: SpecMigrationStep, change: SpecChange): boolean {
  * | ---------------------------- | -------------------------------------------------------------- |
  * | `removed-type`               | `remove-type{type}` ou `rename-type{from: type}`               |
  * | `removed-field`              | `remove-field{type, field}` ou `rename-field{type, from: field}` |
+ * | `removed-field` (a column)   | also `custom-columns{type, field}` listing the column         |
  * | `removed-option`             | `map-values{type, field}` with the option among the `values` keys |
  * | `field-required`, `field-type` | `fill-field{type, field}`                                    |
  * | `field-type` (`enum` to `color`) | also `map-values{type, field}` (its targets are `#RRGGBB`)  |

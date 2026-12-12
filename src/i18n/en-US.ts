@@ -623,6 +623,10 @@ export const enUS = {
   'spec.impact.op.renameField': 'Rename field {from} → {to} in {type}',
   'spec.impact.op.removeField': 'Remove field {field} in {type}',
   'spec.impact.op.addField': 'Field added: {type}.{field}',
+  'spec.impact.op.customColumns':
+    'Turn {field} in {type} into custom columns ({columns})',
+  'spec.impact.op.sectionRows':
+    'Turn the rows of {field} in {type} that start with {prefix} into sections',
   'spec.impact.op.mapValues': 'Map values of {field} in {type}: {pairs}',
   'spec.impact.op.fillField': 'Fill {field} in {type} with {value}',
   'spec.impact.op.copyField': 'Copy {from} to {to} in {type}',

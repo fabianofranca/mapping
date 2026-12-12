@@ -18,7 +18,15 @@ import {
   type ConvertOptions,
 } from './typed';
 import { withStyles } from './styles';
-import type { Annotation, JsonValue, Project, Style, TypedValues } from './types';
+import type {
+  Annotation,
+  JsonValue,
+  Project,
+  Style,
+  TableColumn,
+  TableColumns,
+  TypedValues,
+} from './types';
 
 // Execution of the `migrations` declared by a new version of the library (Library stage, B4).
 // See docs/SPEC-FORMAT.md ("Version contract"). Pure and free of browser APIs (reused by the
@@ -76,6 +84,15 @@ import type { Annotation, JsonValue, Project, Style, TypedValues } from './types
 //   becomes a pending item (as `map-values`). `values` counts the copies, `annotations` those with one.
 // - `add-field` (`formatVersion` 24) declares that a field enters, or comes back after a `remove-field`: it is a
 //   no-op step in the report (all zeros) and moves no value; the earlier `remove-field` keeps clearing the old ones.
+// - `custom-columns` (stage #5100) turns a table into a `customColumns` one: each annotation (and style) of `type` whose
+//   rows have a value in a listed column gets `columns[field]` = the new version's declared columns, then the listed
+//   columns that have data, in the step's order (name: the old column's label, else its key; type: `string`, `number`
+//   for an old `number` column, `boolean` for a listed boolean). The cells keep their key as id; a boolean column's
+//   cell equal to the step's text becomes true, any other filled one false, an empty one is dropped. One with no data
+//   gets no entry. `annotations` counts the holders that got columns, `values` the boolean cells converted. No loss.
+// - `section-rows` turns the rows whose `column` cell starts with `prefix` and whose other cells are all empty into
+//   `{ _id, _section: <the rest, trimmed> }`; a row with another cell filled (or an empty title) stays a data row.
+//   Styles too. `annotations` counts the holders changed, `values` the rows turned. No loss.
 // - Immutable; ids untouched; the other `values` keys stay as they were.
 
 export type MigrationLossReason =
@@ -699,6 +716,173 @@ function mapAnnotations(
   };
 }
 
+// ---------------------------------------------------------------------------
+// custom-columns and section-rows (stage #5100, decision 21)
+
+/** What a step changed in one holder (an annotation or a style): its values, its columns and the cells it touched. */
+interface HolderChange {
+  readonly values: TypedValues;
+  readonly columns?: TableColumns;
+  readonly changed: number;
+}
+
+type CustomColumnsStep = Extract<SpecMigrationStep, { op: 'custom-columns' }>;
+type SectionRowsStep = Extract<SpecMigrationStep, { op: 'section-rows' }>;
+
+/** The holder's rows of `field`, or `null` when it holds no list. */
+function rowsOf(values: TypedValues, field: string): readonly JsonValue[] | null {
+  const rows = values[field];
+  return Array.isArray(rows) ? rows : null;
+}
+
+/** The old type's table column named `key` (the version the project applied), `undefined` when it is not known. */
+function oldColumn(p: Project, specId: string, step: CustomColumnsStep, key: string) {
+  const old = p.specializations.find((s) => s.id === specId)?.spec;
+  const type = old ? findTypeInSpec(old, step.type)?.type : undefined;
+  const table = type?.fields.find((f) => f.key === step.field);
+  return table?.type === 'table' ? table.columns.find((c) => c.key === key) : undefined;
+}
+
+/** The new version's declared columns of the table, as stored columns. */
+function declaredColumns(next: Spec, step: CustomColumnsStep): TableColumn[] {
+  const type = findTypeInSpec(next, step.type)?.type;
+  const table = type?.fields.find((f) => f.key === step.field);
+  if (table?.type !== 'table') return [];
+  return table.columns.map((c) => ({
+    id: c.key,
+    name: c.label ?? c.key,
+    type: c.type === 'number' ? 'number' : 'string',
+  }));
+}
+
+/** `true` if some row has a filled cell under `id`. */
+const hasData = (rows: readonly JsonValue[], id: string): boolean =>
+  rows.some((r) => isRecord(r) && !isEmptyValue(r[id]));
+
+const keyOf = (item: CustomColumnsStep['columns'][number]): string =>
+  typeof item === 'string' ? item : item.key;
+
+/** The listed column as a stored one: the old column gives its name and type; a boolean item is a boolean. */
+function listedColumn(
+  p: Project,
+  specId: string,
+  step: CustomColumnsStep,
+  item: CustomColumnsStep['columns'][number],
+  rows: readonly JsonValue[],
+): TableColumn {
+  const key = keyOf(item);
+  const old = oldColumn(p, specId, step, key);
+  const name = old?.label ?? key;
+  if (typeof item !== 'string') return { id: key, name, type: 'boolean' };
+  const numeric =
+    old !== undefined
+      ? old.type === 'number'
+      : rows.every(
+          (r) => !isRecord(r) || isEmptyValue(r[key]) || typeof r[key] === 'number',
+        );
+  return { id: key, name, type: numeric ? 'number' : 'string' };
+}
+
+/** The rows with the boolean columns' cells converted (equal to the text: true; another filled one: false; empty: dropped). */
+function booleanCells(
+  rows: readonly JsonValue[],
+  booleans: ReadonlyMap<string, string>,
+): { rows: JsonValue[]; changed: number } {
+  let changed = 0;
+  const next = rows.map((r): JsonValue => {
+    if (!isRecord(r)) return r;
+    let row: { [key: string]: JsonValue } | null = null;
+    for (const [id, text] of booleans) {
+      if (!(id in r)) continue;
+      row ??= { ...r };
+      if (isEmptyValue(r[id])) delete row[id];
+      else row[id] = r[id] === text;
+      changed++;
+    }
+    return row ?? r;
+  });
+  return { rows: next, changed };
+}
+
+function customColumnsIn(
+  p: Project,
+  next: Spec,
+  step: CustomColumnsStep,
+  a: Annotation,
+): HolderChange | null {
+  const rows = a.values ? rowsOf(a.values, step.field) : null;
+  if (!a.values || rows === null || a.columns?.[step.field] !== undefined) return null;
+  const declared = declaredColumns(next, step);
+  const items = step.columns.filter(
+    (item) => !declared.some((d) => d.id === keyOf(item)) && hasData(rows, keyOf(item)),
+  );
+  if (items.length === 0) return null;
+  const listed = items.map((item) => listedColumn(p, next.id, step, item, rows));
+  const booleans = new Map(
+    items.flatMap((item) =>
+      typeof item === 'string' ? [] : [[item.key, item.true] as const],
+    ),
+  );
+  const converted = booleanCells(rows, booleans);
+  return {
+    values:
+      converted.changed === 0 ? a.values : { ...a.values, [step.field]: converted.rows },
+    columns: { ...a.columns, [step.field]: [...declared, ...listed] },
+    changed: converted.changed,
+  };
+}
+
+/** The row as a section row, or `null` when it stays a data row. */
+function sectionOf(row: JsonValue, step: SectionRowsStep): JsonValue | null {
+  if (!isRecord(row) || typeof row._id !== 'string') return null;
+  const title = row[step.column];
+  if (typeof title !== 'string' || !title.startsWith(step.prefix)) return null;
+  const others = Object.entries(row).filter(([k]) => k !== '_id' && k !== step.column);
+  if (others.some(([, v]) => !isEmptyValue(v))) return null;
+  const text = title.slice(step.prefix.length).trim();
+  return text === '' ? null : { _id: row._id, _section: text };
+}
+
+function sectionRowsIn(step: SectionRowsStep, a: Annotation): HolderChange | null {
+  const rows = a.values ? rowsOf(a.values, step.field) : null;
+  if (!a.values || rows === null) return null;
+  let changed = 0;
+  const next = rows.map((r): JsonValue => {
+    const section = sectionOf(r, step);
+    if (section !== null) changed++;
+    return section ?? r;
+  });
+  if (changed === 0) return null;
+  return { values: { ...a.values, [step.field]: next }, changed };
+}
+
+/** Applies `change` to the annotations of the type and adds up the holders that changed and the cells they touched. */
+function mapHolders(
+  p: Project,
+  specId: string,
+  typeId: string,
+  change: (a: Annotation) => HolderChange | null,
+): StepResult {
+  let annotations = 0;
+  let values = 0;
+  const list = p.annotations.map((a) => {
+    if (!isOfType(a, specId, typeId)) return a;
+    const result = change(a);
+    if (result === null) return a;
+    annotations++;
+    values += result.changed;
+    return {
+      ...a,
+      values: result.values,
+      ...(result.columns !== undefined ? { columns: result.columns } : {}),
+    };
+  });
+  return {
+    project: annotations === 0 ? p : { ...p, annotations: list },
+    counts: { ...NO_COUNTS, annotations, values },
+  };
+}
+
 /**
  * Applies `change` to the children of the specialization's annotations whose current type is `ownerType`; the
  * child that `change` returns equal (or `null`) stays as it is. Counts the changed children.
@@ -800,6 +984,19 @@ function runRoleStep(p: Project, specId: string, step: RoleStep): StepResult {
   }
 }
 
+/** `custom-columns` and `section-rows` (stage #5100): the holders of the type whose rows change. */
+function runColumnStep(
+  p: Project,
+  next: Spec,
+  step: CustomColumnsStep | SectionRowsStep,
+): StepResult {
+  return mapHolders(p, next.id, step.type, (a) =>
+    step.op === 'custom-columns'
+      ? customColumnsIn(p, next, step, a)
+      : sectionRowsIn(step, a),
+  );
+}
+
 function runAnnotationStep(
   p: Project,
   next: Spec,
@@ -825,6 +1022,8 @@ function runAnnotationStep(
     case 'add-field':
       // The field enters, or comes back: no value moves (an earlier `remove-field` already cleared the old ones).
       return { project: p, counts: NO_COUNTS };
+    default:
+      return runColumnStep(p, next, step);
   }
 }
 
@@ -839,6 +1038,7 @@ function stylesAsAnnotations(styles: readonly Style[]): Annotation[] {
     parentRole: null,
     type: style.type,
     values: style.values,
+    ...(style.columns ? { columns: style.columns } : {}),
     entries: [],
   }));
 }
@@ -877,8 +1077,14 @@ function runStyleStep(
   return withStyles(
     p,
     (p.styles ?? []).map((s) => {
-      const values = moved.get(s.id)?.values;
-      return values && s.type.specId === next.id ? { ...s, values } : s;
+      const after = moved.get(s.id);
+      if (!after?.values || s.type.specId !== next.id) return s;
+      const { columns: _old, ...base } = s;
+      void _old;
+      const columns = after.columns ?? s.columns;
+      return columns === undefined
+        ? { ...base, values: after.values }
+        : { ...base, values: after.values, columns };
     }),
   );
 }
