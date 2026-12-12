@@ -104,10 +104,13 @@ function acceptAll(base: Project, proposal: Proposal): Proposal {
 }
 
 describe('format version of a proposal with styles', () => {
-  it('18 is listed and only 19 (the reviewers) comes after it', () => {
+  it('18 is listed and only 19 (the reviewers) and 20 (the columns) come after it', () => {
     expect(PROPOSAL_STYLES_FORMAT_VERSION).toBe(18);
     expect(PROPOSAL_FORMAT_VERSIONS).toContain(18);
-    expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(PROPOSAL_REVIEWERS_FORMAT_VERSION);
+    expect(PROPOSAL_FORMAT_VERSIONS.slice(-2)).toEqual([
+      PROPOSAL_REVIEWERS_FORMAT_VERSION,
+      20,
+    ]);
     expect(PROPOSAL_PERSPECTIVES_FORMAT_VERSION).toBe(17);
   });
 

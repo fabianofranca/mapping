@@ -286,7 +286,8 @@ export function repeatChecks(
     if (!rows) return;
     const overColumns = typeof node.columns === 'string';
     const resolved = resolveField(rowsSource(node), scopes, fields);
-    const key = typeof node.field === 'string' ? node.field : '';
+    const source = rowsSource(node);
+    const key = typeof source === 'string' ? source : '';
     if (resolved.kind === 'other' || (resolved.kind === 'missing' && scopes.length > 0)) {
       // A nonexistent top-level field was already pointed out ("the drawing uses the field ..., which the type does not declare").
       const fieldType = resolved.kind === 'other' ? resolved.fieldType : 'nonexistent';

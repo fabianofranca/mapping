@@ -1094,8 +1094,9 @@ function fillAnnotation(
     project = renameAnnotation(project, annotationId, annotation.name);
   }
   if (annotation.columns !== undefined) {
-    project =
-      ctx.annotate.setColumns?.(project, annotationId, annotation.columns) ?? project;
+    if (ctx.annotate.setColumns === undefined)
+      throw new ModelError('invalid-arguments', 'columns are not supported here');
+    project = ctx.annotate.setColumns(project, annotationId, annotation.columns);
   }
   if (annotation.values === undefined) return project;
   project = ctx.annotate.setValues(project, annotationId, annotation.values);

@@ -264,6 +264,10 @@ export function setBatchColumns(
   let next = p;
   for (const [key, list] of Object.entries(columns)) {
     if (list === undefined) continue;
+    if (list !== null && !Array.isArray(list))
+      refuse('invalid-arguments', `columns.${key}: a list of columns or null`);
+    if (list?.some((c) => !isRecord(c)))
+      refuse('invalid-arguments', `columns.${key}: each column is { id?, name, type }`);
     next = setColumnsList(next, { annotationId }, key, list);
   }
   return next;
@@ -275,8 +279,11 @@ function usesColumnsOrSections(
   value: JsonValue,
 ): boolean {
   if (field.customColumns === true) return true;
+  // A sections-only table with cells the flat writer cannot take (a ref, an object, a nested table) keeps its old path.
+  const flat = field.columns.every((c) => !['ref', 'object', 'table'].includes(c.type));
   return (
     field.sections === true &&
+    flat &&
     Array.isArray(value) &&
     value.some((row) => isRecord(row) && typeof row[SECTION_KEY] === 'string')
   );

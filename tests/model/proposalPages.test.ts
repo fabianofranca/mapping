@@ -568,9 +568,9 @@ describe('the reader and the version', () => {
     ) as Record<string, unknown>;
   };
 
-  it('refuses 20 with the usual version message', () => {
+  it('refuses 21 with the usual version message', () => {
     const json = written();
-    json.formatVersion = 20;
+    json.formatVersion = 21;
     const r = parseProposal(json);
     expect(r.ok).toBe(false);
     if (!r.ok) {
