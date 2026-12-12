@@ -17,6 +17,7 @@ import {
 } from '../../src/model/bundledLibrary';
 import { validateLibrary } from '../../src/model/library';
 import { parseSpecText } from '../../src/model/spec';
+import { contrastRatio, rgbOf } from '../../src/model/design/audit/colorMath';
 import { ModelError } from '../../src/model/errors';
 import {
   addTableRow,
@@ -335,6 +336,22 @@ describe('Note type', () => {
     accent: null,
     icon: null,
     author: null,
+    // What the drawing adds to every table and tagSet: the resolved columns (Key, Value) and the tags.
+    '$columns:rows': [
+      {
+        $column_name: 'Key',
+        $column_id: 'key',
+        $column_type: 'string',
+        $column_index: 0,
+      },
+      {
+        $column_name: 'Value',
+        $column_id: 'value',
+        $column_type: 'string',
+        $column_index: 1,
+      },
+    ],
+    '$tags:tags': [],
   };
   const draw = (values: Record<string, unknown>) =>
     instantiate(component, { ...empty, ...values } as never, NOTE_BOX, {
@@ -466,8 +483,8 @@ describe('Note type', () => {
   });
 
   it.each(Object.entries(NOTE_COLORS))(
-    '%s: the fill and every text use the pair of the decision',
-    (color, [fill, text]) => {
+    '%s: the fill is the color and every text uses one readable ink over it (decision 36)',
+    (_name, [fill]) => {
       const { root } = draw({
         color: fill,
         title: 'T',
@@ -478,17 +495,20 @@ describe('Note type', () => {
       expect(root.fills).toEqual([{ type: 'solid', color: fill }]);
       const texts = collectTexts(root);
       expect(texts).toHaveLength(5);
-      for (const t of texts)
-        expect(t.node.fills, t.text).toEqual([{ type: 'solid', color: text }]);
+      const inks = new Set(texts.map((t) => JSON.stringify(t.node.fills)));
+      expect(inks.size).toBe(1);
+      const ink = texts[0]!.node.fills[0] as { color: string };
+      expect(contrastRatio(rgbOf(ink.color)!, rgbOf(fill)!)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
   it('an empty color draws yellow, and the field default is the yellow', () => {
     const { root } = draw({ title: 'T', text: 'x' });
     expect(root.fills).toEqual([{ type: 'solid', color: '#FFF1A8' }]);
-    expect(collectTexts(root)[0]!.node.fills).toEqual([
-      { type: 'solid', color: '#3B3200' },
-    ]);
+    const ink = collectTexts(root)[0]!.node.fills[0] as { color: string };
+    expect(contrastRatio(rgbOf(ink.color)!, rgbOf('#FFF1A8')!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
     const field = type.fields.find((f) => f.key === 'color')!;
     expect(field).toMatchObject({ default: '#FFF1A8' });
   });

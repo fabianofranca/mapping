@@ -82,6 +82,11 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // The notes library v13 (stage #5100, D2) counts data rows with `$sections` and strips no prefix any more, so
+  // `$join`, `$length` and `$slice` have no distributed example; covered by tests/model/components/.
+  'component:expr.$join',
+  'component:expr.$length',
+  'component:expr.$slice',
   // `placeholder` and `swatches` on a table column (formatVersion 41, stage #5100, B1): the notes library adopts them on
   // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
@@ -257,10 +262,6 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/textWrap.test.ts, tests/e2e/textMetrics.spec.ts and by script R25.
   // Rich text of component v4 (stage #747, CF4): the distributed libraries do not migrate; covered
   // by tests/model/components/richText.test.ts, tests/e2e/ and by script R25.
-  // Row wrap (stage #898, MC4): `repeat` with `wrap` is not adopted by any distributed
-  // library (Material 3 uses `layout.wrap` in the flow-row in MC6); covered by
-  // tests/model/components/wrapLayout.test.ts and by script R25.
-  'component:node.repeat.wrap',
   // `span` and `weight` (stage #1078, L3): Material 3 does not adopt them (the grid and
   // `repeat.layout` do, in L5); `span` has an example since the Uneven grid of `drawing-extras` (stage #1903, DX6);
   // covered by tests/model/components/gridInstantiate.test.ts, gridParse.test.ts,
@@ -284,7 +285,6 @@ const MISSING_TODAY: string[] = [
   // the notes and Kotlin libraries declare no `accessibility`). Covered by tests/model/specTouchSpacing.test.ts.
   'spec:accessibility.touchTarget.spacing',
   'spec:layers[].annotationTypes[].accessibility.touchTarget.spacing',
-  'component:node.repeat.lineGap',
   'component:node.repeat.maxPerLine',
   'component:node.repeat.maxLines',
   'component:run.weight',
@@ -324,14 +324,12 @@ const MISSING_TODAY: string[] = [
   // `columns` source of `repeat` and `$columns`, `$sections`, `$column`, `$section` (stage #5100, A3): no distributed
   // library draws a table of chosen columns yet (the notes library adopts them in D). Covered by
   // tests/model/columnsDrawing.test.ts and tests/mcp/tableColumns.test.ts.
-  'component:node.repeat.columns',
   'component:expr.$columns',
   'component:expr.$sections',
   'component:expr.$column',
   'component:expr.$section',
   // `tags` source of `repeat`, `$tags` and `$tag` (stage #5100, C2): no distributed library draws tags yet. Covered by
   // tests/model/tagsDrawing.test.ts and tests/mcp/tags.test.ts.
-  'component:node.repeat.tags',
   'component:expr.$tags',
   'component:expr.$tag',
   'component:expr.$inkOn',
