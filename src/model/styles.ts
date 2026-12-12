@@ -425,10 +425,13 @@ function withCleared(p: Project, annotationId: string, keys: readonly string[]):
   const a = annotationOf(p, annotationId);
   const type = a.type === null ? null : findSpecType(p, a.type);
   if (type === null || a.values === null) return p;
+  const style = styleOf(p, a);
   const values: Record<string, JsonValue> = { ...a.values };
   for (const key of keys) {
     const field = fieldOf(type.type, key);
-    if (field) values[key] = emptyOf(field);
+    // A table the style only sets columns for has no linked value: its rows are the note's data, the reset keeps them (CL2, R126.9).
+    if (field && style !== undefined && styleLinkedValue(style, field) !== undefined)
+      values[key] = emptyOf(field);
   }
   const next: Annotation = { ...a, values };
   return {
