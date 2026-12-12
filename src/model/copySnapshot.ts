@@ -1,3 +1,4 @@
+import { iconPacksUsed, specsUsed } from './crossProjectPaste';
 import { fail } from './errors';
 import { descendantsOf } from './hierarchy';
 import { projectIndex } from './projectIndex';
@@ -46,6 +47,19 @@ export interface CopySet {
   readonly containers: readonly ProjectContainer[];
 }
 
+/** A specialization the copy uses, as the source project applied it (stage #3869, decision 4). */
+export interface CopySpecRef {
+  readonly id: string;
+  readonly name: string;
+  readonly version: number;
+}
+
+/** A project icon pack that an `icon` value of the copy cites as `<pack>:<name>` (stage #3869, decision 4). */
+export interface CopyIconPack {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** The copy as it was when Ctrl+C ran. */
 export interface CopySnapshot extends CopySet {
   /** The annotations of every copied marking, in array order. */
@@ -56,6 +70,10 @@ export interface CopySnapshot extends CopySet {
   readonly styles: readonly Style[];
   /** The space of each distinct origin of the copied roots (markings that lived in a container or on a page). */
   readonly spaces: readonly CopySpace[];
+  /** The specializations its typed annotations, spec layers and styles use (a paste into another project needs them). */
+  readonly specs: readonly CopySpecRef[];
+  /** The project icon packs its annotations and styles cite (nested `table` and `object` values included). */
+  readonly iconPacks: readonly CopyIconPack[];
 }
 
 /** The key of a space: its container, or the canvas of its page. */
@@ -228,12 +246,16 @@ export function copySnapshot(p: Project, refs: readonly CopyRef[]): CopySnapshot
   const owners = new Set(set.markings.map((m) => m.id));
   const annotations = p.annotations.filter((a) => owners.has(a.markingId));
   const layerIds = new Set(annotations.map((a) => a.layerId));
+  const layers = p.layers.filter((l) => layerIds.has(l.id));
+  const styles = stylesOf(p, annotations);
   return {
     ...set,
     annotations,
-    layers: p.layers.filter((l) => layerIds.has(l.id)),
-    styles: stylesOf(p, annotations),
+    layers,
+    styles,
     spaces: spacesOf(p, set.roots),
+    specs: specsUsed(p, annotations, layers, styles),
+    iconPacks: iconPacksUsed(p, annotations, styles),
   };
 }
 
@@ -246,12 +268,20 @@ export function duplicateSnapshot(p: Project, markingId: string): CopySnapshot {
   const own = new Set([markingId, ...descendantsOf(p, markingId).map((m) => m.id)]);
   const annotations = snapshot.annotations.filter((a) => own.has(a.markingId));
   const layerIds = new Set(annotations.map((a) => a.layerId));
+  const layers = snapshot.layers.filter((l) => layerIds.has(l.id));
+  const used = new Set(
+    annotations.flatMap((a) => (a.style === undefined ? [] : [a.style])),
+  );
+  const styles = snapshot.styles.filter((s) => used.has(s.id));
   return {
     ...snapshot,
+    styles,
     kind: 'one-space',
     containers: [],
     markings: snapshot.markings.filter((m) => own.has(m.id)),
     annotations,
-    layers: snapshot.layers.filter((l) => layerIds.has(l.id)),
+    layers,
+    specs: specsUsed(p, annotations, layers, styles),
+    iconPacks: iconPacksUsed(p, annotations, styles),
   };
 }

@@ -49,6 +49,7 @@ const EMPTY = {
   color: null,
   accent: null,
   icon: null,
+  author: null,
 };
 const row = (key: string, value: string) => ({ key, value });
 const link = (label: string, address: string) => ({ label, address });
@@ -95,13 +96,13 @@ function visit(root: SceneNode): Visit[] {
 const named = (root: SceneNode, name: string) =>
   visit(root).filter((v) => v.node.name === name);
 
-describe('notes library version 11', () => {
+describe('notes library version 12', () => {
   it('the package is valid at the new version, with the icon set and twelve files', () => {
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-    expect(current.version).toBe(11);
+    expect(current.version).toBe(12);
     expect(current.formatVersion).toBe(39);
     expect(current.icons).toBe('icons.json');
     expect(NOTES_FILES.size).toBe(12);
@@ -118,6 +119,7 @@ describe('notes library version 11', () => {
       'color',
       'accent',
       'icon',
+      'author',
       'width',
       'height',
     ]);
@@ -431,7 +433,7 @@ describe("the note's table (RN6)", () => {
     return fill?.type === 'solid' ? fill.color.toLowerCase() : undefined;
   };
 
-  it('rows gain the optional Type and Required columns (still version 11)', () => {
+  it('rows gain the optional Type and Required columns (still version 12)', () => {
     const rows = noteType.fields.find((f) => f.key === 'rows')!;
     expect(rows.type === 'table' && rows.columns).toMatchObject([
       { key: 'key', required: true },
@@ -442,7 +444,7 @@ describe("the note's table (RN6)", () => {
     const [, , type, required] = rows.type === 'table' ? rows.columns : [];
     expect(type?.required).toBeUndefined();
     expect(required?.required).toBeUndefined();
-    expect(current.version).toBe(11);
+    expect(current.version).toBe(12);
   });
 
   it('a light card draws the column header Key and Value, with Type only when some row fills it', () => {

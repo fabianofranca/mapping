@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 30,
+  "schemaVersion": 31,
   "revision": 1,
   "app": "mapping",
   "coordinateSystem": "image-pixels-exif-oriented",
@@ -22,12 +22,12 @@
     },
     {
       "id": "material3-compose",
-      "version": 21,
+      "version": 22,
       "file": "specs/material3-compose/material3-compose.spec.json"
     },
     {
       "id": "notes",
-      "version": 11,
+      "version": 12,
       "file": "specs/notes/notes.spec.json"
     }
   ],

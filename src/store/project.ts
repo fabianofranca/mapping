@@ -24,7 +24,9 @@ import type {
 import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
 import { ModelError } from '../model/errors';
 import { pathText, toPath } from '../model/objectPath';
+import { crossProjectNeeds, type CrossProjectNeed } from '../model/crossProjectPaste';
 import * as paste from '../model/pasteItems';
+import { GEOMETRY_ONLY, PROJECT_WIDE } from './history';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
@@ -84,6 +86,26 @@ export type ImportFormatResult =
       readonly error: 'format-apply';
       readonly failure: model.FormatApplyError;
     };
+
+/**
+ * Result of `newScreenFromPattern` (stage #3658, A4): the ids of the containers created (the main one first), a
+ * store refusal (`read-only`, `reviewing`, `no-project`, `principal-only`) or `pattern-screen`, the problems the
+ * model returned (the project stays as it was).
+ */
+export type NewPatternScreenResult =
+  | { readonly ok: true; readonly value: { readonly containerIds: readonly string[] } }
+  | { readonly ok: false; readonly error: StoreErrorCode }
+  | {
+      readonly ok: false;
+      readonly error: 'pattern-screen';
+      readonly problems: readonly model.TreeProblem[];
+    };
+
+/** What the caller chooses for a screen from a pattern; the page, the placement and the ids are the store's. */
+export type NewPatternScreenArgs = Omit<
+  model.PatternScreenArgs,
+  'pageId' | 'beside' | 'center'
+>;
 
 /**
  * Result of `moveRootsToPage`. A move that would cut arrows or anchors is refused with
@@ -399,10 +421,12 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     if (!last) return { ok: false, error: 'no-project' };
     const result = store.updateGesture((base) => settledAfterLayout(base, last, op), {
       final: true,
+      recordEdits: false,
     });
     if (result.ok) return result;
     store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)), {
       final: true,
+      recordEdits: false,
     });
     return result;
   };
@@ -559,15 +583,29 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
      * `target` and structured by the paste's rules, in one undo entry through `applyCreating`: a perspective takes the
      * new roots like any creation and refuses a new canvas marking that is not floating (`principal-only`). `files`
      * maps each carried container's file to its copy's new name (the session writes them first). Returns the new roots.
+     * `foreign` (stage #3869, decision 11): the copy came from another project, so the model refuses what the target
+     * lacks and maps the layers, styles and references to the target's.
      */
     pasteItems: (
       snapshot: CopySnapshot,
       target: paste.PasteTarget,
       files: ReadonlyMap<string, string>,
+      foreign = false,
     ): ActionResult<readonly CopyRef[]> =>
       createRoots((p) =>
-        paste.pasteItems(p, snapshot, target, { newId }, files, pasteOptions(p)),
+        paste.pasteItems(p, snapshot, target, { newId }, files, {
+          ...pasteOptions(p),
+          ...(foreign ? { foreign: true } : {}),
+        }),
       ),
+    /**
+     * What the open project lacks to take a copy from another project (decision 11): a dry check that changes nothing,
+     * `null` when nothing is missing (or no project is open: the paste itself then refuses).
+     */
+    pasteNeeds: (snapshot: CopySnapshot): CrossProjectNeed | null => {
+      const current = store.project.peek();
+      return current === null ? null : crossProjectNeeds(current, snapshot);
+    },
     /**
      * The original container files a duplicate of `refs` would copy, in the order the model asks for them (the session
      * copies them before the action). A dry run on the current project that changes nothing: a refusal gives none, and
@@ -1055,6 +1093,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               rectOptions(p, markingId),
               resized,
             ) ?? mainResized(p, markingId, rect, rectOptions(p, markingId)),
+          GEOMETRY_ONLY,
         ),
       ),
     /** Fine adjustment from the panel: the value is limited by the rules (see `adjustMarkingRect`). */
@@ -1071,6 +1110,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               rectOptions(p, markingId),
               adjusted,
             ) ?? adjusted(p, markingId, field, value),
+          GEOMETRY_ONLY,
         ),
       ),
     moveMarking: (markingId: string, dx: number, dy: number) =>
@@ -1366,11 +1406,13 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     // `packageFiles`: the library package. The store only uses the NAME of the specialization
     // file inside it; the bytes belong to the session (it writes to `specs/<id>/`), never to the store.
     applySpecialization: (spec: Spec, packageFiles?: SpecPackageFiles) =>
-      store.apply((p) =>
-        model.applySpecialization(p, spec, {
-          newId,
-          packageSpecName: packageSpecNameIn(spec, packageFiles),
-        }),
+      store.apply(
+        (p) =>
+          model.applySpecialization(p, spec, {
+            newId,
+            packageSpecName: packageSpecNameIn(spec, packageFiles),
+          }),
+        PROJECT_WIDE,
       ),
     updateSpecialization: (
       spec: Spec,
@@ -1378,18 +1420,26 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       packageFiles?: SpecPackageFiles,
       renameFrom?: string,
     ) =>
-      store.apply((p) =>
-        model.updateSpecialization(p, spec, {
-          newId,
-          texts,
-          packageSpecName: packageSpecNameIn(spec, packageFiles),
-          ...(renameFrom === undefined ? {} : { renameFrom }),
-          ...natureOptions(),
-        }),
+      store.apply(
+        (p) =>
+          model.updateSpecialization(p, spec, {
+            newId,
+            texts,
+            packageSpecName: packageSpecNameIn(spec, packageFiles),
+            ...(renameFrom === undefined ? {} : { renameFrom }),
+            ...natureOptions(),
+          }),
+        PROJECT_WIDE,
       ),
     removeSpecialization: (specId: string, mode: SpecRemovalMode, texts?: LabelTexts) =>
-      store.apply((p) =>
-        model.removeSpecialization(p, specId, mode, { newId, texts, ...natureOptions() }),
+      store.apply(
+        (p) =>
+          model.removeSpecialization(p, specId, mode, {
+            newId,
+            texts,
+            ...natureOptions(),
+          }),
+        PROJECT_WIDE,
       ),
 
     /**
@@ -1421,6 +1471,30 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       const applied = store.apply(() => outcome.project);
       if (!applied.ok) return applied;
       return { ok: true, value: { created: outcome.created, updated: outcome.updated } };
+    },
+
+    /**
+     * "New screen" from a Catalog pattern (stage #3658, A4, decision 20): `createPatternScreen` on the open page, to
+     * the right of the rightmost container, inside one `store.apply`: one undo entry removes the screen, its states
+     * and their trees. All or nothing: the model's problems come back and nothing changes. Refused as `importFormat`
+     * is (read-only, in review, an "Only me" perspective open).
+     */
+    newScreenFromPattern: (args: NewPatternScreenArgs): NewPatternScreenResult => {
+      const current = store.project.peek();
+      if (!current) return { ok: false, error: 'no-project' };
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (store.reviewing.peek()) return { ok: false, error: 'reviewing' };
+      if (viewFor(current) !== null) return { ok: false, error: 'principal-only' };
+      const outcome = model.createPatternScreen(
+        current,
+        { ...args, ...pageOpt() },
+        { catalog: catalog(), measure: measure(), newId, people: people() },
+      );
+      if (!outcome.ok)
+        return { ok: false, error: 'pattern-screen', problems: outcome.problems };
+      const applied = store.apply(() => outcome.project);
+      if (!applied.ok) return applied;
+      return { ok: true, value: { containerIds: outcome.containerIds } };
     },
 
     // Typed annotations

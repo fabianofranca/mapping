@@ -468,6 +468,13 @@ export const migrateFrom28To29: Migration = (data) => {
  */
 export const migrateFrom29To30: Migration = (data) => data;
 
+/**
+ * v30 → v31 (authorship): only the version changes. `created` and `edited` on a marking and on an arrow are optional
+ * (absent reads as unknown) and are written only by the app's store; the new version exists so that an earlier app opens
+ * a file that holds them read-only, instead of dropping the keys when writing. It adds nothing.
+ */
+export const migrateFrom30To31: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -499,6 +506,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [27, migrateFrom27To28],
   [28, migrateFrom28To29],
   [29, migrateFrom29To30],
+  [30, migrateFrom30To31],
 ]);
 
 export type MigrationResult =

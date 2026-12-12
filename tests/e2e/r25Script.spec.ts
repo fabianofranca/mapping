@@ -950,7 +950,7 @@ test.describe('fiel: faithful components', () => {
     expect(lines, 'grep -c prints 0').toHaveLength(0);
     const disk = parse(raw);
     expect(disk.markings).toHaveLength(8);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     const img = await crop(page);
     expect(tinta(img, '#827717'), 'the Chip is still drawn').not.toBeNull();
   });
@@ -1010,7 +1010,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
     await expect(dialog).toContainText('radius-md');
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     const disk = parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     expect(disk.markings).toHaveLength(1);
     const spec = JSON.parse(
       await readFolderText(
@@ -1019,7 +1019,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number; tokens: unknown };
-    expect(spec.formatVersion).toBe(26);
+    expect(spec.formatVersion).toBe(40);
     expect(spec.tokens).toBeTruthy();
     const card = await readFolderText(
       page,
@@ -1113,7 +1113,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
     ).toBe(0);
     const disk = parse(raw);
     expect(disk.markings).toHaveLength(1);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     previousDisk = raw;
   });
 
@@ -1137,7 +1137,7 @@ test.describe('fiel-tk: tokens and drawing mode', () => {
     expectCardMode(shot, 'dark');
     expect(tinta(shot.img, '#6750A4'), 'no 6750A4 (the light mode)').toBeNull();
     expect(grepCount(raw, /"mode": "dark"/)).toBe(1);
-    expect(parse(raw).schemaVersion).toBe(30);
+    expect(parse(raw).schemaVersion).toBe(31);
     previousDisk = raw;
   });
 
@@ -1340,7 +1340,7 @@ test.describe('fiel-ic: icons', () => {
     await expectSize(page, 48, 48);
     const raw = await settled(page, IC);
     const disk = parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     expect(disk.markings).toHaveLength(1);
     expect(disk.annotations.filter((a) => a.type?.typeId === 'badge')).toHaveLength(1);
     const spec = await readFolderText(page, IC, 'specs/icons/icons.spec.json');
@@ -1664,7 +1664,7 @@ test.describe('fiel-img: the button', () => {
     await expectSize(page, 160, 48);
     const raw = await settled(page, IMG);
     const disk = parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     expect(disk.markings).toHaveLength(1);
     expect(disk.markings[0]!.rect).toEqual({ x: 40, y: 40, width: 160, height: 48 });
     expect(disk.annotations.filter((a) => a.type?.typeId === 'card')).toHaveLength(1);
@@ -1675,7 +1675,7 @@ test.describe('fiel-img: the button', () => {
         'specs/material3-compose/material3-compose.spec.json',
       ),
     ) as { formatVersion: number };
-    expect(spec.formatVersion).toBe(26);
+    expect(spec.formatVersion).toBe(40);
     const card = JSON.parse(
       await readFolderText(page, IMG, 'specs/material3-compose/components/card.json'),
     ) as { formatVersion: number };
@@ -3075,7 +3075,7 @@ test.describe('fiel-grade: grid and weights', () => {
     }
     const raw = await settled(page, G5_GRADE);
     const disk = g5Parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     expect(disk.markings).toHaveLength(4);
     const cases: [string, string, number, number][] = [
       ['Grid', 'card', 160, 100],
@@ -3170,7 +3170,7 @@ test.describe('fiel-intr: intrinsic sizes', () => {
     await addFromPalette(page, 'Column', 'LazyColumn', 10, 10, M3);
     const raw = await settled(page, G5_INTR);
     const disk = g5Parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     expect(disk.markings).toHaveLength(3);
     const card = g5Marking(disk, 'Card', 'card');
     const box = g5Marking(disk, 'Box', 'box');
@@ -3603,7 +3603,7 @@ test.describe('fiel-hug: a fill label in a hug frame (HC5)', () => {
     );
     // Disk
     const disk = parse(raw);
-    expect(disk.schemaVersion).toBe(30);
+    expect(disk.schemaVersion).toBe(31);
     const chip = JSON.parse(
       await readFolderText(page, G6_HUG, 'specs/material3-compose/components/chip.json'),
     ) as { formatVersion: number; template: { children: { width?: unknown }[] } };

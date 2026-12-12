@@ -111,6 +111,8 @@ export * from './bundledLibrary';
 export * from './catalog';
 export * from './catalogDesign';
 export * from './catalogPage';
+export * from './catalogSearch';
+export * from './catalogUsage';
 export * from './catalogSheet';
 export * from './specVersions';
 export * from './libraryMigrations';
@@ -208,3 +210,8 @@ export * from './sharedFolder';
 // The move of a project's own people into the shared folder.
 export * from './peopleMove';
 export * from './inlineFormats';
+// Authorship of markings and arrows (schema v31): the stamp and who edited last.
+export * from './authorship';
+// The screen from a Catalog pattern (stage #3658, A1).
+export * from './patternApply';
+export * from './patternPreview';

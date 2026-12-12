@@ -334,3 +334,42 @@ describe('the setMarkingRect action in Main', () => {
     expect(rectOf(current(store), 'S')).toEqual(r(100, 100, 150, 80));
   });
 });
+
+describe('authorship: a resize is geometry and never an edit (stage #4196)', () => {
+  const ANA = { name: 'Ana Costa', email: 'ana@example.com' };
+  const markingOf = (p: Project, id: string) => p.markings.find((m) => m.id === id);
+  function stamped() {
+    const store = createProjectStore({
+      now: () => '2026-12-11T09:00:00.000Z',
+      author: () => ANA,
+      layout: createLayoutHook({
+        catalog: () => std.catalog,
+        measure: () => approximateMeasurer,
+      }),
+    });
+    const actions = createProjectActions(store, {
+      newId: () => 'N1',
+      components: () => std.catalog,
+      measure: () => approximateMeasurer,
+    });
+    store.load(project());
+    return { store, actions };
+  }
+
+  it('the gesture, setMarkingRect and Details stamp no edited, yet a value edit does', () => {
+    const { store, actions } = stamped();
+    actions.beginGesture();
+    actions.previewMarkingRect('S', r(100, 100, 180, 60));
+    actions.finishMarkingRect('S', r(100, 100, 180, 60));
+    actions.commitGesture();
+    expect(valuesOf(current(store), 'S')).toMatchObject({ w: 180 });
+    expect(markingOf(current(store), 'S')?.edited).toBeUndefined();
+    actions.setMarkingRect('S', r(100, 100, 150, 80));
+    expect(markingOf(current(store), 'S')?.edited).toBeUndefined();
+    actions.adjustMarkingRect('S', 'width', 160);
+    expect(valuesOf(current(store), 'S')).toMatchObject({ w: 160 });
+    expect(markingOf(current(store), 'S')?.edited).toBeUndefined();
+    actions.setFieldValue('A_S', 'w', 170);
+    expect(markingOf(current(store), 'S')?.edited?.by).toEqual(ANA);
+  });
+});

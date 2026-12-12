@@ -1,5 +1,6 @@
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
 import { ModelError, type ModelErrorCode } from '../model/errors';
+import { stampAuthorship, type Signer } from '../model/authorship';
 import { dropEmptiedLayers } from '../model/layerLifecycle';
 import { touchProject } from '../model/project';
 import type { Project } from '../model/types';
@@ -54,11 +55,24 @@ export interface LinkFailure {
 
 export interface ApplyOptions {
   readonly link?: HistoryLink;
+  /**
+   * `false` for a project-wide action (a library update, a style edit, a pack deletion): it stamps creations only and
+   * never marks anyone as the editor of what it changed (stage #4196, decision 13). Default `true`.
+   */
+  readonly recordEdits?: boolean;
 }
+
+/** The options of a project-wide action (a library update, a style edit, a pack deletion): no edits are recorded. */
+export const PROJECT_WIDE: ApplyOptions = { recordEdits: false };
+
+/** The options of a geometry action (a resize by field writes the size into an annotation): no edit is recorded. */
+export const GEOMETRY_ONLY: ApplyOptions = { recordEdits: false };
 
 export interface GestureOptions {
   /** The final operation of the gesture (it settles); the other previews do not. */
   readonly final?: boolean;
+  /** `false` when the gesture is geometry (a drag, a resize): it never marks anyone as the editor. Default `true`. */
+  readonly recordEdits?: boolean;
 }
 
 /** A history entry: the project from before the transition and its effect. */
@@ -92,6 +106,8 @@ export type ProjectLayout = (
 export interface ProjectStoreDeps {
   /** ISO date used in `project.updatedAt`. */
   readonly now?: () => string;
+  /** Who signs the authorship stamps (the session's effective identity); `null` stamps only the date. Read at each stamp. */
+  readonly author?: () => Signer | null;
   /** Lays out the trees an operation or a gesture preview changed, in the same history entry. */
   readonly layout?: ProjectLayout;
   /** Called right after an undo or redo changed the project (the session tells the open page). */
@@ -185,18 +201,24 @@ export interface ProjectStore {
   cancelGesture(): void;
 }
 
+/** The authorship stamp of a forward operation (`stampAuthorship`), already bound to the signer and the instant. */
+type Stamp = (before: Project, after: Project) => Project;
+
 /**
- * Runs the operation and then the layout of the trees it changed. A result that equals the project it came from
- * (the layout put everything back) is that same project: it makes no entry.
+ * Runs the operation, stamps its authorship (only with `stamp`, that is, when it settles) and then runs the layout of the
+ * trees it changed, so the layout sees the stamp. A result that equals the project it came from (the layout put
+ * everything back) is that same project: it makes no entry.
  */
 function run(
   op: Operation,
   p: Project,
   layout: ProjectLayout | undefined,
   settle: boolean,
+  stamp?: Stamp,
 ): ActionResult<Project> {
   try {
-    const next = op(p);
+    const made = op(p);
+    const next = stamp === undefined || made === p ? made : stamp(p, made);
     if (layout === undefined || next === p) return { ok: true, value: next };
     const laid = layout(p, next, { settle });
     return { ok: true, value: laid !== next && sameProject(p, laid) ? p : laid };
@@ -285,11 +307,24 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     });
   };
 
-  const commit = (before: Project, after: Project, link: HistoryLink | null = null) => {
+  /** The stamp of an operation that took place at `at`; `recordEdits` as the caller asked. */
+  const stampAt =
+    (at: string, recordEdits: boolean): Stamp =>
+    (before, after) =>
+      stampAuthorship(before, after, deps.author?.() ?? null, at, { recordEdits });
+  /** The instant of the final operation of the gesture in progress: its commit uses it as `updatedAt` too. */
+  let gestureAt: string | null = null;
+
+  const commit = (
+    before: Project,
+    after: Project,
+    link: HistoryLink | null = null,
+    at: string = now(),
+  ) => {
     batch(() => {
       past.value = [...past.value, { project: before, link }].slice(-HISTORY_LIMIT);
       future.value = [];
-      project.value = touchProject(after, now());
+      project.value = touchProject(after, at);
       revision.value++;
     });
   };
@@ -385,10 +420,12 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
       const link = options.link ?? null;
       const current = guard(link !== null);
       if (!current.ok) return current;
-      const result = run(op, current.value, deps.layout, true);
+      const at = now();
+      const stamp = stampAt(at, options.recordEdits !== false);
+      const result = run(op, current.value, deps.layout, true, stamp);
       if (!result.ok) return result;
       const next = withoutEmptiedLayers(current.value, result.value);
-      if (next !== current.value) commit(current.value, next, link);
+      if (next !== current.value) commit(current.value, next, link, at);
       return { ok: true, value: undefined };
     },
 
@@ -483,8 +520,17 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     updateGesture(op, options = {}) {
       const base = gestureBase.value;
       if (!base) return { ok: false, error: 'no-project' };
-      const result = run(op, base, deps.layout, options.final === true);
+      const final = options.final === true;
+      const at = final ? now() : null;
+      const result = run(
+        op,
+        base,
+        deps.layout,
+        final,
+        at === null ? undefined : stampAt(at, options.recordEdits !== false),
+      );
       if (!result.ok) return result;
+      gestureAt = at;
       project.value = result.value;
       return { ok: true, value: undefined };
     },
@@ -493,14 +539,17 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
       const base = gestureBase.value;
       const current = project.value;
       // In a batch: `committed` goes straight from the project at the start to the end.
+      const at = gestureAt ?? now();
+      gestureAt = null;
       batch(() => {
         gestureBase.value = null;
-        if (base && current && current !== base) commit(base, current);
+        if (base && current && current !== base) commit(base, current, null, at);
       });
     },
 
     cancelGesture() {
       const base = gestureBase.value;
+      gestureAt = null;
       batch(() => {
         gestureBase.value = null;
         if (base) project.value = base;

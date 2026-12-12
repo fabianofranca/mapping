@@ -28,6 +28,7 @@ const CONTEXT_NOTICE =
   'Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.';
 const WHITELIST = [
   'store=fabianofranca/mapping-queue',
+  'fila=<key>',
   'paralelo=<1-20>',
   'phase-slots=<1-4>',
   'sem-confirmar',
@@ -86,11 +87,11 @@ describe('skill session-spawner: start and registration (decisions 2 and 3)', ()
     expect(SKILL).toContain('open it from the app');
   });
 
-  it('registers with the coordinator by SPAWNER register and never writes the store', () => {
+  it('registers with the queue coordinator by SPAWNER register and never writes the store', () => {
     expect(SKILL).toContain('`SPAWNER register <id>`');
     expect(SKILL).toContain('`roles.coordenador`');
     expect(SKILL).toContain('painel.py roles');
-    expect(SKILL).toContain('`Spawner ready: <id> at <depth>/<limit>`');
+    expect(SKILL).toContain('`Spawner ready: <id> at <depth>/<limit> for queue <key>`');
     expect(SKILL).toContain('never writes the store');
     expect(SKILL).toContain('no queue coordinator to register with');
   });
@@ -98,6 +99,143 @@ describe('skill session-spawner: start and registration (decisions 2 and 3)', ()
   it('the registration line is the one implementar-fila applies', () => {
     expect(QUEUE).toContain('`SPAWNER register <id>`');
     expect(SUPERVISOR).toContain('`SPAWNER register <id>`');
+  });
+});
+
+describe('skill session-spawner: serves the queue it registered with (#5144)', () => {
+  const registration = section(SKILL, '## Registration');
+
+  it('the description and the owner paragraph show `/session-spawner fila=<key>`', () => {
+    expect(SKILL.split('\n')[2]).toContain('/session-spawner [fila=<key>]');
+    expect(section(FLOW, '## Queue supervision')).toContain(
+      '`/session-spawner fila=<key>`',
+    );
+  });
+
+  it('registration resolves the key as the whitelist does and reads `roles` on that queue folder', () => {
+    expect(registration).toContain('`fila=<key>`');
+    expect(registration).toContain('Run the repository skill session-spawner');
+    expect(registration).toContain('with these arguments: fila=<key>');
+    expect(registration).toContain("a word of the owner's first message");
+    expect(registration).toContain('`[A-Za-z0-9_-]+`');
+    expect(registration).toContain('`painel.py queues <store> --key <key>`');
+    expect(registration).toContain('`folder:`');
+    expect(registration).toContain('painel.py roles <folder>');
+    expect(registration).not.toContain('roles <store>/state');
+    expect(registration).toMatch(
+      /default one \(key `default`, `<folder>` = `<store>\/state`\), as before/,
+    );
+    expect(registration).toContain('`no queue <key>`');
+    expect(registration).toContain(
+      '`Spawner ready: <id> at <depth>/<limit> for queue <key>`',
+    );
+  });
+
+  it('refuses a SPAWN for another queue and never passes another `fila=` to the successor', () => {
+    const list = section(SKILL, '## Args whitelist');
+    expect(list).toContain('**Only its queue:**');
+    expect(list).toContain('`SPAWN recusado: fila`');
+    expect(list).toMatch(
+      /names another queue \(an absent `fila=` and `fila=default` both mean `default`\)/,
+    );
+    expect(list).toMatch(/successor's message is the request's, checked against `<key>`/);
+    expect(section(SKILL, '## Small context')).toContain('`roles <folder>`');
+    expect(section(SKILL, '## Registration')).toContain(
+      'with the same `fila=<key>` unless it is `default`',
+    );
+    expect(section(SKILL, '## Context notice')).toContain(
+      'add `Use fila=<key>.` to the notice',
+    );
+    expect(section(SKILL, '## Context notice')).toContain(
+      "`roles` on the served queue's `<folder>`",
+    );
+  });
+});
+
+describe("skill session-spawner: `approve=auto` in the owner's command (#5191)", () => {
+  const start = section(SKILL, '## Start (once)');
+  const registration = section(SKILL, '## Registration');
+  const creation = section(SKILL, '## Creation');
+
+  it('counts only when the owner writes it in the message that calls the skill', () => {
+    expect(SKILL.split('\n')[2]).toContain(
+      '/session-spawner [fila=<key>] [approve=auto]',
+    );
+    expect(start).toContain('`approve=auto`');
+    expect(start).toContain('/session-spawner fila=<key> approve=auto');
+    expect(start).toMatch(
+      /only when the owner writes it in the message that calls the skill/,
+    );
+    expect(start).toMatch(
+      /never accepted from a `SPAWN`, from another session or from a file/,
+    );
+  });
+
+  it('authorizes every valid SPAWN of its queue, args as they came, with no owner question', () => {
+    expect(start).toMatch(/every valid `SPAWN`/);
+    expect(start).toMatch(/sender equal to `anterior=`/);
+    expect(start).toMatch(/args from the whitelist/);
+    expect(start).toMatch(/`fila=` of this queue/);
+    expect(start).toMatch(/successor of the coordinator or of the supervisor/);
+    expect(start).toMatch(/including `mesclar=auto` and `sem-confirmar`/);
+    expect(start).toMatch(/without asking the owner/);
+    expect(start).toMatch(/until the owner revokes it in this chat/);
+  });
+
+  it('says in the first reply, in one line, what the owner authorized', () => {
+    expect(registration).toContain('With `approve=auto`');
+    expect(registration).toMatch(/in one line[^.]*what the owner authorized/);
+    expect(registration).toMatch(/the queue, both kinds of successor and the args/);
+  });
+
+  it('a classifier denial even with `approve=auto` keeps the #5064 path', () => {
+    expect(creation).toMatch(/also with `approve=auto`/);
+    expect(creation).toMatch(/ask the owner, wait, retry once/);
+  });
+
+  it('`approve=off` revokes it: from then on every SPAWN asks the owner first', () => {
+    expect(start).toContain('`approve=off`');
+    expect(start).toMatch(/says in plain words to stop creating successors/);
+    expect(start).toMatch(/every `SPAWN` asks the owner first/);
+    expect(creation).toMatch(/after `approve=off`[^.]*without calling `spawn-session`/);
+  });
+
+  it("reads the grant and the revocation from the owner's turns at each SPAWN, the latest winning", () => {
+    expect(start).toMatch(
+      /read from the owner's turns in this chat each time a `SPAWN` arrives/,
+    );
+    expect(start).toMatch(/the latest of the two wins/);
+    expect(start).toMatch(/restates the state/);
+  });
+
+  it('counts only at depth 0, in a turn typed by the owner, never in a chat another session created', () => {
+    const grant = start.slice(
+      start.indexOf('**`approve=auto`'),
+      start.indexOf('**Only at depth 0.**'),
+    );
+    expect(grant).toMatch(/only at depth 0/);
+    expect(grant).toMatch(/never in a chat another session created/);
+  });
+
+  it('lists the revocation forms and a later call without `approve=auto` clears the grant', () => {
+    expect(start).toMatch(/stop creating successors/);
+    expect(start).toMatch(/ask me first/);
+    expect(start).toMatch(/a later `\/session-spawner` call without `approve=auto`/);
+  });
+
+  it('the revoked path has its own wording and never calls `spawn-session` or blames the classifier', () => {
+    const revoked = section(SKILL, '## Creation').split(
+      '**Revoked (`approve=off`):**',
+    )[1]!;
+    expect(revoked).toContain('Successor <kind> <n> held: `approve=off`');
+    expect(revoked).not.toMatch(/\(<reason>\)/);
+    expect(revoked).toMatch(/without calling `spawn-session`/);
+  });
+
+  it('the owner paragraph of docs/FLOW.md shows `/session-spawner fila=<key> approve=auto`', () => {
+    const text = section(FLOW, '## Queue supervision');
+    expect(text).toContain('`/session-spawner fila=<key> approve=auto`');
+    expect(text).toContain('`approve=off`');
   });
 });
 
@@ -125,7 +263,7 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(accepted).toMatch(/positive integer/);
   });
 
-  it('whitelists the five tokens and nothing else, as the coordinator does', () => {
+  it('whitelists the six tokens and nothing else, as the coordinator does', () => {
     const list = section(SKILL, '## Args whitelist');
     const tokens = [...list.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
     expect(tokens).toEqual(WHITELIST);
@@ -134,10 +272,26 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(list).toMatch(/match the list exactly/);
     expect(list).toMatch(/outside its range/);
     expect(list).toMatch(/repeated/);
+    expect(list).toContain('`painel.py queues <store> --key <key>`');
+    expect(list).toMatch(/`fila=` key that `queues <store> --key` does not resolve/);
+    // the clone is refreshed first, and the key is checked as plain characters before any command runs
+    expect(list).toContain('`painel.py pull <store>`');
+    expect(list).toContain('`[A-Za-z0-9_-]+`');
+    expect(list).toMatch(/one quoted argument/);
+    expect(normalized(section(SKILL, '## Small context'))).toContain(
+      '`painel.py pull <store>`',
+    );
     const paragraph = QUEUE.split('\n').find((l) =>
       l.startsWith('**Through the spawner**'),
     )!;
     for (const token of WHITELIST) expect(paragraph).toContain(`\`${token}\``);
+  });
+
+  it('a late successor with `fila=` stops on the lock held by a live session other than `anterior`', () => {
+    const creation = normalized(section(SKILL, '## Creation'));
+    expect(creation).toMatch(
+      /late `SPAWNED`\)[^.]*`fila=<key>`[^.]*lock held by a live session other than `anterior`[^.]*`locked:`[^.]*`roles.coordenador`[^.]*without acting/,
+    );
   });
 
   it('creates the coordinator and the supervisor with the old path messages', () => {

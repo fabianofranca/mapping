@@ -12,6 +12,7 @@ import {
   type IconSet,
 } from '../model/components/icons';
 import { svgToIcon } from '../model/components/svgIcon';
+import { PROJECT_WIDE } from './history';
 import type { ActionResult, ProjectStore } from './history';
 
 // Icon pack actions (stage #4147, TS8, decisions 14 and 31): the configuration window's Icons tab. Each action is one
@@ -59,8 +60,9 @@ export function createIconPackActions({ store }: IconPackActionDeps): IconPackAc
     },
     renameIconPack: (id, name) => store.apply((p) => renameIconPack(p, id, name)),
     addIconPackIcons: (id, icons) => store.apply((p) => addPackIcons(p, id, icons)),
-    removeIconPackIcons: (id, names) => store.apply((p) => removePackIcons(p, id, names)),
-    deleteIconPack: (id) => store.apply((p) => deleteIconPack(p, id)),
+    removeIconPackIcons: (id, names) =>
+      store.apply((p) => removePackIcons(p, id, names), PROJECT_WIDE),
+    deleteIconPack: (id) => store.apply((p) => deleteIconPack(p, id), PROJECT_WIDE),
   };
 }
 

@@ -144,7 +144,7 @@ describe('get_project_at: the project at a commit', () => {
   it('gives the get_project summary of an older schema, migrated, with the commit', async () => {
     const data = await call(client, { project: 'cadastro', commit: 'HEAD~1' });
     expect(data).toMatchObject({
-      schemaVersion: 30,
+      schemaVersion: 31,
       migratedFrom: 5,
       readOnly: false,
       commit: {

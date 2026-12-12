@@ -15,6 +15,7 @@ import { AnnotationsPanel } from './AnnotationsPanel';
 import { ThreadsSection } from './comments/ThreadsSection';
 import { Button, HelpTip, IconButton, Segmented, TextField } from './controls';
 import { useDetailsExtension } from './DetailsExtension';
+import { AuthorshipLine } from './AuthorshipLine';
 import { DetailsIdentity } from './DetailsIdentity';
 import { Section } from './DetailsSection';
 import { useEditor } from './EditorContext';
@@ -126,6 +127,8 @@ export function ArrowPanel({
           </>
         }
       />
+
+      <AuthorshipLine created={arrow.created} edited={arrow.edited} />
 
       {ext?.header(arrow.id)}
 
