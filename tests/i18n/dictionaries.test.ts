@@ -236,6 +236,9 @@ describe('dictionaries', () => {
       'review.deciders.more',
       // "Tags" is the same word in both languages (the List's Tags menu, C3 of #5100).
       'list.tags',
+      // "Tags" and "Tag {n}" are the same in both languages (the Tags tab, C4 of #5100).
+      'styleWin.tabTags',
+      'tagsPane.newName',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',
