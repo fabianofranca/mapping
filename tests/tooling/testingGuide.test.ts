@@ -4,7 +4,7 @@
 // These tests read the documents and fail if the old pattern comes back (findings G1 to G16 of
 // the technical review of 2026-10-12, section 6).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../../mcp/args';
 import { enUS } from '../../src/i18n/en-US';
@@ -330,6 +330,90 @@ describe('docs/TESTING.md (guide for whoever tests by hand)', () => {
       expect(guide, level).toMatch(new RegExp(`^- \\*\\*${level}\\*\\*`, 'm'));
     }
   });
+
+  // R123 (switch and delete branches, #5063 BR6): the script quotes the app's texts and attributes, and every write step checks the repository.
+  describe('R123 (switch and delete branches)', () => {
+    const start = guide.indexOf('### R123 ');
+    const end = guide.indexOf('\n### ', start + 1);
+    const script = guide.slice(start, end);
+    const rows = script.split('\n').filter((l) => /^\| R123\.\d+ /.test(l));
+
+    it('has the 18 steps, in order, and a visual pass', () => {
+      expect(start).toBeGreaterThan(-1);
+      expect(rows.map((r) => /^\| (R123\.\d+) /.exec(r)![1])).toEqual(
+        Array.from({ length: 18 }, (_, i) => `R123.${i + 1}`),
+      );
+      expect(script).toContain('**Visual pass, 1280 × 720 and 900 × 720**');
+    });
+
+    it('every step that writes to the repository runs chk, and the setup defines it', () => {
+      expect(script).toContain('chk() {');
+      for (const code of [
+        'R123.1',
+        ...Array.from({ length: 14 }, (_, i) => `R123.${i + 4}`),
+      ]) {
+        const row = rows.find((r) => r.startsWith(`| ${code} `)) ?? '';
+        expect(row, code).toContain('chk');
+      }
+      for (const cmd of [
+        'git fsck --strict',
+        'git status --porcelain',
+        'git symbolic-ref -q HEAD',
+        'git log --oneline --all --graph',
+      ]) {
+        expect(script, cmd).toContain(cmd.replace('git ', ''));
+      }
+    });
+
+    it('quotes the app texts as the English and the Portuguese locales have them', () => {
+      for (const key of [
+        'history.switch.choice.commit',
+        'history.switch.choice.takeAlong',
+        'history.switch.choice.discard',
+        'history.switch.commit.disabled',
+        'history.switch.action.discard',
+        'history.switch.detached.create',
+        'history.switch.detached.drop',
+        'history.switch.missing.confirm',
+        'history.switch.refusal.elsewhere',
+        'history.switch.refusal.mergeInProgress',
+        'history.switch.refusal.inTheWay',
+        'history.switch.refusal.filter',
+        'history.switch.takeAlong.command',
+        'history.picker.fetchNote',
+        'history.picker.onThis',
+        'history.picker.delete',
+        'history.picker.deleteCurrent',
+        'history.picker.copy',
+        'history.delete.anyway',
+        'history.delete.undo',
+        'history.delete.copyTip',
+        'history.delete.tipCopied',
+        'history.branch.blocked',
+      ] as const) {
+        expect(script, key).toContain(enUS[key as keyof typeof enUS]);
+      }
+      for (const key of [
+        'history.switch.choice.commit',
+        'history.switch.choice.takeAlong',
+        'history.switch.choice.discard',
+        'history.picker.fetchNote',
+      ] as const) {
+        expect(script, `${key} (pt-BR)`).toContain(ptBR[key as keyof typeof ptBR]);
+      }
+    });
+
+    it('names attributes the History components publish', () => {
+      const source =
+        readdirSync('src/ui/history')
+          .filter((f) => f.endsWith('.tsx'))
+          .map((f) => read(`src/ui/history/${f}`))
+          .join('\n') + read('src/ui/StatusBar.tsx');
+      const names = new Set(script.match(/data-[a-z-]+/g) ?? []);
+      expect(names.size).toBeGreaterThan(10);
+      for (const name of names) expect(source, name).toContain(name);
+    });
+  });
 });
 
 describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
@@ -504,7 +588,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R121');
+      expect(prompt).toContain('R0 to R123');
     });
   });
 
@@ -573,7 +657,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R121');
+      expect(prompt).toContain('R0 to R123');
     });
   });
 
@@ -649,11 +733,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R121');
+      expect(prompt).toContain('R0 to R123');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R121.');
+      expect(prompt).toContain('R5, R8 and R9 to R123.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
