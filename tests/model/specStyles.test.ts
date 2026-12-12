@@ -79,7 +79,7 @@ const messageAt = (value: Json, path: string) =>
 
 describe('formatVersion 31: color and icon field types', () => {
   it('31 is the current version', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(40);
+    expect(SPEC_FORMAT_VERSION).toBe(41);
     expect(SPEC_FORMAT_VERSIONS).toContain(31);
   });
 

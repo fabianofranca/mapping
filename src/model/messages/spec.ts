@@ -164,12 +164,22 @@ export const specMessages = {
   'spec.fieldGroupEmpty': 'the field group "{group}" has no field',
   'spec.fieldGroupIdInvalid': 'invalid field group id; use [a-z0-9-]+',
   'spec.topLevelOnly': 'only valid on a field, not on a table column',
+  // Field resources (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, stage #5100)
+  'spec.swatchesOnlyColor': 'only allowed in a color field or column',
+  'spec.swatchesCount': 'must list 1 to {max} colors',
+  'spec.swatchesRepeated': '"{value}" is repeated',
+  'spec.notAColor': '"{value}" is not a #RRGGBB color',
   'spec.visibleWhenUnknownField': 'the field "{key}" does not exist in the type',
   'spec.visibleWhenSelf': "a field's visibleWhen cannot cite the field itself",
   'spec.visibleWhenOwnGroup':
     "a group's visibleWhen cannot cite a field of the group: {key}",
   'spec.visibleWhenFieldType':
     'visibleWhen only cites enum, string or number fields: "{key}" is {type}',
+  'spec.visibleWhenInnerKey':
+    '"{key}" is not allowed in the visibleWhen of an inner field of an object',
+  'spec.visibleWhenAnyList': '"$any" must be a list of one or more conditions',
+  'spec.visibleWhenAnyNested': '"$any" cannot be inside another "$any"',
+  'spec.visibleWhenStyleBoolean': '"$style" must be true or false',
   'spec.visibleWhenRequired':
     'a required field cannot be hidden: remove required or visibleWhen',
   'spec.docShape': 'must be text (a package file) or an object { repo, path }',

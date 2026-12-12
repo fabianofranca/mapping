@@ -82,6 +82,13 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `placeholder` on a string field and `swatches` on a color field or column (formatVersion 41, stage #5100, B1): no
+  // distributed library or example adopts them in this phase. Covered by tests/model/specFieldTuning.test.ts and
+  // tests/model/specMapValuesColor.test.ts.
+  'spec:layers[].annotationTypes[].fields[].placeholder',
+  'spec:layers[].annotationTypes[].fields[].swatches',
+  'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
+  'spec:layers[].annotationTypes[].fields[].columns[].swatches',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',

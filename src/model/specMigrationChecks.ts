@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 import type { RawField, SpecMigrationStep } from './spec';
 import { NESTING_MAX_DEPTH } from './nestingDepth';
+import { isColorValue } from './specStyles';
 
 // Checks of the `migrations` that a single file allows: versions, unique `from` and, in each step,
 // the new side exists and the old side no longer exists. A step's field key is `key` (top-level
@@ -41,6 +42,8 @@ export interface MigrationHelpers {
   ) => string | undefined;
   /** The field is of the removed type (`REMOVED_FIELD_TYPE`): it is not part of the types. */
   readonly isRemoved: (field: RawField) => boolean;
+  /** `SPEC_FIELD_RESOURCES_FORMAT_VERSION`: from it a `map-values` step may carry a field that is a `color`. */
+  readonly resourcesVersion: number;
 }
 
 interface MigrationLike {
@@ -675,12 +678,22 @@ function checkFieldStep(step: FieldStep, env: StepEnv): void {
   }
 }
 
-/** `map-values`: the field is an enum and every target is one of its options. */
+/**
+ * `map-values`: the field is an enum and every target is one of its options; from `SPEC_FIELD_RESOURCES_FORMAT_VERSION`
+ * it may also be a `color` (a field that became one) and every target is a `#RRGGBB`.
+ */
 function checkMapValues(
   step: Extract<SpecMigrationStep, { op: 'map-values' }>,
   field: RawField,
   env: StepEnv,
 ): void {
+  if (field.type === 'color' && env.formatVersion >= env.h.resourcesVersion) {
+    for (const [from, to] of Object.entries(step.values)) {
+      if (!isColorValue(to))
+        env.add(['values', from], specMsg('spec.notAColor', { value: to }));
+    }
+    return;
+  }
   if (field.type !== 'enum') {
     env.add(
       'field',

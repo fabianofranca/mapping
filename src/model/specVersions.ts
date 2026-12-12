@@ -594,6 +594,14 @@ export function migrationChain(next: Spec, from: number): SpecMigration[] | unde
   return migrationRoute(next, from)?.chain;
 }
 
+/**
+ * The `field-type` break is an `enum` that became a `color` (the only type change a `map-values` step covers, from
+ * `SPEC_FIELD_RESOURCES_FORMAT_VERSION`: the step itself is refused below it, and its targets are checked to be colors).
+ */
+function enumBecameColor(change: SpecChange): boolean {
+  return change.messageParams?.from === 'enum' && change.messageParams.to === 'color';
+}
+
 /** `true` if `step` covers the break `change` (the table in `migrationFor`). */
 function covers(step: SpecMigrationStep, change: SpecChange): boolean {
   const { typeId, fieldKey, option } = change;
@@ -617,8 +625,15 @@ function covers(step: SpecMigrationStep, change: SpecChange): boolean {
         Object.hasOwn(step.values, option)
       );
     case 'field-required':
-    case 'field-type':
       return step.op === 'fill-field' && step.type === typeId && step.field === fieldKey;
+    case 'field-type':
+      return (
+        (step.op === 'fill-field' && step.type === typeId && step.field === fieldKey) ||
+        (step.op === 'map-values' &&
+          step.type === typeId &&
+          step.field === fieldKey &&
+          enumBecameColor(change))
+      );
     default:
       return coversRole(step, change);
   }
@@ -648,6 +663,7 @@ function coversRole(step: SpecMigrationStep, change: SpecChange): boolean {
  * | `removed-field`              | `remove-field{type, field}` ou `rename-field{type, from: field}` |
  * | `removed-option`             | `map-values{type, field}` with the option among the `values` keys |
  * | `field-required`, `field-type` | `fill-field{type, field}`                                    |
+ * | `field-type` (`enum` to `color`) | also `map-values{type, field}` (its targets are `#RRGGBB`)  |
  * | `removed-role`               | `rename-role{type, from: role}` ou `remove-role{type, role}`   |
  * | `roles-required`             | any `set-role{type}`                                           |
  *
