@@ -114,6 +114,10 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'invalid-arguments': 'the arguments are not valid for this operation',
   'spec-missing':
     'the copy uses a specialization type that the project no longer applies',
+  'type-missing':
+    'the project version of the specialization lacks a type or layer the copy uses',
+  'icon-pack-missing': 'the project lacks an icon pack the copy uses',
+  'style-missing': 'the project lacks a type style the copy uses',
   'unknown-style': 'the project has no style with that id',
   'style-name-empty': 'the style name is empty',
   'style-name-taken': 'a style of that type already has that name (case-insensitive)',

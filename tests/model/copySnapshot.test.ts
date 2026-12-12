@@ -124,6 +124,12 @@ describe('copySnapshot: what is frozen', () => {
     expect(idsOf(copySnapshot(p, [m('B')]).annotations)).toEqual([]);
   });
 
+  it('lists no specialization and no icon pack for free annotations (stage #3869)', () => {
+    const snapshot = copySnapshot(withAnnotation(world()), [m('A')]);
+    expect(snapshot.specs).toEqual([]);
+    expect(snapshot.iconPacks).toEqual([]);
+  });
+
   it('records the container each root came from, once per space', () => {
     const snapshot = copySnapshot(world(), [m('B'), m('S')]);
     expect(snapshot.spaces).toHaveLength(1);

@@ -98,6 +98,10 @@ export type ModelErrorCode =
   // type the project no longer applies
   | 'invalid-arguments'
   | 'spec-missing'
+  // Paste into another project (#3869): the target lacks a type or spec layer of its version, an icon pack, or a type style
+  | 'type-missing'
+  | 'icon-pack-missing'
+  | 'style-missing'
   // Type styles (v30): an unknown style, a name that is empty or already used by a style of the type, a style of
   // another type, a value of a `ref` field
   | 'unknown-style'
