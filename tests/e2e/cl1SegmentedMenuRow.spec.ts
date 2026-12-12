@@ -14,7 +14,10 @@ import { enterEdit } from './helpers';
 // CL1 fix round 1 of #5100 (finding 1.3): the Variant option "htmlTagged" of a Decorated text (field-display
 // fixture) was cut to "html…" in Details at 900 × 720. Every option of the Variant control stays whole.
 
-const SPEC_TEXT = readFileSync('tests/fixtures/field-display/field-display.spec.json', 'utf8');
+const SPEC_TEXT = readFileSync(
+  'tests/fixtures/field-display/field-display.spec.json',
+  'utf8',
+);
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [900, 1280]) {
@@ -69,7 +72,8 @@ for (const scheme of ['light', 'dark'] as const) {
             cw: x.clientWidth,
           })),
         );
-      for (const item of texts) expect(item.sw, item.text ?? '').toBeLessThanOrEqual(item.cw);
+      for (const item of texts)
+        expect(item.sw, item.text ?? '').toBeLessThanOrEqual(item.cw);
     });
   }
 }

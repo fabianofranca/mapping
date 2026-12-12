@@ -78,7 +78,14 @@ export function createColumnActions({ store, newId }: ColumnActionDeps): ColumnA
     holder.styleId === undefined ? undefined : PROJECT_WIDE;
   return {
     addColumn: (holder, fieldKey) =>
-      store.apply((p) => addColumn(p, holder, fieldKey, { newId, nameBase: t('typed.columnDefaultName') }), scopeOf(holder)),
+      store.apply(
+        (p) =>
+          addColumn(p, holder, fieldKey, {
+            newId,
+            nameBase: t('typed.columnDefaultName'),
+          }),
+        scopeOf(holder),
+      ),
     renameColumn: (holder, fieldKey, columnId, name) =>
       store.apply(
         (p) => renameColumn(p, holder, fieldKey, columnId, name),

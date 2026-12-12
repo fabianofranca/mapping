@@ -404,7 +404,9 @@ export function applyStyle(
   const detachedBase = detached(p, a, newId);
   // The columns the new style sets replace the annotation's own copy of them (applying a style resets what it sets).
   const { columns: ownColumns, ...base } = detachedBase;
-  const kept = Object.entries(ownColumns ?? {}).filter(([k]) => style.columns?.[k] === undefined);
+  const kept = Object.entries(ownColumns ?? {}).filter(
+    ([k]) => style.columns?.[k] === undefined,
+  );
   const next: Annotation = {
     ...base,
     values: valuesWithStyle(base.values ?? {}, type, style, newId, true),

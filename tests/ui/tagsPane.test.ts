@@ -168,7 +168,9 @@ describe('Tags tab', () => {
     await user.type(name, 'error{Enter}');
     await new Promise((resolve) => setTimeout(resolve, 20));
     const dialog = screen.getByRole('alertdialog');
-    expect(within(dialog).getByRole('button', { name: t('tagsPane.merge') })).toBeTruthy();
+    expect(
+      within(dialog).getByRole('button', { name: t('tagsPane.merge') }),
+    ).toBeTruthy();
     expect(tag(harness, 'T1')?.name).toBe('Navigation');
   });
 

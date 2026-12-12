@@ -48,7 +48,11 @@ for (const [width, height] of [
         box.x + (l ?? 0) + (w ?? 0),
         box.y + (t ?? 0) + (h ?? 0),
       );
-      return { tag: hitEl?.tagName, cls: hitEl?.className, inMinimap: !!hitEl?.closest('.minimap') };
+      return {
+        tag: hitEl?.tagName,
+        cls: hitEl?.className,
+        inMinimap: !!hitEl?.closest('.minimap'),
+      };
     });
     expect(hit.inMinimap, JSON.stringify(hit)).toBe(false);
   });
