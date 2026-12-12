@@ -1551,8 +1551,11 @@ function applyPreview(
   return next;
 }
 
-/** The `[field key, preview value]` pairs a creation writes: the fields `mode` takes that the given values leave alone. */
-function previewEntries(
+/**
+ * The `[field key, preview value]` pairs a creation writes: the fields `mode` takes that the given values leave alone.
+ * A `string` field that declares a `placeholder` is never one of them: it is born empty (decision 3 of #5100).
+ */
+export function previewEntries(
   type: SpecAnnotationType,
   component: ComponentFile,
   given: TypedValues | undefined,
@@ -1562,6 +1565,7 @@ function previewEntries(
   for (const field of type.fields) {
     if (given !== undefined && field.key in given) continue;
     if (!takesPreview(field, mode)) continue;
+    if (field.type === 'string' && field.placeholder !== undefined) continue;
     const preview = simplePreview(field, component);
     if (preview !== undefined) entries.push([field.key, preview]);
   }

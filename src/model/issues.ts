@@ -20,7 +20,7 @@ import {
   typeOfAnnotation,
   type ResolvedType,
 } from './specLookup';
-import { resolvedValues } from './styleResolve';
+import { resolvedValues, styleOf } from './styleResolve';
 import { isRecord } from './isRecord';
 import { conditionHolds, shownAt } from './specFieldDisplay';
 import { checkSimpleValue, isEmptyValue } from './typed';
@@ -440,7 +440,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
       continue;
     }
     if (field.type === 'object') {
-      const shown = shownAt(type, [key], shownValues());
+      const shown = shownAt(type, [key], shownValues(), styleOf(p, a) !== undefined);
       const scope = { p, a, key, fromStyle: meanings[key]?.from === 'style', where };
       issues.push(...objectIssues(scope, field, value, [key], shown));
       continue;

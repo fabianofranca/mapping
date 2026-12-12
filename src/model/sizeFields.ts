@@ -173,3 +173,33 @@ export function sizeFieldWarnings(
   }
   return out;
 }
+
+/** Every `$field` name an expression tree cites, in any branch (`$switch` cases, `$if` branches, operands). */
+function citedFields(node: unknown, out: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) citedFields(item, out);
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === '$field' && typeof value === 'string') out.add(value);
+    else citedFields(value, out);
+  }
+}
+
+/**
+ * The `number` fields of the type that the component's `sizing` reads through a `$field`, in any branch (stage #5100,
+ * decision 10). A static scan: it does not depend on the values, so a field read only in one branch (the compact note's
+ * Height) is named too. Details leaves these fields out of the list; **Marcação › Tamanho** edits them.
+ */
+export function sizingFieldKeys(
+  component: { readonly sizing?: unknown },
+  type: { readonly fields: readonly { readonly key: string; readonly type: string }[] },
+): ReadonlySet<string> {
+  const cited = new Set<string>();
+  citedFields(component.sizing, cited);
+  const numbers = new Set(
+    type.fields.filter((f) => f.type === 'number').map((f) => f.key),
+  );
+  return new Set([...cited].filter((key) => numbers.has(key)));
+}
