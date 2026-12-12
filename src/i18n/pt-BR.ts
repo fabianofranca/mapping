@@ -227,7 +227,6 @@ export const ptBR: Dictionary = {
   'layer.title': 'Camadas',
   'layer.name': 'Nome da camada',
   'layer.color': 'Cor da camada {name}',
-  'layer.customColor': 'Outra cor',
   'layer.more': 'Mais ações da camada {name}',
   'layer.deleteCount': '{name}: {count}',
 
@@ -487,6 +486,7 @@ export const ptBR: Dictionary = {
   'inconsistent.entity.page': 'Página',
   'inconsistent.entity.style': 'Estilo',
   'inconsistent.entity.icon-pack': 'Pacote de ícones',
+  'inconsistent.entity.tag': 'Tag',
   'invariant.duplicate-id': 'id repetido',
   'invariant.duplicate-file': 'arquivo repetido',
   'invariant.container-content': 'cor de fundo e arquivo juntos (ou nenhum dos dois)',
@@ -553,6 +553,13 @@ export const ptBR: Dictionary = {
   'invariant.columns-id': 'coluna personalizada com id vazio, reservado ou repetido',
   'invariant.columns-name':
     'coluna personalizada com nome vazio, com espaços nas pontas ou repetido',
+  'invariant.tags-id': 'tag com id vazio ou repetido',
+  'invariant.tags-set':
+    'tag com conjunto que não é só letras minúsculas, dígitos e hífens',
+  'invariant.tags-name':
+    'tag com nome vazio, com espaços nas pontas ou repetido no conjunto',
+  'invariant.tags-color': 'tag com cor que não é #RRGGBB',
+  'invariant.tags-icon': 'tag com ícone que não é um nome de ícone',
   'invariant.columns-fixed-missing':
     'colunas personalizadas sem uma coluna fixa do campo',
   'invariant.style-row-id': 'linha de tabela do estilo sem id único',
@@ -1136,10 +1143,8 @@ export const ptBR: Dictionary = {
   'typed.required': 'obrigatório',
   'typed.enumNone': '—',
   'typed.invalidNumber': 'Digite um número (use ponto ou vírgula para decimais).',
-  'typed.invalidColor': 'Digite uma cor no formato #RRGGBB (por exemplo #12ABEF).',
   'typed.invalidIcon':
     'Digite o nome de um ícone (letras, dígitos, - ou _) ou <pacote>:<nome>.',
-  'typed.colorPlaceholder': '#RRGGBB',
   'typed.colorPick': 'Escolher a cor de {name}',
   'typed.iconNone': 'Nenhum',
   'typed.iconSearch': 'Buscar ícones',
@@ -1284,6 +1289,7 @@ export const ptBR: Dictionary = {
   'issue.invalid-value': 'valor incompatível com o tipo',
   'issue.unknown-option': 'opção inexistente',
   'issue.column-type': 'célula que não cabe no tipo da coluna',
+  'issue.unknown-tag': 'tag que não está no conjunto do campo',
   'issue.unknown-field': 'chave que não existe no tipo',
   'issue.unknown-type': 'tipo inexistente',
   'issue.layer-mismatch': 'fora da camada do seu tipo',

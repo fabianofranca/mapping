@@ -104,13 +104,13 @@ describe('dictionaries', () => {
       'page.count.itemsOne',
       'page.move.refusedArrow',
       'language.en-US',
+      // "Tag" is the same word in both languages.
+      'inconsistent.entity.tag',
       // The branch dialog: "Commit" is the same word in both languages; the commit line is only
       // {parameters}; the name placeholder is a literal.
       'history.newBranch.commit',
       'history.newBranch.namePlaceholder',
       'history.newBranch.currentCommit',
-      // The hex format hint of the color field is the same text in both languages.
-      'typed.colorPlaceholder',
       // Container classes: "Classes" is the same word in both languages.
       'review.field.classes',
       // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.

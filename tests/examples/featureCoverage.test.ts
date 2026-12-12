@@ -97,6 +97,12 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].fields[].columns[].sections',
   'spec:layers[].annotationTypes[].fields[].fixed',
   'spec:layers[].annotationTypes[].fields[].columns[].fixed',
+  // The `tagSet` field type and its `set` (formatVersion 41, stage #5100, C1): no distributed library or example adopts
+  // them in this phase. Covered by tests/model/tags.test.ts.
+  'spec:layers[].annotationTypes[].fields[].type=tagSet',
+  'spec:layers[].annotationTypes[].fields[].set',
+  'spec:layers[].annotationTypes[].fields[].columns[].type=tagSet',
+  'spec:layers[].annotationTypes[].fields[].columns[].set',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',

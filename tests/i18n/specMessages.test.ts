@@ -299,6 +299,23 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     ),
   ],
   [
+    'spec.tagSetKey',
+    (s) => ((s.formatVersion = 41), (type(s).fields = [{ key: 'a', type: 'tagSet' }])),
+  ],
+  [
+    'spec.tagSetTopLevel',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          columns: [{ key: 'c', type: 'tagSet', set: 'topics' }],
+        },
+      ])
+    ),
+  ],
+  [
     'spec.customColumnsNested',
     (s) => (
       (s.formatVersion = 41),

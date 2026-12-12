@@ -242,7 +242,7 @@ export const SPEC_FIELD_RESOURCES_FORMAT_VERSION = 41;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
-  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'person';
+  'string' | 'number' | 'date' | 'enum' | 'color' | 'icon' | 'person' | 'tagSet';
 export type FieldType = SimpleFieldType | 'table' | 'ref';
 
 /** Field type that left the format in stage 9: read and ignored (see the header). */
@@ -555,7 +555,20 @@ export type SpecSimpleColumn =
     })
   /** An icon of the library's set (`check`) or of a project pack (`brand:bolt`) (`formatVersion` 31). */
   | (SpecFieldBase & { type: 'icon'; default?: string })
-  | SpecPersonField;
+  | SpecPersonField
+  | SpecTagSetField;
+
+/**
+ * A tag set field (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, top-level fields only): the value is a list of ids of the
+ * project's tags of `set` (a name in `TAG_SET_RE`), unique and in the order added. It takes no `default`, `options`,
+ * `required`, `tags` or `appearance: true`, and a style never holds it.
+ */
+export type SpecTagSetField = SpecFieldBase & {
+  type: 'tagSet';
+  set: string;
+  /** Never set: a `tagSet` takes no `default` (the type exists so `field.default` reads on every simple field). */
+  default?: undefined;
+};
 
 /**
  * A person (`formatVersion` 39, top-level fields only): the value is one email, or with `multiple` a list of emails
@@ -900,6 +913,7 @@ const fieldType = z.enum(
     'color',
     'icon',
     'person',
+    'tagSet',
     'table',
     'object',
     'ref',
@@ -1068,6 +1082,8 @@ const fieldShape = z
     customColumns: z.boolean().optional(),
     sections: z.boolean().optional(),
     fixed: z.boolean().optional(),
+    // The same version: the set of a `tagSet` field (the field type, its placement and the shape are `checkTagSetKeys`).
+    set: z.string().optional(),
   })
   .strict();
 
@@ -1102,6 +1118,12 @@ function valueProblem(
       return isColorValue(value) ? undefined : 'must be a color #RRGGBB';
     case 'icon':
       return isIconValue(value) ? undefined : 'must be an icon name or <pack>:<name>';
+    case 'tagSet':
+      return Array.isArray(value) &&
+        value.every((v) => typeof v === 'string' && v !== '') &&
+        new Set(value).size === value.length
+        ? undefined
+        : 'must be a list of tag ids with no repeats';
     case 'table':
       return 'does not exist for table';
     case 'object':
@@ -1235,6 +1257,39 @@ function checkFieldResources(
   });
 }
 
+/** The shape of the `set` of a `tagSet` field: lowercase letters, digits and hyphens, not starting with a hyphen. */
+export const TAG_SET_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * `tagSet` and `set` (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`; the version is `checkNoFieldResources`): the type needs a
+ * `set` of the shape `TAG_SET_RE` and only it takes one (`spec.tagSetKey`), it is a top-level field only
+ * (`spec.tagSetTopLevel`), and it takes no `default`, `options`, `required`, `tags` or `appearance: true`.
+ */
+function checkTagSetKeys(
+  field: RawField,
+  column: boolean,
+  add: (sub: string, message: string | SpecMsg) => void,
+): void {
+  if (field.type !== 'tagSet') {
+    if (field.set !== undefined) add('set', specMsg('spec.tagSetKey'));
+    return;
+  }
+  if (column) add('type', specMsg('spec.tagSetTopLevel'));
+  if (field.set === undefined || !TAG_SET_RE.test(field.set)) {
+    add('set', specMsg('spec.tagSetKey'));
+  }
+  const refused: [string, boolean][] = [
+    ['default', field.default !== undefined],
+    ['options', field.options !== undefined],
+    ['required', field.required === true],
+    ['tags', field.tags !== undefined],
+    ['appearance', field.appearance === true],
+  ];
+  for (const [key, present] of refused) {
+    if (present) add(key, specMsg('spec.notAllowedForFieldType'));
+  }
+}
+
 /**
  * `person` and `mentions` (`formatVersion` 39; the version is `checkNoV39Keys`): `multiple` only on a `person`
  * field, `mentions` only on a `string` field, and both only on a top-level field. A `person` takes no `tags`.
@@ -1307,6 +1362,7 @@ function checkField(
   checkFieldResources(field, scope, ctx, path);
   if (type === 'object') {
     checkPersonKeys(field, column, add);
+    checkTagSetKeys(field, column, add);
     checkObjectField(field, ctx, path, scope);
     return;
   }
@@ -1380,6 +1436,7 @@ function checkField(
     if (field.tags !== undefined) add('tags', 'a ref cannot have tags');
   }
   checkPersonKeys(field, column, add);
+  checkTagSetKeys(field, column, add);
   (field.sources ?? []).forEach((source, i) => {
     if (source.values === undefined) return;
     if (type !== 'enum') {
@@ -2523,10 +2580,12 @@ const FIELD_RESOURCE_KEYS = [
   'customColumns',
   'sections',
   'fixed',
+  'set',
 ] as const;
 
 /**
- * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder`, `swatches`, `customColumns`, `sections` and `fixed` (on
+ * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, the `tagSet` type and `placeholder`, `swatches`, `customColumns`,
+ * `sections`, `fixed` and `set` (on
  * a field, a table column or an inner field of an object, at any level) are `only allowed with formatVersion N` at
  * the exact path of the key.
  */
@@ -2542,6 +2601,9 @@ function checkNoFieldResources(
       if (field[key] !== undefined) {
         addSpecIssue(ctx, [...at, key], onlyFormat(SPEC_FIELD_RESOURCES_FORMAT_VERSION));
       }
+    }
+    if (field.type === 'tagSet') {
+      addSpecIssue(ctx, [...at, 'type'], onlyFormat(SPEC_FIELD_RESOURCES_FORMAT_VERSION));
     }
     for (const key of ['columns', 'fields'] as const) {
       const members = field[key];

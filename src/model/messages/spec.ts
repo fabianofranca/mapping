@@ -113,6 +113,10 @@ export const specMessages = {
   'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
   'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
   'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
+  // Tag sets (`tagSet`, `set`)
+  'spec.tagSetKey':
+    'a tagSet field needs a "set" of lowercase letters, digits and hyphens ([a-z0-9][a-z0-9-]*), and only a tagSet takes one',
+  'spec.tagSetTopLevel': 'a tagSet is only allowed on a top-level field',
   // Custom table columns (`customColumns`, `sections`, `fixed`)
   'spec.customColumnType':
     'a column of a table with customColumns is a string or a number, not "{type}"',

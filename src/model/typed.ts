@@ -59,6 +59,7 @@ import type {
 // docs/SPEC-FORMAT.md and docs/ARCHITECTURE.md, "Specializations in the project and typed annotations".
 
 import { checkSimpleValue, isEmptyValue } from './fieldValues';
+import { tagSetText } from './tags';
 import {
   isEmptyStored,
   resolvedPlain,
@@ -856,6 +857,8 @@ export function typedValuesToPairs(
       pairs.push(...objectPairs(p, key, value, field, texts));
     } else if (ref || field?.type === 'ref') {
       pairs.push({ key, value: `→ ${ref ? refLabel(p, ref, texts) : texts.broken}` });
+    } else if (field?.type === 'tagSet') {
+      pairs.push({ key, value: tagSetText(p, field.set, value) });
     } else if (Array.isArray(value) && field?.type !== 'person') {
       pairs.push(
         ...tablePairs(p, key, value, field?.type === 'table' ? field : null, texts),

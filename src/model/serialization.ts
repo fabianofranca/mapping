@@ -26,6 +26,7 @@ import {
   type ProjectContainer,
   type ProjectFile,
   type ProjectSpecialization,
+  type Tag,
   type TableColumns,
 } from './types';
 
@@ -149,6 +150,18 @@ function canonicalAnnotation(a: Annotation): Annotation {
   };
 }
 
+/** A tag as written (v32): `id`, `set`, `name`, `color`, then `icon` and `description` only when set. */
+function canonicalTag(t: Tag): Tag {
+  return {
+    id: t.id,
+    set: t.set,
+    name: t.name,
+    color: t.color,
+    ...(t.icon === undefined ? {} : { icon: t.icon }),
+    ...(t.description === undefined ? {} : { description: t.description }),
+  };
+}
+
 /** The `columns` key of an annotation or a style (v32): written last, only when not empty, columns as `id`, `name`, `type`. */
 function canonicalColumns(columns: TableColumns | undefined): { columns?: TableColumns } {
   if (columns === undefined) return {};
@@ -222,6 +235,10 @@ function fileWith(p: Project, large: LargeArrays): ProjectFile {
       : {
           iconPacks: p.iconPacks.map((k) => ({ id: k.id, name: k.name, file: k.file })),
         }),
+    // Written only when the project has tags (v32); an empty list is never written.
+    ...(p.tags === undefined || p.tags.length === 0
+      ? {}
+      : { tags: p.tags.map((t) => canonicalTag(t)) }),
     pages: p.pages.map((g) => ({ id: g.id, name: g.name })),
     layers: p.layers.map((l) => ({
       id: l.id,

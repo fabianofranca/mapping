@@ -123,6 +123,7 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'style-name-taken': 'a style of that type already has that name (case-insensitive)',
   'style-type-mismatch': 'the style belongs to another annotation type',
   'style-ref-field': 'a style never sets a `ref` field',
+  'style-tag-field': 'a style never sets a `tagSet` field (the tags belong to the note)',
   'unknown-icon-pack': 'the project has no icon pack with that id',
   'unknown-pack-icon': 'the icon pack has no icon with that name',
   'icon-pack-name-empty': 'the icon pack name is empty',
@@ -135,6 +136,9 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'column-name-taken':
     'another column of the table already has that name (case-insensitive)',
   'fixed-column': 'a fixed column cannot be renamed, retyped or removed',
+  'unknown-tag': 'no tag with that id in the field set',
+  'tag-name-empty': 'the tag name is empty',
+  'tag-name-taken': 'another tag of the set already has that name (case-insensitive)',
   'last-column': 'a table keeps at least one column',
 };
 

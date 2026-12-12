@@ -124,6 +124,7 @@ export * from './annotationValues';
 export * from './styleInvariants';
 export * from './refs';
 export * from './tableColumns';
+export * from './tags';
 export * from './tableTree';
 export * from './itemRef';
 export * from './refGrammar';

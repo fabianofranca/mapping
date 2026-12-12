@@ -1422,6 +1422,7 @@ export interface ResolvedComponentField {
     | 'color'
     | 'icon'
     | 'person'
+    | 'tagSet'
     | 'table'
     | 'ref'
     | 'object';

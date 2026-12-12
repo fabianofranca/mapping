@@ -687,30 +687,21 @@ function styledProject(): Project {
 describe('TypedFields: color and icon fields', () => {
   const styled = () => setup('AC', 'tint', styledProject());
 
-  it('color: a valid hex commits upper case as ONE undo entry', async () => {
-    const { harness, user } = styled();
-    const input = screen.getByLabelText('tint');
-    await user.type(input, '#12abef{Enter}');
-    expect(valueOf(harness, 'AC', 'tint')).toBe('#12ABEF');
+  it('color: a dot commits its color as ONE undo entry', async () => {
+    const { harness } = styled();
+    const group = screen.getByRole('group', { name: 'tint' });
+    fireEvent.click(within(group).getByRole('button', { name: '#1E88E5' }));
+    expect(valueOf(harness, 'AC', 'tint')).toBe('#1E88E5');
     harness.store.undo();
     expect(valueOf(harness, 'AC', 'tint') ?? null).toBeNull();
   });
 
-  it('color: `blue` is rejected and nothing changes', async () => {
-    const { harness, user } = styled();
-    const before = harness.project();
-    await user.type(screen.getByLabelText('tint'), 'blue{Enter}');
-    expect(screen.getByRole('alert').textContent).toContain('#RRGGBB');
-    expect(harness.project()).toBe(before);
-  });
-
-  it('color: clearing the text clears the optional field', async () => {
-    const { harness, user } = styled();
-    const input = screen.getByLabelText('tint');
-    await user.type(input, '#112233{Enter}');
-    await user.clear(input);
-    await user.keyboard('{Enter}');
-    expect(valueOf(harness, 'AC', 'tint')).toBeNull();
+  it('color: the + commits the native picker color in upper case', () => {
+    const { harness } = styled();
+    const group = screen.getByRole('group', { name: 'tint' });
+    const native = group.querySelector('input[type="color"]') as HTMLInputElement;
+    fireEvent.change(native, { target: { value: '#12abef' } });
+    expect(valueOf(harness, 'AC', 'tint')).toBe('#12ABEF');
   });
 
   it('icon: without an icon set the field is a text box that commits the name as one undo entry', async () => {
@@ -729,13 +720,11 @@ describe('TypedFields: color and icon fields', () => {
     expect(harness.project()).toBe(before);
   });
 
-  it('table: a color cell commits upper case and rejects text', async () => {
-    const { harness, user } = setup('AC', 'rows', styledProject(), true);
-    const cell = screen.getByLabelText(/^shade \(/);
-    await user.type(cell, 'red{Enter}');
-    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
-    await user.clear(cell);
-    await user.type(cell, '#0a0b0c{Enter}');
+  it('table: a color cell commits the picked color in upper case', () => {
+    const { harness } = setup('AC', 'rows', styledProject(), true);
+    const group = screen.getByRole('group', { name: /^shade \(/ });
+    const native = group.querySelector('input[type="color"]') as HTMLInputElement;
+    fireEvent.change(native, { target: { value: '#0a0b0c' } });
     const rows = valueOf(harness, 'AC', 'rows') as { shade?: string }[];
     expect(rows[0]?.shade).toBe('#0A0B0C');
   });
