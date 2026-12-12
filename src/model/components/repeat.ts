@@ -76,6 +76,9 @@ import {
   INDEX_FIELD,
   COLUMN_FIELD_PREFIX,
   COLUMN_PARTS,
+  TAG_FIELD_PREFIX,
+  TAG_PARTS,
+  tagsKey,
   columnsKey,
   desugarRowPseudo,
   columnsOf,
@@ -598,10 +601,22 @@ export function expandRepeats(
     node: RepeatTemplate,
   ): { rows: readonly FieldRow[]; columns: Set<string> } => {
     if (node.columns !== undefined) return columnRows(node.columns);
+    if (node.tags !== undefined) return tagRows(node.tags);
     return node.count !== undefined
       ? { rows: countRows(node), columns: new Set() }
       : tableRows(node.field ?? '', node.template);
   };
+
+  /**
+   * The rows of a `repeat` over `tags` (decision 32 of #5100): one per tag of the `tagSet` field, in value order, with
+   * its name, color, icon (`""` when it has none) and index. The drawing already left out an id that is not a tag.
+   */
+  const tagRows = (
+    field: string,
+  ): { rows: readonly FieldRow[]; columns: Set<string> } => ({
+    rows: rowsOf(values[tagsKey(field)]),
+    columns: new Set(TAG_PARTS.map((part) => `${TAG_FIELD_PREFIX}${part}`)),
+  });
 
   /**
    * The rows of a `repeat` over `columns` (decision 22 of #5100): one per resolved column of the table, with its name,
