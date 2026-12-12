@@ -1173,7 +1173,7 @@
               "items": {
                 "$ref": "#/$defs/color"
               },
-              "description": "formatVersion 41: the palette the color picker offers first, 1 to 24 distinct #RRGGBB colors (compared without regard to case); only on a color field or column. In an earlier version or on another type it is an error, at the key (checked by the app validator)."
+              "description": "formatVersion 41: the palette the color picker offers first, 1 to 24 distinct #RRGGBB colors (compared without regard to case, which only the app validator checks: the schema's uniqueItems compares the text exactly); only on a color field or column. In an earlier version or on another type it is an error, at the key (checked by the app validator)."
             },
             "default": {
               "type": ["string", "number"]
@@ -1383,7 +1383,7 @@
               "items": {
                 "$ref": "#/$defs/color"
               },
-              "description": "formatVersion 41: the palette the color picker offers first, 1 to 24 distinct #RRGGBB colors (compared without regard to case); only on a color field or column. In an earlier version or on another type it is an error, at the key (checked by the app validator)."
+              "description": "formatVersion 41: the palette the color picker offers first, 1 to 24 distinct #RRGGBB colors (compared without regard to case, which only the app validator checks: the schema's uniqueItems compares the text exactly); only on a color field or column. In an earlier version or on another type it is an error, at the key (checked by the app validator)."
             },
             "default": {
               "type": ["string", "number"]
