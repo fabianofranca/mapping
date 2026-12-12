@@ -89,6 +89,15 @@ describe('column actions — one undo entry each', () => {
     expect(undoDepth(store)).toBe(3);
   });
 
+  it('a section row moves and removes like any row', () => {
+    const { store, actions } = setup(withRows());
+    actions.addSection('A1', FIELD, 'Part', 'R1');
+    expect(actions.moveTableRow('A1', FIELD, 'n1', 0).ok).toBe(true);
+    expect(rows(current(store)).map((r) => r._id)).toEqual(['n1', 'R1', 'R2']);
+    expect(actions.removeTableRow('A1', FIELD, 'n1').ok).toBe(true);
+    expect(rows(current(store)).map((r) => r._id)).toEqual(['R1', 'R2']);
+  });
+
   it('a styled annotation that changes a column writes its own list; reset and detach', () => {
     let p = createStyle(
       colsProject(),
