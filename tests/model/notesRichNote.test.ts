@@ -51,6 +51,17 @@ const EMPTY = {
   accent: null,
   icon: null,
   author: null,
+  // What the app adds for a drawing: the resolved columns (Key and Value) and the tags of the `tags` field.
+  '$columns:rows': [
+    { $column_name: 'Key', $column_id: 'key', $column_type: 'string', $column_index: 0 },
+    {
+      $column_name: 'Value',
+      $column_id: 'value',
+      $column_type: 'string',
+      $column_index: 1,
+    },
+  ],
+  '$tags:tags': [],
 };
 const row = (key: string, value: string) => ({ key, value });
 const link = (label: string, address: string) => ({ label, address });
@@ -60,10 +71,20 @@ function draw(
   box = { x: 0, y: 0, width: 240, height: 120 },
   style?: { name: string },
 ) {
-  return instantiate(component, { ...EMPTY, ...values } as never, box, {
-    measure: approximateMeasurer,
-    ...(style ? { style } : {}),
-  });
+  const rows = values.rows as { key?: string; value?: string }[] | undefined;
+  // A "## " row of the old table is a section row now (`{ $section }`), as the app hands it.
+  const asRows = rows?.map((r) =>
+    r.key?.startsWith('## ') ? { $section: r.key.slice(3) } : r,
+  );
+  return instantiate(
+    component,
+    { ...EMPTY, ...values, ...(asRows ? { rows: asRows } : {}) } as never,
+    box,
+    {
+      measure: approximateMeasurer,
+      ...(style ? { style } : {}),
+    },
+  );
 }
 
 interface Visit {
@@ -365,8 +386,10 @@ function linkRows(drawn: ReturnType<typeof draw>) {
 }
 
 describe('a link row draws as a link exactly when it opens (decision 12 of #4134)', () => {
-  const plain = linkRows(draw({ links: [link('x', 'plain text')] }))[0]!;
-  const linked = linkRows(draw({ links: [link('x', 'https://example.com')] }))[0]!;
+  const plain = linkRows(draw({ card: 'light', links: [link('x', 'plain text')] }))[0]!;
+  const linked = linkRows(
+    draw({ card: 'light', links: [link('x', 'https://example.com')] }),
+  )[0]!;
 
   it('the link and the key colors differ, so the cases below tell them apart', () => {
     expect(plain.iconColor).toBeDefined();
@@ -376,7 +399,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   });
 
   it('a trailing space: the link icon and color, one link box with the trimmed address, no message', () => {
-    const drawn = draw({ links: [link('', 'https://example.com ')] });
+    const drawn = draw({ card: 'light', links: [link('', 'https://example.com ')] });
     const [rowOfDrawn] = linkRows(drawn);
     expect(rowOfDrawn).toEqual(linked);
     expect(drawn.links?.map((l) => l.href)).toEqual(['https://example.com']);
@@ -386,7 +409,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   it.each(['https://', 'https://exa mple.com'])(
     '%s: the link icon and the key color, no link box and no message',
     (address) => {
-      const drawn = draw({ links: [link('', address)] });
+      const drawn = draw({ card: 'light', links: [link('', address)] });
       expect(linkRows(drawn)[0]).toEqual({ ...plain, icon: 'link' });
       expect(drawn.links ?? []).toEqual([]);
       expect(drawn.warnings).toEqual([]);
@@ -394,7 +417,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   );
 
   it('a leading space on a mapping:// address: the mapping icon, the link color and one link box', () => {
-    const drawn = draw({ links: [link('', ' mapping://p/m/aaaaaaaa')] });
+    const drawn = draw({ card: 'light', links: [link('', ' mapping://p/m/aaaaaaaa')] });
     const [r] = linkRows(drawn);
     expect(r?.icon).toBe('mapping');
     expect(r?.iconColor).toBe(linked.iconColor);
@@ -405,6 +428,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
 
   it('the rows of today draw as before', () => {
     const drawn = draw({
+      card: 'light',
       links: [
         link('', 'https://example.com'),
         link('', 'mapping://p/m/aaaaaaaa'),
@@ -598,15 +622,25 @@ describe("the note's table (RN6)", () => {
 });
 
 describe('contrast (decision 19)', () => {
-  const COLORS = ['yellow', 'blue', 'green', 'pink', 'orange', 'gray'];
+  // The six swatches and two dark fills: the sticky's ink follows the fill (`$inkOn`), so a dark color reads too.
+  const COLORS = [
+    '#FFF1A8',
+    '#D6E8FF',
+    '#D7F5DC',
+    '#FFD9E8',
+    '#FFE0C2',
+    '#E9EAEC',
+    '#20262E',
+    '#6B1D3A',
+  ];
   const cases: [string, Record<string, unknown>, number][] = [
     ...COLORS.map((color): [string, Record<string, unknown>, number] => [
       `sticky ${color}`,
       { card: 'sticky', color },
       20,
     ]),
-    ['light', { card: 'light' }, 28],
-    ['dark', { card: 'dark' }, 28],
+    ['light', { card: 'light' }, 24],
+    ['dark', { card: 'dark' }, 24],
     // The compact card draws only the chip's name and the title.
     ['compact', { card: 'compact' }, 2],
   ];
