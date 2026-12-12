@@ -48,9 +48,10 @@ test('a link on the selected light note opens its address in a new tab', async (
 
   // Fit the selected note so the link is big, then click it: `window.open(href, '_blank')` opens a tab.
   await page.getByRole('button', { name: 'Fit selection' }).click();
+  // The scale: 2.2 before Fit selection left the minimap strip free (fix CL1, 1.4), 2.0167 now.
   await expect(host).toHaveAttribute(
     'data-viewport',
-    /^-?\d+(\.\d+)? -?\d+(\.\d+)? 2\.2$/,
+    /^-?\d+(\.\d+)? -?\d+(\.\d+)? 2\.0\d+$/,
   );
   const [x, y, width, height] = ((await host.getAttribute('data-selection-box')) ?? '')
     .split(' ')

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FIT_PADDING,
   MAX_ZOOM,
   MIN_ZOOM,
   canvasToScreen,
@@ -258,5 +259,19 @@ describe('revealRect', () => {
   it('keepCenter without a size change returns the same viewport', () => {
     const size = { width: 800, height: 600 };
     expect(keepCenter(v, size, { ...size })).toBe(v);
+  });
+});
+
+describe('fitRect with a reserved foot (fix CL1, 1.4)', () => {
+  it('keeps the reserved pixels at the foot free and centers above them', () => {
+    const rect = { x: 0, y: 0, width: 400, height: 400 };
+    const size = { width: 800, height: 600 };
+    const plain = fitRect(rect, size);
+    const reserved = fitRect(rect, size, FIT_PADDING, 120);
+    expect(reserved.scale).toBeLessThan(plain.scale);
+    const bottom = reserved.y + rect.height * reserved.scale;
+    expect(bottom).toBeLessThanOrEqual(size.height - 120 - FIT_PADDING + 1e-6);
+    const top = reserved.y;
+    expect(top).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
   });
 });

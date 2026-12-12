@@ -18,6 +18,7 @@ import type {
   SpecSimpleColumn,
 } from './spec';
 import { conditionHolds, shownAt } from './specFieldDisplay';
+import { tagSetText } from './tags';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
 import { resolvedPlain, styleOf } from './styleResolve';
 import { checkSimpleValue, isEmptyValue, valueText } from './typed';
@@ -388,7 +389,8 @@ export function typedDisplayLines(
       kind: 'value',
       key,
       label,
-      text: cellText(value),
+      // A tag set shows the tag names, as the chips and the readers do (the stored value holds ids).
+      text: field.type === 'tagSet' ? tagSetText(p, field.set, value) : cellText(value),
       alert: simpleAlert(field, value),
     });
   }

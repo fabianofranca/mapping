@@ -44,7 +44,7 @@ describe('column actions — one undo entry each', () => {
     const { store, actions } = setup(withRows());
     expect(actions.addColumn(HOLDER, FIELD).ok).toBe(true);
     const list = ann(current(store)).columns?.[FIELD] ?? [];
-    expect(list.map((c) => c.name)).toEqual(['name', 'qty', 'Coluna 3']);
+    expect(list.map((c) => c.name)).toEqual(['name', 'qty', 'Column 3']);
     expect(undoDepth(store)).toBe(1);
     store.undo();
     expect(ann(current(store)).columns).toBeUndefined();

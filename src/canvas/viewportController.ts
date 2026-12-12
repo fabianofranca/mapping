@@ -97,11 +97,14 @@ export class ViewportController {
     );
   }
 
-  /** Fits `rect` (canvas) with the `fitAll` margin, without going past the zoom limits. */
-  fitTo(rect: Rect): void {
+  /**
+   * Fits `rect` (canvas) with the `fitAll` margin, without going past the zoom limits; `reserveBottom` pixels at the
+   * foot stay free (the minimap), so the rect's corner handles are not under it.
+   */
+  fitTo(rect: Rect, reserveBottom = 0): void {
     const size = this.readSize();
     if (size.width === 0) return;
-    this.viewport.value = fitRect(rect, size);
+    this.viewport.value = fitRect(rect, size, FIT_PADDING, reserveBottom);
   }
 
   /**

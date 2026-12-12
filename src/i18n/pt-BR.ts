@@ -1285,6 +1285,7 @@ export const ptBR: Dictionary = {
   'typed.columnActions': 'Ações da coluna {name}',
   'typed.columnRename': 'Renomear…',
   'typed.columnRenameTitle': 'Renomear coluna',
+  'typed.columnDefaultName': 'Coluna',
   'typed.columnNameLabel': 'Nome da coluna',
   'typed.columnNameInvalid': 'O nome está vazio ou já é usado por outra coluna.',
   'typed.columnType': 'Tipo',

@@ -69,16 +69,24 @@ export function panBy(v: Viewport, dx: number, dy: number): Viewport {
   return { x: v.x + dx, y: v.y + dy, scale: v.scale };
 }
 
-/** Frames `rect` (canvas) in a screen of size `size`, centered. */
-export function fitRect(rect: Rect, size: Size, padding = FIT_PADDING): Viewport {
+/**
+ * Frames `rect` (canvas) in a screen of size `size`, centered. `reserveBottom` screen pixels at the foot stay free
+ * (the minimap sits there): the frame is centered in what is left above them.
+ */
+export function fitRect(
+  rect: Rect,
+  size: Size,
+  padding = FIT_PADDING,
+  reserveBottom = 0,
+): Viewport {
   const availW = Math.max(1, size.width - 2 * padding);
-  const availH = Math.max(1, size.height - 2 * padding);
+  const availH = Math.max(1, size.height - 2 * padding - reserveBottom);
   const w = Math.max(rect.width, 1e-9);
   const h = Math.max(rect.height, 1e-9);
   const scale = clampZoom(Math.min(availW / w, availH / h));
   return {
     x: size.width / 2 - (rect.x + rect.width / 2) * scale,
-    y: size.height / 2 - (rect.y + rect.height / 2) * scale,
+    y: (size.height - reserveBottom) / 2 - (rect.y + rect.height / 2) * scale,
     scale,
   };
 }
