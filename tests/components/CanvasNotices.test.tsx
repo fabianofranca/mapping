@@ -119,6 +119,17 @@ describe('CanvasNotices — top of the canvas', () => {
     expect(container.querySelector('.canvas-overlay-foot')).toBeNull();
   });
 
+  it('a suspended session (a branch switch) shows no "newer version" notice (finding V.1)', async () => {
+    const harness = createHarness(sampleProject());
+    mount(harness);
+    expect(screen.queryByText(t('editor.readOnlyNotice'))).toBeNull();
+    await act(async () => {
+      await harness.context.session.suspend();
+    });
+    expect(harness.context.session.store.readOnly.value).toBe(true);
+    expect(screen.queryByText(t('editor.readOnlyNotice'))).toBeNull();
+  });
+
   it('a History view shows no "newer version" notice: the History bar already says it is read-only', () => {
     const harness = createHarness(sampleProject(), true);
     const history = {

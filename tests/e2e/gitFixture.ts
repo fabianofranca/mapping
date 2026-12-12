@@ -510,3 +510,66 @@ export async function copyRepoToDisk(page: Page): Promise<string> {
 export function removeDisk(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
 }
+
+/**
+ * A repository with a second local branch to switch to (stage #5063, BR4). Commits, oldest first:
+ *   B "First version" (main): Door and Handle
+ *   G "Gate" (main): Door → Gate
+ *   R "Readme only" (branch `docs`, from G): a README at the root, the project untouched
+ * The current branch is `main` at G. Switching to `docs` changes no file of the project, so an
+ * uncommitted change in `projeto/mapping.json` can be taken along. With `dirty`, the open
+ * project is G plus an uncommitted rename (Gate → Gate 2); otherwise it is G as committed.
+ */
+export function buildSwitchFixture(dirty: boolean): GitFixture {
+  const base = baseProject();
+  const main = renameMarking(base, 'M1', 'Gate');
+  const working = dirty ? renameMarking(main, 'M1', 'Gate 2') : main;
+  const root = mkdtempSync(join(tmpdir(), 'mapping-switch-'));
+  const project = join(root, PROJECT_FOLDER);
+  mkdirSync(join(project, 'images'), { recursive: true });
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null',
+    GIT_AUTHOR_NAME: 'Ana',
+    GIT_AUTHOR_EMAIL: 'ana@example.com',
+    GIT_COMMITTER_NAME: 'Ana',
+    GIT_COMMITTER_EMAIL: 'ana@example.com',
+  };
+  let tick = 0;
+  const git = (...args: string[]): string => {
+    const date = new Date(Date.parse(NOW) + tick * 60_000).toISOString();
+    return execFileSync('git', args, {
+      cwd: root,
+      env: { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      encoding: 'utf8',
+    }).trim();
+  };
+  const commit = (message: string): string => {
+    tick++;
+    git('add', '-A');
+    git('commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  try {
+    git('init', '-q', '-b', 'main');
+    writeFileSync(
+      join(project, 'images', 'home.png'),
+      blocksPng(800, 600, [240, 240, 240], []),
+    );
+    writeFileSync(join(project, 'mapping.json'), serialize(base));
+    const hashes = [commit('First version')];
+    writeFileSync(join(project, 'mapping.json'), serialize(main));
+    hashes.push(commit('Gate'));
+    git('switch', '-q', '-c', 'docs');
+    writeFileSync(join(root, 'README.md'), '# Docs\n');
+    hashes.push(commit('Readme only'));
+    git('switch', '-q', 'main');
+    git('gc', '-q');
+    const files: FixtureFile[] = [];
+    walk(root, root, files);
+    return { files, hashes, working: serialize(working) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}

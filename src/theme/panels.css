@@ -1902,3 +1902,124 @@ button.tree-toggle:hover {
   padding: 0;
   border: 0;
 }
+
+/* BR4 switch dialogs (stage #5063). */
+.switch-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.switch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.switch-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* BR4 branch picker */
+.branch-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: var(--size-change-popover);
+  max-width: var(--size-dialog);
+}
+
+.branch-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.branch-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.branch-section-title {
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.branch-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.branch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--size-touch);
+  border-radius: var(--radius-sm);
+}
+
+.branch-row:hover,
+.branch-row:focus-within {
+  background: var(--color-selection);
+}
+
+.branch-row[data-branch-current] .branch-row-name {
+  font-weight: 600;
+}
+
+.branch-row-main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  font: var(--t-text);
+  color: var(--color-text);
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.branch-row-main[aria-disabled='true'] {
+  cursor: default;
+}
+
+.branch-row-name {
+  overflow-wrap: anywhere;
+}
+
+.branch-row-hash,
+.branch-row-counts {
+  font: var(--t-text-small);
+}
+
+.branch-row-tag {
+  padding: 0 var(--space-1);
+  font: var(--t-text-small);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.history-switch-progress {
+  font: var(--t-text-small);
+}
+
+/* BR5 delete branch dialogs and the deleted notice (stage #5063). */
+.switch-dialog [data-delete-tip] {
+  user-select: all;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

@@ -309,3 +309,106 @@ export function readConfigSettings(text: string): ConfigSettings {
     mappingMergeDriver: string('merge', 'mapping', 'driver'),
   };
 }
+
+// ---- branch sections (decisions 20 and 21 of stage #5063) --------------------------------------
+
+/** A subsection name as git writes it: `\` and `"` escaped. */
+const escapeSubsection = (name: string): string =>
+  name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+
+/** The lines of `text`, each with its line ending kept. */
+function configLines(text: string): string[] {
+  return text.split(/(?<=\n)/);
+}
+
+const startsSection = (line: string): boolean => line.trimStart().startsWith('[');
+
+/**
+ * The line ranges `[from, to)` of every section whose header is exactly `[branch "<name>"]` (the
+ * name matched in case, the section word `branch` as git writes it). A section runs to the next
+ * header; a value continued with a trailing `\` never starts one.
+ */
+function branchSectionRanges(lines: readonly string[], name: string): [number, number][] {
+  const header = new RegExp(
+    `^[ \\t]*\\[[Bb][Rr][Aa][Nn][Cc][Hh] "${escapeSubsection(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\][ \\t]*(?:[#;].*)?$`,
+  );
+  const ranges: [number, number][] = [];
+  let open: number | null = null;
+  let continued = false;
+  lines.forEach((line, i) => {
+    if (!continued && startsSection(line)) {
+      if (open !== null) ranges.push([open, i]);
+      open = header.test(line.replace(/\r?\n$/, '')) ? i : null;
+    }
+    continued = /\\\r?\n?$/.test(line) && !/\\\\\r?\n?$/.test(line);
+  });
+  if (open !== null) ranges.push([open, lines.length]);
+  return ranges;
+}
+
+/**
+ * `text` with every `[branch "<name>"]` section dropped (header, keys and the comments and blanks
+ * up to the next header), every other byte kept, and the removed text (`null` when there was none),
+ * which Undo of a delete puts back.
+ */
+export function withoutBranchSection(
+  text: string,
+  name: string,
+): { readonly text: string; readonly removed: string | null } {
+  const lines = configLines(text);
+  const ranges = branchSectionRanges(lines, name);
+  if (ranges.length === 0) return { text, removed: null };
+  const drop = new Set<number>();
+  for (const [from, to] of ranges) for (let i = from; i < to; i++) drop.add(i);
+  return {
+    text: lines.filter((_, i) => !drop.has(i)).join(''),
+    removed: lines.filter((_, i) => drop.has(i)).join(''),
+  };
+}
+
+/**
+ * `text` with `[branch "<name>"]` (`remote` and `merge`, tab-indented) appended; an earlier section
+ * of that exact header is dropped first, so the keys are never doubled. A section with the name in
+ * another case, or a subsection of another remote, is not touched.
+ */
+export function withBranchSection(
+  text: string,
+  name: string,
+  remote: string,
+  merge: string,
+): string {
+  const base = withoutBranchSection(text, name).text;
+  const sep = base === '' || base.endsWith('\n') ? '' : '\n';
+  return `${base}${sep}[branch "${escapeSubsection(name)}"]\n\tremote = ${remote}\n\tmerge = ${merge}\n`;
+}
+
+/**
+ * The `merge` value a branch created from `<remote>/<name>` tracks (`refs/heads/<name>`), only when
+ * the remote's fetch refspec maps `refs/heads/*` to `refs/remotes/<remote>/*` as git's default does;
+ * `null` for any other refspec (the switch refuses with `git switch --track`, decision 20).
+ */
+export function trackingMerge(
+  config: GitConfig,
+  remote: string,
+  name: string,
+): string | null {
+  const wanted = `refs/heads/*:refs/remotes/${remote}/*`;
+  const specs = config.getAll('remote', remote, 'fetch');
+  const mapped = specs.some(
+    (spec) => spec !== null && spec.replace(/^\+/, '') === wanted,
+  );
+  return mapped ? `refs/heads/${name}` : null;
+}
+
+/**
+ * `.git/config` as text, or `null` when it is not valid UTF-8: the edits below work on text, so a
+ * file that would not round-trip is refused instead of having its other bytes replaced.
+ */
+export function decodeConfig(bytes: Uint8Array | null): string | null {
+  if (bytes === null) return '';
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}

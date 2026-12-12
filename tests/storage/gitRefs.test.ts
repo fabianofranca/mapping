@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { inflateSync } from 'node:zlib';
@@ -6,10 +8,12 @@ import { replaceFile, updateRef } from '../../src/storage/git/gitFiles';
 import type { DirectoryHandleLike } from '../../src/storage/folder';
 import {
   createBranch,
+  deleteRef,
   moveBranch,
   readHeadFresh,
   readRefFresh,
   reflogLine,
+  switchHead,
   type RefWriteOptions,
 } from '../../src/storage/git/refs';
 import { openGitRepo, type GitRepo } from '../../src/storage/git/repo';
@@ -561,5 +565,130 @@ describe('moveBranch and HEAD.lock', () => {
     );
     expect(result).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
     expect(await readRefFresh(repo.gitDir, 'refs/heads/other')).toBe(second);
+  });
+});
+
+describe('switchHead against real git', () => {
+  it('points HEAD at the branch with git’s checkout line in logs/HEAD, leaving the branch’s reflog alone', async () => {
+    const { fixture, root, repo, first } = await setup((f) => {
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const from = await repo.readHead();
+    const result = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from,
+      options: OPTIONS,
+    });
+    expect(result).toEqual({ ok: true, value: undefined });
+    await fixture.fromMemory(root);
+    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/other');
+    expect(fixture.git('reflog', '-1').trim()).toMatch(
+      /HEAD@\{0\}: checkout: moving from main to other$/,
+    );
+    expect(await readHeadFresh(repo.gitDir)).toEqual({
+      ref: 'refs/heads/other',
+      hash: first,
+    });
+    expect(() => fixture.git('reflog', 'show', 'other')).not.toThrow();
+  });
+
+  it('names the commit when leaving a detached HEAD', async () => {
+    const { fixture, root, repo, first, second } = await setup((f) => {
+      f.git('checkout', '-q', '--detach', 'HEAD');
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const from = await repo.readHead();
+    expect(from.ref).toBeNull();
+    await switchHead(repo.gitDir, { name: 'other', hash: first, from, options: OPTIONS });
+    await fixture.fromMemory(root);
+    expect(fixture.git('reflog', '-1', '--format=%gs').trim()).toBe(
+      `checkout: moving from ${second} to other`,
+    );
+  });
+
+  it('refuses ref-moved when HEAD is not what the app read, and locked for HEAD.lock', async () => {
+    const { root, repo, first, second } = await setup((f) => {
+      f.git('branch', 'other', 'HEAD~1');
+    });
+    const moved = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from: { ref: 'refs/heads/main', hash: first },
+      options: OPTIONS,
+    });
+    expect(moved).toEqual({ ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } });
+    await replaceFile(repo.gitDir, 'HEAD.lock', new Uint8Array());
+    const locked = await switchHead(repo.gitDir, {
+      name: 'other',
+      hash: first,
+      from: { ref: 'refs/heads/main', hash: second },
+      options: OPTIONS,
+    });
+    expect(locked).toEqual({ ok: false, refusal: { kind: 'locked', file: 'HEAD.lock' } });
+    expect(root).toBeDefined();
+    expect(await readHeadFresh(repo.gitDir)).toEqual({
+      ref: 'refs/heads/main',
+      hash: second,
+    });
+  });
+});
+
+describe('deleteRef', () => {
+  it('removes a loose ref, its reflog and the folders it leaves empty, never refs/heads', async () => {
+    const { fixture, root, first } = await setup((f) =>
+      f.git('branch', 'a/b/c', 'HEAD~1'),
+    );
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect(await deleteRef(git, 'refs/heads/a/b/c', first)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    await fixture.fromMemory(root);
+    expect(fixture.git('for-each-ref', 'refs/heads/a').trim()).toBe('');
+    expect(existsSync(join(fixture.dir, '.git', 'refs/heads/a'))).toBe(false);
+    expect(existsSync(join(fixture.dir, '.git', 'logs/refs/heads/a'))).toBe(false);
+    expect(existsSync(join(fixture.dir, '.git', 'refs/heads'))).toBe(true);
+    fixture.git('fsck', '--strict', '--no-dangling');
+  });
+
+  it('removes only its own line (and peel line) from packed-refs, every other byte kept', async () => {
+    const { fixture, root, first } = await setup((f) => {
+      f.git('branch', 'gone', 'HEAD~1');
+      f.git('branch', 'stay', 'HEAD');
+      f.git('tag', '-a', '-m', 'v', 'v1', 'HEAD~1');
+      f.git('pack-refs', '--all', '--prune');
+    });
+    const before = readFileSync(join(fixture.dir, '.git', 'packed-refs'), 'utf8');
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect((await deleteRef(git, 'refs/heads/gone', first)).ok).toBe(true);
+    await fixture.fromMemory(root);
+    const after = readFileSync(join(fixture.dir, '.git', 'packed-refs'), 'utf8');
+    expect(after).toBe(
+      before
+        .split('\n')
+        .filter((line) => !line.endsWith(' refs/heads/gone'))
+        .join('\n'),
+    );
+    expect(fixture.git('rev-parse', 'v1^{}').trim()).toBe(first);
+  });
+
+  it('refuses ref-moved when the ref is not the expected one, and locked on its own lock', async () => {
+    const { root, second } = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
+    const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
+    expect(await deleteRef(git, 'refs/heads/x', second)).toEqual({
+      ok: false,
+      refusal: { kind: 'ref-moved', ref: 'refs/heads/x' },
+    });
+    const heads = (await git.getDirectoryHandle('refs')).getDirectoryHandle(
+      'heads',
+    ) as unknown as Promise<DirectoryHandleLike>;
+    await (
+      await (await heads).getFileHandle('x.lock', { create: true })
+    ).createWritable();
+    expect(await deleteRef(git, 'refs/heads/x', second)).toEqual({
+      ok: false,
+      refusal: { kind: 'locked', file: 'refs/heads/x.lock' },
+    });
   });
 });

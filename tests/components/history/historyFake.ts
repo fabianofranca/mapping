@@ -9,6 +9,7 @@ import type {
   HistorySelection,
   RowSummary,
   MergeInProgressState,
+  SwitchProgress,
   UncommittedState,
   WriteAccess,
 } from '../../../src/store/gitHistory';
@@ -76,6 +77,7 @@ export interface FakeHistory extends GitHistory {
     writeAccess(value: WriteAccess): void;
     canWrite(value: boolean): void;
     mergeInProgress(value: MergeInProgressState | null): void;
+    switching(value: SwitchProgress | null): void;
   };
   readonly spies: {
     connect: ReturnType<typeof vi.fn>;
@@ -87,6 +89,12 @@ export interface FakeHistory extends GitHistory {
     selectChanges: ReturnType<typeof vi.fn>;
     clearSelection: ReturnType<typeof vi.fn>;
     createBranch: ReturnType<typeof vi.fn>;
+    planSwitch: ReturnType<typeof vi.fn>;
+    switchBranch: ReturnType<typeof vi.fn>;
+    planDelete: ReturnType<typeof vi.fn>;
+    deleteBranch: ReturnType<typeof vi.fn>;
+    undoDelete: ReturnType<typeof vi.fn>;
+    branchRowInfo: ReturnType<typeof vi.fn>;
     commitPlan: ReturnType<typeof vi.fn>;
     commit: ReturnType<typeof vi.fn>;
     mergeRowInfo: ReturnType<typeof vi.fn>;
@@ -117,6 +125,7 @@ export function fakeHistory(
   const writeAccess = signal<WriteAccess>('prompt');
   const canWrite = signal(true);
   const mergeInProgress = signal<MergeInProgressState | null>(null);
+  const switching = signal<SwitchProgress | null>(null);
   const endedMerges = signal<ReadonlySet<string>>(new Set());
   const branchActionsBlocked = computed(() => mergeInProgress.value !== null);
   const spies = {
@@ -131,6 +140,12 @@ export function fakeHistory(
     createBranch: vi.fn(() =>
       Promise.resolve({ status: 'created', name: 'x', switched: true }),
     ),
+    planSwitch: vi.fn(() => Promise.resolve({ status: 'error' })),
+    switchBranch: vi.fn(() => Promise.resolve({ status: 'error' })),
+    planDelete: vi.fn(() => Promise.resolve({ status: 'error' })),
+    deleteBranch: vi.fn(() => Promise.resolve({ status: 'error' })),
+    undoDelete: vi.fn(() => Promise.resolve({ status: 'error' })),
+    branchRowInfo: vi.fn(() => Promise.resolve(null)),
     commitPlan: vi.fn(() => Promise.resolve(DEFAULT_PLAN)),
     commit: vi.fn(() =>
       Promise.resolve({ status: 'committed', hash: HASHES[0], branch: 'main' }),
@@ -162,6 +177,7 @@ export function fakeHistory(
     mergeInProgress,
     endedMerges,
     branchActionsBlocked,
+    switching,
     repo: () => null,
     idle: () => Promise.resolve(),
     dispose: () => {},
@@ -180,6 +196,7 @@ export function fakeHistory(
       branches: (v: BranchList) => (branches.value = v),
       writeAccess: (v: WriteAccess) => (writeAccess.value = v),
       canWrite: (v: boolean) => (canWrite.value = v),
+      switching: (v: SwitchProgress | null) => (switching.value = v),
       mergeInProgress: (v: MergeInProgressState | null) => {
         const was = mergeInProgress.value?.proposalId ?? null;
         if (was !== null && was !== (v?.proposalId ?? null)) {
