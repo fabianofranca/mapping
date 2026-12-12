@@ -552,6 +552,11 @@ export const ptBR: Dictionary = {
   'invariant.style-name-empty': 'estilo com nome vazio',
   'invariant.style-name-untrimmed': 'nome de estilo com espaços nas pontas',
   'invariant.style-duplicate-name': 'nome de estilo repetido no tipo',
+  'invariant.columns-id': 'coluna personalizada com id vazio, reservado ou repetido',
+  'invariant.columns-name':
+    'coluna personalizada com nome vazio, com espaços nas pontas ou repetido',
+  'invariant.columns-fixed-missing':
+    'colunas personalizadas sem uma coluna fixa do campo',
   'invariant.style-row-id': 'linha de tabela do estilo sem id único',
   'invariant.style-ref-value': 'estilo define um campo de referência',
   'invariant.style-missing': 'o estilo não existe',
@@ -624,6 +629,10 @@ export const ptBR: Dictionary = {
   'spec.impact.op.renameField': 'Renomear o campo {from} → {to} em {type}',
   'spec.impact.op.removeField': 'Remover o campo {field} em {type}',
   'spec.impact.op.addField': 'Campo adicionado: {type}.{field}',
+  'spec.impact.op.customColumns':
+    'Transformar {field} em {type} em colunas livres ({columns})',
+  'spec.impact.op.sectionRows':
+    'Transformar as linhas de {field} em {type} que começam com {prefix} em seções',
   'spec.impact.op.mapValues': 'Mapear valores de {field} em {type}: {pairs}',
   'spec.impact.op.fillField': 'Preencher {field} em {type} com {value}',
   'spec.impact.op.copyField': 'Copiar {from} para {to} em {type}',
@@ -1276,6 +1285,7 @@ export const ptBR: Dictionary = {
   'issue.required-empty': 'obrigatório vazio',
   'issue.invalid-value': 'valor incompatível com o tipo',
   'issue.unknown-option': 'opção inexistente',
+  'issue.column-type': 'célula que não cabe no tipo da coluna',
   'issue.unknown-field': 'chave que não existe no tipo',
   'issue.unknown-type': 'tipo inexistente',
   'issue.layer-mismatch': 'fora da camada do seu tipo',

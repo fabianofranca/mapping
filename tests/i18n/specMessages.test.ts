@@ -260,6 +260,133 @@ const change = { overrides: 'spacing.scale', reason: 'R.' };
 
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
+  // Stage #5100, A1: custom table columns (`customColumns`, `sections`, `fixed`).
+  [
+    'spec.customColumnType',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'color' }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.requiredNotFixed',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'string', required: true }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.fixedNeedsCustomColumns',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'table', columns: [{ key: 'c', type: 'string', fixed: true }] },
+      ])
+    ),
+  ],
+  [
+    'spec.customColumnsNested',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          columns: [
+            {
+              key: 'c',
+              type: 'table',
+              customColumns: true,
+              columns: [{ key: 'd', type: 'string' }],
+            },
+          ],
+        },
+      ])
+    ),
+  ],
+  // Stage #5100, B1: the field resources of formatVersion 41.
+  [
+    'spec.swatchesOnlyColor',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'string', swatches: ['#112233'] }])
+    ),
+  ],
+  [
+    'spec.swatchesCount',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: [] }])
+    ),
+  ],
+  [
+    'spec.swatchesRepeated',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: ['#112233', '#112233'] }])
+    ),
+  ],
+  [
+    'spec.notAColor',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: ['red'] }])
+    ),
+  ],
+  [
+    'spec.visibleWhenAnyList',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'enum', options: ['x', 'y'] },
+        { key: 'b', type: 'string', visibleWhen: { $any: [] } },
+      ])
+    ),
+  ],
+  [
+    'spec.visibleWhenAnyNested',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'enum', options: ['x', 'y'] },
+        { key: 'b', type: 'string', visibleWhen: { $any: [{ $any: [{ a: 'x' }] }] } },
+      ])
+    ),
+  ],
+  [
+    'spec.visibleWhenStyleBoolean',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'b', type: 'string', visibleWhen: { $style: 'yes' } }])
+    ),
+  ],
+  [
+    'spec.visibleWhenInnerKey',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          fields: [{ key: 'i', type: 'string', visibleWhen: { $style: true } }],
+        },
+      ])
+    ),
+  ],
   ['spec.colorInvalid', (s) => (layer(s).color = 'red')],
   ['spec.tagInvalid', (s) => (field(s).tags = ['A B'])],
   ['spec.keyInvalid', (s) => (field(s).key = 'a b')],
@@ -1200,6 +1327,53 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) => (
       tableOf(s),
       steps({ op: 'map-values', type: 't', field: 'tb.c', values: { a: 'b' } })(s)
+    ),
+  ],
+  [
+    'spec.migrationNotCustomColumns',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({ op: 'custom-columns', type: 't', field: 'tb', columns: ['gone'] })(s)
+    ),
+  ],
+  [
+    'spec.migrationNotSections',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({
+        op: 'section-rows',
+        type: 't',
+        field: 'tb',
+        column: 'c',
+        prefix: '## ',
+      })(s)
+    ),
+  ],
+  [
+    'spec.migrationColumnRepeated',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'tb',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'string' }],
+        },
+      ]),
+      steps({ op: 'custom-columns', type: 't', field: 'tb', columns: ['gone', 'gone'] })(
+        s,
+      )
+    ),
+  ],
+  [
+    'spec.migrationFieldTopLevel',
+    (s) => (
+      (s.formatVersion = 41),
+      tableOf(s),
+      steps({ op: 'custom-columns', type: 't', field: 'tb.c', columns: ['gone'] })(s)
     ),
   ],
   [

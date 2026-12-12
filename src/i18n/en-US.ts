@@ -550,6 +550,9 @@ export const enUS = {
   'invariant.style-name-empty': 'style with an empty name',
   'invariant.style-name-untrimmed': 'style name with spaces at the ends',
   'invariant.style-duplicate-name': 'duplicate style name in the type',
+  'invariant.columns-id': 'custom column with an empty, reserved or repeated id',
+  'invariant.columns-name': 'custom column with an empty, untrimmed or repeated name',
+  'invariant.columns-fixed-missing': 'custom columns without a fixed column of the field',
   'invariant.style-row-id': 'style table row without a unique id',
   'invariant.style-ref-value': 'style sets a reference field',
   'invariant.style-missing': 'the style does not exist',
@@ -622,6 +625,10 @@ export const enUS = {
   'spec.impact.op.renameField': 'Rename field {from} → {to} in {type}',
   'spec.impact.op.removeField': 'Remove field {field} in {type}',
   'spec.impact.op.addField': 'Field added: {type}.{field}',
+  'spec.impact.op.customColumns':
+    'Turn {field} in {type} into custom columns ({columns})',
+  'spec.impact.op.sectionRows':
+    'Turn the rows of {field} in {type} that start with {prefix} into sections',
   'spec.impact.op.mapValues': 'Map values of {field} in {type}: {pairs}',
   'spec.impact.op.fillField': 'Fill {field} in {type} with {value}',
   'spec.impact.op.copyField': 'Copy {from} to {to} in {type}',
@@ -1269,6 +1276,7 @@ export const enUS = {
   'issue.required-empty': 'required and empty',
   'issue.invalid-value': 'value does not match the type',
   'issue.unknown-option': 'option does not exist',
+  'issue.column-type': 'cell that does not fit the column type',
   'issue.unknown-field': 'key does not exist in the type',
   'issue.unknown-type': 'type does not exist',
   'issue.layer-mismatch': 'outside the layer of its type',

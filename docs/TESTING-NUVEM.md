@@ -132,7 +132,7 @@ The full round (R0 to R125) runs in **simultaneous sessions, one per block of th
 | Block | Scripts, in the order of the guide                                                                                          | Steps |
 | ----- | --------------------------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56, R74, R75, R85, R103, R105 and R125 | 264   |
-| 2     | R0, section 6, R25, R52, R68, R79, R87, R93, R104, R112, R113, R100, R109, R107, R116, R114 and R115                        | 225   |
+| 2     | R0, section 6, R25, R52, R68, R79, R87, R93, R104, R112, R113, R100, R109, R107, R116, R114 and R115                        | 226   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78, R77, R96, R111 and R120                                              | 236   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54, R91, R92, R99, R94, R122 and visual pass     | 251   |
 | 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R81, R95, R102, R108 and R123                                             | 234   |

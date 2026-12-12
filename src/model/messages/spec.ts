@@ -113,6 +113,13 @@ export const specMessages = {
   'spec.innerNoTags': 'a field inside a table has no tags; use "tags" on the table',
   'spec.innerTypeNotAllowed': '"{type}" is not allowed inside an object',
   'spec.linkedRefNotInnerField': '"{key}" is not a field of the object',
+  // Custom table columns (`customColumns`, `sections`, `fixed`)
+  'spec.customColumnType':
+    'a column of a table with customColumns is a string or a number, not "{type}"',
+  'spec.requiredNotFixed': 'only a fixed column can be required',
+  'spec.fixedNeedsCustomColumns':
+    'only allowed on a column of a table with customColumns',
+  'spec.customColumnsNested': 'only allowed on a top-level table',
   'spec.rowLabelRequired': 'required in a table with tags',
   'spec.rowLabelNotStringColumn': '"{key}" must be a string column of the table',
   // Instantiation code (`code`)
@@ -164,12 +171,29 @@ export const specMessages = {
   'spec.fieldGroupEmpty': 'the field group "{group}" has no field',
   'spec.fieldGroupIdInvalid': 'invalid field group id; use [a-z0-9-]+',
   'spec.topLevelOnly': 'only valid on a field, not on a table column',
+  // Field resources (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, stage #5100)
+  'spec.swatchesOnlyColor': 'only allowed in a color field or column',
+  'spec.swatchesCount': 'must list 1 to {max} colors',
+  'spec.swatchesRepeated': '"{value}" is repeated',
+  'spec.migrationNotCustomColumns':
+    'field "{key}" of type "{typeId}" must be a table with "customColumns" in this version',
+  'spec.migrationNotSections':
+    'field "{key}" of type "{typeId}" must be a table with "sections" in this version',
+  'spec.migrationColumnRepeated': 'column "{key}" is already listed in this step',
+  'spec.migrationFieldTopLevel':
+    '"{key}" is not a top-level field: custom-columns and section-rows only apply to a top-level table',
+  'spec.notAColor': '"{value}" is not a #RRGGBB color',
   'spec.visibleWhenUnknownField': 'the field "{key}" does not exist in the type',
   'spec.visibleWhenSelf': "a field's visibleWhen cannot cite the field itself",
   'spec.visibleWhenOwnGroup':
     "a group's visibleWhen cannot cite a field of the group: {key}",
   'spec.visibleWhenFieldType':
     'visibleWhen only cites enum, string or number fields: "{key}" is {type}',
+  'spec.visibleWhenInnerKey':
+    '"{key}" is not allowed in the visibleWhen of an inner field of an object',
+  'spec.visibleWhenAnyList': '"$any" must be a list of one or more conditions',
+  'spec.visibleWhenAnyNested': '"$any" cannot be inside another "$any"',
+  'spec.visibleWhenStyleBoolean': '"$style" must be true or false',
   'spec.visibleWhenRequired':
     'a required field cannot be hidden: remove required or visibleWhen',
   'spec.docShape': 'must be text (a package file) or an object { repo, path }',
@@ -217,7 +241,7 @@ export const specMessages = {
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
   'spec.migrationOpInvalid':
-    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
+    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
   'spec.copyFieldWhenKind':
