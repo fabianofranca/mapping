@@ -29,7 +29,13 @@ export type EditorDialog =
   | { readonly kind: 'help'; readonly section?: string }
   | { readonly kind: 'specs' }
   /** The style and icon configuration window of one specialization (stage #4147, TS8); `typeId` opens it on that type. */
-  | { readonly kind: 'specConfig'; readonly specId: string; readonly typeId?: string }
+  | {
+      readonly kind: 'specConfig';
+      readonly specId: string;
+      readonly typeId?: string;
+      /** The Tags tab, on this set (stage #5100, C4). */
+      readonly tagSet?: string;
+    }
   /** New container (Library stage, B3). */
   | { readonly kind: 'container' }
   /** `section`: where Settings opens (decision 32 of #4378: the Shared folder section). */

@@ -1,6 +1,12 @@
 import {
   assignTag,
   createTag,
+  deleteTag,
+  mergeTags,
+  recolorTag,
+  renameTag,
+  setTagDescription,
+  setTagIcon,
   typeOfAnnotation,
   unassignTag,
   type Annotation,
@@ -9,8 +15,8 @@ import {
 import { isTagIdList } from '../model/fieldValues';
 import type { ActionResult, ProjectStore } from './history';
 
-// Tag actions (stage #5100, C3, decisions 28 and 29): create a tag, assign and unassign one. Each action is one history
-// entry (`store.apply`); the rules live in `src/model/tags.ts`.
+// Tag actions (stage #5100, C3 and C4, decisions 28 to 30): create, assign, unassign, rename (merging onto an existing
+// name), merge, recolor, icon, description and delete. Each action is one history entry (`store.apply`); the rules live in `src/model/tags.ts`.
 
 export interface TagActions {
   /** Creates a tag in the set with the next free color (decision 28); returns its id. */
@@ -25,6 +31,17 @@ export interface TagActions {
     fieldKey: string,
     name: string,
   ): ActionResult<string>;
+  /** Renames the tag; a name another tag of the set has merges the two (the app asks first, decision 30). */
+  renameTag(tagId: string, name: string): ActionResult;
+  /** The tag `fromId` leaves the set and its markings take `intoId`. */
+  mergeTags(fromId: string, intoId: string): ActionResult;
+  recolorTag(tagId: string, color: string): ActionResult;
+  /** Sets the tag's icon, or removes it with `null`. */
+  setTagIcon(tagId: string, icon: string | null): ActionResult;
+  /** Sets the tag's description; `null` or empty removes it. */
+  setTagDescription(tagId: string, description: string | null): ActionResult;
+  /** Removes the tag from the list and from every value (the app confirms with the count). */
+  deleteTag(tagId: string): ActionResult;
 }
 
 export interface TagActionDeps {
@@ -44,6 +61,13 @@ export function createTagActions({ store, newId }: TagActionDeps): TagActions {
         const set = setOfField(p, annotationId, fieldKey);
         return assignTag(createTag(p, { id, set, name }), annotationId, fieldKey, id);
       }),
+    renameTag: (tagId, name) => store.apply((p) => renameTag(p, tagId, name)),
+    mergeTags: (fromId, intoId) => store.apply((p) => mergeTags(p, fromId, intoId)),
+    recolorTag: (tagId, color) => store.apply((p) => recolorTag(p, tagId, color)),
+    setTagIcon: (tagId, icon) => store.apply((p) => setTagIcon(p, tagId, icon)),
+    setTagDescription: (tagId, description) =>
+      store.apply((p) => setTagDescription(p, tagId, description)),
+    deleteTag: (tagId) => store.apply((p) => deleteTag(p, tagId)),
   };
 
   /** Runs `op` as one history entry with a fresh id and returns the id. */
