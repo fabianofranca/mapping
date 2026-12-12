@@ -117,12 +117,17 @@ describe('placeholder', () => {
     });
   });
 
-  it.each(['card', 'size', 'tint', 'obj', 'rows'])('is refused on the %s field', (key) => {
-    const spec = base();
-    field(spec, key).placeholder = 'x';
-    const index = fields(spec).findIndex((f) => f.key === key);
-    expect(issues(spec).map((i) => i.path)).toContain(`${FIELDS}[${index}].placeholder`);
-  });
+  it.each(['card', 'size', 'tint', 'obj', 'rows'])(
+    'is refused on the %s field',
+    (key) => {
+      const spec = base();
+      field(spec, key).placeholder = 'x';
+      const index = fields(spec).findIndex((f) => f.key === key);
+      expect(issues(spec).map((i) => i.path)).toContain(
+        `${FIELDS}[${index}].placeholder`,
+      );
+    },
+  );
 
   it('is refused on a table column and on an inner field of an object', () => {
     const column = base();
@@ -210,7 +215,11 @@ describe('visibleWhen $any and $style: validation', () => {
   it('accepts them on a field group', () => {
     const spec = base();
     type(spec).fieldGroups = [
-      { id: 'look', name: 'Look', visibleWhen: { $any: [{ card: 'dark' }, { $style: true }] } },
+      {
+        id: 'look',
+        name: 'Look',
+        visibleWhen: { $any: [{ card: 'dark' }, { $style: true }] },
+      },
       { id: 'more', name: 'More', visibleWhen: { $style: false } },
     ];
     field(spec, 'tint').group = 'look';
@@ -252,7 +261,10 @@ describe('visibleWhen $any and $style: validation', () => {
     for (const [value, path] of cases) {
       const spec = base();
       field(spec, 'text').visibleWhen = { $any: value };
-      expect(issues(spec).map((i) => i.path), JSON.stringify(value)).toContain(path);
+      expect(
+        issues(spec).map((i) => i.path),
+        JSON.stringify(value),
+      ).toContain(path);
     }
   });
 
@@ -336,7 +348,9 @@ describe('visibleWhen $any and $style: the resolver', () => {
   });
 
   it('$any holds when any item holds; each item reads its keys as all of them', () => {
-    const when: SpecVisibleWhen = { $any: [{ card: ['dark', 'compact'] }, { $style: true }] };
+    const when: SpecVisibleWhen = {
+      $any: [{ card: ['dark', 'compact'] }, { $style: true }],
+    };
     const type = withWhen(when);
     expect(fieldDisplay(type, { card: 'dark' }, new Set(), false).hidden).toEqual([]);
     expect(fieldDisplay(type, { card: 'light' }, new Set(), false).hidden).toEqual([
@@ -348,23 +362,29 @@ describe('visibleWhen $any and $style: the resolver', () => {
   it('$any next to another key means all of them', () => {
     const when: SpecVisibleWhen = { size: 1, $any: [{ card: 'dark' }, { $style: true }] };
     const type = {
-      fields: [card, { key: 'size', type: 'number', default: 1 }, { ...text, visibleWhen: when }],
+      fields: [
+        card,
+        { key: 'size', type: 'number', default: 1 },
+        { ...text, visibleWhen: when },
+      ],
     };
     expect(fieldDisplay(type, { card: 'dark' }, new Set(), false).hidden).toEqual([]);
-    expect(fieldDisplay(type, { card: 'dark', size: 2 }, new Set(), true).hidden).toEqual([
-      'text',
-    ]);
+    expect(fieldDisplay(type, { card: 'dark', size: 2 }, new Set(), true).hidden).toEqual(
+      ['text'],
+    );
   });
 
   it('a group condition with $style hides the group and its fields', () => {
     const groupType = {
       fields: [{ ...text, group: 'g' }],
-      fieldGroups: [{ id: 'g', name: 'G', visibleWhen: { $style: true } as SpecVisibleWhen }],
+      fieldGroups: [
+        { id: 'g', name: 'G', visibleWhen: { $style: true } as SpecVisibleWhen },
+      ],
     };
     expect(fieldDisplay(groupType, {}, new Set(), false).items).toEqual([]);
-    expect(fieldDisplay(groupType, {}, new Set(), true).items.map((i) => i.kind)).toEqual([
-      'group',
-    ]);
+    expect(fieldDisplay(groupType, {}, new Set(), true).items.map((i) => i.kind)).toEqual(
+      ['group'],
+    );
   });
 
   it('conditionHolds and shownAt take whether the annotation has a style', () => {

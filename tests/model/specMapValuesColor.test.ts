@@ -138,7 +138,9 @@ describe('map-values into a color field: validation', () => {
 describe('map-values into a color field: the version contract', () => {
   const previous = libSpec(1);
   const change = (next: Spec) =>
-    diffSpecs(previous, next).find((c) => c.code === 'field-type' && c.fieldKey === 'style')!;
+    diffSpecs(previous, next).find(
+      (c) => c.code === 'field-type' && c.fieldKey === 'style',
+    )!;
 
   it('covers the field-type break of an enum that became a color', () => {
     const next = nextWith(MAP);

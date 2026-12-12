@@ -260,6 +260,75 @@ const change = { overrides: 'spacing.scale', reason: 'R.' };
 
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
+  // Stage #5100, B1: the field resources of formatVersion 41.
+  [
+    'spec.swatchesOnlyColor',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'string', swatches: ['#112233'] }])
+    ),
+  ],
+  [
+    'spec.swatchesCount',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: [] }])
+    ),
+  ],
+  [
+    'spec.swatchesRepeated',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: ['#112233', '#112233'] }])
+    ),
+  ],
+  [
+    'spec.notAColor',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'a', type: 'color', swatches: ['red'] }])
+    ),
+  ],
+  [
+    'spec.visibleWhenAnyList',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'enum', options: ['x', 'y'] },
+        { key: 'b', type: 'string', visibleWhen: { $any: [] } },
+      ])
+    ),
+  ],
+  [
+    'spec.visibleWhenAnyNested',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'enum', options: ['x', 'y'] },
+        { key: 'b', type: 'string', visibleWhen: { $any: [{ $any: [{ a: 'x' }] }] } },
+      ])
+    ),
+  ],
+  [
+    'spec.visibleWhenStyleBoolean',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [{ key: 'b', type: 'string', visibleWhen: { $style: 'yes' } }])
+    ),
+  ],
+  [
+    'spec.visibleWhenInnerKey',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'o',
+          type: 'object',
+          fields: [{ key: 'i', type: 'string', visibleWhen: { $style: true } }],
+        },
+      ])
+    ),
+  ],
   ['spec.colorInvalid', (s) => (layer(s).color = 'red')],
   ['spec.tagInvalid', (s) => (field(s).tags = ['A B'])],
   ['spec.keyInvalid', (s) => (field(s).key = 'a b')],

@@ -1153,7 +1153,8 @@ function checkFieldResources(
   }
   const seen = new Set<string>();
   swatches.forEach((value, i) => {
-    if (typeof value !== 'string') return add(['swatches', i], specMsg('spec.mustBeText'));
+    if (typeof value !== 'string')
+      return add(['swatches', i], specMsg('spec.mustBeText'));
     if (!isColorValue(value)) {
       return add(['swatches', i], specMsg('spec.notAColor', { value }));
     }

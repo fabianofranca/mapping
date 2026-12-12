@@ -689,7 +689,8 @@ function checkMapValues(
 ): void {
   if (field.type === 'color' && env.formatVersion >= env.h.resourcesVersion) {
     for (const [from, to] of Object.entries(step.values)) {
-      if (!isColorValue(to)) env.add(['values', from], specMsg('spec.notAColor', { value: to }));
+      if (!isColorValue(to))
+        env.add(['values', from], specMsg('spec.notAColor', { value: to }));
     }
     return;
   }

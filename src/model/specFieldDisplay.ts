@@ -370,7 +370,10 @@ export function checkFieldDisplay(
   ctx: z.RefinementCtx,
   resourcesVersion: number,
 ): void {
-  const gate: Gate = { ok: spec.formatVersion >= resourcesVersion, version: resourcesVersion };
+  const gate: Gate = {
+    ok: spec.formatVersion >= resourcesVersion,
+    version: resourcesVersion,
+  };
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
       const path: Path = ['layers', li, 'annotationTypes', ti];
