@@ -167,6 +167,8 @@ const EXPR_OPS: readonly string[] = [
   '$lines',
   '$provided',
   '$tokenNamed',
+  '$placeholder',
+  '$inkOn',
   '$length',
   '$charAt',
   '$slice',
@@ -774,6 +776,29 @@ function checkTokenNamedExpr(value: Rec, path: string, check: Check, out: Ctx): 
 }
 
 /**
+ * `$placeholder` (v4, decision 7 of #5100): the field key of the type, where a text is expected. That the field exists
+ * is the existence pass (`field does not exist`), like `$field`.
+ */
+function checkPlaceholderExpr(value: Rec, path: string, check: Check, out: Ctx): void {
+  if (check !== checkString && check !== checkTextOrNumber)
+    return add(out, path, '$placeholder is only valid where a text is expected');
+  checkKeys(value, ['$placeholder'], path, out);
+  checkFieldKey(value.$placeholder, join(path, '$placeholder'), out);
+}
+
+/**
+ * `$inkOn` (v4, decision 8 of #5100): a color expression; only where a color is expected (not in a `provide` or a
+ * `component` value, whose kind is only known to the library).
+ */
+function checkInkOnExpr(value: Rec, path: string, check: Check, out: Ctx): void {
+  const kindOk =
+    check.tokenKind === 'color' && check.anyTokenKind !== true && check !== checkProvided;
+  if (!kindOk) return add(out, path, '$inkOn is only valid where a color is expected');
+  checkKeys(value, ['$inkOn'], path, out);
+  checkExpr(value.$inkOn, join(path, '$inkOn'), checkColor, out);
+}
+
+/**
  * `over` of a `$token` (v4): only in a color position; the name of a color token (collected as
  * a color reference, so the library rejects the unknown name) or a literal color.
  */
@@ -889,6 +914,8 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
   if (op === '$rows' || op === '$size' || op === '$lines')
     return checkCountExpr(op, value, path, check, out);
   if (isTextOp(op)) return checkTextExpr(op, value, path, check, out);
+  if (op === '$placeholder') return checkPlaceholderExpr(value, path, check, out);
+  if (op === '$inkOn') return checkInkOnExpr(value, path, check, out);
   switch (op) {
     case '$field':
       checkKeys(value, ['$field', 'default'], path, out);
@@ -2859,6 +2886,10 @@ function isComparisonOrTextCondition(key: string): boolean {
 
 /** The new v4 expression keys (operations, comparisons, `$rows` and `$size`). */
 function isV4OnlyOp(key: string): boolean {
+  return key === '$placeholder' || key === '$inkOn' || isOlderV4OnlyOp(key);
+}
+
+function isOlderV4OnlyOp(key: string): boolean {
   return (
     isNumericOp(key) ||
     key === '$rows' ||

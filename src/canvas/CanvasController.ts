@@ -612,7 +612,7 @@ export class CanvasController {
    * one it is its second cache.
    */
   private readonly drawings = computed(() =>
-    this.derived.viewDrawingsOf(this.drawnProject.value),
+    this.derived.paintDrawingsOf(this.drawnProject.value),
   );
 
   /**
