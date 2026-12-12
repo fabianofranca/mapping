@@ -312,6 +312,8 @@ export const EXPR_OPS = [
   '$join',
   '$token',
   '$tokenNamed',
+  '$placeholder',
+  '$inkOn',
   '$rows',
   '$size',
   '$lines',
