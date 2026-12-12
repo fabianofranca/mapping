@@ -61,8 +61,9 @@ const issues = (value: Json) => {
 const paths = (value: Json) => issues(value).map((i) => i.path);
 
 describe('arrow looks (formatVersion of the delivery)', () => {
-  it('is the current version and the markers are the seven of the plan', () => {
-    expect(ARROW_LOOKS_VERSION).toBe(SPEC_FORMAT_VERSION);
+  it('is 40 and the markers are the seven of the plan', () => {
+    expect(ARROW_LOOKS_VERSION).toBe(40);
+    expect(SPEC_FORMAT_VERSIONS).toContain(ARROW_LOOKS_VERSION);
     expect(ARROW_MARKERS).toEqual([
       'none',
       'arrow',

@@ -110,7 +110,7 @@ const GOOD: Json = { after: '<(\\w*)', items: ['div'] };
 describe('the version', () => {
   it('is the current specialization version, in the accepted list', () => {
     expect(COMPLETION_VERSION).toBe(28);
-    expect(SPEC_FORMAT_VERSION).toBe(40);
+    expect(SPEC_FORMAT_VERSION).toBe(41);
     expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(40);
   });
 });
