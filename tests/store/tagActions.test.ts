@@ -62,8 +62,8 @@ describe('tag actions of the Tags tab', () => {
     expect(tag(h, 'T2')?.icon).toBe('star');
     expect(h.actions.setTagIcon('T2', null).ok).toBe(true);
     expect(tag(h, 'T2')?.icon).toBeUndefined();
-    expect(h.actions.setTagDescription('T2', ' About cafés ').ok).toBe(true);
-    expect(tag(h, 'T2')?.description).toBe('About cafés');
+    expect(h.actions.setTagDescription('T2', ' About tea ').ok).toBe(true);
+    expect(tag(h, 'T2')?.description).toBe('About tea');
     expect(h.actions.setTagDescription('T2', '').ok).toBe(true);
     expect(tag(h, 'T2')?.description).toBeUndefined();
   });

@@ -67,7 +67,7 @@ describe('Tags tab', () => {
     mount({ tab: 'tags' });
     const text = rows().map((r) => r.textContent ?? '');
     expect(rows().map((r) => r.querySelector('.style-list-name')?.textContent)).toEqual([
-      'Café',
+      TAGS[1]!.name,
       'Error',
       'Navigation',
     ]);
