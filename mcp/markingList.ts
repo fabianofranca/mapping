@@ -35,6 +35,8 @@ export interface MarkingFilters {
   readonly annotationType?: string;
   /** Only markings with an incomplete annotation (with pending items). */
   readonly incomplete?: boolean;
+  /** Tag: a name (any set) or `set/name`, or an id; keeps the markings with an annotation whose `tagSet` value holds it. */
+  readonly tag?: string;
   /** Free text: marking name, and the names, keys and values of the annotations. */
   readonly text?: string;
   readonly limit?: number;
@@ -188,6 +190,36 @@ function matchesType(p: Project, a: Annotation, query: string): boolean {
   );
 }
 
+/** The ids of the tags a `tag` filter names: an id, `set/name`, or a name in any set (without case or accents). */
+function tagIdsNamed(p: Project, query: string): ReadonlySet<string> {
+  const tags = p.tags ?? [];
+  const byId = tags.filter((t) => t.id === query);
+  if (byId.length > 0) return new Set(byId.map((t) => t.id));
+  const slash = query.indexOf('/');
+  const set = slash > 0 ? query.slice(0, slash) : null;
+  const wanted = fold(slash > 0 ? query.slice(slash + 1).trim() : query.trim());
+  const found = tags.filter(
+    (t) => (set === null || t.set === set) && fold(t.name) === wanted,
+  );
+  if (found.length === 0) {
+    throw new ToolError('unknown-tag', `the project has no tag ${query}`, {
+      tag: query,
+      hint: 'see `tags` in get_project; a name, `set/name` or an id',
+    });
+  }
+  return new Set(found.map((t) => t.id));
+}
+
+/** Does a `tagSet` field of the annotation hold one of the tags? */
+function holdsTag(p: Project, a: Annotation, ids: ReadonlySet<string>): boolean {
+  const type = typeOfAnnotation(p, a)?.type;
+  if (!type || a.values === null) return false;
+  return type.fields.some((f) => {
+    const value = f.type === 'tagSet' ? a.values?.[f.key] : undefined;
+    return Array.isArray(value) && value.some((id) => typeof id === 'string' && ids.has(id));
+  });
+}
+
 /** Markings depth-first (the parent before its children), container by container. */
 function inDisplayOrder(
   p: Project,
@@ -260,10 +292,12 @@ export function listMarkings(
   }
   const pageId = filters.page !== undefined ? findPage(p, filters.page).id : null;
   const text = filters.text !== undefined ? fold(filters.text.trim()) : '';
+  const tagIds = filters.tag !== undefined ? tagIdsNamed(p, filters.tag) : null;
   const byAnnotation =
     layerId !== null ||
     filters.annotationType !== undefined ||
-    filters.incomplete === true;
+    filters.incomplete === true ||
+    tagIds !== null;
 
   // Floating ones live on the canvas: asking only for floating ones, with no container, looks at the canvas.
   const canvasSpace =
@@ -280,7 +314,8 @@ export function listMarkings(
           (layerId === null || a.layerId === layerId) &&
           (filters.annotationType === undefined ||
             matchesType(p, a, filters.annotationType)) &&
-          (filters.incomplete !== true || issues.has(a.id)),
+          (filters.incomplete !== true || issues.has(a.id)) &&
+          (tagIds === null || holdsTag(p, a, tagIds)),
       );
       if (candidates.length === 0) return false;
     }

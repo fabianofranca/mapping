@@ -1151,6 +1151,12 @@ export interface RepeatTemplate extends Omit<TemplateNodeBase, 'direction'> {
    */
   readonly columns?: string;
   /**
+   * `formatVersion` 4: the key of a `tagSet` field whose tags repeat (stage #5100, decision 32): one copy per tag of the
+   * field's value, in value order (an id that is not a tag of the field's set is skipped), reading
+   * `{ "$tag": "name" | "color" | "icon" | "index" }`. Exactly one of `field`, `count`, `columns` and `tags`.
+   */
+  readonly tags?: string;
+  /**
    * `formatVersion` 4: the `template` repeats `max(0, floor(count))` times, up to 1000 (above that,
    * 1000 with the warning `repeat limited to 1000 rows: <node name>`). Inside it,
    * `{ "$field": "$index" }` is the

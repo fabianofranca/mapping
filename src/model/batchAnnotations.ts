@@ -6,12 +6,13 @@ import {
 } from './annotations';
 import { createArrow } from './arrows';
 import { BatchRuleError, quotedLabel as quoted } from './batchMarkings';
-import { ModelError } from './errors';
+import { ModelError, fail } from './errors';
 import { isRecord } from './isRecord';
 import { setAnnotationParent, setAnnotationRole } from './links';
 import { projectIndex, typeKey } from './projectIndex';
 import { getIn, pathText, toPath } from './objectPath';
 import { tableRows } from './refs';
+import { createTag, tagsOfSet } from './tags';
 import { fieldOf, projectLayerFor, roleNameOf, typeOfAnnotation } from './specLookup';
 import type { SpecColumn, SpecField } from './spec';
 import {
@@ -41,6 +42,7 @@ import type {
   Project,
   RefValue,
   TableRow,
+  Tag,
 } from './types';
 
 // The annotation and arrow rules of the MCP batch: `create_annotation`, `update_annotation` (values, `table`
@@ -243,8 +245,51 @@ function setBatchValue(
     return setBatchRoot(res, p, annotationId, field, value, rowAliases);
   if (field?.type === 'ref')
     return setFieldValue(p, annotationId, key, batchRefValue(res, value, key, p));
+  if (field?.type === 'tagSet') return setBatchTags(p, annotationId, field, value);
   // Simple fields; a nonexistent type or an unknown field: the model says why.
   return setFieldValue(p, annotationId, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// tags (stage #5100, decision 33)
+
+/**
+ * The tag a text names in the field's set: an id of one of its tags, else a name (trimmed, without case). `undefined`
+ * when the set has no such tag.
+ */
+export function tagNamed(p: Project, set: string, text: string): Tag | undefined {
+  const tags = tagsOfSet(p, set);
+  const key = text.trim().toLowerCase();
+  return (
+    tags.find((t) => t.id === text) ?? tags.find((t) => t.name.toLowerCase() === key)
+  );
+}
+
+/**
+ * A `tagSet` value written by an agent: a list of tag names or ids (`null` or an empty list clears it). An unknown name
+ * creates the tag in the field's set, with the next color of the set, because the tool never locks (decision 33); the
+ * list keeps the order given, with no tag twice.
+ */
+function setBatchTags(
+  p: Project,
+  annotationId: string,
+  field: Extract<SpecField, { type: 'tagSet' }>,
+  value: JsonValue,
+): Project {
+  if (value === null) return setFieldValue(p, annotationId, field.key, null);
+  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || v.trim() === ''))
+    return fail('invalid-value', field.key);
+  let next = p;
+  const ids: string[] = [];
+  for (const text of value as readonly string[]) {
+    let tag = tagNamed(next, field.set, text);
+    if (!tag) {
+      next = createTag(next, { set: field.set, name: text });
+      tag = tagsOfSet(next, field.set).at(-1)!;
+    }
+    if (!ids.includes(tag.id)) ids.push(tag.id);
+  }
+  return setFieldValue(next, annotationId, field.key, ids.length === 0 ? null : ids);
 }
 
 // ---------------------------------------------------------------------------
