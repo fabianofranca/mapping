@@ -692,7 +692,7 @@ function ValueEditor({
   if (column.type === 'object')
     return ctx.props.renderObjectCell?.({ row, column, label });
   if (customType(ctx, column) === 'boolean')
-    return <BooleanCell ctx={ctx} row={row} column={column} />;
+    return <BooleanCell ctx={ctx} row={row} column={column} label={label} />;
   return (
     <SimpleEditor
       field={column}
@@ -715,14 +715,16 @@ function BooleanCell({
   ctx,
   row,
   column,
+  label,
 }: {
   readonly ctx: GridContext;
   readonly row: TableRow;
   readonly column: SpecColumn;
+  readonly label: string;
 }) {
   return (
     <Choice
-      label={fieldLabel(column)}
+      label={label}
       checked={row[column.key] === true}
       disabled={ctx.props.readOnly}
       onChange={(e) => ctx.props.onSetCell(row._id, column.key, e.currentTarget.checked)}

@@ -299,7 +299,13 @@ function TableValue({ field, value, readOnly, columns, onWrite }: TableValueProp
       readOnly={readOnly}
       onAddRow={() => write([...rows, { _id: crypto.randomUUID() }]).ok}
       onSetCell={(rowId, column, cell) =>
-        write(rows.map((row) => (row._id === rowId ? { ...row, [column]: cell } : row)))
+        write(
+          rows.map((row) =>
+            row._id === rowId
+              ? withStyleCell(row, column, cell, controls !== undefined)
+              : row,
+          ),
+        )
       }
       onMoveRow={(rowId, to) => {
         const from = rows.findIndex((row) => row._id === rowId);
@@ -311,4 +317,19 @@ function TableValue({ field, value, readOnly, columns, onWrite }: TableValueProp
       onRemoveRow={(rowId) => write(rows.filter((row) => row._id !== rowId))}
     />
   );
+}
+
+/** A cell written into a style row; a custom column's empty cell drops its key, like the annotation's own rows. */
+function withStyleCell(
+  row: TableRow,
+  column: string,
+  cell: JsonValue,
+  custom: boolean,
+): TableRow {
+  if (custom && (cell === '' || cell === null)) {
+    return Object.fromEntries(
+      Object.entries(row).filter(([key]) => key !== column),
+    ) as TableRow;
+  }
+  return { ...row, [column]: cell };
 }
