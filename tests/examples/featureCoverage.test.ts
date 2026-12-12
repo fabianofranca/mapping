@@ -89,6 +89,14 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].fields[].swatches',
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',
   'spec:layers[].annotationTypes[].fields[].columns[].swatches',
+  // `customColumns`, `sections` and `fixed` on a table and its columns (formatVersion 41, stage #5100, A1): no distributed
+  // library or example adopts them in this phase. Covered by tests/model/tableColumns.test.ts.
+  'spec:layers[].annotationTypes[].fields[].customColumns',
+  'spec:layers[].annotationTypes[].fields[].columns[].customColumns',
+  'spec:layers[].annotationTypes[].fields[].sections',
+  'spec:layers[].annotationTypes[].fields[].columns[].sections',
+  'spec:layers[].annotationTypes[].fields[].fixed',
+  'spec:layers[].annotationTypes[].fields[].columns[].fixed',
   // `spec:design` and `spec:documents[].topics` (formatVersion 29, stage #3166 screen libraries): no distributed
   // library or example adopts them in this stage. Covered by tests/fixtures/screen-libraries/ui/, tests/model/specDesign.test.ts and script R78.
   'spec:design',

@@ -156,6 +156,7 @@ export function annotationValue(a: Annotation): JsonValue {
     values: a.values,
     entries: a.entries,
     style: a.style,
+    columns: a.columns,
   });
 }
 

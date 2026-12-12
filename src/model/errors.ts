@@ -115,7 +115,15 @@ export type ModelErrorCode =
   | 'unknown-pack-icon'
   | 'icon-pack-name-empty'
   | 'icon-pack-name-taken'
-  | 'invalid-icon-pack';
+  | 'invalid-icon-pack'
+  // Custom table columns (v32): the field is not a `customColumns` table, an unknown column, a name that is empty or
+  // already used, a `fixed` column renamed, retyped or removed, the last column removed
+  | 'not-custom-columns'
+  | 'unknown-column'
+  | 'column-name-empty'
+  | 'column-name-taken'
+  | 'fixed-column'
+  | 'last-column';
 
 /**
  * Structured facts that some errors carry (a plain, serializable object). The model keeps

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deserialize, migrateFrom5To6, serialize } from '../../src/model';
 import { sampleProject } from './fixtures';
 import { legacyJson } from './legacyShape';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 const strip = (data: Record<string, unknown>, key: string) =>
   Object.fromEntries(Object.entries(data).filter(([k]) => k !== key));
@@ -21,7 +22,7 @@ describe('migration v5 → v6 (revision)', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     expect(result.migratedFrom).toBe(5);
     expect(result.readOnly).toBe(false);
-    expect(result.project.schemaVersion).toBe(31);
+    expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(result.project.revision).toBe(0);
     expect(result.project).toEqual(sampleProject());
   });
@@ -30,7 +31,7 @@ describe('migration v5 → v6 (revision)', () => {
     const first = deserialize(v5Text());
     if (!first.ok) throw new Error('failed');
     const saved = serialize(first.project);
-    expect(JSON.parse(saved).schemaVersion).toBe(31);
+    expect(JSON.parse(saved).schemaVersion).toBe(SCHEMA_VERSION);
     const again = deserialize(saved);
     if (!again.ok) throw new Error('failed');
     expect(serialize(again.project)).toBe(saved);

@@ -26,6 +26,7 @@ import {
   type ProjectContainer,
   type ProjectFile,
   type ProjectSpecialization,
+  type TableColumns,
 } from './types';
 
 /** An absent, `null` or empty drawing mode writes no key (v24). */
@@ -143,6 +144,23 @@ function canonicalAnnotation(a: Annotation): Annotation {
     entries: a.entries.map((e) => ({ id: e.id, key: e.key, value: e.value })),
     // Written only when the annotation uses a style (v30); `null` is never written.
     ...(a.style === undefined ? {} : { style: a.style }),
+    // Written only when the annotation has custom columns (v32).
+    ...canonicalColumns(a.columns),
+  };
+}
+
+/** The `columns` key of an annotation or a style (v32): written last, only when not empty, columns as `id`, `name`, `type`. */
+function canonicalColumns(columns: TableColumns | undefined): { columns?: TableColumns } {
+  if (columns === undefined) return {};
+  const fields = Object.entries(columns).filter(([, list]) => list.length > 0);
+  if (fields.length === 0) return {};
+  return {
+    columns: Object.fromEntries(
+      fields.map(([key, list]) => [
+        key,
+        list.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+      ]),
+    ),
   };
 }
 
@@ -196,6 +214,7 @@ function fileWith(p: Project, large: LargeArrays): ProjectFile {
             name: s.name,
             type: { specId: s.type.specId, typeId: s.type.typeId },
             values: s.values,
+            ...canonicalColumns(s.columns),
           })),
         }),
     ...(p.iconPacks === undefined || p.iconPacks.length === 0

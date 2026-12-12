@@ -12,6 +12,7 @@ import { materializedIds } from './nature';
 import { sameSpace } from './spaces';
 import { visitTableTree } from './tableTree';
 import { validateStyles } from './styleInvariants';
+import { validateTableColumns } from './tableColumnInvariants';
 import type { Arrow, Entry, Marking, Perspective, Project, Rect } from './types';
 
 export type InvariantCode =
@@ -78,6 +79,9 @@ export type InvariantCode =
   | 'style-missing'
   | 'style-type-mismatch'
   | 'style-on-free'
+  | 'columns-id'
+  | 'columns-name'
+  | 'columns-fixed-missing'
   | 'icon-pack-id'
   | 'icon-pack-file'
   | 'icon-pack-name-empty'
@@ -494,6 +498,7 @@ export function validateProject(p: Project): InvariantIssue[] {
     pack: issue('icon-pack'),
     annotation,
   });
+  validateTableColumns(p, { style: issue('style'), annotation });
 
   const lists = [
     [p.specializations, spec],

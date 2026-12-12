@@ -12,6 +12,7 @@ import type { DirectoryHandleLike } from '../../src/storage/folder';
 import { clearReportedErrors } from '../../src/utils/report';
 import { sampleProject } from '../model/fixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // ME3: the bundled notes library is applied by default. A new project (local and in a folder)
 // is born with it; a project with a schema earlier than 13 gets it on opening (in memory, no
@@ -200,7 +201,7 @@ describe('open existing project', () => {
     }
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
-    expect(saved.project.schemaVersion).toBe(31);
+    expect(saved.project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(saved.project.project.name).toBe('Renamed');
     expect(saved.project.specializations).toEqual([
       expect.objectContaining({ id: 'notes', file: SPEC_FILE }),

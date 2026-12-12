@@ -481,6 +481,11 @@ interface SpecFieldBase {
   /** Origin properties (`formatVersion` 3 onward). */
   sources?: SpecFieldSource[];
   /**
+   * A column of a `customColumns` table that can be moved but never renamed, retyped or removed
+   * (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`); only such a column may be `required`.
+   */
+  fixed?: boolean;
+  /**
    * A deliberately non-visual property (`formatVersion` 24, top-level fields only): the library
    * validator does not warn that the drawing leaves it out, and warns if the drawing uses it.
    */
@@ -571,6 +576,13 @@ export type SpecTableColumn = SpecFieldBase & {
   type: 'table';
   columns: SpecColumn[];
   rowLabel?: string;
+  /**
+   * The declared columns are only the initial ones: the user adds, renames, retypes, moves and removes columns
+   * (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, top-level tables only; declared columns are `string` or `number`).
+   */
+  customColumns?: boolean;
+  /** Section rows (`{ _id, _section }`) are allowed (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`, top-level tables only). */
+  sections?: boolean;
 };
 
 /**
@@ -1043,6 +1055,11 @@ const fieldShape = z
     // placement and the values are `checkFieldResources`).
     placeholder: z.string().optional(),
     swatches: z.array(z.unknown()).optional(),
+    // The same version: `customColumns` and `sections` on a top-level table, `fixed` on a column of one
+    // (`checkFieldResources` and `checkCustomColumnMember`).
+    customColumns: z.boolean().optional(),
+    sections: z.boolean().optional(),
+    fixed: z.boolean().optional(),
   })
   .strict();
 
@@ -1124,6 +1141,51 @@ function checkSuggestions(
 export const SWATCHES_MAX = 24;
 
 /**
+ * `customColumns`, `sections` and `fixed` of the field itself: the first two only on a top-level `table`
+ * (`spec.customColumnsNested` on a nested one, "only allowed in a table" on another type), `fixed` only on a column
+ * (the parent's `customColumns` is `checkCustomColumnMember`).
+ */
+function checkTableKeys(
+  field: RawField,
+  scope: FieldScope,
+  add: (sub: (string | number)[], message: string | SpecMsg) => void,
+): void {
+  for (const key of ['customColumns', 'sections'] as const) {
+    if (field[key] === undefined) continue;
+    if (field.type !== 'table') add([key], 'only allowed in a table');
+    else if (scope.parent !== 'type') add([key], specMsg('spec.customColumnsNested'));
+  }
+  if (field.fixed !== undefined && scope.parent !== 'table') {
+    add(['fixed'], specMsg('spec.fixedNeedsCustomColumns'));
+  }
+}
+
+/**
+ * A column of a `customColumns` table (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`): a `string` or `number` column
+ * (`spec.customColumnType`), `required` only when it is also `fixed` (`spec.requiredNotFixed`); `fixed` needs the
+ * table's `customColumns` (`spec.fixedNeedsCustomColumns`).
+ */
+function checkCustomColumnMember(
+  member: RawField,
+  table: RawField,
+  ctx: z.RefinementCtx,
+  at: (string | number)[],
+): void {
+  if (table.type !== 'table') return;
+  const add = (sub: string, message: SpecMsg) => addSpecIssue(ctx, [...at, sub], message);
+  if (table.customColumns !== true) {
+    if (member.fixed !== undefined) add('fixed', specMsg('spec.fixedNeedsCustomColumns'));
+    return;
+  }
+  if (member.type !== 'string' && member.type !== 'number') {
+    add('type', specMsg('spec.customColumnType', { type: member.type }));
+  }
+  if (member.required === true && member.fixed !== true) {
+    add('required', specMsg('spec.requiredNotFixed'));
+  }
+}
+
+/**
  * `placeholder` and `swatches` (`SPEC_FIELD_RESOURCES_FORMAT_VERSION`; the version is `checkNoFieldResources`):
  * `placeholder` only on a top-level `string` field and not empty; `swatches` only on a `color` field or column, 1 to
  * `SWATCHES_MAX` distinct `#RRGGBB` values (compared without case).
@@ -1142,6 +1204,7 @@ function checkFieldResources(
       add(['placeholder'], specMsg('spec.onlyStringField'));
     } else if (field.placeholder === '') add(['placeholder'], specMsg('spec.notEmpty'));
   }
+  checkTableKeys(field, scope, add);
   const { swatches } = field;
   if (swatches === undefined) return;
   if (field.type !== 'color') {
@@ -1506,6 +1569,7 @@ function checkMembers(
     seen.add(member.key);
     types.set(member.key, member.type);
     checkField(member, ctx, cp, scope, siblings);
+    checkCustomColumnMember(member, parent, ctx, cp);
     if (member.type === 'table' || member.type === 'object') {
       checkNestedMember(member, ctx, cp, depth + 1, scope.viaTable);
     }
@@ -2444,9 +2508,19 @@ function checkNoV31Keys(
   });
 }
 
+/** The keys of the field resources that need `SPEC_FIELD_RESOURCES_FORMAT_VERSION`. */
+const FIELD_RESOURCE_KEYS = [
+  'placeholder',
+  'swatches',
+  'customColumns',
+  'sections',
+  'fixed',
+] as const;
+
 /**
- * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder` and `swatches` (on a field, a table column or an inner
- * field of an object, at any level) are `only allowed with formatVersion N` at the exact path of the key.
+ * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder`, `swatches`, `customColumns`, `sections` and `fixed` (on
+ * a field, a table column or an inner field of an object, at any level) are `only allowed with formatVersion N` at
+ * the exact path of the key.
  */
 function checkNoFieldResources(
   layers: readonly {
@@ -2456,7 +2530,7 @@ function checkNoFieldResources(
 ): void {
   const walk = (field: unknown, at: (string | number)[]) => {
     if (!isRecord(field)) return;
-    for (const key of ['placeholder', 'swatches'] as const) {
+    for (const key of FIELD_RESOURCE_KEYS) {
       if (field[key] !== undefined) {
         addSpecIssue(ctx, [...at, key], onlyFormat(SPEC_FIELD_RESOURCES_FORMAT_VERSION));
       }

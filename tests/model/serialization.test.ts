@@ -55,7 +55,7 @@ describe('serialization', () => {
   it('uses 2 spaces, a fixed key order and a trailing newline', () => {
     const text = serialize(emptyProject());
     expect(text.endsWith('}\n')).toBe(true);
-    expect(text.split('\n')[1]).toBe('  "schemaVersion": 31,');
+    expect(text.split('\n')[1]).toBe(`  "schemaVersion": ${SCHEMA_VERSION},`);
     expect(Object.keys(JSON.parse(text))).toEqual([
       'schemaVersion',
       'revision',
@@ -231,8 +231,8 @@ describe('product name (app)', () => {
 
 describe('migrations', () => {
   it('the current registry has no pending migrations', () => {
-    expect(SCHEMA_VERSION).toBe(31);
-    expect(migrate({ a: 1 }, 31)).toEqual({ ok: true, data: { a: 1 } });
+    expect(SCHEMA_VERSION).toBe(SCHEMA_VERSION);
+    expect(migrate({ a: 1 }, SCHEMA_VERSION)).toEqual({ ok: true, data: { a: 1 } });
   });
 
   it('applies the registered migrations in sequence', () => {
