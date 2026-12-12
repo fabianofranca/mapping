@@ -148,6 +148,12 @@ export interface NewTag {
  */
 export function createTag(p: Project, input: NewTag): Project {
   if (!TAG_SET_RE.test(input.set)) fail('invalid-name', input.set);
+  if (
+    input.id !== undefined &&
+    (input.id === '' || (p.tags ?? []).some((t) => t.id === input.id))
+  ) {
+    fail('duplicate-id', input.id);
+  }
   const name = checkedName(p, input.set, input.name);
   const description = input.description?.trim();
   const tag: Tag = {

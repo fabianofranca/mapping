@@ -338,8 +338,8 @@ export const iconPackSchema = z.object({
 
 /**
  * A tag of a tag set (v32). The rules (unique ids, trimmed names unique per set without case, the shape of the set,
- * `#RRGGBB`, an `icon` value) are invariants (`tagInvariants.ts`), so a bad one is reported and repaired instead of
- * refusing the file.
+ * `#RRGGBB`, an `icon` value) are invariants (`tags.ts`), so a bad one is reported (never repaired) instead of refusing
+ * the file.
  */
 export const tagSchema = z.object({
   id: z.string(),

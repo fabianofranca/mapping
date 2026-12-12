@@ -510,3 +510,15 @@ describe('a style never holds a tagSet (decision 25)', () => {
     ).toBe('style-tag-field');
   });
 });
+
+describe('createTag ids', () => {
+  it('refuses an empty id and an id another tag already has (duplicate-id)', () => {
+    const p = createTag(baseProject(), { set: 'topics', name: 'a', id: 'T1' });
+    expect(failure(() => createTag(p, { set: 'topics', name: 'b', id: 'T1' }))).toBe(
+      'duplicate-id',
+    );
+    expect(failure(() => createTag(p, { set: 'topics', name: 'b', id: '' }))).toBe(
+      'duplicate-id',
+    );
+  });
+});

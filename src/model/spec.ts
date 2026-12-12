@@ -1354,6 +1354,7 @@ function checkField(
   checkFieldResources(field, scope, ctx, path);
   if (type === 'object') {
     checkPersonKeys(field, column, add);
+    checkTagSetKeys(field, column, add);
     checkObjectField(field, ctx, path, scope);
     return;
   }
