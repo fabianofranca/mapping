@@ -21,4 +21,4 @@
 
 ## Adicionado
 
-- Script R124 (AU7, #4885): "Authorship of markings and the note's author footer", 12 steps in block 1 of the full round: the v30 to v31 migration, a note's `created` and `edited`, Bruno's edit and the creator's own, move and resize, the **Author** toggle, a paste, no identity, undo, a proposal applied in the review, a style edit, and `get_marking`'s fields.
+- Script R125 (AU7, #4885): "Authorship of markings and the note's author footer", 12 steps in block 1 of the full round: the v30 to v31 migration, a note's `created` and `edited`, Bruno's edit and the creator's own, move and resize, the **Author** toggle, a paste, no identity, undo, a proposal applied in the review, a style edit, and `get_marking`'s fields.
