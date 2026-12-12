@@ -58,13 +58,19 @@ export async function readGitFile(
   return handle ? new Uint8Array(await (await handle.getFile()).arrayBuffer()) : null;
 }
 
-/** Replaces (or creates) the file in one `createWritable`; a failed write is aborted and rethrown. */
+/**
+ * Replaces (or creates) the file in one `createWritable`; a failed write is aborted and rethrown.
+ * A file that exists is opened **without** `create` (Chrome 158 refuses `getFileHandle('config',
+ * { create: true })` in `.git` with a `SecurityError`, even for the file that is there); `create` is
+ * only for a file that is not there yet.
+ */
 export async function replaceFile(
   dir: DirectoryHandleLike,
   name: string,
   bytes: Uint8Array,
 ): Promise<void> {
-  const handle = await dir.getFileHandle(name, { create: true });
+  const handle =
+    (await fileOrNull(dir, name)) ?? (await dir.getFileHandle(name, { create: true }));
   const writable = await handle.createWritable();
   try {
     await writable.write(new Blob([bytes as Uint8Array<ArrayBuffer>]));

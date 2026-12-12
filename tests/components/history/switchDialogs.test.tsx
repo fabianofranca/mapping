@@ -20,8 +20,17 @@ afterEach(cleanup);
 
 const TARGET: SwitchTargetRef = { kind: 'local', name: 'feature' };
 
-function setup(initial: SwitchOutcome, target: SwitchTargetRef = TARGET) {
+function setup(
+  initial: SwitchOutcome,
+  target: SwitchTargetRef = TARGET,
+  subjectOf?: string,
+) {
   const history = fakeHistory();
+  if (subjectOf !== undefined) {
+    (history as { repo: unknown }).repo = () => ({
+      readCommit: () => Promise.resolve({ message: `${subjectOf}\n\nbody` }),
+    });
+  }
   history.set.branches({
     local: [
       { name: 'main', hash: HASHES[0] },
@@ -225,6 +234,15 @@ describe('the detached commits dialog', () => {
     commits: { hashes: HASHES.map((h) => h), more: false },
     plan: switchPlan(),
   } as SwitchOutcome;
+
+  it('lists each commit with its subject, not only the hash (finding 1.4)', async () => {
+    setup(detached, TARGET, 'Detached work');
+    await waitFor(() =>
+      expect(
+        document.querySelector(`[data-switch-commit="${HASHES[0]}"]`)?.textContent,
+      ).toContain('Detached work'),
+    );
+  });
 
   it('lists the commits and validates the name', async () => {
     const { history } = setup(detached);

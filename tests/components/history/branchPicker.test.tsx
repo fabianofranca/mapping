@@ -210,6 +210,15 @@ describe('switching', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('puts focus on the branch button before the flow starts, so its dialog returns there (finding V.3)', () => {
+    const h = history();
+    const anchor = { current: document.createElement('button') };
+    document.body.append(anchor.current);
+    render(<BranchPickerHost history={h} open onClose={vi.fn()} anchorRef={anchor} />);
+    fireEvent.click(row('refs/heads/old').querySelector('[data-branch-switch]')!);
+    expect(document.activeElement).toBe(anchor.current);
+  });
+
   it('switches a remote row with its remote', () => {
     const h = history();
     mount(h);

@@ -40,7 +40,8 @@ function Item({ icon, children, ...rest }: ItemProps) {
 
 function SaveItem() {
   const { session } = useEditor();
-  if (session.store.readOnly.value) {
+  // A suspended session (a branch switch is replacing the files) is not a read-only project.
+  if (session.store.readOnly.value && !session.suspended.value) {
     return <Item class="status-item">{t('status.readOnly')}</Item>;
   }
   const status = session.saveStatus.value;
@@ -277,7 +278,7 @@ function BranchItem() {
       {/* Exception to Button: status bar segment (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
       <button
         type="button"
-        class="status-item status-item-button"
+        class="status-item status-item-button status-item-s"
         title={t('status.branchTip', { name })}
         data-status-branch={history.branch.value?.name ?? 'detached'}
         ref={picker.anchorRef}

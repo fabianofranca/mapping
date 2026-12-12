@@ -445,6 +445,8 @@ export function BranchPickerHost({
   const sw = useSwitch(history);
   const del = useDelete(history);
   const inReview = useOptionalEditor()?.review.proposalId.value != null;
+  // Focus goes back to the branch button first: a dialog the row opens (switch, delete, new, merge)
+  // takes it as the one to return to, because the row is gone with the picker (finding V.3).
   const close = (): void => {
     onClose();
     anchorRef.current?.focus();
@@ -456,19 +458,19 @@ export function BranchPickerHost({
     inReview,
     onSwitch: (row) => {
       sw.start(targetOf(row));
-      onClose();
+      close();
     },
     onNew: (row) => {
-      onClose();
+      close();
       dialogs.open('new', { from: { ref: row.ref, name: row.display } });
     },
     onMerge: (row) => {
-      onClose();
+      close();
       dialogs.open('merge', { candidate: candidateOf(row) });
     },
     onDelete: (row) => {
       del.start(row.name);
-      onClose();
+      close();
     },
   };
   return (

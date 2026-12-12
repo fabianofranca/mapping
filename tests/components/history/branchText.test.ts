@@ -43,6 +43,12 @@ describe('refusalText', () => {
     expect(r.reason).toContain('index.lock');
     expect(r.command).toBe('git switch feature');
   });
+  it('the index-lock reason reads as the lock text, with the command (finding 1.3)', () => {
+    const r = refusalText(unsupported('index-lock'), local);
+    expect(r.reason).toContain('index.lock');
+    expect(r.reason).not.toContain('(index-lock)');
+    expect(r.command).toBe('git switch feature');
+  });
   it('in the way lists the path', () => {
     const r = refusalText(unsupported('in-the-way', 'a/b.txt'), local);
     expect(r.reason).toContain('a/b.txt');

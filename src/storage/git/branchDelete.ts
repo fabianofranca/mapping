@@ -2,7 +2,7 @@ import type { DirectoryHandleLike } from '../folder';
 import { checkedOutElsewhere, listBranches } from './branches';
 import { parseGitConfig, withoutBranchSection, type ConfigSettings } from './config';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
-import { readGitFile, withLock, writeConfigUnder } from './gitFiles';
+import { readGitFile, withLock, writeConfigUnder, writeGitFileUnder } from './gitFiles';
 import type { Inflate } from './inflate';
 import { uniqueCommits } from './mergeBase';
 import {
@@ -177,41 +177,45 @@ export interface DeleteWriteRequest {
   readonly inflate?: Inflate;
 }
 
-/** Puts a branch back after its config step failed: the ref (no old reflog), so the delete never half-happens. */
-async function bringBack(
+/** Puts the config back as the app read it (best effort: the file is only there when a write got through). */
+async function restoreConfig(
   git: DirectoryHandleLike,
-  plan: DeletePlan,
-  options: RefWriteOptions,
+  before: Uint8Array | null,
 ): Promise<void> {
-  await createBranch(git, {
-    name: plan.name,
-    hash: plan.tip,
-    start: plan.tip,
-    switchFrom: null,
-    options,
-  }).catch(() => undefined);
+  if (before === null) return;
+  await writeGitFileUnder(git, ['config'], before).catch(() => undefined);
 }
 
-/** The delete under `index.lock`; the config edit is the last step. */
+/**
+ * The delete under `index.lock`. The config edit goes **first**: it is the write Chrome may refuse
+ * (a throw leaves everything as it was, so "Nothing was changed" is true), and the ref delete that
+ * follows puts the section back when it fails, so a delete never half-happens.
+ */
 async function deleteUnderLock(
   git: DirectoryHandleLike,
   plan: DeletePlan,
-  options: RefWriteOptions,
 ): Promise<GitWriteResult<DeletedBranch>> {
   const blocked = await refusalFor(git, plan.ref);
   if (blocked) return { ok: false, refusal: blocked };
   const config = await readGitFile(git, ['config']);
   const edited = withoutBranchSection(config ? decoder.decode(config) : '', plan.name);
-  const deleted = await deleteRef(git, plan.ref, plan.tip);
-  if (!deleted.ok) return deleted;
   if (edited.removed !== null) {
     const written = await writeConfigUnder(git, config, encoder.encode(edited.text));
-    if (!written.ok) {
-      await bringBack(git, plan, options);
-      return written;
-    }
+    if (!written.ok) return written;
   }
-  return { ok: true, value: { name: plan.name, tip: plan.tip, section: edited.removed } };
+  const done = (): GitWriteResult<DeletedBranch> => ({
+    ok: true,
+    value: { name: plan.name, tip: plan.tip, section: edited.removed },
+  });
+  try {
+    const deleted = await deleteRef(git, plan.ref, plan.tip);
+    if (deleted.ok) return done();
+    if (edited.removed !== null) await restoreConfig(git, config);
+    return deleted;
+  } catch (error) {
+    if (edited.removed !== null) await restoreConfig(git, config);
+    throw error;
+  }
 }
 
 /**
@@ -232,7 +236,7 @@ export async function deleteBranchWrite(
   if (inspected.status === 'refused') return { ok: false, refusal: inspected.refusal };
   const git = inspected.state.repo.gitDir;
   return withLock<DeletedBranch>(git, ['index'], () =>
-    deleteUnderLock(git, request.plan, request.options),
+    deleteUnderLock(git, request.plan),
   );
 }
 
@@ -281,9 +285,16 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
     });
     if (!made.ok || section === null) return made;
     const text = withRestoredSection(config ? decoder.decode(config) : '', name, section);
-    const written = await writeConfigUnder(git, config, encoder.encode(text));
     // No half-made undo: the branch is not there without its tracking section.
-    if (!written.ok) await deleteRef(git, `${HEADS}${name}`, tip).catch(() => undefined);
-    return written;
+    const dropBranch = (): Promise<unknown> =>
+      deleteRef(git, `${HEADS}${name}`, tip).catch(() => undefined);
+    try {
+      const written = await writeConfigUnder(git, config, encoder.encode(text));
+      if (!written.ok) await dropBranch();
+      return written;
+    } catch (error) {
+      await dropBranch();
+      throw error;
+    }
   });
 }

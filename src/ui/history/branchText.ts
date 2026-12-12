@@ -38,6 +38,10 @@ function withPath(text: string, path: string | undefined): string {
 }
 
 function unsupportedText(reason: GitWriteReason, path: string | undefined): string {
+  // `repoState.ts` reports a lock that exists before any write as a reason: same sentence as a lock found at write time.
+  if (reason === 'index-lock') {
+    return t('history.switch.refusal.locked', { file: 'index.lock' });
+  }
   const key = REASON_KEYS[reason];
   return key === undefined
     ? withPath(t('history.switch.refusal.other', { reason }), path)
