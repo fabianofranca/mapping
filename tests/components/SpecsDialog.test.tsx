@@ -1452,10 +1452,10 @@ describe('SpecsDialog: update to the built-in version', () => {
     const dialog = await dialogTitled('Package "Notes"', 30_000);
     expect(within(dialog).getByText('From version 4 to 13.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Update' }));
-    await screen.findByText(/updated to version 12/);
+    await screen.findByText(/updated to version 13/);
     const entry = harness.project().specializations[0];
     expect(entry?.id).toBe('notes');
-    expect(entry?.version).toBe(12);
+    expect(entry?.version).toBe(13);
     expect(
       entry?.spec?.layers.flatMap((l) => l.annotationTypes.map((x) => x.id)),
     ).toContain('text');

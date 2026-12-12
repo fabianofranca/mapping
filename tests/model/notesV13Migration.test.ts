@@ -124,7 +124,10 @@ describe('the notes library v13', () => {
     expect(field('text')).toMatchObject({ placeholder: 'Write your comment here.' });
     expect(field('details')).toMatchObject({ label: 'Details' });
     expect(field('rows')).toMatchObject({ customColumns: true, sections: true });
-    expect(field('rows').columns?.map((c) => [c.key, c.type, c.fixed])).toEqual([
+    const rows = field('rows');
+    expect(
+      rows.type === 'table' && rows.columns.map((c) => [c.key, c.type, c.fixed]),
+    ).toEqual([
       ['key', 'string', undefined],
       ['value', 'string', undefined],
     ]);
