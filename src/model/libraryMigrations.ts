@@ -811,16 +811,16 @@ function booleanCells(
 function dropEmptyCells(
   rows: readonly JsonValue[],
   keys: ReadonlySet<string>,
-): { rows: JsonValue[]; touched: boolean } {
-  let touched = false;
+): { rows: JsonValue[]; dropped: number } {
+  let dropped = 0;
   const next = rows.map((r): JsonValue => {
     if (!isRecord(r)) return r;
     const empty = Object.keys(r).filter((k) => keys.has(k) && isEmptyValue(r[k]));
     if (empty.length === 0) return r;
-    touched = true;
+    dropped += empty.length;
     return Object.fromEntries(Object.entries(r).filter(([k]) => !empty.includes(k)));
   });
-  return { rows: next, touched };
+  return { rows: next, dropped };
 }
 
 function customColumnsIn(
@@ -842,17 +842,19 @@ function customColumnsIn(
   const converted = booleanCells(rows, booleans);
   const cleaned = dropEmptyCells(converted.rows, new Set(gone.map(keyOf)));
   const values =
-    converted.changed === 0 && !cleaned.touched
+    converted.changed + cleaned.dropped === 0
       ? a.values
       : { ...a.values, [step.field]: cleaned.rows };
   if (items.length === 0) {
-    return values === a.values ? null : { values, changed: converted.changed };
+    return values === a.values
+      ? null
+      : { values, changed: converted.changed + cleaned.dropped };
   }
   const listed = items.map((item) => listedColumn(p, next.id, step, item, rows));
   return {
     values,
     columns: { ...a.columns, [step.field]: [...declared, ...listed] },
-    changed: converted.changed,
+    changed: converted.changed + cleaned.dropped,
   };
 }
 
