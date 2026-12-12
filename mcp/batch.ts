@@ -289,13 +289,7 @@ export interface BatchIo {
 type AliasTarget =
   | {
       readonly kind:
-        | 'layer'
-        | 'page'
-        | 'perspective'
-        | 'style'
-        | 'iconPack'
-        | 'tag'
-        | ItemKind;
+        'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | 'tag' | ItemKind;
       readonly id: string;
     }
   | RowAliasTarget;
@@ -310,13 +304,7 @@ export interface TreeUpdateRecord {
 }
 
 type CreatedKind =
-  | 'layer'
-  | 'page'
-  | 'perspective'
-  | 'style'
-  | 'iconPack'
-  | 'tag'
-  | ItemKind;
+  'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | 'tag' | ItemKind;
 
 export interface CreatedItem {
   readonly index: number;

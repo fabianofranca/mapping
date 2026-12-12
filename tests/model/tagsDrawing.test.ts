@@ -180,9 +180,7 @@ describe('the component format', () => {
       ]),
     );
     expect(ok.ok, JSON.stringify(ok)).toBe(true);
-    const old = parseComponent(
-      raw([text({ $concat: [{ $tags: 'topics' }, ''] })], 3),
-    );
+    const old = parseComponent(raw([text({ $concat: [{ $tags: 'topics' }, ''] })], 3));
     expect(old.ok).toBe(false);
   });
 

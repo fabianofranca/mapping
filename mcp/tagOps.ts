@@ -52,7 +52,10 @@ export function resolveTag(p: Project, text: string, cx: TagContext): Tag {
   const slash = key.indexOf('/');
   if (slash > 0) {
     const set = key.slice(0, slash);
-    const name = key.slice(slash + 1).trim().toLowerCase();
+    const name = key
+      .slice(slash + 1)
+      .trim()
+      .toLowerCase();
     const named = tags.find((t) => t.set === set && t.name.toLowerCase() === name);
     if (named) return named;
   }
@@ -81,7 +84,11 @@ function create(op: Extract<TagOp, { op: 'create_tag' }>, p: Project): TagStep {
 }
 
 /** The look and description patch of `update_tag`, applied before a rename (a rename that merges drops the tag). */
-function withLook(p: Project, tag: Tag, op: Extract<TagOp, { op: 'update_tag' }>): Project {
+function withLook(
+  p: Project,
+  tag: Tag,
+  op: Extract<TagOp, { op: 'update_tag' }>,
+): Project {
   let next = p;
   if (op.color !== undefined) next = recolorTag(next, tag.id, op.color);
   if (op.icon !== undefined) next = setTagIcon(next, tag.id, op.icon);
@@ -90,15 +97,24 @@ function withLook(p: Project, tag: Tag, op: Extract<TagOp, { op: 'update_tag' }>
   return next;
 }
 
-function update(op: Extract<TagOp, { op: 'update_tag' }>, p: Project, cx: TagContext): TagStep {
+function update(
+  op: Extract<TagOp, { op: 'update_tag' }>,
+  p: Project,
+  cx: TagContext,
+): TagStep {
   const tag = resolveTag(p, op.tag, cx);
   const styled = withLook(p, tag, op);
   const project = op.name === undefined ? styled : renameTag(styled, tag.id, op.name);
-  const merged = op.name !== undefined && !(project.tags ?? []).some((t) => t.id === tag.id);
+  const merged =
+    op.name !== undefined && !(project.tags ?? []).some((t) => t.id === tag.id);
   const changes = [
     ...(op.name === undefined
       ? []
-      : [merged ? `merged into ${quoted(op.name.trim())}` : `name ${quoted(op.name.trim())}`]),
+      : [
+          merged
+            ? `merged into ${quoted(op.name.trim())}`
+            : `name ${quoted(op.name.trim())}`,
+        ]),
     ...(op.color === undefined ? [] : ['color']),
     ...(op.icon === undefined ? [] : ['icon']),
     ...(op.description === undefined ? [] : ['description']),
@@ -109,7 +125,11 @@ function update(op: Extract<TagOp, { op: 'update_tag' }>, p: Project, cx: TagCon
   };
 }
 
-function remove(op: Extract<TagOp, { op: 'delete_tag' }>, p: Project, cx: TagContext): TagStep {
+function remove(
+  op: Extract<TagOp, { op: 'delete_tag' }>,
+  p: Project,
+  cx: TagContext,
+): TagStep {
   const tag = resolveTag(p, op.tag, cx);
   const users = tagUsage(p, tag.id);
   return {

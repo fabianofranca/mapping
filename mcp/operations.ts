@@ -794,7 +794,10 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         '`#RRGGBB`. Absent: the first color of the layer palette that no tag of the set uses.',
       ),
-    icon: z.string().optional().describe('An `icon` value (an icon of the library, or `<pack>:<name>`).'),
+    icon: z
+      .string()
+      .optional()
+      .describe('An `icon` value (an icon of the library, or `<pack>:<name>`).'),
     description: z.string().optional(),
   }),
   z.object({
@@ -807,7 +810,11 @@ export const operationSchema = z.discriminatedUnion('op', [
         'New name. A name the set already has (without case) MERGES: the annotations of this tag move to the existing one (no duplicates) and this tag leaves the set, as in the app.',
       ),
     color: z.string().optional().describe('`#RRGGBB`.'),
-    icon: z.string().nullable().optional().describe('An `icon` value; `null` removes it.'),
+    icon: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('An `icon` value; `null` removes it.'),
     description: z
       .string()
       .nullable()

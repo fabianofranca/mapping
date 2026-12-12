@@ -3129,17 +3129,9 @@ function rowPseudoIssues(template: unknown): ComponentIssue[] {
     if (!isRecord(node)) return;
     flagRowPseudo(out, node, at, scope);
     const rows = isRowsNode(node, runsItem);
-    const columnsRepeat = node.type === 'repeat' && typeof node.columns === 'string';
-    const tagsRepeat = node.type === 'repeat' && typeof node.tags === 'string';
     for (const [key, value] of Object.entries(node)) {
       const own = rows && rowScopeKeys(node).includes(key);
-      const inner = own
-        ? {
-            repeat: true,
-            columns: scope.columns || columnsRepeat,
-            tags: scope.tags || tagsRepeat,
-          }
-        : scope;
+      const inner = own ? rowScope(node, scope) : scope;
       walk(value, join(at, key), inner, isRunsKey(node, key));
     }
   };
@@ -3152,6 +3144,16 @@ interface PseudoScope {
   readonly repeat: boolean;
   readonly columns: boolean;
   readonly tags: boolean;
+}
+
+/** The scope inside the `template` of a `repeat`: a repeat over `columns` or `tags` also opens that source. */
+function rowScope(node: Rec, scope: PseudoScope): PseudoScope {
+  const repeat = node.type === 'repeat';
+  return {
+    repeat: true,
+    columns: scope.columns || (repeat && typeof node.columns === 'string'),
+    tags: scope.tags || (repeat && typeof node.tags === 'string'),
+  };
 }
 
 function flagRowPseudo(

@@ -37,6 +37,12 @@ import {
   styleWholeSchema,
   usesStyles,
 } from './proposalStyles';
+import {
+  checkTagsHeader,
+  tagFieldSchema,
+  tagWholeSchema,
+  usesTags,
+} from './proposalTags';
 import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
@@ -389,6 +395,7 @@ export const MERGE_KEPT_ENTITIES = [
   'perspective',
   'style',
   'iconPack',
+  'tag',
   'arrival',
   'projectInfo',
 ] as const satisfies readonly (
@@ -505,7 +512,11 @@ function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
-  if (current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION || usesColumns(changes)) {
+  if (
+    current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION ||
+    usesColumns(changes) ||
+    usesTags(changes)
+  ) {
     return PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION;
   }
   if (current === PROPOSAL_REVIEWERS_FORMAT_VERSION) {
@@ -629,7 +640,8 @@ export type ChangeEntity =
   | 'annotation'
   | 'perspective'
   | 'style'
-  | 'iconPack';
+  | 'iconPack'
+  | 'tag';
 
 export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'specialization',
@@ -645,6 +657,7 @@ export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'perspective',
   'style',
   'iconPack',
+  'tag',
 ];
 
 /**
@@ -1025,6 +1038,7 @@ const entitySchemas: Record<ChangeEntity, z.ZodType> = {
   perspective: perspectiveWholeSchema('create'),
   style: styleWholeSchema('style'),
   iconPack: styleWholeSchema('iconPack'),
+  tag: tagWholeSchema,
 };
 
 /** The schema of the whole value of a creation or removal. */
@@ -1129,6 +1143,8 @@ function fieldSchema(entity: ChangeEntity, field: string): z.ZodType | null {
     case 'style':
     case 'iconPack':
       return styleFieldSchema(entity, field);
+    case 'tag':
+      return tagFieldSchema(field);
     default:
       return null;
   }
@@ -1202,6 +1218,7 @@ const changeSchema = z
     }
     if (c.entity === 'perspective') checkPerspectiveHeader(c, add);
     checkStylesHeader(c, add);
+    checkTagsHeader(c, add);
     // A marking (and annotation) without a container belongs to a canvas marking; only the image
     // requires the id.
     if (c.entity === 'image' && c.imageId === null) add(['imageId'], 'required');
@@ -1524,6 +1541,22 @@ function checkColumnsVersion(
   });
 }
 
+/** Tags exist from formatVersion 20: an earlier file with the `tag` entity is refused. */
+function checkTagsVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesTags([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `tags only exist in formatVersion ${PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 /** `{ name, email }` of a `by`: the same rule as a conversation's `resolved.by` (`threadResolverSchema`). */
 const proposalPersonSchema = z.object({
   name: z.string().trim().min(1, 'cannot be empty'),
@@ -1688,6 +1721,7 @@ export const proposalSchema = z
     checkStylesVersion(p, add);
     checkReviewersVersion(p, add);
     checkColumnsVersion(p, add);
+    checkTagsVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

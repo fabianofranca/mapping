@@ -13,6 +13,7 @@ import {
   currentIconPackValue,
   currentStyleValue,
 } from './proposalStyles';
+import { currentTagValue } from './proposalTags';
 import { isRecord, parseRefValue } from './refs';
 import { writtenSpec } from './serialization';
 import type {
@@ -488,6 +489,8 @@ export function currentValue(p: Project, c: Change): JsonValue | undefined {
       return currentStyleValue(p, c);
     case 'iconPack':
       return currentIconPackValue(p, c);
+    case 'tag':
+      return currentTagValue(p, c);
   }
 }
 

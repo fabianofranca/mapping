@@ -285,14 +285,12 @@ function tagSetValues(
   const tags = knownTags(p, field.set, value);
   return {
     [field.key]: tags.length === 0 ? null : tags.map((t) => t.name).join(', '),
-    [tagsKey(field.key)]: tags.map(
-      (t, index): FieldRow => ({
-        [`${TAG_FIELD_PREFIX}name`]: t.name,
-        [`${TAG_FIELD_PREFIX}color`]: t.color,
-        [`${TAG_FIELD_PREFIX}icon`]: t.icon ?? '',
-        [`${TAG_FIELD_PREFIX}index`]: index,
-      }),
-    ),
+    [tagsKey(field.key)]: tags.map((t, index): FieldRow => ({
+      [`${TAG_FIELD_PREFIX}name`]: t.name,
+      [`${TAG_FIELD_PREFIX}color`]: t.color,
+      [`${TAG_FIELD_PREFIX}icon`]: t.icon ?? '',
+      [`${TAG_FIELD_PREFIX}index`]: index,
+    })),
   };
 }
 

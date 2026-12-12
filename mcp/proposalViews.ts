@@ -94,6 +94,14 @@ export class ProposalLabels {
     return id;
   }
 
+  private tagName(id: string): string {
+    for (const refs of [this.proposed, this.current]) {
+      const tag = refs.project.tags?.find((x) => x.id === id);
+      if (tag) return `${tag.set}/${tag.name}`;
+    }
+    return id;
+  }
+
   private iconPackName(id: string): string {
     for (const refs of [this.proposed, this.current]) {
       const pack = refs.project.iconPacks?.find((x) => x.id === id);
@@ -152,6 +160,8 @@ export class ProposalLabels {
         return `style "${this.styleName(c.entityId)}"`;
       case 'iconPack':
         return `icon pack "${this.iconPackName(c.entityId)}"`;
+      case 'tag':
+        return `tag "${this.tagName(c.entityId)}"`;
     }
   }
 }

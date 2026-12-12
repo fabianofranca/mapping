@@ -216,7 +216,9 @@ function holdsTag(p: Project, a: Annotation, ids: ReadonlySet<string>): boolean 
   if (!type || a.values === null) return false;
   return type.fields.some((f) => {
     const value = f.type === 'tagSet' ? a.values?.[f.key] : undefined;
-    return Array.isArray(value) && value.some((id) => typeof id === 'string' && ids.has(id));
+    return (
+      Array.isArray(value) && value.some((id) => typeof id === 'string' && ids.has(id))
+    );
   });
 }
 

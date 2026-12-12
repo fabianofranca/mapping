@@ -238,15 +238,29 @@ function setBatchValue(
   value: JsonValue,
   rowAliases: RowAliases,
 ): Project {
-  const { annotationId, key, field } = at;
+  const { annotationId, field } = at;
   if (field?.type === 'table' && usesColumnsOrSections(field, value))
     return setColumnsRows(res, p, annotationId, field, value, rowAliases);
   if (field?.type === 'table' || field?.type === 'object')
     return setBatchRoot(res, p, annotationId, field, value, rowAliases);
+  return setBatchSimple(res, p, at, value);
+}
+
+/** A `ref` resolved, a `tagSet` by tag names or ids, any other field as it comes (a nonexistent type or an unknown field: the model says why). */
+function setBatchSimple(
+  res: AnnotationResolver,
+  p: Project,
+  at: {
+    readonly annotationId: string;
+    readonly key: string;
+    readonly field: SpecField | null;
+  },
+  value: JsonValue,
+): Project {
+  const { annotationId, key, field } = at;
   if (field?.type === 'ref')
     return setFieldValue(p, annotationId, key, batchRefValue(res, value, key, p));
   if (field?.type === 'tagSet') return setBatchTags(p, annotationId, field, value);
-  // Simple fields; a nonexistent type or an unknown field: the model says why.
   return setFieldValue(p, annotationId, key, value);
 }
 
@@ -277,7 +291,10 @@ function setBatchTags(
   value: JsonValue,
 ): Project {
   if (value === null) return setFieldValue(p, annotationId, field.key, null);
-  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || v.trim() === ''))
+  if (
+    !Array.isArray(value) ||
+    value.some((v) => typeof v !== 'string' || v.trim() === '')
+  )
     return fail('invalid-value', field.key);
   let next = p;
   const ids: string[] = [];
