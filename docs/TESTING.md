@@ -9105,7 +9105,6 @@ R125 leaves `W125` and its project `mapa` (the v30 `original.json` and the backu
 
 **Entry criterion.** The main test scripts (R0 to R125) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
-
 #### RP — Installed app (PWA)
 
 **Why it runs apart.** The installed app opens in a window of its own that Playwright over CDP does not control, and installing takes the tab there. That is why RP is done by the owner, by hand, and **never mixed with an ordinary round**. It needs an `https:` address (main version or preview; section 1) and the computer's Chrome or Edge.

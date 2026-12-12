@@ -1,6 +1,11 @@
 import type { DirectoryHandleLike } from '../folder';
 import { checkedOutElsewhere, listBranches } from './branches';
-import { decodeConfig, parseGitConfig, withoutBranchSection, type ConfigSettings } from './config';
+import {
+  decodeConfig,
+  parseGitConfig,
+  withoutBranchSection,
+  type ConfigSettings,
+} from './config';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
 import { readGitFile, withLock, writeConfigUnder, writeGitFileUnder } from './gitFiles';
 import type { Inflate } from './inflate';

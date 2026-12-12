@@ -98,7 +98,12 @@ describe('the branch notice follows the open project', () => {
   it('is dropped when the project closes', async () => {
     const { branchNotice } = await import('../../src/store/banners');
     await openFolder(folder(serialize({ ...sampleProject(), revision: 1 })));
-    branchNotice.value = { kind: 'deleted', branch: 'x', tip: 'a'.repeat(40), section: null };
+    branchNotice.value = {
+      kind: 'deleted',
+      branch: 'x',
+      tip: 'a'.repeat(40),
+      section: null,
+    };
     await app.closeProject();
     expect(branchNotice.value).toBeNull();
   });
@@ -106,7 +111,12 @@ describe('the branch notice follows the open project', () => {
   it('is dropped when another project opens', async () => {
     const { branchNotice } = await import('../../src/store/banners');
     await openFolder(folder(serialize({ ...sampleProject(), revision: 1 })));
-    branchNotice.value = { kind: 'deleted', branch: 'x', tip: 'a'.repeat(40), section: null };
+    branchNotice.value = {
+      kind: 'deleted',
+      branch: 'x',
+      tip: 'a'.repeat(40),
+      section: null,
+    };
     await openFolder(folder(serialize({ ...sampleProject(), revision: 2 })));
     expect(branchNotice.value).toBeNull();
   });

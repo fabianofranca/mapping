@@ -223,7 +223,12 @@ async function unrestorable(
   if (entry === null) return null;
   const mode = checkWritePaths([{ path, mode: entry.mode }], state.config.fileMode);
   if (mode) return mode;
-  const sources = await loadAttributeSources(request.root, state.repo.gitDir, path, cache);
+  const sources = await loadAttributeSources(
+    request.root,
+    state.repo.gitDir,
+    path,
+    cache,
+  );
   return checkAttributePaths([path], sources);
 }
 
