@@ -36,6 +36,51 @@ const WHITELIST = [
   'testador=actions',
 ];
 
+describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
+  const coordinatorItem = () => {
+    const creation = section(SKILL, '## Creation');
+    const start = creation.indexOf('- coordinator:');
+    return creation.slice(start, creation.indexOf('- supervisor:'));
+  };
+
+  it('the spawner creates the coordinator with the exact model id and effort medium', () => {
+    const item = coordinatorItem();
+    expect(item).toContain('model `claude-sonnet-5-5`');
+    expect(item).toContain('(the exact id, not the alias');
+    expect(item).toContain('effort `medium`');
+    expect(item).not.toMatch(/model `sonnet`/);
+  });
+
+  it('the fallback switch of implementar-fila creates it the same way, not "the same model"', () => {
+    const old = section(QUEUE, '## Session switch');
+    const step = old.slice(
+      old.indexOf('2. Create the new session with `spawn-session`:'),
+    );
+    const bullets = step.slice(0, step.indexOf('- the repository'));
+    expect(bullets).toContain('`model` `claude-sonnet-5-5` (the exact id, not the alias');
+    expect(bullets).toContain('`effort` `medium`');
+    expect(bullets).not.toContain('- the same `model`;');
+  });
+
+  it('the check before registering also verifies the effort, and a mismatch is handled as before', () => {
+    const queue = section(QUEUE, '## Session switch');
+    const check = queue.slice(
+      queue.indexOf('3. **Check before registering**'),
+      queue.indexOf('4. **Fallback:**'),
+    );
+    expect(check).toMatch(
+      /the metadata `model` is Sonnet and its `effort_level` is `medium`/,
+    );
+    expect(check).toContain('a missing or different `effort_level` is a mismatch');
+    expect(check).toMatch(/do not register it, archive it/);
+  });
+
+  it('docs/FLOW.md states the successor model and effort next to the spawner', () => {
+    const text = section(FLOW, '## Queue supervision');
+    expect(text).toContain('`claude-sonnet-5-5` at effort `medium`');
+  });
+});
+
 describe('skill session-spawner: frontmatter and layout (decision 1)', () => {
   it('has name, a description and the compatibility note', () => {
     const m = SKILL.match(
@@ -307,7 +352,6 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(creation).toContain('`Fila — coordenador <n> · linhagem <depth + 1>/<limit>`');
     expect(creation).toContain('` · último da linhagem`');
     expect(creation).toContain('`depth + 1 + 2 > limit`');
-    expect(creation).toContain('`sonnet`');
     expect(creation).toContain('`claude-opus-5-5`');
     expect(creation).toContain('`high`');
     expect(creation).toContain('`Supervisor <n>`');
