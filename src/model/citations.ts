@@ -16,6 +16,7 @@ import type { MarkdownBlock, MarkdownInline } from './markdown';
 import { memoByProject, projectIndex } from './projectIndex';
 import { instanceLabel, tableRows } from './refs';
 import { typeOfAnnotation } from './specLookup';
+import { isCustomColumnsField, tableColumnsOf } from './tableColumns';
 import { fieldLabel, typeName } from './typedDisplay';
 import type { Thread, ThreadMessage } from './thread';
 import { threadSubject } from './threadView';
@@ -378,12 +379,21 @@ function tableAt(
   return column?.type === 'table' ? { table: column, value } : null;
 }
 
-/** The subfield or column `cell` exists below a row of `table` (the declared columns, or the stored cells). */
+/**
+ * The subfield or column `cell` exists below a row of `table` (the declared columns, or the stored cells). The cell of
+ * a custom-columns table (`/c/<id>`, or `/f/<key>`) is also a column the annotation resolves to (stage #5100, decision 23).
+ */
 function hasCell(
+  p: Project,
+  a: Annotation,
+  ref: RowAnyRef,
   table: TableShape | null,
   row: Readonly<Record<string, JsonValue>>,
-  cell: string,
 ): boolean {
+  const cell = ref.cell as string;
+  if (ref.path === undefined && isCustomColumnsField(p, a, ref.key))
+    if (tableColumnsOf(p, a, ref.key).columns.some((c) => c.id === cell)) return true;
+  if (ref.column === true) return false;
   const path = toPath(cell);
   return table ? columnAtPath(table.columns, path) !== null : storedPath(row, path);
 }
@@ -429,7 +439,7 @@ function resolveRowPath(p: Project, a: Annotation, ref: RowAnyRef): CitationReso
     if (!('row' in picked)) return { found: false, ...picked };
     const { row } = picked;
     const step = path[level];
-    if (step === undefined) return rowTarget(a, ref, table, row);
+    if (step === undefined) return rowTarget(p, a, ref, table, row);
     const below = nestedTablesOf(row, table).find((n) => n.column === step.column);
     if (!below) return { found: false, reason: 'missing' };
     table = below.table;
@@ -439,12 +449,13 @@ function resolveRowPath(p: Project, a: Annotation, ref: RowAnyRef): CitationReso
 }
 
 function rowTarget(
+  p: Project,
   a: Annotation,
   ref: RowAnyRef,
   table: TableShape | null,
   row: TableRow,
 ): CitationResolution {
-  if (ref.cell !== undefined && !hasCell(table, row, ref.cell)) {
+  if (ref.cell !== undefined && !hasCell(p, a, ref, table, row)) {
     return { found: false, reason: 'missing' };
   }
   const key = toPath(ref.key)[0] ?? ref.key;

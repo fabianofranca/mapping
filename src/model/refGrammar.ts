@@ -19,6 +19,9 @@ import type { Project } from './types';
 //                                                         row of a table inside an object (`key` = `object.table`)
 //   mapping://<project>/a/<code>/f/<field>/r/<code>/f/<object>/f/<key>
 //                                                         a subfield or column below a row (the `cell`)
+//   mapping://<project>/a/<code>/f/<field>/r/<code>/c/<column id>
+//                                                         the cell of a column of a custom-columns table (stage #5100,
+//                                                         decision 23): the same cell as `/f/<key>` for a declared column
 //
 // Object levels and row levels mix, at most `NESTING_MAX_DEPTH` `/f/` levels above the last row, or above the leaf of
 // an address that ends in one (`NESTING_MAX_DEPTH` containers and the leaf).
@@ -91,6 +94,11 @@ export interface RowAnyRef {
    * decoded. Absent (never empty) when the address ends in the row.
    */
   readonly cell?: string;
+  /**
+   * The `cell` is a column id written as `/c/<id>` (stage #5100, decision 23): a column of a custom-columns table, by
+   * its id, which may not be a declared one. Absent for the `/f/<key>` form.
+   */
+  readonly column?: true;
 }
 
 /** Sub-reference: a part of an annotation. */
@@ -129,7 +137,12 @@ function subPath(ref: SubRef): string {
   const field = `a/${ref.annotation}${keyLevels(ref.key)}`;
   if (ref.type === 'field') return field;
   const below = (ref.path ?? []).map((s) => `${keyLevels(s.column)}/r/${s.row}`);
-  const cell = ref.cell === undefined ? '' : keyLevels(ref.cell);
+  const cell =
+    ref.cell === undefined
+      ? ''
+      : ref.column === true
+        ? `/c/${encodeRefSegment(ref.cell)}`
+        : keyLevels(ref.cell);
   return `${field}/r/${ref.row}${below.join('')}${cell}`;
 }
 
@@ -175,7 +188,7 @@ function entryRef(annotation: string, segs: readonly string[]): SubRef | null {
 
 /** A level of the address after the annotation: `/f/<key>` (decoded) or `/r/<code>`. */
 interface Level {
-  readonly letter: 'f' | 'r';
+  readonly letter: 'f' | 'r' | 'c';
   readonly value: string;
 }
 
@@ -185,8 +198,9 @@ function levelsOf(segs: readonly string[]): Level[] | null {
   for (let at = 2; at < segs.length; at += 2) {
     const letter = segs[at];
     const raw = segs[at + 1];
-    if (raw === undefined || (letter !== 'f' && letter !== 'r')) return null;
-    const value = letter === 'f' ? decodeSegment(raw) : raw;
+    if (raw === undefined || (letter !== 'f' && letter !== 'r' && letter !== 'c'))
+      return null;
+    const value = letter === 'r' ? raw : decodeSegment(raw);
     if (value === null || (letter === 'r' && !CODE_WIDE.test(value))) return null;
     levels.push({ letter, value });
   }
@@ -229,6 +243,7 @@ function stepRef(
   annotation: string,
   steps: readonly TableStep[],
   rest: readonly string[],
+  column?: string,
 ): SubRef {
   const [first, ...below] = steps as [TableStep, ...TableStep[]];
   const path = below.map((s) => ({ column: s.keys.join('.'), row: s.row }));
@@ -239,17 +254,35 @@ function stepRef(
     row: first.row,
     ...(path.length > 0 ? { path } : {}),
     ...(rest.length > 0 ? { cell: rest.join('.') } : {}),
+    ...(column === undefined ? {} : { cell: column, column: true as const }),
   };
 }
 
+/**
+ * The levels without the `/c/<column id>` that ends the address of a row (stage #5100): it comes once, last, right
+ * after a row. `null` for a `/c/` anywhere else.
+ */
+function withoutColumn(
+  all: readonly Level[],
+): { levels: readonly Level[]; column: Level | undefined } | null {
+  const last = all[all.length - 1];
+  const column = last?.letter === 'c' ? last : undefined;
+  const levels = column === undefined ? all : all.slice(0, -1);
+  if (column !== undefined && levels[levels.length - 1]?.letter !== 'r') return null;
+  return levels.some((l) => l.letter === 'c') ? null : { levels, column };
+}
+
 function fieldRef(annotation: string, segs: readonly string[]): SubRef | null {
-  const levels = levelsOf(segs);
-  const split = levels && withinDepth(levels) ? splitRows(levels) : null;
+  const all = levelsOf(segs);
+  const cut = all === null ? null : withoutColumn(all);
+  if (cut === null) return null;
+  const { levels, column } = cut;
+  const split = withinDepth(levels) ? splitRows(levels) : null;
   if (!split) return null;
   if (split.steps.length === 0) {
     return { type: 'field', annotation, key: split.rest.join('.') };
   }
-  return stepRef(annotation, split.steps, split.rest);
+  return stepRef(annotation, split.steps, split.rest, column?.value);
 }
 
 function subRef(segs: readonly string[]): SubRef | null {

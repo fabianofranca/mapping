@@ -1145,6 +1145,12 @@ export interface RepeatTemplate extends Omit<TemplateNodeBase, 'direction'> {
   /** Key of the type's `table` field whose rows repeat (exactly one of `field` and `count`). */
   readonly field?: string;
   /**
+   * `formatVersion` 4: the key of a `table` field whose resolved columns repeat (stage #5100, decision 22): one copy
+   * per column, in order, reading `{ "$column": "name" | "id" | "type" | "index" }` and, inside a row copy of a
+   * `repeat` over the same table, `{ "$column": "value" }` (that row's cell). Exactly one of `field`, `count` and `columns`.
+   */
+  readonly columns?: string;
+  /**
    * `formatVersion` 4: the `template` repeats `max(0, floor(count))` times, up to 1000 (above that,
    * 1000 with the warning `repeat limited to 1000 rows: <node name>`). Inside it,
    * `{ "$field": "$index" }` is the

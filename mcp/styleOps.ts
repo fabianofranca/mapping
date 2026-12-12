@@ -6,7 +6,9 @@ import {
   ModelError,
   projectIndex,
   requireStyle,
+  setColumnsList,
   updateStyle,
+  type ColumnInput,
   type AnnotationTypeRef,
   type JsonValue,
   type Project,
@@ -84,6 +86,21 @@ function guarded<T>(run: () => T): T {
   }
 }
 
+/** The style's `columns` (stage #5100): each field's whole list, or `null` to drop it; a model refusal keeps its code. */
+function setStyleColumns(
+  p: Project,
+  styleId: string,
+  columns: Readonly<Record<string, readonly ColumnInput[] | null>> | undefined,
+): Project {
+  if (columns === undefined) return p;
+  return guarded(() => {
+    let next = p;
+    for (const [key, list] of Object.entries(columns))
+      next = setColumnsList(next, { styleId }, key, list);
+    return next;
+  });
+}
+
 function create(
   op: Extract<StyleOp, { op: 'create_style' }>,
   p: Project,
@@ -94,9 +111,10 @@ function create(
   const project = guarded(() =>
     createStyle(p, { id, type, name: op.name, values: (op.values ?? {}) as TypedValues }),
   );
-  const made = requireStyle(project, id);
+  const withColumns = setStyleColumns(project, id, op.columns);
+  const made = requireStyle(withColumns, id);
   return {
-    project,
+    project: withColumns,
     description: `Create the style ${quoted(made.name)} of type ${type.specId}/${type.typeId}`,
     created: [{ kind: 'style', id }],
   };
@@ -122,15 +140,19 @@ function update(
 ): StyleStep {
   const id = cx.style(op.style);
   const before = requireStyle(p, id);
-  const project = guarded(() =>
+  const changed = guarded(() =>
     updateStyle(p, id, {
       ...(op.name === undefined ? {} : { name: op.name }),
       ...(op.values === undefined ? {} : { values: patched(before, op.values) }),
     }),
   );
+  const project = setStyleColumns(changed, id, op.columns);
   const changes = [
     ...(op.name === undefined ? [] : [`name ${quoted(op.name.trim())}`]),
     ...(op.values === undefined ? [] : [`fields ${Object.keys(op.values).join(', ')}`]),
+    ...(op.columns === undefined
+      ? []
+      : [`columns ${Object.keys(op.columns).join(', ')}`]),
   ];
   return {
     project,

@@ -1,3 +1,4 @@
+import { COLUMNS_FIELD_PREFIX, columnsFieldValue } from './proposalColumns';
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
@@ -364,6 +365,7 @@ export function annotationTypeField(a: Annotation): JsonValue {
 }
 
 export function annotationField(a: Annotation, field: string): JsonValue | undefined {
+  if (field.startsWith(COLUMNS_FIELD_PREFIX)) return columnsFieldValue(a, field);
   if (field.startsWith(VALUES_FIELD_PREFIX)) {
     const key = field.slice(VALUES_FIELD_PREFIX.length);
     // A missing field counts as empty (`null`), as when reading the typed ones.

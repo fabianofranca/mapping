@@ -20,6 +20,7 @@ import {
   ModelError,
   addBatchBackgroundContainer,
   addBatchTypedAnnotation,
+  setBatchColumns,
   annotationLabelOf,
   refuseArrowAsMarking,
   batchRefValue,
@@ -3017,6 +3018,8 @@ class Batch {
             { ...args, ownerId: null },
             rowAliases,
           ),
+        setColumns: (p, annotationId, columns) =>
+          setBatchColumns(p, annotationId, columns),
         setValues: (p, annotationId, values) =>
           setBatchValues(this.annotationRefs(), p, annotationId, values, rowAliases),
       },

@@ -74,6 +74,10 @@ import {
 } from './polyline';
 import {
   INDEX_FIELD,
+  COLUMN_FIELD_PREFIX,
+  COLUMN_PARTS,
+  columnsKey,
+  desugarRowPseudo,
   columnsOf,
   evaluate,
   evaluateText,
@@ -442,9 +446,23 @@ function withSharedBounds(
 
 /** One row being expanded: its scope prefix (`$r0_1`), the columns it carries and the `$lines` names of its `template`. */
 interface RowScope {
+  /** The `table` field a `repeat` over `field` reads (a `columns` repeat inside it reads the row's cell). */
+  readonly field?: string;
   readonly scope: string;
   readonly columns: ReadonlySet<string>;
   readonly lines: ReadonlySet<string>;
+}
+
+/** The scope of one row of a `repeat`; a `repeat` by `field` also names its table (a `columns` repeat inside reads the cell). */
+function rowScopeOf(
+  node: RepeatTemplate,
+  scope: string,
+  columns: ReadonlySet<string>,
+  lines: ReadonlySet<string>,
+): RowScope {
+  return node.field === undefined
+    ? { scope, columns, lines }
+    : { field: node.field, scope, columns, lines };
 }
 
 export interface ExpandedComponent {
@@ -500,6 +518,7 @@ export function expandRepeats(
 ): ExpandedComponent {
   if (!hasRepeat(component.template))
     return { component, values, warnings: [], messages: [] };
+  component = { ...component, template: desugarRowPseudo(component.template) };
 
   const extra: Record<string, FieldValue> = {};
   const messages: ModelMessage[] = [];
@@ -577,10 +596,36 @@ export function expandRepeats(
   /** The `repeat`'s rows: the list of a `table` field or, by `count`, one per index. */
   const rowsFor = (
     node: RepeatTemplate,
-  ): { rows: readonly FieldRow[]; columns: Set<string> } =>
-    node.count !== undefined
+  ): { rows: readonly FieldRow[]; columns: Set<string> } => {
+    if (node.columns !== undefined) return columnRows(node.columns);
+    return node.count !== undefined
       ? { rows: countRows(node), columns: new Set() }
       : tableRows(node.field ?? '', node.template);
+  };
+
+  /**
+   * The rows of a `repeat` over `columns` (decision 22 of #5100): one per resolved column of the table, with its name,
+   * id, type and index and, inside a row copy of a `repeat` over the same table, the current row's cell as `value`
+   * (text for a boolean, `null` where the cell is empty).
+   */
+  const columnRows = (
+    field: string,
+  ): { rows: readonly FieldRow[]; columns: Set<string> } => {
+    const outer = chain[chain.length - 1];
+    const cells = outer?.field === field ? outer : undefined;
+    const rows = rowsOf(values[columnsKey(field)]).map((row): FieldRow => {
+      const id = row[`${COLUMN_FIELD_PREFIX}id`];
+      const cell =
+        cells !== undefined && typeof id === 'string'
+          ? extra[`${cells.scope}:${id}`]
+          : undefined;
+      return { ...row, [`${COLUMN_FIELD_PREFIX}value`]: cell ?? null };
+    });
+    return {
+      rows,
+      columns: new Set(COLUMN_PARTS.map((part) => `${COLUMN_FIELD_PREFIX}${part}`)),
+    };
+  };
 
   /**
    * A runs table item: one scoped copy of its `template` (a run) per row of the field. A `$switch`
@@ -760,7 +805,7 @@ export function expandRepeats(
         break;
       }
       drawn += 1;
-      const own: RowScope = { scope: `$r${n}_${i}`, columns, lines };
+      const own = rowScopeOf(node, `$r${n}_${i}`, columns, lines);
       for (const name of columns)
         extra[`${own.scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
       const copy = scopedRow(node.template, own);
