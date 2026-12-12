@@ -51,6 +51,7 @@ import {
   isNumericOp,
   isTextOp,
   referencedFields,
+  COLUMN_PARTS,
 } from './expressions';
 import {
   LAYOUT_JUSTIFIES,
@@ -163,6 +164,10 @@ const EXPR_OPS: readonly string[] = [
   '$join',
   '$token',
   '$rows',
+  '$columns',
+  '$sections',
+  '$column',
+  '$section',
   '$size',
   '$lines',
   '$provided',
@@ -637,9 +642,24 @@ function checkNumericExpr(
   checkOperands(value[op], join(path, op), NUMERIC_OPS[op] as never, out);
 }
 
+/** `$column` (v4, stage #5100): a text read of the column of a `repeat` over `columns`. */
+function checkColumnExpr(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$column'], path, out);
+  if (!(COLUMN_PARTS as readonly unknown[]).includes(value.$column))
+    add(out, join(path, '$column'), `expected one of ${COLUMN_PARTS.join(', ')}`);
+}
+
+/** `$section` (v4, stage #5100): `true`, the title of the row of a `repeat` over a table (`""` on a data row). */
+function checkSectionExpr(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$section'], path, out);
+  if (value.$section !== true) add(out, join(path, '$section'), 'expected true');
+}
+
+const TABLE_COUNT_OPS: readonly string[] = ['$rows', '$columns', '$sections'];
+
 /** `$rows`, `$size` and `$lines` (v4): numbers, so only where a number is expected (or as part of a `$concat`). */
 function checkCountExpr(
-  op: '$rows' | '$size' | '$lines',
+  op: '$rows' | '$columns' | '$sections' | '$size' | '$lines',
   value: Rec,
   path: string,
   check: Check,
@@ -649,7 +669,7 @@ function checkCountExpr(
   if (check.tokenKind !== 'number' && !acceptsAnyValue(check))
     return add(out, path, `${op} is only valid where a number is expected`);
   const at = join(path, op);
-  if (op === '$rows') return checkFieldKey(value.$rows, at, out);
+  if (TABLE_COUNT_OPS.includes(op)) return checkFieldKey(value[op], at, out);
   if (op === '$lines') {
     if (typeof value.$lines !== 'string' || value.$lines.trim() === '')
       add(out, at, 'expected the name of a text node (non-empty text)');
@@ -911,8 +931,16 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
   const op = ops[0] as string;
   const at = join(path, op);
   if (isNumericOp(op)) return checkNumericExpr(op, value, path, check, out);
-  if (op === '$rows' || op === '$size' || op === '$lines')
+  if (
+    op === '$rows' ||
+    op === '$columns' ||
+    op === '$sections' ||
+    op === '$size' ||
+    op === '$lines'
+  )
     return checkCountExpr(op, value, path, check, out);
+  if (op === '$column') return checkColumnExpr(value, path, out);
+  if (op === '$section') return checkSectionExpr(value, path, out);
   if (isTextOp(op)) return checkTextExpr(op, value, path, check, out);
   if (op === '$placeholder') return checkPlaceholderExpr(value, path, check, out);
   if (op === '$inkOn') return checkInkOnExpr(value, path, check, out);
@@ -1889,6 +1917,7 @@ function checkNode(
     repeat: [
       'field',
       'count',
+      'columns',
       'layout',
       'direction',
       'gap',
@@ -2393,9 +2422,19 @@ const checkRepeatCount = tokenCheck('number', (v, p, out) => {
 function checkRepeatSource(value: Rec, path: string, out: Ctx): void {
   const hasField = value.field !== undefined;
   const hasCount = value.count !== undefined;
-  if (hasField && hasCount) add(out, path, 'use count or field, not both');
-  else if (!hasField && !hasCount) add(out, join(path, 'field'), 'required field');
+  const hasColumns = value.columns !== undefined;
+  const sources = [hasField, hasCount, hasColumns].filter(Boolean).length;
+  if (sources > 1)
+    add(
+      out,
+      path,
+      hasColumns
+        ? 'use count, field or columns, only one'
+        : 'use count or field, not both',
+    );
+  else if (sources === 0) add(out, join(path, 'field'), 'required field');
   if (hasField) checkFieldKey(value.field, join(path, 'field'), out);
+  if (hasColumns) checkFieldKey(value.columns, join(path, 'columns'), out);
   if (hasCount) checkExpr(value.count, join(path, 'count'), checkRepeatCount, out);
 }
 
@@ -2511,6 +2550,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['maxHeight'],
   ['distribute'],
   ['count'],
+  ['columns'],
   ['font', 'wrap'],
   ['font', 'ellipsis'],
   ['font', 'maxLines'],
@@ -2886,7 +2926,15 @@ function isComparisonOrTextCondition(key: string): boolean {
 
 /** The new v4 expression keys (operations, comparisons, `$rows` and `$size`). */
 function isV4OnlyOp(key: string): boolean {
-  return key === '$placeholder' || key === '$inkOn' || isOlderV4OnlyOp(key);
+  return (
+    key === '$placeholder' ||
+    key === '$inkOn' ||
+    key === '$columns' ||
+    key === '$sections' ||
+    key === '$column' ||
+    key === '$section' ||
+    isOlderV4OnlyOp(key)
+  );
 }
 
 function isOlderV4OnlyOp(key: string): boolean {
@@ -3043,6 +3091,58 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
   };
   walk(template, 'template', false);
   return out;
+}
+
+/**
+ * `$column` (stage #5100, decision 22) only reads inside the `template` of a `repeat` over `columns`, and `$section`
+ * inside any `repeat`'s `template`; the path is that of the expression.
+ */
+function rowPseudoIssues(template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const walk = (
+    node: unknown,
+    at: string,
+    scope: PseudoScope,
+    runsItem = false,
+  ): void => {
+    if (Array.isArray(node))
+      return node.forEach((n, i) => walk(n, `${at}[${i}]`, scope, runsItem));
+    if (!isRecord(node)) return;
+    flagRowPseudo(out, node, at, scope);
+    const rows = isRowsNode(node, runsItem);
+    const columnsRepeat = node.type === 'repeat' && typeof node.columns === 'string';
+    for (const [key, value] of Object.entries(node)) {
+      const own = rows && rowScopeKeys(node).includes(key);
+      const inner = own
+        ? { repeat: true, columns: scope.columns || columnsRepeat }
+        : scope;
+      walk(value, join(at, key), inner, isRunsKey(node, key));
+    }
+  };
+  walk(template, 'template', { repeat: false, columns: false });
+  return out;
+}
+
+/** Where a node sits for `$column` and `$section`: inside a `repeat`'s `template`, and inside one over `columns`. */
+interface PseudoScope {
+  readonly repeat: boolean;
+  readonly columns: boolean;
+}
+
+function flagRowPseudo(
+  out: ComponentIssue[],
+  node: Rec,
+  at: string,
+  scope: PseudoScope,
+): void {
+  if ('$column' in node && !scope.columns)
+    addIssue(
+      out,
+      join(at, '$column'),
+      '$column is only valid inside a repeat over columns',
+    );
+  if ('$section' in node && !scope.repeat)
+    addIssue(out, join(at, '$section'), '$section is only valid inside a repeat');
 }
 
 /** Where a `$join` cannot stand: inside another `$join`'s `template` or a `polyline`'s `x`/`y` (a `repeat`'s or a runs table's `template` is fine). */
@@ -3672,6 +3772,7 @@ function collectIssues(
     issues.push(...numericVersionIssues(version, template));
     issues.push(...linesIssues(template));
     issues.push(...indexIssues(version, template));
+    issues.push(...rowPseudoIssues(template));
     issues.push(...joinScopeIssues(template));
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));

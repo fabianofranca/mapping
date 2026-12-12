@@ -1592,6 +1592,28 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 
 **`$field` in a condition reads the field by truthiness**, never as text: the field is true when it is not empty and the value, ignoring case, is not `""`, `"não"`, `"nao"`, `"no"`, `"false"`, `"0"` or `"off"`; a number is true when different from 0. This is how booleans work: **a boolean is an `enum` field with `["sim", "não"]`**, and `{ "$field": "selected" }` holds for `sim`. The same applies in `visible: { "$field": "x" }`. The operators `$eq`, `$has`, `$not`, `$and`, `$or`, `$direction`, `$startsWith`, `$valueKind`, `$gt`, `$gte`, `$lt` and `$lte` can appear directly in `visible` and `italic`; `$field` stays an expression.
 
+**Repeat over the columns of a table: `columns` (`formatVersion` 4).** A table field with `customColumns` or `sections` (`docs/SPEC-FORMAT.md`) has columns the user chooses (stage #5100), so a drawing cannot name them. A `repeat` takes `"columns": "<table field>"` in place of `field` and `count` (exactly one of the three) and draws **one copy of its `template` per resolved column**, in order: the annotation's own list, else its style's, else the declared columns. Inside the `template`, `{ "$column": "name" | "id" | "type" | "index" | "value" }` reads the column:
+
+```json
+{
+  "type": "repeat",
+  "columns": "items",
+  "direction": "row",
+  "template": {
+    "type": "frame",
+    "children": [
+      { "type": "text", "text": { "$column": "name" }, "font": { "weight": 600 } }
+    ]
+  }
+}
+```
+
+- **`name`, `id`, `type`, `index`.** The column's name, its id (a declared column's `key`), its type (`string`, `number` or `boolean`) and its position from 0 (text for the first three, a number for the last).
+- **`value`: the current row's cell.** In the `template` of a `repeat` by `field` over **the same table** (the column header row and the data rows of one table), a `columns` `repeat` reads `{ "$column": "value" }` as that row's cell in each column: the text or the number; a boolean cell is `"true"` or `"false"`; an empty cell, `""`. Anywhere else `value` is empty.
+- **`$column` only inside a `columns` `repeat`'s `template`** (`$column is only valid inside a repeat over columns`), and `$index` there is the column's position as in any `repeat`.
+- **The field** must be a `table` field of the type (the library validator says so as for `field`); a `columns` `repeat` over a table that has neither `customColumns` nor `sections` has no columns to draw.
+- `columns` in a `formatVersion` lower than 4 is an error (`only allowed with formatVersion 4`, at the key's path); it counts toward the same 1000 rows of each `repeat` and 2000 in all.
+
 An expression that cites a field that the **type does not declare** is a library validator error (the drawing cannot find the value); a type field that the drawing does not use is a warning (the drawing is the `template`, the root `weight` and the root `sizing`: a field read only by the `sizing` or the `weight` counts as used), **unless the type's `code` uses it**: a key of `params` or of `values`, the `field` of `variants` (or of its cases) or a whole word of the `notes` (this is the case of `width`, `height`, `weight` and `contentDescription`, which become a modifier or an argument in the code and do not change the drawing).
 
 ### A dotted path into an `object` field (`formatVersion` 4)
@@ -1930,6 +1952,15 @@ A line with a scale of its own: an `M` for the first row (`$index` below 1) and 
 
 - **Where it applies:** the same color positions as `$tokenNamed` (`fill`, `color`, `stroke.color`, the color of a gradient stop…), not a `provide` or a `component` value: `$inkOn is only valid where a color is expected`. It takes no other key.
 - In a `formatVersion` lower than 4 both are `only allowed with formatVersion 4`, at the key's path.
+
+### Columns and sections of a table (`$columns`, `$sections`, `$section`, `formatVersion` 4)
+
+Three expressions read what a table with `customColumns` or `sections` holds (stage #5100); `$column` is described with the `columns` source of `repeat`.
+
+- **`{ "$columns": "<table field>" }`** is the number of **resolved columns** of the field (its own list, its style's or the declared columns). A number: it is valid wherever `$rows` is.
+- **`{ "$sections": "<table field>" }`** is the number of **section rows** of the field. `$rows` keeps counting every row, section rows included, so the data rows are `$rows` minus `$sections`.
+- **`{ "$section": true }`** inside the `template` of a `repeat` by `field` is that row's **section title**, or `""` on a data row: `$if` on `{ "$has": … }` is not needed, an `$eq` of it with `""` tells a section row from a data row. Outside a `repeat`: `$section is only valid inside a repeat`.
+- Each of them is `only allowed with formatVersion 4` below 4. The component's `formatVersion` stays 4: an older MCP refuses a library that uses them at their path.
 
 ### A token named by a field value (`$tokenNamed`, `formatVersion` 4)
 

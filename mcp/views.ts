@@ -43,6 +43,7 @@ import {
   type ProjectContainer,
   type ResolvedRef,
   sizeFieldsOf,
+  tableColumnsOf,
 } from '../src/model';
 import { memoByProject } from '../src/model/projectIndex';
 import {
@@ -319,6 +320,35 @@ function styleFields(
   };
 }
 
+/**
+ * `columns` of a typed annotation (stage #5100, decision 24): for each `customColumns` table field, the columns it
+ * resolves to (`id`, `name`, `type`, `fixed`, `required`, in order) and where they come from (`from`: `annotation` for
+ * its own list, `style` or `spec` for the declared ones). Absent when the type has no such field.
+ */
+function columnsFields(
+  p: Project,
+  annotation: Annotation,
+  type: SpecAnnotationType | null,
+): Json {
+  if (type === null) return {};
+  const out: Record<string, Json> = {};
+  for (const field of type.fields) {
+    if (field.type !== 'table' || field.customColumns !== true) continue;
+    const resolved = tableColumnsOf(p, annotation, field.key);
+    out[field.key] = {
+      from: resolved.from,
+      columns: resolved.columns.map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        fixed: c.fixed,
+        required: c.required,
+      })),
+    };
+  }
+  return Object.keys(out).length === 0 ? {} : { columns: out };
+}
+
 /** The annotation with everything that describes it: content, links, outgoing references, backlinks and pending items. */
 export function annotationView(
   refs: Refs,
@@ -391,6 +421,7 @@ export function annotationView(
         }
       : { entries: annotation.entries }),
     ...styleFields(p, annotation, resolvedType?.type ?? null),
+    ...columnsFields(p, annotation, resolvedType?.type ?? null),
     ...(outgoing.length > 0 ? { refs: outgoing } : {}),
     ...(backlinks.length > 0 ? { backlinks } : {}),
     ...(issues.length > 0 ? { issues: issues.map(issueView) } : {}),

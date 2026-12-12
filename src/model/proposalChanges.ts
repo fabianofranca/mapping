@@ -33,6 +33,7 @@ import {
 } from './proposalValues';
 import { siblingPosition } from './markings';
 import { perspectiveChanges } from './proposalPerspectives';
+import { columnsFieldsChanged } from './proposalColumns';
 import { iconPackChanges, styleChanges } from './proposalStyles';
 import { materializedIds } from './nature';
 import { proposalAnchors, simulateApplied } from './proposalAnchors';
@@ -262,6 +263,8 @@ function annotationChanges(
     for (const key of keys) fields.push(`${VALUES_FIELD_PREFIX}${key}`);
     const entryIds = new Set([...after.entries, ...before.entries].map((e) => e.id));
     for (const entryId of entryIds) fields.push(`${ENTRIES_FIELD_PREFIX}${entryId}`);
+    // The custom columns of each table field (formatVersion 20).
+    fields.push(...columnsFieldsChanged(before, after));
   }
   diff.entity(
     'annotation',

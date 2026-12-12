@@ -813,6 +813,28 @@
           }
         },
         {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$column"],
+          "properties": {
+            "$column": {
+              "enum": ["name", "id", "type", "index", "value"],
+              "description": "formatVersion 4. What a repeat over columns reads of the column it draws: its name, id, type, index (from 0), or, inside a row copy of a repeat over the same table, that row's cell. Only valid inside the template of a repeat with columns."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$section"],
+          "properties": {
+            "$section": {
+              "const": true,
+              "description": "formatVersion 4. The title of the section row a repeat by field is drawing, or an empty text on a data row. Only valid inside a repeat's template."
+            }
+          }
+        },
+        {
           "$ref": "#/$defs/varRef"
         }
       ]
@@ -913,6 +935,28 @@
             "$placeholder": {
               "description": "formatVersion 4. The `placeholder` of the type's text field of that key, drawn only on the editor canvas; every other drawing (exports, MCP renders, the viewer, previews, the layout) and a field with no placeholder give an empty text, so no size depends on it. The field must exist (the library validator checks it).",
               "$ref": "#/$defs/fieldKey"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$column"],
+          "properties": {
+            "$column": {
+              "enum": ["name", "id", "type", "index", "value"],
+              "description": "formatVersion 4. What a repeat over columns reads of the column it draws: its name, id, type, index (from 0), or, inside a row copy of a repeat over the same table, that row's cell. Only valid inside the template of a repeat with columns."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$section"],
+          "properties": {
+            "$section": {
+              "const": true,
+              "description": "formatVersion 4. The title of the section row a repeat by field is drawing, or an empty text on a data row. Only valid inside a repeat's template."
             }
           }
         },
@@ -4705,8 +4749,12 @@
           "$ref": "#/$defs/node_frame"
         },
         "count": {
-          "description": "formatVersion 4: the template repeats max(0, floor(count)) times, up to 1000 (above that, 1000 rows with the notice \"repeat limited to 1000 rows: <node>\"); a negative or non-integer literal is refused by parseComponent. Inside the template, { \"$field\": \"$index\" } is the row index (0, 1, …), also in the repeat by field. Exactly one of field and count.",
+          "description": "formatVersion 4: the template repeats max(0, floor(count)) times, up to 1000 (above that, 1000 rows with the notice \"repeat limited to 1000 rows: <node>\"); a negative or non-integer literal is refused by parseComponent. Inside the template, { \"$field\": \"$index\" } is the row index (0, 1, …), also in the repeat by field. Exactly one of field, count and columns.",
           "$ref": "#/$defs/expr_nonNegative"
+        },
+        "columns": {
+          "description": "formatVersion 4: the key of a table field (customColumns or sections): the template repeats once per resolved column, in order, reading { \"$column\": \"name\" | \"id\" | \"type\" | \"index\" | \"value\" }. Exactly one of field, count and columns.",
+          "$ref": "#/$defs/fieldKey"
         }
       },
       "oneOf": [
@@ -4715,6 +4763,9 @@
         },
         {
           "required": ["count"]
+        },
+        {
+          "required": ["columns"]
         }
       ]
     },
@@ -6376,6 +6427,28 @@
           "properties": {
             "$rows": {
               "$ref": "#/$defs/fieldKey"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$columns"],
+          "properties": {
+            "$columns": {
+              "$ref": "#/$defs/fieldKey",
+              "description": "formatVersion 4. The number of resolved columns of the table field (its own list, its style's or the declared columns)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$sections"],
+          "properties": {
+            "$sections": {
+              "$ref": "#/$defs/fieldKey",
+              "description": "formatVersion 4. The number of section rows of the table field ($rows counts every row)."
             }
           }
         },

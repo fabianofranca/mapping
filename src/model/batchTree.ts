@@ -515,6 +515,7 @@ function nodeArgs(
     annotation: {
       type: node.type ?? '',
       ...(node.values === undefined ? {} : { values: node.values }),
+      ...(node.columns === undefined ? {} : { columns: node.columns }),
     },
   };
 }

@@ -575,7 +575,7 @@ describe('the reader and the version', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.errors).toContain(
-        'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 or 19',
+        'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 or 20',
       );
     }
   });

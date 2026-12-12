@@ -14,6 +14,14 @@ import { getIn, pathText, toPath } from './objectPath';
 import { tableRows } from './refs';
 import { fieldOf, projectLayerFor, roleNameOf, typeOfAnnotation } from './specLookup';
 import type { SpecColumn, SpecField } from './spec';
+import {
+  SECTION_KEY,
+  cellFits,
+  isSectionRow,
+  setColumnsList,
+  tableColumnsOf,
+  type ColumnInput,
+} from './tableColumns';
 import { findTableRow, type TableShape } from './tableTree';
 import {
   addTableRow,
@@ -211,16 +219,179 @@ export function setBatchValues(
   let next = p;
   for (const [key, value] of entries) {
     const field: SpecField | null = resolved ? fieldOf(resolved.type, key) : null;
-    if (field?.type === 'table' || field?.type === 'object') {
-      next = setBatchRoot(res, next, annotationId, field, value, rowAliases);
-    } else if (field?.type === 'ref') {
-      next = setFieldValue(next, annotationId, key, batchRefValue(res, value, key, next));
-    } else {
-      // Simple fields; a nonexistent type or an unknown field: the model says why.
-      next = setFieldValue(next, annotationId, key, value);
-    }
+    next = setBatchValue(res, next, { annotationId, key, field }, value, rowAliases);
   }
   return next;
+}
+
+/** One field of `values`: a table or an object by its rows and keys, a `ref` resolved, any other simple. */
+function setBatchValue(
+  res: AnnotationResolver,
+  p: Project,
+  at: {
+    readonly annotationId: string;
+    readonly key: string;
+    readonly field: SpecField | null;
+  },
+  value: JsonValue,
+  rowAliases: RowAliases,
+): Project {
+  const { annotationId, key, field } = at;
+  if (field?.type === 'table' && usesColumnsOrSections(field, value))
+    return setColumnsRows(res, p, annotationId, field, value, rowAliases);
+  if (field?.type === 'table' || field?.type === 'object')
+    return setBatchRoot(res, p, annotationId, field, value, rowAliases);
+  if (field?.type === 'ref')
+    return setFieldValue(p, annotationId, key, batchRefValue(res, value, key, p));
+  // Simple fields; a nonexistent type or an unknown field: the model says why.
+  return setFieldValue(p, annotationId, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// custom columns and section rows (stage #5100, decision 24)
+
+/** The columns an agent writes, by `customColumns` table field: a list, or `null` to drop the annotation's own. */
+export type BatchColumns = Readonly<
+  Record<string, readonly ColumnInput[] | null | undefined>
+>;
+
+/** Sets the `columns` of a typed annotation, field by field (before its values, which may use the new ids). */
+export function setBatchColumns(
+  p: Project,
+  annotationId: string,
+  columns: BatchColumns,
+): Project {
+  let next = p;
+  for (const [key, list] of Object.entries(columns)) {
+    if (list === undefined) continue;
+    next = setColumnsList(next, { annotationId }, key, list);
+  }
+  return next;
+}
+
+/** A table that the rows go through the columns of the annotation: custom columns, or section rows in the value. */
+function usesColumnsOrSections(
+  field: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue,
+): boolean {
+  if (field.customColumns === true) return true;
+  return (
+    field.sections === true &&
+    Array.isArray(value) &&
+    value.some((row) => isRecord(row) && typeof row[SECTION_KEY] === 'string')
+  );
+}
+
+/** What a data row's cell may hold under its column: the type of the resolved column (`null` clears). */
+function checkedCell(
+  at: string,
+  column: string,
+  type: string,
+  value: JsonValue,
+): JsonValue {
+  if (value === null || value === '') return null;
+  if (!cellFits(value, type as 'string' | 'number' | 'boolean')) {
+    return refuse('invalid-value', `field ${at}.${column}: expected a ${type}`);
+  }
+  return value;
+}
+
+/** A section row `{ _id, _section }`: only in a table with `sections`, a title (text) and nothing else. */
+function sectionRow(
+  field: Extract<SpecField, { type: 'table' }>,
+  at: string,
+  input: Record<string, JsonValue>,
+  id: string,
+): TableRow {
+  const title = input[SECTION_KEY];
+  if (field.sections !== true)
+    refuse('invalid-value', `field ${at}: this table has no section rows`);
+  if (typeof title !== 'string' || title.trim() === '')
+    refuse('invalid-value', `field ${at}: a section row has a title (text)`);
+  if (Object.keys(input).some((k) => k !== SECTION_KEY && k !== '_id' && k !== '_as'))
+    refuse('invalid-value', `field ${at}: a section row has a title and no cells`);
+  return { _id: id, [SECTION_KEY]: (title as string).trim() };
+}
+
+/** One row of a table with custom columns or sections, built over the stored row it keeps (`_id`) or a new one. */
+function customRow(
+  call: FieldCall,
+  columns: ReadonlyMap<string, string>,
+  at: string,
+  input: Record<string, JsonValue>,
+  stored: TableRow | undefined,
+): TableRow {
+  const id = (stored?._id ?? crypto.randomUUID()) as string;
+  if (SECTION_KEY in input)
+    return sectionRow(call.root as Extract<SpecField, { type: 'table' }>, at, input, id);
+  if (stored !== undefined && isSectionRow(stored))
+    refuse('invalid-value', `field ${at}: row ${id} is a section row`);
+  return withCells(columns, at, input, { ...(stored ?? { _id: id }) });
+}
+
+/** The row with the cells of `input` written under their columns (`null` clears one); a cell of no column is `unknown-field`. */
+function withCells(
+  columns: ReadonlyMap<string, string>,
+  at: string,
+  input: Record<string, JsonValue>,
+  row: Record<string, JsonValue>,
+): TableRow {
+  for (const [column, cell] of Object.entries(input)) {
+    if (column === '_id' || column === '_as') continue;
+    const type = columns.get(column);
+    if (type === undefined) throw new ModelError('unknown-field', `${at}.${column}`);
+    const value = checkedCell(at, column, type, cell);
+    if (value === null) delete row[column];
+    else row[column] = value;
+  }
+  return row as TableRow;
+}
+
+/**
+ * Writes the rows of a top-level `table` with custom columns or section rows: the list replaces the table, an
+ * `_id` keeps the row (its other cells stay), `_as` names it, a cell is read against the column the annotation
+ * resolves to (its own list, its style's, or the declared ones), a section row is `{ "_section": "<title>" }`.
+ */
+function setColumnsRows(
+  res: AnnotationResolver,
+  p: Project,
+  annotationId: string,
+  field: Extract<SpecField, { type: 'table' }>,
+  value: JsonValue,
+  rowAliases: RowAliases,
+): Project {
+  const call: FieldCall = { res, annotationId, root: field, rowAliases, kept: new Set() };
+  const annotation = projectIndex(p).annotations.get(annotationId)!;
+  const input = tableInput(field.key, value);
+  const current = tableRows(annotation.values?.[field.key]);
+  const existing = new Set(current.map((row) => row._id));
+  const place: TablePlace = {
+    shape: field,
+    parent: undefined,
+    key: field.key,
+    path: field.key,
+  };
+  const columns = new Map(
+    tableColumnsOf(p, annotation, field.key).columns.map((c) => [c.id, c.type]),
+  );
+  const rows = input.map((row, position) => {
+    const given = givenRowId(call, row, existing, { place, position });
+    const stored = current.find((r) => r._id === given);
+    const made = customRow(call, columns, `${field.key}[${position}]`, row, stored);
+    defineRowAlias(res, rowAliases, row._as, {
+      annotationId,
+      key: field.key,
+      rowId: made._id,
+    });
+    return made;
+  });
+  const values = { ...(annotation.values ?? {}) };
+  if (value === null) delete values[field.key];
+  else values[field.key] = rows as unknown as JsonValue;
+  return {
+    ...p,
+    annotations: p.annotations.map((a) => (a.id === annotationId ? { ...a, values } : a)),
+  };
 }
 
 /** The rows of a table value, each an object (`invalid-value` otherwise). `path` names the table in messages. */
@@ -504,6 +675,7 @@ export interface TypedAnnotationArgs {
   readonly layer?: string | undefined;
   readonly name?: string | null | undefined;
   readonly values?: Readonly<Record<string, JsonValue>> | undefined;
+  readonly columns?: BatchColumns | undefined;
   readonly ownerId: string | null;
 }
 
@@ -534,6 +706,7 @@ export function addBatchTypedAnnotation(
     name: args.name ?? null,
     parentAnnotationId: args.ownerId,
   });
+  if (args.columns !== undefined) project = setBatchColumns(project, id, args.columns);
   if (args.values !== undefined) {
     project = setBatchValues(res, project, id, args.values, rowAliases);
   }
@@ -547,6 +720,7 @@ export interface CreateAnnotationArgs {
   readonly name?: string | null | undefined;
   readonly entries?: readonly { key: string; value: string; id?: string }[] | undefined;
   readonly values?: Readonly<Record<string, JsonValue>> | undefined;
+  readonly columns?: BatchColumns | undefined;
   readonly owner?: string | null | undefined;
   readonly role?: string | null | undefined;
 }
@@ -572,7 +746,8 @@ function addFreeAnnotation(
       'free-form annotation: provide `layer` (or `type` for a typed annotation)',
     );
   }
-  if (args.values !== undefined) throw new ModelError('not-typed');
+  if (args.values !== undefined || args.columns !== undefined)
+    throw new ModelError('not-typed');
   return addAnnotation(p, {
     id,
     markingId,
@@ -618,6 +793,7 @@ export interface UpdateAnnotationArgs {
   readonly name?: string | null | undefined;
   readonly entries?: readonly { key: string; value: string; id?: string }[] | undefined;
   readonly values?: Readonly<Record<string, JsonValue>> | undefined;
+  readonly columns?: BatchColumns | undefined;
   /** `null` removes the owner. */
   readonly owner?: string | null | undefined;
   /** `null` removes the role. */
@@ -707,6 +883,10 @@ export function updateBatchAnnotation(
   if (args.entries !== undefined) {
     project = setEntries(project, id, batchEntries(project, id, args.entries));
     changes.push(`${args.entries.length} pair(s)`);
+  }
+  if (args.columns !== undefined) {
+    project = setBatchColumns(project, id, args.columns);
+    changes.push(`columns ${Object.keys(args.columns).join(', ')}`);
   }
   if (args.values !== undefined) {
     project = setBatchValues(res, project, id, args.values, rowAliases);

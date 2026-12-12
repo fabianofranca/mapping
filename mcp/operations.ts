@@ -176,6 +176,36 @@ const values = shared(
   'AnnotationValues',
 );
 
+/**
+ * `columns` of an annotation or a style (stage #5100, decision 24): by `customColumns` table field, the whole list of
+ * columns or `null` (drop the annotation's own list: it follows its style, else the declared columns again).
+ */
+const columnsArg = z
+  .record(
+    z.string(),
+    z
+      .array(
+        z.object({
+          id: z
+            .string()
+            .optional()
+            .describe(
+              'Id of the column: the declared key for a declared column. A column without one gets a new id (`c` plus a short id); give your own to use it in `values` of the same batch.',
+            ),
+          name: z
+            .string()
+            .describe('Name (trimmed, not empty, unique in the list without case).'),
+          type: z
+            .enum(['string', 'number', 'boolean'])
+            .describe('Text, number or yes/no.'),
+        }),
+      )
+      .nullable(),
+  )
+  .describe(
+    'The columns of a table field with `customColumns: true`, by field `key`: the whole list in order (the declared columns are only the initial ones; a `fixed` one must stay, with its name and type), or `null` to drop the annotation\'s own list. Cells of `values` are written under the column `id`; a section row (a table with `sections: true`) is `{"_section": "<title>"}`. Not a `customColumns` field: `not-custom-columns`.',
+  );
+
 const owner = shared(
   item(
     'Owner annotation (same marking; another layer, or the same one for a typed annotation whose type accepts it)',
@@ -723,6 +753,11 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         "What the style sets, by field `key` of the type (only the type's own fields; a `ref` field fails with `style-ref-field`, a key that is not a field with `unknown-field`, a value the field refuses with `invalid-value`). An empty value is not kept. Absent: the style sets nothing yet. A linked field (`enum`, `number`, `color`, `icon`, or `appearance: true`) of an annotation that uses the style follows it until the annotation stores a value of its own.",
       ),
+    columns: columnsArg
+      .optional()
+      .describe(
+        'The columns the style sets for a `customColumns` table field of the type (see `columns` in create_annotation): an annotation that uses the style and has no list of its own follows it.',
+      ),
   }),
   z.object({
     op: z.literal('update_style'),
@@ -737,6 +772,11 @@ export const operationSchema = z.discriminatedUnion('op', [
       .optional()
       .describe(
         'A patch of what the style sets: a key given replaces or sets that field, a key with the value `null` is removed from the style, the keys left out stay as they are. The users follow at once (a linked field the annotation never chose follows the new value).',
+      ),
+    columns: columnsArg
+      .optional()
+      .describe(
+        "A patch of the columns the style sets, by `customColumns` table field: a list replaces the style's list of that field, `null` drops it (the annotations that use the style follow the declared columns again).",
       ),
   }),
   z.object({
@@ -930,6 +970,7 @@ export const operationSchema = z.discriminatedUnion('op', [
           ),
         name: name.optional(),
         values: values.optional(),
+        columns: columnsArg.optional(),
         style: annotationStyle.optional(),
       })
       .optional()
@@ -1196,6 +1237,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     name: name.optional(),
     entries: entries.optional(),
     values: values.optional(),
+    columns: columnsArg.optional(),
     style: annotationStyle.optional(),
     owner,
     role: z
@@ -1220,6 +1262,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     values: values
       .optional()
       .describe('Only the fields given change (see `values` in create_annotation).'),
+    columns: columnsArg.optional(),
     style: styleRef
       .nullable()
       .optional()
