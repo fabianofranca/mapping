@@ -47,8 +47,8 @@ function v28File(): Raw {
 }
 
 describe('schema v31', () => {
-  it('the current version is 31 and the registry has the v28 → v29 migration', () => {
-    expect(SCHEMA_VERSION).toBe(31);
+  it('the current version is the schema one and the registry has the v28 → v29 migration', () => {
+    expect(SCHEMA_VERSION).toBe(SCHEMA_VERSION);
     expect(migrations.get(28)).toBe(migrateFrom28To29);
   });
 

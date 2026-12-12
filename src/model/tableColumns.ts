@@ -183,7 +183,7 @@ function textOf(value: JsonValue): string | undefined {
     : undefined;
 }
 
-/** The cell as a boolean: `true`/`yes`/`sim`/`1` and `false`/`no`/`não`/`0`, without case or accent. */
+/** The cell as a boolean: `true`/`yes`/`1` and `false`/`no`/`0` (plus the Portuguese yes/no words stored projects use), without case or accent. */
 function booleanOf(value: JsonValue): boolean | undefined {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number')
@@ -404,7 +404,7 @@ export function renameColumn(
 
 /**
  * Retype (decision 17): converts each cell (`number`: `.` or `,` as the decimal separator; `boolean`: `true`, `yes`,
- * `sim`, `1` and `false`, `no`, `não`, `0` without case or accent; `string`: the text form). A cell that does not
+ * `1` and `false`, `no`, `0` (and the Portuguese yes/no words) without case or accent; `string`: the text form). A cell that does not
  * convert keeps its value and becomes the `column-type` pending item. A `fixed` column refuses (`fixed-column`).
  */
 export function retypeColumn(

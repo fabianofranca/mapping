@@ -125,9 +125,9 @@ describe('column operations', () => {
       true,
     ]);
     expect(
-      ['false', 'No', 'não', 'NAO', '0'].map((v) => convertCell(v, 'boolean')),
+      ['false', 'No', 'n\u00e3o', 'NAO', '0'].map((v) => convertCell(v, 'boolean')),
     ).toEqual([false, false, false, false, false]);
-    expect(convertCell('talvez', 'boolean')).toBeUndefined();
+    expect(convertCell('maybe', 'boolean')).toBeUndefined();
     expect(convertCell(true, 'string')).toBe('true');
     expect(convertCell(2.5, 'string')).toBe('2.5');
     expect(convertCell('1.5', 'number')).toBe(1.5);
