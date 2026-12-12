@@ -233,6 +233,8 @@ describe('dictionaries', () => {
       // "{name} ({count})" and "+{count}": only parameters and symbols, the same in both languages (deciders' faces, #4168 DB4).
       'review.deciders.person',
       'review.deciders.more',
+      // "§" is a symbol, the same in both languages (the mark of a section row, A4 of #5100).
+      'typed.sectionMark',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',
