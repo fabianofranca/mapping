@@ -195,9 +195,41 @@ describe("skill session-spawner: `approve=auto` in the owner's command (#5191)",
 
   it('`approve=off` revokes it: from then on every SPAWN asks the owner first', () => {
     expect(start).toContain('`approve=off`');
-    expect(start).toMatch(/or revokes in plain words/);
+    expect(start).toMatch(/says in plain words to stop creating successors/);
     expect(start).toMatch(/every `SPAWN` asks the owner first/);
     expect(creation).toMatch(/after `approve=off`[^.]*without calling `spawn-session`/);
+  });
+
+  it("reads the grant and the revocation from the owner's turns at each SPAWN, the latest winning", () => {
+    expect(start).toMatch(
+      /read from the owner's turns in this chat each time a `SPAWN` arrives/,
+    );
+    expect(start).toMatch(/the latest of the two wins/);
+    expect(start).toMatch(/restates the state/);
+  });
+
+  it('counts only at depth 0, in a turn typed by the owner, never in a chat another session created', () => {
+    const grant = start.slice(
+      start.indexOf('**`approve=auto`'),
+      start.indexOf('**Only at depth 0.**'),
+    );
+    expect(grant).toMatch(/only at depth 0/);
+    expect(grant).toMatch(/never in a chat another session created/);
+  });
+
+  it('lists the revocation forms and a later call without `approve=auto` clears the grant', () => {
+    expect(start).toMatch(/stop creating successors/);
+    expect(start).toMatch(/ask me first/);
+    expect(start).toMatch(/a later `\/session-spawner` call without `approve=auto`/);
+  });
+
+  it('the revoked path has its own wording and never calls `spawn-session` or blames the classifier', () => {
+    const revoked = section(SKILL, '## Creation').split(
+      '**Revoked (`approve=off`):**',
+    )[1]!;
+    expect(revoked).toContain('Successor <kind> <n> held: `approve=off`');
+    expect(revoked).not.toMatch(/\(<reason>\)/);
+    expect(revoked).toMatch(/without calling `spawn-session`/);
   });
 
   it('the owner paragraph of docs/FLOW.md shows `/session-spawner fila=<key> approve=auto`', () => {
