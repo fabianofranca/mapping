@@ -28,6 +28,7 @@ import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
 import { takesMentions } from './people/personOptions';
 import { useMentions } from './people/usePeople';
+import { placeholderOf } from './detailsFields';
 
 // Shared pieces of the typed fields: the editor of a simple value (field or table cell)
 // and the list of incoming references.
@@ -90,6 +91,8 @@ interface MultilineProps {
   readonly readOnly: boolean;
   readonly invalid: boolean;
   readonly required: boolean;
+  /** The hint of the field while it is empty (decision 2 of #5100). */
+  readonly placeholder?: string | undefined;
   /** Focuses on mount, with the cursor at the end (the Shift+Enter switch). */
   readonly autoFocus: boolean;
   /** Focus arrived mid-Enter: that same Enter's break does not enter the new field. */
@@ -122,6 +125,7 @@ function MultilineEditor({
   readOnly,
   invalid,
   required,
+  placeholder,
   autoFocus,
   swallowBreak = false,
   suggestions,
@@ -163,6 +167,7 @@ function MultilineEditor({
         aria-label={label}
         aria-required={required}
         rows={MULTILINE_ROWS}
+        placeholder={placeholder}
         disabled={readOnly}
         invalid={invalid}
         value={current}
@@ -269,6 +274,7 @@ export function StringEditor(props: SimpleEditorProps) {
         readOnly={readOnly}
         invalid={invalid || error !== null}
         required={field.required === true}
+        placeholder={placeholderOf(field)}
         autoFocus={draft !== null || focusOnMount}
         swallowBreak={focusOnMount}
         onEnterCommit={() => {
@@ -375,6 +381,7 @@ export function SimpleEditor({
             aria-required={required}
             disabled={readOnly}
             value={text}
+            placeholder={placeholderOf(field)}
             suggestions={
               linked
                 ? mergeLinkedItems(linked.items, field.suggestions ?? [])

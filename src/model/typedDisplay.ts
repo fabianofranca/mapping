@@ -19,7 +19,7 @@ import type {
 } from './spec';
 import { conditionHolds, shownAt } from './specFieldDisplay';
 import { findSpecType, getSpec, ownerTypeIds, typeOfAnnotation } from './specLookup';
-import { resolvedPlain } from './styleResolve';
+import { resolvedPlain, styleOf } from './styleResolve';
 import { checkSimpleValue, isEmptyValue, valueText } from './typed';
 import type { Annotation, AnnotationTypeRef, JsonValue, Project } from './types';
 
@@ -348,7 +348,13 @@ export function typedDisplayLines(
       continue;
     }
     if (field.type === 'object') {
-      const summary = objectSummary(p, field, value, texts, shownAt(type, [key], values));
+      const summary = objectSummary(
+        p,
+        field,
+        value,
+        texts,
+        shownAt(type, [key], values, styleOf(p, a) !== undefined),
+      );
       if (summary.text !== '' || summary.alert) {
         lines.push({
           kind: 'value',
