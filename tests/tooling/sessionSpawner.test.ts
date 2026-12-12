@@ -40,7 +40,10 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
   const coordinatorItem = () => {
     const creation = section(SKILL, '## Creation');
     const start = creation.indexOf('- coordinator:');
-    return creation.slice(start, creation.indexOf('- supervisor:'));
+    const end = creation.indexOf('- supervisor:');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    return creation.slice(start, end);
   };
 
   it('the spawner creates the coordinator with the exact model id and effort medium', () => {
@@ -56,10 +59,21 @@ describe('the coordinator is always Sonnet at effort medium (#5226)', () => {
     const step = old.slice(
       old.indexOf('2. Create the new session with `spawn-session`:'),
     );
-    const bullets = step.slice(0, step.indexOf('- the repository'));
+    const stop = step.indexOf("- the repository's `source_url`");
+    expect(stop).toBeGreaterThan(0);
+    const bullets = step.slice(0, stop);
     expect(bullets).toContain('`model` `claude-sonnet-5-5` (the exact id, not the alias');
     expect(bullets).toContain('`effort` `medium`');
     expect(bullets).not.toContain('- the same `model`;');
+  });
+
+  it('both creation paths carry the same model id and effort', () => {
+    const spawner = coordinatorItem();
+    const old = section(QUEUE, '## Session switch');
+    for (const text of [spawner, old]) {
+      expect(text).toContain('claude-sonnet-5-5');
+      expect(text).toContain('`medium`');
+    }
   });
 
   it('the check before registering also verifies the effort, and a mismatch is handled as before', () => {
