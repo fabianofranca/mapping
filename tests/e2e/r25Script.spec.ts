@@ -2792,7 +2792,8 @@ test.describe('fiel-alinh: aligned overlay and clip', () => {
 
   test('R25.102 — none aligned at the nine points and stretch, in the app', async () => {
     const { m, img } = await g4Frame(page, 'Card', 150);
-    expect(m.s).toBeGreaterThan(2.5);
+    // Fit selection leaves the minimap strip free (fix CL1, 1.4): the framed scale is about 8% smaller.
+    expect(m.s).toBeGreaterThan(2.2);
     expect(m.s).toBeLessThan(3.5);
     g4AlignProbes(img, m);
     expect(await settled(page, G4)).toBe(alignDisk);
@@ -2818,7 +2819,8 @@ test.describe('fiel-alinh: aligned overlay and clip', () => {
   /** The orange ink of the framed `parent` crop in units (box origin at its corner) and the probes of R25.105. */
   async function g4Look(parent: string, clipped: boolean): Promise<Measure> {
     const { m, img } = await g4Frame(page, parent, 200, ['tree']);
-    expect(m.s).toBeGreaterThan(3);
+    // Fit selection leaves the minimap strip free (fix CL1, 1.4): the framed scale is smaller.
+    expect(m.s).toBeGreaterThan(2.7);
     expect(m.s).toBeLessThanOrEqual(4.5);
     probe(img, m, 40, 30, '#ECEFF1');
     probe(img, m, 130, 60, '#E65100');
