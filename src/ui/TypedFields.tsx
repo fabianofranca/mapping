@@ -182,6 +182,7 @@ export function TypedField({
           readOnly={readOnly}
           invalid={issue !== undefined}
           linked={linked}
+          annotationId={annotation.id}
           iconSet={iconSet}
           iconPacks={project.iconPacks}
           onSet={(next) => actions.setFieldValue(annotation.id, path, next)}

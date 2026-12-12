@@ -106,6 +106,7 @@ describe('dictionaries', () => {
       'language.en-US',
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
+      'review.entity.tag',
       // The branch dialog: "Commit" is the same word in both languages; the commit line is only
       // {parameters}; the name placeholder is a literal.
       'history.newBranch.commit',
@@ -235,6 +236,11 @@ describe('dictionaries', () => {
       'review.deciders.more',
       // "§" is a symbol, the same in both languages (the mark of a section row, A4 of #5100).
       'typed.sectionMark',
+      // "Tags" is the same word in both languages (the List's Tags menu, C3 of #5100).
+      'list.tags',
+      // "Tags" and "Tag {n}" are the same in both languages (the Tags tab, C4 of #5100).
+      'styleWin.tabTags',
+      'tagsPane.newName',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

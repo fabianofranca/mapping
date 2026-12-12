@@ -1962,6 +1962,16 @@ Three expressions read what a table with `customColumns` or `sections` holds (st
 - **`{ "$section": true }`** inside the `template` of a `repeat` by `field` is that row's **section title**, or `""` on a data row: `$if` on `{ "$has": … }` is not needed, an `$eq` of it with `""` tells a section row from a data row. Outside a `repeat`: `$section is only valid inside a repeat`.
 - Each of them is `only allowed with formatVersion 4` below 4. The component's `formatVersion` stays 4: an older MCP refuses a library that uses them at their path.
 
+### Tags of a `tagSet` field (`repeat` over `tags`, `$tag`, `$tags`, `formatVersion` 4)
+
+A `tagSet` field (stage #5100, specialization `formatVersion` 41) holds a list of tag ids. A component draws them by name, color and icon with a `repeat` whose source is `tags`:
+
+- **`{ "type": "repeat", "tags": "<tagSet field>", "template": <a frame> }`**: one copy per tag the field holds, in the order of the value. An id that is no tag of the field's set is skipped, and an empty value draws nothing. `tags` is exclusive with `field`, `count` and `columns`.
+- **`{ "$tag": "name" | "color" | "icon" | "index" }`** inside that `template` is the current tag's name, color (`#RRGGBB`), icon (`""` when the tag has none) or 0-based position. Outside a `repeat` over `tags`: `$tag is only valid inside a repeat over tags`.
+- **`{ "$tags": "<tagSet field>" }`** is the number of tags the field holds (the ids that are tags of the set), valid wherever `$rows` is.
+- A `tagSet` field read with `$field` is the known tag names joined by `, ` (empty when there are none), so a plain `text` shows them without a `repeat`.
+- Each of them is `only allowed with formatVersion 4` below 4. The component's `formatVersion` stays 4: an older MCP refuses a library that uses them at their path.
+
 ### A token named by a field value (`$tokenNamed`, `formatVersion` 4)
 
 `{ "$token": "primary" }` fixes the token in the file. When the **name is data** (a field of the annotation holds `on-surface` or `font-mono`), use `$tokenNamed`:

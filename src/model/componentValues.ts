@@ -8,9 +8,12 @@ import {
   COLUMN_FIELD_PREFIX,
   SECTION_FIELD,
   STYLE_NAME_FIELD,
+  TAG_FIELD_PREFIX,
   columnsKey,
   placeholderKey,
+  tagsKey,
 } from './components/expressions';
+import { tagsOfSet } from './tags';
 import { isSectionRow, tableColumnsOf, type ResolvedColumn } from './tableColumns';
 import { resolvedPlain, styleOf } from './styleResolve';
 import type {
@@ -43,7 +46,8 @@ import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { findSpecType } from './specLookup';
 import { toPath } from './objectPath';
 import { isEmptyValue } from './typed';
-import type { Annotation, JsonValue, Project, Rect } from './types';
+import type { Annotation, JsonValue, Project, Rect, Tag } from './types';
+import { isTagIdList } from './fieldValues';
 
 // Drawing values (Library stage, B3): the typed annotation's values in the form the component
 // engine reads (`FieldValues`): text, number or empty. `ref` fields are resolved **one level**;
@@ -238,6 +242,7 @@ function fieldValues(
   texts: LabelTexts,
   people?: PeopleLookup,
 ): Record<string, FieldValue> {
+  if (field.type === 'tagSet') return tagSetValues(p, field, value);
   if (!hasColumnsTable(field))
     return {
       [field.key]: entryValue(
@@ -254,6 +259,38 @@ function fieldValues(
   return {
     [field.key]: columnsTableValue(p, annotation, field, value, warnings, texts, people),
     [columnsKey(field.key)]: columnRowsOf(p, annotation, field.key),
+  };
+}
+
+/** The tags of a `tagSet` value that are tags of its set, in the order of the value (an unknown id is skipped). */
+function knownTags(
+  p: Project,
+  set: string,
+  value: JsonValue | undefined,
+): readonly Tag[] {
+  if (!isTagIdList(value)) return [];
+  const byId = new Map(tagsOfSet(p, set).map((t) => [t.id, t]));
+  return value.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * What a `tagSet` field gives the drawing (decision 32 of #5100): its value is the tag names, comma separated (empty
+ * without tags), and `$tags:<key>` carries one row per tag in value order for a `repeat` over `tags`.
+ */
+function tagSetValues(
+  p: Project,
+  field: Extract<SpecField, { type: 'tagSet' }>,
+  value: JsonValue | undefined,
+): Record<string, FieldValue> {
+  const tags = knownTags(p, field.set, value);
+  return {
+    [field.key]: tags.length === 0 ? null : tags.map((t) => t.name).join(', '),
+    [tagsKey(field.key)]: tags.map((t, index): FieldRow => ({
+      [`${TAG_FIELD_PREFIX}name`]: t.name,
+      [`${TAG_FIELD_PREFIX}color`]: t.color,
+      [`${TAG_FIELD_PREFIX}icon`]: t.icon ?? '',
+      [`${TAG_FIELD_PREFIX}index`]: index,
+    })),
   };
 }
 

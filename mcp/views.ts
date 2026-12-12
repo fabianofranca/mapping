@@ -44,6 +44,8 @@ import {
   type ResolvedRef,
   sizeFieldsOf,
   tableColumnsOf,
+  tagUsageCounts,
+  tagsOfSet,
 } from '../src/model';
 import { memoByProject } from '../src/model/projectIndex';
 import {
@@ -349,6 +351,72 @@ function columnsFields(
   return Object.keys(out).length === 0 ? {} : { columns: out };
 }
 
+/**
+ * `tags` of a typed annotation (stage #5100, decision 33): for each `tagSet` field with a value, the tags it holds by
+ * name, in the order of the value (`id`, `name`, `color`, `icon`); an id that is no tag of the set is listed as
+ * `{ id, unknown: true }` (it stays stored). The stored ids stay in `values`. Absent when no `tagSet` field has a value.
+ */
+function tagsFields(
+  p: Project,
+  annotation: Annotation,
+  type: SpecAnnotationType | null,
+): Json {
+  if (type === null) return {};
+  const out: Record<string, Json[]> = {};
+  for (const field of type.fields) {
+    if (field.type !== 'tagSet') continue;
+    const ids = annotation.values?.[field.key];
+    if (!Array.isArray(ids) || ids.length === 0) continue;
+    const byId = new Map(tagsOfSet(p, field.set).map((t) => [t.id, t]));
+    out[field.key] = ids.map((id): Json => {
+      const tag = typeof id === 'string' ? byId.get(id) : undefined;
+      if (tag === undefined) return { id: String(id), unknown: true };
+      return {
+        id: tag.id,
+        name: tag.name,
+        color: tag.color,
+        ...(tag.icon === undefined ? {} : { icon: tag.icon }),
+      };
+    });
+  }
+  return Object.keys(out).length === 0 ? {} : { tags: out };
+}
+
+/** The sets the applied specializations cite with a `tagSet` field. */
+function citedTagSets(p: Project): readonly string[] {
+  const sets = new Set<string>();
+  for (const applied of p.specializations)
+    for (const layer of applied.spec?.layers ?? [])
+      for (const type of layer.annotationTypes)
+        for (const field of type.fields) if (field.type === 'tagSet') sets.add(field.set);
+  return [...sets];
+}
+
+/**
+ * The project's tags by set (stage #5100, decision 33): `{ set, tags: [{ id, name, color, icon?, description?, usage }] }`
+ * in the order of the project's list, where `usage` is the number of annotations whose value holds the tag. A set a
+ * field cites appears even with no tag (`[]` when there is no set at all).
+ */
+function tagSummaries(p: Project): Json[] {
+  const sets = [
+    ...new Set([...(p.tags ?? []).map((t) => t.set), ...citedTagSets(p)]),
+  ].sort();
+  return sets.map((set) => {
+    const usage = tagUsageCounts(p, set);
+    return {
+      set,
+      tags: tagsOfSet(p, set).map((t) => ({
+        id: t.id,
+        name: t.name,
+        color: t.color,
+        ...(t.icon === undefined ? {} : { icon: t.icon }),
+        ...(t.description === undefined ? {} : { description: t.description }),
+        usage: usage[t.id] ?? 0,
+      })),
+    };
+  });
+}
+
 /** The annotation with everything that describes it: content, links, outgoing references, backlinks and pending items. */
 export function annotationView(
   refs: Refs,
@@ -422,6 +490,7 @@ export function annotationView(
       : { entries: annotation.entries }),
     ...styleFields(p, annotation, resolvedType?.type ?? null),
     ...columnsFields(p, annotation, resolvedType?.type ?? null),
+    ...tagsFields(p, annotation, resolvedType?.type ?? null),
     ...(outgoing.length > 0 ? { refs: outgoing } : {}),
     ...(backlinks.length > 0 ? { backlinks } : {}),
     ...(issues.length > 0 ? { issues: issues.map(issueView) } : {}),
@@ -961,6 +1030,7 @@ export function projectDetail(refs: Refs, pageQuery?: string): Json {
     // Always lists (`[]` when empty), like `perspectives` and `pages`.
     styles: styleSummaries(refs),
     iconPacks: iconPackSummaries(p),
+    tags: tagSummaries(p),
     perspectives: perspectiveSummaries(refs),
     arrivals: arrivalsView(refs),
     lockedMarkings: p.markings.filter((m) => m.locked).length,

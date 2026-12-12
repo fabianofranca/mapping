@@ -129,7 +129,7 @@ function createdPlace(
   return {};
 }
 
-const NAMED_KINDS = ['layer', 'page', 'perspective', 'style', 'iconPack'] as const;
+const NAMED_KINDS = ['layer', 'page', 'perspective', 'style', 'iconPack', 'tag'] as const;
 
 /** A created kind that has no reference: it is known by its id and name. */
 const isNamedKind = (kind: string): kind is (typeof NAMED_KINDS)[number] =>
@@ -147,6 +147,7 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
     perspective: new Map(refs.project.perspectives.map((x) => [x.id, x])),
     style: new Map((refs.project.styles ?? []).map((x) => [x.id, x])),
     iconPack: new Map((refs.project.iconPacks ?? []).map((x) => [x.id, x])),
+    tag: new Map((refs.project.tags ?? []).map((x) => [x.id, x])),
   };
   return result.created
     .filter(

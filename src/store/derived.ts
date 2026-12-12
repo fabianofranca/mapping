@@ -97,6 +97,7 @@ import { changesByPage, NO_PAGE_CHANGES, type PageChanges } from './changePages'
 import type { ProjectStore } from './history';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
+import { annotationsHoldingTags } from './tagActions';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
 import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
@@ -968,6 +969,7 @@ export function createEditorDerived(
         ui.listIncompleteOnly.value ? new Set(issues.value.keys()) : null,
         ui.listMentionsMe.value ? mentions.textAnnotations.value : null,
         ui.listResponsible.value ? mentions.assignedAnnotations.value : null,
+        ui.listTags.value.size > 0 ? annotationsHoldingTags(p, ui.listTags.value) : null,
       ]),
     });
   });

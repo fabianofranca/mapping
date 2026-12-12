@@ -52,6 +52,7 @@ import {
   isTextOp,
   referencedFields,
   COLUMN_PARTS,
+  TAG_PARTS,
 } from './expressions';
 import {
   LAYOUT_JUSTIFIES,
@@ -168,6 +169,8 @@ const EXPR_OPS: readonly string[] = [
   '$sections',
   '$column',
   '$section',
+  '$tags',
+  '$tag',
   '$size',
   '$lines',
   '$provided',
@@ -649,17 +652,24 @@ function checkColumnExpr(value: Rec, path: string, out: Ctx): void {
     add(out, join(path, '$column'), `expected one of ${COLUMN_PARTS.join(', ')}`);
 }
 
+/** `$tag` (v4, stage #5100): a text read of the tag of a `repeat` over `tags`. */
+function checkTagExpr(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$tag'], path, out);
+  if (!(TAG_PARTS as readonly unknown[]).includes(value.$tag))
+    add(out, join(path, '$tag'), `expected one of ${TAG_PARTS.join(', ')}`);
+}
+
 /** `$section` (v4, stage #5100): `true`, the title of the row of a `repeat` over a table (`""` on a data row). */
 function checkSectionExpr(value: Rec, path: string, out: Ctx): void {
   checkKeys(value, ['$section'], path, out);
   if (value.$section !== true) add(out, join(path, '$section'), 'expected true');
 }
 
-const TABLE_COUNT_OPS: readonly string[] = ['$rows', '$columns', '$sections'];
+const TABLE_COUNT_OPS: readonly string[] = ['$rows', '$columns', '$sections', '$tags'];
 
 /** `$rows`, `$size` and `$lines` (v4): numbers, so only where a number is expected (or as part of a `$concat`). */
 function checkCountExpr(
-  op: '$rows' | '$columns' | '$sections' | '$size' | '$lines',
+  op: '$rows' | '$columns' | '$sections' | '$tags' | '$size' | '$lines',
   value: Rec,
   path: string,
   check: Check,
@@ -935,11 +945,13 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
     op === '$rows' ||
     op === '$columns' ||
     op === '$sections' ||
+    op === '$tags' ||
     op === '$size' ||
     op === '$lines'
   )
     return checkCountExpr(op, value, path, check, out);
   if (op === '$column') return checkColumnExpr(value, path, out);
+  if (op === '$tag') return checkTagExpr(value, path, out);
   if (op === '$section') return checkSectionExpr(value, path, out);
   if (isTextOp(op)) return checkTextExpr(op, value, path, check, out);
   if (op === '$placeholder') return checkPlaceholderExpr(value, path, check, out);
@@ -1918,6 +1930,7 @@ function checkNode(
       'field',
       'count',
       'columns',
+      'tags',
       'layout',
       'direction',
       'gap',
@@ -2423,18 +2436,20 @@ function checkRepeatSource(value: Rec, path: string, out: Ctx): void {
   const hasField = value.field !== undefined;
   const hasCount = value.count !== undefined;
   const hasColumns = value.columns !== undefined;
-  const sources = [hasField, hasCount, hasColumns].filter(Boolean).length;
+  const hasTags = value.tags !== undefined;
+  const sources = [hasField, hasCount, hasColumns, hasTags].filter(Boolean).length;
   if (sources > 1)
     add(
       out,
       path,
-      hasColumns
-        ? 'use count, field or columns, only one'
+      hasColumns || hasTags
+        ? 'use count, field, columns or tags, only one'
         : 'use count or field, not both',
     );
   else if (sources === 0) add(out, join(path, 'field'), 'required field');
   if (hasField) checkFieldKey(value.field, join(path, 'field'), out);
   if (hasColumns) checkFieldKey(value.columns, join(path, 'columns'), out);
+  if (hasTags) checkFieldKey(value.tags, join(path, 'tags'), out);
   if (hasCount) checkExpr(value.count, join(path, 'count'), checkRepeatCount, out);
 }
 
@@ -2551,6 +2566,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['distribute'],
   ['count'],
   ['columns'],
+  ['tags'],
   ['font', 'wrap'],
   ['font', 'ellipsis'],
   ['font', 'maxLines'],
@@ -2933,6 +2949,8 @@ function isV4OnlyOp(key: string): boolean {
     key === '$sections' ||
     key === '$column' ||
     key === '$section' ||
+    key === '$tags' ||
+    key === '$tag' ||
     isOlderV4OnlyOp(key)
   );
 }
@@ -3094,7 +3112,8 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
 }
 
 /**
- * `$column` (stage #5100, decision 22) only reads inside the `template` of a `repeat` over `columns`, and `$section`
+ * `$column` (stage #5100, decision 22) only reads inside the `template` of a `repeat` over `columns`, `$tag` (decision 32)
+ * inside one over `tags`, and `$section`
  * inside any `repeat`'s `template`; the path is that of the expression.
  */
 function rowPseudoIssues(template: unknown): ComponentIssue[] {
@@ -3110,23 +3129,31 @@ function rowPseudoIssues(template: unknown): ComponentIssue[] {
     if (!isRecord(node)) return;
     flagRowPseudo(out, node, at, scope);
     const rows = isRowsNode(node, runsItem);
-    const columnsRepeat = node.type === 'repeat' && typeof node.columns === 'string';
     for (const [key, value] of Object.entries(node)) {
       const own = rows && rowScopeKeys(node).includes(key);
-      const inner = own
-        ? { repeat: true, columns: scope.columns || columnsRepeat }
-        : scope;
+      const inner = own ? rowScope(node, scope) : scope;
       walk(value, join(at, key), inner, isRunsKey(node, key));
     }
   };
-  walk(template, 'template', { repeat: false, columns: false });
+  walk(template, 'template', { repeat: false, columns: false, tags: false });
   return out;
 }
 
-/** Where a node sits for `$column` and `$section`: inside a `repeat`'s `template`, and inside one over `columns`. */
+/** Where a node sits for `$column`, `$tag` and `$section`: inside a `repeat`'s `template`, and inside one over `columns` or `tags`. */
 interface PseudoScope {
   readonly repeat: boolean;
   readonly columns: boolean;
+  readonly tags: boolean;
+}
+
+/** The scope inside the `template` of a `repeat`: a repeat over `columns` or `tags` also opens that source. */
+function rowScope(node: Rec, scope: PseudoScope): PseudoScope {
+  const repeat = node.type === 'repeat';
+  return {
+    repeat: true,
+    columns: scope.columns || (repeat && typeof node.columns === 'string'),
+    tags: scope.tags || (repeat && typeof node.tags === 'string'),
+  };
 }
 
 function flagRowPseudo(
@@ -3141,6 +3168,8 @@ function flagRowPseudo(
       join(at, '$column'),
       '$column is only valid inside a repeat over columns',
     );
+  if ('$tag' in node && !scope.tags)
+    addIssue(out, join(at, '$tag'), '$tag is only valid inside a repeat over tags');
   if ('$section' in node && !scope.repeat)
     addIssue(out, join(at, '$section'), '$section is only valid inside a repeat');
 }

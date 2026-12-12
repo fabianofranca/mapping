@@ -112,9 +112,11 @@ function renderDialog(
     case 'specConfig':
       return (
         <SpecConfigWindow
+          key={`${dialog.specId}:${dialog.tagSet ?? ''}`}
           project={project}
           specId={dialog.specId}
           {...(dialog.typeId === undefined ? {} : { typeId: dialog.typeId })}
+          {...(dialog.tagSet === undefined ? {} : { tab: 'tags', tagSet: dialog.tagSet })}
           readOnly={readOnly}
           onClose={close}
         />
@@ -488,6 +490,18 @@ export function EditorDialogs(props: EditorDialogsProps) {
     ctx.configureStyles.value = null;
     show({ kind: 'specConfig', specId: configure.specId, typeId: configure.typeId });
   }, [configure, ctx, show]);
+  // "Configure tags…" in a Tags field (stage #5100, C4): the window opens on the Tags tab, on the field's set.
+  const configureTags = ctx.ui.configureTags.value;
+  useEffect(() => {
+    if (configureTags === null) return;
+    ctx.ui.configureTags.value = null;
+    show({
+      kind: 'specConfig',
+      specId: configureTags.type.specId,
+      typeId: configureTags.type.typeId,
+      tagSet: configureTags.set,
+    });
+  }, [configureTags, ctx, show]);
   return (
     <>
       {current && (

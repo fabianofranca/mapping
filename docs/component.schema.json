@@ -826,6 +826,17 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["$tag"],
+          "properties": {
+            "$tag": {
+              "enum": ["name", "color", "icon", "index"],
+              "description": "formatVersion 4. What a repeat over tags reads of the tag it draws: its name, color (#RRGGBB), icon (empty when it has none) or index (from 0). Only valid inside the template of a repeat with tags."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["$section"],
           "properties": {
             "$section": {
@@ -946,6 +957,17 @@
             "$column": {
               "enum": ["name", "id", "type", "index", "value"],
               "description": "formatVersion 4. What a repeat over columns reads of the column it draws: its name, id, type, index (from 0), or, inside a row copy of a repeat over the same table, that row's cell. Only valid inside the template of a repeat with columns."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$tag"],
+          "properties": {
+            "$tag": {
+              "enum": ["name", "color", "icon", "index"],
+              "description": "formatVersion 4. What a repeat over tags reads of the tag it draws: its name, color (#RRGGBB), icon (empty when it has none) or index (from 0). Only valid inside the template of a repeat with tags."
             }
           }
         },
@@ -4755,6 +4777,10 @@
         "columns": {
           "description": "formatVersion 4: the key of a table field (customColumns or sections): the template repeats once per resolved column, in order, reading { \"$column\": \"name\" | \"id\" | \"type\" | \"index\" | \"value\" }. Exactly one of field, count and columns.",
           "$ref": "#/$defs/fieldKey"
+        },
+        "tags": {
+          "description": "formatVersion 4: the key of a tagSet field: the template repeats once per tag the field holds, in the order of the value (an id that is no tag of the set is skipped), reading { \"$tag\": \"name\" | \"color\" | \"icon\" | \"index\" }. Exactly one of field, count, columns and tags.",
+          "$ref": "#/$defs/fieldKey"
         }
       },
       "oneOf": [
@@ -4766,6 +4792,9 @@
         },
         {
           "required": ["columns"]
+        },
+        {
+          "required": ["tags"]
         }
       ]
     },
@@ -6449,6 +6478,17 @@
             "$sections": {
               "$ref": "#/$defs/fieldKey",
               "description": "formatVersion 4. The number of section rows of the table field ($rows counts every row)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$tags"],
+          "properties": {
+            "$tags": {
+              "$ref": "#/$defs/fieldKey",
+              "description": "formatVersion 4. The number of tags a tagSet field holds (the ids that are tags of its set)."
             }
           }
         },

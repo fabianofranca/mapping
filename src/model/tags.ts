@@ -105,7 +105,8 @@ export function nextTagColor(p: Project, set: string): string {
   return LAYER_PALETTE.find((c) => !used.has(c.toUpperCase())) ?? LAYER_PALETTE[0]!;
 }
 
-const nameKey = (name: string): string => name.trim().toLowerCase();
+/** The key two tag names of a set are compared by: trimmed, without case (accents count). */
+export const nameKey = (name: string): string => name.trim().toLowerCase();
 
 function checkedName(p: Project, set: string, name: string, exceptId?: string): string {
   const text = name.trim();

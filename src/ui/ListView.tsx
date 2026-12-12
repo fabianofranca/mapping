@@ -10,12 +10,14 @@ import {
   type ListedMarking,
   type Marking,
   type Project,
+  type Tag,
 } from '../model';
 import type { Selection } from '../store/ui';
 import { AnnotationLines, AnnotationTitle, IssueBadge } from './AnnotationSummary';
-import { Choice } from './controls';
+import { Button, Choice } from './controls';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
+import { Popover } from './Popover';
 import { arrowShort, arrowText, imageLabel, markingLabel } from './labels';
 import { annotationDisplayName } from './typedText';
 import { useRowsWindow } from './useRowsWindow';
@@ -162,6 +164,74 @@ function MentionFilters() {
         onChange={(e) => (ui.listResponsible.value = e.currentTarget.checked)}
       />
     </>
+  );
+}
+
+/** The project's tags grouped by set, in the order the sets first appear. */
+function tagsBySet(tags: readonly Tag[]): readonly (readonly [string, readonly Tag[]])[] {
+  const groups = new Map<string, Tag[]>();
+  for (const tag of tags) groups.set(tag.set, [...(groups.get(tag.set) ?? []), tag]);
+  return [...groups];
+}
+
+/**
+ * The List's **Tags** menu (stage #5100, C3, decision 31): the project's tags as colored chips, grouped by set when
+ * there are several, with multiple selection; with any chosen, the List shows only the annotations that hold any of
+ * them. The choice is UI state, not saved; the button is hidden while the project has no tags.
+ */
+function TagsFilter({ project }: { readonly project: Project }) {
+  const { ui } = useEditor();
+  const { tags } = project;
+  const chosen = ui.listTags.value;
+  // A chosen tag that left the project (deleted, or another project) would hide every row with no way back.
+  useEffect(() => {
+    const present = new Set((tags ?? []).map((tag) => tag.id));
+    if ([...ui.listTags.value].some((id) => !present.has(id)))
+      ui.listTags.value = new Set([...ui.listTags.value].filter((id) => present.has(id)));
+  }, [tags, ui]);
+  if (tags === undefined || tags.length === 0) return null;
+  const groups = tagsBySet(tags);
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    ui.listTags.value = next;
+  };
+  return (
+    <Popover
+      role="menu"
+      label={t('list.tagsMenu')}
+      trigger={({ open, toggle: toggleMenu }) => (
+        <Button size="sm" aria-haspopup="menu" aria-expanded={open} onClick={toggleMenu}>
+          <Icon name="tag" />
+          {t('list.tags')}
+          {chosen.size > 0 && <span class="chip-count">{chosen.size}</span>}
+        </Button>
+      )}
+    >
+      <div class="tag-menu">
+        {groups.map(([set, setTags]) => (
+          <div key={set} class="tag-menu-group">
+            {groups.length > 1 && <div class="tag-menu-set">{set}</div>}
+            {setTags.map((tag) => (
+              <Button
+                key={tag.id}
+                variant="ghost"
+                size="sm"
+                role="menuitemcheckbox"
+                aria-checked={chosen.has(tag.id)}
+                class="tag-option"
+                style={{ '--tag-color': tag.color }}
+                onClick={() => toggle(tag.id)}
+              >
+                <span class="tag-dot" aria-hidden="true" />
+                {tag.name}
+                {chosen.has(tag.id) && <Icon name="check" />}
+              </Button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Popover>
   );
 }
 
@@ -375,6 +445,7 @@ export function ListView({ onSelect }: ListViewProps) {
           onChange={(e) => (ui.listIncompleteOnly.value = e.currentTarget.checked)}
         />
         <MentionFilters />
+        <TagsFilter project={project} />
       </div>
 
       {project.containers.length === 0 && project.markings.length === 0 ? (

@@ -26,6 +26,7 @@ import {
 import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
+import { TagSetField } from './TagSetField';
 import { takesMentions } from './people/personOptions';
 import { useMentions } from './people/usePeople';
 import { placeholderOf } from './detailsFields';
@@ -328,6 +329,8 @@ export interface SimpleEditorProps {
    * the column's minimum width).
    */
   readonly enumControl?: 'auto' | 'select';
+  /** The annotation a `tagSet` field edits (its chips assign and unassign tags of the project). */
+  readonly annotationId?: string;
   /**
    * `linkedRef` (`string` field): the targets of the sibling `ref` enter the list before the fixed
    * suggestions; when confirming with one of them chosen, `onSetLinked` saves the text and the
@@ -350,6 +353,7 @@ export function SimpleEditor({
   title,
   onSet,
   enumControl = 'auto',
+  annotationId,
   linked,
   iconSet,
   iconPacks,
@@ -369,6 +373,20 @@ export function SimpleEditor({
   let editor;
 
   switch (field.type) {
+    case 'tagSet':
+      editor =
+        annotationId === undefined ? null : (
+          <TagSetField
+            id={id}
+            field={field}
+            annotationId={annotationId}
+            value={value}
+            label={label}
+            readOnly={readOnly}
+            invalid={bad}
+          />
+        );
+      break;
     case 'string':
       editor = (
         <MentionBox text={text} enabled={mention.enabled}>

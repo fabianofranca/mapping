@@ -209,6 +209,7 @@ import {
   type UpdateTreeOp,
 } from './treeOps';
 import { applyIconPackOp, type IconPackInput } from './iconPackOps';
+import { applyTagOp, type TagContext } from './tagOps';
 import { applyPerspectiveOp, type PerspectiveContext } from './perspectiveOps';
 import { resolvePerspective } from './perspectives';
 import {
@@ -287,7 +288,8 @@ export interface BatchIo {
 
 type AliasTarget =
   | {
-      readonly kind: 'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | ItemKind;
+      readonly kind:
+        'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | 'tag' | ItemKind;
       readonly id: string;
     }
   | RowAliasTarget;
@@ -301,7 +303,8 @@ export interface TreeUpdateRecord {
   readonly unchanged: number;
 }
 
-type CreatedKind = 'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | ItemKind;
+type CreatedKind =
+  'layer' | 'page' | 'perspective' | 'style' | 'iconPack' | 'tag' | ItemKind;
 
 export interface CreatedItem {
   readonly index: number;
@@ -531,6 +534,7 @@ const KIND_LABEL: Record<CreatedKind, string> = {
   perspective: 'a perspective',
   style: 'a style',
   iconPack: 'an icon pack',
+  tag: 'a tag',
   ...KIND_WITH_ARTICLE,
 };
 
@@ -1280,6 +1284,16 @@ class Batch {
     };
   }
 
+  /** What the tag operations resolve: the alias of a `create_tag` earlier in the batch. */
+  private tagContext(): TagContext {
+    return {
+      alias: (name) => {
+        const target = this.alias(name, 'tag');
+        return 'id' in target ? target.id : '';
+      },
+    };
+  }
+
   /** What the perspective operations resolve: a perspective by id, name or alias, a root by reference, id or alias. */
   private perspectiveContext(p: Project): PerspectiveContext {
     return {
@@ -1630,6 +1644,10 @@ class Batch {
       case 'update_style':
       case 'delete_style':
         return applyStyleOp(op, p, this.styleContext(p));
+      case 'create_tag':
+      case 'update_tag':
+      case 'delete_tag':
+        return applyTagOp(op, p, this.tagContext());
       case 'apply_specialization': {
         const loaded = await this.loadSpec({ file: op.file }, 'apply', p);
         const { spec } = loaded;
@@ -3188,6 +3206,7 @@ export function changeCounts(before: Project, after: Project): Record<string, un
     docRepos: count(docRepos(before), docRepos(after)),
     perspectives: perspectiveCounts(before, after),
     iconPacks: count(before.iconPacks ?? [], after.iconPacks ?? []),
+    tags: count(before.tags ?? [], after.tags ?? []),
   };
 }
 

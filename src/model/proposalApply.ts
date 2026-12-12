@@ -30,6 +30,7 @@ import {
   type ProposalIconPackFile,
 } from './proposalStyles';
 import { setIconPacks } from './iconPacks';
+import { decodeTag, tagWithField, withTagList } from './proposalTags';
 import { withStyles } from './styles';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
@@ -74,6 +75,7 @@ import type {
   ProjectIconPack,
   Rect,
   Style,
+  Tag,
   TypedValues,
 } from './types';
 
@@ -118,6 +120,7 @@ type Entity =
   | Arrow
   | Annotation
   | Style
+  | Tag
   | ProjectIconPack;
 
 /** Order of application: creations and changes from top to bottom, removals from bottom to top. */
@@ -129,6 +132,8 @@ const UPSERT_PHASE: Record<ChangeEntity, number> = {
   // Packs and styles exist before the annotations that cite them.
   iconPack: 4,
   style: 5,
+  // Tags exist before the annotations that hold them.
+  tag: 5.5,
   layer: 6,
   page: 7,
   image: 8,
@@ -149,6 +154,8 @@ const REMOVE_PHASE: Record<ChangeEntity, number> = {
   layer: 15,
   // A style or pack leaves after the annotations that stopped using it.
   style: 16,
+  // A tag leaves after the annotations that stopped holding it.
+  tag: 16.5,
   iconPack: 17,
   project: 18,
   specialization: 19,
@@ -221,6 +228,7 @@ function decode(entity: ChangeEntity, value: JsonValue): Entity {
   if (entity === 'arrow') return decodeArrow(value);
   if (entity === 'style') return decodeStyle(value);
   if (entity === 'iconPack') return decodeIconPack(value);
+  if (entity === 'tag') return decodeTag(value);
   if (entity === 'specialization' && isRecord(value)) {
     return {
       id: value.id as string,
@@ -482,6 +490,8 @@ function withField(
       return styleWithField(current as Style, field, to);
     case 'iconPack':
       return packWithField(current as ProjectIconPack, field, to);
+    case 'tag':
+      return tagWithField(current as Tag, field, to);
     case 'annotation': {
       const a = current as Annotation;
       if (field === 'type' && isRecord(to)) {
@@ -679,6 +689,9 @@ function withStyleEntities(
   if (changes.some((c) => c.entity === 'iconPack')) {
     next = setIconPacks(next, [...maps.iconPack.values()] as ProjectIconPack[]);
   }
+  if (changes.some((c) => c.entity === 'tag')) {
+    next = withTagList(next, [...maps.tag.values()] as Tag[]);
+  }
   return next;
 }
 
@@ -807,6 +820,7 @@ export function patchProject(
     perspective: new Map(),
     style: new Map((p.styles ?? []).map((s) => [s.id, s])),
     iconPack: new Map((p.iconPacks ?? []).map((x) => [x.id, x])),
+    tag: new Map((p.tags ?? []).map((t) => [t.id, t])),
   };
   const problems: PatchProblem[] = [];
   const positions: Change[] = [];
