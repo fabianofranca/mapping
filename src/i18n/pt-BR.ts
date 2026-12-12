@@ -627,6 +627,10 @@ export const ptBR: Dictionary = {
   'spec.impact.op.renameField': 'Renomear o campo {from} → {to} em {type}',
   'spec.impact.op.removeField': 'Remover o campo {field} em {type}',
   'spec.impact.op.addField': 'Campo adicionado: {type}.{field}',
+  'spec.impact.op.customColumns':
+    'Transformar {field} em {type} em colunas livres ({columns})',
+  'spec.impact.op.sectionRows':
+    'Transformar as linhas de {field} em {type} que começam com {prefix} em seções',
   'spec.impact.op.mapValues': 'Mapear valores de {field} em {type}: {pairs}',
   'spec.impact.op.fillField': 'Preencher {field} em {type} com {value}',
   'spec.impact.op.copyField': 'Copiar {from} para {to} em {type}',

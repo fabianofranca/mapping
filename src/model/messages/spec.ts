@@ -175,6 +175,13 @@ export const specMessages = {
   'spec.swatchesOnlyColor': 'only allowed in a color field or column',
   'spec.swatchesCount': 'must list 1 to {max} colors',
   'spec.swatchesRepeated': '"{value}" is repeated',
+  'spec.migrationNotCustomColumns':
+    'field "{key}" of type "{typeId}" must be a table with "customColumns" in this version',
+  'spec.migrationNotSections':
+    'field "{key}" of type "{typeId}" must be a table with "sections" in this version',
+  'spec.migrationColumnRepeated': 'column "{key}" is already listed in this step',
+  'spec.migrationFieldTopLevel':
+    '"{key}" is not a top-level field: custom-columns and section-rows only apply to a top-level table',
   'spec.notAColor': '"{value}" is not a #RRGGBB color',
   'spec.visibleWhenUnknownField': 'the field "{key}" does not exist in the type',
   'spec.visibleWhenSelf': "a field's visibleWhen cannot cite the field itself",
@@ -234,7 +241,7 @@ export const specMessages = {
   'spec.migrationModeRemoveType': 'use "convert" or "delete"',
   'spec.migrationModeRemoveRole': 'use "clear" or "unlink"',
   'spec.migrationOpInvalid':
-    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
+    'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
   'spec.notEmptyList': 'cannot be an empty list',
   'spec.copyFieldWhenValue': 'must be text, a number or a non-empty list of them',
   'spec.copyFieldWhenKind':

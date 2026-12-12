@@ -429,7 +429,15 @@ export type SpecMigrationStep =
   | { op: 'copy-field'; type: string; from: string; to: string; when?: CopyFieldWhen }
   // `formatVersion` 24 only (stage #2829): the field (or `table.column`) enters, or comes back after a
   // `remove-field`; it moves no value. It is what lets a version that removed the field be followed by one that returns it.
-  | { op: 'add-field'; type: string; field: string };
+  | { op: 'add-field'; type: string; field: string }
+  // `formatVersion` `SPEC_FIELD_RESOURCES_FORMAT_VERSION` only (stage #5100, decision 21): a table turned `customColumns`
+  // takes the listed columns, which are no longer declared, as annotation columns; a listed column may be a boolean.
+  | { op: 'custom-columns'; type: string; field: string; columns: CustomColumnsItem[] }
+  // The same version: a table turned `sections: true` takes the rows whose `column` starts with `prefix` as section rows.
+  | { op: 'section-rows'; type: string; field: string; column: string; prefix: string };
+
+/** A column listed by `custom-columns`: its key, or its key as a boolean (a cell equal to `true` is true, any other filled one false). */
+export type CustomColumnsItem = string | { key: string; type: 'boolean'; true: string };
 
 /** A value of `when` in a `copy-field` step: text, a number or a non-empty list of them (any one matches). */
 export type CopyFieldWhenValue = string | number | readonly (string | number)[];
@@ -2833,6 +2841,11 @@ const copyFieldWhenShape = z
   )
   .refine((when) => Object.keys(when).length > 0, { error: 'cannot be empty' });
 
+const customColumnsItemShape = z.union([
+  nonEmpty,
+  z.object({ key: nonEmpty, type: z.literal('boolean'), true: nonEmpty }).strict(),
+]);
+
 const migrationStepShape = z.discriminatedUnion(
   'op',
   [
@@ -2906,10 +2919,28 @@ const migrationStepShape = z.discriminatedUnion(
       .strict(),
     // `formatVersion` 24 only (the gate is in `specMigrationChecks.ts`).
     z.object({ op: z.literal('add-field'), type: nonEmpty, field: nonEmpty }).strict(),
+    // `formatVersion` `SPEC_FIELD_RESOURCES_FORMAT_VERSION` only (the gate is in `specMigrationChecks.ts`).
+    z
+      .object({
+        op: z.literal('custom-columns'),
+        type: nonEmpty,
+        field: nonEmpty,
+        columns: z.array(customColumnsItemShape).min(1, 'cannot be an empty list'),
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('section-rows'),
+        type: nonEmpty,
+        field: nonEmpty,
+        column: nonEmpty,
+        prefix: nonEmpty,
+      })
+      .strict(),
   ],
   {
     error:
-      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field" or "add-field"',
+      'invalid "op"; use "rename-type", "remove-type", "rename-field", "remove-field", "map-values", "fill-field", "rename-role", "remove-role", "set-role", "copy-field", "add-field", "custom-columns" or "section-rows"',
   },
 );
 

@@ -383,6 +383,18 @@ function undoStep(types: MutableTypes, step: SpecMigrationStep): void {
     case 'remove-type':
       if (!types.has(step.type)) types.set(step.type, PLACEHOLDER_TYPE);
       return;
+    case 'custom-columns':
+      // The listed columns were declared before the step: they come back as placeholders, like a `remove-field`'s.
+      return editType(types, step.type, (s) =>
+        step.columns.reduce(
+          (state, item) =>
+            putBackField(
+              state,
+              `${step.field}.${typeof item === 'string' ? item : item.key}`,
+            ),
+          s,
+        ),
+      );
     default:
       // `map-values`, `fill-field`, `copy-field` and the role steps change no type.
       return;
@@ -559,7 +571,7 @@ function columnGone(
   state: TypeState,
   typeId: string,
   ref: { parents: readonly string[]; column: string },
-  where: string,
+  where: string | Path,
   env: StepEnv,
 ): void {
   // A container (at any level) that no longer exists: the member went with it, and that is what the step declares.
@@ -914,6 +926,81 @@ function checkCopyFieldStep(step: CopyFieldStep, env: StepEnv): void {
   if (problem) env.add(problem.key, problem.message);
 }
 
+/**
+ * The top-level `table` that a `custom-columns` or `section-rows` step names, in the new version, when it carries the
+ * flag (`customColumns` or `sections`) the step needs; `undefined` (after reporting) when it is not one.
+ */
+function flaggedTable(
+  step: StepOf<'custom-columns' | 'section-rows'>,
+  state: TypeState,
+  flag: 'customColumns' | 'sections',
+  env: StepEnv,
+): RawField | undefined {
+  if (parseFieldRef(step.field).kind !== 'field') {
+    env.add('field', specMsg('spec.migrationFieldTopLevel', { key: step.field }));
+    return undefined;
+  }
+  const field = fieldHere(state, step.type, step.field, 'field', env);
+  if (!field || shapeUnknown(state, step.field)) return undefined;
+  if (field.type === 'table' && field[flag] === true) return field;
+  env.add(
+    'field',
+    specMsg(
+      flag === 'customColumns'
+        ? 'spec.migrationNotCustomColumns'
+        : 'spec.migrationNotSections',
+      { key: step.field, typeId: step.type },
+    ),
+  );
+  return undefined;
+}
+
+/** `custom-columns` (from `resourcesVersion`): the field is a `customColumns` table and each listed column left it. */
+function checkCustomColumnsStep(step: StepOf<'custom-columns'>, env: StepEnv): void {
+  if (env.formatVersion < env.h.resourcesVersion) {
+    env.add('op', onlyFormat(env.h.resourcesVersion));
+    return;
+  }
+  const state = typeHere(env, step.type);
+  if (!state) return;
+  const table = flaggedTable(step, state, 'customColumns', env);
+  const seen = new Set<string>();
+  step.columns.forEach((item, index) => {
+    const key = typeof item === 'string' ? item : item.key;
+    if (seen.has(key)) {
+      env.add(['columns', index], specMsg('spec.migrationColumnRepeated', { key }));
+    }
+    seen.add(key);
+    if (table !== undefined && !shapeUnknown(state, `${step.field}.${key}`)) {
+      columnGone(
+        state,
+        step.type,
+        { parents: [step.field], column: key },
+        ['columns', index],
+        env,
+      );
+    }
+  });
+}
+
+/** `section-rows` (from `resourcesVersion`): the field is a `sections` table and `column` is one of its columns. */
+function checkSectionRowsStep(step: StepOf<'section-rows'>, env: StepEnv): void {
+  if (env.formatVersion < env.h.resourcesVersion) {
+    env.add('op', onlyFormat(env.h.resourcesVersion));
+    return;
+  }
+  const state = typeHere(env, step.type);
+  if (!state) return;
+  if (flaggedTable(step, state, 'sections', env) === undefined) return;
+  columnHere(
+    state,
+    step.type,
+    { parents: [step.field], column: step.column },
+    'column',
+    env,
+  );
+}
+
 const isRoleStep = (step: SpecMigrationStep): step is RoleStep =>
   step.op === 'rename-role' || step.op === 'remove-role' || step.op === 'set-role';
 const isTypeStep = (step: SpecMigrationStep): step is TypeStep =>
@@ -926,6 +1013,8 @@ function checkStep(step: SpecMigrationStep, env: StepEnv): void {
   if (isTypeStep(step)) return checkTypeStep(step, env);
   if (isValueStep(step)) return checkValueStep(step, env);
   if (step.op === 'copy-field') return checkCopyFieldStep(step, env);
+  if (step.op === 'custom-columns') return checkCustomColumnsStep(step, env);
+  if (step.op === 'section-rows') return checkSectionRowsStep(step, env);
   checkFieldStep(step, env);
 }
 
