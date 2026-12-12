@@ -72,7 +72,11 @@ function terminal(
 
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
-async function setup(infos: Record<string, MergeRowInfo | null> = {}) {
+async function setup(
+  infos: Record<string, MergeRowInfo | null> = {},
+  initial?: MergeCandidate,
+  plan?: MergePlan,
+) {
   const history = fakeHistory();
   history.set.branches({
     local: [
@@ -90,8 +94,16 @@ async function setup(infos: Record<string, MergeRowInfo | null> = {}) {
   history.spies.mergeRowInfo.mockImplementation((c: MergeCandidate) =>
     Promise.resolve(c.hash in infos ? infos[c.hash] : info()),
   );
+  if (plan) history.spies.planMerge.mockResolvedValue(plan);
   const onClose = vi.fn();
-  render(<MergeBranchDialog history={history} onPrepared={vi.fn()} onClose={onClose} />);
+  render(
+    <MergeBranchDialog
+      history={history}
+      onPrepared={vi.fn()}
+      onClose={onClose}
+      {...(initial ? { initial } : {})}
+    />,
+  );
   await waitFor(() => expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(3));
   await flush();
   return { history, onClose };
@@ -455,5 +467,25 @@ describe('shellWord', () => {
     expect(shellWord('my file.txt')).toBe("'my file.txt'");
     expect(shellWord("it's")).toBe("'it'\\''s'");
     expect(shellWord('-notes.txt')).toBe("'-notes.txt'");
+  });
+});
+
+describe('an initial row (Merge into <current>…, decision 19)', () => {
+  it('plans that row on open, with no click, and shows its preview', async () => {
+    const candidate = CAND('feature/x');
+    const { history } = await setup({}, candidate, ready(candidate));
+    await waitFor(() => expect(preview()).not.toBeNull());
+    expect(history.spies.planMerge).toHaveBeenCalledTimes(1);
+    expect(history.spies.planMerge).toHaveBeenCalledWith(
+      expect.objectContaining({ ref: 'refs/heads/feature/x' }),
+    );
+  });
+
+  it('plans nothing when no row is given or the ref is not a candidate', async () => {
+    const { history } = await setup();
+    expect(history.spies.planMerge).not.toHaveBeenCalled();
+    cleanup();
+    const other = await setup({}, CAND('ghost'));
+    expect(other.history.spies.planMerge).not.toHaveBeenCalled();
   });
 });

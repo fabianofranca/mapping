@@ -71,7 +71,9 @@ export type ProposalErrorCode =
   | 'gone'
   /** The file changed from outside and became unreadable. */
   | 'unreadable'
-  | 'write-failed';
+  | 'write-failed'
+  /** The session is suspended for a git switch (or read-only): nothing is written. */
+  | 'read-only';
 
 /** Why `ProposalStore.remove` refused or failed. */
 export type RemoveProposalError =
@@ -82,7 +84,9 @@ export type RemoveProposalError =
   /** The file changed from outside and became unreadable: what was not read is not deleted. */
   | 'unreadable'
   /** The storage could not delete `proposals/<id>/`. */
-  | 'remove-failed';
+  | 'remove-failed'
+  /** The session is suspended for a git switch (or read-only): nothing is deleted. */
+  | 'read-only';
 
 export interface RemoveProposalOptions {
   /** Also delete an OPEN proposal (default: only closed ones, `not-removable` otherwise). */
@@ -103,7 +107,9 @@ export type CreateProposalError =
    */
   | 'invalid-path'
   /** The storage could not write the folder (it was removed again). */
-  | 'write-failed';
+  | 'write-failed'
+  /** The session is suspended for a git switch (or read-only): nothing is written. */
+  | 'read-only';
 
 export type CreateProposalResult =
   | { readonly ok: true; readonly proposal: Proposal }
@@ -260,6 +266,8 @@ export interface ProposalStoreOptions {
   readonly storage: ProjectStorage;
   readonly initial?: LoadedProposals;
   readonly now: () => string;
+  /** `true` while the session is suspended (BR3): `create`, `mutate` and `remove` refuse `read-only`. */
+  readonly readOnly?: () => boolean;
   /**
    * Called after each successful write of a `proposal.json` (decide, annotate,
    * apply, undo or redo the apply): the session passes it on as "something in this project
@@ -283,6 +291,9 @@ function isWaitingFilePath(path: string): boolean {
     isProposalIconPackPath(path)
   );
 }
+
+/** What a write refuses with while the session is suspended for a git switch. */
+const REFUSED = { ok: false, error: 'read-only' } as const;
 
 export function createProposalStore(options: ProposalStoreOptions): ProposalStore {
   const { storage, now } = options;
@@ -660,11 +671,20 @@ export function createProposalStore(options: ProposalStoreOptions): ProposalStor
     problems,
     notices,
     get: (id) => known.get(id)?.proposal ?? null,
-    mutate: (id, mutation) => enqueueWrite(() => runMutation(id, mutation)),
+    mutate: (id, mutation) =>
+      enqueueWrite(() =>
+        options.readOnly?.() ? Promise.resolve(REFUSED) : runMutation(id, mutation),
+      ),
     create: (proposal, files = new Map()) =>
-      enqueueWrite(() => createNow(proposal, files)),
+      enqueueWrite(() =>
+        options.readOnly?.() ? Promise.resolve(REFUSED) : createNow(proposal, files),
+      ),
     remove: (id, onRemoved, removeOptions) =>
-      enqueueWrite(() => removeNow(id, onRemoved, removeOptions)),
+      enqueueWrite(() =>
+        options.readOnly?.()
+          ? Promise.resolve(REFUSED)
+          : removeNow(id, onRemoved, removeOptions),
+      ),
     scan: (scanOptions) => enqueue(() => scanNow(scanOptions?.full !== false)),
     writing: () => writes > 0,
     settled: () => enqueue(() => Promise.resolve()),

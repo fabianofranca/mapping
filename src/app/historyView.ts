@@ -21,7 +21,7 @@ import { enterHistoryLayout, leaveHistoryLayout } from '../store/toolWindows';
 import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
 import { reportError } from '../utils/report';
-import type { HistoryInfo, OpenProject } from './controller';
+import type { HistoryInfo, OpenProject, ReopenAfterSwitch } from './controller';
 import { nextWanted, viewSourceOf, type HistoryViewState } from './historyCarry';
 
 // The History view (stage #3219, GH3, decision 9): a read-only session over a commit or a pair,
@@ -32,6 +32,19 @@ import { nextWanted, viewSourceOf, type HistoryViewState } from './historyCarry'
  * none. Its `history` field says what it shows.
  */
 export const historyView = signal<OpenProject | null>(null);
+
+/**
+ * What a branch switch needs of the controller (stage #5063, decision 17): the controller registers it
+ * when it loads, so this module imports nothing from it at run time.
+ */
+let switchHooks: {
+  readonly reopen: (previous: OpenProject) => Promise<ReopenAfterSwitch>;
+  readonly close: () => Promise<void>;
+} | null = null;
+
+export function registerSwitchHooks(hooks: NonNullable<typeof switchHooks>): void {
+  switchHooks = hooks;
+}
 
 const histories = new WeakMap<OpenProject, GitHistory>();
 const stoppers = new WeakMap<OpenProject, () => void>();
@@ -107,6 +120,15 @@ export function projectHistory(open: OpenProject): GitHistory | null {
       openProject: session.store.committed,
       workingFiles: workingFilesOf(session.storage, () => session.store.committed.peek()),
       flush: () => session.flush(),
+      switch: {
+        suspend: () => session.suspend(),
+        resume: () => session.resume(),
+        project: () => session.store.committed.peek(),
+        reopen: () =>
+          switchHooks?.reopen(open) ??
+          Promise.resolve<ReopenAfterSwitch>({ status: 'failed', error: 'not-found' }),
+        close: () => switchHooks?.close() ?? Promise.resolve(),
+      },
       merge: {
         proposals: session.proposals,
         adoptProject: (project) => session.adoptProject(project),

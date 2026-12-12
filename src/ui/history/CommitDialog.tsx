@@ -145,12 +145,18 @@ function mergeMessage(merge: CommitMergePlan): string {
   return `${base}\n\n${t(key, { count: r.total, theirs: r.theirs, ours: r.ours })}`;
 }
 
-function createdText(outcome: Extract<CommitOutcome, { status: 'committed' }>): string {
+export type CommittedOutcome = Extract<CommitOutcome, { status: 'committed' }>;
+
+function createdText(outcome: CommittedOutcome): string {
   const key = outcome.merge ? 'history.commit.mergeCreated' : 'history.commit.created';
   return t(key, { hash: shortHash(outcome.hash) });
 }
 
-function useCommit(history: GitHistory, onClose: () => void): Form {
+function useCommit(
+  history: GitHistory,
+  onClose: () => void,
+  onCommitted?: (outcome: CommittedOutcome) => void,
+): Form {
   const ui = useOptionalEditor()?.ui;
   const [message, setMessage] = useState('');
   const [name, setName] = useState('');
@@ -175,6 +181,7 @@ function useCommit(history: GitHistory, onClose: () => void): Form {
     if (outcome.status === 'committed') {
       onClose();
       if (ui) showToast(ui, createdText(outcome));
+      onCommitted?.(outcome);
       return;
     }
     setFailure(failureMessage(outcome));
@@ -398,12 +405,15 @@ const isMergeCommit = (plan: PlanState): boolean =>
 export function CommitDialog({
   history,
   onClose,
+  onCommitted,
 }: {
   readonly history: GitHistory;
   readonly onClose: () => void;
+  /** Called once after a successful commit, right after the dialog closes itself. */
+  readonly onCommitted?: (outcome: CommittedOutcome) => void;
 }) {
   const id = useId();
-  const form = useCommit(history, onClose);
+  const form = useCommit(history, onClose, onCommitted);
   const filled = [form.message, form.name, form.email].every((v) => v.trim() !== '');
   const merge = isMergeCommit(form.plan);
   return (

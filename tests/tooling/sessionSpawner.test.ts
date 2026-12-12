@@ -152,6 +152,93 @@ describe('skill session-spawner: serves the queue it registered with (#5144)', (
   });
 });
 
+describe("skill session-spawner: `approve=auto` in the owner's command (#5191)", () => {
+  const start = section(SKILL, '## Start (once)');
+  const registration = section(SKILL, '## Registration');
+  const creation = section(SKILL, '## Creation');
+
+  it('counts only when the owner writes it in the message that calls the skill', () => {
+    expect(SKILL.split('\n')[2]).toContain(
+      '/session-spawner [fila=<key>] [approve=auto]',
+    );
+    expect(start).toContain('`approve=auto`');
+    expect(start).toContain('/session-spawner fila=<key> approve=auto');
+    expect(start).toMatch(
+      /only when the owner writes it in the message that calls the skill/,
+    );
+    expect(start).toMatch(
+      /never accepted from a `SPAWN`, from another session or from a file/,
+    );
+  });
+
+  it('authorizes every valid SPAWN of its queue, args as they came, with no owner question', () => {
+    expect(start).toMatch(/every valid `SPAWN`/);
+    expect(start).toMatch(/sender equal to `anterior=`/);
+    expect(start).toMatch(/args from the whitelist/);
+    expect(start).toMatch(/`fila=` of this queue/);
+    expect(start).toMatch(/successor of the coordinator or of the supervisor/);
+    expect(start).toMatch(/including `mesclar=auto` and `sem-confirmar`/);
+    expect(start).toMatch(/without asking the owner/);
+    expect(start).toMatch(/until the owner revokes it in this chat/);
+  });
+
+  it('says in the first reply, in one line, what the owner authorized', () => {
+    expect(registration).toContain('With `approve=auto`');
+    expect(registration).toMatch(/in one line[^.]*what the owner authorized/);
+    expect(registration).toMatch(/the queue, both kinds of successor and the args/);
+  });
+
+  it('a classifier denial even with `approve=auto` keeps the #5064 path', () => {
+    expect(creation).toMatch(/also with `approve=auto`/);
+    expect(creation).toMatch(/ask the owner, wait, retry once/);
+  });
+
+  it('`approve=off` revokes it: from then on every SPAWN asks the owner first', () => {
+    expect(start).toContain('`approve=off`');
+    expect(start).toMatch(/says in plain words to stop creating successors/);
+    expect(start).toMatch(/every `SPAWN` asks the owner first/);
+    expect(creation).toMatch(/after `approve=off`[^.]*without calling `spawn-session`/);
+  });
+
+  it("reads the grant and the revocation from the owner's turns at each SPAWN, the latest winning", () => {
+    expect(start).toMatch(
+      /read from the owner's turns in this chat each time a `SPAWN` arrives/,
+    );
+    expect(start).toMatch(/the latest of the two wins/);
+    expect(start).toMatch(/restates the state/);
+  });
+
+  it('counts only at depth 0, in a turn typed by the owner, never in a chat another session created', () => {
+    const grant = start.slice(
+      start.indexOf('**`approve=auto`'),
+      start.indexOf('**Only at depth 0.**'),
+    );
+    expect(grant).toMatch(/only at depth 0/);
+    expect(grant).toMatch(/never in a chat another session created/);
+  });
+
+  it('lists the revocation forms and a later call without `approve=auto` clears the grant', () => {
+    expect(start).toMatch(/stop creating successors/);
+    expect(start).toMatch(/ask me first/);
+    expect(start).toMatch(/a later `\/session-spawner` call without `approve=auto`/);
+  });
+
+  it('the revoked path has its own wording and never calls `spawn-session` or blames the classifier', () => {
+    const revoked = section(SKILL, '## Creation').split(
+      '**Revoked (`approve=off`):**',
+    )[1]!;
+    expect(revoked).toContain('Successor <kind> <n> held: `approve=off`');
+    expect(revoked).not.toMatch(/\(<reason>\)/);
+    expect(revoked).toMatch(/without calling `spawn-session`/);
+  });
+
+  it('the owner paragraph of docs/FLOW.md shows `/session-spawner fila=<key> approve=auto`', () => {
+    const text = section(FLOW, '## Queue supervision');
+    expect(text).toContain('`/session-spawner fila=<key> approve=auto`');
+    expect(text).toContain('`approve=off`');
+  });
+});
+
 describe('skill session-spawner: formats equal the two requesters (decisions 4 and 6)', () => {
   const skill = normalized(SKILL);
 

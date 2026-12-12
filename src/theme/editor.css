@@ -1440,3 +1440,9 @@
 .drawing-view-list [role='option']:focus-visible {
   outline-offset: calc(-1 * var(--space-0-5));
 }
+
+/* BR4 branch picker */
+.status-item-button:disabled {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}

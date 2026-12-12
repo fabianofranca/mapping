@@ -74,6 +74,8 @@ export const ptBR: Dictionary = {
   'status.unexported': 'Alterações não exportadas',
   'status.readOnly': 'Somente leitura',
   'status.mergeInProgress': 'Merge em andamento',
+  'status.switching': 'Trocando para {branch}…',
+  'status.branchTip': 'Branch atual: {name}',
 
   'editor.addImages': 'Adicionar imagens',
   'editor.importing': 'Importando {current} de {total}…',

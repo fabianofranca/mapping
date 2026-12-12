@@ -25,6 +25,7 @@ import type { GitTreeEntry } from './objects';
 import { bytesToHex } from './objects';
 import { readHeadFresh } from './refs';
 import { writeObjects } from './writeObjects';
+import { dropFile, fileAt, isMissing, putFile } from './worktreeWrite';
 import type { GitRepo } from './repo';
 import { inspectRepoForWrite, requireBorn, type RepoWriteState } from './repoState';
 import type { TakenPath } from './treeMerge';
@@ -136,7 +137,7 @@ export interface MergeWritePlan {
   readonly mappingPath: string;
 }
 
-interface WriteTools {
+export interface WriteTools {
   readonly inflate?: Inflate;
   readonly sha1?: Sha1;
   /** Test hook: called after each step; one that throws interrupts the write there. */
@@ -181,7 +182,8 @@ export interface DiscardMergeRequest extends WriteTools {
 
 const encoder = new TextEncoder();
 
-const refused = (
+/** Shared with the branch switch (`switchWrite.ts`). */
+export const refused = (
   reason: Extract<GitWriteRefusal, { kind: 'unsupported-write' }>['reason'],
   path?: string,
 ): { ok: false; refusal: GitWriteRefusal } => ({
@@ -191,11 +193,6 @@ const refused = (
       ? { kind: 'unsupported-write', reason }
       : { kind: 'unsupported-write', reason, path },
 });
-
-function isMissing(error: unknown): boolean {
-  const name = (error as { name?: string } | null)?.name;
-  return name === 'NotFoundError' || name === 'TypeMismatchError';
-}
 
 /** A plain relative path: no empty, `.` or `..` segment and nothing named `.git`. */
 function isSafePath(path: string): boolean {
@@ -207,97 +204,20 @@ function isSafePath(path: string): boolean {
     );
 }
 
-function firstUnsafe(paths: readonly string[]): string | null {
+export function firstUnsafe(paths: readonly string[]): string | null {
   return paths.find((path) => !isSafePath(path)) ?? null;
 }
 
-const parseMode = (mode: string): number => parseInt(mode, 8);
+export const parseMode = (mode: string): number => parseInt(mode, 8);
 
-async function folderAt(
-  root: DirectoryHandleLike,
-  parts: readonly string[],
-  create: boolean,
-): Promise<DirectoryHandleLike | null> {
-  let dir = root;
-  try {
-    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create });
-    return dir;
-  } catch (error) {
-    if (isMissing(error)) return null;
-    throw error;
-  }
-}
-
-type StatFile = Blob & { readonly lastModified?: number };
-
-async function fileAt(root: DirectoryHandleLike, path: string): Promise<StatFile | null> {
-  const parts = path.split('/');
-  const name = parts.pop() ?? '';
-  const dir = await folderAt(root, parts, false);
-  if (!dir) return null;
-  try {
-    return await (await dir.getFileHandle(name)).getFile();
-  } catch (error) {
-    if (isMissing(error)) return null;
-    throw error;
-  }
-}
-
-/** Writes a working-tree file (creating its folders) and gives its size and `lastModified`. */
-async function putFile(
-  root: DirectoryHandleLike,
-  path: string,
-  bytes: Uint8Array,
-): Promise<{ size: number; lastModified: number }> {
-  const parts = path.split('/');
-  const name = parts.pop() ?? '';
-  const dir = (await folderAt(root, parts, true)) as DirectoryHandleLike;
-  await replaceFile(dir, name, bytes);
-  const file = await fileAt(root, path);
-  return { size: bytes.length, lastModified: file?.lastModified ?? 0 };
-}
-
-async function isEmptyDir(dir: DirectoryHandleLike): Promise<boolean> {
-  const first = await dir.values()[Symbol.asyncIterator]().next();
-  return first.done === true;
-}
-
-/** Deletes a working-tree file, then the folders it leaves empty (never the root). */
-async function dropFile(root: DirectoryHandleLike, path: string): Promise<void> {
-  const parts = path.split('/');
-  const name = parts.pop() ?? '';
-  const chain: DirectoryHandleLike[] = [root];
-  for (const part of parts) {
-    const next = await folderAt(
-      chain[chain.length - 1] as DirectoryHandleLike,
-      [part],
-      false,
-    );
-    if (!next) break;
-    chain.push(next);
-  }
-  if (chain.length === parts.length + 1) {
-    await (chain[chain.length - 1] as DirectoryHandleLike)
-      .removeEntry(name)
-      .catch((error) => {
-        if (!isMissing(error)) throw error;
-      });
-  }
-  for (let depth = chain.length - 1; depth > 0; depth--) {
-    const dir = chain[depth] as DirectoryHandleLike;
-    if (!(await isEmptyDir(dir))) break;
-    await (chain[depth - 1] as DirectoryHandleLike).removeEntry(parts[depth - 1] ?? '');
-  }
-}
-
-async function readSmall(repo: GitRepo, hash: string, path: string) {
+export async function readSmall(repo: GitRepo, hash: string, path: string) {
   const blob = await repo.readSmallBlob(hash, MAX_FILE_BYTES);
   if (blob === null) throw new GitFormatError(`Missing blob ${hash} for ${path}`);
   return blob;
 }
 
 /** The tree entry at `path` below the commit's tree, or `null`. */
-async function entryAt(
+export async function entryAt(
   repo: GitRepo,
   commitHash: string,
   path: string,
@@ -316,14 +236,17 @@ async function entryAt(
   return null;
 }
 
-async function removeGitFile(git: DirectoryHandleLike, name: string): Promise<void> {
+export async function removeGitFile(
+  git: DirectoryHandleLike,
+  name: string,
+): Promise<void> {
   await git.removeEntry(name).catch((error) => {
     if (!isMissing(error)) throw error;
   });
 }
 
 /** The first of these `.git` files whose `.lock` exists: a refusal naming it. */
-async function lockedFile(
+export async function lockedFile(
   git: DirectoryHandleLike,
   names: readonly string[],
 ): Promise<GitWriteRefusal | null> {
@@ -335,7 +258,7 @@ async function lockedFile(
   return null;
 }
 
-async function inspect(
+export async function inspect(
   request: WriteTools & { readonly root: DirectoryHandleLike },
 ): Promise<GitWriteResult<RepoWriteState>> {
   const inspected = await inspectRepoForWrite(request.root, {
@@ -543,7 +466,7 @@ async function checkUnchanged(
   return null;
 }
 
-async function indexTime(
+export async function indexTime(
   git: DirectoryHandleLike,
 ): Promise<{ indexLastModified?: number }> {
   const modified = await readIndexModified(git);
@@ -597,7 +520,7 @@ function mergedIndex(
   return setEntries(removeEntries(ready.index, gone), [...written, ...ready.mapping]);
 }
 
-async function writeIndexUnderLock(
+export async function writeIndexUnderLock(
   dir: DirectoryHandleLike,
   index: GitIndex,
   digest: Sha1,
@@ -627,7 +550,9 @@ async function backupPrepare(git: DirectoryHandleLike): Promise<PrepareUndo> {
 }
 
 /** Runs each undo step even when an earlier one fails: the original error is what the caller sees. */
-async function bestEffort(steps: readonly (() => Promise<unknown>)[]): Promise<void> {
+export async function bestEffort(
+  steps: readonly (() => Promise<unknown>)[],
+): Promise<void> {
   for (const run of steps) await run().catch(() => undefined);
 }
 
@@ -840,7 +765,7 @@ async function restoredIndex(
   return { index: setEntries(removeEntries(ready.index, gone), entries), refusal: null };
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 

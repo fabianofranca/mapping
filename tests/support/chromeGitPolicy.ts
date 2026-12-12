@@ -12,6 +12,13 @@ export const ALLOWED_GIT_LOCKS: readonly string[] = [
   'shallow.lock',
 ];
 
+/**
+ * Names that Chrome 158 refuses to open with `{ create: true }` directly in `.git` even when the file
+ * is there (a `SecurityError`, #5063 finding 1.1 and 1.2: `.git/config`); `getFileHandle(name)`
+ * without `create` still opens them.
+ */
+export const REFUSED_CREATE_NAMES: readonly string[] = ['config'];
+
 const refused = (): DOMException =>
   new DOMException(
     'An attempt was made to break through the security policy of the user agent.',
@@ -38,7 +45,9 @@ export function chromeGitPolicy(
         return (name: string, options?: { create?: boolean }) => {
           if (inGit && options?.create === true) {
             creates.push(name);
-            if (isRefusedGitName(name)) return Promise.reject(refused());
+            if (isRefusedGitName(name) || REFUSED_CREATE_NAMES.includes(name)) {
+              return Promise.reject(refused());
+            }
           }
           return target.getFileHandle(name, options);
         };

@@ -10,6 +10,7 @@ import {
   findMergeBase,
   isAncestor,
   touchesProject,
+  uniqueCommits,
   type MergeBaseResult,
 } from '../../src/storage/git/mergeBase';
 import { GitFixture } from '../support/gitFixture';
@@ -458,5 +459,107 @@ describe('touchesProject', () => {
     const { repo, c3, c5 } = await history();
     expect(await touchesProject(repo, null, c3, ['apps', 'p'])).toBe(true);
     expect(await touchesProject(repo, null, c5, ['apps', 'q'])).toBe(false);
+  });
+});
+
+describe('uniqueCommits', () => {
+  function revList(fixture: GitFixture, tip: string, others: string[]): string[] {
+    return fixture
+      .git('rev-list', tip, '--not', ...others)
+      .split('\n')
+      .filter(Boolean);
+  }
+
+  it('equals git rev-list on linear, branched and merged histories', async () => {
+    const f = newFixture();
+    f.commit('c1', { a: '1' });
+    f.git('branch', 'side');
+    f.commit('c2', { a: '2' });
+    f.git('switch', '-q', 'side');
+    f.commit('s1', { s: '1' });
+    f.commit('s2', { s: '2' });
+    f.git('switch', '-q', 'main');
+    f.git('branch', 'old', 'main');
+    f.merge('side', 'merge side');
+    f.git('branch', 'merged');
+    f.commit('c3', { a: '3' });
+    const repo = await open(f);
+    const hash = (name: string) => f.git('rev-parse', name).trim();
+    const cases: Array<[string, string[]]> = [
+      ['main', ['side']],
+      ['side', ['main']],
+      ['main', ['side', 'old']],
+      ['merged', ['main']],
+      ['main', ['merged']],
+      ['main', []],
+      ['old', ['side', 'merged']],
+    ];
+    for (const [tip, others] of cases) {
+      const result = await uniqueCommits(repo, others.map(hash), hash(tip));
+      expect(result.commits, `${tip} --not ${others.join(' ')}`).toEqual(
+        revList(f, tip, others),
+      );
+      expect(result.capped).toBe(false);
+      expect(result.cut).toBe(false);
+    }
+  });
+
+  it('stops at the cap and says so', async () => {
+    const f = newFixture();
+    f.commit('base', { a: '0' });
+    f.git('branch', 'other');
+    f.bulkCommits(30, (i) => ({ a: String(i) }));
+    const repo = await open(f);
+    const other = f.git('rev-parse', 'other').trim();
+    const tip = f.git('rev-parse', 'main').trim();
+    const all = revList(f, 'main', ['other']);
+    const result = await uniqueCommits(repo, [other], tip, 10);
+    expect(result).toMatchObject({ capped: true });
+    expect(result.commits).toEqual(all.slice(0, 10));
+    expect((await uniqueCommits(repo, [other], tip, 30)).capped).toBe(false);
+  });
+
+  it('is empty for a tip the others already reach, and reads commits only', async () => {
+    const f = newFixture();
+    f.commit('c1', { a: '1' });
+    f.commit('c2', { a: '2' });
+    const repo = await open(f);
+    const head = f.git('rev-parse', 'HEAD').trim();
+    const before = repo.stats.objectReads;
+    const result = await uniqueCommits(repo, [head], head);
+    expect(result).toEqual({ commits: [], capped: false, cut: false });
+    expect(repo.stats.objectReads - before).toBeLessThanOrEqual(2);
+  });
+
+  it('reports a walk cut by a shallow clone as cut', async () => {
+    const f = newFixture();
+    for (let i = 0; i < 5; i++) f.commit(`c${i}`, { a: String(i) });
+    const clone = f.shallowClone(2);
+    fixtures.push(clone);
+    const repo = await open(clone);
+    const tip = clone.git('rev-parse', 'HEAD').trim();
+    const result = await uniqueCommits(repo, [], tip);
+    expect(result.commits).toEqual(revList(clone, 'HEAD', []));
+    expect(result.cut).toBe(true);
+    // Another tip reaching the boundary commit makes it not unique, and nothing is cut.
+    const parent = clone.git('rev-parse', 'HEAD~1').trim();
+    expect((await uniqueCommits(repo, [parent], tip)).cut).toBe(false);
+  });
+
+  it('counts a missing parent as cut', async () => {
+    const f = newFixture();
+    const c1 = f.commit('c1', { a: '1' });
+    f.commit('c2', { a: '2' });
+    const repo = await open(f);
+    const stub = new Proxy(repo, {
+      get: (target, key, receiver) =>
+        key === 'readCommit'
+          ? async (hash: string) => (hash === c1 ? null : target.readCommit(hash))
+          : Reflect.get(target, key, receiver),
+    });
+    const tip = f.git('rev-parse', 'HEAD').trim();
+    const result = await uniqueCommits(stub, [], tip);
+    expect(result.cut).toBe(true);
+    expect(result.commits).toEqual([tip]);
   });
 });

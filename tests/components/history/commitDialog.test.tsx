@@ -25,7 +25,10 @@ function planWith(patch: Partial<CommitPlan>) {
 async function setup(
   plan: unknown = DEFAULT_PLAN,
   outcome?: CommitOutcome,
-  { await: wait = true }: { await?: boolean } = {},
+  {
+    await: wait = true,
+    onCommitted,
+  }: { await?: boolean; onCommitted?: (outcome: unknown) => void } = {},
 ) {
   const history = fakeHistory();
   history.spies.commitPlan.mockResolvedValue(plan);
@@ -34,7 +37,11 @@ async function setup(
   const harness = createHarness(sampleProject());
   render(
     <EditorContext.Provider value={harness.context}>
-      <CommitDialog history={history} onClose={onClose} />
+      <CommitDialog
+        history={history}
+        onClose={onClose}
+        {...(onCommitted ? { onCommitted } : {})}
+      />
     </EditorContext.Provider>,
   );
   if (wait)
@@ -210,6 +217,28 @@ describe('the form', () => {
     fireEvent.click(submit());
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(harness.context.ui.toast.value).toBe(`Committed ${HASHES[1].slice(0, 7)}`);
+  });
+
+  it('calls onCommitted once with the outcome after a successful commit, never on a failure', async () => {
+    const onCommitted = vi.fn();
+    const committed = {
+      status: 'committed',
+      hash: HASHES[1],
+      branch: 'main',
+    } as const;
+    const { onClose } = await setup(DEFAULT_PLAN, committed, { onCommitted });
+    write('Save the map');
+    fireEvent.click(submit());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onCommitted).toHaveBeenCalledTimes(1);
+    expect(onCommitted).toHaveBeenCalledWith(committed);
+    cleanup();
+    const failed = vi.fn();
+    await setup(DEFAULT_PLAN, { status: 'permission' }, { onCommitted: failed });
+    write('Save the map');
+    fireEvent.click(submit());
+    await act(() => Promise.resolve());
+    expect(failed).not.toHaveBeenCalled();
   });
 
   it('commits once for a double click', async () => {

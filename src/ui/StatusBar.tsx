@@ -14,7 +14,10 @@ import { showAndFocusToolWindow } from './toolWindowLayout';
 import { awaitingText } from './review/ProposalRow';
 import { statusBarText } from './comments/commentsText';
 import { stepNoticeText, usePageStepNotice } from './PageNotices';
-import { useMergeInProgress } from './history/useMergeInProgress';
+import { shortHash } from '../storage/git/history';
+import type { GitHistory } from '../store/gitHistory';
+import { BranchPickerHost, useBranchPicker } from './history/BranchPicker';
+import { useMergeInProgress, useProjectHistory } from './history/useMergeInProgress';
 
 // Status bar (B8): saving, destination and "not exported" on the left;
 // selection, cursor, zoom, schema, channel and build on the right. The cursor comes from the canvas in a
@@ -37,7 +40,8 @@ function Item({ icon, children, ...rest }: ItemProps) {
 
 function SaveItem() {
   const { session } = useEditor();
-  if (session.store.readOnly.value) {
+  // A suspended session (a branch switch is replacing the files) is not a read-only project.
+  if (session.store.readOnly.value && !session.suspended.value) {
     return <Item class="status-item">{t('status.readOnly')}</Item>;
   }
   const status = session.saveStatus.value;
@@ -250,6 +254,51 @@ function MergeItem() {
 }
 
 /**
+ * The branch of the project's repository (stage #5063, BR4, decisions 1 and 18): its name, or where `HEAD`
+ * is detached, and the same picker as the History strip's; "Switching to <branch>…" while a switch runs.
+ * Only for a folder project whose repository is connected.
+ */
+function branchName(history: GitHistory): string {
+  const branch = history.branch.value;
+  if (branch?.name) return branch.name;
+  const hash = branch?.hash ?? '';
+  return t('history.branch.detached', { hash: hash && shortHash(hash) });
+}
+
+function BranchItem() {
+  const history = useProjectHistory();
+  const picker = useBranchPicker();
+  if (history === null || history.connection.value.status !== 'ready') return null;
+  const switching = history.switching.value;
+  const name = branchName(history);
+  const text =
+    switching === null ? name : t('status.switching', { branch: switching.branch });
+  return (
+    <>
+      {/* Exception to Button: status bar segment (docs/DESIGN-SYSTEM.md, "Loose buttons") */}
+      <button
+        type="button"
+        class="status-item status-item-button status-item-s"
+        title={t('status.branchTip', { name })}
+        data-status-branch={history.branch.value?.name ?? 'detached'}
+        ref={picker.anchorRef}
+        disabled={switching !== null}
+        {...picker.triggerProps}
+      >
+        <Icon name="branch" />
+        <span class="status-item-text">{text}</span>
+      </button>
+      <BranchPickerHost
+        history={history}
+        open={picker.open}
+        onClose={picker.close}
+        anchorRef={picker.anchorRef}
+      />
+    </>
+  );
+}
+
+/**
  * Open perspective (stage #659): its name (or the Main one) and, on the Main one, how many items
  * came from other perspectives.
  */
@@ -303,6 +352,7 @@ export function StatusBar() {
       <PageItem />
       <PageStepItem />
       <MergeItem />
+      <BranchItem />
       <PerspectiveItem />
       <ProposalsItem />
       <NoticesItem />

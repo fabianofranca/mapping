@@ -23,6 +23,7 @@ vi.mock('../../src/app/controller', async () => {
     ...controller,
     features: signal<unknown>(null),
     recentProjects: signal<unknown[]>([]),
+    openProject: signal<unknown>(null),
   };
 });
 

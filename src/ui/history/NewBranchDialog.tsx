@@ -20,7 +20,15 @@ import { useOptionalEditor } from '../EditorContext';
 // New branch (stage #4763, GW2): the name with live validation, where the branch starts, whether to
 // switch to it, and the outcome of `GitHistory.createBranch`. The dialog stays open on a failure.
 
-type From = 'current' | 'commit';
+type From = 'current' | 'commit' | 'branch';
+
+/** A branch whose tip the dialog starts from ("New branch from here…"). */
+export interface FromBranch {
+  /** The full ref: `refs/heads/x` or `refs/remotes/origin/x`. */
+  readonly ref: string;
+  /** What the option shows: the branch's display name. */
+  readonly name: string;
+}
 
 const RULE_KEYS: Record<Exclude<BranchNameRule, 'empty'>, TranslationKey> = {
   space: 'history.newBranch.rule.space',
@@ -83,10 +91,32 @@ function commitLabel(entry: HistoryEntry): string {
   });
 }
 
-function requestOf(name: string, from: From, hash: string, switchTo: boolean) {
-  const start: NewBranchRequest['from'] =
-    from === 'current' ? { kind: 'current' } : { kind: 'commit', hash };
-  return { name, from: start, switchTo: from === 'current' && switchTo };
+/** A commit start needs a commit to be listed. */
+function startReady(from: From, commit: string): boolean {
+  return from !== 'commit' || commit !== '';
+}
+
+function startOf(
+  from: From,
+  hash: string,
+  branch?: FromBranch,
+): NewBranchRequest['from'] {
+  if (from === 'branch' && branch) return { kind: 'branch', ref: branch.ref };
+  return from === 'commit' ? { kind: 'commit', hash } : { kind: 'current' };
+}
+
+function requestOf(
+  name: string,
+  from: From,
+  hash: string,
+  switchTo: boolean,
+  branch?: FromBranch,
+): NewBranchRequest {
+  return {
+    name,
+    from: startOf(from, hash, branch),
+    switchTo: from === 'current' && switchTo,
+  };
 }
 
 interface Form {
@@ -108,10 +138,14 @@ interface Form {
 const ignore = (): void => undefined;
 
 /** The dialog's state and its Create action. */
-function useNewBranch(history: GitHistory, onClose: () => void): Form {
+function useNewBranch(
+  history: GitHistory,
+  onClose: () => void,
+  branch?: FromBranch,
+): Form {
   const ui = useOptionalEditor()?.ui;
   const [name, setName] = useState('');
-  const [from, setFrom] = useState<From>('current');
+  const [from, setFrom] = useState<From>(branch ? 'branch' : 'current');
   const [chosen, setCommit] = useState('');
   const [switchTo, setSwitchTo] = useState(true);
   const [running, setRunning] = useState(false);
@@ -126,8 +160,7 @@ function useNewBranch(history: GitHistory, onClose: () => void): Form {
     history.branches.value.local.map((b) => b.name),
   );
   const shown = serverError ?? nameError;
-  const canCreate =
-    nameError === null && !running && (from === 'current' || commit !== '');
+  const canCreate = nameError === null && !running && startReady(from, commit);
 
   const finish = (outcome: NewBranchOutcome): void => {
     setRunning(false);
@@ -148,7 +181,7 @@ function useNewBranch(history: GitHistory, onClose: () => void): Form {
     setFailure(null);
     setServerError(null);
     void history
-      .createBranch(requestOf(name, from, commit, switchTo))
+      .createBranch(requestOf(name, from, commit, switchTo, branch))
       .then(finish, () => finish({ status: 'error' }));
   };
 
@@ -200,15 +233,18 @@ function FromRow({
   form,
   id,
   history,
+  branch,
 }: {
   readonly form: Form;
   readonly id: string;
   readonly history: GitHistory;
+  readonly branch?: FromBranch;
 }) {
   const rows = history.rows.value;
   const head = history.branch.value?.hash ?? null;
   const headRow = rows.find((row) => row.hash === head) ?? rows[0];
   const other = form.from === 'commit';
+  const current = form.from === 'current';
   return (
     <div class="perspective-row">
       <label class="perspective-row-label" for={id}>
@@ -221,10 +257,15 @@ function FromRow({
           data-new-branch-from
           onChange={(e) => form.setFrom(e.currentTarget.value as From)}
         >
+          {branch && (
+            <option value="branch">
+              {t('history.newBranch.fromBranch', { name: branch.name })}
+            </option>
+          )}
           <option value="current">{t('history.newBranch.fromCurrent')}</option>
           <option value="commit">{t('history.newBranch.fromOther')}</option>
         </Select>
-        {!other && headRow && (
+        {current && headRow && (
           <p class="muted perspective-hint">{commitLabel(headRow)}</p>
         )}
         {other && (
@@ -249,13 +290,16 @@ function FromRow({
 export function NewBranchDialog({
   history,
   onClose,
+  from,
 }: {
   readonly history: GitHistory;
   readonly onClose: () => void;
+  /** Starts at this branch's tip (New branch from here…, decision 19). */
+  readonly from?: FromBranch;
 }) {
   const ids = useId();
-  const form = useNewBranch(history, onClose);
-  const other = form.from === 'commit';
+  const form = useNewBranch(history, onClose, from);
+  const other = form.from !== 'current';
   return (
     <Dialog
       title={t('history.newBranch.title')}
@@ -284,7 +328,12 @@ export function NewBranchDialog({
         onSubmit={form.create}
       >
         <NameRow form={form} id={`${ids}-name`} />
-        <FromRow form={form} id={`${ids}-from`} history={history} />
+        <FromRow
+          form={form}
+          id={`${ids}-from`}
+          history={history}
+          {...(from ? { branch: from } : {})}
+        />
         <Choice
           label={t('history.newBranch.switch')}
           checked={!other && form.switchTo}

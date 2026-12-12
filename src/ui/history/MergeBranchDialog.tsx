@@ -353,6 +353,22 @@ function useMergePlan(history: GitHistory) {
   return { state, pick, show };
 }
 
+/** Picks `initial` once, as soon as its row is among the entries. */
+function useInitialPick(
+  entries: readonly Entry[],
+  pick: (entry: Entry) => void,
+  initial: MergeCandidate | undefined,
+): void {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || initial === undefined) return;
+    const entry = entries.find((e) => e.key === initial.ref);
+    if (!entry) return;
+    done.current = true;
+    pick(entry);
+  });
+}
+
 function Steps() {
   const steps = ['choose', 'review', 'commit'] as const;
   return (
@@ -471,8 +487,11 @@ export function MergeBranchDialog({
   history,
   onPrepared,
   onClose,
+  initial,
 }: {
   readonly history: GitHistory;
+  /** A row already picked on open (Merge into <current>…, decision 19). */
+  readonly initial?: MergeCandidate;
   /** The merge started: `noConflict` goes to the commit dialog, else to the review of the proposal. */
   readonly onPrepared: (noConflict: boolean, proposalId: string | null) => void;
   readonly onClose: () => void;
@@ -481,6 +500,7 @@ export function MergeBranchDialog({
   const infos = useRowInfos(history, entries);
   const [filter, setFilter] = useState('');
   const { state, pick, show } = useMergePlan(history);
+  useInitialPick(entries, pick, initial);
   const prepare = usePrepareMerge(history, { onPrepared, onPlan: show });
   const needle = filter.trim().toLowerCase();
   const shown = entries.filter((e) => e.display.toLowerCase().includes(needle));

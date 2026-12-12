@@ -132,6 +132,11 @@ export interface ProjectStore {
    */
   readonly committed: ReadonlySignal<Project | null>;
   readonly readOnly: ReadonlySignal<boolean>;
+  /**
+   * Locks the project for a git switch (BR3, decision 16): read-only whatever the project was loaded
+   * as; `false` gives back what `load` set. `load` and `close` end the lock.
+   */
+  setSuspended(on: boolean): void;
   readonly canUndo: ReadonlySignal<boolean>;
   readonly canRedo: ReadonlySignal<boolean>;
   /** Increments on every project change (useful for autosave). */
@@ -234,6 +239,8 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
 
   const project = signal<Project | null>(null);
   const readOnly = signal(false);
+  /** What `load` set, so ending a suspension does not make a read-only project writable. */
+  let loadedReadOnly = false;
   const past = signal<readonly Frame[]>([]);
   const future = signal<readonly Frame[]>([]);
   const reviewTag = signal<string | null>(null);
@@ -333,6 +340,9 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     project,
     committed,
     readOnly,
+    setSuspended(on) {
+      readOnly.value = on || loadedReadOnly;
+    },
     revision,
     canUndo: computed(() => {
       const top = past.value.at(-1);
@@ -376,7 +386,8 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     load(p, options = {}) {
       batch(() => {
         project.value = p;
-        readOnly.value = options.readOnly ?? false;
+        loadedReadOnly = options.readOnly ?? false;
+        readOnly.value = loadedReadOnly;
         past.value = [];
         future.value = [];
         gestureBase.value = null;
@@ -388,6 +399,7 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     close() {
       batch(() => {
         project.value = null;
+        loadedReadOnly = false;
         readOnly.value = false;
         reviewTag.value = null;
         past.value = [];

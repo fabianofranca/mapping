@@ -1,4 +1,4 @@
-# Table fields: custom columns, section rows and tags — [Não lançado] (épico `epic/notes-columns-tags`, PR #5199, MCP 0.127.0, schema v32)
+# Table fields: custom columns, section rows and tags — 2026-12-12 (épico `epic/notes-columns-tags`, PR #5199, MCP 0.127.0, schema v32)
 
 ## Adicionado
 

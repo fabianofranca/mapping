@@ -1063,6 +1063,54 @@ describe('branches and writing (stage #4763, GW2)', () => {
     expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
   });
 
+  it('creates a branch at the tip of a local branch, never switching', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'feature/x', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'copy',
+      from: { kind: 'branch', ref: 'refs/heads/feature/x' },
+      switchTo: true,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'copy', switched: false });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'copy').trim()).toBe(s.c1);
+    expect(s.fixture.git('branch', '--show-current').trim()).toBe('main');
+    expect(s.fixture.git('reflog', 'show', 'copy').trim()).toMatch(
+      /branch: Created from feature\/x/,
+    );
+  });
+
+  it('creates a branch at the tip of a remote-tracking branch', async () => {
+    const s = await seed();
+    s.fixture.git('update-ref', 'refs/remotes/origin/topic', s.c2);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'local-topic',
+      from: { kind: 'branch', ref: 'refs/remotes/origin/topic' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'created', name: 'local-topic', switched: false });
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('rev-parse', 'local-topic').trim()).toBe(s.c2);
+    expect(s.fixture.git('reflog', 'show', 'local-topic').trim()).toMatch(
+      /branch: Created from origin\/topic/,
+    );
+  });
+
+  it('answers an unknown branch ref with error', async () => {
+    const s = await seed();
+    const history = await open(s);
+    const outcome = await history.createBranch({
+      name: 'ghost',
+      from: { kind: 'branch', ref: 'refs/heads/nope' },
+      switchTo: false,
+    });
+    expect(outcome).toEqual({ status: 'error' });
+  });
+
   it('answers an unknown commit with error', async () => {
     const s = await seed();
     const history = await open(s);
@@ -1370,5 +1418,126 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
       remote: null,
     };
     expect(await history.prepareMerge(candidate)).toEqual({ status: 'error' });
+  });
+});
+
+describe('the switch and the branch rows (stage #5063, BR3)', () => {
+  const writable = (s: Seed, allow = true) =>
+    fakeFolders(
+      { status: 'ok', root: s.memory, path: ['projeto'] },
+      { can: 'granted', allow },
+    );
+
+  function hooks(calls: string[], project: Project) {
+    return {
+      suspend: async () => {
+        calls.push('suspend');
+        return { ok: true } as const;
+      },
+      resume: () => void calls.push('resume'),
+      project: () => project,
+      reopen: async () => {
+        calls.push('reopen');
+        return { status: 'opened', project } as const;
+      },
+      close: async () => void calls.push('close'),
+    };
+  }
+
+  async function open(s: Seed, calls: string[], allow = true) {
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: writable(s, allow),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+      switch: hooks(calls, s.next),
+    });
+    await history.connect();
+    await history.idle();
+    return history;
+  }
+
+  it('asks for the write permission first: a denied one touches nothing', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const calls: string[] = [];
+    const history = await open(s, calls, false);
+    const outcome = await history.switchBranch({ kind: 'local', name: 'other' }, {});
+    expect(outcome).toEqual({ status: 'permission' });
+    expect(calls).toEqual([]);
+  });
+
+  it('plans without a permission and reports `ready`', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s, [], false);
+    const outcome = await history.planSwitch({ kind: 'local', name: 'other' });
+    expect(outcome.status).toBe('ready');
+  });
+
+  it('switches: the progress line runs and ends, and the project reopens', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const calls: string[] = [];
+    const history = await open(s, calls);
+    const seen: Array<string | null> = [];
+    history.switching.subscribe((p) =>
+      seen.push(p && `${p.branch} ${p.done}/${p.total}`),
+    );
+    const outcome = await history.switchBranch({ kind: 'local', name: 'other' }, {});
+    expect(outcome).toMatchObject({
+      status: 'switched',
+      branch: 'other',
+      previous: 'main',
+    });
+    expect(calls).toEqual(['suspend', 'reopen']);
+    expect(seen.some((p) => p?.startsWith('other '))).toBe(true);
+    expect(history.switching.value).toBeNull();
+    await s.fixture.fromMemory(s.memory);
+    expect(s.fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/other');
+  });
+
+  it('answers `busy` to a second switch while the first one runs', async () => {
+    const s = await seed();
+    s.fixture.git('branch', 'other', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const calls: string[] = [];
+    const history = await open(s, calls);
+    const target = { kind: 'local', name: 'other' } as const;
+    const first = history.switchBranch(target, {});
+    const second = await history.switchBranch(target, {});
+    expect(second).toEqual({ status: 'busy' });
+    expect((await first).status).toBe('switched');
+    expect(calls).toEqual(['suspend', 'reopen']);
+  });
+
+  it('branchRowInfo gives ahead, behind and merged against HEAD, once per pair of tips', async () => {
+    const s = await seed();
+    s.fixture.git('switch', '-q', '-c', 'feat', s.c1);
+    const feat = s.fixture.commit('on feat', { 'feat.txt': 'f\n' });
+    s.fixture.git('switch', '-q', 'main');
+    s.fixture.git('branch', 'old', s.c1);
+    s.memory = await s.fixture.toMemory();
+    const history = await open(s, []);
+    expect(await history.branchRowInfo({ ref: 'refs/heads/feat', hash: feat })).toEqual({
+      ahead: 1,
+      aheadCapped: false,
+      behind: 2,
+      behindCapped: false,
+      merged: false,
+    });
+    expect(
+      await history.branchRowInfo({ ref: 'refs/heads/old', hash: s.c1 }),
+    ).toMatchObject({
+      ahead: 0,
+      behind: 2,
+      merged: true,
+    });
   });
 });

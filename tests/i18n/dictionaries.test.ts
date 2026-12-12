@@ -112,6 +112,10 @@ describe('dictionaries', () => {
       'history.newBranch.commit',
       'history.newBranch.namePlaceholder',
       'history.newBranch.currentCommit',
+      // The branch picker's counts are only {parameters} and arrows.
+      'history.picker.counts',
+      // The hex format hint of the color field is the same text in both languages.
+      'typed.colorPlaceholder',
       // Container classes: "Classes" is the same word in both languages.
       'review.field.classes',
       // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.

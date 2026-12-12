@@ -256,7 +256,7 @@ async function attachHead(
   dir: DirectoryHandleLike,
   file: string,
   git: DirectoryHandleLike,
-  request: CreateBranchRequest,
+  request: Pick<CreateBranchRequest, 'name' | 'hash' | 'options'>,
   from: GitHead,
 ): Promise<void> {
   const { name, hash, options } = request;
@@ -273,6 +273,40 @@ async function attachHead(
     ),
     options,
   );
+}
+
+export interface SwitchHeadRequest {
+  /** The local branch `HEAD` is to name (`feature/x`). */
+  readonly name: string;
+  /** The commit that branch is at: the `new` of `logs/HEAD`'s line. */
+  readonly hash: string;
+  /** The `HEAD` the app read; `HEAD` that no longer is this refuses `ref-moved`. */
+  readonly from: GitHead;
+  readonly options: RefWriteOptions;
+}
+
+/**
+ * Points `HEAD` at `refs/heads/<name>` under `HEAD.lock` (a lock that exists refuses `locked`), with
+ * a compare-and-swap on the `HEAD` the app read and `checkout: moving from <old> to <new>` in
+ * `logs/HEAD`, as `git switch` does. The branch's own reflog does not change, as in git.
+ */
+export async function switchHead(
+  git: DirectoryHandleLike,
+  request: SwitchHeadRequest,
+): Promise<GitWriteResult> {
+  return withLock<void>(git, ['HEAD'], async (dir, file) => {
+    if (!(await headIs(git, request.from))) {
+      return { ok: false, refusal: { kind: 'ref-moved', ref: 'HEAD' } };
+    }
+    await attachHead(
+      dir,
+      file,
+      git,
+      { name: request.name, hash: request.hash, options: request.options },
+      request.from,
+    );
+    return { ok: true, value: undefined };
+  });
 }
 
 /**
@@ -318,4 +352,124 @@ async function moveLocked(
     if (logHead) await appendReflog(git, 'HEAD', line, options);
     return { ok: true, value: undefined };
   });
+}
+
+// ------------------------------------------------------------------------------------------- delete
+
+/** A folder with no entry at all. */
+async function isEmpty(dir: DirectoryHandleLike): Promise<boolean> {
+  for await (const entry of dir.values()) {
+    void entry;
+    return false;
+  }
+  return true;
+}
+
+/** Removes the folders below `base` that a delete left with no entry at all, deepest first (`base` stays). */
+async function pruneFolders(
+  git: DirectoryHandleLike,
+  base: readonly string[],
+  below: readonly string[],
+): Promise<void> {
+  for (let depth = below.length; depth > 0; depth--) {
+    let parent = git;
+    try {
+      for (const part of [...base, ...below.slice(0, depth - 1)]) {
+        parent = await parent.getDirectoryHandle(part);
+      }
+      const name = below[depth - 1] ?? '';
+      const folder = await parent.getDirectoryHandle(name);
+      if (!(await isEmpty(folder))) return;
+      await parent.removeEntry(name);
+    } catch {
+      return;
+    }
+  }
+}
+
+/** `packed-refs` without the line of `refName` (and its `^` peel line); `null` when it has none. */
+function withoutPackedRef(text: string, refName: string): string | null {
+  const lines = text.split('\n');
+  const at = lines.findIndex((line) => line.slice(41) === refName && line[40] === ' ');
+  if (at < 0) return null;
+  const peel = lines[at + 1]?.startsWith('^') === true ? 2 : 1;
+  lines.splice(at, peel);
+  return lines.join('\n');
+}
+
+/** Removes the `refName` line from `packed-refs` under `packed-refs.lock`, every other byte kept. */
+async function unpackRef(
+  git: DirectoryHandleLike,
+  refName: string,
+): Promise<GitWriteResult> {
+  const read = await readText(git, ['packed-refs']);
+  if (read === null || withoutPackedRef(read, refName) === null) {
+    return { ok: true, value: undefined };
+  }
+  return withLock<void>(git, ['packed-refs'], async (dir, file) => {
+    const current = await readText(git, ['packed-refs']);
+    const next = current === null ? null : withoutPackedRef(current, refName);
+    if (next !== null) await replaceFile(dir, file, encoder.encode(next));
+    return { ok: true, value: undefined };
+  });
+}
+
+async function removeIfPresent(dir: DirectoryHandleLike, name: string): Promise<void> {
+  try {
+    await dir.removeEntry(name);
+  } catch (error) {
+    const kind = (error as { name?: string } | null)?.name;
+    if (kind !== 'NotFoundError' && kind !== 'TypeMismatchError') throw error;
+  }
+}
+
+/** The folder of `path` under `.git` (all but its last part), `null` when it is missing. */
+async function parentFolder(
+  git: DirectoryHandleLike,
+  path: readonly string[],
+): Promise<DirectoryHandleLike | null> {
+  let dir = git;
+  for (const part of path.slice(0, -1)) {
+    try {
+      dir = await dir.getDirectoryHandle(part);
+    } catch {
+      return null;
+    }
+  }
+  return dir;
+}
+
+/**
+ * Deletes `refName` (`refs/heads/x`) as `git branch -D` does (decision 23 of stage #5063): the loose
+ * file under its own lock (`<ref>.lock`, which exists refuses `locked`), its line in `packed-refs`
+ * under `packed-refs.lock`, the branch's reflog, and the folders that stay empty (`refs/heads` and
+ * `logs/refs/heads` themselves stay). The ref must still be `expected`, else `ref-moved`. A remote
+ * is never touched. The caller holds `index.lock` when it also edits `.git/config`.
+ */
+export async function deleteRef(
+  git: DirectoryHandleLike,
+  refName: string,
+  expected: string,
+): Promise<GitWriteResult> {
+  const path = refName.split('/');
+  const removed = await withLock<void>(git, path, async (dir, file) => {
+    if ((await readRefFresh(git, refName)) !== expected) {
+      return { ok: false, refusal: { kind: 'ref-moved', ref: refName } };
+    }
+    // Packed first, as git does: a crash between the two leaves the loose ref, never a stale packed one.
+    const unpacked = await unpackRef(git, refName);
+    if (!unpacked.ok) return unpacked;
+    await removeIfPresent(dir, file);
+    return { ok: true, value: undefined };
+  });
+  if (!removed.ok) return removed;
+  const logPath = ['logs', ...path];
+  const logDir = await parentFolder(git, logPath);
+  if (logDir) await removeIfPresent(logDir, path[path.length - 1] ?? '');
+  const heads = ['refs', 'heads'];
+  if (path.slice(0, 2).join('/') === heads.join('/')) {
+    await pruneFolders(git, heads, path.slice(2, -1));
+    await pruneFolders(git, ['logs', ...heads], path.slice(2, -1));
+  }
+  return { ok: true, value: undefined };
 }
