@@ -650,7 +650,7 @@ A `tagSet` field (see `tagSet` in `get_specialization`) holds tags of one set: a
 - **`create_tag { set, name, color?, icon?, description?, as? }`** creates a tag (the color, when absent, is the next one of the palette the set does not use); a name the set already has is `tag-name-taken`.
 - **`update_tag { tag, name?, color?, icon?, description? }`** changes it; `null` removes the icon or the description. **A `name` the set already has merges the two tags**: the annotations of this one move to the existing one, with no duplicate. Use it to fix a spelling, not to retire a tag you still want.
 - **`delete_tag { tag }`** removes the tag and takes its id out of every value that held it.
-- **`tag`** is the id, `set/name` or the `$alias` of a `create_tag` earlier in the batch.
+- **`tag`** (of `update_tag` and `delete_tag`) is the id, `set/name` or the `$alias` of a `create_tag` earlier in the batch; `create_tag`, `update_tag` and `delete_tag` are the three operations.
 - **The value.** In `create_annotation`, `update_annotation` and the `annotation` of `create_marking`, a `tagSet` field is a **list of names or ids**: `{ "topics": ["Alpha", "Beta"] }`. A name the set does not have creates the tag in the set with the next color, so a typo makes a new tag: check `tags` first. `null` or `[]` clears the field.
 - **Filtering.** `list_markings` with `tag` (a name, `set/name` or an id) lists the markings with an annotation that holds it.
 - **The proposal.** A proposal that carries tags is written at proposal `formatVersion` 20.

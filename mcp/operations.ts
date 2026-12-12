@@ -57,7 +57,7 @@ const perspective = shared(
 const tagRef = z
   .string()
   .describe(
-    'Tag (see `tags` in get_project): its id, `set/name` (the set and the tag name, without case), or the alias `$name` of a `create_tag` earlier in the batch.',
+    'Tag: id, `set/name` or alias `$name` of a `create_tag` (see `tags` in get_project).',
   );
 
 const styleRef = z
@@ -779,54 +779,21 @@ export const operationSchema = z.discriminatedUnion('op', [
     as: alias,
     set: z
       .string()
-      .regex(/^[a-z0-9][a-z0-9-]*$/, 'set: lowercase letters, numbers and "-"')
-      .describe(
-        'The tag set (the `set` of the `tagSet` fields that use it). A set exists while a field cites it or a tag holds it.',
-      ),
-    name: z
-      .string()
-      .describe(
-        'Name of the tag (trimmed, not empty; unique in the set, case-insensitive: `tag-name-taken` otherwise).',
-      ),
-    color: z
-      .string()
-      .optional()
-      .describe(
-        '`#RRGGBB`. Absent: the first color of the layer palette that no tag of the set uses.',
-      ),
-    icon: z
-      .string()
-      .optional()
-      .describe('An `icon` value (an icon of the library, or `<pack>:<name>`).'),
+      .regex(/^[a-z0-9][a-z0-9-]*$/, 'set: lowercase letters, numbers and "-"'),
+    name: z.string().describe('Unique in the set without case (`tag-name-taken`).'),
+    color: z.string().optional().describe('`#RRGGBB`; absent: the next palette color.'),
+    icon: z.string().optional(),
     description: z.string().optional(),
   }),
   z.object({
     op: z.literal('update_tag'),
     tag: tagRef,
-    name: z
-      .string()
-      .optional()
-      .describe(
-        'New name. A name the set already has (without case) MERGES: the annotations of this tag move to the existing one (no duplicates) and this tag leaves the set, as in the app.',
-      ),
-    color: z.string().optional().describe('`#RRGGBB`.'),
-    icon: z
-      .string()
-      .nullable()
-      .optional()
-      .describe('An `icon` value; `null` removes it.'),
-    description: z
-      .string()
-      .nullable()
-      .optional()
-      .describe('A text; `null` or an empty text removes it.'),
+    name: z.string().optional().describe('A name the set has MERGES the two tags.'),
+    color: z.string().optional(),
+    icon: z.string().nullable().optional().describe('`null` removes it.'),
+    description: z.string().nullable().optional().describe('`null` removes it.'),
   }),
-  z.object({
-    op: z.literal('delete_tag'),
-    tag: tagRef.describe(
-      'Tag to delete. It leaves the value of every annotation that holds it.',
-    ),
-  }),
+  z.object({ op: z.literal('delete_tag'), tag: tagRef }),
   // Specializations
   z.object({
     op: z.literal('apply_specialization'),
