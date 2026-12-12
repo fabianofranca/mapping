@@ -888,8 +888,9 @@ export function freeVersionOf(
     id: newId(),
     ...pair,
   }));
-  const { style: _style, ...rest } = a;
+  const { style: _style, columns: _columns, ...rest } = a;
   void _style;
+  void _columns;
   return {
     ...rest,
     name: a.name ?? instanceLabel(p, a) ?? typeOfAnnotation(p, a)?.type.name ?? null,

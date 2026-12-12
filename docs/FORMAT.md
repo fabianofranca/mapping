@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v31)
+# Format of `mapping.json` (schema v32)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -102,7 +102,7 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 
 | Field              | Type    | Description                                                                                                                                 |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`    | `31`    | Schema version.                                                                                                                             |
+| `schemaVersion`    | `32`    | Schema version.                                                                                                                             |
 | `revision`         | integer | Write counter (v6, see below).                                                                                                              |
 | `app`              | string  | Always `"mapping"` (reading also accepts `"mapeador-imagens"`).                                                                             |
 | `coordinateSystem` | string  | Always `"image-pixels-exif-oriented"`: image pixels, EXIF applied.                                                                          |
@@ -1434,6 +1434,43 @@ v31 adds two optional keys to each marking (`markings[]`) and to each arrow (`ar
 
 Adds nothing: the keys are absent. The file only gets the number bumped on save.
 
+## Fields of v32 (custom table columns and tags)
+
+v32 adds one optional key, **`columns`**, to each annotation (`annotations[]`) and to each style (`styles[]`), and a new kind of row in a `table` field: the **section row**. It serves a `table` field that the specialization declares with `customColumns: true` (see SPEC-FORMAT.md, "Value types"): the user adds, renames, retypes, moves and removes the columns of that table in each annotation, and a style may set a list for the annotations that follow it.
+
+```json
+{
+  "id": "A1",
+  "columns": {
+    "items": [
+      { "id": "name", "name": "Item", "type": "string" },
+      { "id": "cqty1", "name": "Quantity", "type": "number" },
+      { "id": "cdone", "name": "Done", "type": "boolean" }
+    ]
+  },
+  "values": {
+    "items": [
+      { "_id": "R1", "name": "Wood", "cqty1": 4, "cdone": true },
+      { "_id": "R2", "_section": "Hardware" },
+      { "_id": "R3", "name": "Nails", "cqty1": 100 }
+    ]
+  }
+}
+```
+
+- **`columns`** is an object from the field key of a `customColumns` table to its list of columns, each `{ "id", "name", "type" }`. `id` is the key of the column's cells in every row (never `_id` or `_section`, unique in the list); `name` is trimmed, not empty and unique in the list ignoring case; `type` is `string`, `number` or `boolean`. The list is never empty. An empty list or an empty object is read as absent and never written.
+- **Which list a table uses.** The annotation's own `columns[fieldKey]`; else, for an annotation that follows a style which sets one, the style's; else the columns the specialization declares. A declared column marked `fixed` keeps its place and its `required` through the lists above: it cannot be renamed, retyped or removed, and a list that drops it is the invariant `columns-fixed-missing`. Applying a style that sets a list, resetting a style field or detaching the style drops or copies the annotation's own list accordingly.
+- **Section row.** A row `{ "_id", "_section": "<title>" }` with no cells titles the rows after it, up to the next section row. It is only valid in a `customColumns` table declared with `sections: true`; it does not count as a row for `required` or for a row label, and a reader skips it.
+- **Cells.** A cell is the value of its column's `type`. Retyping a column converts each cell (`number`: `.` or `,` as the decimal separator; `boolean`: `true`/`yes`/`1` and `false`/`no`/`0`, without case or accent; `string`: the text form); a cell that does not convert keeps its value and becomes the pending item `column-type`. A cell under a column that no longer exists becomes a pending item too.
+- **Order.** `columns` is the last key of the annotation, and on a style it follows `values`.
+- **Invariants** (reported, never repaired): `columns-id` (a repeated or reserved id), `columns-name` (an empty or repeated name) and `columns-fixed-missing`.
+
+**Why the version changes.** The schema of an older app strips unknown keys, so it would delete the user's columns on save without a trace. With v32 it opens the project read-only instead.
+
+### Migration v31 → v32
+
+Adds nothing: the keys are absent. The file only gets the number bumped on save (in folder mode the original goes first to `backups/`, as in any migration).
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1444,7 +1481,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). On save, the
-file becomes v31 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). v31 files only get the number bumped; the new keys are absent (see "Fields of v32"). On save, the
+file becomes v32 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
-Files of a newer version open read-only (an older app opens a v31 project read-only).
+Files of a newer version open read-only (an older app opens a v32 project read-only).

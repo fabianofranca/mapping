@@ -19,6 +19,7 @@ import {
   type Connection,
   type Workspace,
 } from './workspace';
+import { SCHEMA_VERSION } from '../../src/model/types';
 
 // Integration: starts `dist-mcp/mapping-mcp.js` over stdio, with the MCP SDK client, on a
 // temporary folder with the project of script 13.9 (sign-up screen) and variations of it.
@@ -155,7 +156,7 @@ describe('list_projects and discovery', () => {
     expect(signup).toMatchObject({
       name: 'cadastro',
       projectName: 'Teste',
-      schemaVersion: 31,
+      schemaVersion: SCHEMA_VERSION,
       revision: 0,
       counts: { containers: 1, markings: 6, annotations: 11, layers: 7 },
       specializations: [
@@ -246,7 +247,11 @@ describe('get_project', () => {
       }),
     ]);
     const legacy = ok(await mcp.call('get_project', { project: 'legado' }));
-    expect(legacy).toMatchObject({ schemaVersion: 31, revision: 0, migratedFrom: 5 });
+    expect(legacy).toMatchObject({
+      schemaVersion: SCHEMA_VERSION,
+      revision: 0,
+      migratedFrom: 5,
+    });
   });
 
   it('reading never rewrites mapping.json (not even the old-schema one)', () => {
@@ -855,7 +860,7 @@ describe('create_project', () => {
       name: 'shop',
       path: 'fresh/shop',
       projectName: 'Shop',
-      schemaVersion: 31,
+      schemaVersion: SCHEMA_VERSION,
       revision: 0,
       // Only the Notes layer of the bundled library (applied by default): no free layer.
       counts: { containers: 0, markings: 0, annotations: 0, layers: 1 },

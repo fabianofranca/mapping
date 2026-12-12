@@ -3,10 +3,10 @@ import type { IconSet } from './components/icons';
 import type { Spec } from './spec';
 import type { AuthorStamp } from './authorship';
 
-// Types of the `mapping.json` (schema v31). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v32). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -289,6 +289,20 @@ export interface AnnotationTypeRef {
 /** Values of a typed annotation, by field `key` (see docs/FORMAT.md, "References (`ref`)"). */
 export type TypedValues = { readonly [key: string]: JsonValue };
 
+/** The type of a custom column's cell (v32). */
+export const TABLE_COLUMN_TYPES = ['string', 'number', 'boolean'] as const;
+export type TableColumnType = (typeof TABLE_COLUMN_TYPES)[number];
+
+/** One custom column of a table field (v32): `id` is the key of its cells in every row. */
+export interface TableColumn {
+  readonly id: string;
+  readonly name: string;
+  readonly type: TableColumnType;
+}
+
+/** The custom columns of an annotation or a style: the list of each `customColumns` table field, by field key. */
+export type TableColumns = { readonly [fieldKey: string]: readonly TableColumn[] };
+
 /** Row of a `table` field: the column keys plus the internal id `_id`. */
 export type TableRow = { readonly _id: string; readonly [key: string]: JsonValue };
 
@@ -371,6 +385,11 @@ export interface Annotation {
    * one. Absent when there is none: `null` is never written.
    */
   readonly style?: string;
+  /**
+   * The custom columns of the annotation's `customColumns` table fields (v32), by field key; a field without an entry
+   * follows the style, else the declared columns. Absent when there is none: an empty object is never written.
+   */
+  readonly columns?: TableColumns;
 }
 
 /**
@@ -384,6 +403,8 @@ export interface Style {
   readonly name: string;
   readonly type: AnnotationTypeRef;
   readonly values: TypedValues;
+  /** The custom columns the style sets, by field key (v32); absent when there is none. */
+  readonly columns?: TableColumns;
 }
 
 /** An icon pack, as written in the `mapping.json` (v30): the file is exactly `icons/<id>.json`. */

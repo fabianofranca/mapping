@@ -260,6 +260,64 @@ const change = { overrides: 'spacing.scale', reason: 'R.' };
 
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
+  // Stage #5100, A1: custom table columns (`customColumns`, `sections`, `fixed`).
+  [
+    'spec.customColumnType',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'color' }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.requiredNotFixed',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          customColumns: true,
+          columns: [{ key: 'c', type: 'string', required: true }],
+        },
+      ])
+    ),
+  ],
+  [
+    'spec.fixedNeedsCustomColumns',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        { key: 'a', type: 'table', columns: [{ key: 'c', type: 'string', fixed: true }] },
+      ])
+    ),
+  ],
+  [
+    'spec.customColumnsNested',
+    (s) => (
+      (s.formatVersion = 41),
+      (type(s).fields = [
+        {
+          key: 'a',
+          type: 'table',
+          columns: [
+            {
+              key: 'c',
+              type: 'table',
+              customColumns: true,
+              columns: [{ key: 'd', type: 'string' }],
+            },
+          ],
+        },
+      ])
+    ),
+  ],
   // Stage #5100, B1: the field resources of formatVersion 41.
   [
     'spec.swatchesOnlyColor',

@@ -315,6 +315,12 @@ export const templatePtBR: {
     'um campo dentro de uma tabela não tem tags; use "tags" na tabela',
   'model.spec.innerTypeNotAllowed': '"{type}" não é permitido dentro de um objeto',
   'model.spec.linkedRefNotInnerField': '"{key}" não é um campo do objeto',
+  'model.spec.customColumnType':
+    'uma coluna de tabela com customColumns é texto ou número, não "{type}"',
+  'model.spec.requiredNotFixed': 'só uma coluna fixa pode ser obrigatória',
+  'model.spec.fixedNeedsCustomColumns':
+    'só é permitido em coluna de tabela com customColumns',
+  'model.spec.customColumnsNested': 'só é permitido em tabela do nível mais externo',
   'model.spec.rowLabelRequired': 'obrigatório em table com tags',
   'model.spec.rowLabelNotStringColumn': '"{key}" deve ser uma coluna string da tabela',
   'model.spec.codePathInvalid':
