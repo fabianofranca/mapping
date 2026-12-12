@@ -407,6 +407,20 @@ export interface Style {
   readonly columns?: TableColumns;
 }
 
+/**
+ * A tag of the project (v32): `set` is the name of its set (the `set` of the `tagSet` fields that use it), `name` is
+ * trimmed and unique in its set without case, `color` is `#RRGGBB`, `icon` an `icon` value. A set has no entity: it
+ * exists while a field cites it or a tag holds it.
+ */
+export interface Tag {
+  readonly id: string;
+  readonly set: string;
+  readonly name: string;
+  readonly color: string;
+  readonly icon?: string;
+  readonly description?: string;
+}
+
 /** An icon pack, as written in the `mapping.json` (v30): the file is exactly `icons/<id>.json`. */
 export interface IconPackRef {
   /** `^[a-z0-9][a-z0-9-]*$`, unique; the prefix of the pack's icons in an `icon` value (`<id>:<name>`). */
@@ -545,6 +559,8 @@ export interface Project {
   readonly styles?: readonly Style[];
   /** Icon packs of the project (v30). Absent when there are none: an empty list is never written. */
   readonly iconPacks?: readonly ProjectIconPack[];
+  /** The tags of the project's tag sets (v32). Absent when there are none: an empty list is never written. */
+  readonly tags?: readonly Tag[];
   /** Pages in display order (v21): at least one. */
   readonly pages: readonly Page[];
   readonly layers: readonly Layer[];

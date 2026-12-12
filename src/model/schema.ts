@@ -336,6 +336,20 @@ export const iconPackSchema = z.object({
   file: z.string(),
 });
 
+/**
+ * A tag of a tag set (v32). The rules (unique ids, trimmed names unique per set without case, the shape of the set,
+ * `#RRGGBB`, an `icon` value) are invariants (`tagInvariants.ts`), so a bad one is reported and repaired instead of
+ * refusing the file.
+ */
+export const tagSchema = z.object({
+  id: z.string(),
+  set: z.string(),
+  name: z.string(),
+  color: z.string(),
+  icon: z.string().optional(),
+  description: z.string().optional(),
+});
+
 /** A list that is not written when empty: an empty one reads as absent. */
 const absentWhenEmpty = <T>(list: readonly T[] | undefined): readonly T[] | undefined =>
   list === undefined || list.length === 0 ? undefined : list;
@@ -393,6 +407,8 @@ export const projectSchema: z.ZodType<ProjectFile> = z.object({
   styles: z.array(styleSchema).optional().transform(absentWhenEmpty),
   /** Icon packs (v30); absent or empty reads as no packs. */
   iconPacks: z.array(iconPackSchema).optional().transform(absentWhenEmpty),
+  /** Tags of the tag sets (v32); absent or empty reads as no tags. */
+  tags: z.array(tagSchema).optional().transform(absentWhenEmpty),
   /** Pages in display order (v21); absent or empty is the `pages-empty` invariant, repaired by "Repair and open". */
   pages: z.array(pageSchema).default([]),
   layers: z.array(layerSchema),
