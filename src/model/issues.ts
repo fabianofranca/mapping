@@ -4,6 +4,7 @@ import {
   type SpecContainerClassSet,
 } from './containerClasses';
 import { findById } from './project';
+import { countRows } from './tableColumns';
 import { memoByProject, projectIndex } from './projectIndex';
 import {
   acceptContextOf,
@@ -519,7 +520,7 @@ function annotationIssues(p: Project, a: Annotation): AnnotationIssue[] {
         continue;
       }
       const rows = Array.isArray(value) ? value : [];
-      if (rows.length === 0 && field.required)
+      if (countRows(rows).rows === 0 && field.required)
         issues.push({ code: 'required-empty', key });
       if (tableRows(value).length !== rows.length)
         issues.push({ code: 'invalid-value', key });

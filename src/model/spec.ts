@@ -2508,10 +2508,7 @@ function checkNoV31Keys(
   });
 }
 
-/**
- * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder` and `swatches` (on a field, a table column or an inner
- * field of an object, at any level) are `only allowed with formatVersion N` at the exact path of the key.
- */
+/** The keys of the field resources that need `SPEC_FIELD_RESOURCES_FORMAT_VERSION`. */
 const FIELD_RESOURCE_KEYS = [
   'placeholder',
   'swatches',
@@ -2520,6 +2517,11 @@ const FIELD_RESOURCE_KEYS = [
   'fixed',
 ] as const;
 
+/**
+ * Before `SPEC_FIELD_RESOURCES_FORMAT_VERSION`, `placeholder`, `swatches`, `customColumns`, `sections` and `fixed` (on
+ * a field, a table column or an inner field of an object, at any level) are `only allowed with formatVersion N` at
+ * the exact path of the key.
+ */
 function checkNoFieldResources(
   layers: readonly {
     annotationTypes: readonly { fields: readonly RawField[] }[];

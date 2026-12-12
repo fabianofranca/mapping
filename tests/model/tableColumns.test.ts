@@ -14,6 +14,8 @@ import {
   removeColumn,
   renameColumn,
   resetColumns,
+  convertAnnotationToFree,
+  updateStyle,
   resetStyle,
   resetStyleField,
   retypeColumn,
@@ -25,6 +27,7 @@ import {
 import {
   ann,
   colsProject,
+  colsSpec,
   counter,
   FIELD,
   SPEC_ID,
@@ -331,5 +334,53 @@ describe('the spec keys of decision 12', () => {
       }),
     );
     expect(innerFlag.join('\n')).toMatch(/only allowed on a top-level table/);
+  });
+});
+
+describe('review fixes (stage #5100, A1)', () => {
+  it('updating a style keeps the custom cells and the section rows of its table', () => {
+    let p = createStyle(colsProject(), {
+      id: 'S1',
+      type: { specId: SPEC_ID, typeId: 'chip' },
+      name: 'S',
+      values: {},
+    });
+    p = addColumn(p, { styleId: 'S1' }, FIELD, { newId: counter('s') });
+    const id = p.styles?.[0]?.columns?.[FIELD]?.[2]?.id ?? '';
+    const rows = [
+      { _id: 'R1', name: 'Wood', [id]: 'x' },
+      { _id: 'R2', _section: 'Hardware' },
+    ];
+    p = updateStyle(p, 'S1', { values: { [FIELD]: rows as never } });
+    expect(p.styles?.[0]?.values[FIELD]).toEqual(rows);
+  });
+
+  it('a reset keeps the own columns of a table the style sets nothing for', () => {
+    let p = createStyle(colsProject(), {
+      id: 'S1',
+      type: { specId: SPEC_ID, typeId: 'chip' },
+      name: 'S',
+      values: { plain: [{ text: 'a' }] },
+    });
+    p = applyStyle(p, 'A1', 'S1');
+    p = addColumn(p, holder, FIELD, { newId: counter('a') });
+    expect(ann(resetStyle(p, 'A1')).columns?.[FIELD]).toHaveLength(3);
+    expect(ann(resetStyleField(p, 'A1', 'plain')).columns?.[FIELD]).toHaveLength(3);
+  });
+
+  it('a section row does not satisfy a required table', () => {
+    const spec = colsSpec(
+      (s) => (s.layers[0].annotationTypes[0].fields[0].required = true),
+    );
+    const p = withItems(colsProject(spec), [{ _id: 'S', _section: 'Hardware' }]);
+    const codes = getAnnotationIssues(p, 'A1').map((i) => i.code);
+    expect(codes).toContain('required-empty');
+  });
+
+  it('converting to free drops the columns', () => {
+    const p = addColumn(colsProject(), holder, FIELD, { newId: counter('a') });
+    const free = ann(convertAnnotationToFree(p, 'A1'));
+    expect(free.type).toBeNull();
+    expect(free.columns).toBeUndefined();
   });
 });

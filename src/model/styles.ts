@@ -6,7 +6,7 @@ import { isRecord } from './refs';
 import type { SpecAnnotationType, SpecColumn, SpecField } from './spec';
 import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
 import { sameFieldValue } from './specStyles';
-import { columnsDetached, resetColumns } from './tableColumns';
+import { SECTION_KEY, columnsDetached, isSectionRow, resetColumns } from './tableColumns';
 import {
   emptyOf,
   isEmptyStored,
@@ -23,6 +23,7 @@ import type {
   JsonValue,
   Project,
   Style,
+  TableColumns,
   TypedValues,
 } from './types';
 
@@ -136,12 +137,66 @@ function checkedField(
   return value;
 }
 
+/**
+ * The rows of a `customColumns` table value for a style: the cells keep the ids of the style's list (or the declared
+ * columns) and are never converted or dropped when they do not fit (they become a pending item on the annotation);
+ * a section row stays only when the table declares `sections`.
+ */
+function checkedCustomRows(
+  field: SpecField,
+  value: JsonValue,
+  newId: () => string,
+  columns: TableColumns | undefined,
+): JsonValue {
+  if (!Array.isArray(value)) fail('invalid-value', field.key);
+  const ids = new Set(
+    (columns?.[field.key] ?? []).map((c) => c.id).concat(declaredIds(field)),
+  );
+  const sections = field.type === 'table' && field.sections === true;
+  return value.map((row) => customRow(field.key, row, newId, ids, sections));
+}
+
+/** One row of `checkedCustomRows`: a section row (only when the table has `sections`) or a data row of known ids. */
+function customRow(
+  key: string,
+  row: JsonValue,
+  newId: () => string,
+  ids: ReadonlySet<string>,
+  sections: boolean,
+): JsonValue {
+  if (!isRecord(row)) return fail('invalid-value', key);
+  const cells: Record<string, JsonValue> = {
+    _id: typeof row._id === 'string' && row._id !== '' ? row._id : newId(),
+  };
+  if (isSectionRow(row)) {
+    if (!sections) fail('invalid-value', key);
+    cells[SECTION_KEY] = String(row[SECTION_KEY]);
+    return cells;
+  }
+  for (const [id, cell] of Object.entries(row)) {
+    if (id !== '_id' && ids.has(id) && !isEmptyCell(cell)) cells[id] = cell;
+  }
+  return cells;
+}
+
+function isEmptyCell(cell: JsonValue | undefined): boolean {
+  return cell === undefined || cell === null || cell === '';
+}
+
+function declaredIds(field: SpecField): string[] {
+  return field.type === 'table' ? field.columns.map((c) => c.key) : [];
+}
+
 /** One value of a style, checked against its field. */
 function checkedValue(
   field: SpecField,
   value: JsonValue,
   newId: () => string,
+  columns?: TableColumns,
 ): JsonValue {
+  if (field.type === 'table' && field.customColumns === true) {
+    return checkedCustomRows(field, value, newId, columns);
+  }
   return checkedField(field, value, newId, field.key);
 }
 
@@ -153,13 +208,14 @@ function checkedValues(
   type: SpecAnnotationType,
   values: TypedValues,
   newId: () => string,
+  columns?: TableColumns,
 ): TypedValues {
   const result: Record<string, JsonValue> = {};
   for (const [key, value] of Object.entries(values)) {
     const field = fieldOf(type, key) ?? fail('unknown-field', key);
     if (field.type === 'ref') fail('style-ref-field', key);
     if (isEmptyStored(value, field)) continue;
-    result[key] = checkedValue(field, value, newId);
+    result[key] = checkedValue(field, value, newId, columns);
   }
   return result;
 }
@@ -251,7 +307,7 @@ export function updateStyle(
   const values =
     resolved === null || patch.values === undefined
       ? style.values
-      : checkedValues(resolved.type, patch.values, idFactory(options));
+      : checkedValues(resolved.type, patch.values, idFactory(options), style.columns);
   const next: Style = { ...style, name, values };
   const styles = (p.styles ?? []).map((s) => (s.id === styleId ? next : s));
   const gained = resolved === null ? [] : gainedLinkedFields(resolved.type, style, next);
@@ -347,7 +403,7 @@ export function applyStyle(
   // The columns the new style sets replace the annotation's own copy of them (applying a style resets what it sets).
   const { columns: ownColumns, ...base } = detachedBase;
   const kept = Object.entries(ownColumns ?? {}).filter(
-    ([k]) => style.columns?.[k] === undefined,
+    ([k]) => style.columns?.[k] === undefined || style.values[k] === undefined,
   );
   const next: Annotation = {
     ...base,
@@ -402,29 +458,40 @@ function styledAnnotation(p: Project, annotationId: string): Annotation {
   return a;
 }
 
+/**
+ * The fields whose own `columns` a reset drops: the ones whose own value is cleared (`cleared`) and the ones the style
+ * sets columns for. A table the style sets nothing for keeps its own list, so its rows keep their cells.
+ */
+function columnKeysToReset(
+  p: Project,
+  a: Annotation,
+  cleared: readonly string[],
+): string[] {
+  const style = a.style === undefined ? undefined : projectIndex(p).styles.get(a.style);
+  return [...new Set([...cleared, ...Object.keys(style?.columns ?? {})])];
+}
+
 /** Reset of one field (decision 18): clears the annotation's own value of an overridden linked field. */
 export function resetStyleField(p: Project, annotationId: string, key: string): Project {
   const a = styledAnnotation(p, annotationId);
   const type = a.type === null ? null : findSpecType(p, a.type);
   if (type === null) return p;
   if (!fieldOf(type.type, key)) fail('unknown-field', key);
+  const cleared = styleOverrides(p, a, type.type).filter((k) => k === key);
   return withoutOwnColumns(
-    withCleared(
-      p,
-      annotationId,
-      styleOverrides(p, a, type.type).filter((k) => k === key),
-    ),
+    withCleared(p, annotationId, cleared),
     annotationId,
-    [key],
+    columnKeysToReset(p, a, cleared).filter((k) => k === key),
   );
 }
 
 /** Reset of the style (decision 18): clears every override, so the annotation follows its style in everything it sets. */
 export function resetStyle(p: Project, annotationId: string): Project {
   const a = styledAnnotation(p, annotationId);
+  const keys = styleOverrides(p, a);
   return withoutOwnColumns(
-    withCleared(p, annotationId, styleOverrides(p, a)),
+    withCleared(p, annotationId, keys),
     annotationId,
-    null,
+    columnKeysToReset(p, a, keys),
   );
 }
