@@ -377,15 +377,17 @@ describe('useImageIntake: paste of the tab copy (#3249, CP5)', () => {
     });
   });
 
-  it('another project: the toast and nothing pasted', async () => {
+  it('another project: pastes through the session with a source and takes the event', async () => {
     const first = setup();
     const text = await copied(first, 'M3');
     cleanup();
     const s = setup(false, true, false, 'another-project');
     const before = markingCount(s);
-    window.dispatchEvent(textPaste(text));
-    expect(s.harness.ui.toast.value).toBe(t('paste.otherProject'));
-    expect(markingCount(s)).toBe(before);
+    const event = textPaste(text);
+    const prevent = vi.spyOn(event, 'preventDefault');
+    window.dispatchEvent(event);
+    await vi.waitFor(() => expect(markingCount(s)).toBe(before + 1));
+    expect(prevent).toHaveBeenCalled();
   });
 
   it('View shows the edit toast; read-only, a modal, an import and a gesture ignore it', async () => {

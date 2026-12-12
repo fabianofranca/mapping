@@ -13,7 +13,7 @@ import {
   pasteTarget,
   splitImageFiles,
 } from './imageIntake';
-import { tabCopy, type TabCopy } from './itemClipboard';
+import { newestCopy, type NewestCopy } from './itemClipboard';
 import { pasteTabCopy } from './itemPaste';
 import { isTextInput } from './shortcuts';
 import type { EditorDialogs } from './useEditorDialogs';
@@ -47,9 +47,9 @@ export interface ImageIntake {
 const sameLines = (a: string, b: string): boolean =>
   a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
 
-/** The tab's copy when the pasted `text/plain` is its text, else `null`. */
-function pastedTabCopy(e: ClipboardEvent): TabCopy | null {
-  const copy = tabCopy();
+/** The newest copy (the tab's or the stash's) when the pasted `text/plain` is its text, else `null`. */
+function pastedTabCopy(e: ClipboardEvent): NewestCopy | null {
+  const copy = newestCopy();
   if (!copy) return null;
   const text = e.clipboardData?.getData('text/plain');
   return text !== undefined && sameLines(text, copy.text) ? copy : null;
@@ -154,13 +154,10 @@ export function useImageIntake({
   useEffect(() => {
     /** `text/plain` equal to the tab's copy pastes it; any other text is the browser's. */
     const pasteItems = (e: ClipboardEvent) => {
-      const copy = pastedTabCopy(e);
-      if (!copy) return;
+      if (!pastedTabCopy(e)) return;
       if (!store.project.peek() || store.locked.peek() || busyRef.current) return;
-      // View and another project's copy only get their toast, which `pasteTabCopy` shows.
-      if (ui.editing.peek() && copy.projectId === store.project.peek()?.project.id) {
-        e.preventDefault();
-      }
+      // View only gets its toast, which `pasteTabCopy` shows; in Edit the copy is taken whatever its project.
+      if (ui.editing.peek()) e.preventDefault();
       void pasteTabCopy(editor);
     };
     const onPaste = (e: ClipboardEvent) => {

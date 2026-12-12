@@ -255,3 +255,76 @@ describe('with a perspective open (decision 14)', () => {
     expect(current(store)).toBe(before);
   });
 });
+
+describe('pasteItems from another project (stage #3869 XP2, decision 11)', () => {
+  const spec = { id: 'styles', name: 'Styles', version: 1 } as const;
+  const lacking = (p: Project) => copySnapshot(p, [mk('O1')]);
+
+  it('pasteNeeds is a dry check: null when the target has what the copy uses, the first need otherwise', () => {
+    const { store, actions } = setup(library());
+    const snapshot = lacking(current(store));
+    expect(actions.pasteNeeds(snapshot)).toBeNull();
+
+    const needy = { ...snapshot, specs: [spec] };
+    const before = current(store);
+    expect(actions.pasteNeeds(needy)).toEqual({ code: 'spec-missing', spec: 'Styles' });
+    expect(current(store)).toBe(before);
+    expect(store.canUndo.value).toBe(false);
+  });
+
+  it('pasteNeeds is null with no project open', () => {
+    const store = createProjectStore({ now: () => NOW });
+    const actions = createProjectActions(store, { newId: () => 'N1' });
+    expect(actions.pasteNeeds(lacking(library()))).toBeNull();
+  });
+
+  it('pastes with foreign: one undo entry, and the store refuses what the target lacks', () => {
+    const { store, actions } = setup(library());
+    const before = current(store);
+    const snapshot = lacking(before);
+    const target = { kind: 'container', containerId: 'I1', point: null } as const;
+
+    const result = actions.pasteItems(snapshot, target, NO_FILES, true);
+    expect(result.ok).toBe(true);
+    expect(current(store).markings).toHaveLength(before.markings.length + 1);
+    expect(store.undo()).toBe(true);
+    expect(current(store).markings).toBe(before.markings);
+    expect(store.canUndo.value).toBe(false);
+
+    const refused = actions.pasteItems(
+      { ...snapshot, specs: [spec] },
+      target,
+      NO_FILES,
+      true,
+    );
+    expect(refused).toEqual({ ok: false, error: 'spec-missing' });
+    expect(current(store).markings).toBe(before.markings);
+    expect(store.canUndo.value).toBe(false);
+  });
+
+  it('keeps the perspective rule: a new canvas marking that is not floating is refused (principal-only)', () => {
+    const { store, actions } = setup(
+      {
+        ...multiProjectAnnotated(),
+        perspectives: [{ id: 'P', name: 'View', items: [] }],
+      },
+      'P',
+    );
+    const before = current(store);
+    const snapshot = copySnapshot(before, [mk('N'), mk('H')]);
+
+    const result = actions.pasteItems(
+      snapshot,
+      {
+        kind: 'canvas',
+        pageId: before.pages[0]?.id ?? 'PG1',
+        point: { x: 4000, y: 5000 },
+      },
+      NO_FILES,
+      true,
+    );
+
+    expect(result).toEqual({ ok: false, error: 'principal-only' });
+    expect(current(store)).toBe(before);
+  });
+});
