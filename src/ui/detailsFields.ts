@@ -1,4 +1,9 @@
-import type { Annotation, ComponentCatalog, SpecField } from '../model';
+import {
+  markingComponent,
+  type Annotation,
+  type ComponentCatalog,
+  type Project,
+} from '../model';
 import { sizingFieldKeys } from '../model/sizeFields';
 import {
   fieldDisplay,
@@ -12,7 +17,7 @@ import {
 // `string` field shows while it is empty (decision 2). No Preact here, so the rules are tested apart.
 
 /** The fields of the type but the ones in `hidden` (the size fields the component's `sizing` reads). */
-export function listedFields<F extends { readonly key: string }>(
+export function withoutFields<F extends { readonly key: string }>(
   fields: readonly F[],
   hidden: ReadonlySet<string>,
 ): readonly F[] {
@@ -31,17 +36,19 @@ export function detailsFieldDisplay<F extends DisplayFieldLike & { key: string }
   sizeFields: ReadonlySet<string>,
 ): FieldDisplay<F> {
   return fieldDisplay(
-    { fields: listedFields(type.fields, sizeFields), fieldGroups: type.fieldGroups },
+    { fields: withoutFields(type.fields, sizeFields), fieldGroups: type.fieldGroups },
     values,
     keep,
     hasStyle,
   );
 }
 
-/** The placeholder of a top-level `string` field while its value is empty; `undefined` otherwise. */
-export function stringPlaceholder(field: SpecField, text: string): string | undefined {
-  if (field.type !== 'string' || text !== '') return undefined;
-  return field.placeholder;
+/** The size fields Details leaves out: all of them but those with a pending item, a review mark or text below (`keep`). */
+export function hiddenSizeFields(
+  sizeFields: ReadonlySet<string>,
+  keep: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set([...sizeFields].filter((key) => !keep.has(key)));
 }
 
 /** The `placeholder` a field declares (a top-level `string` field only), whatever the field's shape. */
@@ -51,13 +58,18 @@ export function placeholderOf(field: object): string | undefined {
     : undefined;
 }
 
-/** The size fields of the annotation's type: those its component's `sizing` reads (none without a component). */
+/**
+ * The size fields of the annotation's type: those the component of its marking (the one Marking › Size reads, through
+ * `markingComponent`) has in its `sizing`. None for an annotation that is not that marking's component annotation.
+ */
 export function annotationSizeFields(
+  project: Project,
   catalog: ComponentCatalog,
   annotation: Annotation,
   type: { readonly fields: readonly { readonly key: string; readonly type: string }[] },
 ): ReadonlySet<string> {
-  const at = annotation.type;
-  const component = at ? catalog.get(at.specId)?.byType.get(at.typeId) : undefined;
-  return component ? sizingFieldKeys(component, type) : new Set<string>();
+  const mc = markingComponent(project, catalog, annotation.markingId);
+  return mc !== null && mc.annotation.id === annotation.id
+    ? sizingFieldKeys(mc.component, type)
+    : new Set<string>();
 }

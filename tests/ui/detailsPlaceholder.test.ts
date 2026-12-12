@@ -1,8 +1,11 @@
 // B3 (#5107, decisions 2, 4 and 10 of #5100): what Details lists. A `$style` field shows only with a style; `$any` shows
 // the field when either condition holds; the size fields are not listed; an empty `string` field carries its placeholder.
 import { describe, expect, it } from 'vitest';
-import { detailsFieldDisplay } from '../../src/ui/detailsFields';
-import { stringPlaceholder } from '../../src/ui/detailsFields';
+import {
+  detailsFieldDisplay,
+  hiddenSizeFields,
+  placeholderOf,
+} from '../../src/ui/detailsFields';
 import type { SpecField } from '../../src/model';
 
 const fields = [
@@ -57,10 +60,18 @@ describe('Details field list', () => {
     expect(shown).toContain('title');
   });
 
-  it('an empty string field shows its placeholder; a filled one does not', () => {
-    const title = fields[0] as never;
-    expect(stringPlaceholder(title, '')).toBe('Title');
-    expect(stringPlaceholder(title, 'Hello')).toBeUndefined();
-    expect(stringPlaceholder(fields[2] as never, '')).toBeUndefined();
+  it('a size field with a pending item or a review mark (`keep`) stays listed', () => {
+    const hidden = hiddenSizeFields(sizes, new Set(['width']));
+    expect([...hidden]).toEqual(['height']);
+    const shown = keys(
+      detailsFieldDisplay({ fields }, {}, new Set(['width']), true, hidden),
+    );
+    expect(shown).toContain('width');
+    expect(shown).not.toContain('height');
+  });
+
+  it('a string field carries its placeholder; a field without one gives none', () => {
+    expect(placeholderOf(fields[0] as never)).toBe('Title');
+    expect(placeholderOf(fields[2] as never)).toBeUndefined();
   });
 });

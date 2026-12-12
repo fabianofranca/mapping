@@ -15,7 +15,11 @@ import {
 } from '../model';
 import { pathText, toPath } from '../model/objectPath';
 import { styleOf } from '../model/styleResolve';
-import { annotationSizeFields, detailsFieldDisplay } from './detailsFields';
+import {
+  annotationSizeFields,
+  detailsFieldDisplay,
+  hiddenSizeFields,
+} from './detailsFields';
 import {
   expandSections,
   isSectionCollapsed,
@@ -167,7 +171,10 @@ function TypedBody({
   );
   // A size field the component's `sizing` reads is edited in Marking › Size, not listed (decision 10 of #5100); a `$style`
   // condition reads whether the annotation has a project style (decision 4).
-  const sizeFields = annotationSizeFields(derived.catalog.value, annotation, type);
+  const sizeFields = hiddenSizeFields(
+    annotationSizeFields(project, derived.catalog.value, annotation, type),
+    keep,
+  );
   const hasStyle = styleOf(project, annotation) !== undefined;
   const values = annotation.values ?? {};
   const base = detailsFieldDisplay(type, values, keep, hasStyle, sizeFields);
