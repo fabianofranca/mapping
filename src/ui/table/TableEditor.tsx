@@ -15,6 +15,7 @@ import { Button, HelpTip } from '../controls';
 import { useDetailsExtension } from '../DetailsExtension';
 import { isNewRowKey } from '../KeyValueGrid';
 import { useFocusRequest } from '../focus';
+import { rowCountText, type ColumnControls } from './ColumnMenu';
 import { TableGrid, type TableGridProps } from './TableGrid';
 
 // DS 2.0 DataGrid for `table` fields: the field's head over `TableGrid` (numbered # column, drag
@@ -81,6 +82,12 @@ export interface TableEditorProps {
    * (count and "+ Row") for the Table window, whose path and tabs already name the table.
    */
   readonly chrome?: 'field' | 'pane';
+  /** A `customColumns` table (stage #5100, A4): its resolved columns and the actions that edit them; `field` carries those columns. */
+  readonly columnControls?: ColumnControls;
+  /** The Table window edits the columns (menus, "+ Column") and adds section rows. */
+  readonly editColumns?: boolean;
+  /** "+ Section": adds a section row after `afterRowId` (the focused row; at the end without it) and returns its id. */
+  readonly onAddSection?: (afterRowId?: string) => string | undefined;
 }
 
 interface HeadProps {
@@ -92,10 +99,23 @@ interface HeadProps {
   readonly mark: ComponentChildren;
   readonly addButton: RefObject<HTMLButtonElement | null>;
   readonly onAdd: () => void;
+  /** The table allows section rows: the count reads "N rows · M sections" and "+ Section" shows (when it can add). */
+  readonly sections: boolean;
+  readonly onAddSection: (() => void) | undefined;
 }
 
 /** The head over the grid: label, help and mark (`field`), the count and the "+ Row" button. */
-function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: HeadProps) {
+function TableHead({
+  field,
+  rows,
+  readOnly,
+  chrome,
+  mark,
+  addButton,
+  onAdd,
+  sections,
+  onAddSection,
+}: HeadProps) {
   const label = fieldLabel(field);
   return (
     <div class="table-field-head">
@@ -118,9 +138,11 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
       )}
       {mark}
       <span class="table-field-count">
-        {rows.length === 1
-          ? t('typed.rowsOne')
-          : t('typed.rowsMany', { count: rows.length })}
+        {sections
+          ? rowCountText(rows, true)
+          : rows.length === 1
+            ? t('typed.rowsOne')
+            : t('typed.rowsMany', { count: rows.length })}
       </span>
       <Button
         size="sm"
@@ -133,6 +155,11 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
       >
         {t('typed.addRow')}
       </Button>
+      {onAddSection && (
+        <Button size="sm" class="button-link" disabled={readOnly} onClick={onAddSection}>
+          {t('typed.addSection')}
+        </Button>
+      )}
     </div>
   );
 }
@@ -144,6 +171,7 @@ function TableHead({ field, rows, readOnly, chrome, mark, addButton, onAdd }: He
  */
 export function TableEditor({
   onAddRow,
+  onAddSection,
   chrome = 'field',
   styleNote,
   ...grid
@@ -154,6 +182,9 @@ export function TableEditor({
   const gridRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const addRow = useAddRow(onAddRow, readOnly, gridRef);
+  const lastRow = useRef<string | undefined>(undefined);
+  const sectionAdd = useAddSection(onAddSection, readOnly, gridRef, lastRow);
+  const sections = grid.columnControls?.sections === true;
 
   return (
     <div
@@ -162,6 +193,10 @@ export function TableEditor({
       data-field={annotationId === undefined ? undefined : rootKey}
       // In the Details the annotation card already carries `data-annotation`; the pane has no card.
       data-annotation={chrome === 'pane' ? annotationId : undefined}
+      onFocusIn={(e) => {
+        const row = (e.target as HTMLElement).closest<HTMLElement>('[data-row-id]');
+        if (row?.dataset.rowId) lastRow.current = row.dataset.rowId;
+      }}
       onKeyDown={(e) => {
         if (!isNewRowKey(e)) return;
         e.preventDefault();
@@ -176,6 +211,8 @@ export function TableEditor({
         mark={review.mark}
         addButton={addButton}
         onAdd={addRow}
+        sections={sections}
+        onAddSection={sections && grid.editColumns ? sectionAdd : undefined}
       />
       {review.below}
       <TableGrid {...grid} gridRef={gridRef} emptyFocus={addButton} />
@@ -203,6 +240,33 @@ function useReviewParts(
     mark: inherited.mark(annotationId, slot),
     below: inherited.below(annotationId, slot),
     note,
+  };
+}
+
+/**
+ * "+ Section" (decision 19): a section row after the row that last had the focus in the grid (at the end without
+ * one), with its title in edit in the commit that draws it.
+ */
+function useAddSection(
+  onAddSection: ((afterRowId?: string) => string | undefined) | undefined,
+  readOnly: boolean,
+  gridRef: RefObject<HTMLDivElement | null>,
+  lastRow: RefObject<string | undefined>,
+) {
+  const requestFocus = useFocusRequest();
+  if (!onAddSection) return undefined;
+  return () => {
+    if (readOnly) return;
+    const known = lastRow.current;
+    const afterRowId =
+      known !== undefined && gridRef.current?.querySelector(`[data-row-id="${known}"]`)
+        ? known
+        : undefined;
+    const id = onAddSection(afterRowId);
+    if (id === undefined) return;
+    requestFocus(() =>
+      gridRef.current?.querySelector<HTMLElement>(`[data-row-id="${id}"] input`),
+    );
   };
 }
 

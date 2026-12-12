@@ -125,6 +125,8 @@ export type ModelErrorCode =
   | 'column-name-taken'
   | 'fixed-column'
   | 'last-column'
+  | 'not-sections-table'
+  | 'section-title-empty'
   // Tags (v32): a tag id that is not a tag (or not of the field's set), a name that is empty or already in the set
   | 'unknown-tag'
   | 'tag-name-empty'

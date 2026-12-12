@@ -1,8 +1,13 @@
 import { t } from '../i18n';
 import {
   fieldLabel,
+  isCustomColumnsField,
+  isSectionRow,
+  tableColumnsOf,
   typeOfAnnotation,
   walkTableTree,
+  type Annotation,
+  type Project,
   type SpecField,
   type TableRow,
 } from '../model';
@@ -15,6 +20,7 @@ import { useEditor } from './EditorContext';
 import type { FieldContext } from './FieldEditors';
 import { Icon } from './icons';
 import { styledTableRows } from './table/BoundTable';
+import { rowCountText } from './table/ColumnMenu';
 import { openTableAt } from './table/tableFocus';
 import { FieldStyleNote } from './StyleField';
 import { issueMessage } from './typedText';
@@ -25,9 +31,31 @@ type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 /** The row names the summary lists; the rest is "and N more". */
 export const SUMMARY_ROWS = 8;
 
+/**
+ * What the summary lists: a custom-columns table names a row by its first resolved column (decision 18 of #5100) and
+ * counts its section rows apart; any other table lists its rows as they are.
+ */
+function summaryOf(
+  project: Project,
+  annotation: Annotation,
+  field: TableFieldDef,
+  all: readonly TableRow[],
+) {
+  if (!isCustomColumnsField(project, annotation, field.key)) {
+    return { rows: all, named: field, count: undefined };
+  }
+  const first = tableColumnsOf(project, annotation, field.key).columns[0]?.id;
+  return {
+    rows: all.filter((r) => !isSectionRow(r)),
+    named: first === undefined ? field : { ...field, rowLabel: first },
+    count: field.sections === true ? rowCountText(all, true) : undefined,
+  };
+}
+
 /** The row's name: its `rowLabel` value, or "Row n". */
 function rowName(field: TableFieldDef, row: TableRow, index: number): string {
   const name = field.rowLabel ? row[field.rowLabel] : null;
+  if (typeof name === 'number') return String(name);
   return typeof name === 'string' && name !== ''
     ? name
     : t('typed.row', { n: index + 1 });
@@ -65,6 +93,8 @@ interface SummaryProps {
   readonly field: TableFieldDef;
   readonly rows: readonly TableRow[];
   readonly open: (rowId: string | null) => void;
+  /** The count as the table words it ("N rows · M sections" in a table with sections); default: the rows' count. */
+  readonly count?: string;
 }
 
 /** The label row: label, help, review mark, the count and **Edit table**. */
@@ -72,6 +102,7 @@ function SummaryHead({
   field,
   rows,
   open,
+  count,
   annotationId,
 }: SummaryProps & { readonly annotationId: string }) {
   const ext = useDetailsExtension();
@@ -92,7 +123,7 @@ function SummaryHead({
       </span>
       {field.description && <HelpTip name={label} text={field.description} />}
       {ext?.mark(annotationId, `values.${field.key}`)}
-      <span class="table-field-count">{countText(rows.length)}</span>
+      <span class="table-field-count">{count ?? countText(rows.length)}</span>
       <Button size="sm" class="button-link" onClick={() => open(null)}>
         {t('tableWindow.edit')}
       </Button>
@@ -174,7 +205,8 @@ export function TableField({
   const editor = useEditor();
   const ext = useDetailsExtension();
   const { project, annotation } = ctx;
-  const { rows } = styledTableRows(project, annotation, field);
+  const { rows: all } = styledTableRows(project, annotation, field);
+  const { rows, named, count } = summaryOf(project, annotation, field, all);
   const resolvedType = typeOfAnnotation(project, annotation)?.type;
   const issues = useIssuesOf(annotation.id).filter(
     (i) => i.key === field.key && i.rowId !== undefined,
@@ -202,14 +234,20 @@ export function TableField({
       data-focus={field.key}
       data-field={field.key}
     >
-      <SummaryHead field={field} rows={rows} open={open} annotationId={annotation.id} />
+      <SummaryHead
+        field={field}
+        rows={rows}
+        open={open}
+        count={count}
+        annotationId={annotation.id}
+      />
       {ext?.below(annotation.id, `values.${field.key}`)}
       {rows.length > 0 && (
         <ul class="table-summary-rows">
           {shown.map((row, index) => (
             <SummaryRow
               key={row._id}
-              name={rowName(field, row, index)}
+              name={rowName(named, row, index)}
               rowId={row._id}
               added={extra?.added.has(row._id) ? extra.addedLabel : null}
               reasons={issues

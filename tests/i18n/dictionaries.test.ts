@@ -234,6 +234,8 @@ describe('dictionaries', () => {
       // "{name} ({count})" and "+{count}": only parameters and symbols, the same in both languages (deciders' faces, #4168 DB4).
       'review.deciders.person',
       'review.deciders.more',
+      // "§" is a symbol, the same in both languages (the mark of a section row, A4 of #5100).
+      'typed.sectionMark',
       // "Tags" is the same word in both languages (the List's Tags menu, C3 of #5100).
       'list.tags',
       // "Tags" and "Tag {n}" are the same in both languages (the Tags tab, C4 of #5100).
