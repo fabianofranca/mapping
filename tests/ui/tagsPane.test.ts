@@ -159,6 +159,19 @@ describe('Tags tab', () => {
     ).toEqual(['T3']);
   });
 
+  it('Enter in the Name keeps the Merge dialog open (fix CL1, 2.10)', async () => {
+    const harness = mount({ tab: 'tags' });
+    fireEvent.click(within(rows()[2]!).getByRole('button'));
+    const name = screen.getByRole('textbox', { name: t('tagsPane.name') });
+    const user = userEvent.setup();
+    await user.clear(name);
+    await user.type(name, 'error{Enter}');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByRole('button', { name: t('tagsPane.merge') })).toBeTruthy();
+    expect(tag(harness, 'T1')?.name).toBe('Navigation');
+  });
+
   it('a name that differs only by an accent is not a clash: it renames, as the model does', async () => {
     const harness = mount({ tab: 'tags' });
     fireEvent.click(within(rows()[2]!).getByRole('button'));

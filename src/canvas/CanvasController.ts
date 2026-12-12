@@ -26,6 +26,7 @@ import type { ProjectActions } from '../store/project';
 import type { QuickReviewState, QuickReviewView } from '../store/quickReview';
 import type { ReviewState } from '../store/review';
 import { locale } from '../store/settings';
+import { tokenValue } from '../theme/tokens';
 import type { PerspectiveState } from '../store/perspectives';
 import { projectInPerspective } from '../store/perspectiveShown';
 import { textMeasurer } from '../store/textMeasure';
@@ -120,6 +121,14 @@ import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
 import { clampZoom, type Point, type Viewport } from './viewport';
 import { ViewportController } from './viewportController';
 import { sameCursor, sameRect, type CanvasViewState } from './viewState';
+
+/**
+ * Pixels kept free at the foot when a selection is framed: the minimap (its token height) plus its two margins, so the
+ * selection's corner handles are not under it.
+ */
+const MINIMAP_RESERVE =
+  Number.parseInt(tokenValue('size-minimap-height', 'light'), 10) +
+  2 * Number.parseInt(tokenValue('space-2', 'light'), 10);
 
 export type { DropTarget } from './frame';
 
@@ -1114,7 +1123,7 @@ export class CanvasController {
       peekSelectedItems(this.ui),
     );
     if (bounds) {
-      this.view.fitTo(bounds);
+      this.view.fitTo(bounds, MINIMAP_RESERVE);
       return;
     }
     // A removed item seen in the review's After view: frame where it was.

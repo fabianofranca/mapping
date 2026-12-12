@@ -1275,6 +1275,7 @@ export const enUS = {
   'typed.columnActions': 'Column {name} actions',
   'typed.columnRename': 'Rename…',
   'typed.columnRenameTitle': 'Rename column',
+  'typed.columnDefaultName': 'Column',
   'typed.columnNameLabel': 'Column name',
   'typed.columnNameInvalid': 'The name is empty or already used by another column.',
   'typed.columnType': 'Type',

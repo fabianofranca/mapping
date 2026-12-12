@@ -184,7 +184,8 @@ function TagForm({ project, specId, tag, count, readOnly, onSelect }: TagFormPro
       (x) => x.id !== tag.id && nameKey(x.name) === nameKey(name),
     );
     if (name !== '' && clash !== undefined) {
-      setMerging({ name, into: clash });
+      // After the key's own events: the dialog focuses a button, and an Enter still pressed would click it (Cancel).
+      setTimeout(() => setMerging({ name, into: clash }), 0);
       return false;
     }
     const ok = actions.renameTag(tag.id, name).ok;

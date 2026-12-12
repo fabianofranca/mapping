@@ -18,6 +18,7 @@ import {
   updateStyle,
   resetStyle,
   resetStyleField,
+  styleOverrides,
   retypeColumn,
   tableColumnsOf,
   parseSpecText,
@@ -74,12 +75,12 @@ describe('tableColumnsOf', () => {
 });
 
 describe('column operations', () => {
-  it('adds "Coluna N" of type string at the end and writes the whole list on the first change', () => {
+  it('adds "Column N" of type string at the end and writes the whole list on the first change', () => {
     const p = addColumn(colsProject(), holder, FIELD, { newId: counter('x') });
     expect(ann(p).columns?.[FIELD]).toEqual([
       { id: 'name', name: 'name', type: 'string' },
       { id: 'qty', name: 'qty', type: 'number' },
-      { id: 'cx1', name: 'Coluna 3', type: 'string' },
+      { id: 'cx1', name: 'Column 3', type: 'string' },
     ]);
   });
 
@@ -382,5 +383,34 @@ describe('review fixes (stage #5100, A1)', () => {
     const free = ann(convertAnnotationToFree(p, 'A1'));
     expect(free.type).toBeNull();
     expect(free.columns).toBeUndefined();
+  });
+});
+
+describe('applying a style that declares columns (fix CL1, 2.5)', () => {
+  it('drops the annotation own columns even when the style sets no value for the table', () => {
+    let p = colsProject();
+    p = addColumn(p, holder, FIELD, { newId: counter('a') });
+    expect(ann(p).columns?.[FIELD]).toBeDefined();
+    p = createStyle(p, {
+      id: 'S1',
+      type: { specId: SPEC_ID, typeId: 'chip' },
+      name: 'S',
+      values: {},
+    });
+    p = addColumn(p, { styleId: 'S1' }, FIELD, { newId: counter('s') });
+    const applied = applyStyle(p, 'A1', 'S1');
+    expect(ann(applied).columns).toBeUndefined();
+    expect(tableColumnsOf(applied, ann(applied), FIELD).from).toBe('style');
+  });
+});
+
+describe('own columns over a style that sets columns (fix CL1, 2.6)', () => {
+  it('counts as a change, and Reset drops them so the columns come from the style again', () => {
+    const p = addColumn(styled(), holder, FIELD, { newId: counter('a') });
+    expect(tableColumnsOf(p, ann(p), FIELD).from).toBe('annotation');
+    expect(styleOverrides(p, ann(p))).toContain(FIELD);
+    const reset = resetStyle(p, 'A1');
+    expect(styleOverrides(reset, ann(reset))).toEqual([]);
+    expect(tableColumnsOf(reset, ann(reset), FIELD).from).toBe('style');
   });
 });

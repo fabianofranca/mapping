@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   addColumn,
   addSectionRow,
@@ -20,7 +21,7 @@ import type { ActionResult, ProjectStore } from './history';
 // every annotation that follows it, so it runs project-wide like the other style actions.
 
 export interface ColumnActions {
-  /** Adds a column "Coluna N" (text) at the end of the holder's list. */
+  /** Adds a column "Column N" (text, the base word translated) at the end of the holder's list. */
   addColumn(holder: ColumnHolder, fieldKey: string): ActionResult;
   renameColumn(
     holder: ColumnHolder,
@@ -77,7 +78,7 @@ export function createColumnActions({ store, newId }: ColumnActionDeps): ColumnA
     holder.styleId === undefined ? undefined : PROJECT_WIDE;
   return {
     addColumn: (holder, fieldKey) =>
-      store.apply((p) => addColumn(p, holder, fieldKey, { newId }), scopeOf(holder)),
+      store.apply((p) => addColumn(p, holder, fieldKey, { newId, nameBase: t('typed.columnDefaultName') }), scopeOf(holder)),
     renameColumn: (holder, fieldKey, columnId, name) =>
       store.apply(
         (p) => renameColumn(p, holder, fieldKey, columnId, name),

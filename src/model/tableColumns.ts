@@ -46,6 +46,8 @@ export type ColumnHolder =
 /** What the operations need from outside the model: the id of a new column. */
 export interface ColumnOptions {
   readonly newId?: () => string;
+  /** The word before the number in a new column's name ("Column" in "Column 3"); the caller passes the translated one. */
+  readonly nameBase?: string;
 }
 
 /** A section row of the list (a `{ _id, _section }` object). */
@@ -360,15 +362,15 @@ function newColumnId(columns: readonly TableColumn[], newId: () => string): stri
   return fail('invalid-arguments', 'no free column id');
 }
 
-/** The name "Coluna N" (the next number not used in the list, without case). */
-function nextColumnName(columns: readonly TableColumn[]): string {
+/** The name "<base> N" (the next number not used in the list, without case); the model has no `t()`, the caller gives `base`. */
+function nextColumnName(columns: readonly TableColumn[], base: string): string {
   const used = new Set(columns.map((c) => fold(c.name)));
   for (let n = columns.length + 1; ; n++) {
-    if (!used.has(fold(`Coluna ${n}`))) return `Coluna ${n}`;
+    if (!used.has(fold(`${base} ${n}`))) return `${base} ${n}`;
   }
 }
 
-/** Add (decision 17): a column "Coluna N", type `string`, at the end. The list is written whole on the first change. */
+/** Add (decision 17): a column "<nameBase> N" ("Column N" by default), type `string`, at the end. The list is written whole on the first change. */
 export function addColumn(
   p: Project,
   holder: ColumnHolder,
@@ -379,7 +381,7 @@ export function addColumn(
   const list = target.columns.map(pure);
   const added: TableColumn = {
     id: newColumnId(list, options.newId ?? (() => crypto.randomUUID())),
-    name: nextColumnName(list),
+    name: nextColumnName(list, options.nameBase ?? 'Column'),
     type: 'string',
   };
   return writeColumns(p, holder, fieldKey, [...list, added], (v) => v);
