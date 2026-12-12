@@ -170,3 +170,102 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* The Tags field of Details (`TagSetField`, C3 of #5100): chips in the tag's color, then an input with its list. */
+.tag-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.tag-chips {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding-inline: var(--space-2) var(--space-0-5);
+  color: var(--color-text);
+  font: var(--t-text-small);
+  background: color-mix(
+    in srgb,
+    var(--tag-color, var(--color-border-control)) 18%,
+    var(--color-surface)
+  );
+  border: 1px solid var(--tag-color, var(--color-border-control));
+  border-radius: var(--radius-full);
+}
+
+.tag-chip-unknown {
+  border-style: dashed;
+}
+
+.tag-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-input {
+  position: relative;
+  flex: 1 1 8em;
+  min-width: 8em;
+}
+
+.tag-options {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popup);
+}
+
+.tag-option {
+  justify-content: flex-start;
+  gap: var(--space-1-5);
+  text-align: start;
+}
+
+.tag-dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--tag-color, var(--color-border-control));
+  border-radius: var(--radius-full);
+}
+
+/* The List's Tags menu: the same chips, one per row, grouped by set. */
+.tag-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 12em;
+  padding: var(--space-1);
+}
+
+.tag-menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.tag-menu-set {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+  font-weight: 600;
+}

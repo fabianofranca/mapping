@@ -3,6 +3,7 @@ import {
   projectIndex,
   spaceOf,
   type Annotation,
+  type AnnotationTypeRef,
   type Arrow,
   type Marking,
   type Project,
@@ -34,6 +35,12 @@ export type SelectionItem = NonNullable<Selection>;
  * `ui.selection` (plain click, create, go to an annotation) undoes the group by itself, without
  * every writer needing to know about multiple selection.
  */
+/** "Configure tags…": the annotation type whose window opens on the Tags tab, and the tag set to show. */
+export interface ConfigureTagsRequest {
+  readonly type: AnnotationTypeRef;
+  readonly set: string;
+}
+
 export interface SelectionGroup {
   readonly primary: SelectionItem;
   /** In the order they joined; never contains the primary. */
@@ -80,6 +87,13 @@ export interface EditorUi {
   readonly listMentionsMe: Signal<boolean>;
   /** List view: only the annotations that hold the current person in a `person` field (MN7); not stored. */
   readonly listResponsible: Signal<boolean>;
+  /** List view: the tags chosen in the Tags menu (ids); the rows hold any of them (stage #5100, C3); not stored. */
+  readonly listTags: Signal<ReadonlySet<string>>;
+  /**
+   * "Configure tags…" of a Tags field: the type whose "Configure <spec>" window opens on the Tags tab, with the set
+   * to show (stage #5100, C3; C4 draws the tab and clears the request); `null` when there is none.
+   */
+  readonly configureTags: Signal<ConfigureTagsRequest | null>;
   /** Annotation to scroll to (and focus) in the panel as soon as it appears. */
   readonly focusAnnotation: Signal<string | null>;
   /**
@@ -193,6 +207,8 @@ function buildEditorUi(): EditorUi {
     listIncompleteOnly: signal<boolean>(false),
     listMentionsMe: signal<boolean>(false),
     listResponsible: signal<boolean>(false),
+    listTags: signal<ReadonlySet<string>>(new Set()),
+    configureTags: signal<ConfigureTagsRequest | null>(null),
     focusAnnotation: signal<string | null>(null),
     refPreview: signal<RefPreviewTarget | null>(null),
     collapsedTree: signal<ReadonlySet<string>>(new Set()),
