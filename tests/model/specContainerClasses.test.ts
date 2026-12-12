@@ -111,7 +111,7 @@ describe('formatVersion 21: version and valid shapes', () => {
   it('31 is the current version, 27 and 21 still accepted', () => {
     expect(SPEC_FORMAT_VERSION).toBe(41);
     expect(SPEC_FORMAT_VERSIONS).toContain(21);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(40);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(41);
   });
 
   it('a computed set, a chosen set and both together are accepted and read as written', () => {

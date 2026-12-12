@@ -7,7 +7,7 @@ import { z } from 'zod';
 import {
   ARROW_LOOKS_VERSION,
   ARROW_MARKERS,
-  SPEC_FORMAT_VERSION,
+  SPEC_FORMAT_VERSIONS,
   parseSpec,
 } from '../../src/model';
 
