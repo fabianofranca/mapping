@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  PROPOSAL_MERGE_FORMAT_VERSION,
   addLayer,
   buildMergeProposal,
   deletePage,
@@ -361,7 +360,6 @@ describe('a merge review', () => {
     const proposal = {
       ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
       baseRevision: 3,
-      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
     };
     return { project: result.project, proposal };
   }
