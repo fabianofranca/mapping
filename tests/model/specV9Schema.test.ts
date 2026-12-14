@@ -115,6 +115,7 @@ describe('formatVersion 9: variants in code', () => {
       'notes',
       'params',
       'path',
+      'rows',
       'signature',
       'slots',
       'symbol',
