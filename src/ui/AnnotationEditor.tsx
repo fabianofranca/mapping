@@ -102,6 +102,18 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
   }, [ui, sectionsKey, focusedField]);
 }
 
+/** "Only changed" in a review keeps the changed fields and drops the hidden-fields line. */
+function reviewFieldItems(
+  items: ReturnType<typeof detailsFieldDisplay>['items'],
+  hiddenCount: number,
+  ext: ReturnType<typeof useDetailsExtension>,
+  changedOnly: boolean,
+  annotationId: string,
+) {
+  if (ext === null || !changedOnly) return { items, hiddenCount };
+  return { items: onlyChangedFields(items, ext, annotationId), hiddenCount: 0 };
+}
+
 /** Fields of the typed annotation; nonexistent type: read-only values and "Convert". */
 function TypedBody({
   project,
@@ -189,10 +201,13 @@ function TypedBody({
       )
     : base;
   // "Only changed" (stage #5229, RV4, D5): in a review, only the fields with a change; the hidden line goes too.
-  const changedOnly = ext !== null && ui.reviewChangedOnly.value;
-  const items = changedOnly
-    ? onlyChangedFields(display.items, ext, annotation.id)
-    : display.items;
+  const { items, hiddenCount } = reviewFieldItems(
+    display.items,
+    base.hidden.length,
+    ext,
+    ui.reviewChangedOnly.value,
+    annotation.id,
+  );
   const groupSection = (groupId: string) =>
     ({ kind: 'fieldGroup', id: `${resolved.spec.id}/${type.id}/${groupId}` }) as const;
   return (
@@ -210,9 +225,9 @@ function TypedBody({
           onToggle={(id) => toggleSection(ui, groupSection(id))}
           renderField={(field) => <TypedField key={field.key} field={field} {...ctx} />}
         />
-        {!changedOnly && base.hidden.length > 0 && (
+        {hiddenCount > 0 && (
           <HiddenFieldsLine
-            count={base.hidden.length}
+            count={hiddenCount}
             shown={showAll}
             onToggle={() =>
               setShowAllFor((id) => (id === annotation.id ? null : annotation.id))
