@@ -79,6 +79,7 @@ import {
 import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { markingLockStates } from './locks';
 import { modelMessage, type ModelMessage } from './modelMessage';
+import { templateMessage } from './messages';
 import { findById } from './project';
 import { projectIndex } from './projectIndex';
 import type { Marking, Project, ReadingDirection, Rect } from './types';
@@ -631,6 +632,7 @@ function arrangeOnce(
     return (
       stretchedBy(parent, id, axis) ||
       slotFills(id, axis) ||
+      slotImposes(id, axis) ||
       weightedAxisOf(p, catalog, parent, marking, anchorOf(id), people) === axis
     );
   };
@@ -658,6 +660,31 @@ function arrangeOnce(
   /** The parent's slot sizes this axis of the marking: it is `fill` and the layout hands the share to the slot. */
   const slotFills = (id: string, axis: AxisName): boolean =>
     slotSizesAxis(slotLayoutOf(id), axis) && fillsAxis(id, axis);
+
+  /**
+   * The parent's slot imposes this axis through its `itemSize` (decision 26 of #5128): the main axis of the slot. A
+   * `"fill"` in a slot that is `hug` on the main axis has no extent to give, so the child keeps its own size there.
+   */
+  const slotImposes = (id: string, axis: AxisName): boolean => {
+    const layout = slotLayoutOf(id);
+    if (layout?.itemSize === undefined || mainAxisOf(layout) !== axis) return false;
+    if (layout.itemSize !== 'fill') return true;
+    const { parentId } = index.markings.get(id) as Marking;
+    return !hugsAxis(parentId as string, axis);
+  };
+
+  /** The marking's `sizing` is `hug` on this axis (as its own component and values read it). */
+  const hugsAxis = (id: string, axis: AxisName): boolean => {
+    const info = containerAt(id);
+    if (info === null) return false;
+    const resolved = resolveSizing(
+      info.component,
+      info.values,
+      info.tokens,
+      drawOptions({ ...info, anchor: anchorOf(id) }),
+    );
+    return resolved[axis].spec === 'hug' && !stretchedByParent(id, axis);
+  };
 
   /** The main axis of the parent's `row`/`column` slot (where a `fill` axis is the type's `size`). */
   const slotMainOf = (id: string): AxisName | undefined => {
@@ -1017,9 +1044,20 @@ function arrangeOnce(
       if (box === undefined) continue;
       // A wrapped slot's content is already bounded by its line; otherwise the slot-sized axes count at their floors.
       const held = needsAvailable(w.slot.layout) ? w.content : w.floor;
+      // An `itemSize` slot is meant to overflow its main axis (a pager, cut by `clip`); a `"fill"` in a `hug` slot has
+      // no extent to give: each child keeps its own size, with a warning.
+      const { itemSize } = w.slot.layout;
+      const mainHug = w.slot.layout.type === 'row' ? sized.hugW : sized.hugH;
+      const hugFill = itemSize === 'fill' && mainHug;
+      if (hugFill)
+        warn(templateMessage('engine.itemSizeFillInHug', { path: info.label }));
+      const overflowW =
+        w.slot.layout.type === 'row' && itemSize !== undefined && !hugFill;
+      const overflowH =
+        w.slot.layout.type === 'column' && itemSize !== undefined && !hugFill;
       if (
-        (!sized.hugW && held.width > box.width + 0.5) ||
-        (!sized.hugH && held.height > box.height + 0.5)
+        (!sized.hugW && !overflowW && held.width > box.width + 0.5) ||
+        (!sized.hugH && !overflowH && held.height > box.height + 0.5)
       ) {
         warn(
           modelMessage(
@@ -1031,7 +1069,11 @@ function arrangeOnce(
       }
       const targets = layoutChildren(
         box,
-        { ...w.slot.layout, grain: 1 / density },
+        {
+          ...w.slot.layout,
+          ...(hugFill ? { itemSize: undefined } : {}),
+          grain: 1 / density,
+        },
         w.children,
         info.direction,
       );

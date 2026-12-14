@@ -902,6 +902,24 @@ export function layoutScreen(
       : { rects, usedW: stacked.total, usedH: tracks.used };
   }
 
+  /**
+   * The `itemSize` of the slot (decision 26 of #5128): the main size every child gets, whatever its own `sizing`, `weight`
+   * and floors. `"fill"` is the content's main extent (`content`); in a `hug` slot (`null`) it has no extent to give,
+   * so each child keeps its own size, with a warning (in `emit`). `undefined` = nothing imposed.
+   */
+  const imposedItemSize = (
+    layout: ResolvedSlotLayout,
+    content: number | null,
+    owner: string,
+    emit: boolean,
+  ): number | undefined => {
+    const { itemSize } = layout;
+    if (itemSize === undefined) return undefined;
+    if (itemSize !== 'fill') return itemSize;
+    if (content === null && emit) warn('engine.itemSizeFillInHug', { path: owner });
+    return content ?? undefined;
+  };
+
   /** Arranges the children in a `cw` × `ch` content (null = the parent is `hug` on that axis). */
   function arrangeKids(
     kids: readonly Prepared[],
@@ -950,7 +968,9 @@ export function layoutScreen(
       const widths = kids.map((kid) =>
         widthOf(kid, cw, stretch && specOf(kid, 'width') === 'hug'),
       );
+      const imposed = imposedItemSize(layout, ch, owner, emit);
       const fixed = kids.map((kid, i) => {
+        if (imposed !== undefined) return { h: imposed, hug: false };
         const spec = mainSpecOf(kid, 'height');
         if (typeof spec === 'number')
           return { h: withMin(kid, 'height', spec), hug: false };
@@ -996,7 +1016,9 @@ export function layoutScreen(
     }
 
     if (layout.type === 'row') {
+      const imposed = imposedItemSize(layout, cw, owner, emit);
       const fixed = kids.map((kid) => {
+        if (imposed !== undefined) return { w: imposed, hug: false };
         const spec = mainSpecOf(kid, 'width');
         if (spec === 'fill' && cw !== null) return undefined;
         return widthOf(kid, null, false);

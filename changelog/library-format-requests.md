@@ -7,6 +7,7 @@
 ## Adicionado
 
 - Component format `formatVersion` 4: the `$sum` expression adds a number expression over the rows of a `table` field (`field`, `template`, `range` `all`, `before` or `through`); `before` and `through` are the running sum inside a `repeat` over the same table, so a donut is drawn from one `table` with no auxiliary numeric fields. No format version raise; `validate_library` reports a `$sum` over a field that is not a table as `library.sumNotTable` (phase C1 of #5128).
+- Component format `formatVersion` 4: `layout.itemSize` on a `row`/`column` slot (`"fill"`, a number of px or an expression) imposes each child's size on the main axis whatever its own `sizing`, `weight` or floors, as a pager does; the overflow is intended (cut by the slot's `clip`, no `component-overflow`), a `"fill"` in a `hug` slot keeps each child's size with the warning `itemSize fill inside hug: using the child's size`, and `wrap`, `grid` and `none` refuse it. No format version raise. Works in the app, the MCP and `layoutScreen` (phase C2 of #5128).
 
 ## Corrigido
 

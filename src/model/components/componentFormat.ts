@@ -506,6 +506,13 @@ export interface LayoutSpec {
   /** Lines, at most (v4; only with `wrap`; integer ≥ 1): children beyond the last are not drawn. */
   readonly maxLines?: Expr<number>;
   /**
+   * The size every child gets on the main axis of a slot (v4; only on a `row`/`column` slot, not with `wrap`):
+   * `"fill"` (the slot's inner extent, the box less the padding), a number of px, or an expression that gives one of
+   * them. It beats each child's own `sizing`, `weight`, `fill`, floors and caps on that axis, as a pager's page size;
+   * the overflow is intended (cut by `clip`). A `hug` slot has no extent for `"fill"`: each child keeps its own size.
+   */
+  readonly itemSize?: Expr<'fill' | number>;
+  /**
    * Grid (`type: "grid"`, v4; exactly one of the four tracks, numbers or expression): `columns`
    * (integer ≥ 1) is Compose's `GridCells.Fixed` and CSS's `repeat(n, 1fr)`, or a list of 1 to 24
    * tracks (px, `"<n>fr"` or `"hug"`), CSS's `grid-template-columns`; `minColumnWidth`
