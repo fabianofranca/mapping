@@ -1205,7 +1205,6 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       outcome = await undoSafely(env, {
         name: notice.branch,
         tip: notice.tip,
-        section: notice.section,
       });
     } catch (error) {
       reportError('history.undoDelete', error);

@@ -175,7 +175,7 @@ describe('a delete that does not happen', () => {
 
 describe('the deleted notice', () => {
   const setNotice = () => {
-    branchNotice.value = { kind: 'deleted', branch: 'old', tip: TIP, section: null };
+    branchNotice.value = { kind: 'deleted', branch: 'old', tip: TIP };
   };
 
   it('says the branch was deleted with the short hash and runs Undo from the click', async () => {

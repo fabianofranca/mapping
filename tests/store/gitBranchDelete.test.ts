@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { inflateSync } from 'node:zlib';
@@ -95,7 +97,6 @@ describe('runDelete', () => {
       kind: 'deleted',
       branch: 'merged',
       tip,
-      section: null,
     });
     await h.fixture.fromMemory(h.root);
     expect(h.fixture.git('for-each-ref', 'refs/heads/merged').trim()).toBe('');
@@ -111,25 +112,21 @@ describe('runDelete', () => {
   });
 
   it('with Delete anyway it is deleted, and Undo brings it back at the same tip', async () => {
-    const h = await harness((f) => {
-      alone(f);
-      f.git('config', 'branch.alone.remote', 'origin');
-    });
+    const h = await harness(alone);
+    const configBefore = readFileSync(join(h.fixture.dir, '.git', 'config'), 'utf8');
     const tip = h.fixture.git('rev-parse', 'alone').trim();
     expect((await runDelete(h.env, 'alone', true)).status).toBe('deleted');
     const notice = branchNotice.value;
     if (notice?.kind !== 'deleted') throw new Error('no notice');
-    expect(notice.section).toContain('remote = origin');
-    expect(
-      await runUndo(h.env, {
-        name: notice.branch,
-        tip: notice.tip,
-        section: notice.section,
-      }),
-    ).toEqual({ status: 'restored', branch: 'alone' });
+    expect(await runUndo(h.env, { name: notice.branch, tip: notice.tip })).toEqual({
+      status: 'restored',
+      branch: 'alone',
+    });
     await h.fixture.fromMemory(h.root);
     expect(h.fixture.git('rev-parse', 'alone').trim()).toBe(tip);
-    expect(h.fixture.git('config', '--get', 'branch.alone.remote').trim()).toBe('origin');
+    expect(readFileSync(join(h.fixture.dir, '.git', 'config'), 'utf8')).toBe(
+      configBefore,
+    );
     h.fixture.git('fsck', '--strict', '--no-dangling');
   });
 
@@ -144,12 +141,34 @@ describe('runDelete', () => {
   });
 });
 
+describe('a branch with a [branch] section (E1, decision 24)', () => {
+  it('planDeleteOutcome and runDelete refuse it as config-write, writing nothing', async () => {
+    const h = await harness((f) => {
+      f.git('branch', 'tracked', 'HEAD~1');
+      f.git('config', 'branch.tracked.description', 'kept');
+    });
+    const configBefore = readFileSync(join(h.fixture.dir, '.git', 'config'), 'utf8');
+    const refused = {
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    };
+    expect(await planDeleteOutcome(h.env, 'tracked')).toEqual(refused);
+    expect(await runDelete(h.env, 'tracked', true)).toEqual(refused);
+    expect(branchNotice.value).toBeNull();
+    await h.fixture.fromMemory(h.root);
+    expect(h.fixture.git('rev-parse', 'tracked').trim()).toHaveLength(40);
+    expect(readFileSync(join(h.fixture.dir, '.git', 'config'), 'utf8')).toBe(
+      configBefore,
+    );
+  });
+});
+
 describe('runUndo', () => {
   it('a tip this repository does not have (another repository) is an error, nothing written', async () => {
     const h = await harness(() => undefined);
-    expect(
-      await runUndo(h.env, { name: 'gone', tip: 'a'.repeat(40), section: null }),
-    ).toEqual({ status: 'error' });
+    expect(await runUndo(h.env, { name: 'gone', tip: 'a'.repeat(40) })).toEqual({
+      status: 'error',
+    });
     await h.fixture.fromMemory(h.root);
     expect(h.fixture.git('for-each-ref', 'refs/heads/gone').trim()).toBe('');
   });
@@ -162,7 +181,6 @@ describe('runUndo', () => {
     const deleted = {
       name: 'x',
       tip: h.fixture.git('rev-parse', 'HEAD').trim(),
-      section: null,
     };
     expect(await runUndo(h.env, deleted)).toMatchObject({
       status: 'invalid',
