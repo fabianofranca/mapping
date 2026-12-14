@@ -6452,6 +6452,32 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["$sum"],
+          "properties": {
+            "$sum": {
+              "description": "formatVersion 4. The sum of the template over the rows of a table field: the template is evaluated per row (the row's columns, which shadow a type field of the same name, and $index) as a number; a value that is not a finite number adds 0 and an empty table gives 0. range: all (default) adds every row; before and through are the running sum of the enclosing repeat over the same field, the rows below the current $index or up to it (outside such a repeat it is an error). Valid wherever a number expression is; not valid inside another $sum's or a $join's template (parseComponent checks the place and the version; the schema does not).",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "template"],
+              "properties": {
+                "field": {
+                  "description": "The table field whose rows are added (literal text).",
+                  "type": "string"
+                },
+                "template": {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                "range": {
+                  "description": "all (default), before or through (literal).",
+                  "enum": ["all", "before", "through"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["$rows"],
           "properties": {
             "$rows": {

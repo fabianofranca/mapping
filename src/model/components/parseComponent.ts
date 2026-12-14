@@ -163,6 +163,7 @@ const EXPR_OPS: readonly string[] = [
   '$switch',
   '$concat',
   '$join',
+  '$sum',
   '$token',
   '$rows',
   '$columns',
@@ -755,6 +756,30 @@ function checkJoinExpr(value: Rec, path: string, out: Ctx): void {
   if ('separator' in body) checkString(body.separator, join(at, 'separator'), out);
 }
 
+const SUM_RANGES: readonly string[] = ['all', 'before', 'through'];
+
+/**
+ * `$sum` (v4, decision 25 of #5128): `{ field, template, range? }`. `field` is literal text, `range` one of `all`,
+ * `before` and `through`, literal; the `template` is a number expression read per row. Where it may stand (not
+ * nested, a running range only in a `repeat` over the same `field`) is `sumScopeIssues`.
+ */
+function checkSumExpr(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$sum'], path, out);
+  const at = join(path, '$sum');
+  const body = value.$sum;
+  if (!isRecord(body)) return add(out, at, 'expected an object');
+  checkKeys(body, ['field', 'template', 'range'], at, out);
+  if (!('field' in body)) add(out, join(at, 'field'), 'required field');
+  else checkFieldKey(body.field, join(at, 'field'), out);
+  if (!('template' in body)) add(out, join(at, 'template'), 'required field');
+  else checkExpr(body.template, join(at, 'template'), checkTextOrNumber, out);
+  if (
+    'range' in body &&
+    !(typeof body.range === 'string' && SUM_RANGES.includes(body.range))
+  )
+    add(out, join(at, 'range'), 'expected all, before or through');
+}
+
 function checkFieldKey(value: unknown, path: string, out: Ctx): void {
   if (typeof value !== 'string' || value === '')
     add(out, path, 'expected a field key (non-empty text)');
@@ -995,6 +1020,8 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
       return checkTokenNamedExpr(value, path, check, out);
     case '$join':
       return checkJoinExpr(value, path, out);
+    case '$sum':
+      return checkSumExpr(value, path, out);
     case '$concat':
       checkKeys(value, ['$concat'], path, out);
       if (!Array.isArray(value.$concat)) return add(out, at, 'expected a list of parts');
@@ -2955,6 +2982,9 @@ function isV4OnlyOp(key: string): boolean {
   );
 }
 
+/** The expressions over the rows of a `table`: `$join` and `$sum`. */
+const ROW_EXPRESSION_OPS: ReadonlySet<string> = new Set(['$join', '$sum']);
+
 function isOlderV4OnlyOp(key: string): boolean {
   return (
     isNumericOp(key) ||
@@ -2963,7 +2993,7 @@ function isOlderV4OnlyOp(key: string): boolean {
     key === '$lines' ||
     key === '$provided' ||
     key === '$tokenNamed' ||
-    key === '$join' ||
+    ROW_EXPRESSION_OPS.has(key) ||
     isTextOp(key) ||
     key === '$direction' ||
     isComparisonOrTextCondition(key)
@@ -3218,6 +3248,69 @@ function joinScopeIssues(template: unknown): ComponentIssue[] {
   };
   walk(template, 'template', 'none');
   return out;
+}
+
+/** The `$sum` body's key a `$sum` cannot stand under: another `$sum`'s or a `$join`'s `template`. */
+function sumOwnRange(body: Record<string, unknown>): string | undefined {
+  return body.range === 'before' || body.range === 'through' ? body.range : undefined;
+}
+
+/**
+ * Where a `$sum` stands (decision 25 of #5128): not inside another `$sum`'s or a `$join`'s `template`
+ * (`$sum cannot be nested`), and a running `range` (`before`, `through`) only inside a `repeat` over the same `field`
+ * (else `range "before" needs a repeat over "<field>"`, at the `$sum` path). The path is that of the `$sum` key.
+ */
+function sumScopeIssues(template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  walkSums(template, 'template', false, [], out);
+  return out;
+}
+
+/** The tables the `repeat`s around a node read, innermost last: `tables` and the node's own `field` when it is a `repeat`. */
+function tablesAround(
+  node: Record<string, unknown>,
+  tables: readonly string[],
+): readonly string[] {
+  return node.type === 'repeat' && typeof node.field === 'string'
+    ? [...tables, node.field]
+    : tables;
+}
+
+function walkSums(
+  node: unknown,
+  at: string,
+  nested: boolean,
+  tables: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if (Array.isArray(node))
+    return node.forEach((n, i) => walkSums(n, `${at}[${i}]`, nested, tables, out));
+  if (!isRecord(node)) return;
+  const own = tablesAround(node, tables);
+  for (const [key, value] of Object.entries(node)) {
+    const here = join(at, key);
+    if ((key === '$sum' || key === '$join') && isRecord(value)) {
+      if (key === '$sum') sumPlaceIssues(value, here, nested, own, out);
+      for (const [inner, expr] of Object.entries(value))
+        walkSums(expr, join(here, inner), nested || inner === 'template', own, out);
+    } else {
+      walkSums(value, here, nested, own, out);
+    }
+  }
+}
+
+/** A `$sum` body's place: not nested, and a running `range` over a table an enclosing `repeat` reads. */
+function sumPlaceIssues(
+  body: Record<string, unknown>,
+  at: string,
+  nested: boolean,
+  tables: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if (nested) addIssue(out, at, '$sum cannot be nested');
+  const range = sumOwnRange(body);
+  if (range !== undefined && !tables.includes(String(body.field)))
+    addIssue(out, at, `range "${range}" needs a repeat over "${String(body.field)}"`);
 }
 
 /**
@@ -3803,6 +3896,7 @@ function collectIssues(
     issues.push(...indexIssues(version, template));
     issues.push(...rowPseudoIssues(template));
     issues.push(...joinScopeIssues(template));
+    issues.push(...sumScopeIssues(template));
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
     issues.push(...styleFieldIssues(version, template, 'template'));
