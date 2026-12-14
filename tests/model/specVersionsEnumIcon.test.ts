@@ -140,8 +140,9 @@ describe('enum to icon: level 2 of validateLibrary', () => {
   ): { files: LibraryFile[]; previous: Spec } {
     const json = JSON.parse(read('icons.spec.json')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const oldJson = structuredClone(json);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fieldsOf = (j: Record<string, any>) =>
-      j.layers[0].annotationTypes[0].fields as unknown[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+      j.layers[0].annotationTypes[0].fields as unknown[];
     const enumField = { key: 'icon', type: 'enum', options: oldOptions };
     if (inObject) {
       oldJson.formatVersion = 41;
