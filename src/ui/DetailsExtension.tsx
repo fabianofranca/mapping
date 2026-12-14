@@ -33,7 +33,11 @@ export interface TableRowsExtra {
   /** Cells that changed (row id, then column key) with the text they had before (stage #5229, RV4, D24). */
   readonly changedCells?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** Rows of this level that left, to draw struck through with "Removed" where they were (D24). */
-  readonly removedRows?: readonly { readonly row: TableRow; readonly index: number }[];
+  readonly removedRows?: readonly {
+    readonly row: TableRow;
+    /** The id of the row it followed that is still here (`null`: it was first, or nothing before it stayed). */
+    readonly after: string | null;
+  }[];
   /** Name of the badge + the new rows ("New row"). */
   readonly addedLabel: string;
   /** Text below the table (e.g. the rows that go away); `null` with nothing to say. */

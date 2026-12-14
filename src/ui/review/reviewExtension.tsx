@@ -176,6 +176,20 @@ function changedSubfieldMark(
   return <FieldChangeFlag change={c} field={field} />;
 }
 
+/** The rows that left, each with the id of the nearest row before it in the old list that is still here. */
+export function removedAfterSurvivor(
+  fromRows: readonly TableRow[],
+  to: ReadonlySet<string>,
+): { readonly row: TableRow; readonly after: string | null }[] {
+  const result: { row: TableRow; after: string | null }[] = [];
+  let after: string | null = null;
+  for (const row of fromRows) {
+    if (to.has(row._id)) after = row._id;
+    else result.push({ row, after });
+  }
+  return result;
+}
+
 /** The rows (records with an `_id`) of a table level. */
 function rowsOf(value: JsonValue): TableRow[] {
   return Array.isArray(value)
@@ -490,9 +504,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
       added,
       addedLabel: t('review.panel.rowAdded'),
       changedCells: proposedSide ? changedCellsOf(fromRows, toRows) : new Map(),
-      removedRows: proposedSide
-        ? fromRows.flatMap((row, index) => (to.has(row._id) ? [] : [{ row, index }]))
-        : [],
+      removedRows: proposedSide ? removedAfterSurvivor(fromRows, to) : [],
       note: removed > 0 ? t('review.panel.rowsRemoved', { count: removed }) : null,
     };
   };

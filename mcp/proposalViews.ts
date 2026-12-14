@@ -236,13 +236,13 @@ export function changeRow(c: Change, labels: ProposalLabels): Json {
   };
 }
 
-/** A change: state, target and values before and after (and conflict/lock, if any). */
 /** An edited merge decision (formatVersion 21): `edited: true` and the value that applies in place of `to`. */
 function editedView(p: Proposal, id: string): { edited?: true; editedValue?: JsonValue } {
   const value = p.decisions[id]?.value;
   return value === undefined ? {} : { edited: true, editedValue: value };
 }
 
+/** A change: state, target and values before and after (and conflict/lock, if any). */
 export function changeView(
   p: Proposal,
   c: Change,

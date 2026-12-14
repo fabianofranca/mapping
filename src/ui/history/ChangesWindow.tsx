@@ -305,7 +305,11 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       </span>
       {expanded && (
         <div class="changes-row-inline" data-changes-panel>
-          <ChangeInline changes={inline} readOnly={row.incoming !== undefined} />
+          <ChangeInline
+            changes={inline}
+            readOnly={row.incoming !== undefined}
+            names={row.incoming?.names}
+          />
         </div>
       )}
     </div>

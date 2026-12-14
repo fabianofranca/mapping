@@ -150,6 +150,8 @@ export interface ChangeRow {
     readonly changes: readonly Change[];
     readonly markingId: string | null;
     readonly entity: ReviewEntry['entity'];
+    /** The names the expanded panel reads (a removed item's name is in HEAD, not in the merged project). */
+    readonly names: ReviewNames;
   };
 }
 
@@ -375,6 +377,7 @@ function incomingRows(input: ChangesRowsInput): readonly ChangesRow[] {
         changes: entry.changeIds.flatMap((id) => byId.get(id) ?? []),
         markingId: entry.markingId,
         entity: entry.entity,
+        names,
       },
     });
   }

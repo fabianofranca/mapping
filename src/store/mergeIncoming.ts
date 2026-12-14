@@ -25,9 +25,19 @@ export interface MergeIncoming {
   readonly changes: readonly Change[];
 }
 
-/** The entities a conflict covers: `<entity>:<id>`. */
+/** The keys a conflict covers: `<entity>:<id>:<field>` for a field update, `<entity>:<id>` for the whole entity. */
+function changeKey(c: Change): string {
+  const whole = `${c.entity}:${c.entityId}`;
+  return c.kind === 'update' && c.field !== null ? `${whole}:${c.field}` : whole;
+}
+
 function coveredKeys(conflicts: Pick<Proposal, 'changes'>): ReadonlySet<string> {
-  return new Set(conflicts.changes.map((c) => `${c.entity}:${c.entityId}`));
+  return new Set(conflicts.changes.map(changeKey));
+}
+
+/** A change is covered by its own key or by a conflict on the whole entity. */
+function isCovered(covered: ReadonlySet<string>, c: Change): boolean {
+  return covered.has(changeKey(c)) || covered.has(`${c.entity}:${c.entityId}`);
 }
 
 /**
@@ -41,7 +51,7 @@ export function incomingChanges(
 ): readonly Change[] {
   const covered = conflicts === null ? null : coveredKeys(conflicts);
   return computeChanges(head, merged)
-    .filter((c) => covered === null || !covered.has(`${c.entity}:${c.entityId}`))
+    .filter((c) => covered === null || !isCovered(covered, c))
     .map((c) => ({ ...c, id: `${INCOMING_PREFIX}${c.id}` }));
 }
 

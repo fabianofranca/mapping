@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { computeChanges, createMarking, renameMarking } from '../../src/model';
+import {
+  computeChanges,
+  createMarking,
+  renameMarking,
+  setMarkingRect,
+} from '../../src/model';
 import {
   incomingChanges,
   incomingReviewProposal,
@@ -44,6 +49,17 @@ describe('incomingChanges', () => {
     const changes = incomingChanges(head, renamed, conflicts);
     expect(changes.some((c) => c.entityId === 'M1')).toBe(false);
     expect(changes.some((c) => c.entityId === 'M9')).toBe(true);
+  });
+
+  it('keeps what comes in on another field of an entity a conflict covers', () => {
+    const conflicts = {
+      changes: computeChanges(head, renameMarking(head, 'M1', 'Theirs')),
+    };
+    const rect = { x: 1100, y: 1100, width: 900, height: 900 };
+    const merged = setMarkingRect(renameMarking(head, 'M1', 'Theirs'), 'M1', rect);
+    const changes = incomingChanges(head, merged, conflicts);
+    expect(changes.some((c) => c.entityId === 'M1' && c.field === 'name')).toBe(false);
+    expect(changes.some((c) => c.entityId === 'M1' && c.field === 'rect')).toBe(true);
   });
 
   it('changes neither project', () => {

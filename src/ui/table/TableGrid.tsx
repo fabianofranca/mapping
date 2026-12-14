@@ -472,15 +472,22 @@ type ListedRow =
   | { readonly removed: false; readonly row: TableRow; readonly index: number }
   | { readonly removed: true; readonly row: TableRow };
 
-/** The shown rows with the removed ones (a review) back in the place they had; `index` is the position among the shown rows. */
-function listedRows(
+/** The shown rows with the removed ones (a review) back in the place they had: right after the row they followed. */
+export function listedRows(
   rows: readonly TableRow[],
   extra: TableRowsExtra | null,
 ): ListedRow[] {
   const result: ListedRow[] = rows.map((row, index) => ({ removed: false, row, index }));
-  const removed = extra?.removedRows ?? [];
-  for (const r of [...removed].sort((a, b) => a.index - b.index)) {
-    result.splice(Math.min(r.index, result.length), 0, { removed: true, row: r.row });
+  const placed = new Map<string | null, number>();
+  for (const r of extra?.removedRows ?? []) {
+    const anchor =
+      r.after === null
+        ? -1
+        : result.findIndex((x) => !x.removed && x.row._id === r.after);
+    // Several removed rows after the same row keep their order; an anchor that is gone sends it to the front.
+    const at = Math.max(anchor, -1) + 1 + (placed.get(r.after) ?? 0);
+    placed.set(r.after, (placed.get(r.after) ?? 0) + 1);
+    result.splice(at, 0, { removed: true, row: r.row });
   }
   return result;
 }

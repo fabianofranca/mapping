@@ -7,6 +7,7 @@ import {
   deletePage,
   renameContainer,
   mergeProjects,
+  removeMarking,
   renameMarking,
   renamePage,
   type Project,
@@ -628,6 +629,40 @@ describe('the merge filter: Only conflicts | All', () => {
     );
     fireEvent.click(filterButton('all'));
     expect(incomingGroup()).toBeNull();
+  });
+
+  it('a removed item expands inline with its own name, read from HEAD', async () => {
+    const base = sampleProject();
+    const ours = renameMarking(renameMarking(base, 'M1', 'Ours M1'), 'M4', 'Ours M4');
+    const theirs = removeMarking(
+      renameMarking(renameMarking(base, 'M1', 'Theirs M1'), 'M4', 'Theirs M4'),
+      'M3',
+    );
+    const result = mergeProjects(base, ours, theirs);
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    const history = fakeHistory();
+    history.spies.readHeadProject.mockResolvedValue(ours);
+    mocks.history = history;
+    const h = await openReviewHarness({ project: result.project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <ChangesWindow />
+      </EditorContext.Provider>,
+    );
+    fireEvent.click(filterButton('all'));
+    await flush();
+    const removed = incomingRows().find((r) => r.querySelector('[data-badge="removed"]'));
+    expect(removed).toBeDefined();
+    fireEvent.click(removed as HTMLElement);
+    const title = removed?.querySelector('.change-inline-title')?.textContent ?? '';
+    expect(title).toContain('Fechadura');
+    expect(title).not.toContain('Unnamed');
   });
 
   it('pt-BR: the filter and the group in Portuguese', async () => {

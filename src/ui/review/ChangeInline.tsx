@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import type { Change } from '../../model';
+import type { ReviewNames } from './changeText';
 import { DecisionControl } from './DecisionControl';
 import { DiffValue } from './DiffValue';
 import { changeTitle } from './changeText';
@@ -15,12 +16,16 @@ import { useDecidable, useDecide, useReviewNames } from './useReview';
 export function ChangeInline({
   changes,
   readOnly = false,
+  names: given,
 }: {
   readonly changes: readonly Change[];
   /** The rows of what a merge brings in directly (RV8): nothing to decide there. */
   readonly readOnly?: boolean;
+  /** The names to read when they are not the review's own (the incoming rows of a merge). */
+  readonly names?: ReviewNames;
 }) {
-  const names = useReviewNames();
+  const reviewNames = useReviewNames();
+  const names = given ?? reviewNames;
   const { review } = useEditor();
   const decidable = useDecidable() && !readOnly;
   const decide = useDecide();
