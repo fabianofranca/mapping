@@ -1,4 +1,4 @@
-# Library format requests — [Não lançado] (épico `epic/library-format-requests`, PR #0, MCP 0.129.0, schema unchanged, spec format 42 provisional)
+# Library format requests — [Não lançado] (épico `epic/library-format-requests`, PR #5260, MCP 0.129.0, schema unchanged, spec format 42 provisional)
 
 ## Alterado
 
