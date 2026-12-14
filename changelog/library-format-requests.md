@@ -3,3 +3,7 @@
 ## Alterado
 
 - Provisional entry: each phase adds its item here.
+
+## Corrigido
+
+- `search_components` and the Catalog no longer infer an emphasis from an `enum` of icon names or color roles: an enum whose key does not read as an emphasis field counts only when every option reads as an emphasis level (#5139).
