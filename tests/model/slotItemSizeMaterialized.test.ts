@@ -1,7 +1,13 @@
 // C2 (#5137, delivery #5128, decision 26): a carousel slot (`clip`, `itemSize`) in the materialized layout: the child
 // markings get the slot's inner width, their `hug` height measured at it, the overflow is intended.
 import { describe, expect, it } from 'vitest';
-import { approximateMeasurer, layoutAfterOperation, layoutTrees } from '../../src/model';
+import {
+  approximateMeasurer,
+  childrenOutOfTheirSlot,
+  createDrawingCache,
+  layoutAfterOperation,
+  layoutTrees,
+} from '../../src/model';
 import type { Project } from '../../src/model';
 import {
   addSized,
@@ -146,5 +152,45 @@ describe('`itemSize: "fill"` inside a `hug` slot', () => {
     expect(warnings.map((w) => w.text)).toContain(
       "Box: itemSize fill inside hug: using the child's size",
     );
+  });
+});
+
+// CL1 (#5300, P1): the pages of a pager go past the slot on its main axis on purpose, so neither the drawing check
+// (`component-overflow`) nor the "did not fit in the slot" check of the children flags them; a slot without
+// `itemSize` still does.
+describe('the overflow checks of a pager slot', () => {
+  const kids = ['LONG', 'S', 'SHORT'].map((id) => ({
+    id,
+    slot: undefined,
+    typeId: id === 'S' ? 'sized' : 'label',
+  }));
+  const outOf = (l: SizeLibrary): ReadonlySet<string> => {
+    const { project } = laid(l);
+    return childrenOutOfTheirSlot(project, l.catalog, 'B', approximateMeasurer, kids);
+  };
+  const overflow = (l: SizeLibrary): boolean => {
+    const { project } = laid(l);
+    return createDrawingCache()(project, l.catalog, approximateMeasurer, 0).get('B')!
+      .overflow;
+  };
+
+  it('no child is out of its slot and the drawing does not overflow', () => {
+    const l = lib(carousel('fill'));
+    expect([...outOf(l)]).toEqual([]);
+    expect(overflow(l)).toBe(false);
+  });
+
+  it('a number itemSize is the same', () => {
+    const l = lib(carousel(250));
+    expect([...outOf(l)]).toEqual([]);
+    expect(overflow(l)).toBe(false);
+  });
+
+  it('a row slot without itemSize still flags the children that end outside it', () => {
+    const l = lib(carousel(undefined, 100, { itemSize: undefined }), (c) => ({
+      ...c,
+      sizing: { width: 'hug', height: 'hug' },
+    }));
+    expect(outOf(l).size).toBeGreaterThan(0);
   });
 });

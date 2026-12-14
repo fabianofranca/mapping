@@ -265,6 +265,8 @@ interface SlotBox {
   readonly align: ResolvedSlotLayout['align'];
   /** The axes on which the slot takes its children's size (`hug`): its box there is not a limit for them. */
   readonly hug: { readonly x: boolean; readonly y: boolean };
+  /** The main axis of a slot with an `itemSize` (a pager): its pages add up to more than the area on purpose. */
+  readonly pagerAxis?: 'x' | 'y' | undefined;
   /** The children the geometry put in this slot, in sibling order (the new one goes after the last). */
   readonly kids: readonly Marking[];
 }
@@ -556,6 +558,7 @@ function slotBoxOf(
     hasSlot: true,
     align: layout.align,
     hug,
+    pagerAxis: pagerAxisOf(layout),
     kids: scene.kids.get(slotKey(slot)) ?? [],
   };
 }
@@ -607,6 +610,27 @@ function wholePixels(box: Rect, within: Rect): Rect | null {
 function hugRoom(slot: SlotBox, outer: Rect): Rect {
   const open = slot.kids.length === 0;
   const axis = (hug: boolean, o: number, a: number): number => (hug && open ? o : a);
+  const room = hugRoomBox(slot, outer, axis);
+  // A pager's pages go past the area on its main axis (decision 26 of #5128): only the cross axis is a limit.
+  if (slot.pagerAxis === 'x') return { ...room, x: -UNBOUNDED, width: 2 * UNBOUNDED };
+  if (slot.pagerAxis === 'y') return { ...room, y: -UNBOUNDED, height: 2 * UNBOUNDED };
+  return room;
+}
+
+/** The main axis of an `itemSize` slot (`x` of a `row`, `y` of a `column`); `undefined` without one. */
+function pagerAxisOf(layout: ResolvedSlotLayout): 'x' | 'y' | undefined {
+  if (layout.itemSize === undefined) return undefined;
+  if (layout.type === 'row') return 'x';
+  return layout.type === 'column' ? 'y' : undefined;
+}
+
+const UNBOUNDED = 1e9;
+
+function hugRoomBox(
+  slot: SlotBox,
+  outer: Rect,
+  axis: (hug: boolean, o: number, a: number) => number,
+): Rect {
   return {
     x: axis(slot.hug.x, outer.x, slot.area.x),
     y: axis(slot.hug.y, outer.y, slot.area.y),

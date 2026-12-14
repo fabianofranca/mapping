@@ -452,7 +452,10 @@ async function previewBatch(
     source: imageSourceOf(roots, location, resolved?.stored.id, result.imageFiles),
     operations: batch.length,
     proposal: resolved?.refs.ref(resolved.stored.id),
-    warning: drawn.warning,
+    warning:
+      [drawn.warning, ...result.layoutWarnings]
+        .filter((w): w is string => w !== undefined)
+        .join('; ') || undefined,
     revision: prepared.loaded.project.revision,
   };
 }
