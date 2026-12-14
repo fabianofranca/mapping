@@ -763,8 +763,10 @@ const SUM_RANGES: readonly string[] = ['all', 'before', 'through'];
  * `before` and `through`, literal; the `template` is a number expression read per row. Where it may stand (not
  * nested, a running range only in a `repeat` over the same `field`) is `sumScopeIssues`.
  */
-function checkSumExpr(value: Rec, path: string, out: Ctx): void {
+function checkSumExpr(value: Rec, path: string, check: Check, out: Ctx): void {
   checkKeys(value, ['$sum'], path, out);
+  if (check.tokenKind !== 'number' && !acceptsAnyValue(check))
+    return add(out, path, '$sum is only valid where a number is expected');
   const at = join(path, '$sum');
   const body = value.$sum;
   if (!isRecord(body)) return add(out, at, 'expected an object');
@@ -1021,7 +1023,7 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
     case '$join':
       return checkJoinExpr(value, path, out);
     case '$sum':
-      return checkSumExpr(value, path, out);
+      return checkSumExpr(value, path, check, out);
     case '$concat':
       checkKeys(value, ['$concat'], path, out);
       if (!Array.isArray(value.$concat)) return add(out, at, 'expected a list of parts');
@@ -3288,15 +3290,32 @@ function walkSums(
   if (!isRecord(node)) return;
   const own = tablesAround(node, tables);
   for (const [key, value] of Object.entries(node)) {
-    const here = join(at, key);
-    if ((key === '$sum' || key === '$join') && isRecord(value)) {
-      if (key === '$sum') sumPlaceIssues(value, here, nested, own, out);
-      for (const [inner, expr] of Object.entries(value))
-        walkSums(expr, join(here, inner), nested || inner === 'template', own, out);
-    } else {
-      walkSums(value, here, nested, own, out);
-    }
+    // Only a `repeat`'s `template` is bound to its row: its other keys do not see its table.
+    walkSumEntry(
+      key,
+      value,
+      join(at, key),
+      nested,
+      key === 'template' ? own : tables,
+      out,
+    );
   }
+}
+
+/** One entry of a node: a `$sum` or a `$join` body opens the `template` scope; anything else is walked as is. */
+function walkSumEntry(
+  key: string,
+  value: unknown,
+  here: string,
+  nested: boolean,
+  around: readonly string[],
+  out: ComponentIssue[],
+): void {
+  if ((key !== '$sum' && key !== '$join') || !isRecord(value))
+    return walkSums(value, here, nested, around, out);
+  if (key === '$sum') sumPlaceIssues(value, here, nested, around, out);
+  for (const [inner, expr] of Object.entries(value))
+    walkSums(expr, join(here, inner), nested || inner === 'template', around, out);
 }
 
 /** A `$sum` body's place: not nested, and a running `range` over a table an enclosing `repeat` reads. */

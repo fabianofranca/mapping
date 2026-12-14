@@ -104,6 +104,26 @@ describe('$sum: what the parser refuses', () => {
     expect(inWidth(sum({ range: { $field: 'r' } }))[0]).toMatch(`${AT}.$sum.range`);
   });
 
+  it('is only valid where a number is expected: not a color or a flag', () => {
+    const msg = '$sum is only valid where a number is expected';
+    expect(
+      errorsOf({ type: 'frame', width: 5, height: 5, fill: sum(), children: [] }),
+    ).toContain('template.children[0].fill: ' + msg);
+    expect(errorsOf({ type: 'frame', visible: sum(), children: [] })[0]).toMatch(msg);
+  });
+
+  it('a running `range` in a `repeat` key other than its `template` is an error', () => {
+    const errors = errorsOf({
+      type: 'repeat',
+      field: 'slices',
+      gap: sum({ range: 'before' }),
+      template: ring(1),
+    });
+    expect(errors).toEqual([
+      'template.children[0].gap.$sum: range "before" needs a repeat over "slices"',
+    ]);
+  });
+
   it('refuses `before` and `through` outside a `repeat`, at the `$sum` path', () => {
     for (const range of ['before', 'through'])
       expect(inWidth(sum({ range }))).toEqual([
