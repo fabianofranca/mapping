@@ -9,7 +9,7 @@ import { ChangeBadge, badgeKindOf } from './ChangeBadge';
 import { ChangeInline } from './ChangeInline';
 import { markType } from './ChangePopover';
 import { isMergeProposal, specializationUsage } from './mergeText';
-import { changeSummary, changeTitle, targetName } from './changeText';
+import { changeSummary, changeTitle, targetName, type ReviewNames } from './changeText';
 import { LevelCounts } from './ProposalRow';
 import { DecisionMark } from './DecisionMark';
 import { useDecidable, useReviewNames, useReviewNavigate } from './useReview';
@@ -22,6 +22,28 @@ import { useDecidable, useReviewNames, useReviewNavigate } from './useReview';
 /** Rows drawn at once (a large import can have hundreds). */
 const MAX_ROWS = 60;
 
+/** How many markings use a library a merge proposal changes (decision 22); `null` for any other change. */
+function usageOf(names: ReviewNames, change: Change): number | null {
+  return change.entity === 'specialization' && isMergeProposal(names.proposal)
+    ? specializationUsage(names.current, change.entityId)
+    : null;
+}
+
+function usageText(usage: number): string {
+  return usage === 1
+    ? t('review.merge.usedByOne')
+    : t('review.merge.usedBy', { count: usage });
+}
+
+function rowLabel(title: string, expanded: boolean, invalid: boolean): string {
+  return [
+    t(expanded ? 'tree.collapse' : 'tree.expand', { name: title }),
+    invalid ? t('review.mark.invalid') : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export function OtherChangeRow({ change }: { readonly change: Change }) {
   const names = useReviewNames();
   const { review } = useEditor();
@@ -32,10 +54,7 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
   const type = markType({ change, field, part: false });
   // A library change of a merge proposal says how many markings of the current project use it
   // (decision 22); the count is memoized on the project, not computed per row.
-  const usage =
-    change.entity === 'specialization' && isMergeProposal(names.proposal)
-      ? specializationUsage(names.current, change.entityId)
-      : null;
+  const usage = usageOf(names, change);
   const title = changeTitle(names, change);
   // The change is part of the invalid set that blocks applying: the row says so, in its name too.
   const invalid = review.derived.invalid.value.changeIds.has(change.id);
@@ -52,12 +71,7 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
         type="button"
         class="other-change-main"
         aria-expanded={expanded}
-        aria-label={[
-          t(expanded ? 'tree.collapse' : 'tree.expand', { name: title }),
-          invalid ? t('review.mark.invalid') : null,
-        ]
-          .filter(Boolean)
-          .join(', ')}
+        aria-label={rowLabel(title, expanded, invalid)}
         onClick={() => setExpanded(!expanded)}
       >
         {decidable && <DecisionMark state={state} />}
@@ -66,11 +80,7 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
           <span class="other-change-title">{title}</span>
           <span class="other-change-summary muted">{changeSummary(names, change)}</span>
           {usage !== null && (
-            <span class="other-change-usage muted">
-              {usage === 1
-                ? t('review.merge.usedByOne')
-                : t('review.merge.usedBy', { count: usage })}
-            </span>
+            <span class="other-change-usage muted">{usageText(usage)}</span>
           )}
         </span>
         <span class="row-chevron" aria-hidden="true">

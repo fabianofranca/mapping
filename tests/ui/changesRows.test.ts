@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  addAnnotation,
   changeType,
+  createMarking,
   deletePage,
   moveRootsToPage,
   renameMarking,
@@ -23,7 +25,7 @@ import {
 import { changeSummary, changeTitle } from '../../src/ui/review/changeText';
 import { joinParts } from '../../src/ui/review/format';
 import { propose } from '../model/proposalFixtures';
-import { pagesProject } from '../store/pageHarness';
+import { pagesProject, rectOf } from '../store/pageHarness';
 
 // The rows and the header texts of the Changes window (stage #4338, HC4, decisions 19 and 20).
 
@@ -150,6 +152,23 @@ describe('changesRows', () => {
       joinParts([changeTitle(names, change), changeSummary(names, change)]),
     );
     expect(row?.kind === 'change' && row.type).toBe('changed');
+  });
+
+  it('a marking and its annotation are one row (D21)', () => {
+    const base = pagesProject();
+    const layerId = base.layers[0]?.id ?? '';
+    let after = createMarking(base, {
+      id: 'MX',
+      containerId: 'I3',
+      rect: rectOf(200, 200, 50, 50),
+    });
+    after = addAnnotation(after, { id: 'AX', markingId: 'MX', layerId, name: 'Note' });
+    const { rows, proposal } = rowsFor(base, after);
+    const mine = proposal.changes.filter((c) => c.markingId === 'MX');
+    expect(mine.length).toBeGreaterThan(1);
+    const changeRows = rows.filter((r) => r.kind === 'change');
+    expect(changeRows).toHaveLength(1);
+    expect(changeRows[0]?.kind === 'change' && changeRows[0].type).toBe('created');
   });
 
   it('lists a deleted page after the others, tagged, then Other changes last', () => {

@@ -38,32 +38,39 @@ type Draft = {
 
 const ITEM_ENTITIES: ReadonlySet<ChangeEntity> = new Set(['marking', 'arrow']);
 
-/** The entries of a proposal (or of any list of changes), in the order of the first change of each. */
-export function reviewEntries(p: Pick<Proposal, 'changes'>): readonly ReviewEntry[] {
+/** The marking ids that have a change of their own (marking / arrow): their annotations and the like join them. */
+function itemIds(changes: readonly Change[]): Set<string> {
   const items = new Set<string>();
-  for (const c of p.changes) {
+  for (const c of changes) {
     if (ITEM_ENTITIES.has(c.entity) && c.markingId !== null) items.add(c.markingId);
   }
+  return items;
+}
+
+function newDraft(c: Change, key: string, onItem: boolean): Draft {
+  const isItem = ITEM_ENTITIES.has(c.entity) && c.markingId !== null;
+  return {
+    key,
+    entity: onItem && !isItem ? 'marking' : c.entity,
+    entityId: onItem ? (c.markingId as string) : c.entityId,
+    markingId: c.markingId,
+    imageId: c.imageId,
+    kinds: new Set(),
+    own: null,
+    changeIds: [],
+  };
+}
+
+/** The entries of a proposal (or of any list of changes), in the order of the first change of each. */
+export function reviewEntries(p: Pick<Proposal, 'changes'>): readonly ReviewEntry[] {
+  const items = itemIds(p.changes);
   const drafts = new Map<string, Draft>();
   for (const c of p.changes) {
-    const isItem = ITEM_ENTITIES.has(c.entity) && c.markingId !== null;
     const onItem = c.markingId !== null && items.has(c.markingId);
     const key = onItem ? `item:${c.markingId}` : `${c.entity}:${c.entityId}`;
-    let d = drafts.get(key);
-    if (d === undefined) {
-      d = {
-        key,
-        entity: onItem ? (isItem ? c.entity : 'marking') : c.entity,
-        entityId: onItem ? (c.markingId as string) : c.entityId,
-        markingId: c.markingId,
-        imageId: c.imageId,
-        kinds: new Set(),
-        own: null,
-        changeIds: [],
-      };
-      drafts.set(key, d);
-    }
-    if (isItem) {
+    const d = drafts.get(key) ?? newDraft(c, key, onItem);
+    drafts.set(key, d);
+    if (ITEM_ENTITIES.has(c.entity) && c.markingId !== null) {
       d.entity = c.entity;
       d.own = c.kind;
     }
@@ -109,6 +116,24 @@ export function entryCount(p: Pick<Proposal, 'changes'>): number {
 
 const SET_LABELS = new WeakMap<Project, ReadonlyMap<string, string>>();
 
+function typeSetLabels(
+  type: {
+    readonly fields: readonly {
+      type: string;
+      set?: string;
+      key: string;
+      label?: string;
+    }[];
+  },
+  labels: Map<string, string>,
+): void {
+  for (const f of type.fields) {
+    if (f.type === 'tagSet' && f.set !== undefined && !labels.has(f.set)) {
+      labels.set(f.set, f.label ?? f.key);
+    }
+  }
+}
+
 /** The label of each tag set, taken from the `tagSet` field that cites it (label, else field key). */
 function setLabelsOf(p: Project): ReadonlyMap<string, string> {
   const cached = SET_LABELS.get(p);
@@ -116,12 +141,7 @@ function setLabelsOf(p: Project): ReadonlyMap<string, string> {
   const labels = new Map<string, string>();
   for (const s of p.specializations) {
     for (const layer of s.spec?.layers ?? []) {
-      for (const type of layer.annotationTypes) {
-        for (const f of type.fields) {
-          if (f.type === 'tagSet' && !labels.has(f.set))
-            labels.set(f.set, f.label ?? f.key);
-        }
-      }
+      for (const type of layer.annotationTypes) typeSetLabels(type, labels);
     }
   }
   SET_LABELS.set(p, labels);

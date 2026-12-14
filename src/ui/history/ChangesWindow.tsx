@@ -415,12 +415,13 @@ function ChangesList({ names }: { readonly names: Names }) {
 }
 
 function ChangesBody() {
-  const { review, open } = useEditor();
+  const { open } = useEditor();
   const names = useReviewNames();
   const history = open.history;
   // The header counts entries (D21), not changes: a marking and its annotations are one.
   const entries = useMemo(
     () => (names ? reviewEntries(names.proposal) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names` follows `names.proposal`
     [names?.proposal],
   );
   const total = entries.length;
