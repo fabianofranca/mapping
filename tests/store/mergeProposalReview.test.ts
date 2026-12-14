@@ -109,3 +109,12 @@ describe('review of a merge proposal', () => {
     expect(Object.keys(disk.decisions)).toHaveLength(2);
   });
 });
+
+describe('a merge proposal and the Proposals window counts (stage #5229, D27)', () => {
+  it('is never fresh but stays openable', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openHarness({ project, proposals: [proposal] });
+    expect(h.review.derived.freshIds.value).toEqual([]);
+    expect(h.review.open('MERGE').ok).toBe(true);
+  });
+});

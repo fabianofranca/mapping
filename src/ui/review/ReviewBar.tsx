@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import { effectiveFilters, hasActiveFilters } from '../../model';
+import { effectiveFilters, hasActiveFilters, type ReviewTarget } from '../../model';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
@@ -11,11 +11,12 @@ import { useProjectHistory } from '../history/useMergeInProgress';
 import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
-import { MergeApplyButton } from './MergeApplyButton';
+import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { reviewOrigin } from './reviewOrigin';
 import { ProgressBar } from './ReviewLevels';
 import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
@@ -26,6 +27,7 @@ import {
   useDecideVisible,
   useShowProblem,
 } from './useReview';
+import { useReviewCommands } from './useReviewCommands';
 
 // Review mode strip (HANDOFF-PROPOSALS 5.2, ReviewBar): REVIEW badge, title,
 // source, progress, counts and the four actions (Reject all changes, Accept all changes, Apply
@@ -52,6 +54,70 @@ function Stat({
       <b>{value}</b>
       <span class={compact ? 'visually-hidden' : 'review-stat-label'}>{label}</span>
     </span>
+  );
+}
+
+/** The counts of a merge review: conflicts without a side, ours, theirs and edited (Edit comes later: 0). */
+function MergeStats({ narrow }: { readonly narrow: boolean }) {
+  const { review } = useEditor();
+  const c = review.derived.counts.value;
+  const none = Math.max(0, c.conflicts - c.ours - c.theirs);
+  return (
+    <>
+      <Stat
+        label={t('review.merge.count.none')}
+        value={none}
+        compact={narrow}
+        warn={none > 0}
+      >
+        <DecisionMark state="undecided" decorative />
+      </Stat>
+      <Stat label={t('review.merge.count.ours')} value={c.ours} compact={narrow}>
+        <Icon name="merge" />
+      </Stat>
+      <Stat label={t('review.merge.count.theirs')} value={c.theirs} compact={narrow}>
+        <Icon name="merge" />
+      </Stat>
+      <Stat label={t('review.merge.count.edited')} value={0} compact={narrow}>
+        <Icon name="note" />
+      </Stat>
+    </>
+  );
+}
+
+/** "All ours" / "All theirs": decide every conflict of the whole merge, in one decision. */
+function MergeBulk({ open }: { readonly open: boolean }) {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  const decideAll = (state: 'accepted' | 'rejected'): void => {
+    const targets = [...review.derived.conflictIds.value].map((id): ReviewTarget => ({
+      level: 'change',
+      id,
+    }));
+    void review.decideMany(targets, state).then((result) => {
+      if (result && !result.ok) report(result.error);
+    });
+  };
+  const disabled = !open || review.derived.conflictIds.value.size === 0;
+  return (
+    <>
+      <Button
+        data-merge-all="ours"
+        title={t('review.merge.allOursTip')}
+        disabled={disabled}
+        onClick={() => decideAll('rejected')}
+      >
+        {t('review.merge.allOurs')}
+      </Button>
+      <Button
+        data-merge-all="theirs"
+        title={t('review.merge.allTheirsTip')}
+        disabled={disabled}
+        onClick={() => decideAll('accepted')}
+      >
+        {t('review.merge.allTheirs')}
+      </Button>
+    </>
   );
 }
 
@@ -137,6 +203,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     history !== null &&
     p.status === 'open' &&
     history.mergeInProgress.value?.proposalId === p.id;
+  const merge = reviewOrigin(p) === 'merge';
   const counts = d.counts.value;
   const filtered = hasActiveFilters(
     effectiveFilters(review.filters.value, session.perspective.id.value),
@@ -151,7 +218,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     : t('review.rejectAll');
   const bulkDisabled = !open || (filtered && shown === 0);
 
-  const bulk = compact ? (
+  const bulk = merge ? (
+    <MergeBulk open={open} />
+  ) : compact ? (
     <MenuPopover label={t('review.bulk')} buttonLabel={t('review.bulkName')}>
       <Button
         role="menuitem"
@@ -220,36 +289,42 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         {decidable && (
           <div class="review-bar-stats">
             <ProgressBar summary={counts} />
-            <Stat
-              label={t('review.count.undecided')}
-              value={counts.undecided}
-              compact={narrow}
-            >
-              <DecisionMark state="undecided" decorative />
-            </Stat>
-            <Stat
-              label={t('review.count.accepted')}
-              value={counts.accepted}
-              compact={narrow}
-            >
-              <DecisionMark state="accepted" decorative />
-            </Stat>
-            <Stat
-              label={t('review.count.rejected')}
-              value={counts.rejected}
-              compact={narrow}
-            >
-              <DecisionMark state="rejected" decorative />
-            </Stat>
-            {counts.conflicts > 0 && (
-              <Stat
-                label={t('review.count.conflicts')}
-                value={counts.conflicts}
-                compact={narrow}
-                warn
-              >
-                <Icon name="warning" />
-              </Stat>
+            {merge ? (
+              <MergeStats narrow={narrow} />
+            ) : (
+              <>
+                <Stat
+                  label={t('review.count.undecided')}
+                  value={counts.undecided}
+                  compact={narrow}
+                >
+                  <DecisionMark state="undecided" decorative />
+                </Stat>
+                <Stat
+                  label={t('review.count.accepted')}
+                  value={counts.accepted}
+                  compact={narrow}
+                >
+                  <DecisionMark state="accepted" decorative />
+                </Stat>
+                <Stat
+                  label={t('review.count.rejected')}
+                  value={counts.rejected}
+                  compact={narrow}
+                >
+                  <DecisionMark state="rejected" decorative />
+                </Stat>
+                {counts.conflicts > 0 && (
+                  <Stat
+                    label={t('review.count.conflicts')}
+                    value={counts.conflicts}
+                    compact={narrow}
+                    warn
+                  >
+                    <Icon name="warning" />
+                  </Stat>
+                )}
+              </>
             )}
           </div>
         )}
@@ -275,6 +350,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                 </span>
               )}
               {bulk}
+              {merge && history !== null && <MergeDiscard history={history} />}
               {mergeApply ? (
                 <MergeApplyButton
                   onApplied={() => setCommitting(true)}

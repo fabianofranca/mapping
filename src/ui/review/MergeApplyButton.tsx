@@ -1,5 +1,7 @@
 import { t } from '../../i18n';
+import type { GitHistory } from '../../store/gitHistory';
 import { Button } from '../controls';
+import { DiscardMergeButton } from '../history/MergeInProgressNotice';
 import { Icon } from '../icons';
 
 // "Apply and commit…" (stage #4763, GW5, decision 30): in the review of the merge proposal that the
@@ -42,5 +44,20 @@ export function MergeApplyButton({
       <Icon name="check" />
       {t('review.applyCommit')}
     </Button>
+  );
+}
+
+/**
+ * What the bar adds for the merge in progress: Discard merge for the app's own merge, and for a merge
+ * started in the terminal the way to abort it there (the app never discards it).
+ */
+export function MergeDiscard({ history }: { readonly history: GitHistory }) {
+  const merge = history.mergeInProgress.value;
+  if (merge === null) return null;
+  if (merge.ownMerge) return <DiscardMergeButton history={history} />;
+  return (
+    <span class="review-bar-note" data-merge-terminal-help>
+      {t('history.mergeNotice.terminal')}
+    </span>
   );
 }

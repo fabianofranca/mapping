@@ -15,13 +15,14 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
+import { MergeSide } from './MergeSide';
 import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
 import type { FieldChangeIndex } from '../../store/derived';
-import { useDecidable, useReviewNames, useReviewOrigin } from './useReview';
+import { useDecidable, useDecide, useReviewNames, useReviewOrigin } from './useReview';
 
 // A changed field of the Details in review (stage #5229, RV3, D5 and D14): the field has a warning
 // background and a left bar (CSS, on the cell that holds the `.field-change` element); a click on
@@ -209,6 +210,31 @@ function closedReason(
   return t('review.closedReason');
 }
 
+/** Ours | Theirs of a conflicting field of a merge: Ours keeps the current value, Theirs takes the other. */
+function MergeFieldDecision({
+  change,
+  field,
+  names,
+}: {
+  readonly change: Change;
+  readonly field: string;
+  readonly names: ReviewNames;
+}) {
+  const { review } = useEditor();
+  const decide = useDecide();
+  const situation = review.derived.situation.value.get(change.id);
+  if (situation?.conflict !== true) return null;
+  const subject = { change, field, part: false } as const;
+  return (
+    <MergeSide
+      value={names.proposal.decisions[change.id]?.state ?? null}
+      name={markFieldLabel(names, subject)}
+      disabled={names.proposal.status !== 'open' || situation.applied}
+      onDecide={(state) => decide({ level: 'change', id: change.id }, state)}
+    />
+  );
+}
+
 /** The panel under the field: the previous value and, in an agent proposal, the decision. */
 function FieldChangePanel({
   change,
@@ -235,6 +261,9 @@ function FieldChangePanel({
       {sketch && <RectSketch {...sketch} />}
       {origin === 'agent' && decidable && (
         <AgentDecision change={change} subject={subject} names={names} />
+      )}
+      {origin === 'merge' && decidable && (
+        <MergeFieldDecision change={change} field={field} names={names} />
       )}
     </div>
   );

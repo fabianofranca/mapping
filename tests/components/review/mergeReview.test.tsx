@@ -151,9 +151,9 @@ describe('the decision of a conflicting field', () => {
     return { h, pop: rv3OpenField() };
   }
 
-  // per-field merge control: stage #5229 D13 (Take theirs / Keep ours and the Ours / Base /
-  // Theirs rows came back as the field's panel; for now a merge shows only the previous value).
-  it('a conflicting field of a merge shows only its previous value, with no per-field decision', async () => {
+  // The per-field control of a merge is Ours | Theirs (stage #5229 RV6, `mergeSide.test.tsx`), not
+  // accept/reject: the panel shows the previous value and no Take theirs / Keep ours buttons.
+  it('a conflicting field of a merge shows its previous value and no accept/reject buttons', async () => {
     const { pop } = await openName();
     expect(pop.querySelector('.field-change-before del')?.textContent).not.toBe('');
     expect(within(pop).queryByRole('button', { name: /: Name$/ })).toBeNull();

@@ -1251,6 +1251,9 @@ export interface ReviewCounts {
   /** Accepted and awaiting application ("5 accepted awaiting application"). */
   readonly acceptedPending: number;
   readonly conflicts: number;
+  /** Conflicts decided as ours (`rejected`) and as theirs (`accepted`): the sides of a merge review. */
+  readonly ours: number;
+  readonly theirs: number;
   /** Reviewed by the agent and still undecided (the "Reviewed" mark). */
   readonly revised: number;
 }
@@ -1526,6 +1529,8 @@ const NO_COUNTS: ReviewCounts = {
   applied: 0,
   acceptedPending: 0,
   conflicts: 0,
+  ours: 0,
+  theirs: 0,
   revised: 0,
 };
 const NO_INVALID = { changeIds: NO_ID_SET, related: NO_ID_SET };
@@ -1537,9 +1542,13 @@ const conflictCache = new WeakMap<
   { project: Project; applied: ProposalApplied; ids: ReadonlySet<string> }
 >();
 
-/** Open proposal that nobody decided on, annotated or saw. */
+/**
+ * Open proposal that nobody decided on, annotated or saw. A merge proposal is never new: it is reached from
+ * the merge notice and History, not from the Proposals window (stage #5229, D27).
+ */
 function isFresh(p: Proposal, seen: ReadonlySet<string>): boolean {
   return (
+    p.merge === undefined &&
     p.status === 'open' &&
     Object.keys(p.decisions).length === 0 &&
     p.notes.length === 0 &&
@@ -1559,6 +1568,21 @@ function conflictsOf(p: Proposal, project: Project): ReadonlySet<string> {
   }
   conflictCache.set(p.changes, { project, applied: p.applied, ids });
   return ids;
+}
+
+/** How many conflicts are decided as ours (`rejected`) and as theirs (`accepted`). */
+function conflictSides(
+  p: Proposal | null,
+  conflicts: ReadonlySet<string>,
+): { readonly ours: number; readonly theirs: number } {
+  let ours = 0;
+  let theirs = 0;
+  for (const id of conflicts) {
+    const state = p?.decisions[id]?.state;
+    if (state === 'rejected') ours += 1;
+    else if (state === 'accepted') theirs += 1;
+  }
+  return { ours, theirs };
 }
 
 /** The `people` option of the settles (stage #4752): the session's names, or nothing without them. */
@@ -1735,7 +1759,9 @@ export function createReviewDerived(
   const counts = computed((): ReviewCounts => {
     const p = progress.value;
     if (!p) return NO_COUNTS;
+    const sides = conflictSides(proposal.value, conflictIds.value);
     return {
+      ...sides,
       total: p.total,
       undecided: p.undecided,
       accepted: p.accepted,

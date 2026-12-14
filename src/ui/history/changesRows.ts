@@ -5,6 +5,7 @@ import {
   type ChangeType,
   type EntryKind,
   type Project,
+  type ProposalDecisions,
   type ReviewEntry,
 } from '../../model';
 import type { PageChanges } from '../../store/changePages';
@@ -29,6 +30,46 @@ import { commitSummary } from './commitSummary';
 export const OTHER_KEY = 'other:';
 /** The key of the canvas group inside a page. */
 const CANVAS = 'canvas';
+/** The key of the Conflicts group of a merge review, above the pages. */
+export const CONFLICTS_KEY = 'conflicts:';
+
+/**
+ * The state of a row of a merge review (stage #5229, RV6, D13, D37): the side its conflicts took
+ * (`ours` is rejected, `theirs` is accepted), `none` when one still has no side, `mixed` when they differ.
+ */
+export type MergeSide = 'none' | 'ours' | 'theirs' | 'mixed';
+
+/** What a merge review hands in: which changes conflict and what was decided. */
+export interface MergeStates {
+  readonly conflictIds: ReadonlySet<string>;
+  readonly decisions: ProposalDecisions;
+}
+
+const SIDE_OF = { accepted: 'theirs', rejected: 'ours' } as const;
+
+/**
+ * The state of a row from the ids of the changes under it: only the conflicts count. `null` with no
+ * conflict under the row; `none` as soon as one lacks a side; the common side, or `mixed` when they differ.
+ */
+export function mergeSideOf(
+  ids: readonly string[],
+  merge: MergeStates,
+): MergeSide | null {
+  const sides = new Set<MergeSide>();
+  for (const id of ids) {
+    if (!merge.conflictIds.has(id)) continue;
+    const state = merge.decisions[id]?.state;
+    sides.add(state === undefined ? 'none' : SIDE_OF[state]);
+  }
+  if (sides.size === 0) return null;
+  if (sides.has('none')) return 'none';
+  return sides.size === 1 ? ([...sides][0] ?? 'none') : 'mixed';
+}
+
+/** The word of a state badge: No side, Ours, Theirs or Mixed. */
+export function mergeSideText(side: MergeSide): string {
+  return t(`history.changes.side.${side}`);
+}
 
 export interface PageRow {
   readonly kind: 'page';
@@ -41,6 +82,8 @@ export interface PageRow {
   /** The proposed project lacks the page: it is listed after the others, with the tag. */
   readonly deleted: boolean;
   readonly expanded: boolean;
+  /** A merge review only: the state of the conflicts under the page. */
+  readonly side?: MergeSide;
 }
 
 export interface ContainerRow {
@@ -51,6 +94,18 @@ export interface ContainerRow {
   readonly name: string;
   readonly count: number;
   readonly expanded: boolean;
+  readonly side?: MergeSide;
+}
+
+/** The group of the conflicting entries of a merge review (D15), above the pages. */
+export interface ConflictsRow {
+  readonly kind: 'conflicts';
+  readonly key: string;
+  readonly depth: 0;
+  readonly name: string;
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly side?: MergeSide;
 }
 
 export interface ChangeRow {
@@ -73,9 +128,11 @@ export interface ChangeRow {
   readonly isItem: boolean;
   /** One line: `joinParts([changeTitle, changeSummary])`. */
   readonly text: string;
+  /** A merge review only: the side of the entry's conflicts; absent when none conflicts. */
+  readonly side?: MergeSide;
 }
 
-export type ChangesRow = PageRow | ContainerRow | ChangeRow;
+export type ChangesRow = PageRow | ContainerRow | ConflictsRow | ChangeRow;
 
 export interface ChangesRowsInput {
   readonly names: ReviewNames;
@@ -87,6 +144,8 @@ export interface ChangesRowsInput {
   readonly types: ReadonlyMap<string, ChangeType>;
   /** Keys of the collapsed page and container rows. */
   readonly collapsed: ReadonlySet<string>;
+  /** A merge review: the conflicts and decisions, for the Conflicts group and the state badges. */
+  readonly merge?: MergeStates;
 }
 
 interface PageGroup {
@@ -150,6 +209,15 @@ function entryText(input: ChangesRowsInput, c: Change, entry: ReviewEntry): stri
   return joinParts([head, changesCountText(entry.changeIds.length)]);
 }
 
+/** The `side` field of a row over `ids`, or nothing outside a merge review (or with no conflict under it). */
+function sideOf(
+  input: ChangesRowsInput,
+  ids: readonly string[],
+): { readonly side?: MergeSide } {
+  const side = input.merge ? mergeSideOf(ids, input.merge) : null;
+  return side === null ? {} : { side };
+}
+
 function changeRow(
   group: PageGroup,
   c: Change,
@@ -170,6 +238,7 @@ function changeRow(
     changeIds: entry.changeIds,
     isItem: entry.entity === 'marking' || entry.entity === 'arrow',
     text: entryText(input, c, entry),
+    ...sideOf(input, entry.changeIds),
   };
 }
 
@@ -201,14 +270,64 @@ function bucket(
   return { own, containers };
 }
 
+/** The Conflicts group of a merge review: its row, then one row per conflicting entry (D15). */
+function conflictRows(
+  input: ChangesRowsInput,
+  entries: ReadonlyMap<string, ReviewEntry>,
+): readonly ChangesRow[] {
+  const merge = input.merge;
+  if (!merge) return [];
+  const group: PageGroup = {
+    key: CONFLICTS_KEY,
+    pageId: null,
+    name: t('history.changes.conflicts'),
+    deleted: false,
+    ids: [],
+  };
+  const seen = new Set<string>();
+  const rows: ChangeRow[] = [];
+  for (const c of input.names.proposal.changes) {
+    const entry = entries.get(c.id);
+    if (!entry || seen.has(entry.key)) continue;
+    seen.add(entry.key);
+    if (entry.changeIds.some((id) => merge.conflictIds.has(id))) {
+      rows.push(changeRow(group, c, entry, 1, input));
+    }
+  }
+  if (rows.length === 0) return [];
+  const expanded = !input.collapsed.has(CONFLICTS_KEY);
+  const head: ConflictsRow = {
+    kind: 'conflicts',
+    key: CONFLICTS_KEY,
+    depth: 0,
+    name: group.name,
+    count: rows.length,
+    expanded,
+    ...sideOf(
+      input,
+      rows.flatMap((r) => r.changeIds),
+    ),
+  };
+  return expanded ? [head, ...rows] : [head];
+}
+
+/** The changes of every entry under a container: the ids its state is read from. */
+function idsOfEntries(
+  changes: readonly Change[],
+  entries: ReadonlyMap<string, ReviewEntry>,
+): readonly string[] {
+  return changes.flatMap((c) => entries.get(c.id)?.changeIds ?? [c.id]);
+}
+
 /**
- * The flat rows of the tree: a page row, the page's own changes, then each container with its
- * changes (the canvas last). A collapsed page or container hides everything under it.
+ * The flat rows of the tree: in a merge review the Conflicts group first, then a page row, the
+ * page's own changes, then each container with its changes (the canvas last). A collapsed page or
+ * container hides everything under it.
  */
 export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
   const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
   const entries = entryOfChange(input.names.proposal);
-  const rows: ChangesRow[] = [];
+  const rows: ChangesRow[] = [...conflictRows(input, entries)];
   for (const group of pageGroups(input)) {
     const expanded = !input.collapsed.has(group.key);
     rows.push({
@@ -222,6 +341,7 @@ export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
       ).size,
       deleted: group.deleted,
       expanded,
+      ...sideOf(input, group.ids),
     });
     if (!expanded) continue;
     const { own, containers } = bucket(group, byId, entries);
@@ -244,6 +364,7 @@ export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
         name: id === CANVAS ? t('review.level.canvas') : imageName(input.names, id),
         count: changes.length,
         expanded: open,
+        ...sideOf(input, idsOfEntries(changes, entries)),
       });
       if (open) {
         for (const c of changes) {

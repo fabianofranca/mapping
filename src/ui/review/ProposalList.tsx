@@ -10,6 +10,7 @@ import { useEditor } from '../EditorContext';
 import { Icon } from '../icons';
 import { Notice } from '../Notice';
 import { ProposalRow } from './ProposalRow';
+import { reviewOrigin } from './reviewOrigin';
 import { concludedText } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
@@ -83,7 +84,10 @@ export function ProposalList({ onHelp, onScan }: ProposalListProps) {
   // Where the deleted row was: a single owner for focus (the dialog's `returnFocus`, which
   // closes after the action, already without the row; stage 8, F2).
   const removedAt = useRef(0);
-  const rows = review.derived.rows.value;
+  // A merge proposal is not listed (stage #5229, D27): the merge notice and History reach it.
+  const rows = review.derived.rows.value.filter(
+    (r) => reviewOrigin(r.proposal) !== 'merge',
+  );
   const problems = session.proposals.problems.value;
 
   const open = rows.filter(isOpen);

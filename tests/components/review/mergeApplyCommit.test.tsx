@@ -113,7 +113,7 @@ describe('Apply and commit…', () => {
     connect(MERGE);
     await open(null);
     const button = applyCommit() as HTMLButtonElement;
-    expect(button.textContent).toContain('Apply and commit…');
+    expect(button.textContent).toContain('Conclude merge…');
     expect(button.disabled).toBe(true);
     expect(button.title).toContain('Decide every conflict first');
     expect(plainApply()).toBeNull();
@@ -178,6 +178,17 @@ describe('Apply and commit…', () => {
     locale.value = 'pt-BR';
     connect(MERGE);
     await open('accepted');
-    expect(applyCommit()?.textContent).toContain('Aplicar e commitar…');
+    expect(applyCommit()?.textContent).toContain('Concluir mesclagem…');
+  });
+
+  it("shows Discard merge in the bar only for the app's own merge", async () => {
+    connect(MERGE);
+    await open(null, true);
+    expect(document.querySelector('[data-merge-discard]')).not.toBeNull();
+    cleanup();
+    connect({ ...MERGE, ownMerge: false, proposalId: null });
+    await open(null, true);
+    expect(document.querySelector('[data-merge-discard]')).toBeNull();
+    expect(document.querySelector('[data-merge-terminal-help]')).not.toBeNull();
   });
 });

@@ -100,6 +100,12 @@ export const historyEnUS = {
   'history.changes.newInCommit': 'New in this commit',
   'history.changes.new': 'New',
   'history.changes.empty': 'No changes in the project.',
+  // The Changes window of a merge review (stage #5229, RV6, D15, D37)
+  'history.changes.conflicts': 'Conflicts',
+  'history.changes.side.none': 'No side',
+  'history.changes.side.ours': 'Ours',
+  'history.changes.side.theirs': 'Theirs',
+  'history.changes.side.mixed': 'Mixed',
   'history.changes.noParent':
     "This commit's parent cannot be read, so there is nothing to compare.",
   // The branch strip and New branch (stage #4763, GW2)
@@ -277,6 +283,7 @@ export const historyEnUS = {
   'history.mergeNotice.text':
     'The files are already merged. Commit the merge to conclude it, or discard it to go back.',
   'history.mergeNotice.commit': 'Commit merge…',
+  'history.mergeNotice.review': 'Review merge',
   'history.mergeNotice.discard': 'Discard merge',
   'history.mergeNotice.confirmTitle': 'Discard the merge?',
   'history.mergeNotice.confirmText': 'Edits made since the merge started are lost.',
@@ -558,6 +565,11 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.changes.newInCommit': 'Novo neste commit',
   'history.changes.new': 'Novo',
   'history.changes.empty': 'Nenhuma alteração no projeto.',
+  'history.changes.conflicts': 'Conflitos',
+  'history.changes.side.none': 'Sem escolha',
+  'history.changes.side.ours': 'Nosso',
+  'history.changes.side.theirs': 'Deles',
+  'history.changes.side.mixed': 'Misto',
   'history.changes.noParent':
     'O pai deste commit não pode ser lido, então não há com o que comparar.',
   // A faixa da branch e Nova branch (etapa #4763, GW2)
@@ -736,6 +748,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.mergeNotice.text':
     'Os arquivos já estão mesclados. Faça o commit da mesclagem para concluir, ou descarte para voltar.',
   'history.mergeNotice.commit': 'Commitar mesclagem…',
+  'history.mergeNotice.review': 'Revisar merge',
   'history.mergeNotice.discard': 'Descartar mesclagem',
   'history.mergeNotice.confirmTitle': 'Descartar a mesclagem?',
   'history.mergeNotice.confirmText':

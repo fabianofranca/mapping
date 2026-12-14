@@ -2,17 +2,28 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLayer,
+  buildMergeProposal,
   deletePage,
+  mergeProjects,
   renameMarking,
   renamePage,
   type Project,
 } from '../../../src/model';
 import { useReviewSync } from '../../../src/app/useReviewSync';
 import type { CanvasController } from '../../../src/canvas/CanvasController';
+import { EditorPanel } from '../../../src/app/EditorPanel';
+import type { EditorDialogs } from '../../../src/app/useEditorDialogs';
 import { locale } from '../../../src/store/settings';
+import {
+  isToolWindowAvailable,
+  openWindowsOf,
+  leaveMergeReviewLayout,
+} from '../../../src/store/toolWindows';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ChangesWindow } from '../../../src/ui/history/ChangesWindow';
+import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
+import { openReviewHarness } from '../review/reviewHarness';
 import { pagesProject } from '../../store/pageHarness';
 import { COMMIT_TARGET, PAIR_TARGET, openHistoryContext } from './commitView';
 
@@ -332,5 +343,137 @@ describe('a large diff', () => {
     const drawn = changeRows().length;
     expect(drawn).toBeGreaterThan(0);
     expect(drawn).toBeLessThan(proposal.changes.length);
+  });
+});
+
+// Stage #5229, RV6 (D13, D15, D37): the Changes window also serves a merge review of the live project.
+describe('a merge review', () => {
+  /** Ours and theirs rename M1 and M4 differently: two conflicts. */
+  function mergeScenario() {
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(renameMarking(base, 'M1', 'Ours M1'), 'M4', 'Ours M4'),
+      renameMarking(renameMarking(base, 'M1', 'Theirs M1'), 'M4', 'Theirs M4'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    return { project: result.project, proposal };
+  }
+
+  async function mountMerge() {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <ChangesWindow />
+      </EditorContext.Provider>,
+    );
+    return h;
+  }
+
+  const sideOfRow = (el: Element | null) =>
+    el?.querySelector<HTMLElement>('[data-merge-side]')?.textContent ?? null;
+  const conflictsRow = () =>
+    document.querySelector<HTMLElement>('[data-changes-conflicts]');
+  const conflictIds = (h: Awaited<ReturnType<typeof mountMerge>>) => [
+    ...h.review.derived.conflictIds.value,
+  ];
+
+  it('lists the entries with a Conflicts group on top', async () => {
+    const h = await mountMerge();
+    expect(conflictIds(h).length).toBe(2);
+    expect(conflictsRow()?.textContent).toContain('Conflicts');
+    expect(document.querySelector('.changes-list [role="treeitem"]')).toBe(
+      conflictsRow(),
+    );
+    expect(changeRows().length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('shows only a state badge on each row: No side first, never a control', async () => {
+    const h = await mountMerge();
+    const [id] = conflictIds(h);
+    const row = rowOf(id ?? '');
+    expect(sideOfRow(row)).toBe('No side');
+    expect(sideOfRow(conflictsRow())).toBe('No side');
+    expect(row.querySelector('button')).toBeNull();
+    expect(row.querySelector('[data-decision]')).toBeNull();
+  });
+
+  it('a decision shows Ours or Theirs; the upper rows are Mixed when the sides differ', async () => {
+    const h = await mountMerge();
+    const [a, b] = conflictIds(h);
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: a ?? '' }, 'accepted');
+    });
+    expect(sideOfRow(rowOf(a ?? ''))).toBe('Theirs');
+    // One conflict still without a side: the upper row has no side.
+    expect(sideOfRow(conflictsRow())).toBe('No side');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: b ?? '' }, 'rejected');
+    });
+    expect(sideOfRow(rowOf(b ?? ''))).toBe('Ours');
+    expect(sideOfRow(conflictsRow())).toBe('Mixed');
+    const pages = [...document.querySelectorAll<HTMLElement>('[data-changes-page]')];
+    expect(pages.some((p) => sideOfRow(p) === 'Mixed')).toBe(true);
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: a ?? '' }, 'rejected');
+    });
+    expect(sideOfRow(conflictsRow())).toBe('Ours');
+  });
+
+  it('pt-BR: Sem escolha, Nosso, Deles, Misto', async () => {
+    locale.value = 'pt-BR';
+    const h = await mountMerge();
+    const [a, b] = conflictIds(h);
+    expect(conflictsRow()?.textContent).toContain('Conflitos');
+    expect(sideOfRow(conflictsRow())).toBe('Sem escolha');
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: a ?? '' }, 'accepted');
+      await h.review.decide({ level: 'change', id: b ?? '' }, 'rejected');
+    });
+    expect(sideOfRow(rowOf(a ?? ''))).toBe('Deles');
+    expect(sideOfRow(rowOf(b ?? ''))).toBe('Nosso');
+    expect(sideOfRow(conflictsRow())).toBe('Misto');
+  });
+
+  it('opening the Details of a merge review shows the Changes window; closing it takes it away', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    const panel = (
+      <EditorContext.Provider value={h.context}>
+        <EditorPanel
+          busy={false}
+          dialogs={{} as unknown as EditorDialogs}
+          onReplace={() => undefined}
+          onGoToAnnotation={() => undefined}
+        />
+      </EditorContext.Provider>
+    );
+    expect(isToolWindowAvailable('changes')).toBe(false);
+    const view = render(panel);
+    expect(isToolWindowAvailable('changes')).toBe(false);
+    act(() => {
+      expect(h.review.open('P1').ok).toBe(true);
+    });
+    expect(isToolWindowAvailable('changes')).toBe(true);
+    expect(openWindowsOf('left')).toContain('changes');
+    act(() => {
+      h.review.close();
+    });
+    expect(isToolWindowAvailable('changes')).toBe(false);
+    view.unmount();
+    leaveMergeReviewLayout();
+  });
+
+  it('a History view keeps its rows free of state badges', async () => {
+    await mount(scenario());
+    expect(document.querySelector('[data-merge-side]')).toBeNull();
+    expect(conflictsRow()).toBeNull();
   });
 });
