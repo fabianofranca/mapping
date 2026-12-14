@@ -190,6 +190,7 @@ const BASE_TYPE = (): Raw => ({
   fields: [
     { key: 'k', type: 'string' },
     { key: 'e', type: 'enum', options: ['a', 'b'] },
+    { key: 'ic', type: 'enum', options: ['add', 'close'] },
     { key: 'rm', type: 'string' },
     { key: 'req', type: 'string' },
     {
@@ -198,6 +199,7 @@ const BASE_TYPE = (): Raw => ({
       columns: [
         { key: 'c', type: 'string' },
         { key: 'd', type: 'enum', options: ['x', 'y'] },
+        { key: 'ci', type: 'enum', options: ['add', 'close'] },
         { key: 'ct', type: 'string' },
         { key: 'cr', type: 'string' },
       ],
@@ -226,6 +228,7 @@ function next(): Spec {
   t.fields = [
     { key: 'k', type: 'number' },
     { key: 'e', type: 'enum', options: ['a', 'c'] },
+    { key: 'ic', type: 'icon' },
     { key: 'req', type: 'string', required: true },
     { key: 'newf', type: 'string' },
     { key: 'newreq', type: 'string', required: true },
@@ -234,6 +237,7 @@ function next(): Spec {
       type: 'table',
       columns: [
         { key: 'd', type: 'enum', options: ['x', 'z'] },
+        { key: 'ci', type: 'icon' },
         { key: 'ct', type: 'number' },
         { key: 'cr', type: 'string', required: true },
         { key: 'n', type: 'string' },
@@ -242,7 +246,7 @@ function next(): Spec {
     },
   ];
   return parsed(
-    spec({ version: 2, fonts: [{ family: 'F', file: 'fonts/a.ttf' }] }, [
+    spec({ version: 2, formatVersion: 42, fonts: [{ family: 'F', file: 'fonts/a.ttf' }] }, [
       t,
       { id: 'u', name: 'U', fields: [], component: 'components/u.json' },
       { id: 'fresh', name: 'Fresh', fields: [] },
