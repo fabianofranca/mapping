@@ -9,6 +9,7 @@ import {
   type Proposal,
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { ReviewHeader } from '../../../src/ui/review/ReviewHeader';
 import { ReviewBar } from '../../../src/ui/review/ReviewBar';
 import { sampleProject } from '../../model/fixtures';
 import {
@@ -126,5 +127,97 @@ describe('the bar', () => {
       const bar = document.body.textContent ?? '';
       expect(bar).toMatch(/1\s*edited|edited\s*1/);
     });
+  });
+});
+
+/** Two conflicts (M1, M2): the first is resolved with Edit, the second is left open. */
+function twoConflicts(): { project: Project; proposal: Proposal } {
+  const base = sampleProject();
+  const result = mergeProjects(
+    renameMarking(base, 'M2', 'Base M2'),
+    renameMarking(renameMarking(base, 'M1', 'Ours M1'), 'M2', 'Ours M2'),
+    renameMarking(renameMarking(base, 'M1', 'Theirs M1'), 'M2', 'Theirs M2'),
+  );
+  if ('refused' in result) throw new Error('merge refused');
+  const proposal = {
+    ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+    baseRevision: 3,
+  };
+  return { project: result.project, proposal };
+}
+
+type Harness = Awaited<ReturnType<typeof openReviewHarness>>;
+
+/** Edits the first conflict and returns its id and the other one's. */
+async function editFirst(h: Harness): Promise<{ edited: string; other: string }> {
+  const [edited, other] = [...h.review.derived.conflictIds.value] as [string, string];
+  await h.review.decideEdited(edited, 'Mine');
+  await waitFor(() =>
+    expect(h.review.derived.proposal.value?.decisions[edited]?.value).toBe('Mine'),
+  );
+  return { edited, other };
+}
+
+describe('a bulk decision skips an edited conflict (#5283)', () => {
+  it.each([
+    ['ours', 'rejected'],
+    ['theirs', 'accepted'],
+  ] as const)(
+    'All %s keeps the edit and decides the other conflict',
+    async (side, state) => {
+      const { project, proposal } = twoConflicts();
+      const h = await openReviewHarness({ project, proposals: [proposal] });
+      expect(h.review.open('P1').ok).toBe(true);
+      renderInEditor(h, <ReviewBar onExit={() => {}} />);
+      const { edited, other } = await editFirst(h);
+      const before = h.review.derived.counts.value.edited;
+      act(() =>
+        (
+          document.querySelector(`[data-merge-all="${side}"]`) as HTMLButtonElement
+        ).click(),
+      );
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.decisions[other]?.state).toBe(state),
+      );
+      const d = h.review.derived.proposal.value?.decisions ?? {};
+      expect(d[edited]).toMatchObject({ state: 'accepted', value: 'Mine' });
+      expect(h.review.derived.counts.value.edited).toBe(before);
+    },
+  );
+
+  it.each([
+    ['Ours', 'rejected'],
+    ['Theirs', 'accepted'],
+  ] as const)(
+    'the header %s keeps the edit and decides the other conflict',
+    async (label, state) => {
+      const { project, proposal } = twoConflicts();
+      const h = await openReviewHarness({ project, proposals: [proposal] });
+      expect(h.review.open('P1').ok).toBe(true);
+      renderInEditor(h, <ReviewHeader target={{ level: 'proposal', id: null }} />);
+      const { edited, other } = await editFirst(h);
+      const side = document.querySelector('.review-header-actions [data-merge-side]');
+      const button = [...(side?.querySelectorAll('button') ?? [])].find(
+        (b) => b.textContent?.trim() === label,
+      ) as HTMLButtonElement;
+      act(() => button.click());
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.decisions[other]?.state).toBe(state),
+      );
+      const d = h.review.derived.proposal.value?.decisions ?? {};
+      expect(d[edited]).toMatchObject({ state: 'accepted', value: 'Mine' });
+    },
+  );
+
+  it('picking a side on the edited conflict alone still drops the edit', async () => {
+    const { project, proposal } = twoConflicts();
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    const { edited } = await editFirst(h);
+    await h.review.decide({ level: 'change', id: edited }, 'accepted');
+    await waitFor(() =>
+      expect(h.review.derived.proposal.value?.decisions[edited]?.value).toBeUndefined(),
+    );
+    expect(h.review.derived.counts.value.edited).toBe(0);
   });
 });

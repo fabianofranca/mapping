@@ -1,6 +1,7 @@
 import { useContext, useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../../i18n';
 import {
+  bulkDecidable,
   changeLayerId,
   projectIndex,
   reviewKey,
@@ -582,7 +583,9 @@ function MergeHeaderSide({
       name={name}
       disabled={disabled}
       onDecide={(next) => {
-        const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
+        const decidable = bulkDecidable(names.proposal, ids);
+        if (decidable.length === 0) return;
+        const targets = decidable.map((id): ReviewTarget => ({ level: 'change', id }));
         void review.decideMany(targets, next).then((result) => {
           if (result && !result.ok) report(result.error);
         });
