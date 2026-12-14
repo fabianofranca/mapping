@@ -11,7 +11,11 @@ import { readIndexModified } from '../storage/git/gitFiles';
 import { findEntries, setEntries, type GitIndex } from '../storage/git/gitIndex';
 import type { Inflate } from '../storage/git/inflate';
 import { findMergeBase, isAncestor } from '../storage/git/mergeBase';
-import { parseMergeMessage } from '../storage/git/mergeWrite';
+import {
+  parseMergeMessage,
+  parseMergeResolved,
+  writeMergeResolved,
+} from '../storage/git/mergeWrite';
 import {
   inspectRepoForWrite,
   requireBorn,
@@ -219,8 +223,10 @@ function mergeRefusal(
   const proposal =
     parsed.proposalId === null ? null : (env.proposal?.(parsed.proposalId) ?? null);
   if (proposal?.status === 'open') return unsupported('merge-proposal-open');
-  // The conflict is the session's to resolve through the proposal; with none, Prepare did not finish.
-  return unmerged.length > 0 && proposal === null
+  // The conflict is the session's to resolve through the proposal; with none, Prepare did not finish,
+  // unless Conclude merge… removed it and left its resolved line (D32).
+  const concluded = parseMergeResolved(merge.message ?? '') !== null;
+  return unmerged.length > 0 && proposal === null && !concluded
     ? unsupported('unmerged', mapping)
     : null;
 }
@@ -316,6 +322,12 @@ function resolvedOf(proposal: Proposal | null): CommitMergePlan['resolved'] {
   };
 }
 
+/** The counts Conclude merge… left in `MERGE_MSG` once the proposal's folder was removed (D32); `null` with none. */
+function resolvedFromLine(text: string): CommitMergePlan['resolved'] {
+  const line = parseMergeResolved(text);
+  return line === null || line.total === 0 ? null : line;
+}
+
 const withoutComments = (text: string): string =>
   text
     .split(/\r?\n/)
@@ -340,7 +352,7 @@ async function mergePlan(
     message: withoutComments(text),
     own: parsed.own,
     proposalId: parsed.proposalId,
-    resolved: resolvedOf(proposal),
+    resolved: resolvedOf(proposal) ?? resolvedFromLine(text),
     fastForward: base.kind === 'base' && base.hash === head,
   };
 }
@@ -464,4 +476,40 @@ export async function commitSafely(
     reportError('history.commit', error);
     return { status: 'error' };
   }
+}
+
+export type ConcludeMergeOutcome =
+  | { readonly status: 'concluded' }
+  | { readonly status: 'refused'; readonly refusal: GitWriteRefusal }
+  | { readonly status: 'error' };
+
+/**
+ * Conclude merge…, after the decisions were applied (stage #5229, D32): puts the `# Mapping merge
+ * resolved:` line in `MERGE_MSG` with the proposal's counts, then removes the proposal's folder, so it
+ * never enters the merge commit. The line goes first: an interrupted run leaves the folder, which a
+ * retry removes, and the commit plan never loses the counts. A proposal still open is refused.
+ */
+export async function concludeMerge(
+  env: CommitEnv,
+  proposalId: string,
+  remove: (id: string) => Promise<{ readonly ok: boolean }>,
+  /** `false` for a merge started in the terminal: its `MERGE_MSG` stays as git wrote it (D33). */
+  writeLine = true,
+): Promise<ConcludeMergeOutcome> {
+  const proposal = env.proposal?.(proposalId) ?? null;
+  if (proposal?.status === 'open') {
+    return { status: 'refused', refusal: unsupported('merge-proposal-open') };
+  }
+  if (writeLine) {
+    const resolved = resolvedOf(proposal) ?? { total: 0, theirs: 0, ours: 0, edited: 0 };
+    const written = await writeMergeResolved({
+      root: env.root,
+      resolved,
+      ...(env.inflate === undefined ? {} : { inflate: env.inflate }),
+    });
+    if (!written.ok) return { status: 'refused', refusal: written.refusal };
+  }
+  // Already gone (a retry): nothing left to remove.
+  if (proposal === null) return { status: 'concluded' };
+  return (await remove(proposalId)).ok ? { status: 'concluded' } : { status: 'error' };
 }

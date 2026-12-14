@@ -237,6 +237,9 @@ describe('a merge proposal over the MCP', () => {
     expect(refused.code).toBe('merge-proposal');
     expect(refused.hint).toContain(`git add ${folder}`);
     expect(refused.hint).not.toContain('git add mapping.json');
+    // The app removes the proposal folder: the hint never counts it among what `git add` takes (RV9, D33).
+    expect(refused.hint).not.toContain('the proposal folder and the files');
+    expect(refused.hint).toContain('the app removes the proposal folder');
   });
 
   it('propose_changes with supersedes of a merge proposal answers merge-proposal and writes nothing', async () => {

@@ -8,11 +8,11 @@ import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
-import { CommitDialog } from '../history/CommitDialog';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import { useMergeEnd } from './mergeEnd';
 import { Icon } from '../icons';
 import { MenuPopover } from '../MenuPopover';
+import { mergeCommitRequested } from './MergeCommitHost';
 import { MergeApplyButton, MergeDiscard } from './MergeApplyButton';
 import { useMediaQuery } from '../useMediaQuery';
 import { REVIEW_KEYS } from './DecisionControl';
@@ -202,6 +202,16 @@ function useCloseWhenMergeEnds(
   }, [active, inProgress]);
 }
 
+/** Conclude merge… (`own`: the resolved line goes into `MERGE_MSG` too); `true` when the folder is gone. */
+async function finishMerge(
+  history: GitHistory | null,
+  proposalId: string,
+  own: boolean,
+): Promise<boolean> {
+  if (history === null) return false;
+  return (await history.concludeMerge(proposalId, own)).status === 'concluded';
+}
+
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
 function IncomingActions({
   history,
@@ -235,8 +245,10 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const showProblem = useShowProblem();
   const applyState = useApplyState();
   const history = useProjectHistory();
-  // The commit dialog lives here: the button goes once the proposal is applied.
-  const [committing, setCommitting] = useState(false);
+  // The commit dialog is the editor's (`MergeCommitHost`): concluding removes the proposal and closes this bar.
+  const setCommitting = (open: boolean): void => {
+    mergeCommitRequested.value = open;
+  };
   const incoming = p?.id === INCOMING_REVIEW_ID;
   useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;
@@ -246,6 +258,15 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     p.status === 'open' &&
     history.mergeInProgress.value?.proposalId === p.id;
   const merge = reviewOrigin(p) === 'merge';
+  // A merge started in the terminal: the app removes the proposal's folder once its review ends (D33).
+  const terminalMerge =
+    merge &&
+    !incoming &&
+    history !== null &&
+    history.mergeInProgress.value?.ownMerge === false;
+  const plainApply = async (run: () => Promise<boolean>): Promise<void> => {
+    if ((await run()) && terminalMerge) await finishMerge(history, p.id, false);
+  };
   const counts = d.counts.value;
   const filtered = hasActiveFilters(
     effectiveFilters(review.filters.value, session.perspective.id.value),
@@ -401,6 +422,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                   onApplied={() => setCommitting(true)}
                   undecided={counts.undecided}
                   apply={applyState.conclude ? conclude : apply}
+                  conclude={() => finishMerge(history, p.id, true)}
                   view={applyState}
                 />
               ) : (
@@ -409,7 +431,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                   disabled={applyState.disabled}
                   title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
                   aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
-                  onClick={() => void (applyState.conclude ? conclude() : apply())}
+                  onClick={() => void plainApply(applyState.conclude ? conclude : apply)}
                 >
                   <Icon name="check" />
                   {applyState.label}
@@ -428,9 +450,6 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
         </div>
       </section>
       <ReplacementApplyDialog />
-      {committing && history !== null && (
-        <CommitDialog history={history} onClose={() => setCommitting(false)} />
-      )}
     </>
   );
 }

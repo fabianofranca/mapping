@@ -17,6 +17,7 @@ interface ApplyView {
 export function MergeApplyButton({
   undecided,
   apply,
+  conclude,
   view,
   onApplied,
 }: {
@@ -24,6 +25,8 @@ export function MergeApplyButton({
   readonly undecided: number;
   /** The usual apply (or conclude): `true` when it went through. */
   readonly apply: () => Promise<boolean>;
+  /** After the apply, Conclude merge… (D32): the resolved line goes into `MERGE_MSG` and the folder is removed; `true` when done. */
+  readonly conclude: () => Promise<boolean>;
   readonly view: ApplyView;
   /** After the apply: the bar opens the commit dialog (the button itself goes once the proposal closes). */
   readonly onApplied: () => void;
@@ -31,7 +34,9 @@ export function MergeApplyButton({
   const decided = undecided === 0;
   const tooltip = decided ? view.tooltip : t('review.applyCommitUndecided');
   const click = (): void => {
-    void apply().then((done) => done && onApplied());
+    void apply()
+      .then((done) => done && conclude())
+      .then((done) => done && onApplied());
   };
   return (
     <Button

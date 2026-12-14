@@ -429,7 +429,7 @@ function shellQuoted(path: string): string {
 
 /** What finishes a git merge: one `git add` of the project folder (its absolute real path works from any folder of the repository). */
 export function mergeAddText(folder: string): string {
-  return `git add ${shellQuoted(folder)} (the merged mapping.json, the proposal folder and the files the merge copied) and a commit`;
+  return `git add ${shellQuoted(folder)} (the merged mapping.json and the files the merge copied; the app removes the proposal folder when the review ends) and a commit`;
 }
 
 /**

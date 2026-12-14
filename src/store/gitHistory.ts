@@ -30,8 +30,10 @@ import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders
 import { reportError } from '../utils/report';
 import {
   commitSafely,
+  concludeMerge,
   planCommit,
   type CommitEnv,
+  type ConcludeMergeOutcome,
   type CommitOutcome,
   type CommitPlanResult,
   type CommitRequest,
@@ -131,6 +133,8 @@ export interface MergeInProgressState {
 
 /** `PrepareMergeOutcome`, or `permission` when the write permission was not granted. */
 export type PrepareMergeResult = PrepareMergeOutcome | { readonly status: 'permission' };
+export type ConcludeMergeResult =
+  ConcludeMergeOutcome | { readonly status: 'permission' };
 export type DiscardMergeResult = DiscardMergeOutcome | { readonly status: 'permission' };
 
 const NO_BRANCHES: BranchList = { local: [], remotes: [] };
@@ -325,6 +329,11 @@ export interface GitHistory {
   readHeadProject(): Promise<Project | null>;
   /** Discard merge (decision 31), only for the app's own merge; asks for the write permission first. */
   discardMerge(): Promise<DiscardMergeResult>;
+  /**
+   * Conclude merge…, once the merge proposal's decisions are applied (stage #5229, D32): writes the
+   * resolved line into `MERGE_MSG` and removes `proposals/<id>/`, so the commit never carries it.
+   */
+  concludeMerge(proposalId: string, writeLine?: boolean): Promise<ConcludeMergeResult>;
   /** Commits the merge (decision 29): the same as `commit`, whose `commitPlan().merge` and refusals describe it. */
   commitMerge(request: CommitRequest): Promise<CommitOutcome>;
   /** The repository once `connection` is `ready`. */
@@ -1299,6 +1308,30 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     return outcome;
   };
 
+  /** "Conclude merge…": the resolved line in `MERGE_MSG`, then the proposal's folder goes; reloads after. */
+  const concludeMergeAction = async (
+    proposalId: string,
+    writeLine = true,
+  ): Promise<ConcludeMergeResult> => {
+    try {
+      if (!(await ensureWrite())) return { status: 'permission' };
+      const env = commitEnv();
+      if (env === null || deps.merge === undefined) return { status: 'error' };
+      const { proposals } = deps.merge;
+      const outcome = await concludeMerge(
+        env,
+        proposalId,
+        (id) => proposals.remove(id),
+        writeLine,
+      );
+      if (outcome.status === 'concluded') await reloadAfterWrite();
+      return outcome;
+    } catch (error) {
+      reportError('history.mergeConclude', error);
+      return { status: 'error' };
+    }
+  };
+
   /** The switch's environment, or `null` before the connection is ready or without the app's hooks. */
   const switchEnv = (target: SwitchTargetRef): SwitchEnv | null =>
     root === null || deps.switch === undefined
@@ -1560,6 +1593,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     prepareMerge: prepare,
     readHeadProject,
     discardMerge: discard,
+    concludeMerge: concludeMergeAction,
     mergeRowInfo,
     planMerge,
     rows,

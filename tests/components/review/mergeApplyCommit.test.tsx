@@ -81,6 +81,70 @@ const applyCommit = () =>
   document.querySelector<HTMLButtonElement>('[data-review-apply-commit]');
 const plainApply = () => screen.queryByRole('button', { name: /^Apply accepted/ });
 
+describe('Conclude merge… leaves no proposal behind (stage #5229, RV9, D32/D33)', () => {
+  it('applies, then writes the line and removes the folder, then opens the commit dialog', async () => {
+    const history = connect(MERGE);
+    const order: string[] = [];
+    history.spies.concludeMerge.mockImplementation(() => {
+      order.push('conclude');
+      return Promise.resolve({ status: 'concluded' });
+    });
+    const h = await open('accepted');
+    const apply = h.review.apply.bind(h.review);
+    vi.spyOn(h.review, 'apply').mockImplementation(async (...args) => {
+      const result = await apply(...args);
+      order.push('apply');
+      return result;
+    });
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
+    expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', true);
+    expect(order).toEqual(['apply', 'conclude']);
+  });
+
+  it('a rejected-everything review concludes the same way', async () => {
+    const history = connect(MERGE);
+    await open('rejected');
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-commit-merge]')).not.toBeNull(),
+    );
+    expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', true);
+  });
+
+  it('does not open the commit dialog when the folder could not be removed', async () => {
+    const history = connect(MERGE);
+    history.spies.concludeMerge.mockResolvedValue({ status: 'error' });
+    await open('accepted');
+    fireEvent.click(applyCommit() as HTMLButtonElement);
+    await waitFor(() => expect(history.spies.concludeMerge).toHaveBeenCalled());
+    await flush();
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('a merge from the terminal: the folder goes once the review applies, with no line', async () => {
+    const history = connect({ ...MERGE, ownMerge: false, proposalId: null });
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await waitFor(() =>
+      expect(history.spies.concludeMerge).toHaveBeenCalledWith('P1', false),
+    );
+    expect(document.querySelector('[data-commit-merge]')).toBeNull();
+  });
+
+  it('a merge proposal with no merge in progress (rebase, cherry-pick) keeps its folder', async () => {
+    const history = connect(null);
+    const h = await open('accepted', true);
+    fireEvent.click(plainApply() as HTMLButtonElement);
+    await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+    await flush();
+    expect(history.spies.concludeMerge).not.toHaveBeenCalled();
+  });
+});
+
 describe('Apply and commit…', () => {
   it('a review with no merge in progress keeps Apply accepted', async () => {
     connect(null);
