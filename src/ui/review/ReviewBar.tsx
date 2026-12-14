@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
 import {
+  bulkDecidable,
   effectiveFilters,
   hasActiveFilters,
   type Proposal,
@@ -98,10 +99,12 @@ function MergeBulk({ open }: { readonly open: boolean }) {
   const { review } = useEditor();
   const { report } = useReviewCommands();
   const decideAll = (state: 'accepted' | 'rejected'): void => {
-    const targets = [...review.derived.conflictIds.value].map((id): ReviewTarget => ({
-      level: 'change',
-      id,
-    }));
+    const p = review.derived.proposal.value;
+    const ids = p
+      ? bulkDecidable(p, review.derived.conflictIds.value)
+      : [...review.derived.conflictIds.value];
+    if (ids.length === 0) return;
+    const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
     void review.decideMany(targets, state).then((result) => {
       if (result && !result.ok) report(result.error);
     });
