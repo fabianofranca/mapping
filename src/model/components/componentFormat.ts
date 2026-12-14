@@ -154,6 +154,23 @@ export type Expr<T> =
       };
     }
   /**
+   * Number only (v4, decision 25 of #5128): the sum of `template` over the rows of a `table` field. `template` is
+   * evaluated per row with the row scope of `$join` (the row's columns, then the enclosing rows', then the type's
+   * fields; `$index`) and a value that is not a finite number adds 0; an empty table gives 0. `range`: `all` (default)
+   * sums every row; `before` and `through` are the running sum of the enclosing `repeat` over the same `field`: the
+   * rows below the current `$index`, or up to it (outside such a `repeat` it is an error). Not inside another `$sum`'s
+   * nor a `$join`'s `template`. The `field` is cited, so the drawing redraws when a row changes.
+   */
+  | {
+      readonly $sum: {
+        readonly field: string;
+        readonly template: Expr<number | string>;
+        readonly range?: 'all' | 'before' | 'through';
+        /** Written by the `repeat` expansion (never in a file): the scoped `$index` of the row a running sum reads. */
+        readonly at?: string;
+      };
+    }
+  /**
    * Number only (v4): arithmetic and trigonometric operations (`$sin`/`$cos` in degrees). An
    * operand without a value (empty, non-numeric text, division by zero) makes the operation
    * produce no value.
@@ -953,10 +970,10 @@ export type TextRunItem =
 
 /**
  * Does the value under this key hold rows items: the list of a text node's `runs` (where the runs tables live) or
- * the body of a `$join` (`{ field, template, separator? }`, the same shape as a runs table)?
+ * the body of a `$join` or a `$sum` (`{ field, template, … }`, the same shape as a runs table)?
  */
 export function isRunsKey(node: Record<string, unknown>, key: string): boolean {
-  return (node.type === 'text' && key === 'runs') || key === '$join';
+  return (node.type === 'text' && key === 'runs') || key === '$join' || key === '$sum';
 }
 
 /**

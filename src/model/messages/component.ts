@@ -168,6 +168,8 @@ export const componentMessages = {
   'component.anchorFieldUnknown': 'field does not exist: {name}',
   'component.indexOnlyInRepeat': '$index is only valid inside a repeat',
   'component.joinNested': '$join cannot be nested',
+  'component.sumNested': '$sum cannot be nested',
+  'component.sumRangeNeedsRepeat': 'range "{range}" needs a repeat over "{field}"',
   'component.joinInPolyline': '$join is not allowed inside a polyline',
   'component.repeatOnlyV2': 'the repeat node only exists in formatVersion 2',
   'component.imageOnlyV3': 'the image node only exists in formatVersion 3',
