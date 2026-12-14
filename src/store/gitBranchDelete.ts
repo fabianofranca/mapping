@@ -134,7 +134,7 @@ export async function deleteSafely(
   }
 }
 
-/** Undo (decision 23): the branch comes back at its old tip, with its config section. */
+/** Undo (decision 23): the branch comes back at its old tip. */
 export async function runUndo(
   env: BranchDeleteEnv,
   deleted: DeletedBranch,

@@ -366,6 +366,19 @@ describe('the write rechecks under the locks', () => {
     },
   );
 
+  it('a [branch] section that appears after the plan refuses as config-write, nothing removed', async () => {
+    const s = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
+    const plan = await planOf(chromeGitPolicy(s.root), 'x');
+    s.fixture.git('config', 'branch.x.description', 'late');
+    await s.fixture.syncInto(s.root);
+    expect(await remove(s, plan)).toEqual({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    });
+    await onDisk(s);
+    expect(s.fixture.git('rev-parse', 'x').trim()).toBe(plan.tip);
+  });
+
   it('the branch moved after the plan: ref-moved, nothing removed', async () => {
     const s = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
     const plan = await planOf(chromeGitPolicy(s.root), 'x');

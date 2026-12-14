@@ -129,8 +129,8 @@ async function hasSection(
 /**
  * Plans the delete of the local branch `name` against the repository as it is now (decisions 8, 10
  * and 22). Writes nothing and asks no permission. Refuses the current branch, a branch checked out in
- * a linked worktree, a merge in progress and a lock (`index.lock`, `refs/heads/<name>.lock`,
- * `packed-refs.lock`, `config.lock`).
+ * a linked worktree, a merge in progress, a lock (`index.lock`, `refs/heads/<name>.lock`,
+ * `packed-refs.lock`) and a branch with a `[branch]` section (the app never writes `.git/config`).
  */
 export async function planDelete(
   root: DirectoryHandleLike,
@@ -194,6 +194,13 @@ async function deleteUnderLock(
 ): Promise<GitWriteResult<DeletedBranch>> {
   const blocked = await refusalFor(git, plan.ref);
   if (blocked) return { ok: false, refusal: blocked };
+  const section = await hasSection(git, plan.name);
+  if (section !== false) {
+    return {
+      ok: false,
+      refusal: unsupported(section === null ? 'non-utf8-config' : 'config-write'),
+    };
+  }
   const deleted = await deleteRef(git, plan.ref, plan.tip);
   return deleted.ok ? { ok: true, value: { name: plan.name, tip: plan.tip } } : deleted;
 }
