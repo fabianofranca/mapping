@@ -381,8 +381,8 @@ export const PROPOSAL_REVIEWERS_FORMAT_VERSION = 19;
 export const PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION = 20;
 
 /**
- * Proposal version that carries the edited value of a merge conflict (stage #5229, RV7; provisional until the
- * closing renumbers it): the optional `value` on an `accepted` decision of a merge proposal's editable field (a
+ * Proposal version that carries the edited value of a merge conflict (stage #5229, RV7; 21 was free on `main` at the
+ * closing): the optional `value` on an `accepted` decision of a merge proposal's editable field (a
  * marking's or annotation's `name`, `values.<key>` or `entries.<id>` update). Applying the change uses `value` in
  * place of its `to`. An earlier reader that rewrites the decisions would drop the `value` without a trace, so only
  * the app's merge review writes 21 (`withMergeEditFormat`, on its first write that carries a `value`) and an

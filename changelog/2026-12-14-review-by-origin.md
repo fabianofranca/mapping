@@ -1,4 +1,4 @@
-# Review by origin — [Não lançado] (épico `epic/review-by-origin`, PR #5240, MCP 0.128.0, schema v32 unchanged, proposal format provisional)
+# Review by origin — 2026-12-14 (épico `epic/review-by-origin`, PR #5240, MCP 0.128.0, schema v32 unchanged, proposal formatVersion 21)
 
 ## Alterado
 

@@ -1,4 +1,4 @@
-# Review by origin — [Não lançado] (épico `epic/review-by-origin`)
+# Review by origin — 2026-12-14 (épico `epic/review-by-origin`)
 
 ## Pendências
 
@@ -14,8 +14,9 @@
 
 ## Sincronização
 
-Pending: filled in at the closing.
+Gravado no artefato **Mapping** on 2026-12-14: version 174 (`1797270294-88e6`). Eight component entries were added as README-only guides (no preview, in pt-BR like the rest of the artifact), one per pending item above: `ChangeBadge` (RV2 badge), `ChangeEntryRow` (RV2 row), `ChangedField` (RV3), `ChangedOnlyControls` (RV4: Only changed, Show previous, pair and field badges, Table window cell), `ReviewMiniCanvas` (RV5), `MergeSide` (RV6 and RV7: Ours | Theirs | Edit, the editor, the Edited badge), `MergeBar` (RV6: merge bar, state badges, Conflicts group, project notice) and `ChangesFilter` (RV8: Only conflicts | All, Coming in directly, the Merge branch dialog's two actions). No token or icon was added. The RV2 kind-icon replacement note of the first pending item is covered by `ChangeBadge`; the older `ChangeKind` and `ChangeMark` entries were not edited. RV9 and RV10 had no pending item.
 
 ## Ficou sem gravar
 
-None yet.
+- **Previews of the eight new entries** (RV2 to RV8): live `preview.html` cards and the contrast check of the new badges and bars in both themes. Motivo: the closing wrote the README of each entry from the code and the CSS only; a faithful preview needs the guide's rendering of each state (decision, merge, filter) and was left to the next DS pass rather than approximated.
+- **Existing entries to update for the review by origin** (`ReviewHeader`, `ReviewRow`, `ChangePopover`, `ImageCompare`, `WhatChanges`, `OtherChanges`, `MergeBranchDialog`, `Revisao.md`): they still describe the earlier popover, kind-icon and "What changes" layout. Motivo: rewriting them touches live shared pages that people edit and needs the board-by-board comparison of the tester's R132; the new entries above carry the new behavior meanwhile.
