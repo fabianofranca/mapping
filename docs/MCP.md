@@ -687,6 +687,14 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.129.0 — `values` on an `icon` field and the lossless `enum` → `icon` change (delivery #5128, B1)
+
+- **Specialization `formatVersion` 42.** `sources[].values` on an `icon` field or column (origin value → icon name) and `code.<platform>.values`, in the base and in each `variants` case, on an `icon` field (icon name → code text, `add` → `IconToken.IC_ADD`) are valid from 42; before it they keep `only allowed in enum fields` and `must be an enum field of the type`. A target or a key that is not an icon name is an error at its path. `validate_specialization` and `validate_library` read the new version.
+- **`get_code_hints`.** The arguments translate an `icon` value through `code.<platform>.values` as they do an `enum` value; an untranslated one is passed as is.
+- **`validate_library`.** At level 2 a `sources` target or a `code` key outside the library's icon set is a warning (`library.iconSourceValueMissing`, `library.iconCodeValueMissing`), and, with `previous`, an `enum` that became an `icon` warns once per old option outside the set (`library.iconEnumOptionMissing`).
+- **The version contract.** An `enum` (field or `table` column) of icon names that becomes an `icon` at 42 or later is the additive change `enum-to-icon`: no `fill-field` is required (`validate_library` with `previous` and `update_specialization` accept it), and every stored value, an empty one included, is kept. Below 42, or with an option that is not an icon name, it stays the breaking `field-type`.
+- **Compatibility.** A server earlier than 0.129.0 refuses a specialization at `formatVersion` 42 (`formatVersion` outside the accepted list). The project schema (30) and the other formats do not change.
+
 ### Change in 0.127.0 — custom table columns and section rows (stage #5100, A3)
 
 - **`columns` in the batch.** `create_annotation`, `update_annotation`, the `annotation` of `create_marking`, a node of `create_tree` (`update_tree` refuses it) and `create_style` / `update_style` take `columns: { "<field key>": [{ "id"?, "name", "type" }] | null }` for the table fields with `customColumns: true`. A list is the whole list in order; a column without an `id` gets a new one (`c` plus a short id), and you may give your own to use it in `values` of the same batch. `type` is `string`, `number` or `boolean`. `null` drops the annotation's (or the style's) own list, so it follows its style, else the declared columns again. A `fixed` column must stay with its name and type (`fixed-column`), names are unique without case (`column-name-taken`), a field that is not a custom-columns table is `not-custom-columns`. The columns apply before `values`, so the same step may write cells under the new ids.
@@ -1718,7 +1726,7 @@ The table below covers what usually shows up during installation and use; the fu
 
 ## Publishing a version (maintainers)
 
-The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.127.0`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
+The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.129.0`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
 
 **Files of each release.** The snapshot, the rc and the stable publish the same files, assembled by `scripts/release/workspaceAssets.mjs` (a single script, one pass per job that compiles; it exits with an error if `examples/workspace/AGENTS.md` does not have exactly one managed block, with the `mapping:begin` and `mapping:end` markers in order). Each has a `.sha256` in the `sha256sum` format (also checked by `shasum -a 256 -c`):
 

@@ -227,11 +227,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 41;
+export const SPEC_FORMAT_VERSION = 42;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+  25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -239,6 +239,12 @@ export const SPEC_FORMAT_VERSIONS = [
  * constant, never a bare number.
  */
 export const SPEC_FIELD_RESOURCES_FORMAT_VERSION = 41;
+/**
+ * First `formatVersion` of `values` on an `icon` field (`sources[].values` and `code.<platform>.values`) and of the
+ * lossless `enum` to `icon` change (stage #5128, B1; provisional until the closing renumbers it). Every gate reads this
+ * constant, never a bare number.
+ */
+export const SPEC_ROWS_ICONS_FORMAT_VERSION = 42;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -1117,7 +1123,7 @@ function valueProblem(
     case 'color':
       return isColorValue(value) ? undefined : 'must be a color #RRGGBB';
     case 'icon':
-      return isIconValue(value) ? undefined : 'must be an icon name or <pack>:<name>';
+      return isIconValue(value) ? undefined : ICON_NAME_PROBLEM;
     case 'tagSet':
       return Array.isArray(value) &&
         value.every((v) => typeof v === 'string' && v !== '') &&
@@ -1439,12 +1445,15 @@ function checkField(
   checkTagSetKeys(field, column, add);
   (field.sources ?? []).forEach((source, i) => {
     if (source.values === undefined) return;
-    if (type !== 'enum') {
+    // An `icon` field takes `values` from `SPEC_ROWS_ICONS_FORMAT_VERSION` (the version is `checkNoIconValues`).
+    if (type !== 'enum' && type !== 'icon') {
       add2(['sources', i, 'values'], 'only allowed in enum fields');
       return;
     }
     for (const [from, to] of Object.entries(source.values)) {
-      if (!(field.options ?? []).includes(to)) {
+      if (type === 'icon') {
+        if (!isIconValue(to)) add2(['sources', i, 'values', from], ICON_NAME_PROBLEM);
+      } else if (!(field.options ?? []).includes(to)) {
         add2(['sources', i, 'values', from], specMsg('spec.notInOptions', { value: to }));
       }
     }
@@ -1825,6 +1834,27 @@ const codeEntryShape = z
 
 type RawFieldMap = ReadonlyMap<string, RawField>;
 
+/** One field's `values` of a `code` section: an `enum` cites its options, an `icon` (`SPEC_ROWS_ICONS_FORMAT_VERSION`) icon names. */
+function checkCodeTranslation(
+  field: RawField,
+  translation: Record<string, string>,
+  base: (string | number)[],
+  add: (path: (string | number)[], message: string | SpecMsg) => void,
+): void {
+  const k = field.key;
+  if (field.type !== 'enum' && field.type !== 'icon') {
+    add(base, specMsg('spec.codeFieldNotEnum', { key: k }));
+    return;
+  }
+  for (const option of Object.keys(translation)) {
+    if (field.type === 'icon') {
+      if (!isIconValue(option)) add([...base, option], ICON_NAME_PROBLEM);
+    } else if (!(field.options ?? []).includes(option)) {
+      add([...base, option], specMsg('spec.notInOptionsOf', { value: option, field: k }));
+    }
+  }
+}
+
 /** `params` and `values` of a `code` section (the base or a case) only cite the type's fields and options. */
 function checkCodeMaps(
   entry: Pick<z.infer<typeof codeCaseShape>, 'params' | 'values'>,
@@ -1842,18 +1872,7 @@ function checkCodeMaps(
       add([...base, 'values', k], specMsg('spec.notTypeField', { key: k }));
       continue;
     }
-    if (field.type !== 'enum') {
-      add([...base, 'values', k], specMsg('spec.codeFieldNotEnum', { key: k }));
-      continue;
-    }
-    for (const option of Object.keys(translation)) {
-      if (!(field.options ?? []).includes(option)) {
-        add(
-          [...base, 'values', k, option],
-          specMsg('spec.notInOptionsOf', { value: option, field: k }),
-        );
-      }
-    }
+    checkCodeTranslation(field, translation, [...base, 'values', k], add);
   }
 }
 
@@ -2573,6 +2592,9 @@ function checkNoV31Keys(
   });
 }
 
+/** The text of a value that is not an icon name. */
+const ICON_NAME_PROBLEM = 'must be an icon name or <pack>:<name>';
+
 /** The keys of the field resources that need `SPEC_FIELD_RESOURCES_FORMAT_VERSION`. */
 const FIELD_RESOURCE_KEYS = [
   'placeholder',
@@ -2615,6 +2637,71 @@ function checkNoFieldResources(
       type.fields.forEach((field, fi) => {
         walk(field, ['layers', li, 'annotationTypes', ti, 'fields', fi]);
       });
+    });
+  });
+}
+
+/**
+ * Before `SPEC_ROWS_ICONS_FORMAT_VERSION`, `values` on an `icon` field or column (`sources[].values`) and
+ * `code.<platform>.values` (base and `variants` cases) of an `icon` field keep the errors they had: `only allowed in
+ * enum fields` and `must be an enum field of the type`, at the exact path.
+ */
+function checkNoIconValues(
+  layers: readonly {
+    annotationTypes: readonly {
+      fields: readonly RawField[];
+      code?: Record<string, z.infer<typeof codeEntryShape>>;
+    }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  const walk = (field: unknown, at: (string | number)[]) => {
+    if (!isRecord(field)) return;
+    if (field.type === 'icon' && Array.isArray(field.sources)) {
+      field.sources.forEach((source, i) => {
+        if (isRecord(source) && source.values !== undefined) {
+          addSpecIssue(
+            ctx,
+            [...at, 'sources', i, 'values'],
+            'only allowed in enum fields',
+          );
+        }
+      });
+    }
+    for (const key of ['columns', 'fields'] as const) {
+      const members = field[key];
+      if (Array.isArray(members)) members.forEach((m, i) => walk(m, [...at, key, i]));
+    }
+  };
+  const codeValues = (
+    entry: Pick<z.infer<typeof codeCaseShape>, 'values'>,
+    icons: ReadonlySet<string>,
+    at: (string | number)[],
+  ) => {
+    for (const key of Object.keys(entry.values ?? {})) {
+      if (icons.has(key)) {
+        addSpecIssue(
+          ctx,
+          [...at, 'values', key],
+          specMsg('spec.codeFieldNotEnum', { key }),
+        );
+      }
+    }
+  };
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      const at = ['layers', li, 'annotationTypes', ti];
+      type.fields.forEach((field, fi) => walk(field, [...at, 'fields', fi]));
+      const icons = new Set(
+        type.fields.filter((f) => f.type === 'icon').map((f) => f.key),
+      );
+      for (const [platform, entry] of Object.entries(type.code ?? {})) {
+        const base = [...at, 'code', platform];
+        codeValues(entry, icons, base);
+        for (const [value, kase] of Object.entries(entry.variants?.cases ?? {})) {
+          codeValues(kase, icons, [...base, 'variants', 'cases', value]);
+        }
+      }
     });
   });
 }
@@ -4131,6 +4218,10 @@ export const specSchema = z
     // v41: `placeholder` and `swatches`. Before it, an error at the exact path.
     if (spec.formatVersion < SPEC_FIELD_RESOURCES_FORMAT_VERSION) {
       checkNoFieldResources(spec.layers, ctx);
+    }
+    // v42: `values` on an `icon` field. Before it, an error at the exact path.
+    if (spec.formatVersion < SPEC_ROWS_ICONS_FORMAT_VERSION) {
+      checkNoIconValues(spec.layers, ctx);
     }
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);

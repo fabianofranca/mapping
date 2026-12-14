@@ -7,6 +7,8 @@ import type {
   SpecMigration,
   SpecMigrationStep,
 } from './spec';
+import { SPEC_ROWS_ICONS_FORMAT_VERSION } from './spec';
+import { isIconValue } from './specStyles';
 import { templateMessage, type ModelMessageTemplateCode } from './messages';
 
 // Version contract of a library package (formatVersion 4): classifies the difference between
@@ -71,6 +73,7 @@ export type SpecChangeCode =
   | 'roles-required'
   | 'added-role'
   | 'field-required'
+  | 'enum-to-icon'
   | 'field-type';
 
 export interface SpecChange {
@@ -112,6 +115,8 @@ interface Where {
   readonly tableKey?: string;
   /** The holder is an `object` (decision 22 of #4557): its inner fields read as fields named by their path. */
   readonly inObject?: boolean;
+  /** The new version is at least `SPEC_ROWS_ICONS_FORMAT_VERSION`: an `enum` of icon names may become an `icon`. */
+  readonly enumToIcon?: boolean;
 }
 
 const fieldKeyOf = (w: Where, key: string): string =>
@@ -148,12 +153,47 @@ function innerWhere(
     listPath: `${path}.${inObject ? 'fields' : 'columns'}`,
     tableKey: key,
     inObject,
+    enumToIcon: w.enumToIcon,
   };
 }
 
 /** How a `person` field's type reads in a `field-type` change: `person`, or `person (multiple)` for a list. */
 const personTypeLabel = (multiple: boolean): string =>
   multiple ? 'person (multiple)' : 'person';
+
+/** An `enum` whose every option is an icon name, that the new version turns into an `icon` (lossless, no step). */
+function losslessEnumToIcon(old: SpecField, field: SpecField, w: Where): boolean {
+  return (
+    w.enumToIcon === true &&
+    old.type === 'enum' &&
+    field.type === 'icon' &&
+    old.options.every((option) => isIconValue(option))
+  );
+}
+
+/** The change of a field or column whose type changed: `enum-to-icon` (additive) or `field-type` (breaking). */
+function typeChange(
+  old: SpecField,
+  field: SpecField,
+  at: {
+    readonly w: Where;
+    readonly base: Pick<SpecChange, 'path' | 'typeId' | 'fieldKey'>;
+    readonly params: Params;
+  },
+): SpecChange {
+  const lossless = losslessEnumToIcon(old, field, at.w);
+  return {
+    kind: lossless ? 'additive' : 'breaking',
+    code: lossless ? 'enum-to-icon' : 'field-type',
+    ...at.base,
+    ...said(
+      lossless
+        ? variant(at.w, 'versions.fieldEnumToIcon', 'versions.columnEnumToIcon')
+        : variant(at.w, 'versions.fieldTypeChanged', 'versions.columnTypeChanged'),
+      { ...at.params, from: old.type, to: field.type },
+    ),
+  };
+}
 
 function forwardFields(
   previous: readonly SpecField[],
@@ -190,18 +230,7 @@ function forwardFields(
       return;
     }
 
-    if (old.type !== field.type) {
-      out.push({
-        kind: 'breaking',
-        code: 'field-type',
-        ...base,
-        ...said(variant(w, 'versions.fieldTypeChanged', 'versions.columnTypeChanged'), {
-          ...params,
-          from: old.type,
-          to: field.type,
-        }),
-      });
-    }
+    if (old.type !== field.type) out.push(typeChange(old, field, { w, base, params }));
     if (field.required === true && old.required !== true) {
       out.push({
         kind: 'breaking',
@@ -414,7 +443,11 @@ export function diffSpecs(previous: Spec, next: Spec): SpecChange[] {
     forwardFields(
       old.type.fields,
       type.fields,
-      { typeId: id, listPath: `${path}.fields` },
+      {
+        typeId: id,
+        listPath: `${path}.fields`,
+        enumToIcon: next.formatVersion >= SPEC_ROWS_ICONS_FORMAT_VERSION,
+      },
       out,
     );
     if (type.component !== undefined) {

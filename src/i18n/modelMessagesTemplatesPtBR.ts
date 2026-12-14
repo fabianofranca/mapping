@@ -1218,4 +1218,14 @@ export const templatePtBR: {
     'As ações primárias da biblioteca são desconhecidas: ela não declara {input} e nenhuma pode ser inferida dos seus tipos. Declare {input} na especialização; {tool} com {draft} a escreve.',
   'model.design.skip.unknown-input.roles':
     'Os papéis tipográficos da biblioteca são desconhecidos: ela não declara {input} e não tira tamanhos dos seus tokens, então os tamanhos dos textos não puderam ser comparados com a escala tipográfica. Declare {input} na especialização; {tool} com {draft} a escreve.',
+  'model.library.iconSourceValueMissing':
+    'o ícone "{name}" para o qual o valor de origem "{from}" do campo "{key}" aponta não está no conjunto de ícones; o desenho cai no reservado',
+  'model.library.iconCodeValueMissing':
+    'o ícone "{name}" nos valores de código do campo "{key}" na plataforma "{platform}" não está no conjunto de ícones',
+  'model.library.iconEnumOptionMissing':
+    'a opção antiga "{option}" do campo "{key}", agora um ícone, não está no conjunto de ícones; um valor guardado com ela cai no reservado',
+  'model.versions.fieldEnumToIcon':
+    'o campo "{key}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
+  'model.versions.columnEnumToIcon':
+    'a coluna "{key}" do campo "{table}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
 };

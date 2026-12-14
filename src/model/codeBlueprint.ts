@@ -215,7 +215,7 @@ function mappingValue(
   }
 }
 
-/** Value of the parameter: the mapping's, with the `enum` translated by `values`. */
+/** Value of the parameter: the mapping's, with an `enum` or an `icon` translated by `values`. */
 function paramValue(
   p: Project,
   field: SpecField,
@@ -223,7 +223,9 @@ function paramValue(
   code: SpecCode,
 ): JsonValue {
   const mapped = mappingValue(p, field, value);
-  if (field.type !== 'enum' || typeof mapped !== 'string') return mapped;
+  if ((field.type !== 'enum' && field.type !== 'icon') || typeof mapped !== 'string') {
+    return mapped;
+  }
   const translations = code.values?.[field.key];
   return translations && Object.hasOwn(translations, mapped)
     ? (translations[mapped] ?? mapped)

@@ -125,6 +125,7 @@ interface IconFieldLike {
   readonly key: string;
   readonly type: string;
   readonly default?: unknown;
+  readonly sources?: readonly { readonly values?: Readonly<Record<string, string>> }[];
   readonly columns?: readonly IconFieldLike[];
 }
 
@@ -141,6 +142,140 @@ function defaultIssues(
       key: field.key,
     }),
   ];
+}
+
+/** The targets of an `icon` field's `sources[].values` (an icon name) outside the set (`formatVersion` 42). */
+function sourceValueIssues(
+  specPath: string,
+  field: IconFieldLike,
+  at: string,
+  set: IconSet,
+): LibraryIssue[] {
+  if (field.type !== 'icon') return [];
+  return (field.sources ?? []).flatMap((source, si) =>
+    Object.entries(source.values ?? {}).flatMap(([from, name]) =>
+      outsideSet(set, name)
+        ? [
+            libraryIssue(
+              'warning',
+              specPath,
+              `${at}.sources[${si}].values.${from}`,
+              'library.iconSourceValueMissing',
+              { name, from, key: field.key },
+            ),
+          ]
+        : [],
+    ),
+  );
+}
+
+interface CodeValuesLike {
+  readonly values?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+/** The keys of the `values` of an `icon` field in a `code` section (a platform's base or a case) outside the set. */
+function codeSectionIssues(
+  specPath: string,
+  section: {
+    readonly entry: CodeValuesLike;
+    readonly at: string;
+    readonly platform: string;
+  },
+  icons: ReadonlySet<string>,
+  set: IconSet,
+): LibraryIssue[] {
+  return Object.entries(section.entry.values ?? {}).flatMap(([key, translation]) =>
+    !icons.has(key)
+      ? []
+      : Object.keys(translation).flatMap((name) =>
+          outsideSet(set, name)
+            ? [
+                libraryIssue(
+                  'warning',
+                  specPath,
+                  `${section.at}.values.${key}.${name}`,
+                  'library.iconCodeValueMissing',
+                  { name, key, platform: section.platform },
+                ),
+              ]
+            : [],
+        ),
+  );
+}
+
+/** `code.<platform>.values` (base and `variants` cases) of the type's `icon` fields: a key outside the set warns. */
+function codeValueIssues(
+  specPath: string,
+  type: SpecAnnotationType,
+  base: string,
+  set: IconSet,
+): LibraryIssue[] {
+  const icons = new Set(type.fields.filter((f) => f.type === 'icon').map((f) => f.key));
+  if (icons.size === 0) return [];
+  return Object.entries(type.code ?? {}).flatMap(([platform, entry]) => {
+    const at = `${base}.code.${platform}`;
+    return [
+      ...codeSectionIssues(specPath, { entry, at, platform }, icons, set),
+      ...Object.entries(entry.variants?.cases ?? {}).flatMap(([value, kase]) =>
+        codeSectionIssues(
+          specPath,
+          { entry: kase, at: `${at}.variants.cases.${value}`, platform },
+          icons,
+          set,
+        ),
+      ),
+    ];
+  });
+}
+
+/**
+ * Level 2 (formatVersion 42): an `enum` field or column of the previous version that is now an `icon` warns once per
+ * old option outside the new icon set: a value stored with it falls back to the placeholder. The warning sits at the
+ * new field's `type`.
+ */
+export function enumIconOptionIssues(
+  specPath: string,
+  fields: {
+    readonly previous: readonly IconFieldLike[];
+    readonly next: readonly IconFieldLike[];
+  },
+  at: string,
+  set: IconSet | undefined,
+): LibraryIssue[] {
+  if (set === undefined) return [];
+  const before = new Map(fields.previous.map((f) => [f.key, f]));
+  return fields.next.flatMap((field, i) => {
+    const old = before.get(field.key) as
+      (IconFieldLike & { options?: string[] }) | undefined;
+    const here = `${at}[${i}]`;
+    const nested =
+      field.type === 'table' && old?.type === 'table'
+        ? enumIconOptionIssues(
+            specPath,
+            { previous: old.columns ?? [], next: field.columns ?? [] },
+            `${here}.columns`,
+            set,
+          )
+        : [];
+    if (field.type !== 'icon' || old?.type !== 'enum') return nested;
+    return [
+      ...nested,
+      ...(old.options ?? [])
+        .filter((option) => outsideSet(set, option))
+        .map((option) =>
+          libraryIssue(
+            'warning',
+            specPath,
+            `${here}.type`,
+            'library.iconEnumOptionMissing',
+            {
+              option,
+              key: field.key,
+            },
+          ),
+        ),
+    ];
+  });
 }
 
 /** The `icon` cells of a style's table rows (the column keys that are icons), outside the set. */
@@ -212,13 +347,24 @@ export function iconFieldIssues(
   if (set === undefined) return [];
   const defaults = type.fields.flatMap((field, fi) => [
     ...defaultIssues(specPath, field, `${base}.fields[${fi}]`, set),
+    ...sourceValueIssues(specPath, field, `${base}.fields[${fi}]`, set),
     ...(field.type === 'table'
-      ? field.columns.flatMap((column, ci) =>
-          defaultIssues(specPath, column, `${base}.fields[${fi}].columns[${ci}]`, set),
-        )
+      ? field.columns.flatMap((column, ci) => [
+          ...defaultIssues(specPath, column, `${base}.fields[${fi}].columns[${ci}]`, set),
+          ...sourceValueIssues(
+            specPath,
+            column,
+            `${base}.fields[${fi}].columns[${ci}]`,
+            set,
+          ),
+        ])
       : []),
   ]);
-  return [...defaults, ...styleIssues(specPath, type, base, set)];
+  return [
+    ...defaults,
+    ...codeValueIssues(specPath, type, base, set),
+    ...styleIssues(specPath, type, base, set),
+  ];
 }
 
 /** The `markup` items of a template, with the path of their `format` (through frames, `repeat`s and `slot` fallbacks). */
