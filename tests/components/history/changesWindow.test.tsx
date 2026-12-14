@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLayer,
+  createMarking,
   buildMergeProposal,
   deletePage,
   mergeProjects,
@@ -26,12 +27,20 @@ import { propose } from '../../model/proposalFixtures';
 import { openReviewHarness } from '../review/reviewHarness';
 import { pagesProject } from '../../store/pageHarness';
 import { COMMIT_TARGET, PAIR_TARGET, openHistoryContext } from './commitView';
+import { fakeHistory } from './historyFake';
+
+const mocks = vi.hoisted(() => ({ history: null as unknown }));
+vi.mock('../../../src/app/historyView', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/app/historyView')>()),
+  projectHistory: () => mocks.history,
+}));
 
 // The Changes window of a History view (stage #4338, HC4, decisions 19 to 22).
 
 beforeEach(() => {
   localStorage.clear();
   locale.value = 'en-US';
+  mocks.history = null;
 });
 afterEach(cleanup);
 
@@ -475,5 +484,134 @@ describe('a merge review', () => {
     await mount(scenario());
     expect(document.querySelector('[data-merge-side]')).toBeNull();
     expect(conflictsRow()).toBeNull();
+  });
+});
+
+// Stage #5229, RV8 (D9, D15, D30): "Only conflicts | All" adds what enters without a conflict.
+describe('the merge filter: Only conflicts | All', () => {
+  const NEW = {
+    id: 'M9',
+    containerId: 'I2',
+    rect: { x: 200, y: 200, width: 100, height: 100 },
+    name: 'Brought by theirs',
+  };
+
+  /** Ours and theirs rename M1 and M4; theirs also adds M9, which enters with no conflict. */
+  function incomingScenario() {
+    const base = sampleProject();
+    const ours = renameMarking(renameMarking(base, 'M1', 'Ours M1'), 'M4', 'Ours M4');
+    const theirs = createMarking(
+      renameMarking(renameMarking(base, 'M1', 'Theirs M1'), 'M4', 'Theirs M4'),
+      NEW,
+    );
+    const result = mergeProjects(base, ours, theirs);
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = {
+      ...buildMergeProposal(result, { id: 'P1', createdAt: '2026-11-29T12:00:00.000Z' }),
+      baseRevision: 3,
+    };
+    return { head: ours, project: result.project, proposal };
+  }
+
+  async function mountIncoming(withHistory = true) {
+    const { head, project, proposal } = incomingScenario();
+    const history = fakeHistory();
+    history.spies.readHeadProject.mockResolvedValue(head);
+    mocks.history = withHistory ? history : null;
+    const h = await openReviewHarness({ project, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    render(
+      <EditorContext.Provider value={h.context}>
+        <Sync />
+        <ChangesWindow />
+      </EditorContext.Provider>,
+    );
+    return { h, history };
+  }
+
+  // The two segments, in order: Only conflicts, All.
+  const filterButton = (value: 'conflicts' | 'all') =>
+    document.querySelectorAll<HTMLButtonElement>('[data-merge-filter] button')[
+      value === 'conflicts' ? 0 : 1
+    ] as HTMLButtonElement;
+  const incomingGroup = () =>
+    document.querySelector<HTMLElement>('[data-changes-incoming]');
+  const incomingRows = () => [
+    ...document.querySelectorAll<HTMLElement>('[data-incoming-change]'),
+  ];
+  const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+
+  it('starts on Only conflicts: no section, HEAD is not read', async () => {
+    const { history } = await mountIncoming();
+    expect(filterButton('conflicts').getAttribute('aria-pressed')).toBe('true');
+    expect(filterButton('all').getAttribute('aria-pressed')).toBe('false');
+    expect(incomingGroup()).toBeNull();
+    expect(history.spies.readHeadProject).not.toHaveBeenCalled();
+  });
+
+  it('All adds "Coming in directly (N)" with New rows, above nothing the conflicts lose', async () => {
+    await mountIncoming();
+    fireEvent.click(filterButton('all'));
+    await flush();
+    const group = incomingGroup();
+    expect(group?.textContent).toContain('Coming in directly');
+    const rows = incomingRows();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(group?.querySelector('.changes-row-count')?.textContent).toBe(
+      String(rows.length),
+    );
+    const m9 = rows.find((r) => r.textContent?.includes('Brought by theirs'));
+    expect(m9?.querySelector('[data-badge="new"]')?.textContent).toBe('New');
+    expect(m9?.querySelector('.row-chevron')).not.toBeNull();
+    // The conflicts stay, with their state badges; the incoming rows have none.
+    expect(document.querySelector('[data-changes-conflicts]')).not.toBeNull();
+    expect(m9?.querySelector('[data-merge-side]')).toBeNull();
+    // The conflicting renames never come in twice.
+    expect(rows.some((r) => r.textContent?.includes('Theirs M1'))).toBe(false);
+  });
+
+  it('going back to Only conflicts takes the section away', async () => {
+    await mountIncoming();
+    fireEvent.click(filterButton('all'));
+    await flush();
+    expect(incomingGroup()).not.toBeNull();
+    fireEvent.click(filterButton('conflicts'));
+    expect(incomingGroup()).toBeNull();
+  });
+
+  it('a marking row selects the item on the canvas and decides nothing', async () => {
+    const { h } = await mountIncoming();
+    fireEvent.click(filterButton('all'));
+    await flush();
+    const m9 = incomingRows().find((r) => r.textContent?.includes('Brought by theirs'));
+    fireEvent.click(m9 as HTMLElement);
+    expect(h.ui.selection.value).toMatchObject({ kind: 'marking', id: 'M9' });
+    expect(m9?.querySelector('[data-decision]')).toBeNull();
+    expect(h.review.derived.proposal.value?.decisions).toEqual({});
+  });
+
+  it('without History connected All is unavailable and the tooltip says why', async () => {
+    await mountIncoming(false);
+    expect(filterButton('all').disabled).toBe(true);
+    expect(document.querySelector('[data-merge-filter] .tooltip')?.textContent).toContain(
+      'Needs the History connected',
+    );
+    fireEvent.click(filterButton('all'));
+    expect(incomingGroup()).toBeNull();
+  });
+
+  it('pt-BR: the filter and the group in Portuguese', async () => {
+    locale.value = 'pt-BR';
+    await mountIncoming();
+    expect(filterButton('conflicts').textContent).toBe('S\u00F3 conflitos');
+    expect(filterButton('all').textContent).toBe('Tudo');
+    fireEvent.click(filterButton('all'));
+    await flush();
+    expect(incomingGroup()?.textContent).toContain('Entram direto');
+  });
+
+  it('a History view has no filter', async () => {
+    await mount(scenario());
+    expect(document.querySelector('[data-merge-filter]')).toBeNull();
   });
 });

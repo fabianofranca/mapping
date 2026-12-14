@@ -62,6 +62,7 @@ import {
   type MergeEnv,
   type MergePlan,
   type MergeRowInfo,
+  type PrepareMergeOptions,
   type PrepareMergeOutcome,
 } from './gitMerge';
 import {
@@ -310,9 +311,18 @@ export interface GitHistory {
   planMerge(candidate: MergeCandidate): Promise<MergePlan>;
   /**
    * Prepare merge (decision 25; only from a click: it asks for the write permission first). Reloads the
-   * list when the merge was started, so `mergeInProgress` shows it. `noConflict` goes to the commit dialog.
+   * list when the merge was started, so `mergeInProgress` shows it. `noConflict` goes to the commit dialog,
+   * or, with `review`, to the in-memory review of what comes in (RV8).
    */
-  prepareMerge(candidate: MergeCandidate): Promise<PrepareMergeResult>;
+  prepareMerge(
+    candidate: MergeCandidate,
+    options?: PrepareMergeOptions,
+  ): Promise<PrepareMergeResult>;
+  /**
+   * The project at `HEAD` (ours, while a merge is in progress), for what a merge brings in (stage #5229, RV8). Reads
+   * only; `null` when there is no repository, no commit or its project cannot be read.
+   */
+  readHeadProject(): Promise<Project | null>;
   /** Discard merge (decision 31), only for the app's own merge; asks for the write permission first. */
   discardMerge(): Promise<DiscardMergeResult>;
   /** Commits the merge (decision 29): the same as `commit`, whose `commitPlan().merge` and refusals describe it. */
@@ -700,6 +710,14 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     const base = await projectAt(head.id, head.tree);
     if (base.project !== null) return base.project;
     return head.tree === null ? emptyLike(open) : null;
+  };
+
+  /** The project at `HEAD`; `null` with no repository, no commit or an unreadable project. */
+  const readHeadProject = async (): Promise<Project | null> => {
+    if (repo === null) return null;
+    const source = await resolveHeadOf(repo, path);
+    if (source === null) return null;
+    return (await projectAt(source.id, source.tree)).project;
   };
 
   /** The commit's environment, or `null` before the connection is ready. */
@@ -1239,7 +1257,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   };
 
   /** "Prepare merge": asks for the permission first, then runs decision 25 and reloads when the merge started. */
-  const prepare = async (candidate: MergeCandidate): Promise<PrepareMergeResult> => {
+  const prepare = async (
+    candidate: MergeCandidate,
+    options: PrepareMergeOptions = {},
+  ): Promise<PrepareMergeResult> => {
     let outcome: PrepareMergeOutcome;
     try {
       if (!(await ensureWrite())) {
@@ -1247,7 +1268,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       }
       const env = mergeEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
-      outcome = await prepareMerge(env, candidate, deps.merge);
+      outcome = await prepareMerge(env, candidate, deps.merge, {}, options);
     } catch (error) {
       reportError('history.mergePrepare', error);
       return { status: 'error' };
@@ -1537,6 +1558,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     commit,
     commitMerge: commit,
     prepareMerge: prepare,
+    readHeadProject,
     discardMerge: discard,
     mergeRowInfo,
     planMerge,

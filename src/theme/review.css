@@ -2412,6 +2412,17 @@ del.identity-name {
   touch-action: none;
 }
 
+/* ---------- Changes window of a merge review: Only conflicts | All (stage #5229, RV8, D9) ---------- */
+.changes-filter {
+  display: flex;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.changes-row-incoming {
+  font-weight: 600;
+}
+
 /* ---------- Changes window of a merge review: the state badge of a row (stage #5229, RV6, D37) ---------- */
 .changes-row-conflicts {
   font-weight: 600;

@@ -9,6 +9,7 @@
 - RV5: the mini canvas side control (`Segmented` Before | After) above one zoomable box with the zoom − / + and fit icon buttons in its top corner is new and needs a Design System entry.
 - RV6: the **Ours | Theirs** control (`Segmented`, per field and in the item header), the merge bar (counts, All ours / All theirs, Conclude merge…, Discard merge), the state badges and Conflicts group of the Changes window and the project notice "Merge with N conflicts to review" are new and need a Design System entry.
 - RV7: the **Edit** third side of the Ours | Theirs control, the inline editor of a conflict (Base / Ours / Theirs list above a `TextField`, Save and Cancel) and the **Edited** badge are new and need a Design System entry.
+- RV8: the **Only conflicts | All** filter (`Segmented`, the disabled **All** with its tooltip without History) above the Changes window, the read-only **Coming in directly (N)** group of entry rows, and the Merge branch dialog's two actions for a merge with no conflict (**Review first** primary, **Merge directly** secondary, in place of **Prepare merge**) are new and need a Design System entry.
 
 ## Sincronização
 
