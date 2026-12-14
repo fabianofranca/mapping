@@ -347,62 +347,16 @@ function branchSectionRanges(lines: readonly string[], name: string): [number, n
 }
 
 /**
- * `text` with every `[branch "<name>"]` section dropped (header, keys and the comments and blanks
- * up to the next header), every other byte kept, and the removed text (`null` when there was none),
- * which Undo of a delete puts back.
+ * Does `.git/config` have a `[branch "<name>"]` section (even an empty one)? The app never edits the
+ * config (the browser refuses the write), so a delete of such a branch is refused in the plan.
  */
-export function withoutBranchSection(
-  text: string,
-  name: string,
-): { readonly text: string; readonly removed: string | null } {
-  const lines = configLines(text);
-  const ranges = branchSectionRanges(lines, name);
-  if (ranges.length === 0) return { text, removed: null };
-  const drop = new Set<number>();
-  for (const [from, to] of ranges) for (let i = from; i < to; i++) drop.add(i);
-  return {
-    text: lines.filter((_, i) => !drop.has(i)).join(''),
-    removed: lines.filter((_, i) => drop.has(i)).join(''),
-  };
+export function hasBranchSection(text: string, name: string): boolean {
+  return branchSectionRanges(configLines(text), name).length > 0;
 }
 
 /**
- * `text` with `[branch "<name>"]` (`remote` and `merge`, tab-indented) appended; an earlier section
- * of that exact header is dropped first, so the keys are never doubled. A section with the name in
- * another case, or a subsection of another remote, is not touched.
- */
-export function withBranchSection(
-  text: string,
-  name: string,
-  remote: string,
-  merge: string,
-): string {
-  const base = withoutBranchSection(text, name).text;
-  const sep = base === '' || base.endsWith('\n') ? '' : '\n';
-  return `${base}${sep}[branch "${escapeSubsection(name)}"]\n\tremote = ${remote}\n\tmerge = ${merge}\n`;
-}
-
-/**
- * The `merge` value a branch created from `<remote>/<name>` tracks (`refs/heads/<name>`), only when
- * the remote's fetch refspec maps `refs/heads/*` to `refs/remotes/<remote>/*` as git's default does;
- * `null` for any other refspec (the switch refuses with `git switch --track`, decision 20).
- */
-export function trackingMerge(
-  config: GitConfig,
-  remote: string,
-  name: string,
-): string | null {
-  const wanted = `refs/heads/*:refs/remotes/${remote}/*`;
-  const specs = config.getAll('remote', remote, 'fetch');
-  const mapped = specs.some(
-    (spec) => spec !== null && spec.replace(/^\+/, '') === wanted,
-  );
-  return mapped ? `refs/heads/${name}` : null;
-}
-
-/**
- * `.git/config` as text, or `null` when it is not valid UTF-8: the edits below work on text, so a
- * file that would not round-trip is refused instead of having its other bytes replaced.
+ * `.git/config` as text, or `null` when it is not valid UTF-8: the section search works on text, so a
+ * file that would not round-trip is refused rather than read as if it had no section.
  */
 export function decodeConfig(bytes: Uint8Array | null): string | null {
   if (bytes === null) return '';

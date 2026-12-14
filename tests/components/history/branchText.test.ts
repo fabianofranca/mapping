@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  deleteRefusalText,
   refusalText,
   summaryText,
   switchFailureText,
@@ -54,8 +55,17 @@ describe('refusalText', () => {
     expect(r.reason).toContain('a/b.txt');
   });
   it('a remote target uses --track', () => {
-    const r = refusalText(unsupported('tracking-refspec'), remote);
+    const r = refusalText(unsupported('config-write'), remote);
     expect(r.command).toBe('git switch --track origin/fix');
+  });
+  it('config-write says the app cannot write .git/config and points to the terminal (switch and delete)', () => {
+    const sw = refusalText(unsupported('config-write'), remote);
+    expect(sw.reason).toContain('.git/config');
+    expect(sw.reason).toContain('Run this in the terminal:');
+    const del = deleteRefusalText(unsupported('config-write'), 'old');
+    expect(del.reason).toContain('settings in .git/config');
+    expect(del.reason).toContain('Run this in the terminal:');
+    expect(del.command).toBe('git branch -D old');
   });
   it.each(['filter', 'symlink', 'submodule', 'executable', 'sparse-checkout'])(
     '%s has its own sentence and the command',

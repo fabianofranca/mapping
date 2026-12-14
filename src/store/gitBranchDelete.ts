@@ -115,7 +115,6 @@ export async function runDelete(
     kind: 'deleted',
     branch: written.value.name,
     tip: written.value.tip,
-    section: written.value.section,
   };
   return { status: 'deleted', branch: plan.name, tip: plan.tip };
 }
@@ -135,7 +134,7 @@ export async function deleteSafely(
   }
 }
 
-/** Undo (decision 23): the branch comes back at its old tip, with its config section. */
+/** Undo (decision 23): the branch comes back at its old tip. */
 export async function runUndo(
   env: BranchDeleteEnv,
   deleted: DeletedBranch,

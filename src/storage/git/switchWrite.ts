@@ -7,7 +7,6 @@ import {
   readIndexChecksum,
   replaceFile,
   withLock,
-  writeConfigUnder,
   writeGitFileUnder,
 } from './gitFiles';
 import {
@@ -19,7 +18,6 @@ import {
   type GitIndexEntry,
 } from './gitIndex';
 import { sha1 as nativeSha1 } from './hash';
-import { decodeConfig, parseGitConfig, trackingMerge, withBranchSection } from './config';
 import {
   bestEffort,
   entryAt,
@@ -35,13 +33,7 @@ import {
   type WriteTools,
 } from './mergeWrite';
 import type { GitTreeEntry } from './objects';
-import {
-  createBranch,
-  readHeadFresh,
-  readRefFresh,
-  switchHead,
-  type RefWriteOptions,
-} from './refs';
+import { readHeadFresh, readRefFresh, switchHead, type RefWriteOptions } from './refs';
 import type { GitHead } from './repo';
 import { requireBorn, type RepoWriteState } from './repoState';
 import type { SwitchPlan, UncommittedChange } from './switchPlan';
@@ -70,8 +62,7 @@ import { dropFile, fileAt, folderAt, putFile } from './worktreeWrite';
  *    left empty); with Discard, every other changed tracked path goes back to `HEAD`'s content;
  * 3. the index: the switched paths at stage 0 with their new stat (and the Discard ones as `HEAD`
  *    has them);
- * 4. a remote-only branch: the branch ref (`createBranch`, no switch), then its `[branch]` section;
- * 5. `HEAD`, last, by `switchHead`: `ref: refs/heads/<name>` under `HEAD.lock`, compare-and-swap,
+ * 4. `HEAD`, last, by `switchHead`: `ref: refs/heads/<name>` under `HEAD.lock`, compare-and-swap,
  *    `checkout: moving from <old> to <new>` in `logs/HEAD`.
  *
  * Every state between two steps is one `git status` reads: until step 5 `HEAD` is where it was and
@@ -82,15 +73,13 @@ import { dropFile, fileAt, folderAt, putFile } from './worktreeWrite';
 export type SwitchMode = 'clean' | 'take-along' | 'discard';
 
 /** The steps a write goes through; the test hooks see each one done. */
-export type SwitchWriteStep = 'worktree' | 'index' | 'branch' | 'config' | 'head';
+export type SwitchWriteStep = 'worktree' | 'index' | 'head';
 
 export interface SwitchWriteTarget {
-  /** The local branch `HEAD` is to name. */
+  /** The local branch `HEAD` is to name (a branch that exists only on a remote is refused by the plan). */
   readonly branch: string;
-  /** Its commit (for a remote-only branch, the remote-tracking ref's). */
+  /** Its commit. */
   readonly commit: string;
-  /** The remote of a remote-only branch: the local branch is created from `<remote>/<branch>`. */
-  readonly remote: string | null;
 }
 
 export interface SwitchWriteRequest extends Omit<WriteTools, 'afterStep'> {
@@ -131,8 +120,6 @@ interface SwitchReady {
   readonly index: GitIndex;
   readonly git: DirectoryHandleLike;
   readonly restores: readonly Restore[];
-  /** `merge` of the new branch's section (remote-only), else `null`. */
-  readonly merge: string | null;
 }
 
 const asBlobEntry = (entry: GitTreeEntry | null): GitTreeEntry | null =>
@@ -175,41 +162,9 @@ function checkState(
   return null;
 }
 
-async function readConfigText(git: DirectoryHandleLike): Promise<string> {
-  return new TextDecoder().decode(
-    (await readGitFile(git, ['config'])) ?? new Uint8Array(),
-  );
-}
-
-/** The locks the write needs, and the remote-only branch's name, ref and refspec. */
-async function checkRefs(
-  request: SwitchWriteRequest,
-  git: DirectoryHandleLike,
-): Promise<GitWriteResult<string | null>> {
-  const { target } = request;
-  const lock = await lockedFile(
-    git,
-    target.remote === null ? ['HEAD'] : ['HEAD', 'config'],
-  );
-  if (lock) return { ok: false, refusal: lock };
-  if (target.remote === null) return { ok: true, value: null };
-  const branchRef = `refs/heads/${target.branch}`;
-  if ((await readRefFresh(git, branchRef)) !== null) {
-    return { ok: false, refusal: { kind: 'ref-moved', ref: branchRef } };
-  }
-  const nameParts = target.branch.split('/');
-  const lockName = `${nameParts.pop() ?? ''}.lock`;
-  if ((await readGitFile(git, ['refs', 'heads', ...nameParts, lockName])) !== null) {
-    return { ok: false, refusal: { kind: 'locked', file: `${branchRef}.lock` } };
-  }
-  const remoteRef = `refs/remotes/${target.remote}/${target.branch}`;
-  if ((await readRefFresh(git, remoteRef)) !== target.commit) {
-    return { ok: false, refusal: { kind: 'ref-moved', ref: remoteRef } };
-  }
-  const configText = await readConfigText(git);
-  const merge = trackingMerge(parseGitConfig(configText), target.remote, target.branch);
-  if (merge === null) return refused('tracking-refspec');
-  return { ok: true, value: merge };
+/** The `HEAD.lock` of a terminal git at work: the write stops with `locked`. */
+async function checkRefs(git: DirectoryHandleLike): Promise<GitWriteRefusal | null> {
+  return lockedFile(git, ['HEAD']);
 }
 
 /** The refusal for a path Discard would write back as a plain file but is not one (decision 8). */
@@ -280,8 +235,8 @@ async function checkReady(
   const refusal = checkState(request, state);
   if (refusal) return { ok: false, refusal };
   const git = state.repo.gitDir;
-  const refs = await checkRefs(request, git);
-  if (!refs.ok) return refs;
+  const locked = await checkRefs(git);
+  if (locked) return { ok: false, refusal: locked };
   const restored = await restoresFor(request, state);
   if (!restored.ok) return restored;
   const restores = restored.value;
@@ -294,7 +249,7 @@ async function checkReady(
   if (sized) return { ok: false, refusal: sized };
   return {
     ok: true,
-    value: { state, index: state.index as GitIndex, git, restores, merge: refs.value },
+    value: { state, index: state.index as GitIndex, git, restores },
   };
 }
 
@@ -332,30 +287,15 @@ async function addedInTheWay(
   return null;
 }
 
-/**
- * The target is what the plan read: a local branch still at its commit, or a remote-only one whose
- * remote-tracking ref has not moved, whose local name is still free and whose refspec still maps it.
- */
+/** The target is what the plan read: a local branch still at its commit. */
 async function recheckTarget(
   request: SwitchWriteRequest,
   ready: SwitchReady,
 ): Promise<GitWriteRefusal | null> {
   const { target } = request;
-  const { git } = ready;
   const own = `refs/heads/${target.branch}`;
-  const ownTip = await readRefFresh(git, own);
-  if (target.remote === null) {
-    return ownTip === target.commit ? null : { kind: 'ref-moved', ref: own };
-  }
-  const remoteRef = `refs/remotes/${target.remote}/${target.branch}`;
-  if (ownTip !== null) return { kind: 'ref-moved', ref: own };
-  if ((await readRefFresh(git, remoteRef)) !== target.commit) {
-    return { kind: 'ref-moved', ref: remoteRef };
-  }
-  const config = parseGitConfig(await readConfigText(git));
-  return trackingMerge(config, target.remote, target.branch) === ready.merge
-    ? null
-    : refused('tracking-refspec').refusal;
+  const ownTip = await readRefFresh(ready.git, own);
+  return ownTip === target.commit ? null : { kind: 'ref-moved', ref: own };
 }
 
 /** HEAD, the index and the working files are what the plan read, or a refusal. */
@@ -406,14 +346,11 @@ interface SwitchUndo {
   readonly index: Uint8Array | null;
   readonly head: Uint8Array | null;
   readonly headLog: Uint8Array | null;
-  readonly config: Uint8Array | null;
   /** The working files of the changed tracked paths as the person left them (`null`: gone). */
   readonly originals: Map<string, Uint8Array | null>;
   /** Written by the steps, for the rollback to undo. */
   state: {
     indexWritten: boolean;
-    branchCreated: boolean;
-    configWritten: boolean;
     headWritten: boolean;
     touched: string[];
   };
@@ -440,12 +377,9 @@ async function backup(
     index: await readGitFile(git, ['index']),
     head: await readGitFile(git, ['HEAD']),
     headLog: await readGitFile(git, ['logs', 'HEAD']),
-    config: await readGitFile(git, ['config']),
     originals,
     state: {
       indexWritten: false,
-      branchCreated: false,
-      configWritten: false,
       headWritten: false,
       touched: [],
     },
@@ -528,39 +462,6 @@ function switchedIndex(ready: SwitchReady, written: Written): GitIndex {
   return setEntries(removeEntries(ready.index, written.removed), written.entries);
 }
 
-/** Creates the branch (remote-only) and its `[branch]` section; a refusal ends the write. */
-async function writeBranch(
-  request: SwitchWriteRequest,
-  ready: SwitchReady,
-  undo: SwitchUndo,
-  after: (step: SwitchWriteStep) => Promise<void>,
-): Promise<GitWriteRefusal | null> {
-  const { target } = request;
-  if (target.remote === null || ready.merge === null) return null;
-  const text = decodeConfig(undo.config);
-  if (text === null) return { kind: 'unsupported-write', reason: 'non-utf8-config' };
-  const created = await createBranch(ready.git, {
-    name: target.branch,
-    hash: target.commit,
-    start: `${target.remote}/${target.branch}`,
-    switchFrom: null,
-    options: request.options,
-  });
-  if (!created.ok) return created.refusal;
-  undo.state.branchCreated = true;
-  await after('branch');
-  const next = withBranchSection(text, target.branch, target.remote, ready.merge);
-  const config = await writeConfigUnder(
-    ready.git,
-    undo.config,
-    new TextEncoder().encode(next),
-  );
-  if (!config.ok) return config.refusal;
-  undo.state.configWritten = true;
-  await after('config');
-  return null;
-}
-
 async function writeSteps(
   request: SwitchWriteRequest,
   ready: SwitchReady,
@@ -577,8 +478,6 @@ async function writeSteps(
     request.sha1 ?? nativeSha1,
   );
   await after('index');
-  const refusal = await writeBranch(request, ready, undo, after);
-  if (refusal) return { ok: false, refusal };
   undo.state.headWritten = true;
   const moved = await switchHead(ready.git, {
     name: request.target.branch,
@@ -635,18 +534,8 @@ async function removeAt(
   await dir.removeEntry(path[path.length - 1] ?? '');
 }
 
-async function removeBranch(git: DirectoryHandleLike, name: string): Promise<void> {
-  for (const root of [
-    ['refs', 'heads'],
-    ['logs', 'refs', 'heads'],
-  ]) {
-    await removeAt(git, [...root, ...name.split('/')]).catch(() => undefined);
-  }
-}
-
 /**
- * A step threw (an I/O error, not a refusal): `HEAD` and its log, the config, the created branch,
- * the index and the working files go back to what they were. Each step is best effort and the
+ * A step threw (an I/O error, not a refusal): `HEAD` and its log, the index and the working files go back to what they were. Each step is best effort and the
  * original error is what the caller sees.
  */
 async function rollback(
@@ -664,12 +553,6 @@ async function rollback(
       if (!state.headWritten) return;
       await put(['HEAD'], undo.head);
       await put(['logs', 'HEAD'], undo.headLog);
-    },
-    async () => {
-      if (state.configWritten) await put(['config'], undo.config);
-    },
-    async () => {
-      if (state.branchCreated) await removeBranch(git, request.target.branch);
     },
     async () => {
       if (state.indexWritten && undo.index) await replaceFile(dir, 'index', undo.index);
@@ -710,8 +593,7 @@ async function switchUnderLock(
 /**
  * Switches the repository to `request.target`, as `git switch` does (see the module comment). Refuses
  * typed, writing nothing, for a `HEAD`, index or working file that is not what the plan read, a lock
- * (`index.lock`, `HEAD.lock`, `config.lock`, the new branch's own), a path the target needs that is
- * in the way, or a remote whose fetch refspec does not map the branch (`tracking-refspec`).
+ * (`index.lock`, `HEAD.lock`) or a path the target needs that is in the way.
  */
 export async function writeSwitch(
   request: SwitchWriteRequest,

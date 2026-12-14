@@ -46,6 +46,11 @@ export interface SwitchTarget {
   readonly branch: string | null;
   /** The commit the target resolves to. */
   readonly commit: string;
+  /**
+   * The remote of a branch that exists only there. Creating its local branch needs the tracking
+   * section in `.git/config`, which the browser cannot write: the plan refuses it (`config-write`).
+   */
+  readonly remote?: string | null;
 }
 
 export interface SwitchPlanRequest {
@@ -335,6 +340,8 @@ async function refusedFirst(
   if (!state.index) return refuse('missing-index');
   const unmerged = state.index.entries.find((entry) => entry.stage !== 0);
   if (unmerged) return refuse('unmerged', unmerged.path);
+  if (target.remote !== undefined && target.remote !== null)
+    return refuse('config-write');
   if (target.branch === null) return null;
   if (state.head.ref === `${HEADS}${target.branch}`)
     return refuse('current-branch', target.branch);
