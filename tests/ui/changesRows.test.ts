@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  addAnnotation,
   changeType,
+  createMarking,
   deletePage,
   moveRootsToPage,
   renameMarking,
   renamePage,
+  setMarkingRect,
   type Project,
 } from '../../src/model';
 import { changesByPage } from '../../src/store/changePages';
@@ -17,13 +20,14 @@ import {
   groupKeys,
   kindCounts,
   kindsText,
+  mergeSideOf,
   visibleKey,
   type ChangesRow,
 } from '../../src/ui/history/changesRows';
 import { changeSummary, changeTitle } from '../../src/ui/review/changeText';
 import { joinParts } from '../../src/ui/review/format';
 import { propose } from '../model/proposalFixtures';
-import { pagesProject } from '../store/pageHarness';
+import { pagesProject, rectOf } from '../store/pageHarness';
 
 // The rows and the header texts of the Changes window (stage #4338, HC4, decisions 19 and 20).
 
@@ -152,6 +156,23 @@ describe('changesRows', () => {
     expect(row?.kind === 'change' && row.type).toBe('changed');
   });
 
+  it('a marking and its annotation are one row (D21)', () => {
+    const base = pagesProject();
+    const layerId = base.layers[0]?.id ?? '';
+    let after = createMarking(base, {
+      id: 'MX',
+      containerId: 'I3',
+      rect: rectOf(200, 200, 50, 50),
+    });
+    after = addAnnotation(after, { id: 'AX', markingId: 'MX', layerId, name: 'Note' });
+    const { rows, proposal } = rowsFor(base, after);
+    const mine = proposal.changes.filter((c) => c.markingId === 'MX');
+    expect(mine.length).toBeGreaterThan(1);
+    const changeRows = rows.filter((r) => r.kind === 'change');
+    expect(changeRows).toHaveLength(1);
+    expect(changeRows[0]?.kind === 'change' && changeRows[0].type).toBe('created');
+  });
+
   it('lists a deleted page after the others, tagged, then Other changes last', () => {
     const base = pagesProject();
     const after = deletePage(base, 'PG2', { discard: true });
@@ -247,13 +268,20 @@ describe('the header texts', () => {
   it('counts the total and the kinds', () => {
     expect(changesCountText(1)).toBe('1 change');
     expect(changesCountText(3)).toBe('3 changes');
-    const counts = kindCounts(
-      new Map([
-        ['a', 'created'],
-        ['b', 'created'],
-        ['c', 'removed'],
-      ]),
-    );
+    const entry = (key: string, kind: 'new' | 'removed' | 'changed') => ({
+      key,
+      kind,
+      entity: 'layer' as const,
+      entityId: key,
+      markingId: null,
+      imageId: null,
+      changeIds: [key],
+    });
+    const counts = kindCounts([
+      entry('a', 'new'),
+      entry('b', 'new'),
+      entry('c', 'removed'),
+    ]);
     expect(kindsText(counts)).toBe('2 created, 1 removed');
   });
 });
@@ -274,5 +302,98 @@ describe('visibleKey', () => {
     const closedPage = rowsFor(base, after, [page.key]).rows;
     expect(visibleKey(all, closedPage, change.key)).toBe(page.key);
     expect(visibleKey(all, closedPage, 'gone')).toBeNull();
+  });
+});
+
+// Stage #5229, RV6 (D13, D15, D37): the state of a row of a merge review.
+describe('mergeSideOf', () => {
+  const conflictIds = new Set(['c1', 'c2']);
+  const at = '2026-12-01T00:00:00.000Z';
+  const decisions = (d: Record<string, 'accepted' | 'rejected'>) =>
+    Object.fromEntries(Object.entries(d).map(([id, state]) => [id, { state, at }]));
+  const side = (ids: string[], d: Record<string, 'accepted' | 'rejected'> = {}) =>
+    mergeSideOf(ids, { conflictIds, decisions: decisions(d) });
+
+  it('is null for a row with no conflict', () => {
+    expect(side(['x'])).toBeNull();
+  });
+
+  it('is none for a conflict without a decision', () => {
+    expect(side(['c1'])).toBe('none');
+  });
+
+  it('is ours for rejected and theirs for accepted', () => {
+    expect(side(['c1'], { c1: 'rejected' })).toBe('ours');
+    expect(side(['c1'], { c1: 'accepted' })).toBe('theirs');
+  });
+
+  it('is the shared side when every conflict agrees', () => {
+    expect(side(['c1', 'c2'], { c1: 'accepted', c2: 'accepted' })).toBe('theirs');
+  });
+
+  it('is mixed when the conflicts differ', () => {
+    expect(side(['c1', 'c2'], { c1: 'accepted', c2: 'rejected' })).toBe('mixed');
+  });
+
+  it('is none when one conflict has no side, even if the others differ', () => {
+    expect(side(['c1', 'c2', 'x'], { c1: 'accepted' })).toBe('none');
+  });
+
+  it('ignores the changes that are not conflicts', () => {
+    expect(side(['c1', 'x'], { c1: 'rejected', x: 'accepted' })).toBe('ours');
+  });
+});
+
+describe('changesRows of a merge', () => {
+  it('adds a Conflicts group first and a side on every row with a conflict', () => {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const proposal = propose(base, after);
+    const names = { current: base, preview: after, proposal };
+    const types = new Map(proposal.changes.map((c) => [c.id, changeType(c)]));
+    const pages = changesByPage(base, after, proposal.changes);
+    const first = proposal.changes[0]?.id ?? '';
+    const rows = changesRows({
+      names,
+      pages,
+      proposed: after,
+      types,
+      collapsed: new Set(),
+      merge: { conflictIds: new Set([first]), decisions: {} },
+    });
+    expect(rows[0]).toMatchObject({
+      kind: 'conflicts',
+      depth: 0,
+      side: 'none',
+      count: 1,
+    });
+    expect(rows[1]).toMatchObject({ kind: 'change', depth: 1, changeId: first });
+    const sided = rows.filter((r) => 'side' in r && r.side !== undefined);
+    expect(sided.length).toBeGreaterThan(2);
+    expect(rows.filter((r) => r.key === rows[0]?.key)).toHaveLength(1);
+  });
+
+  it('has no Conflicts group and no side without merge states', () => {
+    const base = pagesProject();
+    const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
+    expect(rows.some((r) => r.kind === 'conflicts')).toBe(false);
+    expect(rows.some((r) => 'side' in r)).toBe(false);
+  });
+});
+
+// Stage #5229, CL1 (4.4): a renamed item's row names it by the new name.
+describe('changesRows › a renamed item', () => {
+  it('a row of several changes of one item leads with the new name', () => {
+    const base = pagesProject();
+    let after = renameMarking(base, 'M1', 'Renamed one');
+    const rect = base.markings.find((m) => m.id === 'M1')!.rect;
+    after = setMarkingRect(after, 'M1', {
+      ...rect,
+      x: rect.x + 3,
+      width: rect.width + 5,
+    });
+    const { rows } = rowsFor(base, after);
+    const change = rows.find((r) => r.kind === 'change');
+    expect(change?.kind === 'change' && change.text).toMatch(/^Renamed one/);
   });
 });

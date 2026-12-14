@@ -120,6 +120,42 @@ export function parseMergeMessage(text: string): ParsedMergeMessage {
   };
 }
 
+/** What the merge's decisions came to: `total` conflicts, by who won (`theirs`, `ours`) and `edited` by hand. */
+export interface MergeResolved {
+  readonly total: number;
+  readonly theirs: number;
+  readonly ours: number;
+  readonly edited: number;
+}
+
+const RESOLVED_MARK = '# Mapping merge resolved: ';
+const RESOLVED_RE =
+  /^# Mapping merge resolved: (\d+) \((\d+) theirs, (\d+) ours, (\d+) edited\)[ \t]*$/m;
+const RESOLVED_LINE_RE = /^# Mapping merge resolved: .*(?:\r?\n|$)/gm;
+
+/**
+ * `MERGE_MSG`'s `# Mapping merge resolved:` line (stage #5229, D32): written by Conclude merge… once the
+ * proposal's decisions are applied and its folder removed, so the commit still counts the conflicts.
+ * The words in the file are en-US; git drops comment lines when it commits.
+ */
+export function withMergeResolved(text: string, resolved: MergeResolved): string {
+  const base = text.replace(RESOLVED_LINE_RE, '');
+  const sep = base === '' || base.endsWith('\n') ? '' : '\n';
+  return `${base}${sep}${RESOLVED_MARK}${resolved.total} (${resolved.theirs} theirs, ${resolved.ours} ours, ${resolved.edited} edited)\n`;
+}
+
+/** The counts of the resolved line; `null` without one. */
+export function parseMergeResolved(text: string): MergeResolved | null {
+  const m = RESOLVED_RE.exec(text);
+  if (m === null) return null;
+  return {
+    total: Number(m[1]),
+    theirs: Number(m[2]),
+    ours: Number(m[3]),
+    edited: Number(m[4]),
+  };
+}
+
 // ---- the request -------------------------------------------------------------------------------
 
 /** What Prepare needs of `PreparedMerge` (`src/store/gitMerge.ts`, which satisfies it as it is). */
@@ -923,4 +959,28 @@ export async function discardMergeWrite(
   return withLock<void>(ready.state.repo.gitDir, ['index'], (dir) =>
     discardUnderLock(request, ready, dir),
   );
+}
+
+export interface ConcludeMergeRequest extends WriteTools {
+  readonly root: DirectoryHandleLike;
+  readonly resolved: MergeResolved;
+}
+
+/**
+ * Conclude merge… (D32): puts the `# Mapping merge resolved:` line in `MERGE_MSG`. Refuses `no-merge`
+ * when none is in progress and `locked` for a `.lock` file; replaces an earlier line (a retry).
+ */
+export async function writeMergeResolved(
+  request: ConcludeMergeRequest,
+): Promise<GitWriteResult<void>> {
+  const inspected = await inspect(request);
+  if (!inspected.ok) return inspected;
+  const state = inspected.value;
+  if (state.merge === null) return refused('no-merge');
+  const git = state.repo.gitDir;
+  const locked = await lockedFile(git, ['MERGE_MSG']);
+  if (locked) return { ok: false, refusal: locked };
+  const text = withMergeResolved(state.merge.message ?? '', request.resolved);
+  const refusal = await gitFile(git, 'MERGE_MSG', text, request.afterStep, 'merge-msg');
+  return refusal ? { ok: false, refusal } : { ok: true, value: undefined };
 }

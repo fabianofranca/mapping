@@ -72,7 +72,7 @@ describe('Details: Decorative', () => {
     ).toBeTruthy();
   });
 
-  it('the review mark shows a proposal’s decorative change', async () => {
+  it('the review shows a proposal’s decorative change as a changed field', async () => {
     const base: Project = sampleProject();
     const proposal = propose(base, setMarkingDecorative(base, 'M4', true));
     const h = await openReviewHarness({ proposals: [proposal] });
@@ -80,7 +80,7 @@ describe('Details: Decorative', () => {
     act(() => h.review.select({ level: 'item', id: 'M4' }));
     renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
     expect(
-      screen.getAllByRole('button', { name: /^Decorative: changed, / }).length,
+      screen.getAllByRole('button', { name: /^Previous value: Decorative/ }).length,
     ).toBeTruthy();
   });
 });

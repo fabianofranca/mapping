@@ -96,17 +96,18 @@ async function setup(
   );
   if (plan) history.spies.planMerge.mockResolvedValue(plan);
   const onClose = vi.fn();
+  const onPrepared = vi.fn();
   render(
     <MergeBranchDialog
       history={history}
-      onPrepared={vi.fn()}
+      onPrepared={onPrepared}
       onClose={onClose}
       {...(initial ? { initial } : {})}
     />,
   );
   await waitFor(() => expect(history.spies.mergeRowInfo).toHaveBeenCalledTimes(3));
   await flush();
-  return { history, onClose };
+  return { history, onClose, onPrepared };
 }
 
 const row = (name: string) =>
@@ -224,7 +225,7 @@ describe('the preview', () => {
     expect(p.textContent).not.toContain('stay as ours');
   });
 
-  it('no conflicts goes straight to the commit; fast-forward and kept are noted', async () => {
+  it('no conflicts says so and offers the review before the commit; fast-forward and kept are noted', async () => {
     const { history } = await setup();
     await pick(
       history,
@@ -232,7 +233,9 @@ describe('the preview', () => {
       ready(CAND('feature/x'), { conflicts: 0, fastForward: true, kept: 3 }),
     );
     const p = preview() as HTMLElement;
-    expect(p.textContent).toContain('No conflicts: the next step is the commit');
+    expect(p.textContent).toContain(
+      'No conflicts: review what comes in first, or merge right away',
+    );
     expect(p.textContent).toContain(
       'In the terminal this would be a fast-forward; the app creates a merge commit',
     );
@@ -496,5 +499,78 @@ describe('an initial row (Merge into <current>…, decision 19)', () => {
     cleanup();
     const other = await setup({}, CAND('ghost'));
     expect(other.history.spies.planMerge).not.toHaveBeenCalled();
+  });
+});
+
+// Stage #5229, RV8 (D9, D31): a merge with no conflict no longer goes straight to the commit.
+describe('a merge with no conflict (D9)', () => {
+  const reviewFirst = () =>
+    document.querySelector<HTMLButtonElement>('[data-merge-review-first]');
+
+  it('offers Review first (primary) and Merge directly, and no Prepare merge', async () => {
+    const { history } = await setup();
+    await pick(history, 'feature/x', ready(CAND('feature/x'), { conflicts: 0 }));
+    expect(reviewFirst()?.textContent).toBe('Review first');
+    expect(reviewFirst()?.classList.contains('button-primary')).toBe(true);
+    expect(prepare().textContent).toBe('Merge directly');
+    expect(prepare().classList.contains('button-primary')).toBe(false);
+    expect(text()).not.toContain('Prepare merge');
+  });
+
+  it('with conflicts there is only Prepare merge', async () => {
+    const { history } = await setup();
+    await pick(history, 'feature/x', ready(CAND('feature/x'), { conflicts: 2 }));
+    expect(reviewFirst()).toBeNull();
+    expect(prepare().textContent).toBe('Prepare merge');
+  });
+
+  it('both are off until a plan is ready', async () => {
+    await setup();
+    expect(reviewFirst()).toBeNull();
+    expect(prepare().disabled).toBe(true);
+  });
+
+  it('Review first prepares the merge asking to stop before the commit', async () => {
+    const { history, onPrepared } = await setup();
+    await pick(history, 'feature/x', ready(CAND('feature/x'), { conflicts: 0 }));
+    history.spies.prepareMerge.mockResolvedValue({
+      status: 'prepared',
+      conflicts: 0,
+      proposalId: null,
+      noConflict: true,
+      fastForward: false,
+      review: true,
+    });
+    fireEvent.click(reviewFirst() as HTMLElement);
+    await flush();
+    expect(history.spies.prepareMerge).toHaveBeenCalledWith(CAND('feature/x'), {
+      review: true,
+    });
+    expect(onPrepared).toHaveBeenCalledWith(true, null, true);
+  });
+
+  it('Merge directly prepares as before and goes to the commit', async () => {
+    const { history, onPrepared } = await setup();
+    await pick(history, 'feature/x', ready(CAND('feature/x'), { conflicts: 0 }));
+    history.spies.prepareMerge.mockResolvedValue({
+      status: 'prepared',
+      conflicts: 0,
+      proposalId: null,
+      noConflict: true,
+      fastForward: false,
+      review: false,
+    });
+    fireEvent.click(prepare());
+    await flush();
+    expect(history.spies.prepareMerge).toHaveBeenCalledWith(CAND('feature/x'));
+    expect(onPrepared).toHaveBeenCalledWith(true, null, false);
+  });
+
+  it('pt-BR: Revisar antes and Mesclar direto', async () => {
+    locale.value = 'pt-BR';
+    const { history } = await setup();
+    await pick(history, 'feature/x', ready(CAND('feature/x'), { conflicts: 0 }));
+    expect(reviewFirst()?.textContent).toBe('Revisar antes');
+    expect(prepare().textContent).toBe('Mesclar direto');
   });
 });

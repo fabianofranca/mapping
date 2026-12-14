@@ -13,6 +13,10 @@ import { AT, propose } from '../../model/proposalFixtures';
 import { installFakeCanvas } from '../../canvas/harness';
 import { openHarness, type HarnessOptions } from '../../store/proposalHarness';
 import { projectWithLayer } from '../../support/projectWithLayer';
+import {
+  MergeCommitHost,
+  mergeCommitRequested,
+} from '../../../src/ui/review/MergeCommitHost';
 
 /**
  * Real session over an in-memory folder with proposals (the same as
@@ -76,8 +80,12 @@ export function renderInEditor(
   children: ComponentChildren,
   { form = true }: { readonly form?: boolean } = {},
 ) {
+  mergeCommitRequested.value = null;
   const view = render(
-    <EditorContext.Provider value={h.context}>{children}</EditorContext.Provider>,
+    <EditorContext.Provider value={h.context}>
+      {children}
+      <MergeCommitHost />
+    </EditorContext.Provider>,
   );
   // The Details of an item start with the summary; most tests look at the form's markers.
   if (form) openAllFields();
@@ -114,4 +122,23 @@ export function openAllFields(): void {
     '.review-show-fields[aria-expanded="false"]',
   );
   if (button) act(() => button.click());
+}
+
+/** The value cell of the `index`-th changed field of the Details (the cell that holds `.field-change`). */
+export function rv3FieldCell(index = 0): HTMLElement {
+  const cell = document.querySelectorAll<HTMLElement>(
+    '.props-value:has(> .field-change)',
+  )[index];
+  if (!cell) throw new Error(`no changed field at ${index}`);
+  return cell;
+}
+
+/** Opens the panel of the `index`-th changed field (a click on its cell) unless it is open; returns the panel. */
+export function rv3OpenField(index = 0): HTMLElement {
+  const cell = rv3FieldCell(index);
+  const marker = cell.querySelector(':scope > .field-change');
+  if (marker?.getAttribute('data-open') !== 'true') act(() => cell.click());
+  const panel = cell.querySelector<HTMLElement>('.field-change-panel');
+  if (!panel) throw new Error(`the changed field ${index} did not open`);
+  return panel;
 }

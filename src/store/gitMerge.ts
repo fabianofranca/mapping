@@ -1087,14 +1087,27 @@ export type UnpreparedPlan = Exclude<MergePlan, MergeReadyPlan>;
 /** Why a step after the `.git` write did not finish: the merge is in progress all the same (decision 25, last paragraph). */
 export type IncompleteStep = 'proposal' | 'project' | 'stage';
 
+/** What Prepare merge is asked beyond the candidate. */
+export interface PrepareMergeOptions {
+  /**
+   * Stop before the commit dialog and show what comes in (stage #5229, RV8, D9): a merge with no conflict
+   * is prepared the same way and the outcome says `review`. A merge with conflicts always goes to its proposal.
+   */
+  readonly review?: boolean;
+}
+
 export type PrepareMergeOutcome =
-  /** `git merge --no-ff --no-commit` is done. `noConflict`: go straight to the commit dialog (decision 32). */
+  /**
+   * `git merge --no-ff --no-commit` is done. `noConflict`: go to the commit dialog (decision 32), or, with
+   * `review` (asked for, and there is no conflict), to the in-memory review of what comes in first (RV8, D31).
+   */
   | {
       readonly status: 'prepared';
       readonly conflicts: number;
       readonly proposalId: string | null;
       readonly noConflict: boolean;
       readonly fastForward: boolean;
+      readonly review: boolean;
     }
   /** The recomputed plan is not `ready` (a refusal, the terminal, or an error): nothing was written. */
   | { readonly status: 'plan'; readonly plan: UnpreparedPlan }
@@ -1180,6 +1193,7 @@ async function runPrepare(
   candidate: MergeCandidate,
   deps: MergeDeps,
   hooks: MergeHooks,
+  options: PrepareMergeOptions,
 ): Promise<PrepareMergeOutcome> {
   const { plan, prepared } = await computeMergePlan(env, candidate);
   if (plan.status !== 'ready' || prepared === null) {
@@ -1202,6 +1216,7 @@ async function runPrepare(
     proposalId: prepared.proposal?.id ?? null,
     noConflict: prepared.proposal === null,
     fastForward: plan.fastForward,
+    review: options.review === true && prepared.proposal === null,
   };
 }
 
@@ -1217,9 +1232,10 @@ export async function prepareMerge(
   candidate: MergeCandidate,
   deps: MergeDeps,
   hooks: MergeHooks = {},
+  options: PrepareMergeOptions = {},
 ): Promise<PrepareMergeOutcome> {
   try {
-    return await runPrepare(env, candidate, deps, hooks);
+    return await runPrepare(env, candidate, deps, hooks, options);
   } catch (error) {
     reportError('history.mergePrepare', error);
     return { status: 'error' };

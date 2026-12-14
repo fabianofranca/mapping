@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { inflateSync } from 'node:zlib';
 import { signal, type Signal } from '@preact/signals';
 import {
+  addAnnotation,
   createMarking,
   removeMarking,
   renameMarking,
@@ -206,6 +207,39 @@ describe('the summaries of the rows (decision 4)', () => {
     expect(first.counts.created).toBeGreaterThan(0);
     expect(first.counts.removed).toBe(0);
     expect(first.counts.changed).toBe(0);
+  });
+
+  it('counts entries: a new marking and its annotation are one created (stage #5229, D21)', async () => {
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    const base = baseProject();
+    let next = createMarking(base, {
+      id: 'Extra',
+      containerId: 'I1',
+      rect: rect(300, 300, 40, 40),
+      name: 'Extra',
+    });
+    next = addAnnotation(next, {
+      id: 'AnnX',
+      markingId: 'Extra',
+      layerId: base.layers[0]?.id ?? '',
+      name: 'Note',
+    });
+    fixture.commit('First', { 'projeto/mapping.json': serialize(base) });
+    const c2 = fixture.commit('Add', { 'projeto/mapping.json': serialize(next) });
+    const s: Seed = {
+      fixture,
+      memory: await fixture.toMemory(),
+      base,
+      next,
+      c1: '',
+      c2,
+      c3: c2,
+    };
+    const { history } = await ready(s, signal<Project | null>(next));
+    const summary = history.summaries.value.get(c2);
+    if (summary?.status !== 'ready') throw new Error('not ready');
+    expect(summary.counts).toMatchObject({ created: 1, changed: 0, removed: 0 });
   });
 
   it('shows a row as pending until its summary is computed', async () => {

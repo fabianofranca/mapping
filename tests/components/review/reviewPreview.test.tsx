@@ -1,4 +1,5 @@
-import { cleanup, screen, within } from '@testing-library/preact';
+import { cleanup, screen } from '@testing-library/preact';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createArrow,
@@ -14,7 +15,7 @@ import { locale } from '../../../src/store/settings';
 import { SPEC_FILE, SPEC_JSON, packageTexts } from '../../model/componentFixtures';
 import { propose } from '../../model/proposalFixtures';
 import { sampleProject } from '../../model/fixtures';
-import { materialize, r, raw, structureProject } from '../../support/structureFixtures';
+import { r, raw, structureProject } from '../../support/structureFixtures';
 import { showReviewPanel } from './reviewHarness';
 
 // The Before/After preview of an item in the review Details (stage #3206, RV6, decision 10): two
@@ -26,6 +27,7 @@ interface StubProps {
   readonly itemId: string;
   readonly frame?: Rect;
   readonly outlines?: readonly { rect: Rect; kind: 'in' | 'out' }[];
+  readonly interactive?: boolean;
 }
 const hosts = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock('../../../src/canvas/PreviewHost', () => ({
@@ -90,89 +92,55 @@ const show = (before: Project, after: Project, id: string) =>
     { form: false },
   );
 
-describe('review preview, marking drawn as a component', () => {
-  it('a resized button gets two thumbnails that share one frame around both rectangles', async () => {
+/** The side control of the mini canvas: its button named `name`. */
+const sideButton = (name: string) =>
+  screen.getByRole('button', { name }) as HTMLButtonElement;
+
+const markingRect = (p: Project, id: string) => p.markings.find((m) => m.id === id)?.rect;
+
+describe('review preview, one side at a time (D6)', () => {
+  it('draws After only, with no outline, interactive, and the framed rectangles of both sides', async () => {
     const before = base();
     await show(before, setMarkingRect(before, 'B', NEW), 'B');
-    const beforeHost = hostOf('Before: Button');
-    const afterHost = hostOf('After: Button');
-    expect(beforeHost.frame).toBeDefined();
-    expect(afterHost.frame).toBe(beforeHost.frame);
-    expect(contains(beforeHost.frame as Rect, OLD)).toBe(true);
-    expect(contains(beforeHost.frame as Rect, NEW)).toBe(true);
-    // The margin: the frame is larger than the union of the two rectangles.
-    expect((beforeHost.frame as Rect).width).toBeGreaterThan(320);
-    expect(beforeHost.itemId).toBe('B');
-    expect(afterHost.itemId).toBe('B');
+    expect(document.querySelectorAll('.preview-host-stub')).toHaveLength(1);
+    const host = hostOf('After: Button');
+    expect(host.outlines ?? []).toEqual([]);
+    expect(host.interactive).toBe(true);
+    expect(host.itemId).toBe('B');
+    expect(markingRect(host.project, 'B')).toEqual(NEW);
+    // The frame still holds both rectangles, so switching sides keeps the scale.
+    expect(contains(host.frame as Rect, OLD)).toBe(true);
+    expect(contains(host.frame as Rect, NEW)).toBe(true);
+    expect(sideButton('After').getAttribute('aria-pressed')).toBe('true');
+    expect(sideButton('Before').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('outlines the old rectangle dashed out on Before and the new one solid in on After', async () => {
+  it('Before shows the committed project on the same frame', async () => {
     const before = base();
     await show(before, setMarkingRect(before, 'B', NEW), 'B');
-    expect(hostOf('Before: Button').outlines).toEqual([{ rect: OLD, kind: 'out' }]);
-    expect(hostOf('After: Button').outlines).toEqual([{ rect: NEW, kind: 'in' }]);
-  });
-
-  it('the two thumbnails show the committed project and the preview', async () => {
-    const before = base();
-    await show(before, setMarkingRect(before, 'B', NEW), 'B');
-    const markingRect = (p: Project) => p.markings.find((m) => m.id === 'B')?.rect;
-    expect(markingRect(hostOf('Before: Button').project)).toEqual(OLD);
-    expect(markingRect(hostOf('After: Button').project)).toEqual(NEW);
-  });
-
-  it('a created component marking gets only After', async () => {
-    const before = base();
-    const after = materialize(
-      createMarking(before, {
-        id: 'N',
-        containerId: 'I1',
-        rect: r(400, 400, 100, 40),
-        name: 'Fresh',
-      }),
-      'N',
-    );
-    await show(before, after, 'N');
-    expect(screen.queryByRole('img', { name: /^Before:/ })).toBeNull();
-    expect(hostOf('After: Fresh').outlines).toEqual([
-      { rect: r(400, 400, 100, 40), kind: 'in' },
-    ]);
-  });
-
-  it('a removed component marking gets only Before', async () => {
-    const before = base();
-    await show(before, removeMarking(before, 'B'), 'B');
-    expect(screen.queryByRole('img', { name: /^After:/ })).toBeNull();
-    expect(hostOf('Before: Button').outlines).toEqual([{ rect: OLD, kind: 'out' }]);
-  });
-
-  it('is in Portuguese in pt-BR', async () => {
-    locale.value = 'pt-BR';
-    const before = base();
-    await show(before, setMarkingRect(before, 'B', NEW), 'B');
-    expect(screen.getByRole('img', { name: 'Antes: Button' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Depois: Button' })).toBeTruthy();
-  });
-});
-
-describe('review preview, marking without a component drawing', () => {
-  it('gets one crop with both rectangles, the old one dashed out and the new one solid in', async () => {
-    const before = base();
-    const moved = r(650, 120, 100, 100);
-    await show(before, setMarkingRect(before, 'P', moved), 'P');
-    expect(screen.queryByRole('img', { name: /^Before:/ })).toBeNull();
-    expect(screen.queryByRole('img', { name: /^After:/ })).toBeNull();
-    const crop = hostOf('Before and after: Plain');
-    expect(crop.outlines).toEqual([
-      { rect: r(600, 100, 100, 100), kind: 'out' },
-      { rect: moved, kind: 'in' },
-    ]);
-    expect(contains(crop.frame as Rect, r(600, 100, 100, 100))).toBe(true);
-    expect(contains(crop.frame as Rect, moved)).toBe(true);
+    await userEvent.click(sideButton('Before'));
+    const host = hostOf('Before: Button');
+    expect(markingRect(host.project, 'B')).toEqual(OLD);
+    expect(host.outlines ?? []).toEqual([]);
+    // Both sides come from one plan: the frame is the same object on both.
+    await userEvent.click(sideButton('After'));
+    expect(hostOf('After: Button').frame).toBe(host.frame);
     expect(document.querySelectorAll('.preview-host-stub')).toHaveLength(1);
   });
 
-  it('a created one is only the solid in rectangle, a removed one only the dashed out one', async () => {
+  it('a marking with no component drawing gets the same control, no dashed or solid overlay', async () => {
+    const before = base();
+    const moved = r(650, 120, 100, 100);
+    await show(before, setMarkingRect(before, 'P', moved), 'P');
+    expect(hostOf('After: Plain').outlines ?? []).toEqual([]);
+    expect(markingRect(hostOf('After: Plain').project, 'P')).toEqual(moved);
+    await userEvent.click(sideButton('Before'));
+    expect(markingRect(hostOf('Before: Plain').project, 'P')).toEqual(
+      r(600, 100, 100, 100),
+    );
+  });
+
+  it('a created marking disables Before and shows After', async () => {
     const before = base();
     const made = createMarking(before, {
       id: 'N',
@@ -181,29 +149,45 @@ describe('review preview, marking without a component drawing', () => {
       name: 'Fresh',
     });
     await show(before, made, 'N');
-    expect(hostOf('Before and after: Fresh').outlines).toEqual([
-      { rect: r(400, 400, 100, 40), kind: 'in' },
-    ]);
-    cleanup();
-    hosts.calls.length = 0;
-    await show(before, removeMarking(before, 'P'), 'P');
-    expect(hostOf('Before and after: Plain').outlines).toEqual([
-      { rect: r(600, 100, 100, 100), kind: 'out' },
-    ]);
+    expect(sideButton('Before').disabled).toBe(true);
+    expect(sideButton('After').disabled).toBe(false);
+    expect(hostOf('After: Fresh').outlines ?? []).toEqual([]);
   });
-});
 
-describe('review preview, marking that changes group', () => {
-  it('a plain marking moved from a container to the canvas gets Before and After, not one crop', async () => {
+  it('a removed marking disables After and starts on Before', async () => {
+    const before = base();
+    await show(before, removeMarking(before, 'P'), 'P');
+    expect(sideButton('After').disabled).toBe(true);
+    expect(sideButton('Before').getAttribute('aria-pressed')).toBe('true');
+    expect(hostOf('Before: Plain').itemId).toBe('P');
+  });
+
+  it('a marking that changes group is one side at a time too', async () => {
     const before = base();
     const moved = r(1200, 100, 100, 100);
     await show(before, setMarkingSpace(before, 'P', null, moved), 'P');
-    expect(screen.queryByRole('img', { name: /^Before and after:/ })).toBeNull();
-    const old = hostOf('Before: Plain');
     const fresh = hostOf('After: Plain');
-    expect(old.outlines).toEqual([{ rect: r(600, 100, 100, 100), kind: 'out' }]);
-    expect(fresh.outlines).toEqual([{ rect: moved, kind: 'in' }]);
-    expect(fresh.frame).toBe(old.frame);
+    expect(markingRect(fresh.project, 'P')).toEqual(moved);
+    await userEvent.click(sideButton('Before'));
+    const old = hostOf('Before: Plain');
+    expect(markingRect(old.project, 'P')).toEqual(r(600, 100, 100, 100));
+    expect(old.frame).toEqual(fresh.frame);
+    expect(document.querySelectorAll('.preview-host-stub')).toHaveLength(1);
+  });
+
+  it('has no "open on canvas" button', async () => {
+    const before = base();
+    await show(before, setMarkingRect(before, 'B', NEW), 'B');
+    expect(screen.queryByRole('button', { name: /canvas/i })).toBeNull();
+  });
+
+  it('is in Portuguese in pt-BR', async () => {
+    locale.value = 'pt-BR';
+    const before = base();
+    await show(before, setMarkingRect(before, 'B', NEW), 'B');
+    expect(screen.getByRole('img', { name: 'Depois: Button' })).toBeTruthy();
+    expect(sideButton('Antes')).toBeTruthy();
+    expect(sideButton('Depois').getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -220,9 +204,10 @@ describe('review preview, containers and arrows', () => {
       { level: 'image', id: 'I2' },
       { form: false },
     );
-    const summary = document.querySelector('.review-summary') as HTMLElement;
-    expect(summary.querySelector('.image-compare')).not.toBeNull();
-    expect(within(summary).getByRole('slider')).toBeTruthy();
+    // The preview comes after the fields, outside the summary (header and decision card).
+    expect(document.querySelector('.review-summary .image-compare')).toBeNull();
+    expect(document.querySelector('.image-compare')).not.toBeNull();
+    expect(screen.getByRole('slider')).toBeTruthy();
     expect(document.querySelectorAll('.preview-host-stub')).toHaveLength(0);
   });
 

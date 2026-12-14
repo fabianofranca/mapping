@@ -1289,6 +1289,7 @@ async function prepared(
   b: Built,
   hooks: MergeHooks = {},
   tweak: (root: MemoryDirectory) => Promise<void> | void = () => undefined,
+  options: { readonly review?: boolean } = {},
 ) {
   const root = await b.fixture.toMemory();
   await tweak(root);
@@ -1298,6 +1299,7 @@ async function prepared(
     theirsOf(b),
     harness.deps,
     hooks,
+    options,
   );
   return { harness, outcome };
 }
@@ -1326,6 +1328,7 @@ describe('prepareMerge, decision 25', () => {
       proposalId: 'merge-20261203-120000-abcd',
       noConflict: false,
       fastForward: false,
+      review: false,
     });
     expect(harness.created.map((p) => p.id)).toEqual(['merge-20261203-120000-abcd']);
     expect(harness.adopted).toHaveLength(1);
@@ -1390,6 +1393,37 @@ describe('prepareMerge, decision 25', () => {
       b.oursSha,
       b.theirsSha,
     ]);
+  });
+
+  // Stage #5229, RV8 (D9, D31): asked to review, the merge is prepared the same way and stops before the commit.
+  it('asked to review a merge with no conflict: the same writes, review set, nothing committed or proposed', async () => {
+    const b = build(CLEAN_MERGE);
+    const { harness, outcome } = await prepared(b, {}, undefined, { review: true });
+    expect(outcome).toMatchObject({
+      status: 'prepared',
+      conflicts: 0,
+      proposalId: null,
+      noConflict: true,
+      review: true,
+    });
+    expect(harness.created).toEqual([]);
+    expect(harness.adopted).toHaveLength(1);
+    await toDisk(b, harness);
+    expect(gitText(b, 'MERGE_HEAD').trim()).toBe(b.theirsSha);
+    expect(b.fixture.git('rev-parse', 'HEAD').trim()).toBe(b.oursSha);
+    expect(b.fixture.git('ls-files', '-u')).toBe('');
+  });
+
+  it('without the request a merge with no conflict has review false', async () => {
+    const { outcome } = await prepared(build(CLEAN_MERGE));
+    expect(outcome).toMatchObject({ noConflict: true, review: false });
+  });
+
+  it('asked to review a merge with conflicts: its proposal review as always, review false', async () => {
+    const { outcome } = await prepared(build(CONFLICT_MERGE), {}, undefined, {
+      review: true,
+    });
+    expect(outcome).toMatchObject({ noConflict: false, review: false });
   });
 
   it('passes a terminal, refused or failed plan through and writes nothing', async () => {

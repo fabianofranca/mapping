@@ -31,7 +31,7 @@ async function openPanel(base: Project, after: Project) {
   return h;
 }
 
-const marks = () => screen.queryAllByRole('button', { name: /: changed, / });
+const marks = () => screen.queryAllByRole('button', { name: /^Previous value: / });
 
 /** The marks in the grid cells of the field (its label cell and value cell). */
 const marksAt = (name: string) => {
@@ -39,7 +39,7 @@ const marksAt = (name: string) => {
     .getByText(name, { selector: '.props-label' })
     .closest('.props-label-cell');
   return row
-    ? within(row as HTMLElement).queryAllByRole('button', { name: /: changed, / })
+    ? within(row as HTMLElement).queryAllByRole('button', { name: /^Previous value: / })
     : [];
 };
 
@@ -54,16 +54,19 @@ describe('object field in the review', () => {
     expect(marksAt('kind')).toHaveLength(0);
   });
 
-  it('the subfield mark opens the change popover of the object', async () => {
+  it('the subfield toggle opens the panel of the object change', async () => {
     const base = objectProject();
     const after = setFieldValue(base, 'A', ['variant', 'label'], 'Changed');
     await openPanel(base, after);
-    fireEvent.click(marksAt('label')[0]!);
-    const pop = screen.getByRole('dialog');
+    const toggle = marksAt('label')[0]!;
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const pop = document.querySelector('.field-change-panel') as HTMLElement;
+    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
     expect(within(pop).getByRole('button', { name: /^Accept/ })).toBeTruthy();
   });
 
-  it('a created annotation shows the part mark on the subfields that show a value', async () => {
+  it('a created annotation shows no per-field or part marks on its subfields', async () => {
     const base = objectProject();
     const layerId = base.layers.find((l) => l.spec?.layerId === 'ui')!.id;
     const after = addTypedAnnotation(base, {
@@ -73,12 +76,25 @@ describe('object field in the review', () => {
       type: { specId: 'objects', typeId: 'avatar' },
     });
     await openPanel(base, after);
-    // The header (the whole object) and one part mark per subfield.
+    expect(marks()).toHaveLength(0);
+    expect(document.querySelector('.field-change')).toBeNull();
+    // The creation is decided by the annotation's own header, not by a mark per subfield.
     expect(
-      screen.getAllByRole('button', { name: /^variant · Avatar: new/ }),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByRole('button', { name: /^variant\.kind · Avatar: new/ }),
-    ).toHaveLength(1);
+      screen.queryAllByRole('button', { name: /^variant(\.kind)? · Avatar: new/ }),
+    ).toHaveLength(0);
+  });
+});
+
+describe('"Only changed" with an object field (RV4, D5)', () => {
+  it('keeps the object whose subfield changed and hides the unchanged top-level fields', async () => {
+    const base = objectProject();
+    const after = setFieldValue(base, 'A', ['variant', 'label'], 'Changed');
+    await openPanel(base, after);
+    expect(screen.getByText('title', { selector: '.props-label' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Only changed' }));
+    // The change is recorded on the top-level `variant`: it stays with its subfields.
+    expect(screen.getByText('label', { selector: '.props-label' })).toBeTruthy();
+    expect(screen.queryByText('title', { selector: '.props-label' })).toBeNull();
+    expect(screen.queryByText('form', { selector: '.field-group-head' })).toBeNull();
   });
 });
