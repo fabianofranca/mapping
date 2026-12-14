@@ -1,3 +1,4 @@
+import type { DisplayFieldLike, DisplayItem } from '../model/specFieldDisplay';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
@@ -103,8 +104,8 @@ function useExpandFocusedGroup(project: Project, annotation: Annotation): void {
 }
 
 /** "Only changed" in a review keeps the changed fields and drops the hidden-fields line. */
-function reviewFieldItems(
-  items: ReturnType<typeof detailsFieldDisplay>['items'],
+function reviewFieldItems<F extends DisplayFieldLike>(
+  items: readonly DisplayItem<F>[],
   hiddenCount: number,
   ext: ReturnType<typeof useDetailsExtension>,
   changedOnly: boolean,
