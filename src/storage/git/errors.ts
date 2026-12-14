@@ -79,13 +79,14 @@ export type GitWriteReason =
   | 'no-repository'
   // A branch switch (decisions 4 and 10 to 13 of stage #5063): a path that is a file on one side
   // and a folder on the other, an untracked file or folder where the target writes, a branch
-  // checked out in a linked worktree, the branch that is already current, and a remote whose
-  // fetch refspec does not map the branch to the remote-tracking ref (BR2).
+  // checked out in a linked worktree, and the branch that is already current.
   | 'file-folder'
   | 'in-the-way'
   | 'checked-out-elsewhere'
   | 'current-branch'
-  | 'tracking-refspec'
+  // The operation needs a write to `.git/config`, which the browser refuses (decision 22 of #4514):
+  // a switch to a branch that exists only on a remote, the delete of a branch with a section.
+  | 'config-write'
   // `.git/config` is not valid UTF-8: editing it as text would not keep its other bytes (BR2, BR5).
   | 'non-utf8-config';
 

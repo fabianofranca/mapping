@@ -50,7 +50,7 @@ const OPTIONS: RefWriteOptions = {
   now: () => ({ seconds: 1_700_100_000, offsetMinutes: -180 }),
 };
 const PROJECT = ['proj'];
-const STEPS: SwitchWriteStep[] = ['worktree', 'index', 'branch', 'config', 'head'];
+const STEPS: SwitchWriteStep[] = ['worktree', 'index', 'head'];
 
 /** `main` with the project; `feature` changes b.txt and the project, adds c.txt, deletes d.txt. */
 function twoBranches(f: GitFixture): { main: string; feature: string } {
@@ -84,17 +84,14 @@ interface Setup {
 
 async function setup(
   fixture: GitFixture,
-  options: { branch?: string; remote?: string | null; prepare?: () => void } = {},
+  options: { branch?: string; prepare?: () => void } = {},
 ): Promise<Setup> {
   fixtures.push(fixture);
   const branch = options.branch ?? 'feature';
-  const remote = options.remote ?? null;
   options.prepare?.();
   const root = await fixture.toMemory();
   const git = (await root.getDirectoryHandle('.git')) as DirectoryHandleLike;
-  const rev =
-    remote === null ? `refs/heads/${branch}` : `refs/remotes/${remote}/${branch}`;
-  const commit = fixture.git('rev-parse', rev).trim();
+  const commit = fixture.git('rev-parse', `refs/heads/${branch}`).trim();
   const planned = await planSwitch({
     root,
     target: { branch, commit },
@@ -108,7 +105,7 @@ async function setup(
     plan: planned.plan,
     head: await readHeadFresh(git),
     checksum: await readIndexChecksum(git),
-    target: { branch, commit, remote },
+    target: { branch, commit },
   };
 }
 
@@ -272,83 +269,29 @@ describe('writeSwitch discarding', () => {
   });
 });
 
-describe('writeSwitch to a remote-only branch', () => {
-  function remoteOnly(): GitFixture {
+describe('writeSwitch never writes .git/config (E1, decision 23)', () => {
+  it('switches with .git/config refused by the browser and never opens it to write or lock', async () => {
     const fixture = new GitFixture();
     twoBranches(fixture);
-    return fixture;
-  }
-  const asRemote = (f: GitFixture) => () => {
-    f.git(
-      'update-ref',
-      'refs/remotes/origin/feature',
-      f.git('rev-parse', 'feature').trim(),
-    );
-    f.git('branch', '-q', '-D', 'feature');
-    f.git('config', 'remote.origin.url', 'https://example.com/x.git');
-    f.git('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
-  };
+    const s = await setup(fixture);
+    const configBefore = readFileSync(join(fixture.dir, '.git', 'config'), 'utf8');
+    const calls: string[] = [];
+    const root = chromeGitPolicy(s.root, [], false, calls);
+    expect((await writeSwitch(request(s, 'clean', {}, root))).ok).toBe(true);
+    await onDisk(s);
+    expect(calls).toEqual([]);
+    expect(readFileSync(join(fixture.dir, '.git', 'config'), 'utf8')).toBe(configBefore);
+    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/feature');
+  });
 
-  it('creates the local branch at the remote tip, tracking it, as git switch does', async () => {
-    const fixture = remoteOnly();
-    const s = await setup(fixture, { remote: 'origin', prepare: asRemote(fixture) });
-    const remoteTip = s.target.commit;
+  it('is not stopped by a config.lock: the config is never touched', async () => {
+    const fixture = new GitFixture();
+    twoBranches(fixture);
+    const s = await setup(fixture);
+    await put(s.root, '.git/config.lock', '');
     expect((await writeSwitch(request(s, 'clean'))).ok).toBe(true);
     await onDisk(s);
-    fixture.git('fsck', '--strict', '--no-dangling');
-    expect(fixture.git('rev-parse', 'feature').trim()).toBe(remoteTip);
-    expect(fixture.git('config', 'branch.feature.remote').trim()).toBe('origin');
-    expect(fixture.git('config', 'branch.feature.merge').trim()).toBe(
-      'refs/heads/feature',
-    );
-    expect(fixture.git('reflog', 'feature', '-1').trim()).toMatch(
-      /feature@\{0\}: branch: Created from origin\/feature$/,
-    );
-    expect(fixture.git('status', '-sb').split('\n')[0]).toBe(
-      '## feature...origin/feature',
-    );
-    expect(fixture.git('status', '--porcelain')).toBe('');
     expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/feature');
-    expect(readFileSync(join(fixture.dir, '.git', 'config'), 'utf8')).toContain(
-      '[branch "feature"]\n\tremote = origin\n\tmerge = refs/heads/feature\n',
-    );
-  });
-
-  it('refuses a refspec that does not map the branch, writing nothing', async () => {
-    const fixture = remoteOnly();
-    const s = await setup(fixture, {
-      remote: 'origin',
-      prepare: () => {
-        asRemote(fixture)();
-        fixture.git(
-          'config',
-          'remote.origin.fetch',
-          '+refs/heads/main:refs/remotes/origin/main',
-        );
-      },
-    });
-    const result = await writeSwitch(request(s, 'clean'));
-    expect(result).toMatchObject({
-      ok: false,
-      refusal: { kind: 'unsupported-write', reason: 'tracking-refspec' },
-    });
-    await onDisk(s);
-    expect(fixture.git('status', '--porcelain')).toBe('');
-    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/main');
-  });
-
-  it('refuses a config.lock, never removing it', async () => {
-    const fixture = remoteOnly();
-    const s = await setup(fixture, { remote: 'origin', prepare: asRemote(fixture) });
-    await put(s.root, '.git/config.lock', '');
-    const result = await writeSwitch(request(s, 'clean'));
-    expect(result).toEqual({
-      ok: false,
-      refusal: { kind: 'locked', file: 'config.lock' },
-    });
-    await onDisk(s);
-    expect(readFileSync(join(fixture.dir, '.git', 'config.lock'), 'utf8')).toBe('');
-    expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/main');
   });
 });
 
@@ -525,62 +468,39 @@ describe('writeSwitch review findings', () => {
 });
 
 describe('writeSwitch rolls back an I/O error and survives a crash', () => {
-  const stepsFor = (remote: boolean): SwitchWriteStep[] =>
-    remote ? STEPS : STEPS.filter((step) => step !== 'branch' && step !== 'config');
-
-  for (const remote of [false, true]) {
-    for (const step of stepsFor(remote)) {
-      it(`an error after "${step}"${remote ? ' (remote-only)' : ''} restores HEAD, the index and the files`, async () => {
-        const fixture = new GitFixture();
-        twoBranches(fixture);
-        writeFileSync(join(fixture.dir, 'a.txt'), 'a edited\n');
-        writeFileSync(join(fixture.dir, 'untracked.txt'), 'u\n');
-        if (remote) {
-          fixture.git(
-            'update-ref',
-            'refs/remotes/origin/feature',
-            fixture.git('rev-parse', 'feature').trim(),
-          );
-          fixture.git('branch', '-q', '-D', 'feature');
-          fixture.git(
-            'config',
-            'remote.origin.fetch',
-            '+refs/heads/*:refs/remotes/origin/*',
-          );
-        }
-        const configBefore = readFileSync(join(fixture.dir, '.git', 'config'), 'utf8');
-        const logBefore = readFileSync(join(fixture.dir, '.git', 'logs', 'HEAD'), 'utf8');
-        const statusBefore = fixture.git('status', '--porcelain');
-        const s = await setup(fixture, { remote: remote ? 'origin' : null });
-        await expect(
-          writeSwitch(
-            request(s, 'take-along', {
-              injectFailure: (name) => {
-                if (name === step) throw new Error('boom');
-              },
-            }),
-          ),
-        ).rejects.toThrow('boom');
-        await onDisk(s);
-        fixture.git('fsck', '--strict', '--no-dangling');
-        expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/main');
-        expect(fixture.git('status', '--porcelain')).toBe(statusBefore);
-        expect(readFileSync(join(fixture.dir, '.git', 'config'), 'utf8')).toBe(
-          configBefore,
-        );
-        expect(readFileSync(join(fixture.dir, '.git', 'logs', 'HEAD'), 'utf8')).toBe(
-          logBefore,
-        );
-        expect(() => readFileSync(join(fixture.dir, '.git', 'index.lock'))).toThrow();
-        expect(() => readFileSync(join(fixture.dir, '.git', 'HEAD.lock'))).toThrow();
-        if (remote) {
-          expect(() =>
-            fixture.git('rev-parse', '--verify', '-q', 'refs/heads/feature'),
-          ).toThrow();
-        }
-        expect(readFileSync(join(fixture.dir, 'untracked.txt'), 'utf8')).toBe('u\n');
-      });
-    }
+  for (const step of STEPS) {
+    it(`an error after "${step}" restores HEAD, the index and the files`, async () => {
+      const fixture = new GitFixture();
+      twoBranches(fixture);
+      writeFileSync(join(fixture.dir, 'a.txt'), 'a edited\n');
+      writeFileSync(join(fixture.dir, 'untracked.txt'), 'u\n');
+      const configBefore = readFileSync(join(fixture.dir, '.git', 'config'), 'utf8');
+      const logBefore = readFileSync(join(fixture.dir, '.git', 'logs', 'HEAD'), 'utf8');
+      const statusBefore = fixture.git('status', '--porcelain');
+      const s = await setup(fixture);
+      await expect(
+        writeSwitch(
+          request(s, 'take-along', {
+            injectFailure: (name) => {
+              if (name === step) throw new Error('boom');
+            },
+          }),
+        ),
+      ).rejects.toThrow('boom');
+      await onDisk(s);
+      fixture.git('fsck', '--strict', '--no-dangling');
+      expect(fixture.git('symbolic-ref', 'HEAD').trim()).toBe('refs/heads/main');
+      expect(fixture.git('status', '--porcelain')).toBe(statusBefore);
+      expect(readFileSync(join(fixture.dir, '.git', 'config'), 'utf8')).toBe(
+        configBefore,
+      );
+      expect(readFileSync(join(fixture.dir, '.git', 'logs', 'HEAD'), 'utf8')).toBe(
+        logBefore,
+      );
+      expect(() => readFileSync(join(fixture.dir, '.git', 'index.lock'))).toThrow();
+      expect(() => readFileSync(join(fixture.dir, '.git', 'HEAD.lock'))).toThrow();
+      expect(readFileSync(join(fixture.dir, 'untracked.txt'), 'utf8')).toBe('u\n');
+    });
   }
 
   it('an error while discarding gives the person’s changes back', async () => {
@@ -606,7 +526,7 @@ describe('writeSwitch rolls back an I/O error and survives a crash', () => {
     expect(readFileSync(join(fixture.dir, 'a.txt'), 'utf8')).toBe('a edited\n');
   });
 
-  for (const step of STEPS.filter((name) => name !== 'branch' && name !== 'config')) {
+  for (const step of STEPS) {
     it(`a crash after "${step}" leaves a state git status reads`, async () => {
       const fixture = new GitFixture();
       twoBranches(fixture);
