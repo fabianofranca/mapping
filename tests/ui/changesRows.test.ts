@@ -387,7 +387,11 @@ describe('changesRows › a renamed item', () => {
     const base = pagesProject();
     let after = renameMarking(base, 'M1', 'Renamed one');
     const rect = base.markings.find((m) => m.id === 'M1')!.rect;
-    after = setMarkingRect(after, 'M1', { ...rect, x: rect.x + 3, width: rect.width + 5 });
+    after = setMarkingRect(after, 'M1', {
+      ...rect,
+      x: rect.x + 3,
+      width: rect.width + 5,
+    });
     const { rows } = rowsFor(base, after);
     const change = rows.find((r) => r.kind === 'change');
     expect(change?.kind === 'change' && change.text).toMatch(/^Renamed one/);

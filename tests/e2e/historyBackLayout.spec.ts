@@ -50,5 +50,7 @@ test('Back to the project at 900 px keeps the tool columns inside the window', a
   );
   const after = await columns(page);
   for (const c of after) expect(c.right).toBeLessThanOrEqual(900);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(900);
 });

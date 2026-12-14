@@ -145,6 +145,32 @@ function useDecisionAnnouncement(changeId: string, fieldName: string): string {
   return announce;
 }
 
+/** Who decided the field and, once applied, what closed it. */
+function DecidedLines({
+  decided,
+  applied,
+  names,
+}: {
+  readonly decided: ReviewNames['proposal']['decisions'][string] | undefined;
+  readonly applied: ReviewNames['proposal']['applied'][string] | undefined;
+  readonly names: ReviewNames;
+}) {
+  return (
+    <>
+      {decided?.by !== undefined && (
+        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
+      )}
+      {decided && applied && (
+        <ClosedLine
+          decision={decided}
+          applied={applied}
+          when={(iso) => formatFullDate(iso, locale.value)}
+        />
+      )}
+    </>
+  );
+}
+
 /** The agent's part of the panel: what it revised, the decision, the note. */
 function AgentDecision({
   change,
@@ -180,16 +206,7 @@ function AgentDecision({
           {reason}
         </p>
       )}
-      {decided?.by !== undefined && (
-        <PopoverState state={decided.state} by={decided.by} merge={names.proposal} />
-      )}
-      {decided && appliedEntry && (
-        <ClosedLine
-          decision={decided}
-          applied={appliedEntry}
-          when={(iso) => formatFullDate(iso, locale.value)}
-        />
-      )}
+      <DecidedLines decided={decided} applied={appliedEntry} names={names} />
       <PopoverDecision
         subject={subject}
         names={names}

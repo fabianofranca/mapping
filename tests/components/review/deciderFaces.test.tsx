@@ -176,7 +176,9 @@ describe('the faces in the live session (stage #5229, CL1: 3.5)', () => {
     });
     const row = document.querySelector('.proposal-row') as HTMLElement;
     await waitFor(() =>
-      expect(within(row).getByRole('img', { name: 'Reviewed by Ana Costa' })).toBeTruthy(),
+      expect(
+        within(row).getByRole('img', { name: 'Reviewed by Ana Costa' }),
+      ).toBeTruthy(),
     );
     clearIdentity();
   });

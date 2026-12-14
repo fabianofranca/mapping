@@ -312,12 +312,18 @@ describe('the merge review title (stage #5229, CL1: 4.5)', () => {
     history.set.mergeInProgress(MERGE);
     mocks.history = history;
     const { proposal, files } = mergeProposal(current());
-    const h = await openReviewHarness({ project: current(), proposals: [proposal], files });
+    const h = await openReviewHarness({
+      project: current(),
+      proposals: [proposal],
+      files,
+    });
     expect(h.review.open('P1').ok).toBe(true);
     act(() => h.review.select({ level: 'proposal', id: null }));
     renderInEditor(h, <PanelWithShortcuts />, { form: false });
     renderInEditor(h, <ReviewBar onExit={() => {}} />, { form: false });
     expect(screen.queryAllByText('Merge of theirs')).toHaveLength(0);
-    expect(screen.getAllByText('Merge of topic-conflict → main').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Merge of topic-conflict → main').length).toBeGreaterThan(
+      0,
+    );
   });
 });
