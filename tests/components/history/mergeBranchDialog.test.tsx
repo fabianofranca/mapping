@@ -239,6 +239,15 @@ describe('the preview', () => {
     expect(p.textContent).toContain('3 items stay as ours');
   });
 
+  it('the discard note shows only once a plan says the merge can start', async () => {
+    const { history } = await setup();
+    expect(text()).not.toContain('You can discard the merge until you commit.');
+    await pick(history, 'feature/x', terminal(CAND('feature/x')));
+    expect(text()).not.toContain('You can discard the merge until you commit.');
+    await pick(history, 'feature/x', ready(CAND('feature/x')));
+    expect(text()).toContain('You can discard the merge until you commit.');
+  });
+
   it('Prepare merge is enabled for a ready plan and disabled without a plan', async () => {
     const { history } = await setup();
     expect(prepare().disabled).toBe(true);

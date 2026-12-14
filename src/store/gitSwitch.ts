@@ -297,15 +297,38 @@ async function evaluateAfterCommit(
   env: SwitchEnv,
   target: SwitchTargetRef,
   choice: SwitchChoice,
-): Promise<{ readonly stop: SwitchOutcome } | { readonly go: Evaluated }> {
+): Promise<
+  | { readonly stop: SwitchOutcome }
+  | { readonly go: Evaluated; readonly committed: boolean }
+> {
   const first = await evaluate(env, target);
   if ('stop' in first) return first;
-  if (choice.changes !== 'commit' || choice.commit === undefined) return first;
-  if (first.go.plan.uncommitted.length === 0) return first;
+  if (choice.changes !== 'commit' || choice.commit === undefined)
+    return { go: first.go, committed: false };
+  if (first.go.plan.uncommitted.length === 0) return { go: first.go, committed: false };
   const outcome = await env.commit(choice.commit);
   if (outcome.status !== 'committed')
     return { stop: { status: 'commit-failed', outcome } };
-  return evaluate(env, target);
+  const again = await evaluate(env, target);
+  return 'stop' in again ? again : { go: again.go, committed: true };
+}
+
+/**
+ * The plan the write checks, read again under the suspended session after a Commit: `suspend()` settles
+ * the writes the session still had queued, so what lands after the commit is in the plan the write
+ * compares with, never a `ref-moved` / `index-changed` of our own doing. A real external move still refuses.
+ */
+async function replanSuspended(
+  env: SwitchEnv,
+  target: SwitchTargetRef,
+  choice: SwitchChoice,
+): Promise<
+  { readonly stop: SwitchOutcome } | { readonly go: Evaluated; readonly mode: SwitchMode }
+> {
+  const again = await evaluate(env, target);
+  if ('stop' in again) return again;
+  const gated = await gate(again.go, choice);
+  return 'stop' in gated ? gated : { go: again.go, mode: gated.mode };
 }
 
 /**
@@ -414,11 +437,19 @@ export async function runSwitch(
   const gated = await gate(first.go, choice);
   if ('stop' in gated) return gated.stop;
   const before = env.project();
-  const guarded = await writeSuspended(env, () =>
-    writeCaught(env, first.go, target, gated.mode, choice),
-  );
+  let used = first.go;
+  const guarded = await writeSuspended(env, async () => {
+    let mode = gated.mode;
+    if (first.committed) {
+      const settled = await replanSuspended(env, target, choice);
+      if ('stop' in settled) return settled.stop;
+      used = settled.go;
+      mode = settled.mode;
+    }
+    return writeCaught(env, used, target, mode, choice);
+  });
   if (guarded.busy) return { status: 'busy' };
-  return guarded.value ?? finishSafely(env, first.go, before);
+  return guarded.value ?? finishSafely(env, used, before);
 }
 
 /** After a write the old session is not coming back: whatever the reopen throws, the project closes. */
