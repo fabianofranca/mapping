@@ -4,6 +4,8 @@ import {
   buildRestoreProposal,
   concludeProposal as concludeProposalOf,
   decide,
+  type JsonValue,
+  decideEdited as decideEditedModel,
   editNote as editProposalNote,
   isTextPackageFile,
   packageWithinLimits,
@@ -32,6 +34,7 @@ import {
   fileNameKey,
   unseenRevisedIds,
   withDroppedNote,
+  withMergeEditFormat,
   withReviewerFormat,
 } from '../model';
 import { parseIconsFile, type IconSet } from '../model/components/icons';
@@ -215,6 +218,16 @@ export interface ProposalActions {
     proposalId: string,
     target: ReviewTarget,
     state: 'accepted' | 'rejected' | null,
+  ): Promise<DecisionResult>;
+  /**
+   * The merge review's "Editar" (stage #5229, D12): accepts the change with the person's own `value`, applied in
+   * place of its `to`; raises the file to formatVersion 21. Only an editable field of a merge proposal
+   * (`unknown-target` otherwise).
+   */
+  decideEdited(
+    proposalId: string,
+    changeId: string,
+    value: JsonValue,
   ): Promise<DecisionResult>;
   /**
    * Decides several targets in a single write (the batches: "Accept 12 visible" with filters).
@@ -535,7 +548,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
         const changed: string[] = [];
         const cascaded: string[] = [];
         for (const c of p.changes) {
-          if (p.decisions[c.id]?.state === current.decisions[c.id]?.state) continue;
+          const before = p.decisions[c.id];
+          const after = current.decisions[c.id];
+          if (before?.state === after?.state && before?.value === after?.value) continue;
           (requested.has(c.id) ? changed : cascaded).push(c.id);
         }
         if (touchesUnseen(unseenRevisedIds(seen, p), changed, cascaded)) {
@@ -562,6 +577,45 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     if (result.value.changed.length + result.value.cascaded.length > 0) {
       store.discardRedoOf(id);
     }
+    return { ok: true, ...result.value, proposal: result.proposal };
+  };
+
+  const decideEditedAction: ProposalActions['decideEdited'] = async (
+    id,
+    changeId,
+    value,
+  ) => {
+    if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+    const result = await measure('decide', () =>
+      proposals.mutate<DecisionOutcome, DecisionError>(id, (p, seen) => {
+        if (p.status !== 'open') return { ok: false, error: 'not-open' };
+        if (touchesUnseen(unseenRevisedIds(seen, p), [changeId], [])) {
+          return { ok: false, error: 'revised' };
+        }
+        const by = signer();
+        const decided = decideEditedModel(p, changeId, value, now(), by);
+        if (!decided.ok) {
+          return {
+            ok: false,
+            error: decided.reason === 'not-open' ? 'not-open' : 'unknown-target',
+          };
+        }
+        const written = withMergeEditFormat({ ...p, decisions: decided.decisions });
+        return {
+          ok: true,
+          proposal: written,
+          value: {
+            proposal: written,
+            previous: p.decisions,
+            decisions: decided.decisions,
+            changed: [changeId],
+            cascaded: [],
+          },
+        };
+      }),
+    );
+    if (!result.ok) return result;
+    store.discardRedoOf(id);
     return { ok: true, ...result.value, proposal: result.proposal };
   };
 
@@ -951,6 +1005,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
   return {
     decide: (id, target, state) => decideMany(id, [target], state),
     decideMany,
+    decideEdited: decideEditedAction,
 
     async restoreDecisions(id, previous, expected) {
       if (store.readOnly.peek()) return { ok: false, error: 'read-only' };

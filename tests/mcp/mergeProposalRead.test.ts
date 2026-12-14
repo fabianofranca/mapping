@@ -15,6 +15,8 @@ import {
   proposalDir,
   proposalFilePath,
   renameMarking,
+  PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+  parseProposal,
   serialize,
   serializeProposal,
   type Project,
@@ -112,6 +114,37 @@ describe('a merge proposal over the MCP', () => {
       kept: [{ entity: 'perspective', id: 'P1', field: null }],
     });
     expect(list.proposals.filter((r) => r.merge !== undefined)).toHaveLength(1);
+  });
+
+  it('get_proposal shows an edited decision as `edited` with its value (formatVersion 21)', async () => {
+    writeMerge('MERGEE1');
+    const parsed = parseProposal(
+      JSON.parse(readFileSync(proposalPath('MERGEE1'), 'utf8')),
+    );
+    if (!parsed.ok) throw new Error('unreadable');
+    const change = parsed.proposal.changes.find((c) => c.kind === 'update');
+    if (change === undefined) throw new Error('no update change');
+    writeFileSync(
+      proposalPath('MERGEE1'),
+      serializeProposal({
+        ...parsed.proposal,
+        formatVersion: PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+        decisions: {
+          [change.id]: { state: 'accepted', at: AT, value: 'Both names' },
+        },
+      }),
+    );
+    const got = ok(
+      await mcp.call<{
+        changes: { id: string; state: string; edited?: boolean; editedValue?: unknown }[];
+      }>('get_proposal', { project: 'loja', ref: refOf('MERGEE1') }),
+    );
+    const row = got.changes.find((c) => c.id === change.id);
+    expect(row).toMatchObject({
+      state: 'accepted',
+      edited: true,
+      editedValue: 'Both names',
+    });
   });
 
   it('revise_proposal answers merge-proposal and the file is unchanged', async () => {

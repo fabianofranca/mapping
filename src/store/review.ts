@@ -1,5 +1,6 @@
 import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { z } from 'zod';
+import type { JsonValue } from '../model';
 import {
   CHANGE_TYPES,
   CANVAS_FILTER,
@@ -195,6 +196,11 @@ export interface ReviewState {
     targets: readonly ReviewTarget[],
     state: 'accepted' | 'rejected' | null,
   ): Promise<DecisionResult | null>;
+  /**
+   * The merge review's "Editar" (stage #5229): accepts the change with the person's own value, in one decision and
+   * one "Undo". `null` if no proposal is open.
+   */
+  decideEdited(changeId: string, value: JsonValue): Promise<DecisionResult | null>;
   /** Decides what the list shows (with active filters, only the visible ones; without filters, the whole proposal). */
   decideVisible(state: 'accepted' | 'rejected' | null): Promise<DecisionResult | null>;
   /** Undoes the last decision in a single write. `false` if it no longer applies (someone decided afterwards). */
@@ -820,6 +826,11 @@ export function createReviewState(session: ProjectSession): ReviewState {
         targets.length === 0
           ? ({ ok: false, error: 'unknown-target' } as const)
           : record(id, await proposalActions.decideMany(id, targets, state), state),
+      ),
+
+    decideEdited: (changeId, value) =>
+      withOpen(async (id) =>
+        record(id, await proposalActions.decideEdited(id, changeId, value), 'accepted'),
       ),
 
     decideVisible: (state) =>

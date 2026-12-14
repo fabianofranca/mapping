@@ -1254,6 +1254,8 @@ export interface ReviewCounts {
   /** Conflicts decided as ours (`rejected`) and as theirs (`accepted`): the sides of a merge review. */
   readonly ours: number;
   readonly theirs: number;
+  /** Conflicts the person edited (an accepted decision with its own `value`, formatVersion 21): not in `theirs`. */
+  readonly edited: number;
   /** Reviewed by the agent and still undecided (the "Reviewed" mark). */
   readonly revised: number;
 }
@@ -1531,6 +1533,7 @@ const NO_COUNTS: ReviewCounts = {
   conflicts: 0,
   ours: 0,
   theirs: 0,
+  edited: 0,
   revised: 0,
 };
 const NO_INVALID = { changeIds: NO_ID_SET, related: NO_ID_SET };
@@ -1574,15 +1577,19 @@ function conflictsOf(p: Proposal, project: Project): ReadonlySet<string> {
 function conflictSides(
   p: Proposal | null,
   conflicts: ReadonlySet<string>,
-): { readonly ours: number; readonly theirs: number } {
+): { readonly ours: number; readonly theirs: number; readonly edited: number } {
   let ours = 0;
   let theirs = 0;
+  let edited = 0;
   for (const id of conflicts) {
-    const state = p?.decisions[id]?.state;
-    if (state === 'rejected') ours += 1;
-    else if (state === 'accepted') theirs += 1;
+    const decision = p?.decisions[id];
+    if (decision?.state === 'rejected') ours += 1;
+    else if (decision?.state === 'accepted') {
+      if (decision.value === undefined) theirs += 1;
+      else edited += 1;
+    }
   }
-  return { ours, theirs };
+  return { ours, theirs, edited };
 }
 
 /** The `people` option of the settles (stage #4752): the session's names, or nothing without them. */

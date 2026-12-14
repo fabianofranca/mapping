@@ -308,6 +308,8 @@ export const historyEnUS = {
     '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours)',
   'history.commit.mergeResolvedOne':
     '1 conflict resolved in Mapping ({theirs} theirs, {ours} ours)',
+  'history.commit.mergeResolvedEdited':
+    '{count} conflicts resolved in Mapping ({theirs} theirs, {ours} ours, {edited} edited)',
   'history.commit.mergeNotNow': 'Not now',
   'history.commit.mergeCreated': 'Merge committed {hash}',
   'history.commit.fail.unmergedPath':
@@ -775,6 +777,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
     '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos)',
   'history.commit.mergeResolvedOne':
     '1 conflito resolvido no Mapping ({theirs} deles, {ours} nossos)',
+  'history.commit.mergeResolvedEdited':
+    '{count} conflitos resolvidos no Mapping ({theirs} deles, {ours} nossos, {edited} editados)',
   'history.commit.mergeNotNow': 'Agora não',
   'history.commit.mergeCreated': 'Mesclagem commitada {hash}',
   'history.commit.fail.unmergedPath':

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildMergeProposal,
   mergeProjects,
+  PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
   PROPOSAL_MERGE_FORMAT_VERSION,
   renameMarking,
   validateProject,
@@ -107,6 +108,28 @@ describe('review of a merge proposal', () => {
     expect(disk.merge).toEqual({ kept: [...KEPT] });
     expect(disk.formatVersion).toBe(PROPOSAL_MERGE_FORMAT_VERSION);
     expect(Object.keys(disk.decisions)).toHaveLength(2);
+  });
+});
+
+describe('Editar: the edited value of a conflict (stage #5229, RV7, D12)', () => {
+  it('is saved in the proposal at formatVersion 21, applies in place of theirs and is kept on reload', async () => {
+    const { project, proposal } = mergeScenario();
+    const h = await openHarness({ project, proposals: [proposal] });
+    expect(h.review.open('MERGE').ok).toBe(true);
+    const id = proposal.changes.find((c) => c.entityId === 'M4')!.id;
+    expect((await h.review.decideEdited(id, 'Mine M4'))?.ok).toBe(true);
+    const disk = await diskProposal(h.root, 'MERGE');
+    expect(disk.formatVersion).toBe(PROPOSAL_MERGE_EDIT_FORMAT_VERSION);
+    expect(disk.decisions[id]).toMatchObject({ state: 'accepted', value: 'Mine M4' });
+    const other = proposal.changes.find((c) => c.entityId === 'M1')!.id;
+    await h.review.decide({ level: 'change', id: other }, 'rejected');
+    expect(await h.review.apply()).toMatchObject({ ok: true });
+    const after = h.session.store.project.value;
+    expect(nameOf(after, 'M4')).toBe('Mine M4');
+    expect(nameOf(after, 'M1')).toBe('Ours M1');
+    expect((await diskProposal(h.root, 'MERGE')).formatVersion).toBe(
+      PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+    );
   });
 });
 
