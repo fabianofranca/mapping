@@ -15,6 +15,7 @@ import {
   type Layer,
   type Project,
   type Proposal,
+  type TableRow,
   walkTableTree,
 } from '../../model';
 import { getIn, toPath } from '../../model/objectPath';
@@ -175,6 +176,49 @@ function changedSubfieldMark(
   return <FieldChangeFlag change={c} field={field} />;
 }
 
+/** The rows (records with an `_id`) of a table level. */
+function rowsOf(value: JsonValue): TableRow[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (r): r is TableRow => isRecord(r) && typeof (r as TableRow)._id === 'string',
+      )
+    : [];
+}
+
+/** A cell's value as text, for "Before …" (a nested table has its own level). */
+function cellText(value: JsonValue | undefined): string {
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** The columns of `row` whose value differs from `old`'s (a nested table has its own level), with the text before. */
+function changedColumns(old: TableRow, row: TableRow): Map<string, string> {
+  const cells = new Map<string, string>();
+  for (const key of Object.keys(row).filter((k) => !k.startsWith('_'))) {
+    const a: JsonValue = old[key] ?? null;
+    const b: JsonValue = row[key] ?? null;
+    if (!Array.isArray(a) && !Array.isArray(b) && !jsonEqual(a, b)) {
+      cells.set(key, cellText(a));
+    }
+  }
+  return cells;
+}
+
+/** The cells that differ between the rows both sides have: row id, then column key, with the text before. */
+function changedCellsOf(
+  from: readonly TableRow[],
+  to: readonly TableRow[],
+): Map<string, Map<string, string>> {
+  const before = new Map(from.map((r) => [r._id, r]));
+  const result = new Map<string, Map<string, string>>();
+  for (const row of to) {
+    const old = before.get(row._id);
+    const cells = old ? changedColumns(old, row) : null;
+    if (cells && cells.size > 0) result.set(row._id, cells);
+  }
+  return result;
+}
+
 /** An annotation that goes away, in the place where it was (Proposed view). */
 function RemovedAnnotationCard({
   project,
@@ -260,6 +304,11 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     return c ? (
       <FieldChangeFlag change={c} field={field} inline={flagIsInline(e.entity, field)} />
     ) : null;
+  };
+
+  const unchanged = (entityId: string, field: string): boolean => {
+    const e = index.entities.get(entityId);
+    return !!e && !e.whole && e.fields.size > 0 && !e.fields.has(field);
   };
 
   const sectionSummary = (section: DetailsSection): string | null => {
@@ -431,12 +480,19 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     // A row is new when it is in no level of the earlier tree; one leaves a level when it is no longer in it.
     const treeBefore = ids(c.from, true);
     const added = new Set([...ids(c.to, true)].filter((id) => !treeBefore.has(id)));
+    const fromRows = rowsOf(level(c.from));
+    const toRows = rowsOf(level(c.to));
     const from = ids(level(c.from), false);
     const to = ids(level(c.to), false);
     const removed = [...from].filter((id) => !to.has(id)).length;
+    const proposedSide = reviewSide(args.view) === 'proposed';
     return {
       added,
       addedLabel: t('review.panel.rowAdded'),
+      changedCells: proposedSide ? changedCellsOf(fromRows, toRows) : new Map(),
+      removedRows: proposedSide
+        ? fromRows.flatMap((row, index) => (to.has(row._id) ? [] : [{ row, index }]))
+        : [],
       note: removed > 0 ? t('review.panel.rowsRemoved', { count: removed }) : null,
     };
   };
@@ -444,6 +500,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   return {
     mark,
     below,
+    unchanged,
     // The decision card and the flags live in the summary above the form (`ReviewSummary`).
     header: () => null,
     decision: (entityId) => {

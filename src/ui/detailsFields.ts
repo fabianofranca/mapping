@@ -8,6 +8,7 @@ import { sizingFieldKeys } from '../model/sizeFields';
 import {
   fieldDisplay,
   type DisplayFieldLike,
+  type DisplayItem,
   type FieldDisplay,
   type SpecFieldGroup,
 } from '../model/specFieldDisplay';
@@ -72,4 +73,25 @@ export function annotationSizeFields(
   return mc !== null && mc.annotation.id === annotation.id
     ? sizingFieldKeys(mc.component, type)
     : new Set<string>();
+}
+
+/** The items with only the fields `keep` accepts; a group left with none goes too ("Only changed" of the review, RV4). */
+export function onlyFields<F extends DisplayFieldLike>(
+  items: readonly DisplayItem<F>[],
+  keep: (field: F) => boolean,
+): DisplayItem<F>[] {
+  return items.flatMap((item): DisplayItem<F>[] => {
+    if (item.kind === 'field') return keep(item.field) ? [item] : [];
+    const fields = item.fields.filter(keep);
+    return fields.length > 0 ? [{ ...item, fields }] : [];
+  });
+}
+
+/** The items with the fields that have a change in the review (`ext.unchanged` says which have none): "Only changed", RV4. */
+export function onlyChangedFields<F extends DisplayFieldLike>(
+  items: readonly DisplayItem<F>[],
+  ext: { readonly unchanged: (entityId: string, field: string) => boolean },
+  annotationId: string,
+): DisplayItem<F>[] {
+  return onlyFields(items, (f) => !ext.unchanged(annotationId, `values.${f.key}`));
 }

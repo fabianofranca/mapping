@@ -1,7 +1,10 @@
+import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { Change, Proposal, ReviewTarget } from '../../model';
+import { Button, Choice } from '../controls';
 import { useEditor } from '../EditorContext';
 import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
+import { OpenFieldsContext, previousIds } from './FieldChange';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
 import { useReviewNames } from './useReview';
 
@@ -77,6 +80,45 @@ function SummaryHeader({
   );
 }
 
+/**
+ * "Only changed" and "Show previous / Hide previous" (stage #5229, RV4, D5): in an item with changed fields, the first
+ * hides the unchanged ones (UI state, off by default) and the second opens or closes every previous value at once.
+ */
+function ChangedControls({ id }: { readonly id: string }) {
+  const { review, ui } = useEditor();
+  const open = useContext(OpenFieldsContext);
+  const index = review.derived.fieldIndex.value;
+  const entityIds = [id, ...(index.annotationsOf.get(id) ?? []).map((c) => c.entityId)];
+  const ids = previousIds(index, [...new Set(entityIds)]);
+  if (!open || ids.length === 0) return null;
+  const allOpen = ids.every((x) => open.value.has(x));
+  return (
+    <div class="review-changed-controls">
+      <Choice
+        label={t('review.fieldChange.changedOnly')}
+        checked={ui.reviewChangedOnly.value}
+        onChange={(e) => (ui.reviewChangedOnly.value = e.currentTarget.checked)}
+      />
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          const next = new Set(open.value);
+          for (const x of ids) {
+            if (allOpen) next.delete(x);
+            else next.add(x);
+          }
+          open.value = next;
+        }}
+      >
+        {allOpen
+          ? t('review.fieldChange.hidePrevious')
+          : t('review.fieldChange.showPrevious')}
+      </Button>
+    </div>
+  );
+}
+
 export function ReviewSummary({ kind, id }: ReviewSummaryProps) {
   const { review } = useEditor();
   const target: ReviewTarget = { level: kind === 'marking' ? 'item' : 'image', id };
@@ -85,6 +127,7 @@ export function ReviewSummary({ kind, id }: ReviewSummaryProps) {
     <div class="review-summary">
       <SummaryHeader target={target} whole={whole} />
       <ReviewHeader target={target} whole={whole} />
+      <ChangedControls id={id} />
     </div>
   );
 }

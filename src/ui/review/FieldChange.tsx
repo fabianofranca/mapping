@@ -10,15 +10,17 @@ import {
   useState,
 } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { Change } from '../../model';
+import type { Change, EntryKind, JsonValue } from '../../model';
 import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
+import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
 import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
+import type { FieldChangeIndex } from '../../store/derived';
 import { useDecidable, useReviewNames, useReviewOrigin } from './useReview';
 
 // A changed field of the Details in review (stage #5229, RV3, D5 and D14): the field has a warning
@@ -66,6 +68,32 @@ export function toggleFieldAt(
       return;
     }
   }
+}
+
+const isEmptyValue = (v: JsonValue): boolean =>
+  v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+/**
+ * The badge a field inside a changed item gets (D5): "New" for a pair or field that did not have a value before,
+ * "Removed" for one that lost it, none for an edited value.
+ */
+export function fieldBadgeOf(change: Change): Exclude<EntryKind, 'changed'> | null {
+  if (change.kind === 'create') return 'new';
+  if (change.kind === 'remove') return 'removed';
+  if (change.kind !== 'update') return null;
+  if (isEmptyValue(change.from) && !isEmptyValue(change.to)) return 'new';
+  return !isEmptyValue(change.from) && isEmptyValue(change.to) ? 'removed' : null;
+}
+
+/** The ids of the changes whose previous value `Show previous` opens: the fields of the entities, not whole ones. */
+export function previousIds(
+  index: FieldChangeIndex,
+  entityIds: readonly string[],
+): string[] {
+  return entityIds.flatMap((id) => {
+    const e = index.entities.get(id);
+    return e && !e.whole ? [...e.fields.values()].map((c) => c.id) : [];
+  });
 }
 
 /** The note of a change is open: by the note button, or asked by a rejection with the mouse. */
@@ -309,10 +337,19 @@ export function FieldChangeFlag({
       onClick={() => (open.value = toggled(open.peek(), change.id))}
     />
   );
-  if (!inline) return toggle;
+  const badge = fieldBadgeOf(change);
+  const flag = badge ? (
+    <span class="field-change-flagged">
+      <ChangeBadge kind={badge} />
+      {toggle}
+    </span>
+  ) : (
+    toggle
+  );
+  if (!inline) return flag;
   return (
     <>
-      {toggle}
+      {flag}
       {isOpen && <FieldChangePanel change={change} field={field} />}
     </>
   );

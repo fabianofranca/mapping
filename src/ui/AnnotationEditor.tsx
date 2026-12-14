@@ -19,6 +19,7 @@ import {
   annotationSizeFields,
   detailsFieldDisplay,
   hiddenSizeFields,
+  onlyChangedFields,
 } from './detailsFields';
 import {
   expandSections,
@@ -187,6 +188,11 @@ function TypedBody({
         sizeFields,
       )
     : base;
+  // "Only changed" (stage #5229, RV4, D5): in a review, only the fields with a change; the hidden line goes too.
+  const changedOnly = ext !== null && ui.reviewChangedOnly.value;
+  const items = changedOnly
+    ? onlyChangedFields(display.items, ext, annotation.id)
+    : display.items;
   const groupSection = (groupId: string) =>
     ({ kind: 'fieldGroup', id: `${resolved.spec.id}/${type.id}/${groupId}` }) as const;
   return (
@@ -199,12 +205,12 @@ function TypedBody({
           onConfigure={configureStyles}
         />
         <FieldDisplayItems
-          items={display.items}
+          items={items}
           isCollapsed={(id) => isSectionCollapsed(ui, groupSection(id))}
           onToggle={(id) => toggleSection(ui, groupSection(id))}
           renderField={(field) => <TypedField key={field.key} field={field} {...ctx} />}
         />
-        {base.hidden.length > 0 && (
+        {!changedOnly && base.hidden.length > 0 && (
           <HiddenFieldsLine
             count={base.hidden.length}
             shown={showAll}
