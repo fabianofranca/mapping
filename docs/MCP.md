@@ -353,7 +353,7 @@ The tool answers "which type do I use for this" in one call, so an agent does no
 | `doc`              | 2      | The headings and the first paragraph of the package `.md`        |
 | `example`          | 2      | The examples' names, descriptions and string values              |
 
-The order is the score, then the units that matched, then the applied order of the library, then the order of the file, so the answer is stable. Nothing is random and nothing is a guess the caller cannot read: `why` lists `{ words, in, weight }` per unit, and `role`, `kind` and `emphasis` carry their `source` (`declared` or `inferred`: an inferred one is a guess, say so when you rely on it). The `emphasis` read of the type is the same one `get_design_guidance` uses for `actions.primary`, and both read a declared `usage.emphasis` first.
+The order is the score, then the units that matched, then the applied order of the library, then the order of the file, so the answer is stable. Nothing is random and nothing is a guess the caller cannot read: `why` lists `{ words, in, weight }` per unit, and `role`, `kind` and `emphasis` carry their `source` (`declared` or `inferred`: an inferred one is a guess, say so when you rely on it). The `emphasis` read of the type is the same one `get_design_guidance` uses for `actions.primary`, and both read a declared `usage.emphasis` first. Without a declared `usage.emphasis`, the emphasis is inferred from an `enum` field: one whose key reads as an emphasis field (`variant`, `style`, `kind`, `hierarchy`…) by the options that read as a level, any other only when **every** option reads as a level (`solid`, `outline`, `plain`); an enum of icon names or color roles infers none.
 
 **The answer.**
 
