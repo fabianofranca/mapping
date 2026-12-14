@@ -235,8 +235,8 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R117.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R118.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R120.'))).toHaveLength(10);
-    // R121 (who decided, #4168 DB5): 12 steps, in block 8.
-    expect(steps.filter((s) => s.startsWith('R121.'))).toHaveLength(12);
+    // R121 (who decided, #4168 DB5): 13 steps (R121.13 of RV4, #5233), in block 8.
+    expect(steps.filter((s) => s.startsWith('R121.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R122.'))).toHaveLength(12);
     // R124 (XP5 of #3869, 13 steps) is block 7's, beside R117.
     expect(steps.filter((s) => s.startsWith('R124.'))).toHaveLength(13);
