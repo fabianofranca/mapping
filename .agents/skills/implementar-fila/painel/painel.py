@@ -315,7 +315,7 @@ shares a counted citation with it (`side_conflict`, markers and verdicts include
 `apply`, a lone `row` and `merged` print it when it is not `none`. While `mainSync` is not empty `phases to start:` lists no phase for the row (`all merged` still shows: the closing brings `main` in; and with `--file-hold` the fields are inert, `bring main:` is `none`); `phase '#n' SM<k>=ok` moves `mainSync` into `mainSeen`; `row '#n' stage=Fechamento`
 clears `mainSync` (into `mainSeen`, so it does not come back). Without the flag no field is written, `show` says `bring main: none` and every other behavior is today's.
 `row '#n' wait="quota: until <ISO>" waitChild=<child>` (decisions 14 and 16 of #4470) marks a child paused by the usage limit (`QUOTA_WAIT_PREFIX`): it is not in `atrasadas:` nor in
-`esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <HH:MM>Z)` (several joined by `; `; `(resume now)` once
+`esperando o coordenador:`, the stage keeps its slot (`vagas:`) and its status, and `show` prints `quota pauses: #n <child> (until <time> GMT-3)` (several joined by `; `; `(resume now)` once
 `until` is past; `nenhuma` with none) right after `esperando o coordenador:`. `reconcile` marks a lease that expires during such a pause of its runner (`waitChild` = the lease's `runner`) stale as
 usual, but does not count the expiry (`expiries` stays, no second-expiry escalation) and logs `<job>: lease expired during a quota pause (not counted)`; `claim` of the same runner on its stale
 lease keeps the attempt and its `emit` is `late`.
@@ -9572,7 +9572,7 @@ def is_quota_wait(r):
 
 
 def quota_pause_text(r, now_iso):
-    """`#n <child> (until <HH:MM>Z)`, or `(resume now)` once `until` is past."""
+    """`#n <child> (until <time> GMT-3)`, or `(resume now)` once `until` is past."""
     until = (r["wait"])[len(QUOTA_WAIT_PREFIX):].strip()
     child = r.get("waitChild") or r["child"]
     when = "resume now" if until <= now_iso else f"until {quota_time(until, inside_parens=True)}"
