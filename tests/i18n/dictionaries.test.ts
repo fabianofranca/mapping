@@ -237,6 +237,7 @@ describe('dictionaries', () => {
       // "Base" (the common ancestor of a git merge) is the same word in both languages (the review of a merge proposal, #3231).
       'review.merge.diff.before',
       'review.merge.what.base',
+      'review.merge.edit.base',
       // "{type} · {style}" and "{label}: {name} · {style}": only parameters and separators, the same in both languages (Type · Style entries, #4147 TS7).
       'typed.typeStyle',
       'library.styleAdd',
