@@ -87,6 +87,7 @@ describe('painel.py quota: recording a reading (#4470)', () => {
         status: 'allowed',
         resetsAt: '2026-12-06T16:10:00Z',
         at: NOW,
+        by: '',
       });
       expect(quota().types.seven_day?.status).toBe('allowed_warning');
       expect(quota().types.seven_day?.resetsAt).toBe('2026-12-10T00:00:00Z');
