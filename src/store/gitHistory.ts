@@ -1253,12 +1253,20 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       }
       const env = mergeEnv();
       if (env === null || deps.merge === undefined) return { status: 'error' };
-      outcome = await discardMerge(env, deps.merge);
+      // The switch's hooks: Discard suspends the session, writes `mapping.json` and reopens the project.
+      outcome = await discardMerge(env, {
+        ...deps.merge,
+        ...(deps.switch === undefined ? {} : { switch: deps.switch }),
+      });
     } catch (error) {
       reportError('history.mergeDiscard', error);
       return { status: 'error' };
     }
-    if (outcome.status === 'discarded' || outcome.status === 'incomplete') {
+    // After a reopen this History is disposed (the project has a new one): there is nothing to reload.
+    if (
+      (outcome.status === 'discarded' || outcome.status === 'incomplete') &&
+      !disposed
+    ) {
       await reloadAfterWrite();
     }
     return outcome;

@@ -165,15 +165,16 @@ export interface DiscardMergeRequest extends WriteTools {
   /** What theirs changed alone, recomputed from `HEAD` and `MERGE_HEAD` (decision 31, step 2). */
   readonly taken: readonly TakenPath[];
   /**
-   * The project's `mapping.json` when the merge touched it: its index entry goes back to `HEAD`'s, its
-   * working file is left to the session. `null` when theirs left it alone (the merge never wrote it,
-   * so uncommitted or staged work on it is the person's and stays).
+   * The project's `mapping.json` when the merge touched it: its index entry and its working file go
+   * back to `HEAD`'s blob byte for byte (the caller has suspended the session, decision 18). `null`
+   * when theirs left it alone (the merge never wrote it, so uncommitted or staged work on it is the
+   * person's and stays).
    */
   readonly mappingPath: string | null;
   /**
    * `false`: stop after the index and the working tree, leaving `MERGE_HEAD`, `MERGE_MSG` and
-   * `MERGE_MODE` for `finishMergeDiscard` (the caller adopts `HEAD`'s project and removes the merge
-   * proposal in between, decision 31). Default `true`.
+   * `MERGE_MODE` for `finishMergeDiscard` (the caller removes the merge proposal before, decisions 19 and
+   * 31). Default `true`.
    */
   readonly finish?: boolean;
 }
@@ -800,11 +801,10 @@ async function discardUnderLock(
   if (restored.refusal) return { ok: false, refusal: restored.refusal };
   await writeIndexUnderLock(dir, restored.index, request.sha1 ?? nativeSha1);
   await step(hook, 'index');
-  for (const restore of ready.restores) {
-    // The session writes the project's `mapping.json` (it adopts `HEAD`'s project).
-    if (restore.path !== request.mappingPath)
-      await restoreFile(request, ready.state.repo, restore);
-  }
+  // The project's `mapping.json` included, byte for byte (decision 18): the caller has suspended the
+  // session, as for the branch switch.
+  for (const restore of ready.restores)
+    await restoreFile(request, ready.state.repo, restore);
   await step(hook, 'worktree');
   if (request.finish !== false) await removeMergeFiles(git, hook);
   return { ok: true, value: undefined };
@@ -911,7 +911,7 @@ async function workingEntry(
  * Discard merge, the git side of steps 3 and 6 of decision 31 (`git merge --abort`): every path the
  * merge touched goes back to `HEAD`'s content in the index and in the working tree (or is removed,
  * with the folders left empty), then `MERGE_MODE`, `MERGE_MSG` and `MERGE_HEAD` go; `ORIG_HEAD` stays.
- * The project's `mapping.json` working file is left to the session; its index entry is `HEAD`'s.
+ * The project's `mapping.json` goes back like any other path, from `HEAD`'s blob (decision 18).
  * Edits made to the touched files since the merge started are lost (the dialog says so).
  */
 export async function discardMergeWrite(
