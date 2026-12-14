@@ -5,6 +5,7 @@ import {
   createMarking,
   buildMergeProposal,
   deletePage,
+  renameContainer,
   mergeProjects,
   renameMarking,
   renamePage,
@@ -231,6 +232,35 @@ describe('going to a change', () => {
     if (!change) throw new Error('no change');
     fireEvent.click(rowOf(change.id));
     expect(view.review.view.value).toBe('both');
+  });
+});
+
+// Finding 1.2 of #5229 (CL2, R132.3): the open Before / After panel is part of its row.
+describe('a row that expands in place', () => {
+  it('a click inside the open panel closes it, a click on a marking row still selects', async () => {
+    const base = pagesProject();
+    const after = renameMarking(renameContainer(base, 'I1', 'Sign in'), 'M1', 'One');
+    const made = { base, proposal: propose(base, after) };
+    const view = await mount(made);
+    const container = made.proposal.changes.find(
+      (c) => c.entityId === 'I1' && c.kind === 'update',
+    );
+    const marking = made.proposal.changes.find((c) => c.entityId === 'M1');
+    expect(container && marking).toBeTruthy();
+    if (!container || !marking) return;
+    fireEvent.click(rowOf(container.id));
+    expect(rowOf(container.id).getAttribute('data-open')).toBe('true');
+    const panel = rowOf(container.id).querySelector('.changes-row-inline');
+    expect(panel).not.toBeNull();
+    // The middle of an open row is inside its panel (a real click lands there): it toggles.
+    fireEvent.click(panel as Element);
+    expect(rowOf(container.id).getAttribute('data-open')).toBeNull();
+    expect(rowOf(container.id).querySelector('.changes-row-inline')).toBeNull();
+    fireEvent.click(rowOf(container.id));
+    expect(rowOf(container.id).getAttribute('data-open')).toBe('true');
+    fireEvent.click(rowOf(marking.id));
+    expect(view.review.selected.value).toEqual({ level: 'change', id: marking.id });
+    expect(rowOf(marking.id).getAttribute('aria-selected')).toBe('true');
   });
 });
 
