@@ -25,7 +25,7 @@ import { useReviewItemExtension, useShownReviewItem, type ShownItem } from './re
 import { ReplacementCard } from './ReplacementCard';
 import { decideEachOf, setDecideEach } from './replacementUi';
 import { ReviewSummary } from './ReviewSummary';
-import { useMergeReview } from './useReview';
+import { useReviewOrigin } from './useReview';
 import { formFieldCount } from './whatChangesRows';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
@@ -156,7 +156,7 @@ function ReviewItemPanel({
 }: ReviewPanelProps & { readonly item: ShownItem }) {
   const { review, ui, store, display } = useEditor();
   const d = review.derived;
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const current = store.committed.value;
   const { kind, id, project } = item;
   const index = d.fieldIndex.value;

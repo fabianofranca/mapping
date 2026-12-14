@@ -4,6 +4,7 @@ import type { DisplayImage } from '../../store/displayImages';
 import { Segmented } from '../controls';
 import { Icon } from '../icons';
 import { reviewKey } from './mergeText';
+import type { ReviewOrigin } from './reviewOrigin';
 
 // Before/after comparison of a replaced image (HANDOFF-PROPOSALS 2.1, ImageCompare): side by side,
 // slide (default) and overlay. The handle is a `role="slider"` (← → move it; in Slide mode the
@@ -63,8 +64,8 @@ interface ImageCompareProps {
   readonly beforeName: string;
   readonly afterName: string;
   readonly initialMode?: CompareMode;
-  /** A merge proposal: the sides read Ours and Theirs. */
-  readonly merge?: boolean;
+  /** The review's origin: a merge reads Ours and Theirs, a restore Current and Restored. */
+  readonly merge?: boolean | ReviewOrigin;
 }
 
 export function ImageCompare({

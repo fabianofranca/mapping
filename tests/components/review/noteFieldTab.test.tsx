@@ -1,6 +1,9 @@
 import { cleanup, screen, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { propose } from '../../model/proposalFixtures';
+import { PROPOSAL_MERGE_FORMAT_VERSION, renameMarking } from '../../../src/model';
+import { sampleProject } from '../../model/fixtures';
 import { locale } from '../../../src/store/settings';
 import { NoteField } from '../../../src/ui/review/NoteField';
 import { firstImport, openReviewHarness, renderInEditor } from './reviewHarness';
@@ -101,5 +104,44 @@ describe('empty note field left by a mouse press', () => {
     await waitFor(() => expect(document.activeElement).toBe(box));
     await userEvent.setup().tab();
     expect(onHide).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Stage #5229, RV1 (D11): only an agent proposal has a reader for a note.
+describe('notes by review origin', () => {
+  const target = { level: 'item', id: 'M1' } as const;
+  const fieldFor = async (id: string, extra: Record<string, unknown> = {}) => {
+    const base = sampleProject();
+    const proposal = {
+      ...propose(base, renameMarking(base, 'M1', 'Renamed'), { id }),
+      ...extra,
+    };
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open(id)).toMatchObject({ ok: true });
+    renderInEditor(h, <NoteField target={target} show focusSeq={1} onHide={() => {}} />);
+  };
+
+  it('an agent proposal shows the field', async () => {
+    await fieldFor('P1');
+    expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).not.toBeNull();
+  });
+
+  it('a History comparison shows no field', async () => {
+    await fieldFor('history-abc1234-def5678');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('a restore shows no field', async () => {
+    await fieldFor('restore-abc1234');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('a merge shows no field', async () => {
+    await fieldFor('P1', {
+      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+      origin: 'git merge',
+      merge: { kept: [] },
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

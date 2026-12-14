@@ -232,6 +232,24 @@ export function changesCountText(total: number): string {
     : t('history.changes.count', { count: total });
 }
 
+/**
+ * The badge of a created item (stage #5229, D18): "New in this commit" when the view is one commit
+ * against its parent (or an empty project); "New" in the uncommitted and two-commit comparisons,
+ * where the commit is not one.
+ */
+export function createdBadgeText(target: HistoryTarget): string {
+  return t(
+    isCommitTarget(target) ? 'history.changes.newInCommit' : 'history.changes.new',
+  );
+}
+
+/** A single commit against its parent or against nothing: not an uncommitted view, not a pair of commits. */
+export function isCommitTarget(target: HistoryTarget): boolean {
+  if (target.kind === 'snapshot') return true;
+  if (target.after.tree === null) return false;
+  return target.before === 'empty' || target.selectFirst === true;
+}
+
 /** What a side is called: its hash, or Uncommitted changes for the working copy. */
 function sideName(side: HistorySource): string {
   return side.tree === null ? t('history.uncommitted') : side.id;

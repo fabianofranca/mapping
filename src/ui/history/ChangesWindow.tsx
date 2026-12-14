@@ -14,6 +14,7 @@ import {
   changesCountText,
   changesRows,
   comparedText,
+  createdBadgeText,
   groupsOf,
   keyMove,
   kindCounts,
@@ -163,6 +164,8 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
 /** A change row: the neutral kind badge and one line of text, with the full text as the tooltip. */
 function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
   const { row, onPick } = props;
+  const { open } = useEditor();
+  const history = open.history;
   return (
     <div {...rowAttrs(props)} data-change={row.changeId} onClick={() => onPick(row)}>
       <span class="changes-row-toggle" aria-hidden="true" />
@@ -170,6 +173,11 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       <span class="changes-row-label" title={row.text}>
         {row.text}
       </span>
+      {row.type === 'created' && history && (
+        <span class="changes-row-tag" data-changes-new>
+          {createdBadgeText(history.target)}
+        </span>
+      )}
     </div>
   );
 }

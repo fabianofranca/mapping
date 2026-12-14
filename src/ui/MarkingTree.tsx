@@ -29,6 +29,8 @@ import { Icon } from './icons';
 import { arrowEndLabel, arrowShort, arrowText, imageLabel, markingLabel } from './labels';
 import { treeRows, treeSegments, type TreeRow } from './treeRows';
 import { useTreeWindow, type TreeWindow } from './useTreeWindow';
+import { reviewKey } from './review/mergeText';
+import { reviewOrigin } from './review/reviewOrigin';
 
 const NO_REMOVED: ReadonlySet<string> = new Set();
 
@@ -208,6 +210,12 @@ function canvasParts(env: RowEnv, row: TreeRow): RowParts {
   };
 }
 
+/** "<name>, removed by the proposal": worded per review origin (stage #5229, D17). */
+function removedLabel(env: RowEnv, name: string): string {
+  const origin = reviewOrigin(env.editor.review.derived.proposal.value);
+  return t(reviewKey(origin, 'tree.removed'), { name });
+}
+
 function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowParts {
   const name = imageLabel(image);
   const current = env.isSelected('image', image.id);
@@ -221,7 +229,7 @@ function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowPart
         type="button"
         class="tree-item tree-image"
         title={name}
-        aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+        aria-label={row.removed ? removedLabel(env, name) : undefined}
         aria-current={current || undefined}
         onClick={(e) => env.pick(e, item)}
         onContextMenu={(e) => env.openMenu(e, item)}
@@ -258,7 +266,7 @@ function markingButton(
       type="button"
       class="tree-item"
       title={name}
-      aria-label={row.removed ? t('review.tree.removed', { name }) : undefined}
+      aria-label={row.removed ? removedLabel(env, name) : undefined}
       aria-current={current || undefined}
       onClick={(e) => env.pick(e, item)}
       onContextMenu={(e) => env.openMenu(e, item)}

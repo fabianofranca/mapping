@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None yet.
+- RV2 replaces the kind icon of a History change row; until then the "New" badge is a text tag beside it (RV1).
 
 ## Sincronização
 

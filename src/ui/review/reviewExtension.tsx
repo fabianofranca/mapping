@@ -43,7 +43,7 @@ import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
 import { reviewKey } from './mergeText';
 import { removalFlag } from './removalState';
-import { useMergeReview } from './useReview';
+import { useReviewOrigin } from './useReview';
 import { OtherChangesSection } from './OtherChanges';
 import { WholeDecision } from './ReviewHeader';
 
@@ -253,7 +253,7 @@ function RemovedAnnotationCard({
     review.derived.proposal.value,
     review.derived.situation.value,
   );
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const rejectedCreation = change.kind === 'create';
   const field = change.kind === 'update' ? 'markingId' : '';
   return (
