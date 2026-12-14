@@ -2,8 +2,13 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import { effectiveFilters, hasActiveFilters, type ReviewTarget } from '../../model';
-import type { GitHistory } from '../../store/gitHistory';
+import {
+  effectiveFilters,
+  hasActiveFilters,
+  type Proposal,
+  type ReviewTarget,
+} from '../../model';
+import type { GitHistory, MergeInProgressState } from '../../store/gitHistory';
 import { INCOMING_REVIEW_ID } from '../../store/mergeIncoming';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
@@ -202,14 +207,45 @@ function useCloseWhenMergeEnds(
   }, [active, inProgress]);
 }
 
-/** Conclude merge… (`own`: the resolved line goes into `MERGE_MSG` too); `true` when the folder is gone. */
-async function finishMerge(
+/**
+ * Conclude merge… (stage #5229, RV9, D32/D33): once a merge proposal's review ends (the bar's button, the
+ * apply shortcut, the exit dialog's "Apply now" or a reload that finds it ended), the resolved line goes
+ * into `MERGE_MSG` and its folder is removed, so the merge commit never carries it; for the app's own
+ * merge the commit dialog opens after. A merge started in the terminal only loses the folder. A failure
+ * leaves the proposal as it was and the next time the review shows it retries.
+ */
+function useConcludeWhenEnded(
   history: GitHistory | null,
-  proposalId: string,
-  own: boolean,
-): Promise<boolean> {
-  if (history === null) return false;
-  return (await history.concludeMerge(proposalId, own)).status === 'concluded';
+  p: Proposal | null,
+  commit: (open: boolean) => void,
+) {
+  const running = useRef<string | null>(null);
+  const target = mergeToConclude(history?.mergeInProgress.value ?? null, p);
+  const wanted = target?.id ?? null;
+  useEffect(() => {
+    if (history === null || target === null || running.current === target.id) return;
+    running.current = target.id;
+    void history.concludeMerge(target.id, target.own).then((result) => {
+      if (result.status === 'concluded') {
+        if (target.own) commit(true);
+      } else {
+        running.current = null;
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the end of the review concludes
+  }, [wanted]);
+}
+
+/** The ended review of the merge in progress: the app's own (named by `MERGE_MSG`) or a terminal merge's proposal. */
+function mergeToConclude(
+  progress: MergeInProgressState | null,
+  p: Proposal | null,
+): { readonly id: string; readonly own: boolean } | null {
+  if (progress === null || p === null || p.status === 'open') return null;
+  if (progress.ownMerge)
+    return progress.proposalId === p.id ? { id: p.id, own: true } : null;
+  const terminal = reviewOrigin(p) === 'merge' && p.id !== INCOMING_REVIEW_ID;
+  return terminal ? { id: p.id, own: false } : null;
 }
 
 /** What the bar of the in-memory merge review offers: Discard merge and Conclude merge… (the commit dialog). */
@@ -247,8 +283,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const history = useProjectHistory();
   // The commit dialog is the editor's (`MergeCommitHost`): concluding removes the proposal and closes this bar.
   const setCommitting = (open: boolean): void => {
-    mergeCommitRequested.value = open;
+    mergeCommitRequested.value = open ? history : null;
   };
+  useConcludeWhenEnded(history, p, setCommitting);
   const incoming = p?.id === INCOMING_REVIEW_ID;
   useCloseWhenMergeEnds(history, incoming, onExit);
   if (!p) return null;
@@ -258,15 +295,6 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
     p.status === 'open' &&
     history.mergeInProgress.value?.proposalId === p.id;
   const merge = reviewOrigin(p) === 'merge';
-  // A merge started in the terminal: the app removes the proposal's folder once its review ends (D33).
-  const terminalMerge =
-    merge &&
-    !incoming &&
-    history !== null &&
-    history.mergeInProgress.value?.ownMerge === false;
-  const plainApply = async (run: () => Promise<boolean>): Promise<void> => {
-    if ((await run()) && terminalMerge) await finishMerge(history, p.id, false);
-  };
   const counts = d.counts.value;
   const filtered = hasActiveFilters(
     effectiveFilters(review.filters.value, session.perspective.id.value),
@@ -419,10 +447,8 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
               {merge && history !== null && <MergeDiscard history={history} />}
               {mergeApply ? (
                 <MergeApplyButton
-                  onApplied={() => setCommitting(true)}
                   undecided={counts.undecided}
                   apply={applyState.conclude ? conclude : apply}
-                  conclude={() => finishMerge(history, p.id, true)}
                   view={applyState}
                 />
               ) : (
@@ -431,7 +457,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
                   disabled={applyState.disabled}
                   title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
                   aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
-                  onClick={() => void plainApply(applyState.conclude ? conclude : apply)}
+                  onClick={() => void (applyState.conclude ? conclude() : apply())}
                 >
                   <Icon name="check" />
                   {applyState.label}

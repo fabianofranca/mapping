@@ -80,7 +80,7 @@ export function renderInEditor(
   children: ComponentChildren,
   { form = true }: { readonly form?: boolean } = {},
 ) {
-  mergeCommitRequested.value = false;
+  mergeCommitRequested.value = null;
   const view = render(
     <EditorContext.Provider value={h.context}>
       {children}

@@ -84,7 +84,14 @@ function ReviewOrHistoryBar({
   readonly onExit: () => void;
 }) {
   const { open } = useEditor();
-  if (open.history) return <HistoryBar />;
+  if (open.history) {
+    return (
+      <>
+        <HistoryBar />
+        <MergeCommitHost />
+      </>
+    );
+  }
   return (
     <>
       {reviewing && <ReviewBar onExit={onExit} />}

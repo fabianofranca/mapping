@@ -524,11 +524,9 @@ export async function concludeMerge(
   if (proposal?.status === 'open') {
     return { status: 'refused', refusal: unsupported('merge-proposal-open') };
   }
-  if (writeLine) {
-    const refusal = await writeResolvedLine(env, proposal);
-    if (refusal !== null) return { status: 'refused', refusal };
-  }
-  // Already gone (a retry): nothing left to remove.
+  // Already gone (a retry): the line holds the counts and there is nothing left to remove.
   if (proposal === null) return { status: 'concluded' };
+  const refusal = writeLine ? await writeResolvedLine(env, proposal) : null;
+  if (refusal !== null) return { status: 'refused', refusal };
   return (await remove(proposalId)).ok ? { status: 'concluded' } : { status: 'error' };
 }

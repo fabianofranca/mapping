@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import type { GitHistory } from '../../store/gitHistory';
 import { CommitDialog } from '../history/CommitDialog';
 import { useProjectHistory } from '../history/useMergeInProgress';
 
@@ -6,17 +7,17 @@ import { useProjectHistory } from '../history/useMergeInProgress';
 // bar: concluding removes the merge proposal, which closes the review and unmounts the bar, so the
 // editor hosts the dialog and the bar only asks for it.
 
-/** `true` while the merge commit dialog is wanted. */
-export const mergeCommitRequested = signal(false);
+/** The History whose merge commit dialog is wanted (one project's, never another open project's); `null` with none. */
+export const mergeCommitRequested = signal<GitHistory | null>(null);
 
 export function MergeCommitHost() {
   const history = useProjectHistory();
-  if (!mergeCommitRequested.value || history === null) return null;
+  if (history === null || mergeCommitRequested.value !== history) return null;
   return (
     <CommitDialog
       history={history}
       onClose={() => {
-        mergeCommitRequested.value = false;
+        mergeCommitRequested.value = null;
       }}
     />
   );
