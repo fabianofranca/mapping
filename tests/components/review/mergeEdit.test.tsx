@@ -108,9 +108,9 @@ describe('Editar', () => {
     );
     const pop = rv3OpenField();
     const editButton = () =>
-      pop.querySelector<HTMLElement>('[data-merge-side]')?.querySelectorAll('button')[2] as
-        | HTMLButtonElement
-        | undefined;
+      pop
+        .querySelector<HTMLElement>('[data-merge-side]')
+        ?.querySelectorAll('button')[2] as HTMLButtonElement | undefined;
     act(() => editButton()?.click());
     const first = document.querySelector('[data-merge-edit]') as HTMLElement;
     fireEvent.input(first.querySelector('input') as HTMLInputElement, {
