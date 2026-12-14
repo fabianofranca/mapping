@@ -87,7 +87,9 @@ describe('quota pause: row and show (decision 14 of #4470)', () => {
       expect(line(out, 'esperando o coordenador:')).toBe(
         'esperando o coordenador: nenhuma',
       );
-      expect(line(out, 'quota pauses:')).toBe('quota pauses: #7 alpha (until 10:30Z)');
+      expect(line(out, 'quota pauses:')).toBe(
+        'quota pauses: #7 alpha (until 07:30 GMT-3)',
+      );
     },
     TIMEOUT,
   );
@@ -118,7 +120,7 @@ describe('quota pause: row and show (decision 14 of #4470)', () => {
       startStage('#9', 'src/c.ts', 'wait=question', 'waitChild=alpha');
       const out = ok('show', dir);
       expect(line(out, 'quota pauses:')).toBe(
-        'quota pauses: #7 alpha (until 10:30Z); #8 alpha (until 10:30Z)',
+        'quota pauses: #7 alpha (until 07:30 GMT-3); #8 alpha (until 07:30 GMT-3)',
       );
       expect(line(out, 'esperando o coordenador:')).toBe(
         'esperando o coordenador: #9 (question)',

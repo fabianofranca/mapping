@@ -3,7 +3,14 @@
 // (files, `(append)`, `APPEND_ONLY`, `pair`, `formato=`, schema, exclusive, early start,
 // `dep=`), `pair` and `conflito --pasta` across queues, and `show`'s `other queues:` line.
 import { painel } from '../support/painel';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -205,6 +212,12 @@ describe('painel.py — multi-queue slot rules (MQ4, #4547)', () => {
         rateLimitType: 'seven_day',
         resetsAt: 1796652000,
       });
+      // The stage hold is opt-in (decision 3 of #4514).
+      const queueCfg = path.join(storeDir, 'config', 'queue.json');
+      const cfg = existsSync(queueCfg)
+        ? (JSON.parse(readFileSync(queueCfg, 'utf8')) as Record<string, unknown>)
+        : {};
+      writeJson(queueCfg, { ...cfg, quota_stage_hold: true });
       run('quota', dirB, quotaReading);
       addStage(storeDir, keyB, 'maria', dirB, '#103', 'src/z.ts');
       expect(line(run('show', dirB), 'vagas:')).toContain('#103 quota hold until');
