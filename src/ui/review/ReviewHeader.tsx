@@ -30,7 +30,7 @@ import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
 import { HeaderKind } from './HeaderKind';
 import { useMergeEnd } from './mergeEnd';
-import { isMergeProposal, proposalKey, reviewKey as reviewKey_ } from './mergeText';
+import { isMergeProposal, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
@@ -523,7 +523,6 @@ export function IdentityFlags({
   readonly whole?: Change | null;
 }) {
   const { review } = useEditor();
-  const origin = useReviewOrigin();
   const d = review.derived;
   const ids = d.tree.value?.changeIdsOf(target) ?? [];
   const situation = d.situation.value;
@@ -533,14 +532,9 @@ export function IdentityFlags({
   const removal = removalFlag(whole, d.proposal.value, d.situation.value);
   return (
     <>
-      {whole?.kind === 'create' && (
-        <Flag icon="plus">{t(reviewKey_(origin, 'panel.createdByProposal'))}</Flag>
-      )}
-      {removal === 'pending' && (
-        <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
-      )}
-      {removal === 'removed' && (
-        <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
+      {whole?.kind === 'create' && <Flag tone="ok">{t('review.badge.new')}</Flag>}
+      {removal !== null && removal !== undefined && (
+        <Flag tone="danger">{t('review.badge.removed')}</Flag>
       )}
       {locked && (
         <Flag icon="lock" title={t('review.lockedItem')}>

@@ -5,7 +5,7 @@ import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
-import { showReviewPanel } from './reviewHarness';
+import { rv3OpenField, showReviewPanel } from './reviewHarness';
 
 // SA1 (stage #347, decision 3): every button with visible text has an accessible name that
 // starts with that text ("<visible>: <target>"), for voice control (WCAG 2.5.3). The state
@@ -64,10 +64,7 @@ describe('accessible names in the review', () => {
       { project: edited, proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Name: changed, pending, in conflict/ }),
-    );
-    const pop = screen.getByRole('dialog');
+    const pop = rv3OpenField();
     const overwrite = within(pop).getByRole('button', { name: /^Overwrite/ });
     expect(describedText(overwrite)).toContain('overwrites Top with Porta dianteira');
     const keep = within(pop).getByRole('button', { name: /^Keep current/ });

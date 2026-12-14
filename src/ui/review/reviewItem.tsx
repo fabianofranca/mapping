@@ -7,6 +7,7 @@ import type { DetailsExtension } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { canvasSelectionOf } from './canvasSelection';
 import { createOpenMark } from './ChangeMark';
+import { createOpenFields } from './FieldChange';
 import { reviewExtension } from './reviewExtension';
 
 // The item a review shows and the Details extension that goes with it (TW5, decision 16 of #4118):
@@ -116,6 +117,8 @@ export interface ReviewItemExtension {
   readonly reveal: Signal<string | null>;
   /** Which marker's popover is open (one at a time); the `OpenMarkContext` of the markers. */
   readonly openMark: ReturnType<typeof createOpenMark>;
+  /** The changed fields whose previous value is open. */
+  readonly openFields: ReturnType<typeof createOpenFields>;
   /** The item has a node in the review tree (something to decide). */
   readonly hasNode: boolean;
 }
@@ -136,6 +139,7 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
   // The annotation of the selected change, which the "show more" must not leave out.
   const reveal = useMemo(() => signal<string | null>(null), []);
   const openMark = useMemo(createOpenMark, []);
+  const openFields = useMemo(createOpenFields, []);
   const ext = useMemo(
     () =>
       current && kind && id !== undefined && project
@@ -167,5 +171,5 @@ export function useReviewItemExtension(item: ShownItem | null): ReviewItemExtens
       reveal,
     ],
   );
-  return { ext, reveal, hasNode, openMark };
+  return { ext, reveal, hasNode, openMark, openFields };
 }

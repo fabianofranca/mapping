@@ -7,6 +7,7 @@ import {
   mergeProjects,
   renameMarking,
   replaceContainer,
+  setMarkingRect,
   type Project,
   type Proposal,
 } from '../../../src/model';
@@ -26,6 +27,7 @@ import {
   PanelWithShortcuts,
   firstImport,
   openReviewHarness,
+  rv3OpenField,
   showReviewPanel,
 } from './reviewHarness';
 
@@ -141,38 +143,31 @@ describe('the views', () => {
 
 describe('the decision of a conflicting field', () => {
   async function openName() {
-    const field = locale.value === 'pt-BR' ? /^Nome:/ : /^Name:/;
     const { project, proposal } = mergeScenario();
     const h = await showReviewPanel(
       { project, proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
-    fireEvent.click(screen.getByRole('button', { name: field }));
-    return { h, pop: screen.getByRole('dialog') };
+    return { h, pop: rv3OpenField() };
   }
 
-  it('offers Take theirs / Keep ours and the rows Ours / Base / Theirs', async () => {
+  // per-field merge control: stage #5229 D13 (Take theirs / Keep ours and the Ours / Base /
+  // Theirs rows came back as the field's panel; for now a merge shows only the previous value).
+  it('a conflicting field of a merge shows only its previous value, with no per-field decision', async () => {
     const { pop } = await openName();
-    expect(within(pop).getByRole('button', { name: 'Take theirs: Name' })).toBeTruthy();
-    expect(within(pop).getByRole('button', { name: 'Keep ours: Name' })).toBeTruthy();
-    const labels = [...pop.querySelectorAll('.diff-value-label')].map((el) =>
-      el.textContent?.trim(),
-    );
-    expect(labels).toEqual(['Ours', 'Base', 'Theirs']);
-    expect(pop.textContent).toContain('Both branches changed this.');
+    expect(pop.querySelector('.field-change-before del')?.textContent).not.toBe('');
+    expect(within(pop).queryByRole('button', { name: /: Name$/ })).toBeNull();
     expect(pop.textContent).not.toContain('Overwrite');
     expect(pop.textContent).not.toContain('Keep current');
   });
 
-  it('pt-BR: Usar o deles / Manter o nosso and Nosso / Base / Deles', async () => {
+  it('pt-BR: the previous value of a merge field says "Antes"', async () => {
     locale.value = 'pt-BR';
     const { pop } = await openName();
-    expect(within(pop).getByRole('button', { name: /^Usar o deles:/ })).toBeTruthy();
-    expect(within(pop).getByRole('button', { name: /^Manter o nosso:/ })).toBeTruthy();
-    const labels = [...pop.querySelectorAll('.diff-value-label')].map((el) =>
-      el.textContent?.trim(),
+    expect(pop.querySelector('.field-change-label')?.textContent).toBe(
+      t('review.fieldChange.before'),
     );
-    expect(labels).toEqual(['Nosso', 'Base', 'Deles']);
+    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
   });
 });
 
@@ -203,7 +198,7 @@ describe('the item preview and the image comparison', () => {
       { level: 'image', id: 'I2' },
       { form: false },
     );
-    const summary = document.querySelector('.review-summary') as HTMLElement;
+    const summary = document.querySelector('.review-preview-compare') as HTMLElement;
     expect(summary.querySelector('.image-compare')).not.toBeNull();
     expect(summary.textContent).toContain('Ours');
     expect(summary.textContent).toContain('Theirs');
@@ -211,13 +206,19 @@ describe('the item preview and the image comparison', () => {
   });
 
   it('the thumbnails of a marking say Ours / Theirs', async () => {
-    const { project, proposal } = mergeScenario();
+    const base = sampleProject();
+    const after = setMarkingRect(base, 'M1', {
+      x: 1100,
+      y: 1000,
+      width: 1000,
+      height: 1000,
+    });
     await showReviewPanel(
-      { project, proposals: [proposal] },
+      { project: base, proposals: [asMerge(propose(base, after))] },
       { level: 'item', id: 'M1' },
       { form: false },
     );
-    const summary = document.querySelector('.review-summary')?.textContent ?? '';
+    const summary = document.body.textContent ?? '';
     expect(summary).toContain('Ours (dashed) and theirs (solid)');
     expect(summary).not.toMatch(/Before|After/i);
   });

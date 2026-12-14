@@ -10,7 +10,7 @@ import { locale } from '../../../src/store/settings';
 import { propose } from '../../model/proposalFixtures';
 import { layerOf } from '../../model/specFixtures';
 import { noticeProject } from '../noticeFixtures';
-import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { openReviewHarness, renderInEditor, rv3OpenField } from './reviewHarness';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 
 // Specialization notices left the review (stage #2085, decision 5): the change popover of an
@@ -39,11 +39,12 @@ function openMark(name: RegExp) {
   return screen.getByRole('dialog');
 }
 
-describe('no notice in the change popover (stage #2085)', () => {
+describe('no notice in the change panel (stage #2085)', () => {
   it('writing a value in a field with a notice shows no notice and keeps Accept enabled', async () => {
     const base = noticeProject();
     await openPanel(base, setFieldValue(base, 'AA', 'legacyStyle', 'new'));
-    const pop = openMark(/^legacyStyle · Alert: changed/);
+    const pop = rv3OpenField(0);
+    expect(pop.querySelector('.field-change-before')).not.toBeNull();
     expect(within(pop).queryByRole('note')).toBeNull();
     expect(pop.querySelector('.notice-line, .change-notices')).toBeNull();
     const accept = within(pop).getByRole('button', { name: /^Accept/ });
@@ -73,7 +74,11 @@ describe('no notice in the change popover (stage #2085)', () => {
       ),
     };
     await openPanel(base, after);
-    const pop = openMark(/^Type · Gone: changed/);
-    expect(within(pop).queryByRole('note')).toBeNull();
+    // The type of an annotation is marked by the flag in its header (its panel is not rendered
+    // there: reported as a product gap); either way no notice shows.
+    const flag = screen.getByRole('button', { name: 'Previous value: Type · Gone' });
+    fireEvent.click(flag);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.querySelector('.notice-line, .change-notices')).toBeNull();
   });
 });

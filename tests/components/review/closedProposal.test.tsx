@@ -5,7 +5,12 @@ import { locale } from '../../../src/store/settings';
 import { decided, propose } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
-import { openReviewHarness, renderInEditor, showReviewPanel } from './reviewHarness';
+import {
+  openReviewHarness,
+  renderInEditor,
+  rv3OpenField,
+  showReviewPanel,
+} from './reviewHarness';
 
 // Closed and superseded proposal (phase 9.6, HANDOFF-REVIEW-DETAILS 5.7): the applied one is
 // view-only (decisions disabled with the reason, popover without buttons); the superseded one
@@ -32,7 +37,7 @@ function appliedScenario() {
 }
 
 describe('applied proposal', () => {
-  it('view only: the notice, the decisions disabled with the reason and the popover without buttons', async () => {
+  it('view only: the notice, the decisions disabled with the reason and the field panel without buttons', async () => {
     await showReviewPanel(
       { proposals: [appliedScenario()] },
       { level: 'item', id: 'M1' },
@@ -47,17 +52,17 @@ describe('applied proposal', () => {
     const reason = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
     expect(reason?.textContent).toBe('This proposal no longer takes decisions');
 
-    // The popover shows the decision and the dates, without the buttons; the marker stays focusable.
-    const mark = screen.getByRole('button', {
-      name: /^Name: changed, accepted, applied\./,
-    });
-    fireEvent.click(mark);
-    const pop = screen.getByRole('dialog');
-    expect(within(pop).getByText('Decision: Accepted')).toBeTruthy();
-    expect(within(pop).getByText(/^Accepted on .* and applied on /)).toBeTruthy();
-    expect(within(pop).queryByRole('button', { name: /^Accept/ })).toBeNull();
-    expect(within(pop).queryByRole('button', { name: /^Reject/ })).toBeNull();
-    expect(within(pop).getByText('Applied')).toBeTruthy();
+    // The field panel shows the previous value and the decision buttons disabled with the reason.
+    const pop = rv3OpenField();
+    expect(pop.querySelector('.field-change-before del')?.textContent).toBe('Porta');
+    const accepted = within(pop).getByRole('button', { name: 'Accept: Name' });
+    expect(accepted.getAttribute('aria-pressed')).toBe('true');
+    expect((accepted as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(pop).getByRole('button', { name: 'Reject: Name' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(within(pop).getByText('Already applied to the project')).toBeTruthy();
   });
 });
 
@@ -69,7 +74,7 @@ function rejectedScenario() {
 }
 
 describe('rejected proposal (stage #2085)', () => {
-  it('view only like the applied one: notice, decisions disabled and a popover without buttons', async () => {
+  it('view only like the applied one: notice, decisions disabled and a field panel with the decision frozen', async () => {
     await showReviewPanel(
       { proposals: [rejectedScenario()] },
       { level: 'item', id: 'M1' },
@@ -83,11 +88,14 @@ describe('rejected proposal (stage #2085)', () => {
     });
     expect((accept as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /^Name: changed, rejected/ }));
-    const pop = screen.getByRole('dialog');
-    expect(within(pop).getByText('Decision: Rejected')).toBeTruthy();
-    expect(within(pop).queryByRole('button', { name: /^Accept/ })).toBeNull();
-    expect(within(pop).queryByRole('button', { name: /^Reject/ })).toBeNull();
+    const pop = rv3OpenField();
+    const rejectedBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    expect(rejectedBtn.getAttribute('aria-pressed')).toBe('true');
+    expect((rejectedBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(pop).getByRole('button', { name: 'Accept: Name' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });
 
@@ -149,14 +157,15 @@ describe('superseded proposal', () => {
 
   it('what was left undecided cannot be decided here: buttons disabled with the reason', async () => {
     await superseded();
-    fireEvent.click(screen.getByRole('button', { name: /^Name: changed, pending/ }));
-    const pop = screen.getByRole('dialog');
+    const pop = rv3OpenField();
     const accept = within(pop).getByRole('button', { name: 'Accept: Name' });
     expect((accept as HTMLButtonElement).disabled).toBe(true);
     const reason = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
     expect(reason?.textContent).toBe(
       'Undecided in a superseded proposal: decide in the new one.',
     );
-    expect(within(pop).getByText('same in the new one')).toBeTruthy();
+    expect(document.querySelector('.change-below')?.textContent).toContain(
+      'same in the new one',
+    );
   });
 });

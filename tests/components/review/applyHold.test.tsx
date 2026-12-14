@@ -178,8 +178,10 @@ describe('applying accepted changes without false warnings (return from the 8.2 
       review: h.review,
     });
     flushFrames();
-    // Before applying: the panel of the marking that goes away, from the current project (Proposed view).
-    expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
+    // Before applying: the header of the marking that goes away flags it Removed (current project, Proposed view).
+    expect(
+      document.querySelector('.review-summary .identity-flags')?.textContent,
+    ).toContain('Removed');
 
     const { hold } = await applyAndHold(h);
     // The marking already left the live project (and the preview): Details fall back to the

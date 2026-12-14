@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/preact';
+import { cleanup, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createArrow,
@@ -220,9 +220,10 @@ describe('review preview, containers and arrows', () => {
       { level: 'image', id: 'I2' },
       { form: false },
     );
-    const summary = document.querySelector('.review-summary') as HTMLElement;
-    expect(summary.querySelector('.image-compare')).not.toBeNull();
-    expect(within(summary).getByRole('slider')).toBeTruthy();
+    // The preview comes after the fields, outside the summary (header and decision card).
+    expect(document.querySelector('.review-summary .image-compare')).toBeNull();
+    expect(document.querySelector('.image-compare')).not.toBeNull();
+    expect(screen.getByRole('slider')).toBeTruthy();
     expect(document.querySelectorAll('.preview-host-stub')).toHaveLength(0);
   });
 

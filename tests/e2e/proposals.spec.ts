@@ -37,11 +37,6 @@ async function openProposals(page: Page): Promise<void> {
   await page.keyboard.press('Control+Shift+7');
 }
 
-/** Opens the full read-only form of Details (RV5: it is closed on every item). */
-async function showAllFields(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Show all fields/ }).click();
-}
-
 const row = (page: Page, name: string) =>
   page.getByRole('treeitem', { name, exact: true });
 
@@ -144,27 +139,31 @@ test('deciding through Details: the item header, the field popover and the keybo
   await header.getByRole('button', { name: /^Accept [^:]+: Coupon field$/ }).click();
   await expect(header.getByText('2 accepted, 0 rejected, 0 undecided')).toBeVisible();
 
-  // The field popover decides only the field; it stays open showing the decision.
+  // The panel under a changed field decides only the field; it stays open showing the decision.
   await row(page, 'Header').click();
-  await showAllFields(page);
-  const mark = page.getByRole('button', { name: /^Name: changed/ });
-  await mark.click();
-  const popover = page.getByRole('dialog', { name: 'Name · changed' });
-  await popover.getByRole('button', { name: 'Reject: Name' }).click();
-  await expect(mark).toHaveAttribute('data-state', 'rejected');
-  await expect(popover).toBeVisible();
-  await expect(popover.getByRole('status')).toHaveText('Name: rejected');
+  await page.locator('.props-value:has(> .field-change)').first().click();
+  const panel = page.locator('.field-change-panel');
+  const reject = panel.getByRole('button', { name: 'Reject: Name' });
+  await reject.click();
+  await expect(reject).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
 
-  // With focus on the marker, the keyboard decides the field: A accepts, Backspace clears.
-  await page.keyboard.press('Escape');
-  await expect(mark).toBeFocused();
+  // With focus on the field's toggle, the keyboard decides the field: A accepts, Backspace clears.
+  const toggle = page.getByRole('button', { name: 'Previous value: Name' });
+  await toggle.focus();
   await page.keyboard.press('a');
-  await expect(mark).toHaveAttribute('data-state', 'accepted');
+  await expect(panel.getByRole('button', { name: 'Accept: Name' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.keyboard.press('Backspace');
-  await expect(mark).toHaveAttribute('data-state', 'undecided');
+  await expect(panel.getByRole('button', { name: 'Accept: Name' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
-test('rejecting the creation through the marker takes the annotation along; Undo and accept through the card', async ({
+test('rejecting the creation through the header takes the annotation along; Undo and accept through the card', async ({
   page,
 }) => {
   await importFixture(page);
@@ -174,33 +173,21 @@ test('rejecting the creation through the marker takes the annotation along; Undo
     .first()
     .click();
   await row(page, 'Coupon field').click();
-  await showAllFields(page);
   const header = page.getByRole('region', { name: 'Decision' });
 
-  // The "+" marker is part of the creation: the panel says to decide in the header, and `R` with
-  // focus on it rejects the marking creation.
-  const part = page.getByRole('button', { name: /^Name: new, part of creating/ });
-  await part.click();
-  await expect(
-    page
-      .getByRole('dialog')
-      .getByText('Part of creating the marking: decide in the header above.'),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(part).toBeFocused();
-  await page.keyboard.press('r');
-  await expect(
-    header.getByText(/^1 change\(s\) rejected together: Annotation Input/),
-  ).toBeVisible();
+  // A created item has no mark per field: its header decides the creation.
+  await expect(page.locator('.field-change')).toHaveCount(0);
+  await header.getByRole('button', { name: /^Reject [^:]+: Coupon field$/ }).click();
+  // The header decides the creation level: the marking and its annotation, one batch with an Undo.
+  await expect(page.getByText('2 change(s) rejected.')).toBeVisible();
   await expect(header.getByText('0 accepted, 2 rejected, 0 undecided')).toBeVisible();
 
   // Undo brings both back.
-  await header.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo', disabled: false }).click();
   await expect(header.getByText('0 accepted, 0 rejected, 2 undecided')).toBeVisible();
 
   // Reject again and accept the annotation through its card (the creation comes back along).
-  await part.focus();
-  await page.keyboard.press('r');
+  await header.getByRole('button', { name: /^Reject [^:]+: Coupon field$/ }).click();
   // The rejected creation: the panel shows what the proposal would create, and the annotation card
   // is still there, with the decision.
   const card = page.locator('[data-annotation]').first();
@@ -222,7 +209,6 @@ async function openCreatedAnnotation(page: Page) {
     .first()
     .click();
   await row(page, 'Coupon field').click();
-  await showAllFields(page);
   return page.locator('[data-annotation]').first();
 }
 
@@ -334,7 +320,7 @@ test('rejecting the creation through the popover Reject with Enter keeps focus o
   expect(await focusedLabel(page)).not.toBe('BODY');
 });
 
-test('a rejected removal does not say "Will be removed", also after Apply (bug #3204)', async ({
+test('a rejected removal does not show the Removed badge, also after Apply (bug #3204)', async ({
   page,
 }) => {
   await importFixture(page);
@@ -344,17 +330,17 @@ test('a rejected removal does not say "Will be removed", also after Apply (bug #
     .first()
     .click();
 
-  // The proposal removes the Promo banner: while it can still happen, the flag says so.
+  // The proposal removes the Promo banner: while it can still happen, the Removed badge says so.
   await row(page, 'Promo banner').click();
   const summary = page.locator('.review-summary');
-  await expect(summary.getByText('Will be removed')).toBeVisible();
+  await expect(summary.getByText('Removed', { exact: true })).toBeVisible();
 
   // Rejecting the removal drops the flag.
   await summary
     .getByRole('region', { name: 'Decision' })
     .getByRole('button', { name: /^Reject/ })
     .click();
-  await expect(summary.getByText('Will be removed')).toHaveCount(0);
+  await expect(summary.getByText('Removed', { exact: true })).toHaveCount(0);
 
   // Accepts something else and applies: the rejected removal stays without the flag.
   await row(page, 'Coupon field')
@@ -366,7 +352,7 @@ test('a rejected removal does not say "Will be removed", also after Apply (bug #
     .click();
   await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
   await row(page, 'Promo banner').click();
-  await expect(page.locator('.review-summary').getByText('Will be removed')).toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator('.review-summary').getByText('Removed', { exact: true }),
+  ).toHaveCount(0);
 });

@@ -3,13 +3,10 @@ import { t } from '../../i18n';
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
-  annotationField,
   annotationsOf,
   changeLayerId,
-  imageField,
   findTableRow,
   isRecord,
-  markingField,
   projectIndex,
   type Annotation,
   type Change,
@@ -37,7 +34,7 @@ import type {
   TableRowsExtra,
 } from '../DetailsExtension';
 import { annotationDisplayName, annotationSummary } from '../typedText';
-import { ChangeBelow } from './ChangeBelow';
+import { FieldChangeBelow, FieldChangeFlag } from './FieldChange';
 import { ChangeMark } from './ChangeMark';
 import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
@@ -59,16 +56,6 @@ export const BIG_LAYER = 8;
 /** Headers shown at first in a group, and how many "Show more" adds each time. */
 export const PAGE_FIRST = 12;
 export const PAGE_STEP = 20;
-
-/** Annotation fields the panel shows (a creation or removal part gets a marker). */
-function isAnnotationPanelField(field: string): boolean {
-  return (
-    field === 'parentAnnotationId' ||
-    field === 'parentRole' ||
-    field.startsWith(VALUES_FIELD_PREFIX) ||
-    field.startsWith(ENTRIES_FIELD_PREFIX)
-  );
-}
 
 /**
  * Fields that have a place in the normal panel; the entity's other changes (source, lock,
@@ -165,32 +152,6 @@ function changesByLayer(
   return result;
 }
 
-/** Value of an entity field in the shown project (for the marker of a part). */
-function fieldValue(
-  project: Project,
-  e: EntityChanges,
-  entityId: string,
-  field: string,
-): JsonValue | undefined {
-  const index = projectIndex(project);
-  switch (e.entity) {
-    case 'marking': {
-      const m = index.markings.get(entityId);
-      return m ? markingField(project, m, field) : undefined;
-    }
-    case 'image': {
-      const i = index.containers.get(entityId);
-      return i ? imageField(i, field) : undefined;
-    }
-    case 'annotation': {
-      const a = index.annotations.get(entityId);
-      return a ? annotationField(a, field) : undefined;
-    }
-    default:
-      return undefined;
-  }
-}
-
 /**
  * A subfield of an object field (`values.<field>.<inner>…`): the review records one change for the whole top-level field,
  * so the subfield is read inside that change (decision 25 of #4557). `null` for any other field.
@@ -203,27 +164,6 @@ function subfieldOf(field: string): { top: string; rest: readonly string[] } | n
     : null;
 }
 
-/** The mark of a field of a created or removed entity: the part, with no decision of its own. */
-function partMark(
-  project: Project,
-  e: EntityChanges,
-  entityId: string,
-  field: string,
-  sub: ReturnType<typeof subfieldOf>,
-) {
-  if (!e.whole) return null;
-  if (e.entity === 'annotation' && !isAnnotationPanelField(field)) return null;
-  const own = fieldValue(project, e, entityId, sub?.top ?? field);
-  return (
-    <ChangeMark
-      change={e.whole}
-      field={field}
-      part
-      value={(sub ? getIn(own, sub.rest) : own) ?? null}
-    />
-  );
-}
-
 /** The object's change, shown at each subfield that differs between the current and the proposed value. */
 function changedSubfieldMark(
   e: EntityChanges,
@@ -232,7 +172,7 @@ function changedSubfieldMark(
 ) {
   const c = e.fields.get(sub.top);
   if (!c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest))) return null;
-  return <ChangeMark change={c} field={field} part={false} />;
+  return <FieldChangeFlag change={c} field={field} />;
 }
 
 /** An annotation that goes away, in the place where it was (Proposed view). */
@@ -301,8 +241,9 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   );
 
   const below = (entityId: string, field: string) => {
-    const c = index.entities.get(entityId)?.fields.get(field);
-    return c ? <ChangeBelow changeId={c.id} /> : null;
+    const e = index.entities.get(entityId);
+    const c = e?.fields.get(field);
+    return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
   };
 
   const mark = (entityId: string, field: string) => {
@@ -312,10 +253,13 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
       return e.whole ? <ChangeMark change={e.whole} field="" part={false} /> : null;
     }
     const sub = subfieldOf(field);
-    if (e.whole) return partMark(project, e, entityId, field, sub);
+    // A new or removed item shows no mark per field: one badge in its header (D5).
+    if (e.whole) return null;
     if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
-    return c ? <ChangeMark change={c} field={field} part={false} /> : null;
+    return c ? (
+      <FieldChangeFlag change={c} field={field} inline={flagIsInline(e.entity, field)} />
+    ) : null;
   };
 
   const sectionSummary = (section: DetailsSection): string | null => {
@@ -570,4 +514,15 @@ export function sectionsFor(
     if (layer !== null) open.push({ kind: 'layer', id: layer });
   }
   return { open, close };
+}
+
+/** A field with no row below its control (entries, the annotation's header fields): the panel opens inline. */
+function flagIsInline(entity: string, field: string): boolean {
+  if (field.startsWith(ENTRIES_FIELD_PREFIX)) return true;
+  return (
+    entity === 'annotation' &&
+    !field.startsWith(VALUES_FIELD_PREFIX) &&
+    field !== 'parentAnnotationId' &&
+    field !== 'parentRole'
+  );
 }

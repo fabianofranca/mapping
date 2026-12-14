@@ -13,11 +13,17 @@ import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { changeOf, propose } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
-import { firstImport, showReviewPanel, type ReviewHarness } from './reviewHarness';
+import {
+  firstImport,
+  rv3FieldCell,
+  rv3OpenField,
+  showReviewPanel,
+  type ReviewHarness,
+} from './reviewHarness';
 
-// Deciding in the field popover (phase 9.6, HANDOFF-REVIEW-DETAILS 5.3, 6 and 7): Accept,
-// Reject and Clear write at once and the popover stays open; in a conflict the buttons state
-// the effect; focusing the marker selects the change, so A, R and Backspace decide the field.
+// Deciding in the field panel (stage #5229, RV3): Accept, Reject and Clear write at once and the
+// panel stays open; in a conflict the buttons state the effect; focusing the keyboard toggle of the
+// field selects the change, so A, R and Backspace decide the field.
 // pt-BR kept: shared fixture data asserted by tests/store (names Porta and Porta dianteira from richScenario)
 
 beforeEach(() => {
@@ -34,7 +40,7 @@ const stateOf = (h: ReviewHarness, changeId: string): DecisionState | null =>
 
 /**
  * Chrome fires `blur` on the focused element when it leaves the DOM; jsdom does not. Rejecting
- * the creation swaps the annotation card (with the popover and the note field inside), so the
+ * the creation swaps the annotation card (with the panel and the note field inside), so the
  * suggested note must survive that `blur` (defect from the manual rounds of R5.3), and the
  * focus, which falls to the body, goes back to the equivalent control of the new card
  * (keyboard decision).
@@ -54,17 +60,16 @@ function blurOnRemoval(): void {
   });
 }
 
-const nameMark = () => screen.getByRole('button', { name: /^Name: changed/ });
+const nameFlag = () => screen.getByRole('button', { name: 'Previous value: Name' });
 
-describe('decision in the field popover', () => {
-  it('Accept, Reject and Clear write at once; the popover stays open and the marker changes', async () => {
+describe('decision in the field panel', () => {
+  it('Accept, Reject and Clear write at once; the panel stays open and the buttons show the decision', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
-    fireEvent.click(nameMark());
-    const pop = screen.getByRole('dialog');
+    const pop = rv3OpenField();
 
     const accept = within(pop).getByRole('button', { name: 'Accept: Name' });
     expect(accept.getAttribute('aria-keyshortcuts')).toBe('A');
@@ -73,38 +78,37 @@ describe('decision in the field popover', () => {
         .getByRole('button', { name: 'Reject: Name' })
         .getAttribute('aria-keyshortcuts'),
     ).toBe('R');
+    expect(accept.getAttribute('aria-pressed')).toBe('false');
     expect(within(pop).queryByRole('button', { name: 'Clear' })).toBeNull();
 
     fireEvent.click(accept);
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('accepted'));
-    // The same popover, now showing the decision; the marker changed.
-    expect(screen.getByRole('dialog')).toBe(pop);
-    expect(within(pop).getByText('Decision: Accepted')).toBeTruthy();
-    expect(nameMark().getAttribute('data-state')).toBe('accepted');
-    expect(nameMark().getAttribute('aria-label')).toMatch(/^Name: changed, accepted\./);
+    // The same panel, still open, now showing the decision.
+    expect(rv3OpenField()).toBe(pop);
     expect(
       within(pop)
         .getByRole('button', { name: 'Accept: Name' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    // The `status` region announces the decision.
-    await waitFor(() =>
-      expect(within(pop).getByRole('status').textContent).toBe('Name: accepted'),
-    );
 
     fireEvent.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    expect(nameMark().getAttribute('data-state')).toBe('rejected');
-    await waitFor(() =>
-      expect(within(pop).getByRole('status').textContent).toBe('Name: rejected'),
-    );
+    expect(
+      within(pop)
+        .getByRole('button', { name: 'Reject: Name' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
 
     // Clear goes back to "undecided" and focus goes to Accept (Clear leaves the DOM).
     const clear = within(pop).getByRole('button', { name: 'Clear' });
     clear.focus();
     fireEvent.click(clear);
     await waitFor(() => expect(stateOf(h, ids.name)).toBeNull());
-    expect(nameMark().getAttribute('data-state')).toBe('undecided');
+    expect(
+      within(pop)
+        .getByRole('button', { name: 'Accept: Name' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
     expect(document.activeElement).toBe(
       within(pop).getByRole('button', { name: 'Accept: Name' }),
     );
@@ -117,10 +121,7 @@ describe('decision in the field popover', () => {
       { project: edited, proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Name: changed, pending, in conflict/ }),
-    );
-    const pop = screen.getByRole('dialog');
+    const pop = rv3OpenField();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent;
     const overwrite = within(pop).getByRole('button', { name: 'Overwrite: Name' });
@@ -131,25 +132,24 @@ describe('decision in the field popover', () => {
     expect(keep.textContent).toBe('Keep current');
     fireEvent.click(overwrite);
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('accepted'));
-    // The conflict stays marked after being decided.
+    // The panel stays open and the Overwrite button shows the decision.
     expect(
-      screen
-        .getByRole('button', { name: /^Name: changed, accepted, in conflict/ })
-        .classList.contains('is-conflict'),
-    ).toBe(true);
+      within(rv3OpenField())
+        .getByRole('button', { name: 'Overwrite: Name' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
-  it('focusing the marker selects the change and A, R and Backspace decide the focused field', async () => {
+  it('focusing the field toggle selects the change and A, R and Backspace decide the focused field', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    expect(nameMark().getAttribute('aria-keyshortcuts')).toBe('A R Backspace');
-    act(() => nameMark().focus());
+    act(() => nameFlag().focus());
     expect(h.review.selected.value).toEqual({ level: 'change', id: ids.name });
-    expect(nameMark().getAttribute('aria-current')).toBe('true');
+    expect(nameFlag().getAttribute('aria-current')).toBe('true');
 
     await user.keyboard('a');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('accepted'));
@@ -161,51 +161,30 @@ describe('decision in the field popover', () => {
     expect(Object.keys(h.review.derived.proposal.value?.decisions ?? {})).toEqual([]);
   });
 
-  it('rejecting with the mouse suggests the note (empty, with focus; it disappears if left empty)', async () => {
+  it('the note button of the panel opens an empty note with focus; it disappears if left empty', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    await user.click(nameMark());
-    const pop = screen.getByRole('dialog');
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
+    await user.click(rv3FieldCell());
+    const pop = rv3OpenField();
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     expect(document.activeElement).toBe(box);
     // Empty, it disappears on leaving.
     await user.tab();
     expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
     expect(h.review.derived.notes.value.size).toBe(0);
-  });
-
-  it('rejecting the created annotation with the mouse (the card becomes "Creation rejected") opens the note with focus', async () => {
-    blurOnRemoval();
-    const { base, proposal } = firstImport();
-    const h = await showReviewPanel(
-      { project: base, proposals: [proposal] },
-      { level: 'item', id: 'M1' },
-    );
-    const created = changeOf(proposal, 'annotation', 'A1');
-    const card = () => document.querySelector('[data-annotation="A1"]') as HTMLElement;
-    const user = userEvent.setup();
-    await user.click(
-      within(card()).getByRole('button', { name: /^Annotation onClick: new/ }),
-    );
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Reject: Annotation onClick',
-      }),
-    );
-    await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
-    expect(within(card()).getByText('Creation rejected')).toBeTruthy();
-    const box = await screen.findByRole('textbox', { name: 'Note for the agent' });
-    await waitFor(() => expect(document.activeElement).toBe(box));
-    // Empty, it disappears on leaving and focus does not fall to the body.
-    await user.tab();
-    expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
-    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('rejecting with the mouse through the ✕ of the created annotation card opens the note with focus; with the keyboard it does not', async () => {
@@ -253,7 +232,7 @@ describe('decision in the field popover', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('a click without `detail` (browser extension, element.click()) counts as mouse: opens the note in both paths', async () => {
+  it('a click without `detail` (browser extension, element.click()) counts as mouse: opens the note on a repeated rejection too', async () => {
     blurOnRemoval();
     const { base, proposal } = firstImport();
     const h = await showReviewPanel(
@@ -270,7 +249,7 @@ describe('decision in the field popover', () => {
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
     await waitFor(() => expect(document.activeElement).toBe(box()));
     expect(box()).not.toBeNull();
-    // Empty, it disappears on leaving; undoes the decision and repeats via the popover Reject.
+    // Empty, it disappears on leaving; undoes the decision and repeats the click on the card ✕.
     act(() => (document.activeElement as HTMLElement).blur());
     await waitFor(() => expect(box()).toBeNull());
     fireEvent.click(
@@ -281,56 +260,51 @@ describe('decision in the field popover', () => {
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('accepted'));
     fireEvent.click(
-      within(card()).getByRole('button', { name: /^Annotation onClick: new/ }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Reject: Annotation onClick',
-      }),
+      within(card()).getByRole('button', { name: /^Reject Annotation onClick$/ }),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
     await waitFor(() => expect(document.activeElement).toBe(box()));
     expect(box()).not.toBeNull();
   });
 
-  it('Enter and Space on the popover Reject are keyboard: they do not open the note', async () => {
+  it('Enter and Space on the panel Reject are keyboard: they do not open the note', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    act(() => nameMark().focus());
-    await user.tab();
-    await user.tab();
-    const reject = within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Reject: Name',
-    });
-    expect(document.activeElement).toBe(reject);
+    const reject = within(rv3OpenField()).getByRole('button', { name: 'Reject: Name' });
+    act(() => reject.focus());
     await user.keyboard(' ');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
     expect(document.activeElement).toBe(reject);
     expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
-    // A mouse click after the keyboard counts as mouse again (the mark is worth one click).
+    // Space again clears the rejection (the pressed Reject toggles off), still with no note.
     await user.keyboard(' ');
     await waitFor(() => expect(stateOf(h, ids.name)).toBeNull());
-    await user.click(reject);
-    await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    expect(screen.getByRole('textbox', { name: 'Note for the agent' })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
   });
 
-  it('rejecting a changed field with the mouse moves focus to the note and, if empty, back to the marker', async () => {
+  it('a note written in the panel is saved on leaving the field and focus moves on', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    await user.click(nameMark());
-    const pop = screen.getByRole('dialog');
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
+    await user.click(rv3FieldCell());
+    const pop = rv3OpenField();
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     expect(document.activeElement).toBe(box);
     // Typing and leaving with the first Tab saves the note and takes focus out of the field.
     await user.type(box, 'The old name stays.');
@@ -343,17 +317,24 @@ describe('decision in the field popover', () => {
     );
   });
 
-  it('the change note stays in the proposal, shows below the field and in the marker name', async () => {
+  it('the change note stays in the proposal, shows below the field', async () => {
     const { proposal, ids } = richScenario();
     const h = await showReviewPanel(
       { proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    await user.click(nameMark());
-    const pop = screen.getByRole('dialog');
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    await user.click(rv3FieldCell());
+    const pop = rv3OpenField();
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     await user.type(box, 'The old name was right.');
     await user.tab();
     await waitFor(() =>
@@ -361,7 +342,6 @@ describe('decision in the field popover', () => {
         'The old name was right.',
       ),
     );
-    expect(nameMark().getAttribute('aria-label')).toMatch(/, with a note\./);
     // One line below the field, in the panel.
     const row = document.querySelector('.change-note-line') as HTMLElement;
     expect(row.textContent).toBe('The old name was right.');
@@ -374,13 +354,8 @@ describe('decision in the field popover', () => {
       { level: 'item', id: 'M1' },
     );
     const user = userEvent.setup();
-    act(() => nameMark().focus());
-    await user.tab();
-    await user.tab();
-    const reject = within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Reject: Name',
-    });
-    expect(document.activeElement).toBe(reject);
+    const reject = within(rv3OpenField()).getByRole('button', { name: 'Reject: Name' });
+    act(() => reject.focus());
     await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
     expect(document.activeElement).toBe(reject);
@@ -395,7 +370,7 @@ describe('decision in the field popover', () => {
     );
   });
 
-  it('in the Current view the popover is the same and decides the same', async () => {
+  it('in the Current view the panel is the same and decides the same', async () => {
     const base = sampleProject();
     const proposal = propose(base, renameMarking(base, 'M1', 'Porta dianteira'));
     const h = await showReviewPanel(
@@ -403,10 +378,7 @@ describe('decision in the field popover', () => {
       { level: 'item', id: 'M1' },
     );
     act(() => h.review.setView('before'));
-    fireEvent.click(nameMark());
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept: Name' }),
-    );
+    fireEvent.click(within(rv3OpenField()).getByRole('button', { name: 'Accept: Name' }));
     const id = proposal.changes[0]?.id ?? '';
     await waitFor(() => expect(stateOf(h, id)).toBe('accepted'));
   });

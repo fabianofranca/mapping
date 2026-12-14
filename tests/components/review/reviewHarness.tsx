@@ -115,3 +115,22 @@ export function openAllFields(): void {
   );
   if (button) act(() => button.click());
 }
+
+/** The value cell of the `index`-th changed field of the Details (the cell that holds `.field-change`). */
+export function rv3FieldCell(index = 0): HTMLElement {
+  const cell = document.querySelectorAll<HTMLElement>(
+    '.props-value:has(> .field-change)',
+  )[index];
+  if (!cell) throw new Error(`no changed field at ${index}`);
+  return cell;
+}
+
+/** Opens the panel of the `index`-th changed field (a click on its cell) unless it is open; returns the panel. */
+export function rv3OpenField(index = 0): HTMLElement {
+  const cell = rv3FieldCell(index);
+  const marker = cell.querySelector(':scope > .field-change');
+  if (marker?.getAttribute('data-open') !== 'true') act(() => cell.click());
+  const panel = cell.querySelector<HTMLElement>('.field-change-panel');
+  if (!panel) throw new Error(`the changed field ${index} did not open`);
+  return panel;
+}

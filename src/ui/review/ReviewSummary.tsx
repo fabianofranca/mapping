@@ -3,9 +3,7 @@ import type { Change, Proposal, ReviewTarget } from '../../model';
 import { useEditor } from '../EditorContext';
 import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
-import { ReviewPreview } from './ReviewPreview';
 import { useReviewNames } from './useReview';
-import { WhatChanges } from './WhatChanges';
 
 // The summary at the top of the Details of an item in the review (decision 8 of stage #3206,
 // RV5): the header (the proposed name, the old one struck under it, the identity flags), the
@@ -15,8 +13,6 @@ import { WhatChanges } from './WhatChanges';
 interface ReviewSummaryProps {
   readonly kind: 'marking' | 'image';
   readonly id: string;
-  /** The full form is open below: it takes the focus of a change reached from the list. */
-  readonly formOpen: boolean;
 }
 
 interface SummaryNames {
@@ -81,7 +77,7 @@ function SummaryHeader({
   );
 }
 
-export function ReviewSummary({ kind, id, formOpen }: ReviewSummaryProps) {
+export function ReviewSummary({ kind, id }: ReviewSummaryProps) {
   const { review } = useEditor();
   const target: ReviewTarget = { level: kind === 'marking' ? 'item' : 'image', id };
   const whole = review.derived.fieldIndex.value.entities.get(id)?.whole ?? null;
@@ -89,8 +85,6 @@ export function ReviewSummary({ kind, id, formOpen }: ReviewSummaryProps) {
     <div class="review-summary">
       <SummaryHeader target={target} whole={whole} />
       <ReviewHeader target={target} whole={whole} />
-      <ReviewPreview kind={kind} id={id} />
-      <WhatChanges kind={kind} id={id} takesFocus={!formOpen} />
     </div>
   );
 }

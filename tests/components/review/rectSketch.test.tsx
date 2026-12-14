@@ -12,7 +12,7 @@ import { locale } from '../../../src/store/settings';
 import { RectSketch } from '../../../src/ui/review/RectSketch';
 import { propose } from '../../model/proposalFixtures';
 import { r, raw, structureProject } from '../../support/structureFixtures';
-import { showReviewPanel } from './reviewHarness';
+import { rv3OpenField, showReviewPanel } from './reviewHarness';
 
 // The position sketch (stage #3206, RV6, decision 10): a small inline SVG with the container's box
 // at the sketch width, the old rectangle dashed and the new one solid; a canvas marking frames the
@@ -96,13 +96,12 @@ function show(before: Project, after: Project, id: string) {
   );
 }
 
-describe('the sketch on the position row of What changes', () => {
+describe('the sketch in the panel of the Position field', () => {
   it('sits on the position and size row, scaled to the container box', async () => {
     const before = structureProject([raw('P', r(600, 100, 100, 100), { name: 'Plain' })]);
     const after = setMarkingRect(before, 'P', r(650, 120, 150, 100));
     await show(before, after, 'P');
-    const row = document.querySelector('.what-changes-row') as HTMLElement;
-    const svg = row.querySelector('svg.rect-sketch');
+    const svg = rv3OpenField(0).querySelector('svg.rect-sketch');
     expect(svg).not.toBeNull();
     // The fixture container I1 is 1000 × 800.
     expect(svg?.getAttribute('viewBox')).toBe('0 0 1000 800');
@@ -120,7 +119,7 @@ describe('the sketch on the position row of What changes', () => {
     ]);
     const after = setMarkingRect(before, 'C', r(5300, 5100, 100, 100));
     await show(before, after, 'C');
-    const svg = document.querySelector('.what-changes-row svg.rect-sketch');
+    const svg = rv3OpenField(0).querySelector('svg.rect-sketch');
     expect(svg).not.toBeNull();
     expect(svg?.querySelector('.rect-sketch-box')).toBeNull();
     const [x, , w] = (svg?.getAttribute('viewBox') ?? '').split(' ').map(Number) as [
@@ -139,6 +138,8 @@ describe('the sketch on the position row of What changes', () => {
       markings: before.markings.map((m) => ({ ...m, name: 'New' })),
     };
     await show(before, after, 'P');
+    const panel = rv3OpenField(0);
+    expect(panel.querySelector('.field-change-before')).not.toBeNull();
     expect(document.querySelector('svg.rect-sketch')).toBeNull();
   });
 });

@@ -19,7 +19,7 @@ import { cadastroProject } from '../../model/specFixtures';
 import { openReviewHarness, type ReviewHarness } from './reviewHarness';
 
 // The review in the Table window (TW5, decision 16 of #4118): the window follows the reviewed item,
-// read-only, with the review's field mark, the "New row" badge and the removed-rows note.
+// read-only, with the "New row" badge and the removed-rows note.
 // pt-BR kept: shared fixture data (cadastroProject) asserted by tests/model
 
 beforeEach(() => {
@@ -86,14 +86,13 @@ describe('the Table window in a review', () => {
     ).toBe(true);
   });
 
-  it('marks the added row, notes the removed one and marks the field in the pane header', async () => {
+  it('marks the added row and notes the removed one', async () => {
     await open();
     expect(rowIds()).toContain('R2');
     const badge = document.querySelector('[data-row-id="R2"] .grid-row-added');
     expect(badge?.getAttribute('aria-label')).toBe(t('review.panel.rowAdded'));
     expect(document.querySelector('[data-row-id="R1"] .grid-row-added')).toBeNull();
     expect(screen.getByText(t('review.panel.rowsRemoved', { count: 1 }))).toBeTruthy();
-    expect(document.querySelector('.table-field-head .change-mark-host')).not.toBeNull();
   });
 
   it('Before and After show each view’s rows', async () => {

@@ -18,8 +18,8 @@ import { PanelWithShortcuts, openReviewHarness, renderInEditor } from './reviewH
 
 // Navigation from the Proposals window (phase 9.6, HANDOFF-REVIEW-DETAILS 6): the selected
 // change opens the section, layer and annotation that hide it, scrolls to the field and
-// highlights it (`aria-current`); click or Enter on the row move focus to the marker and open
-// the popover; the arrows only scroll and highlight, focus stays in the list.
+// highlights it (`aria-current`); click or Enter on the row move focus to the field's toggle and open
+// its panel; the arrows only scroll and highlight, focus stays in the list.
 // pt-BR kept: shared fixture data asserted by tests/model (names from sampleProject, e.g. Vidros, tipo)
 
 const scrollIntoView = vi.fn();
@@ -61,15 +61,16 @@ describe('navigation to the selected change', () => {
     const change = proposal.changes[0];
     if (!change) throw new Error('fixture');
     act(() => h.review.select({ level: 'change', id: change.id }));
-    const entry = await screen.findByRole('button', { name: /^tipo · .*: changed/ });
+    const entry = await screen.findByRole('button', { name: /^Previous value: / });
     expect(h.ui.collapsed.value.has('annotations')).toBe(false);
     expect(h.ui.collapsed.value.has('layer:L2')).toBe(false);
     expect(h.ui.collapsed.value.has('annotation:A2')).toBe(false);
     expect(entry.getAttribute('aria-current')).toBe('true');
     expect(scrollIntoView).toHaveBeenCalled();
-    // Selecting neither moves focus nor opens the popover (only click and Enter do).
+    // Selecting neither moves focus nor opens the panel (only click and Enter do).
     expect(document.activeElement).not.toBe(entry);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(entry.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.field-change-panel')).toBeNull();
   });
 
   it('the summary of the change row carries the full text in the title', async () => {
@@ -112,7 +113,7 @@ describe('navigation to the selected change', () => {
     expect(heads()).not.toContain('Alteração');
   });
 
-  it('click or Enter on the list moves focus to the marker and opens the popover', async () => {
+  it('click or Enter on the list moves focus to the field toggle and opens its panel', async () => {
     const { base, after } = pairScenario();
     const proposal = propose(base, after);
     const h = await openReviewHarness({ project: base, proposals: [proposal] });
@@ -125,9 +126,10 @@ describe('navigation to the selected change', () => {
     // The change row in the list (click).
     const row = document.querySelector(`[data-row="change:${change.id}"]`) as HTMLElement;
     fireEvent.click(row);
-    const entry = await screen.findByRole('button', { name: /^tipo · .*: changed/ });
+    const entry = await screen.findByRole('button', { name: /^Previous value: / });
     await waitFor(() => expect(document.activeElement).toBe(entry));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(entry.getAttribute('aria-expanded')).toBe('true');
+    // A key/value pair row has no field panel yet (only its toggle): the panel is a later stage.
     expect(h.review.markRequest.value).toBeNull();
     expect(h.review.selected.value).toEqual({ level: 'change', id: change.id });
   });
@@ -147,20 +149,21 @@ describe('navigation to the selected change', () => {
       await user.keyboard('{ArrowDown}');
     }
     expect(h.review.selected.value).toEqual({ level: 'change', id: name.id });
-    // The form is closed: the change's What changes row is highlighted, focus stays in the list.
+    // The change's field toggle is highlighted, focus stays in the list.
     const row = await waitFor(() => {
       const found = document.querySelector<HTMLElement>(
-        `.what-changes-row[data-change="${name.id}"]`,
+        `button[data-change="${name.id}"][aria-expanded]`,
       );
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
-    expect(row.classList.contains('is-target')).toBe(true);
+    expect(row.getAttribute('aria-current')).toBe('true');
     expect(document.activeElement).toBe(tree);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    // Enter on the selected change moves focus to the row.
+    expect(document.querySelector('.field-change-panel')).toBeNull();
+    // Enter on the selected change moves focus to the toggle and opens the panel.
     await user.keyboard('{Enter}');
     await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(row.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('large item: opens the collapsed layer and what goes past "Show more"', async () => {
@@ -220,7 +223,7 @@ describe('navigation to the selected change', () => {
     await user.keyboard('n');
     const change = proposal.changes[0];
     expect(h.review.selected.value).toEqual({ level: 'change', id: change?.id });
-    const entry = await screen.findByRole('button', { name: /^tipo · .*: changed/ });
+    const entry = await screen.findByRole('button', { name: /^Previous value: / });
     expect(entry.getAttribute('aria-current')).toBe('true');
     expect(h.ui.collapsed.value.has('layer:L2')).toBe(false);
   });
