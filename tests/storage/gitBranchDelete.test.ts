@@ -98,12 +98,10 @@ describe('deleting a branch equals git branch -D', () => {
       },
     ],
   ])(
-    '%s: the ref, the reflog and the config section are gone, nothing else',
+    '%s: the ref and the reflog are gone, the config is not touched, nothing else',
     async (_n, prepare) => {
       const s = await setup((f) => {
         prepare(f);
-        f.git('config', 'branch.x.remote', 'origin');
-        f.git('config', 'branch.x.merge', 'refs/heads/x');
         f.git('config', 'branch.keep.remote', 'origin');
       });
       const before = readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8');
@@ -117,7 +115,6 @@ describe('deleting a branch equals git branch -D', () => {
       const { fixture } = s;
       expect(fixture.git('for-each-ref', 'refs/heads/x').trim()).toBe('');
       expect(tryGit(fixture, 'reflog', 'exists', 'refs/heads/x')).toBe(false);
-      expect(tryGit(fixture, 'config', '--get-regexp', '^branch\\.x\\.')).toBe(false);
       fixture.git('fsck', '--strict', '--no-dangling');
       expect(fixture.git('status', '--porcelain').trim()).toBe('');
       // The other lines of packed-refs, byte for byte; the other config sections stay.
@@ -129,7 +126,7 @@ describe('deleting a branch equals git branch -D', () => {
       expect(packedAfter.split('\n')).toEqual(keepLines(packedBefore));
       expect(fixture.git('config', '--get', 'branch.keep.remote').trim()).toBe('origin');
       const after = readFileSync(join(fixture.dir, '.git', 'config'), 'utf8');
-      expect(after).toBe(before.replace(/\[branch "x"\]\n(\t[^\n]*\n)*/, ''));
+      expect(after).toBe(before);
     },
   );
 
@@ -160,14 +157,15 @@ describe('deleting a branch equals git branch -D', () => {
   });
 
   it('writes the lock-free way on a Chrome-restricted handle (only the allowed locks, none left behind)', async () => {
-    const s = await setup((f) => {
-      f.git('branch', 'x', 'HEAD~1');
-      f.git('config', 'branch.x.remote', 'origin');
-    });
+    const s = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
     const creates: string[] = [];
-    const plan = await planOf(chromeGitPolicy(s.root), 'x');
-    expect((await remove(s, plan, chromeGitPolicy(s.root, creates))).ok).toBe(true);
+    const configCalls: string[] = [];
+    const plan = await planOf(chromeGitPolicy(s.root, [], false, configCalls), 'x');
+    const guarded = chromeGitPolicy(s.root, creates, false, configCalls);
+    expect((await remove(s, plan, guarded)).ok).toBe(true);
     expect(creates.every((n) => !n.endsWith('.lock') || n === 'index.lock')).toBe(true);
+    // No code path writes, creates or locks `.git/config` (E1, decision 25).
+    expect(configCalls).toEqual([]);
     await onDisk(s);
     for (const lock of ['index.lock', 'packed-refs.lock', 'config.lock']) {
       expect(existsSync(join(s.fixture.dir, '.git', lock))).toBe(false);
@@ -175,24 +173,42 @@ describe('deleting a branch equals git branch -D', () => {
     expect(existsSync(join(s.fixture.dir, '.git', 'refs/heads/x.lock'))).toBe(false);
   });
 
-  it('refuses, writing nothing, when .git/config is not valid UTF-8 (its bytes would not be kept)', async () => {
+  it('refuses a branch with a [branch] section as config-write, writing nothing (E1, decision 24)', async () => {
+    const s = await setup((f) => {
+      f.git('branch', 'x');
+      f.git('config', 'branch.x.description', 'kept');
+    });
+    const configBefore = readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8');
+    const calls: string[] = [];
+    const root = chromeGitPolicy(s.root, [], false, calls);
+    expect(await planDelete(root, 'x', { inflate })).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    });
+    await onDisk(s);
+    expect(calls).toEqual([]);
+    expect(s.fixture.git('for-each-ref', 'refs/heads/x').trim()).not.toBe('');
+    expect(readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8')).toBe(
+      configBefore,
+    );
+  });
+
+  it('refuses, writing nothing, when .git/config is not valid UTF-8 (the section search would not be exact)', async () => {
     const s = await setup((f) => {
       f.git('branch', 'x', 'HEAD~1');
-      f.git('config', 'branch.x.remote', 'origin');
       const config = join(f.dir, '.git', 'config');
       writeFileSync(
         config,
         Buffer.concat([readFileSync(config), Buffer.from('# Jos\xe9\n', 'latin1')]),
       );
     });
-    const plan = await planOf(chromeGitPolicy(s.root), 'x');
-    const result = await remove(s, plan);
-    expect(result).toMatchObject({
-      ok: false,
+    const planned = await planDelete(chromeGitPolicy(s.root), 'x', { inflate });
+    expect(planned).toEqual({
+      status: 'refused',
       refusal: { kind: 'unsupported-write', reason: 'non-utf8-config' },
     });
     await onDisk(s);
-    expect(s.fixture.git('rev-parse', '--verify', 'x').trim()).toBe(plan.tip);
+    expect(s.fixture.git('rev-parse', '--verify', 'x').trim()).toHaveLength(40);
     expect(readFileSync(join(s.fixture.dir, '.git', 'config')).includes(0xe9)).toBe(true);
   });
 
@@ -250,14 +266,17 @@ describe('the plan', () => {
     );
   });
 
-  it('names the remote the branch tracks, for the git push command', async () => {
+  it('has no tracked remote to name: a branch with one has a section, which is refused', async () => {
     const s = await setup((f) => {
       f.git('branch', 'x', 'HEAD~1');
-      f.git('config', 'branch.x.remote', 'upstream');
+      f.git('config', 'branch.t.remote', 'upstream');
+      f.git('branch', 't', 'HEAD~1');
     });
-    expect((await planOf(chromeGitPolicy(s.root), 'x')).remote).toBe('upstream');
-    const none = await setup((f) => f.git('branch', 'y', 'HEAD~1'));
-    expect((await planOf(chromeGitPolicy(none.root), 'y')).remote).toBeNull();
+    expect((await planOf(chromeGitPolicy(s.root), 'x')).remote).toBeNull();
+    expect(await planDelete(chromeGitPolicy(s.root), 't', { inflate })).toEqual({
+      status: 'refused',
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    });
   });
 
   it('refuses the current branch', async () => {
@@ -295,7 +314,7 @@ describe('the plan', () => {
     });
   });
 
-  it.each(['index.lock', 'packed-refs.lock', 'config.lock', 'refs/heads/x.lock'])(
+  it.each(['index.lock', 'packed-refs.lock', 'refs/heads/x.lock'])(
     'refuses %s and writes nothing',
     async (lock) => {
       const s = await setup((f) => {
@@ -325,13 +344,12 @@ describe('the plan', () => {
 });
 
 describe('the write rechecks under the locks', () => {
-  it.each(['packed-refs.lock', 'config.lock', 'refs/heads/x.lock', 'index.lock'])(
+  it.each(['packed-refs.lock', 'refs/heads/x.lock', 'index.lock'])(
     'a %s that appears after the plan refuses and writes nothing',
     async (lock) => {
       const s = await setup((f) => {
         f.git('branch', 'x', 'HEAD~1');
         f.git('pack-refs', '--all');
-        f.git('config', 'branch.x.remote', 'origin');
       });
       const plan = await planOf(chromeGitPolicy(s.root), 'x');
       writeFileSync(join(s.fixture.dir, '.git', lock), '');
@@ -376,27 +394,26 @@ describe('the write rechecks under the locks', () => {
 });
 
 describe('Undo', () => {
-  it('brings the branch back at the old tip with its config section and a created reflog line', async () => {
-    const s = await setup((f) => {
-      f.git('branch', 'x', 'HEAD~1');
-      f.git('config', 'branch.x.remote', 'origin');
-      f.git('config', 'branch.x.merge', 'refs/heads/x');
-    });
+  it('brings the branch back at the old tip with a created reflog line, the config untouched', async () => {
+    const s = await setup((f) => f.git('branch', 'x', 'HEAD~1'));
+    const configBefore = readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8');
+    const configCalls: string[] = [];
     const plan = await planOf(chromeGitPolicy(s.root), 'x');
     const done = await remove(s, plan);
     if (!done.ok) throw new Error('delete refused');
+    expect(done.value).toEqual({ name: 'x', tip: plan.tip });
     const back = await restoreBranch({
-      root: chromeGitPolicy(s.root),
+      root: chromeGitPolicy(s.root, [], false, configCalls),
       deleted: done.value,
       options: OPTIONS,
       inflate,
     });
     expect(back.ok).toBe(true);
+    expect(configCalls).toEqual([]);
     await onDisk(s);
     const { fixture } = s;
     expect(fixture.git('rev-parse', 'x').trim()).toBe(plan.tip);
-    expect(fixture.git('config', '--get', 'branch.x.remote').trim()).toBe('origin');
-    expect(fixture.git('config', '--get', 'branch.x.merge').trim()).toBe('refs/heads/x');
+    expect(readFileSync(join(fixture.dir, '.git', 'config'), 'utf8')).toBe(configBefore);
     expect(fixture.git('reflog', 'show', 'x').trim()).toContain(
       `branch: Created from ${plan.tip}`,
     );
@@ -425,84 +442,5 @@ describe('Undo', () => {
     expect(s.fixture.git('rev-parse', 'x').trim()).toBe(
       s.fixture.git('rev-parse', 'HEAD').trim(),
     );
-  });
-});
-
-/** A root where writing `.git/config` fails with a `SecurityError` (reading it still works). */
-function configWriteRefused(
-  dir: DirectoryHandleLike,
-  inGit = false,
-): DirectoryHandleLike {
-  return new Proxy(dir, {
-    get(target, prop) {
-      if (prop === 'getFileHandle') {
-        return async (name: string, options?: { create?: boolean }) => {
-          const handle = await target.getFileHandle(name, options);
-          if (!inGit || name !== 'config') return handle;
-          return new Proxy(handle, {
-            get(h, key) {
-              if (key === 'createWritable') {
-                return () =>
-                  Promise.reject(
-                    new DOMException(
-                      'An attempt was made to break through the security policy of the user agent.',
-                      'SecurityError',
-                    ),
-                  );
-              }
-              const value = Reflect.get(h, key, h) as unknown;
-              return typeof value === 'function'
-                ? (value as (...args: unknown[]) => unknown).bind(h)
-                : value;
-            },
-          });
-        };
-      }
-      if (prop === 'getDirectoryHandle') {
-        return async (name: string, options?: { create?: boolean }) =>
-          configWriteRefused(
-            await target.getDirectoryHandle(name, options),
-            !inGit && name === '.git',
-          );
-      }
-      const value = Reflect.get(target, prop, target) as unknown;
-      return typeof value === 'function'
-        ? (value as (...args: unknown[]) => unknown).bind(target)
-        : value;
-    },
-  });
-}
-
-describe('the config write Chrome refuses (#5063 finding 1.2)', () => {
-  const withSection = (f: GitFixture) => {
-    f.git('branch', 'x', 'HEAD~1');
-    f.git('config', 'branch.x.description', 'kept');
-  };
-
-  it('opens the config that exists without create: the delete goes through, the section is gone', async () => {
-    const s = await setup(withSection);
-    const plan = await planOf(chromeGitPolicy(s.root), 'x');
-    const done = await remove(s, plan);
-    expect(done.ok).toBe(true);
-    await onDisk(s);
-    expect(tryGit(s.fixture, 'rev-parse', '--verify', 'refs/heads/x')).toBe(false);
-    expect(tryGit(s.fixture, 'config', '--get-regexp', '^branch\\.x\\.')).toBe(false);
-    expect(s.fixture.git('fsck', '--strict').length).toBeGreaterThanOrEqual(0);
-  });
-
-  it('a config write that is refused leaves the ref, the reflog and the section as they were', async () => {
-    const s = await setup(withSection);
-    const plan = await planOf(chromeGitPolicy(s.root), 'x');
-    const configBefore = readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8');
-    await expect(remove(s, plan, configWriteRefused(s.root))).rejects.toThrow();
-    await onDisk(s);
-    expect(s.fixture.git('rev-parse', 'x').trim()).toBe(plan.tip);
-    expect(existsSync(join(s.fixture.dir, '.git', 'logs', 'refs', 'heads', 'x'))).toBe(
-      true,
-    );
-    expect(readFileSync(join(s.fixture.dir, '.git', 'config'), 'utf8')).toBe(
-      configBefore,
-    );
-    expect(existsSync(join(s.fixture.dir, '.git', 'index.lock'))).toBe(false);
   });
 });

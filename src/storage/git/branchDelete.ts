@@ -1,13 +1,8 @@
 import type { DirectoryHandleLike } from '../folder';
 import { checkedOutElsewhere, listBranches } from './branches';
-import {
-  decodeConfig,
-  parseGitConfig,
-  withoutBranchSection,
-  type ConfigSettings,
-} from './config';
+import { decodeConfig, hasBranchSection, type ConfigSettings } from './config';
 import type { GitWriteRefusal, GitWriteResult } from './errors';
-import { readGitFile, withLock, writeConfigUnder, writeGitFileUnder } from './gitFiles';
+import { readGitFile, withLock } from './gitFiles';
 import type { Inflate } from './inflate';
 import { uniqueCommits } from './mergeBase';
 import {
@@ -22,23 +17,16 @@ import { inspectRepoForWrite } from './repoState';
 /**
  * Deleting a local branch and putting it back (decisions 8 to 10, 22 and 23 of stage #5063). A delete
  * equals `git branch -D <name>`: the ref (loose or packed), the branch's reflog and its
- * `[branch "<name>"]` section of `.git/config`; a remote is never touched. The plan reads the
- * repository and refuses what git would refuse; the write checks everything again under the locks,
- * with the tip the plan read as the compare-and-swap value, and writes nothing when anything differs.
+ * `[branch "<name>"]` section of `.git/config`; a remote is never touched. The browser refuses a
+ * write to `.git/config` (decision 22 of #4514), so a branch that has a section is refused in the plan
+ * (`config-write`) and the write never edits the config. The plan reads the repository and refuses
+ * what git would refuse; the write checks everything again under the locks, with the tip the plan read
+ * as the compare-and-swap value, and writes nothing when anything differs.
  */
 
 const HEADS = 'refs/heads/';
 /** Commits listed per branch: past this the dialog says "and N more" with the walk capped. */
 export const UNREACHED_CAP = 1000;
-const encoder = new TextEncoder();
-
-function unsupportedConfig(): { ok: false; refusal: GitWriteRefusal } {
-  return {
-    ok: false,
-    refusal: { kind: 'unsupported-write', reason: 'non-utf8-config' },
-  };
-}
-const decoder = new TextDecoder();
 
 /** The commits only this branch reaches (`git rev-list <name> --not <every other branch>`), newest first. */
 export interface Unreached {
@@ -55,7 +43,10 @@ export interface DeletePlan {
   /** The compare-and-swap value of the write. */
   readonly tip: string;
   readonly unreached: Unreached;
-  /** The remote `branch.<name>.remote` names, for the `git push <remote> --delete` command; `null` when none. */
+  /**
+   * The remote `branch.<name>.remote` names, for the `git push <remote> --delete` command. A branch
+   * with a remote has a config section, which the plan refuses, so a plan never has one: `null`.
+   */
   readonly remote: string | null;
 }
 
@@ -76,15 +67,19 @@ export type DeletePlanResult =
   | { readonly status: 'missing' }
   | { readonly status: 'none' };
 
-/** What Undo needs: the branch, its tip, and the config section the delete removed (`null`: none). */
+/** What Undo needs: the branch and its tip. */
 export interface DeletedBranch {
   readonly name: string;
   readonly tip: string;
-  readonly section: string | null;
 }
 
 const unsupported = (
-  reason: 'current-branch' | 'checked-out-elsewhere' | 'merge-in-progress',
+  reason:
+    | 'current-branch'
+    | 'checked-out-elsewhere'
+    | 'merge-in-progress'
+    | 'config-write'
+    | 'non-utf8-config',
 ): GitWriteRefusal => ({ kind: 'unsupported-write', reason });
 
 /** A `<file>.lock` that exists (a terminal git is working): the write stops with `locked`. */
@@ -103,7 +98,6 @@ async function lockedFile(
 const locksOf = (ref: string): (readonly string[])[] => [
   [...ref.split('/').slice(0, -1), `${ref.split('/').pop() ?? ''}.lock`],
   ['packed-refs.lock'],
-  ['config.lock'],
 ];
 
 /** What git refuses for this branch right now, `null` when none: HEAD, a worktree, a merge, a lock. */
@@ -120,21 +114,16 @@ async function refusalFor(
   return lockedFile(git, locksOf(ref));
 }
 
-/** The remote `[branch "<name>"]` names, or `null`. */
-async function trackedRemote(
+/**
+ * Does `.git/config` have a `[branch "<name>"]` section? `null`: the config is not valid UTF-8 (the
+ * section search works on text, so it is refused instead of read as if it had no section).
+ */
+async function hasSection(
   git: DirectoryHandleLike,
   name: string,
-): Promise<string | null> {
-  const bytes = await readGitFile(git, ['config']);
-  const value = parseGitConfig(bytes ? decoder.decode(bytes) : '').get(
-    'branch',
-    name,
-    'remote',
-  );
-  // `.` is a local upstream: there is no remote branch to delete.
-  return value === undefined || value === null || value === '' || value === '.'
-    ? null
-    : value;
+): Promise<boolean | null> {
+  const text = decodeConfig(await readGitFile(git, ['config']));
+  return text === null ? null : hasBranchSection(text, name);
 }
 
 /**
@@ -163,6 +152,12 @@ export async function planDelete(
   if (!branch) return { status: 'missing' };
   const blocked = await refusalFor(repo.gitDir, ref);
   if (blocked) return { status: 'refused', refusal: blocked };
+  const section = await hasSection(repo.gitDir, name);
+  if (section === null) {
+    return { status: 'refused', refusal: unsupported('non-utf8-config') };
+  }
+  // The browser refuses a write to `.git/config`: a branch with a section cannot be deleted here.
+  if (section) return { status: 'refused', refusal: unsupported('config-write') };
   const others = [
     ...list.local.filter((b) => b.name !== name).map((b) => b.hash),
     ...list.remotes.flatMap((r) => r.branches.map((b) => b.hash)),
@@ -175,7 +170,7 @@ export async function planDelete(
       ref,
       tip: branch.hash,
       unreached: { commits: found.commits, capped: found.capped, cut: found.cut },
-      remote: await trackedRemote(repo.gitDir, name),
+      remote: null,
     },
     config: inspected.state.config,
   };
@@ -189,19 +184,9 @@ export interface DeleteWriteRequest {
   readonly inflate?: Inflate;
 }
 
-/** Puts the config back as the app read it (best effort: the file is only there when a write got through). */
-async function restoreConfig(
-  git: DirectoryHandleLike,
-  before: Uint8Array | null,
-): Promise<void> {
-  if (before === null) return;
-  await writeGitFileUnder(git, ['config'], before).catch(() => undefined);
-}
-
 /**
- * The delete under `index.lock`. The config edit goes **first**: it is the write Chrome may refuse
- * (a throw leaves everything as it was, so "Nothing was changed" is true), and the ref delete that
- * follows puts the section back when it fails, so a delete never half-happens.
+ * The delete under `index.lock`: the checks again, then the ref delete. The config is never written
+ * (decision 24 of #4514), so the delete is one step and never half-happens.
  */
 async function deleteUnderLock(
   git: DirectoryHandleLike,
@@ -209,33 +194,13 @@ async function deleteUnderLock(
 ): Promise<GitWriteResult<DeletedBranch>> {
   const blocked = await refusalFor(git, plan.ref);
   if (blocked) return { ok: false, refusal: blocked };
-  const config = await readGitFile(git, ['config']);
-  const text = decodeConfig(config);
-  if (text === null) return unsupportedConfig();
-  const edited = withoutBranchSection(text, plan.name);
-  if (edited.removed !== null) {
-    const written = await writeConfigUnder(git, config, encoder.encode(edited.text));
-    if (!written.ok) return written;
-  }
-  const done = (): GitWriteResult<DeletedBranch> => ({
-    ok: true,
-    value: { name: plan.name, tip: plan.tip, section: edited.removed },
-  });
-  try {
-    const deleted = await deleteRef(git, plan.ref, plan.tip);
-    if (deleted.ok) return done();
-    if (edited.removed !== null) await restoreConfig(git, config);
-    return deleted;
-  } catch (error) {
-    if (edited.removed !== null) await restoreConfig(git, config);
-    throw error;
-  }
+  const deleted = await deleteRef(git, plan.ref, plan.tip);
+  return deleted.ok ? { ok: true, value: { name: plan.name, tip: plan.tip } } : deleted;
 }
 
 /**
  * Deletes the planned branch (decision 23): the checks again, then `deleteRef` (the loose file, the
- * packed line, the reflog, the empty folders) and the config section, all under the app's
- * `index.lock`. Nothing is written when anything differs from the plan (`ref-moved`, `locked`,
+ * packed line, the reflog, the empty folders), all under the app's `index.lock`. Nothing is written when anything differs from the plan (`ref-moved`, `locked`,
  * a branch that became current).
  */
 export async function deleteBranchWrite(
@@ -261,17 +226,10 @@ export interface RestoreRequest {
   readonly inflate?: Inflate;
 }
 
-/** `text` with the removed section appended back (an earlier section of that header is dropped first). */
-function withRestoredSection(text: string, name: string, removed: string): string {
-  const base = withoutBranchSection(text, name).text;
-  const sep = base === '' || base.endsWith('\n') ? '' : '\n';
-  return `${base}${sep}${removed}`;
-}
-
 /**
  * Undo (decision 23): recreates the branch at its old tip (`ref-moved` when the name is taken) with
- * the reflog line `branch: Created from <hash>` and puts the removed config section back. The old
- * reflog is not restored (git cannot either).
+ * the reflog line `branch: Created from <hash>`. The old reflog is not restored (git cannot either);
+ * a branch with a config section is never deleted here, so there is no section to put back.
  */
 export async function restoreBranch(request: RestoreRequest): Promise<GitWriteResult> {
   const inspected = await inspectRepoForWrite(
@@ -282,35 +240,17 @@ export async function restoreBranch(request: RestoreRequest): Promise<GitWriteRe
     return { ok: false, refusal: unsupported('merge-in-progress') };
   if (inspected.status === 'refused') return { ok: false, refusal: inspected.refusal };
   const git = inspected.state.repo.gitDir;
-  const { name, tip, section } = request.deleted;
+  const { name, tip } = request.deleted;
   return withLock<void>(git, ['index'], async () => {
-    const locked = section === null ? null : await lockedFile(git, [['config.lock']]);
-    if (locked) return { ok: false, refusal: locked };
     if ((await readRefFresh(git, `${HEADS}${name}`)) !== null) {
       return { ok: false, refusal: { kind: 'ref-moved', ref: `${HEADS}${name}` } };
     }
-    const config = await readGitFile(git, ['config']);
-    const configText = decodeConfig(config);
-    if (configText === null) return unsupportedConfig();
-    const made = await createBranch(git, {
+    return createBranch(git, {
       name,
       hash: tip,
       start: tip,
       switchFrom: null,
       options: request.options,
     });
-    if (!made.ok || section === null) return made;
-    const text = withRestoredSection(configText, name, section);
-    // No half-made undo: the branch is not there without its tracking section.
-    const dropBranch = (): Promise<unknown> =>
-      deleteRef(git, `${HEADS}${name}`, tip).catch(() => undefined);
-    try {
-      const written = await writeConfigUnder(git, config, encoder.encode(text));
-      if (!written.ok) await dropBranch();
-      return written;
-    } catch (error) {
-      await dropBranch();
-      throw error;
-    }
   });
 }

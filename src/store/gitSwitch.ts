@@ -218,7 +218,11 @@ async function evaluate(
   const checksum = await readIndexChecksum(git);
   const planned = await planSwitch({
     root: env.root,
-    target: { branch: resolved.branch.name, commit: resolved.branch.hash },
+    target: {
+      branch: resolved.branch.name,
+      commit: resolved.branch.hash,
+      ...(target.kind === 'remote' ? { remote: target.remote } : {}),
+    },
     project: env.projectPath,
     ...(env.inflate === undefined ? {} : { inflate: env.inflate }),
   });
@@ -347,7 +351,6 @@ async function write(
     target: {
       branch: e.branch.name,
       commit: e.branch.hash,
-      remote: target.kind === 'remote' ? target.remote : null,
     },
     head: e.head,
     indexChecksum: e.checksum,

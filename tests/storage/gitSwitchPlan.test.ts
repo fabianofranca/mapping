@@ -19,6 +19,7 @@ import {
   type SwitchPlanResult,
 } from '../../src/storage/git/switchPlan';
 import { GitFixture } from '../support/gitFixture';
+import { chromeGitPolicy } from '../support/chromeGitPolicy';
 
 // The switch plan (decisions 4 and 10 to 13 of stage #5063): what a switch to a branch would write,
 // what blocks "Take the changes along", what is in the way and what refuses. Every fixture is real
@@ -106,6 +107,31 @@ function twoBranches(f: GitFixture): void {
   f.commit('feature', { 'b.txt': 'b feature\n', 'c.txt': 'c\n', 'd.txt': null });
   f.git('switch', '-q', 'main');
 }
+
+describe('planSwitch of a remote-only target (E1, decision 23)', () => {
+  it('refuses it as config-write: a branch from a remote needs a .git/config write', async () => {
+    const f = newFixture();
+    twoBranches(f);
+    f.git('update-ref', 'refs/remotes/origin/from-remote', 'refs/heads/feature');
+    const calls: string[] = [];
+    const root = chromeGitPolicy(await f.toMemory(), [], false, calls);
+    const result = await planSwitch({
+      root,
+      target: {
+        branch: 'from-remote',
+        commit: f.git('rev-parse', 'refs/heads/feature').trim(),
+        remote: 'origin',
+      },
+      project: PROJECT,
+      inflate,
+    });
+    expect(result).toEqual({
+      ok: false,
+      refusal: { kind: 'unsupported-write', reason: 'config-write' },
+    });
+    expect(calls).toEqual([]);
+  });
+});
 
 describe('planSwitch against git switch', () => {
   it('lists what the target changed and allows take-along on a clean tree', async () => {

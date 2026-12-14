@@ -115,7 +115,6 @@ export async function runDelete(
     kind: 'deleted',
     branch: written.value.name,
     tip: written.value.tip,
-    section: written.value.section,
   };
   return { status: 'deleted', branch: plan.name, tip: plan.tip };
 }
