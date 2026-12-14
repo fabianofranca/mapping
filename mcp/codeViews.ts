@@ -47,7 +47,7 @@ type Json = Record<string, unknown>;
  * (`get_specialization`, `get_project`) so the concept reaches the agent by any path.
  */
 export const CODE_HINT =
-  "The `code` of a type is the instantiation code: `symbol` is what you call to create an instance of the type on that platform, `path` is the file that defines the `symbol` (read the signature before writing the call), `params` and `values` say how to pass the fields, `notes` guides. The library's repository is in the specialization's `platforms[].repo`; the local clone, in the project's `platformRepos`. The mapping stores nothing about the solution.";
+  "The `code` of a type is the instantiation code: `symbol` is what you call to create an instance of the type on that platform, `path` is the file that defines the `symbol` (read the signature before writing the call), `params` and `values` say how to pass the fields, `rows` (when present) what creates each row of a table field, `notes` guides. The library's repository is in the specialization's `platforms[].repo`; the local clone, in the project's `platformRepos`. The mapping stores nothing about the solution.";
 
 /** What the views need to resolve a type's `path`. */
 export interface CodeContext {
@@ -110,18 +110,52 @@ async function resolveDefinition(
   });
 }
 
-/** Single shape of a `code` entry: `symbol`, `definition` (or `null`) and the rest (`params`, `values`, `notes`). */
+/**
+ * `rows` of a `code` entry in the single shape (`SPEC_ROWS_ICONS_FORMAT_VERSION`): a constructor row carries `symbol`,
+ * `definition` (the file that defines it, from its `path`) and its `params`, `values` and `formats`; a `map` row its
+ * `map`. `null` without `rows`.
+ */
+async function rowsJson(
+  rows: SpecCode['rows'],
+  definition: (path: string | undefined) => Promise<Json | null>,
+): Promise<Json | null> {
+  if (rows === undefined) return null;
+  const out: Record<string, Json> = {};
+  for (const [key, row] of Object.entries(rows)) {
+    const { path, symbol, ...rest } = row;
+    out[key] =
+      symbol === undefined
+        ? rest
+        : { symbol, definition: await definition(path), ...rest };
+  }
+  return out;
+}
+
+/** `rowsJson` for a type read from a project: each row's `definition` goes through the local overlay of the platform. */
+function projectRows(
+  ctx: CodeContext,
+  specId: string,
+  platform: string,
+  entry: SpecCode,
+): Promise<Json | null> {
+  return rowsJson(entry.rows, (path) => resolveDefinition(ctx, specId, platform, path));
+}
+
+/** Single shape of a `code` entry: `symbol`, `definition` (or `null`) and the rest (`params`, `values`, `rows`, `notes`). */
 function codeEntryJson(
   entry: SpecCode,
   definition: Json | null,
   signature: Signature | null = null,
+  rows: Json | null = null,
 ): Json {
   const { symbol, ...rest } = entry;
   delete (rest as { path?: string }).path;
+  delete (rest as { rows?: unknown }).rows;
   return {
     symbol,
     definition,
     ...rest,
+    ...(rows === null ? {} : { rows }),
     ...(signature === null ? {} : { unmapped: unmappedParams(signature, entry) }),
   };
 }
@@ -235,6 +269,7 @@ export async function typeCodeView(
             entry,
             await resolveDefinition(ctx, specId, id, entry.path),
             await signatureOf(ctx, specId, entry),
+            await projectRows(ctx, specId, id, entry),
           ),
         ];
       }),
@@ -275,9 +310,29 @@ export async function packageCodeView(
         readSignature === undefined || entry.signature === undefined
           ? null
           : await readSignature(entry.signature);
+      const rows = await rowsJson(entry.rows, async (path) => {
+        const rowLocal =
+          ctx && path
+            ? await ctx.files.check(
+                ctx.refs.loaded.location.dir,
+                codeLocalPath(ctx.refs.project, { specId: spec.id, platform: id, path }),
+              )
+            : null;
+        return definitionJson(
+          path,
+          repo,
+          rowLocal === null
+            ? NO_LOCAL
+            : {
+                localFile: rowLocal.localFile,
+                exists: rowLocal.exists,
+                problem: rowLocal.problem,
+              },
+        );
+      });
       return [
         id,
-        codeEntryJson(entry, definitionJson(entry.path, repo, local), signature),
+        codeEntryJson(entry, definitionJson(entry.path, repo, local), signature, rows),
       ];
     }),
   );
@@ -523,6 +578,7 @@ export async function codeHintsView(
           entry,
           await resolveDefinition(ctx, a.specId, platformId, entry.path),
           await signatureOf(ctx, a.specId, entry),
+          await projectRows(ctx, a.specId, platformId, entry),
         ),
         ...noticesJson(type),
       };
@@ -545,6 +601,7 @@ export async function codeHintsView(
           resolved,
           await resolveDefinition(ctx, a.specId, platformId, resolved.path),
           await signatureOf(ctx, a.specId, resolved),
+          await projectRows(ctx, a.specId, platformId, resolved),
         ),
       );
     }

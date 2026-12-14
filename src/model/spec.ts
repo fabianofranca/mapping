@@ -64,6 +64,7 @@ import {
   type SpecStyle,
 } from './specStyles';
 import { personValueProblem } from './personValue';
+import { FORMAT_PLACEHOLDER } from './codeParams';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -294,6 +295,8 @@ export interface SpecCodeCase {
   path?: string;
   params?: Record<string, string>;
   values?: Record<string, Record<string, string>>;
+  /** Row code per `table` field (`SPEC_ROWS_ICONS_FORMAT_VERSION`): added to the base's, key by key. */
+  rows?: Record<string, SpecRowCode>;
   notes?: string;
   /** Signature sheet of the case (`formatVersion` 16 only); replaces the base's. */
   signature?: string;
@@ -305,6 +308,24 @@ export interface SpecCodeCase {
   formats?: Record<string, string>;
   /** Slot id → parameter name (`formatVersion` 17 only): added to the base's, key by key. */
   slots?: Record<string, string>;
+}
+
+/**
+ * What creates each row of a `table` field on a platform (`SPEC_ROWS_ICONS_FORMAT_VERSION`): a constructor
+ * (`symbol`, with `params`, `values` and `formats` keyed by the table's columns) or a key/value `map` of two columns.
+ */
+export interface SpecRowCode {
+  symbol?: string;
+  /** File that defines the `symbol`, as `SpecCode.path`. */
+  path?: string;
+  /** Column key → parameter name in the row's call. */
+  params?: Record<string, string>;
+  /** Column key of an `enum` or `icon` column → (value in the mapping → value in the code). */
+  values?: Record<string, Record<string, string>>;
+  /** Column key → value template, with `{value}`. */
+  formats?: Record<string, string>;
+  /** The table is a map: the column that gives each key and the column that gives its value. */
+  map?: { key: string; value: string };
 }
 
 /** An `enum` field of the type picks, by value, the case applied over the `code` base. */
@@ -333,6 +354,8 @@ export interface SpecCode {
   params?: Record<string, string>;
   /** Key of an `enum` field → (value in the mapping → value in the code). */
   values?: Record<string, Record<string, string>>;
+  /** Key of a `table` field → what creates its rows (`SPEC_ROWS_ICONS_FORMAT_VERSION`; see `SpecRowCode`). */
+  rows?: Record<string, SpecRowCode>;
   notes?: string;
   /** Path of the `mapping-signature` sheet in the package (`formatVersion` 16 only). */
   signature?: string;
@@ -1789,6 +1812,29 @@ const codePathShape = z
       'invalid path: use a path relative to the repository root, with "/", without "." or ".." and without a drive (e.g. app/src/Main.kt)',
   });
 
+/** `code.<platform>.rows[<table>]`: a constructor or a `map`, one of them (the cross rules are `checkRowsCode`). */
+const rowCodeShape = z
+  .object({
+    symbol: z
+      .string({ error: () => 'must be text' })
+      .min(1, 'cannot be empty')
+      .optional(),
+    path: codePathShape.optional(),
+    params: z.record(z.string(), nonEmpty).optional(),
+    values: z.record(z.string(), z.record(z.string(), nonEmpty)).optional(),
+    formats: z.record(z.string(), nonEmpty).optional(),
+    map: z
+      .object({
+        key: nonEmpty,
+        value: nonEmpty,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const rowsShape = z.record(z.string(), rowCodeShape);
+
 const codeCaseShape = z
   .object({
     symbol: z
@@ -1798,6 +1844,7 @@ const codeCaseShape = z
     path: codePathShape.optional(),
     params: z.record(z.string(), nonEmpty).optional(),
     values: z.record(z.string(), z.record(z.string(), nonEmpty)).optional(),
+    rows: rowsShape.optional(),
     notes: z.string().optional(),
     ...signatureKeys,
   })
@@ -1826,6 +1873,7 @@ const codeEntryShape = z
     path: codePathShape.optional(),
     params: z.record(z.string(), nonEmpty).optional(),
     values: z.record(z.string(), z.record(z.string(), nonEmpty)).optional(),
+    rows: rowsShape.optional(),
     notes: z.string().optional(),
     ...signatureKeys,
     variants: codeVariantsShape.optional(),
@@ -1834,6 +1882,25 @@ const codeEntryShape = z
 
 type RawFieldMap = ReadonlyMap<string, RawField>;
 
+/** The keys of an `enum` column's (or field's) `values` cite its options; of an `icon`'s, icon names. */
+function checkTranslationKeys(
+  field: { key: string; type: string; options?: string[] },
+  translation: Record<string, string>,
+  base: (string | number)[],
+  add: (path: (string | number)[], message: string | SpecMsg) => void,
+): void {
+  for (const option of Object.keys(translation)) {
+    if (field.type === 'icon') {
+      if (!isIconValue(option)) add([...base, option], ICON_NAME_PROBLEM);
+    } else if (!(field.options ?? []).includes(option)) {
+      add(
+        [...base, option],
+        specMsg('spec.notInOptionsOf', { value: option, field: field.key }),
+      );
+    }
+  }
+}
+
 /** One field's `values` of a `code` section: an `enum` cites its options, an `icon` (`SPEC_ROWS_ICONS_FORMAT_VERSION`) icon names. */
 function checkCodeTranslation(
   field: RawField,
@@ -1841,23 +1908,16 @@ function checkCodeTranslation(
   base: (string | number)[],
   add: (path: (string | number)[], message: string | SpecMsg) => void,
 ): void {
-  const k = field.key;
   if (field.type !== 'enum' && field.type !== 'icon') {
-    add(base, specMsg('spec.codeFieldNotEnum', { key: k }));
+    add(base, specMsg('spec.codeFieldNotEnum', { key: field.key }));
     return;
   }
-  for (const option of Object.keys(translation)) {
-    if (field.type === 'icon') {
-      if (!isIconValue(option)) add([...base, option], ICON_NAME_PROBLEM);
-    } else if (!(field.options ?? []).includes(option)) {
-      add([...base, option], specMsg('spec.notInOptionsOf', { value: option, field: k }));
-    }
-  }
+  checkTranslationKeys(field, translation, base, add);
 }
 
 /** `params` and `values` of a `code` section (the base or a case) only cite the type's fields and options. */
 function checkCodeMaps(
-  entry: Pick<z.infer<typeof codeCaseShape>, 'params' | 'values'>,
+  entry: Pick<z.infer<typeof codeCaseShape>, 'params' | 'values' | 'rows'>,
   fields: RawFieldMap,
   base: (string | number)[],
   add: (path: (string | number)[], message: string | SpecMsg) => void,
@@ -1873,6 +1933,129 @@ function checkCodeMaps(
       continue;
     }
     checkCodeTranslation(field, translation, [...base, 'values', k], add);
+  }
+  if (entry.rows !== undefined) checkRowsCode(entry.rows, fields, base, add);
+}
+
+type CodeAdd = (path: (string | number)[], message: string | SpecMsg) => void;
+
+/** A column of a `table` field, as `checkRowCode` reads it. */
+interface RowColumn {
+  readonly key: string;
+  readonly type: string;
+  readonly options?: string[];
+}
+
+/** The columns of a raw `table` field by key (a malformed member is the field's own error). */
+function rowColumns(field: RawField): ReadonlyMap<string, RowColumn> {
+  const found = new Map<string, RowColumn>();
+  for (const raw of field.columns ?? []) {
+    if (isRecord(raw) && typeof raw.key === 'string' && typeof raw.type === 'string') {
+      const options = Array.isArray(raw.options)
+        ? raw.options.filter((o): o is string => typeof o === 'string')
+        : undefined;
+      found.set(raw.key, {
+        key: raw.key,
+        type: raw.type,
+        ...(options === undefined ? {} : { options }),
+      });
+    }
+  }
+  return found;
+}
+
+/** The keys of a map of `rows` (`params`, `formats`) are columns of the table. */
+function checkRowColumnKeys(
+  map: Readonly<Record<string, unknown>> | undefined,
+  columns: ReadonlyMap<string, RowColumn>,
+  table: string,
+  at: (string | number)[],
+  add: CodeAdd,
+): void {
+  for (const k of Object.keys(map ?? {})) {
+    if (!columns.has(k))
+      add([...at, k], specMsg('spec.rowsNotColumn', { key: k, table }));
+  }
+}
+
+/** `values` of a row's code: an `enum` column cites its options, an `icon` column icon names, no other column has them. */
+function checkRowValues(
+  values: Record<string, Record<string, string>> | undefined,
+  columns: ReadonlyMap<string, RowColumn>,
+  table: string,
+  at: (string | number)[],
+  add: CodeAdd,
+): void {
+  for (const [k, translation] of Object.entries(values ?? {})) {
+    const column = columns.get(k);
+    const here = [...at, 'values', k];
+    if (column === undefined) add(here, specMsg('spec.rowsNotColumn', { key: k, table }));
+    else if (column.type !== 'enum' && column.type !== 'icon')
+      add(here, specMsg('spec.rowsValuesNotEnum', { key: k }));
+    else checkTranslationKeys(column, translation, here, add);
+  }
+}
+
+/** The `map` of a row's code: two different columns of the table. */
+function checkRowMap(
+  map: { key: string; value: string },
+  columns: ReadonlyMap<string, RowColumn>,
+  table: string,
+  at: (string | number)[],
+  add: CodeAdd,
+): void {
+  for (const side of ['key', 'value'] as const) {
+    if (!columns.has(map[side])) {
+      add([...at, 'map', side], specMsg('spec.rowsNotColumn', { key: map[side], table }));
+    }
+  }
+  if (map.key === map.value) add([...at, 'map', 'value'], specMsg('spec.rowsMapSame'));
+}
+
+/** One table's row code: exactly one of `symbol` and `map`, and every key cites a column of the table. */
+function checkRowCode(
+  row: z.infer<typeof rowCodeShape>,
+  field: RawField,
+  at: (string | number)[],
+  add: CodeAdd,
+): void {
+  const columns = rowColumns(field);
+  const table = field.key;
+  if ((row.symbol === undefined) === (row.map === undefined)) {
+    add(at, specMsg('spec.rowsOneOf'));
+  }
+  if (row.map !== undefined) {
+    checkRowMap(row.map, columns, table, at, add);
+    for (const key of ['params', 'path'] as const) {
+      if (row[key] !== undefined) add([...at, key], specMsg('spec.rowsMapOnlySymbol'));
+    }
+  } else {
+    checkRowColumnKeys(row.params, columns, table, [...at, 'params'], add);
+  }
+  checkRowValues(row.values, columns, table, at, add);
+  checkRowColumnKeys(row.formats, columns, table, [...at, 'formats'], add);
+  for (const [k, format] of Object.entries(row.formats ?? {})) {
+    if (columns.has(k) && !format.includes(FORMAT_PLACEHOLDER)) {
+      add(
+        [...at, 'formats', k],
+        specMsg('spec.formatNeedsPlaceholder', { placeholder: FORMAT_PLACEHOLDER }),
+      );
+    }
+  }
+}
+
+/** `rows` of a `code` section (the base or a case): each key is a `table` field of the type. */
+function checkRowsCode(
+  rows: Record<string, z.infer<typeof rowCodeShape>>,
+  fields: RawFieldMap,
+  base: (string | number)[],
+  add: CodeAdd,
+): void {
+  for (const [key, row] of Object.entries(rows)) {
+    const at = [...base, 'rows', key];
+    const field = fields.get(key);
+    if (field?.type !== 'table') add(at, specMsg('spec.rowsNotTable', { key }));
+    else checkRowCode(row, field, at, add);
   }
 }
 
@@ -2701,6 +2884,33 @@ function checkNoIconValues(
         codeValues(entry, icons, base);
         for (const [value, kase] of Object.entries(entry.variants?.cases ?? {})) {
           codeValues(kase, icons, [...base, 'variants', 'cases', value]);
+        }
+      }
+    });
+  });
+}
+
+/** Before `SPEC_ROWS_ICONS_FORMAT_VERSION`, `rows` of a `code` section (the base or a `variants` case) is `only allowed with formatVersion 42`. */
+function checkNoRows(
+  layers: readonly {
+    annotationTypes: readonly { code?: Record<string, z.infer<typeof codeEntryShape>> }[];
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  layers.forEach((layer, li) => {
+    layer.annotationTypes.forEach((type, ti) => {
+      for (const [platform, entry] of Object.entries(type.code ?? {})) {
+        const at = ['layers', li, 'annotationTypes', ti, 'code', platform];
+        if (entry.rows !== undefined)
+          addSpecIssue(ctx, [...at, 'rows'], onlyFormat(SPEC_ROWS_ICONS_FORMAT_VERSION));
+        for (const [value, kase] of Object.entries(entry.variants?.cases ?? {})) {
+          if (kase.rows !== undefined) {
+            addSpecIssue(
+              ctx,
+              [...at, 'variants', 'cases', value, 'rows'],
+              onlyFormat(SPEC_ROWS_ICONS_FORMAT_VERSION),
+            );
+          }
         }
       }
     });
@@ -4220,9 +4430,10 @@ export const specSchema = z
     if (spec.formatVersion < SPEC_FIELD_RESOURCES_FORMAT_VERSION) {
       checkNoFieldResources(spec.layers, ctx);
     }
-    // v42: `values` on an `icon` field. Before it, an error at the exact path.
+    // v42: `values` on an `icon` field and `code.<platform>.rows`. Before it, an error at the exact path.
     if (spec.formatVersion < SPEC_ROWS_ICONS_FORMAT_VERSION) {
       checkNoIconValues(spec.layers, ctx);
+      checkNoRows(spec.layers, ctx);
     }
     // v11: clauses, `groups`, roles and external document. Before it, an error at the exact path.
     if (spec.formatVersion < 11) checkNoV11Keys(spec, ctx);

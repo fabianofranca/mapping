@@ -133,6 +133,13 @@ export const specMessages = {
   'spec.notInOptionsOf': '"{value}" is not in the options of "{field}"',
   'spec.variantsNoCases': 'declare at least one case',
   'spec.variantsEmptyCase': 'empty case: declare symbol, path, params, values or notes',
+  // `code.<platform>.rows` (`SPEC_ROWS_ICONS_FORMAT_VERSION`)
+  'spec.rowsNotTable': '"{key}" is not a table field',
+  'spec.rowsNotColumn': '"{key}" is not a column of "{table}"',
+  'spec.rowsOneOf': 'declare exactly one of symbol or map',
+  'spec.rowsValuesNotEnum': '"{key}" must be an enum or icon column of the table',
+  'spec.rowsMapSame': 'the key and value columns of a map must be two different columns',
+  'spec.rowsMapOnlySymbol': 'only allowed with symbol, not with map',
   // Examples
   'spec.exampleValueShape':
     'must be text, a number or null (or a list of rows in a table field, or an object in an object field)',

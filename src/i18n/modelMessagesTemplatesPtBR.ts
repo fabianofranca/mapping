@@ -1233,4 +1233,11 @@ export const templatePtBR: {
     'o campo "{key}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
   'model.versions.columnEnumToIcon':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
+  'model.spec.rowsNotTable': '"{key}" não é um campo de tabela',
+  'model.spec.rowsNotColumn': '"{key}" não é uma coluna de "{table}"',
+  'model.spec.rowsOneOf': 'declare exatamente um entre symbol e map',
+  'model.spec.rowsValuesNotEnum': '"{key}" deve ser uma coluna enum ou ícone da tabela',
+  'model.spec.rowsMapSame':
+    'as colunas de chave e de valor de um map devem ser duas colunas diferentes',
+  'model.spec.rowsMapOnlySymbol': 'só é permitido com symbol, não com map',
 };

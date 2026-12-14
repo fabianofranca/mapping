@@ -1,5 +1,5 @@
 import { applyFormat, interpretsParamTargets, paramTarget } from './codeParams';
-import type { SpecCode, SpecField } from './spec';
+import type { SpecCode, SpecColumn, SpecField, SpecRowCode } from './spec';
 import type { JsonValue } from './types';
 
 // The arguments of a code call (`codeBlueprint`): the `params` of the `code` applied to the
@@ -101,4 +101,95 @@ export function blueprintParams(
     if (raw !== undefined) builder.add(field, raw, valueOf(field));
   }
   return builder.out;
+}
+
+/** An `enum` or `icon` cell translated by the row code's `values` (an untranslated one is passed as is). */
+function translatedCell(
+  column: SpecColumn,
+  cell: JsonValue,
+  row: SpecRowCode,
+): JsonValue {
+  if ((column.type !== 'enum' && column.type !== 'icon') || typeof cell !== 'string') {
+    return cell;
+  }
+  const translations = row.values?.[column.key];
+  return translations !== undefined && Object.hasOwn(translations, cell)
+    ? (translations[cell] ?? cell)
+    : cell;
+}
+
+/** A cell of a row: translated by the row code's `values`, then passed through its `formats` template. */
+function rowCell(
+  column: SpecColumn,
+  cell: JsonValue | undefined,
+  row: SpecRowCode,
+): JsonValue {
+  const value = translatedCell(column, cell ?? null, row);
+  const format = row.formats?.[column.key];
+  return format === undefined ||
+    value === null ||
+    typeof value === 'object' ||
+    value === ''
+    ? value
+    : applyFormat(format, value);
+}
+
+/** A cell with something to pass: not empty text and not `null` (an empty list or object stays, as `mappingValue` gives it). */
+function filled(value: JsonValue): boolean {
+  return value !== null && value !== '';
+}
+
+/** The row as the call of the constructor: `{ call, args }`, one argument per column of `params` that is filled in, in the table's column order. */
+function rowCall(
+  columns: readonly SpecColumn[],
+  mapped: Readonly<Record<string, JsonValue>>,
+  row: SpecRowCode,
+): JsonValue {
+  const params = row.params ?? {};
+  const args: JsonValue[] = [];
+  for (const column of columns) {
+    const name = Object.hasOwn(params, column.key) ? params[column.key] : undefined;
+    if (name === undefined) continue;
+    const value = rowCell(column, mapped[column.key], row);
+    if (filled(value)) args.push({ key: column.key, name, value });
+  }
+  return { call: row.symbol ?? '', args };
+}
+
+/** The rows as a map `{ key cell: value cell }`: a row with an empty key is left out and, for a repeated key, the first one wins. */
+function rowsMap(
+  columns: readonly SpecColumn[],
+  rows: readonly Readonly<Record<string, JsonValue>>[],
+  map: { readonly key: string; readonly value: string },
+  row: SpecRowCode,
+): JsonValue {
+  const byKey = columns.find((c) => c.key === map.key);
+  const byValue = columns.find((c) => c.key === map.value);
+  const out = new Map<string, JsonValue>();
+  if (byKey === undefined || byValue === undefined) return {};
+  for (const mapped of rows) {
+    const key = rowCell(byKey, mapped[map.key], row);
+    if (!filled(key) || typeof key === 'object') continue;
+    const text = String(key);
+    if (!out.has(text)) out.set(text, rowCell(byValue, mapped[map.value], row));
+  }
+  return Object.fromEntries(out);
+}
+
+/**
+ * The argument of a `table` field with `code.<platform>.rows` (`SPEC_ROWS_ICONS_FORMAT_VERSION`): the list of rows as
+ * calls of the row constructor (`{ call, args: [{ key, name, value }] }`, in row order), or, with a `map`, the object
+ * `{ key cell: value cell }`. `mapped` is the field's rows as `codeBlueprint` reads them (an object by column key).
+ */
+export function rowsArgument(
+  columns: readonly SpecColumn[],
+  mapped: readonly JsonValue[],
+  row: SpecRowCode,
+): JsonValue {
+  const rows = mapped.filter(
+    (m): m is Record<string, JsonValue> =>
+      typeof m === 'object' && m !== null && !Array.isArray(m),
+  );
+  if (row.map !== undefined) return rowsMap(columns, rows, row.map, row);
+  return rows.map((m) => rowCall(columns, m, row));
 }
