@@ -1418,7 +1418,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     target: SwitchTargetRef,
     choice: SwitchChoice,
   ): Promise<SwitchOutcome> => {
-    if (switchRunning) return { status: 'busy' };
+    if (switchRunning || discardRunning) return { status: 'busy' };
     switchRunning = true;
     committedBySwitch = false;
     try {

@@ -1443,6 +1443,24 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
     expect(calls).toEqual(['suspend', 'reopen']);
   });
 
+  it('a branch switch while a Discard is running answers busy', async () => {
+    const { s, other } = await branchedWithProject();
+    const { history } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    await history.prepareMerge({
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    });
+    const first = history.discardMerge();
+    expect(await history.switchBranch({ kind: 'local', name: 'other' }, {})).toEqual({
+      status: 'busy',
+    });
+    expect(await first).toEqual({ status: 'discarded' });
+  });
+
   it('asks the handle the writes go through, not only the stored one, and writes nothing when it refuses', async () => {
     const { s, other } = await branched();
     let requests = 0;

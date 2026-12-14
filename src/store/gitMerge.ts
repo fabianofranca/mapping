@@ -1311,6 +1311,22 @@ async function finishDiscard(
   return done.ok ? { status: 'discarded' } : { status: 'refused', refusal: done.refusal };
 }
 
+/**
+ * `finishDiscard` for a Discard whose files are already written: a throw becomes the `error` outcome,
+ * because a throw would resume the old session (which holds the merged project) instead of reopening.
+ */
+async function finishDiscardCaught(
+  env: MergeEnv,
+  hooks: MergeHooks,
+): Promise<DiscardMergeOutcome> {
+  try {
+    return await finishDiscard(env, hooks);
+  } catch (error) {
+    reportError('history.mergeDiscard', error);
+    return { status: 'error' };
+  }
+}
+
 /** The merge in progress, when it is the app's own, with `HEAD`'s hash; else the outcome that ends Discard. */
 async function ownMerge(env: MergeEnv): Promise<
   | {
@@ -1402,7 +1418,7 @@ async function discardWithProject(
       const restored = await restoreTree(env, plan, hooks);
       if (!restored.ok) return { status: 'refused', refusal: restored.refusal } as const;
       written = true;
-      return finishDiscard(env, hooks);
+      return finishDiscardCaught(env, hooks);
     },
     () => written,
   );

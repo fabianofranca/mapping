@@ -1791,6 +1791,23 @@ describe('discardMerge, decision 31', () => {
     );
   });
 
+  it('a step that throws after the files were written reopens the project and answers error, never resuming the stale session', async () => {
+    const b = build(CONFLICT_MERGE);
+    const { harness } = await prepared(b);
+    await toDisk(b, harness);
+    const copy = await b.fixture.toMemory();
+    const failing = harnessOf(copy);
+    failing.created.push(harness.created[0] as Proposal);
+    const outcome = await discardMerge(envOf(copy, [PROJECT]), failing.deps, {
+      // An I/O error while `MERGE_*` are removed, after the working tree was restored.
+      write: (step) => {
+        if (step === 'merge-mode') throw new Error('disk error');
+      },
+    });
+    expect(outcome).toEqual({ status: 'error' });
+    expect(failing.events).toEqual(['remove-proposal', 'suspend', 'reopen']);
+  });
+
   it('a reopen that throws closes the project; the merge is discarded all the same', async () => {
     const b = build(CONFLICT_MERGE);
     const { harness } = await prepared(b);
