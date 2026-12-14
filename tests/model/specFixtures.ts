@@ -13,6 +13,7 @@ import {
   setFieldValue,
   setPlatformRepo,
   setTableCell,
+  setTableCells,
   serialize,
   specFiles,
   type JsonValue,
@@ -372,4 +373,22 @@ export function legacyCodeFiles(p: Project = codeProject()): {
   const specs = specFiles(p);
   specs.set('specs/sdui.json', legacySduiText());
   return { text, specs };
+}
+
+/** The table `key` of the annotation `id` filled with the rows (`_id` and the cells; a `null` cell stays empty). */
+export function withRows(
+  p: Project,
+  id: string,
+  key: string,
+  rows: Record<string, JsonValue>[],
+): Project {
+  let next = p;
+  for (const { _id, ...cells } of rows) {
+    next = addTableRow(next, id, key, _id as string);
+    const filled = Object.fromEntries(
+      Object.entries(cells).filter(([, value]) => value !== null && value !== ''),
+    );
+    next = setTableCells(next, id, key, _id as string, filled);
+  }
+  return next;
 }

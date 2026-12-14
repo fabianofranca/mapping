@@ -335,7 +335,7 @@ export const templatePtBR: {
   'model.spec.notInOptionsOf': '"{value}" não está nas options de "{field}"',
   'model.spec.variantsNoCases': 'declare ao menos um caso',
   'model.spec.variantsEmptyCase':
-    'caso vazio: declare symbol, path, params, values ou notes',
+    'caso vazio: declare symbol, path, params, values, rows ou notes',
   'model.spec.exampleValueShape':
     'deve ser texto, número ou null (ou uma lista de linhas num campo table, ou um objeto num campo object)',
   'model.spec.exampleNameRepeated': 'nome "{name}" repetido',
@@ -1235,4 +1235,11 @@ export const templatePtBR: {
     'o campo "{key}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
   'model.versions.columnEnumToIcon':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" passou de enum a ícone; os valores guardados continuam como estão',
+  'model.spec.rowsNotTable': '"{key}" não é um campo de tabela',
+  'model.spec.rowsNotColumn': '"{key}" não é uma coluna de "{table}"',
+  'model.spec.rowsOneOf': 'declare exatamente um entre symbol e map',
+  'model.spec.rowsValuesNotEnum': '"{key}" deve ser uma coluna enum ou ícone da tabela',
+  'model.spec.rowsMapSame':
+    'as colunas de chave e de valor de um map devem ser duas colunas diferentes',
+  'model.spec.rowsMapOnlySymbol': 'só é permitido com symbol, não com map',
 };

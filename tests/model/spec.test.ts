@@ -780,6 +780,7 @@ describe('zod × JSON Schema consistency (formatVersion 2)', () => {
       'notes',
       'params',
       'path',
+      'rows',
       'signature',
       'slots',
       'symbol',

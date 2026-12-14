@@ -2044,6 +2044,13 @@
             }
           }
         },
+        "rows": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/codeRow"
+          },
+          "description": "formatVersion 42: table field key → what creates each row of the table: a constructor (symbol) or a key/value map. In an earlier version it is an error; a variants case adds or replaces the entry per table key."
+        },
         "notes": {
           "type": "string"
         },
@@ -2286,11 +2293,72 @@
         }
       }
     },
+    "codeRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "formatVersion 42: the code of the rows of a table field. Exactly one of symbol (a constructor called once per row) and map (the table is a key/value map). params, values, and formats are keyed by the table's columns; values only on enum or icon columns.",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![A-Za-z]:)(?!/)(?!.*(^|/)\\.{1,2}(/|$))(?!.*//)(?!.*/$)[^\\u0000-\\u001f\\u007f\\\\]+$",
+          "description": "File that defines the symbol, relative to the root of the platform's repository (no line)."
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Column key → parameter name in the row's call. Only with symbol."
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "Column key of an enum or icon column → (value in the mapping → value in the code)."
+        },
+        "formats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\{value\\}"
+          },
+          "description": "Column key → value template, with {value}."
+        },
+        "map": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "value"],
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "The table is a map: the column that gives each entry's key and the column that gives its value (two different columns of the table). Only without symbol."
+        }
+      }
+    },
     "codeCase": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
-      "description": "formatVersion 9: what changes for this variant value. symbol, path, notes, signature, and ignore replace those of the base; params, values, calls, and formats are added to those of the base, key by key.",
+      "description": "formatVersion 9: what changes for this variant value. symbol, path, notes, signature, and ignore replace those of the base; params, values, rows, calls, and formats are added to those of the base, key by key.",
       "properties": {
         "symbol": {
           "type": "string",
@@ -2317,6 +2385,13 @@
               "minLength": 1
             }
           }
+        },
+        "rows": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/codeRow"
+          },
+          "description": "formatVersion 42: table field key → what creates each row of the table: a constructor (symbol) or a key/value map. In an earlier version it is an error; a variants case adds or replaces the entry per table key."
         },
         "notes": {
           "type": "string"
