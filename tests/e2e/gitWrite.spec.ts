@@ -180,6 +180,10 @@ test('a merge with one conflict: prepare, decide, apply and commit', async ({ pa
     const doc = gitOn(dir, 'show', 'HEAD:projeto/mapping.json');
     expect(doc).toContain('Entrance');
     expect(doc).toContain('Window');
+    // Concluding removed the merge proposal before the commit: it never enters the repository (RV9, D10).
+    expect(gitOn(dir, 'ls-tree', '-r', '--name-only', 'HEAD')).not.toContain(
+      'proposals/',
+    );
   });
   await expect(page.locator('[data-merge-in-progress]')).toHaveCount(0);
 });

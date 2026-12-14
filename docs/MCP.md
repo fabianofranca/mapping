@@ -104,6 +104,8 @@ Every tool that takes an item (`ref`) accepts the full reference, just `m/3f2a9c
 
 Responses are compact JSON, always with the `mapping://` references of the items.
 
+_RV9 (stage #5229): the hints of a merge proposal no longer count the proposal folder among what `git add` takes (the app removes it when the review ends, and **Conclude merge…** leaves no proposal in the merge commit); no tool or format changes, the MCP stays 0.128.0._
+
 _RV7 (stage #5229): `get_proposal` and `get_proposal_review` show a merge proposal's edited decision as `edited: true` with `editedValue` (proposal `formatVersion` 21, written only by the app's merge review); the MCP stays 0.128.0 (minor for the stage)._
 
 _RV2 (stage #5229): the review's change lists show one entry per item (`src/model/reviewEntries.ts`); no tool or format changes, the MCP raises to 0.128.0 (minor) for the stage._
@@ -822,7 +824,7 @@ A minor (provisional): new operations, one new `style` argument and new fields i
 
 A patch: no new tool, operation or argument; the schema, the proposal and the other formats do not change.
 
-- **The merge proposal hints name the project folder** (PE1). The `get_proposal_review` hint of a merge proposal (open, applied, withdrawn or superseded) and the hint of the `merge-proposal` refusal of `revise_proposal` say `git add <the project folder's absolute real path>` (the merged `mapping.json`, the proposal folder and the files the merge copied) and a commit, no longer `git add mapping.json`: the path works from any folder inside the repository.
+- **The merge proposal hints name the project folder** (PE1). The `get_proposal_review` hint of a merge proposal (open, applied, withdrawn or superseded) and the hint of the `merge-proposal` refusal of `revise_proposal` say `git add <the project folder's absolute real path>` (the merged `mapping.json` and the files the merge copied; the app removes the proposal folder when the review ends) and a commit, no longer `git add mapping.json`: the path works from any folder inside the repository.
 - **`propose_changes` does not supersede a merge proposal.** `supersedes` naming a merge proposal (`merge` in `get_proposal`), whatever its status, answers `merge-proposal` ("a merge proposal is reviewed by the person; it is not superseded") before the batch runs: nothing is written and the merge proposal is untouched. Before this, the call was accepted and the person's pending review became `superseded`. The `supersedes` argument description says so; `withdraw_proposal` is unchanged.
 - **The merge driver says there is no common base.** When both branches created the same `mapping.json` the driver gets an empty base (`%O`); it stops with `mapping-merge: <path>: no common base (both branches created this file); ours stays` (exit 1, `%A` untouched, no proposal) instead of "base is not valid JSON".
 - **The `revise_proposal` description names `operationsFile`** (the path of a `.json` file with the same array, in a root or a scratch folder). The input schema does not change.

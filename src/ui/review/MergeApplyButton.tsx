@@ -18,20 +18,17 @@ export function MergeApplyButton({
   undecided,
   apply,
   view,
-  onApplied,
 }: {
   /** How many conflicts have no decision yet. */
   readonly undecided: number;
   /** The usual apply (or conclude): `true` when it went through. */
   readonly apply: () => Promise<boolean>;
   readonly view: ApplyView;
-  /** After the apply: the bar opens the commit dialog (the button itself goes once the proposal closes). */
-  readonly onApplied: () => void;
 }) {
   const decided = undecided === 0;
   const tooltip = decided ? view.tooltip : t('review.applyCommitUndecided');
   const click = (): void => {
-    void apply().then((done) => done && onApplied());
+    void apply();
   };
   return (
     <Button

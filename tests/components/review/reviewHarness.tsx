@@ -13,6 +13,10 @@ import { AT, propose } from '../../model/proposalFixtures';
 import { installFakeCanvas } from '../../canvas/harness';
 import { openHarness, type HarnessOptions } from '../../store/proposalHarness';
 import { projectWithLayer } from '../../support/projectWithLayer';
+import {
+  MergeCommitHost,
+  mergeCommitRequested,
+} from '../../../src/ui/review/MergeCommitHost';
 
 /**
  * Real session over an in-memory folder with proposals (the same as
@@ -76,8 +80,12 @@ export function renderInEditor(
   children: ComponentChildren,
   { form = true }: { readonly form?: boolean } = {},
 ) {
+  mergeCommitRequested.value = null;
   const view = render(
-    <EditorContext.Provider value={h.context}>{children}</EditorContext.Provider>,
+    <EditorContext.Provider value={h.context}>
+      {children}
+      <MergeCommitHost />
+    </EditorContext.Provider>,
   );
   // The Details of an item start with the summary; most tests look at the form's markers.
   if (form) openAllFields();
