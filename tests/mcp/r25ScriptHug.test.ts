@@ -1,6 +1,6 @@
 import { cpSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildR25Library } from '../support/r25Libraries';
 import { acceptAllAndApply, propose, readProject } from './proposalSupport';
 import {
@@ -27,6 +27,11 @@ import {
 
 // R25.126 to R25.135 of the manual script R25 as tests: R3's tooltip and $anchor.*, the chip hug library, HC5.
 // Split from r25Script.test.ts (stage #4717); the shared helpers live in r25ScriptSupport.ts.
+
+// The cases build the R25 library and plan through the MCP: under coverage, idle, on 4 CPUs (2026-12-14)
+// R25.135 takes 17.3 s, R25.131 14.7 s and R25.134 9.9 s, so a loaded CI runner passes the 30 s default
+// (R25.135 failed with "Test timed out in 30000ms" in 5 CI runs, #5247). 90 s is R25.130's own limit.
+vi.setConfig({ testTimeout: 90_000 });
 
 beforeAll(startR25Server, 60_000);
 

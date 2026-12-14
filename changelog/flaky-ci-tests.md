@@ -2,4 +2,4 @@
 
 ## Corrigido
 
-- Pending: the phase adds its item here.
+- The R25 hug cases (R25.126 to R25.135) and the zoomed-in first-frame case of `lazyNodes` no longer go red on a loaded CI runner: the R25 file has a 90 s timeout and the first-frame check compares the zoomed-in frame with the Fit all one of the same run.
