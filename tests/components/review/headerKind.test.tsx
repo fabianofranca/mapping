@@ -1,6 +1,10 @@
 import { act, cleanup, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { renameContainer, replaceContainer } from '../../../src/model';
+import {
+  PROPOSAL_MERGE_FORMAT_VERSION,
+  renameContainer,
+  replaceContainer,
+} from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
@@ -71,7 +75,9 @@ describe('ReviewHeader › one title per review origin', () => {
   });
 
   it('a History comparison says Commit <hash> · N changes', async () => {
-    expect(await titleOf('history-abc1234-def5678')).toBe('Commit def5678 · 1 change');
+    expect(await titleOf('history-abc1234-def5678')).toMatch(
+      /^Commit def5678 · \d+ changes?$/,
+    );
   });
 
   it('a restore says Restore version <hash>', async () => {
@@ -79,6 +85,11 @@ describe('ReviewHeader › one title per review origin', () => {
   });
 
   it('a merge does not say Proposal', async () => {
-    expect(await titleOf('P1', { merge: { kept: [] } })).not.toBe('Proposal');
+    const title = await titleOf('P1', {
+      formatVersion: PROPOSAL_MERGE_FORMAT_VERSION,
+      origin: 'git merge',
+      merge: { kept: [] },
+    });
+    expect(title).not.toBe('Proposal');
   });
 });

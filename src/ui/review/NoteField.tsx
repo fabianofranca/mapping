@@ -162,7 +162,16 @@ export function useNotesAllowed(): boolean {
 }
 
 /** The target's notes (and a new field, if `show`); nothing if there is nothing to show. */
-export function NoteField({
+export function NoteField(props: NoteFieldProps) {
+  return useNotesAllowed() ? <NoteFieldBody {...props} /> : null;
+}
+
+/** `onNote` where notes exist, nothing where they do not (a merge, a restore, a History comparison). */
+export function useNoteAction(onNote: () => void): (() => void) | undefined {
+  return useNotesAllowed() ? onNote : undefined;
+}
+
+function NoteFieldBody({
   target,
   show,
   focusSeq,
@@ -171,9 +180,8 @@ export function NoteField({
 }: NoteFieldProps) {
   const { review } = useEditor();
   const decidable = useDecidable();
-  const allowed = useNotesAllowed();
   const notes = review.derived.notes.value.get(reviewKey(target)) ?? [];
-  if (!decidable || !allowed) return null;
+  if (!decidable) return null;
   const open = review.derived.proposal.value?.status === 'open';
   if (notes.length === 0 && !(show && open)) return null;
   const list: readonly (ProposalNote | null)[] = notes.length > 0 ? notes : [null];

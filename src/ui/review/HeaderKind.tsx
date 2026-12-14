@@ -4,6 +4,7 @@ import { useEditor } from '../EditorContext';
 import { isCommitTarget } from '../history/changesRows';
 import { useProjectHistory } from '../history/useMergeInProgress';
 import type { HeaderVariant } from './ReviewHeader';
+import type { ReviewOrigin } from './reviewOrigin';
 import { useReviewOrigin } from './useReview';
 
 // The title of the review header (stage #5229, RV1, D1, D18 and D19): what the review is called by where
@@ -15,33 +16,40 @@ const SHORT = 7;
 const HISTORY_ID = /^history-([^-]+)-([^-]+)$/;
 const RESTORE_ID = /^restore-([0-9a-f]+)/;
 
+function historyCommitText(b: string, count: number): string {
+  const key =
+    count === 1 ? 'review.header.origin.historyOne' : 'review.header.origin.history';
+  return t(key, { hash: b, count });
+}
+
+function historyPairText(a: string, b: string, count: number): string {
+  const key =
+    count === 1
+      ? 'review.header.origin.historyPairOne'
+      : 'review.header.origin.historyPair';
+  return t(key, { a, b, count });
+}
+
+function historyWorkingText(count: number): string {
+  const key =
+    count === 1
+      ? 'review.header.origin.historyWorkingOne'
+      : 'review.header.origin.historyWorking';
+  return t(key, { count });
+}
+
 function historyText(id: string, count: number, target: HistoryTarget | null): string {
   const match = HISTORY_ID.exec(id);
   const a = match?.[1] ?? '';
   const b = match?.[2] ?? id;
-  const one = count === 1;
-  if (b === 'working') {
-    return t(
-      one
-        ? 'review.header.origin.historyWorkingOne'
-        : 'review.header.origin.historyWorking',
-      { count },
-    );
-  }
-  if (target === null || isCommitTarget(target)) {
-    return t(one ? 'review.header.origin.historyOne' : 'review.header.origin.history', {
-      hash: b,
-      count,
-    });
-  }
-  return t(
-    one ? 'review.header.origin.historyPairOne' : 'review.header.origin.historyPair',
-    {
-      a,
-      b,
-      count,
-    },
-  );
+  if (b === 'working') return historyWorkingText(count);
+  if (target === null || isCommitTarget(target)) return historyCommitText(b, count);
+  return historyPairText(a, b, count);
+}
+
+function mergeLabel(merge: { branchLabel: string; subject: string; mergeHead: string }) {
+  const plain = merge.branchLabel === '' || merge.branchLabel === merge.subject;
+  return plain ? merge.mergeHead.slice(0, SHORT) : merge.branchLabel;
 }
 
 /** The merge's two names (D19): theirs from `MERGE_MSG` (else `MERGE_HEAD`), ours from the current branch (else `HEAD`). */
@@ -50,12 +58,37 @@ function useMergeNames(): { readonly theirs: string; readonly ours: string } | n
   const merge = history?.mergeInProgress.value ?? null;
   const branch = history?.branch.value ?? null;
   if (merge === null || branch === null) return null;
-  const theirs =
-    merge.branchLabel === '' || merge.branchLabel === merge.subject
-      ? merge.mergeHead.slice(0, SHORT)
-      : merge.branchLabel;
-  const ours = branch.name ?? (branch.hash ?? '').slice(0, SHORT);
-  return { theirs, ours };
+  return {
+    theirs: mergeLabel(merge),
+    ours: branch.name ?? (branch.hash ?? '').slice(0, SHORT),
+  };
+}
+
+function MergeKind() {
+  const names = useMergeNames();
+  return (
+    <>{names === null ? t('review.merge.tag') : t('review.header.origin.merge', names)}</>
+  );
+}
+
+function OriginKind({
+  origin,
+  count,
+}: {
+  readonly origin: ReviewOrigin;
+  readonly count: number;
+}) {
+  const { review, open } = useEditor();
+  const id = review.derived.proposal.value?.id ?? '';
+  if (origin === 'history') {
+    return <>{historyText(id, count, open.history?.target ?? null)}</>;
+  }
+  if (origin === 'restore') {
+    return (
+      <>{t('review.header.origin.restore', { hash: RESTORE_ID.exec(id)?.[1] ?? id })}</>
+    );
+  }
+  return <MergeKind />;
 }
 
 /** The header's kind text: the variant's label, or the origin's own title at the proposal level. */
@@ -68,22 +101,8 @@ export function HeaderKind({
   readonly count: number;
 }) {
   const origin = useReviewOrigin();
-  const { review, open } = useEditor();
-  const mergeNames = useMergeNames();
   if (variant !== 'proposal' || origin === 'agent') {
     return <>{t(`review.header.kind.${variant}`)}</>;
   }
-  const id = review.derived.proposal.value?.id ?? '';
-  if (origin === 'history') {
-    return <>{historyText(id, count, open.history?.target ?? null)}</>;
-  }
-  if (origin === 'restore') {
-    const hash = RESTORE_ID.exec(id)?.[1] ?? id;
-    return <>{t('review.header.origin.restore', { hash })}</>;
-  }
-  return mergeNames === null ? (
-    <>{t('review.merge.tag')}</>
-  ) : (
-    <>{t('review.header.origin.merge', mergeNames)}</>
-  );
+  return <OriginKind origin={origin} count={count} />;
 }

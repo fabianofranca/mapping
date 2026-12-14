@@ -68,6 +68,24 @@ const rowOf = (changeId: string): HTMLElement => {
 const changeRows = () => [...document.querySelectorAll<HTMLElement>('[data-change]')];
 const tree = () => screen.getByRole('tree');
 
+// Stage #5229, RV1 (D18): the created badge says "New in this commit" only for a single commit.
+describe('the created badge', () => {
+  const badges = () =>
+    [...document.querySelectorAll('[data-changes-new]')].map((n) => n.textContent);
+
+  it('says New in this commit for a single commit', async () => {
+    await mount(scenario());
+    expect(badges().length).toBeGreaterThan(0);
+    expect(new Set(badges())).toEqual(new Set(['New in this commit']));
+  });
+
+  it('says New for a pair of commits', async () => {
+    await mount(scenario(), PAIR_TARGET);
+    expect(badges().length).toBeGreaterThan(0);
+    expect(new Set(badges())).toEqual(new Set(['New']));
+  });
+});
+
 describe('the header and the groups', () => {
   it('says the total, what is compared and the counts by kind', async () => {
     const made = scenario();

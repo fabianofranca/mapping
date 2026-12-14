@@ -598,6 +598,19 @@ interface ReviewHeaderProps {
   readonly whole?: Change | null;
 }
 
+/** "N changes", except where the History title already says it (the proposal level of a History view). */
+function ChangesCount({
+  variant,
+  count,
+}: {
+  readonly variant: HeaderVariant;
+  readonly count: number;
+}) {
+  const origin = useReviewOrigin();
+  if (variant === 'proposal' && origin === 'history') return null;
+  return <span class="muted">{t('review.panel.changes', { count })}</span>;
+}
+
 /**
  * The card of a history session (a read-only synthetic proposal): what is selected and how many
  * changes it holds, with no decision, count of decisions, note or exit.
@@ -605,7 +618,6 @@ interface ReviewHeaderProps {
 function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
-  const origin = useReviewOrigin();
   const d = review.derived;
   const tree = d.tree.value;
   const p = d.proposal.value;
@@ -623,9 +635,7 @@ function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
         <b>
           <HeaderKind variant={variant} count={ids.length} />
         </b>
-        {!(variant === 'proposal' && origin === 'history') && (
-          <span class="muted">{t('review.panel.changes', { count: ids.length })}</span>
-        )}
+        <ChangesCount variant={variant} count={ids.length} />
       </div>
       {whole?.kind === 'create' && target.level !== 'proposal' && (
         <CreationInfo names={names} target={target} ids={ids} />
