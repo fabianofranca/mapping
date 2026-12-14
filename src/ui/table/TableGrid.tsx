@@ -22,7 +22,7 @@ import {
   type TableWidthScope,
 } from '../../store/tableColumns';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
-import { Button, Choice, TextField } from '../controls';
+import { Button, Choice, IconButton, TextField } from '../controls';
 import {
   useDetailsExtension,
   type DetailsExtension,
@@ -34,6 +34,7 @@ import { useFocusRequest } from '../focus';
 import { Icon } from '../icons';
 import { gripAt, isGrip } from '../KeyValueGrid';
 import { moveKeyDelta, useRowDrag } from '../rowDrag';
+import { ChangeBadge } from '../review/ChangeBadge';
 import { refButtonName } from '../typedText';
 import {
   canvasMeasure,
@@ -319,15 +320,19 @@ export function TableGrid(props: TableGridProps) {
           ref={grid}
         >
           <GridHead ctx={ctx} widths={widths} />
-          {rows.map((row, index) => (
-            <GridRow
-              key={row._id}
-              ctx={ctx}
-              row={row}
-              index={index}
-              number={numbers[index] ?? index + 1}
-            />
-          ))}
+          {listedRows(rows, extra).map((item) =>
+            item.removed ? (
+              <RemovedRow key={`removed:${item.row._id}`} ctx={ctx} row={item.row} />
+            ) : (
+              <GridRow
+                key={item.row._id}
+                ctx={ctx}
+                row={item.row}
+                index={item.index}
+                number={numbers[item.index] ?? item.index + 1}
+              />
+            ),
+          )}
         </div>
       )}
       {confirm && (
@@ -463,6 +468,51 @@ function rowClass(dragging: boolean, added: boolean, section: boolean): string {
   return added ? `${base} is-added` : base;
 }
 
+type ListedRow =
+  | { readonly removed: false; readonly row: TableRow; readonly index: number }
+  | { readonly removed: true; readonly row: TableRow };
+
+/** The shown rows with the removed ones (a review) back in the place they had; `index` is the position among the shown rows. */
+function listedRows(
+  rows: readonly TableRow[],
+  extra: TableRowsExtra | null,
+): ListedRow[] {
+  const result: ListedRow[] = rows.map((row, index) => ({ removed: false, row, index }));
+  const removed = extra?.removedRows ?? [];
+  for (const r of [...removed].sort((a, b) => a.index - b.index)) {
+    result.splice(Math.min(r.index, result.length), 0, { removed: true, row: r.row });
+  }
+  return result;
+}
+
+/** A row that left (stage #5229, RV4, D24): struck through with "Removed", where it was; nothing in it edits. */
+function RemovedRow({ ctx, row }: { readonly ctx: GridContext; readonly row: TableRow }) {
+  const { field } = ctx.props;
+  return (
+    <div class="grid-row is-removed" role="row" data-removed-row={row._id}>
+      <span class="grid-cell grid-cell-grip" role="cell" />
+      <span class="grid-cell grid-cell-num" role="cell">
+        <ChangeBadge kind="removed" />
+        <del class="grid-row-title">{rowNameOf(field, row, 0)}</del>
+      </span>
+      {valueColumnsOf(ctx.props).map((column) => (
+        <span key={column.key} class="grid-cell grid-cell-value" role="cell">
+          <del class="grid-cell-text">{removedCellText(row[column.key])}</del>
+        </span>
+      ))}
+      {ctx.props.subTables?.map((s) => (
+        <span key={s.key} class="grid-cell grid-cell-sub" role="cell" />
+      ))}
+      <span class="grid-cell grid-cell-menu" role="cell" />
+    </div>
+  );
+}
+
+function removedCellText(value: JsonValue | undefined): string {
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 function GridRow({
   ctx,
   row,
@@ -566,7 +616,7 @@ function RowNumber({
           aria-label={ctx.extra?.addedLabel}
           title={ctx.extra?.addedLabel}
         >
-          <Icon name="plus" />
+          <ChangeBadge kind="new" />
         </span>
       )}
       <span class="grid-row-index">{number}</span>
@@ -650,17 +700,72 @@ function ValueCell({
   const issue = cellIssue?.(row, column.key);
   const label = `${fieldLabel(column)} (${name})`;
   return (
-    <span
-      class="grid-cell grid-cell-value"
-      data-cell-value=""
-      role="cell"
-      data-focus={`${ctx.props.rootKey ?? field.key}:${row._id}:${column.key}`}
+    <ChangedCell
+      previous={ctx.extra?.changedCells?.get(row._id)?.get(column.key)}
+      label={label}
+      focusKey={`${ctx.props.rootKey ?? field.key}:${row._id}:${column.key}`}
     >
       <span class="grid-cell-label" aria-hidden="true">
         {fieldLabel(column)}
         {column.required ? t('typed.requiredMark') : ''}
       </span>
       <ValueEditor ctx={ctx} row={row} column={column} label={label} issue={issue} />
+    </ChangedCell>
+  );
+}
+
+/**
+ * The cell's frame. In a review a changed cell (`previous` is its text before) has the warning background and its
+ * previous value opens on a click, struck through (stage #5229, RV4, D24).
+ */
+function ChangedCell({
+  previous,
+  label,
+  focusKey,
+  children,
+}: {
+  readonly previous: string | undefined;
+  readonly label: string;
+  readonly focusKey: string;
+  readonly children: ComponentChildren;
+}) {
+  const [open, setOpen] = useState(false);
+  const changed = previous !== undefined;
+  return (
+    <span
+      class={
+        changed ? 'grid-cell grid-cell-value is-changed' : 'grid-cell grid-cell-value'
+      }
+      data-cell-value=""
+      role="cell"
+      data-focus={focusKey}
+      onClick={
+        changed
+          ? (e) => {
+              // The panel and any control keep their own clicks.
+              const own = e.target instanceof Element ? e.target : null;
+              if (!own?.closest('[data-field-change-panel], button, a'))
+                setOpen((v) => !v);
+            }
+          : undefined
+      }
+    >
+      {children}
+      {changed && (
+        <IconButton
+          icon={open ? 'chevronDown' : 'chevronRight'}
+          size="sm"
+          label={t('review.fieldChange.toggle', { field: label })}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        />
+      )}
+      {changed && open && (
+        <p class="field-change-panel field-change-before" data-field-change-panel="">
+          <span class="field-change-label">{t('review.fieldChange.before')}</span>{' '}
+          <del>{previous}</del>
+        </p>
+      )}
     </span>
   );
 }

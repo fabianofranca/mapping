@@ -84,3 +84,17 @@ describe('object field in the review', () => {
     ).toHaveLength(0);
   });
 });
+
+describe('"Only changed" with an object field (RV4, D5)', () => {
+  it('keeps the object whose subfield changed and hides the unchanged top-level fields', async () => {
+    const base = objectProject();
+    const after = setFieldValue(base, 'A', ['variant', 'label'], 'Changed');
+    await openPanel(base, after);
+    expect(screen.getByText('title', { selector: '.props-label' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Only changed' }));
+    // The change is recorded on the top-level `variant`: it stays with its subfields.
+    expect(screen.getByText('label', { selector: '.props-label' })).toBeTruthy();
+    expect(screen.queryByText('title', { selector: '.props-label' })).toBeNull();
+    expect(screen.queryByText('form', { selector: '.field-group-head' })).toBeNull();
+  });
+});

@@ -2355,3 +2355,36 @@ del.identity-name {
 .field-change-flag[aria-current='true'] {
   outline: 2px solid var(--color-focus);
 }
+
+/* "Only changed" and "Show previous" above the fields of a changed item (stage #5229, RV4, D5). */
+.review-changed-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+/* The "New" / "Removed" badge of a pair or field sits before its toggle (RV4, D5). */
+.field-change-flagged {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* A removed table row: struck through, with its badge, where it was (RV4, D24). */
+.grid-row.is-removed {
+  color: var(--color-text-muted);
+}
+
+/* A changed table cell: warning background and a left bar, like a changed field of the Details (RV4, D24). */
+.grid-cell.is-changed {
+  background: var(--color-warning-bg);
+  border-left: var(--space-1) solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.grid-cell.is-changed .field-change-panel {
+  cursor: auto;
+}

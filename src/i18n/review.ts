@@ -667,6 +667,9 @@ export const reviewEnUS = {
   'review.summary.oldName': 'Name before the proposal',
   'review.fieldChange.before': 'Before',
   'review.fieldChange.toggle': 'Previous value: {field}',
+  'review.fieldChange.changedOnly': 'Only changed',
+  'review.fieldChange.showPrevious': 'Show previous',
+  'review.fieldChange.hidePrevious': 'Hide previous',
   'review.note.suggested':
     'Leave a note on what to change: the agent reads it in the next round.',
   'review.note.edit': 'Note for the agent',
@@ -1440,6 +1443,9 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.summary.oldName': 'Nome antes da proposta',
   'review.fieldChange.before': 'Antes',
   'review.fieldChange.toggle': 'Valor anterior: {field}',
+  'review.fieldChange.changedOnly': 'Só alterados',
+  'review.fieldChange.showPrevious': 'Mostrar anteriores',
+  'review.fieldChange.hidePrevious': 'Esconder anteriores',
   'review.note.suggested':
     'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
   'review.note.edit': 'Nota para o agente',

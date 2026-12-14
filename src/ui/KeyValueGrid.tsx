@@ -317,7 +317,7 @@ function RemovedEntryRow({
   readonly aside: ComponentChildren;
 }) {
   return (
-    <div class="grid-row kv-row is-removed" role="row">
+    <div class="grid-row kv-row is-removed" role="row" data-removed-entry={entry.id}>
       <span class="grid-cell grid-cell-grip" role="cell" />
       <span class="grid-cell grid-cell-key" role="cell">
         <del class="grid-cell-text">{entry.key}</del>
@@ -352,8 +352,10 @@ export function KeyValueGrid({
   onGoToAnnotation,
   onRemoveEntry,
 }: KeyValueGridProps) {
-  const { actions } = useEditor();
+  const { actions, ui } = useEditor();
   const ext = useDetailsExtension();
+  // "Only changed" (stage #5229, RV4, D5): the pairs with no change leave the list.
+  const changedOnly = ext !== null && ui.reviewChangedOnly.value;
   const [adding, setAdding] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const count = annotation.entries.length;
@@ -384,6 +386,7 @@ export function KeyValueGrid({
   // keeps the same key (and the focus) when the key is saved and focus moves on to the value.
   const receivedByEntry = backlinksByEntry(backlinks);
   const rows = annotation.entries.map((entry, index) => {
+    if (changedOnly && ext.unchanged(annotation.id, `entries.${entry.id}`)) return null;
     const received = receivedByEntry.get(entry.id) ?? [];
     return (
       <EntryRow
