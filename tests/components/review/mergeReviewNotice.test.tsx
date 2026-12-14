@@ -7,6 +7,7 @@ import {
   type Project,
   type Proposal,
 } from '../../../src/model';
+import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import type { MergeInProgressState } from '../../../src/store/gitHistory';
 import {
@@ -112,8 +113,10 @@ describe('the merge review notice', () => {
   it('pt-BR', async () => {
     locale.value = 'pt-BR';
     await mount();
-    expect(notice()?.textContent).toContain('Merge com 2 conflitos para revisar');
-    expect(screen.getByRole('button', { name: 'Revisar' })).toBeTruthy();
+    expect(notice()?.textContent).toContain(t('review.mergeNotice.text', { count: 2 }));
+    expect(
+      screen.getByRole('button', { name: t('review.mergeNotice.review') }),
+    ).toBeTruthy();
   });
 
   it('is absent for an agent proposal', async () => {

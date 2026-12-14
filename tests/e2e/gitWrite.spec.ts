@@ -151,7 +151,7 @@ test('a merge with one conflict: prepare, decide, apply and commit', async ({ pa
   const apply = page.locator('[data-review-apply-commit]');
   await expect(apply).toBeDisabled();
   await page
-    .getByRole('button', { name: /^Accept all changes/ })
+    .getByRole('button', { name: /^All theirs/ })
     .first()
     .click();
   await expect(apply).toBeEnabled();

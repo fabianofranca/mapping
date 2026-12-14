@@ -117,7 +117,9 @@ export function DecisionControl({
   if (!decidable) return null;
   // A conflict of a merge picks a side (Ours | Theirs) instead of accepting or rejecting.
   if (conflict && merge === 'merge') {
-    return <MergeSide value={value} name={name} disabled={disabled} onDecide={onDecide} />;
+    return (
+      <MergeSide value={value} name={name} disabled={disabled} onDecide={onDecide} />
+    );
   }
 
   if (variant === 'text') {
