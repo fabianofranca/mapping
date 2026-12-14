@@ -15,8 +15,8 @@ const NOW = '2026-12-06T15:04:00Z';
 // 1796573400 = 2026-12-06T16:10:00Z; 1796860800 = 2026-12-10T00:00:00Z (2026-12-09 21:00 GMT-3).
 const FIVE_RESET = 1796573400;
 const SEVEN_RESET = 1796860800;
-const FICHA =
-  'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | toca=src/a.ts | fases=P1:#11:high:-';
+const NO_WORD = 'n\u00e3o';
+const FICHA = `dep=nenhuma | nivel=impact: low | mcp=${NO_WORD} | schema=${NO_WORD} | formato=${NO_WORD} | toca=src/a.ts | fases=P1:#11:high:-`;
 
 let root = '';
 let dir = '';
