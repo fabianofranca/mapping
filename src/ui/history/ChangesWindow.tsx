@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
+import { reviewEntries } from '../../model';
 import type { ReviewView } from '../../store/review';
 import { useEditor } from '../EditorContext';
 import { IconButton } from '../controls';
-import { ChangeKind } from '../review/ChangeKind';
+import { Icon } from '../icons';
+import { ChangeBadge } from '../review/ChangeBadge';
+import { ChangeInline } from '../review/ChangeInline';
 import { rowDomId } from '../review/levelRows';
 import { LARGE_PROPOSAL, useVirtualWindow } from '../review/ReviewLevels';
 import { useReviewNames, useReviewNavigate } from '../review/useReview';
@@ -105,6 +108,8 @@ interface RowProps {
   readonly row: ChangesRow;
   readonly selected: boolean;
   readonly cursor: boolean;
+  /** A change row is expanded inline (Before / After in the row). */
+  readonly expanded?: boolean;
   readonly position: Position;
   readonly onToggle: (key: string) => void;
   readonly onPick: (row: ChangesRow) => void;
@@ -161,22 +166,43 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
   );
 }
 
-/** A change row: the neutral kind badge and one line of text, with the full text as the tooltip. */
+/**
+ * An entry row (D2, D3): the text badge of its kind, one line of text with the full text as the tooltip
+ * and a trailing chevron that says the row is clickable. A marking row selects the item; any other row
+ * expands Before / After in place, and the chevron turns.
+ */
 function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
-  const { row, onPick } = props;
-  const { open } = useEditor();
+  const { row, onPick, expanded } = props;
+  const { open, review } = useEditor();
   const history = open.history;
+  const changes = review.derived.proposal.value?.changes;
+  const label =
+    row.entryKind === 'new' && history ? createdBadgeText(history.target) : undefined;
+  const inline = useMemo(
+    () => (expanded ? (changes ?? []).filter((c) => row.changeIds.includes(c.id)) : []),
+    [expanded, changes, row.changeIds],
+  );
   return (
-    <div {...rowAttrs(props)} data-change={row.changeId} onClick={() => onPick(row)}>
+    <div
+      {...rowAttrs(props)}
+      class={`${rowAttrs(props).class}${expanded ? ' is-open' : ''}`}
+      data-change={row.changeId}
+      data-entry-kind={row.entryKind}
+      data-open={expanded ? 'true' : undefined}
+      onClick={() => onPick(row)}
+    >
       <span class="changes-row-toggle" aria-hidden="true" />
-      {row.type && <ChangeKind type={row.type} size="sm" />}
+      <ChangeBadge kind={row.entryKind} label={label} />
       <span class="changes-row-label" title={row.text}>
         {row.text}
       </span>
-      {row.type === 'created' && history && (
-        <span class="changes-row-tag" data-changes-new>
-          {createdBadgeText(history.target)}
-        </span>
+      <span class="row-chevron" aria-hidden="true">
+        <Icon name="chevronRight" />
+      </span>
+      {expanded && (
+        <div class="changes-row-inline" onClick={(e) => e.stopPropagation()}>
+          <ChangeInline changes={inline} />
+        </div>
       )}
     </div>
   );
@@ -325,10 +351,21 @@ function ChangesList({ names }: { readonly names: Names }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursor, win.measured]);
 
+  const [inline, setInline] = useState<ReadonlySet<string>>(NO_KEYS);
+  const toggleInline = (key: string) => {
+    const next = new Set(inline);
+    if (!next.delete(key)) next.add(key);
+    setInline(next);
+  };
+  // A marking (or a page) row selects it; any other row opens Before / After in place (D2).
+  const activate = (row: ChangeRow) => {
+    goTo(row);
+    if (!row.isItem && !row.pageChange) toggleInline(row.key);
+  };
   const pick = (row: ChangesRow) => {
     setCursor(row.key);
     scroller.current?.focus({ preventScroll: true });
-    if (row.kind === 'change') goTo(row);
+    if (row.kind === 'change') activate(row);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -341,7 +378,11 @@ function ChangesList({ names }: { readonly names: Names }) {
     }
     setCursor(move.key);
     const row = rows.find((r) => r.key === move.key);
-    if (row?.kind === 'change') goTo(row);
+    if (row?.kind === 'change') {
+      // The arrows only move and select; Enter and Space also open a row that is not a marking.
+      if (e.key === 'Enter' || e.key === ' ') activate(row);
+      else goTo(row);
+    }
   };
   const described = cursor !== null && cursorAt >= start && cursorAt < end;
 
@@ -362,6 +403,7 @@ function ChangesList({ names }: { readonly names: Names }) {
           row={row}
           selected={row.kind === 'change' && selectedChanges.has(row.changeId)}
           cursor={row.key === cursor}
+          expanded={inline.has(row.key)}
           position={positions.get(row.key) ?? { setsize: 1, posinset: 1 }}
           onToggle={toggle}
           onPick={pick}
@@ -373,11 +415,16 @@ function ChangesList({ names }: { readonly names: Names }) {
 }
 
 function ChangesBody() {
-  const { review, open } = useEditor();
+  const { open } = useEditor();
   const names = useReviewNames();
   const history = open.history;
-  const types = review.derived.changeTypes.value;
-  const total = names?.proposal.changes.length ?? 0;
+  // The header counts entries (D21), not changes: a marking and its annotations are one.
+  const entries = useMemo(
+    () => (names ? reviewEntries(names.proposal) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names` follows `names.proposal`
+    [names?.proposal],
+  );
+  const total = entries.length;
   // A commit whose parent cannot be read is a plain snapshot: no diff, and the window says so.
   if (history?.proposalId === null) {
     return <p class="muted changes-empty">{t('history.changes.noParent')}</p>;
@@ -388,7 +435,7 @@ function ChangesBody() {
       <Header
         total={total}
         compared={comparedText(history.target)}
-        kinds={kindsText(kindCounts(types))}
+        kinds={kindsText(kindCounts(entries))}
       />
       {total === 0 ? (
         <p class="muted changes-empty">{t('history.changes.empty')}</p>

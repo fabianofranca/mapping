@@ -190,7 +190,7 @@ test('rejecting the creation through the marker takes the annotation along; Undo
   await expect(part).toBeFocused();
   await page.keyboard.press('r');
   await expect(
-    header.getByText(/^1 change\(s\) rejected together: Annotation Input created/),
+    header.getByText(/^1 change\(s\) rejected together: Annotation Input/),
   ).toBeVisible();
   await expect(header.getByText('0 accepted, 2 rejected, 0 undecided')).toBeVisible();
 
@@ -204,7 +204,7 @@ test('rejecting the creation through the marker takes the annotation along; Undo
   // The rejected creation: the panel shows what the proposal would create, and the annotation card
   // is still there, with the decision.
   const card = page.locator('[data-annotation]').first();
-  await card.getByRole('button', { name: 'Accept Annotation Input created' }).click();
+  await card.getByRole('button', { name: 'Accept Annotation Input' }).click();
   await expect(header.getByText('2 accepted, 0 rejected, 0 undecided')).toBeVisible();
 });
 
@@ -237,7 +237,7 @@ for (const mode of ['real click', 'synthetic click'] as const) {
     page,
   }) => {
     const card = await openCreatedAnnotation(page);
-    await press(card.getByRole('button', { name: 'Reject Annotation Input created' }));
+    await press(card.getByRole('button', { name: 'Reject Annotation Input' }));
     await expect(card.getByText('Creation rejected')).toBeVisible();
     await expect(noteBox(page)).toBeFocused();
     await expect(noteBox(page)).toHaveValue('');
@@ -253,8 +253,8 @@ for (const mode of ['real click', 'synthetic click'] as const) {
     page,
   }) => {
     const card = await openCreatedAnnotation(page);
-    await card.getByRole('button', { name: /^Annotation Input created: new/ }).click();
-    const popover = page.getByRole('dialog', { name: /^Annotation Input created/ });
+    await card.getByRole('button', { name: /^Annotation Input: new/ }).click();
+    const popover = page.getByRole('dialog', { name: /^Annotation Input/ });
     await press(popover.getByRole('button', { name: /^Reject/ }));
     await expect(card.getByText('Creation rejected')).toBeVisible();
     await expect(noteBox(page)).toBeFocused();
@@ -263,7 +263,7 @@ for (const mode of ['real click', 'synthetic click'] as const) {
     await noteBox(page).fill('The Input becomes a Text.');
     await page.keyboard.press('Tab');
     await expect(
-      card.getByRole('button', { name: /^Annotation Input created: .*with a note/ }),
+      card.getByRole('button', { name: /^Annotation Input: .*with a note/ }),
     ).toBeVisible();
   });
 }
@@ -272,15 +272,15 @@ test('rejecting the created annotation by keyboard does not open the note or mov
   page,
 }) => {
   const card = await openCreatedAnnotation(page);
-  const reject = card.getByRole('button', { name: 'Reject Annotation Input created' });
+  const reject = card.getByRole('button', { name: 'Reject Annotation Input' });
   await reject.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('Creation rejected')).toBeVisible();
   await expect(noteBox(page)).toHaveCount(0);
   // The same in the popover: Enter on its Reject.
-  await card.getByRole('button', { name: 'Accept Annotation Input created' }).click();
-  await card.getByRole('button', { name: /^Annotation Input created: new/ }).click();
-  const popover = page.getByRole('dialog', { name: /^Annotation Input created/ });
+  await card.getByRole('button', { name: 'Accept Annotation Input' }).click();
+  await card.getByRole('button', { name: /^Annotation Input: new/ }).click();
+  const popover = page.getByRole('dialog', { name: /^Annotation Input/ });
   await popover.getByRole('button', { name: /^Reject/ }).focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('Creation rejected')).toBeVisible();
@@ -300,17 +300,17 @@ test('rejecting the created annotation through the card ✕ with Enter keeps foc
   page,
 }) => {
   const card = await openCreatedAnnotation(page);
-  await card.getByRole('button', { name: 'Reject Annotation Input created' }).focus();
+  await card.getByRole('button', { name: 'Reject Annotation Input' }).focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('Creation rejected')).toBeVisible();
   await expect(
-    card.getByRole('button', { name: 'Rejected: Annotation Input created' }),
+    card.getByRole('button', { name: 'Rejected: Annotation Input' }),
   ).toBeFocused();
   expect(await focusedLabel(page)).not.toBe('BODY');
   await page.keyboard.press('Enter');
   await expect(card.getByText('Creation rejected')).toHaveCount(0);
   await expect(
-    card.getByRole('button', { name: 'Reject Annotation Input created' }),
+    card.getByRole('button', { name: 'Reject Annotation Input' }),
   ).toBeFocused();
 });
 
@@ -318,15 +318,15 @@ test('rejecting the creation through the popover Reject with Enter keeps focus o
   page,
 }) => {
   const card = await openCreatedAnnotation(page);
-  await card.getByRole('button', { name: /^Annotation Input created: new/ }).click();
-  const popover = page.getByRole('dialog', { name: /^Annotation Input created/ });
+  await card.getByRole('button', { name: /^Annotation Input: new/ }).click();
+  const popover = page.getByRole('dialog', { name: /^Annotation Input/ });
   await popover.getByRole('button', { name: /^Reject/ }).focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('Creation rejected')).toBeVisible();
   await expect(
     page
-      .getByRole('dialog', { name: /^Annotation Input created/ })
-      .getByRole('button', { name: 'Reject: Annotation Input created' }),
+      .getByRole('dialog', { name: /^Annotation Input/ })
+      .getByRole('button', { name: 'Reject: Annotation Input' }),
   ).toBeFocused();
   expect(await focusedLabel(page)).not.toBe('BODY');
   await page.keyboard.press('Enter');

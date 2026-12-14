@@ -71,7 +71,7 @@ const tree = () => screen.getByRole('tree');
 // Stage #5229, RV1 (D18): the created badge says "New in this commit" only for a single commit.
 describe('the created badge', () => {
   const badges = () =>
-    [...document.querySelectorAll('[data-changes-new]')].map((n) => n.textContent);
+    [...document.querySelectorAll('[data-badge="new"]')].map((n) => n.textContent);
 
   it('says New in this commit for a single commit', async () => {
     await mount(scenario());

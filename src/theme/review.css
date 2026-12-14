@@ -758,7 +758,7 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-1);
   min-width: 0;
   padding-left: calc(var(--depth, 0) * var(--space-4));
 }
@@ -2224,4 +2224,98 @@ del.identity-name {
   gap: var(--space-1);
   margin: 0;
   font: var(--t-text-small);
+}
+
+/* ---------- ChangeBadge: the text badge of a change row (stage #5229, RV2, D2) ---------- */
+.change-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--size-icon) + var(--space-0-5));
+  padding: 0 var(--space-1-5);
+  font: var(--t-micro);
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+}
+
+.change-badge[data-kind='new'] {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.change-badge[data-kind='changed'] {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.change-badge[data-kind='removed'] {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+/* The trailing chevron of a clickable row: it turns when the row is expanded. */
+.row-chevron {
+  flex: none;
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast);
+}
+
+.row-chevron .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.is-expanded > * > .row-chevron,
+.is-open > .row-chevron,
+.is-expanded > .row-chevron {
+  transform: rotate(90deg);
+}
+
+.other-change-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.other-change-row:hover {
+  background: var(--color-hover);
+}
+
+.other-change-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+/* What a row expands to: the previous and the new value, in place. */
+.change-inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) 0 var(--space-1) var(--space-3);
+}
+
+.change-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+}
+
+/* In the review row the badge is compact: the name column is narrow (the Summary column needs the rest). */
+.review-row-name .change-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

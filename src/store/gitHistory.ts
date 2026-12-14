@@ -1,5 +1,11 @@
 import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import { changeType, computeChanges, type ChangeType, type Project } from '../model';
+import {
+  computeChanges,
+  reviewEntries,
+  type ChangeType,
+  type EntryKind,
+  type Project,
+} from '../model';
 import {
   ensurePermission,
   isReopenable,
@@ -453,14 +459,22 @@ function parentSource(entry: HistoryEntry): HistorySource | 'empty' {
   };
 }
 
+const ENTRY_COUNT_KEY: Readonly<Record<EntryKind, ChangeType>> = {
+  new: 'created',
+  changed: 'changed',
+  removed: 'removed',
+};
+
 function countChanges(
   before: Project,
   after: Project,
 ): { counts: ChangeCounts; total: number } {
+  // One entry per item, not per change (stage #5229, D21): a marking and its annotations count once,
+  // and the kind is Novo / Alterado / Removido (the moved and replaced ones are Alterado).
   const counts: Record<ChangeType, number> = { ...NO_COUNTS };
-  const changes = computeChanges(before, after);
-  for (const c of changes) counts[changeType(c)]++;
-  return { counts, total: changes.length };
+  const entries = reviewEntries({ changes: computeChanges(before, after) });
+  for (const e of entries) counts[ENTRY_COUNT_KEY[e.kind]]++;
+  return { counts, total: entries.length };
 }
 
 /** A session's `flush()` result says `ok: false` when a pending change did not reach the disk; anything else is fine. */

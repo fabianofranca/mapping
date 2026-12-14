@@ -60,7 +60,7 @@ describe('no notice in the change popover (stage #2085)', () => {
       parentAnnotationId: null,
     });
     await openPanel(base, after);
-    const pop = openMark(/^Annotation Gone created/);
+    const pop = openMark(/^Annotation Gone/);
     expect(within(pop).queryByRole('note')).toBeNull();
   });
 

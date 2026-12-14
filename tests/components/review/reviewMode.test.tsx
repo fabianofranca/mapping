@@ -47,11 +47,11 @@ describe('proposal levels', () => {
     // The new image and the item created in it, with the kind badge.
     const image = rowOf('images/nova.webp');
     expect(image.getAttribute('aria-level')).toBe('2');
-    expect(within(image).getByRole('img', { name: 'Created' })).toBeTruthy();
+    expect(within(image).getByText('New')).toBeTruthy();
     expect(rowOf('Botão').getAttribute('aria-level')).toBe('3');
     // The position change of M4 with the "before → after" summary.
     const moved = rowOf('Position');
-    expect(within(moved).getByRole('img', { name: 'Moved' })).toBeTruthy();
+    expect(within(moved).getByText('Changed')).toBeTruthy();
     expect(moved.textContent).toContain('→');
     expect(within(proposal).getByRole('img', { name: 'Undecided' })).toBeTruthy();
   });

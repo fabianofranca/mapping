@@ -169,7 +169,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     ).toBeTruthy();
     // The created annotation, in the created layer, with the creation marker in the header.
     expect(
-      screen.getByRole('button', { name: /^Annotation onClick created: new, pending\./ }),
+      screen.getByRole('button', { name: /^Annotation onClick: new, pending\./ }),
     ).toBeTruthy();
 
     // In the Current view the item does not exist yet: the panel shows how it would look, with the notice.
@@ -273,7 +273,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(document.querySelector('.is-removed')).toBeNull();
     expect(document.querySelector('.annotation-removed')).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Annotation .* removed: removed, pending\./ }),
+      screen.getByRole('button', { name: /^Annotation .*: removed, pending\./ }),
     ).toBeTruthy();
   });
 
@@ -419,7 +419,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(within(group).getByText('9 change(s)')).toBeTruthy();
   });
 
-  it('what has no field in the panel is still decidable in "Other changes", through the marker', async () => {
+  it('what has no field in the panel is still decidable in "Other changes", in the expanded row', async () => {
     const base = sampleProject();
     const proposal = propose(base, setMarkingLocked(base, 'M4', true));
     const h = await showLevel(
@@ -427,14 +427,8 @@ describe('Details in the review: the normal panel with the markers', () => {
       { level: 'item', id: 'M4' },
     );
     const others = screen.getByRole('region', { name: 'Other changes' });
-    fireEvent.click(
-      within(others).getByRole('button', { name: /^Lock: changed, pending\./ }),
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: /^Accept: Lock$/,
-      }),
-    );
+    fireEvent.click(within(others).getByRole('button', { name: /^Expand Lock/ }));
+    fireEvent.click(within(others).getByRole('button', { name: /^Accept:? Lock$/ }));
     await waitFor(() =>
       expect(h.review.derived.levels.value.get('item:M4')?.state).toBe('accepted'),
     );
@@ -544,11 +538,11 @@ describe('Details in the review: the normal panel with the markers', () => {
     // The Project group: the layer creation, with marker and popover.
     const others = screen.getByRole('region', { name: 'Other changes' });
     expect(within(others).getAllByRole('listitem')).toHaveLength(1);
+    const layer = within(others).getByRole('listitem');
     expect(
-      within(others).getByRole('button', {
-        name: /^Layer Eventos created: new, pending/,
-      }),
+      within(layer).getByRole('button', { name: /^Expand Layer Eventos/ }),
     ).toBeTruthy();
+    expect(layer.querySelector('[data-badge="new"]')?.textContent).toBe('New');
     // The images: one row per image with changes and Open.
     const images = screen.getByRole('region', { name: 'Images' });
     fireEvent.click(within(images).getByRole('button', { name: /^Open / }));

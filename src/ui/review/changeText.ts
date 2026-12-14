@@ -19,6 +19,7 @@ import {
   type Project,
   type Proposal,
   type ReviewTarget,
+  tagSetLabel,
 } from '../../model';
 import { formatDensity } from '../density';
 import { imageLabel, markingLabel } from '../labels';
@@ -532,6 +533,12 @@ function perspectiveChangeText(names: ReviewNames, c: Change): string | null {
   });
 }
 
+/** The tag set shown by its field's label ("Tags"), never by its id (D22); the id only when no field cites it. */
+function tagSetName(names: ReviewNames, set: string | null): string | null {
+  if (set === null) return null;
+  return tagSetLabel(names.preview ?? names.current, set);
+}
+
 /** A tag's name: the whole value a creation or removal carries (an update names no object, the title says the field). */
 function tagSubject(c: Change): string | null {
   const whole = c.kind === 'create' ? c.to : c.kind === 'remove' ? c.from : null;
@@ -901,7 +908,9 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
     case 'iconPack':
       return iconPackName(names, c.entityId);
     case 'tag':
-      return [text(value.name), text(value.set)].filter(Boolean).join(' · ');
+      return [text(value.name), tagSetName(names, text(value.set))]
+        .filter(Boolean)
+        .join(' · ');
   }
 }
 
