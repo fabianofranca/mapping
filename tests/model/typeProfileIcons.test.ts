@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { typeProfile, type SpecAnnotationType } from '../../src/model';
 import { enumField, specOf, type TypeInput } from './design/designSupport';
+import { typeOf as material3Type } from '../support/material3Library';
 
 // Decision 29 of #5128: an enum field that is not keyed as an emphasis field infers an emphasis only when
 // every option reads as an emphasis level, so icon-name and color-role enums infer none.
@@ -75,5 +76,15 @@ describe('typeProfile: no emphasis from icon or color enums', () => {
       ],
     });
     expect(profile.emphasis).toMatchObject({ field: 'style' });
+  });
+});
+
+describe('typeProfile: the Material 3 library (R120.4)', () => {
+  it('Chip has no inferred emphasis and Button keeps its `style` field', () => {
+    expect(typeProfile(material3Type('chip')).emphasis).toBeUndefined();
+    expect(typeProfile(material3Type('button')).emphasis).toMatchObject({
+      field: 'style',
+      high: ['filled'],
+    });
   });
 });
