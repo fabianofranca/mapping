@@ -2,10 +2,12 @@
 
 ## Alterado
 
+- An `enum` of icon names that becomes an `icon` field or column is now a compatible change (`enum-to-icon`, from spec `formatVersion` 42): no `fill-field` step and no loss; below 42, or with an option that is not an icon name, it stays a `field-type` break. The spec `formatVersion` (42) and the MCP version (0.129.0) are provisional until the closing.
 - Provisional entry: each phase adds its item here.
 
 ## Adicionado
 
+- `values` on an `icon` field of a specialization (spec `formatVersion` 42, provisional): `sources[].values` maps an origin value to an icon name and `code.<platform>.values` (base and `variants` cases) maps an icon name to code text; `get_code_hints` translates an icon value through it, and `validate_library` warns about a name outside the icon set (MCP 0.129.0, provisional).
 - Component format `formatVersion` 4: the `$sum` expression adds a number expression over the rows of a `table` field (`field`, `template`, `range` `all`, `before` or `through`); `before` and `through` are the running sum inside a `repeat` over the same table, so a donut is drawn from one `table` with no auxiliary numeric fields. No format version raise; `validate_library` reports a `$sum` over a field that is not a table as `library.sumNotTable` (phase C1 of #5128).
 - Component format `formatVersion` 4: `layout.itemSize` on a `row`/`column` slot (`"fill"`, a number of px or an expression) imposes each child's size on the main axis whatever its own `sizing`, `weight` or floors, as a pager does; the overflow is intended (cut by the slot's `clip`, no `component-overflow`), a `"fill"` in a `hug` slot keeps each child's size with the warning `itemSize fill inside hug: using the child's size`, and `wrap`, `grid` and `none` refuse it. No format version raise. Works in the app, the MCP and `layoutScreen` (phase C2 of #5128).
 

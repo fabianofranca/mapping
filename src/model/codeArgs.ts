@@ -15,7 +15,7 @@ export interface BlueprintParam {
   /** Parameter name in the code; in a positional argument, the `#n` as written. */
   readonly name: string;
   /**
-   * Value ready for the code: `enum` translated by `code.<platform>.values` (without
+   * Value ready for the code: `enum` or `icon` translated by `code.<platform>.values` (without
    * a translation, as is) and passed through `formats` (`16.dp`); `ref` by the target's label (e.g.
    * `User.name`; broken: `null`); `table` with the rows (only the columns, without `_id`; empty: `[]`);
    * empty: `null`. In the factory (`call`), always `null`: the value is in `args`.
