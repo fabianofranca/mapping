@@ -15,6 +15,7 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBadge } from './ChangeBadge';
 import { ChangeBelow } from './ChangeBelow';
+import { EditedBadge, MergeEdit, editShape } from './MergeEdit';
 import { MergeSide } from './MergeSide';
 import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
 import { partsText, type ReviewNames } from './changeText';
@@ -22,7 +23,13 @@ import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
 import type { FieldChangeIndex } from '../../store/derived';
-import { useDecidable, useDecide, useReviewNames, useReviewOrigin } from './useReview';
+import {
+  useDecidable,
+  useDecide,
+  useDecideEdited,
+  useReviewNames,
+  useReviewOrigin,
+} from './useReview';
 
 // A changed field of the Details in review (stage #5229, RV3, D5 and D14): the field has a warning
 // background and a left bar (CSS, on the cell that holds the `.field-change` element); a click on
@@ -222,16 +229,46 @@ function MergeFieldDecision({
 }) {
   const { review } = useEditor();
   const decide = useDecide();
+  const decideEdited = useDecideEdited();
+  const [editing, setEditing] = useState(false);
   const situation = review.derived.situation.value.get(change.id);
   if (situation?.conflict !== true) return null;
   const subject = { change, field, part: false } as const;
+  const decision = names.proposal.decisions[change.id];
+  const edited = decision?.value !== undefined;
+  const shape = editShape(change);
+  const disabled = names.proposal.status !== 'open' || situation.applied;
   return (
-    <MergeSide
-      value={names.proposal.decisions[change.id]?.state ?? null}
-      name={markFieldLabel(names, subject)}
-      disabled={names.proposal.status !== 'open' || situation.applied}
-      onDecide={(state) => decide({ level: 'change', id: change.id }, state)}
-    />
+    <>
+      <MergeSide
+        value={decision?.state ?? null}
+        name={markFieldLabel(names, subject)}
+        disabled={disabled}
+        edited={edited}
+        editing={editing}
+        {...(shape === null ? {} : { onEdit: () => setEditing(true) })}
+        onDecide={(state) => {
+          setEditing(false);
+          decide({ level: 'change', id: change.id }, state);
+        }}
+      />
+      {edited && !editing && <EditedBadge />}
+      {editing && shape !== null && (
+        <MergeEdit
+          change={change}
+          shape={shape}
+          ours={situation.current}
+          {...(edited && decision?.value !== undefined
+            ? { initial: shape.textOf(decision.value) }
+            : {})}
+          onSave={(value) => {
+            setEditing(false);
+            decideEdited(change.id, value);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+    </>
   );
 }
 

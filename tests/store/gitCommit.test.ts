@@ -490,7 +490,7 @@ describe('planCommit during a merge', () => {
     expect(plan.merge).toMatchObject({
       own: true,
       proposalId: 'merge-1-abcd',
-      resolved: { total: 3, theirs: 2, ours: 1 },
+      resolved: { total: 3, theirs: 2, ours: 1, edited: 0 },
     });
   });
 

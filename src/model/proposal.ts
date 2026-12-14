@@ -94,7 +94,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
 ] as const;
 
 /**
@@ -380,6 +380,30 @@ export const PROPOSAL_REVIEWERS_FORMAT_VERSION = 19;
  */
 export const PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION = 20;
 
+/**
+ * Proposal version that carries the edited value of a merge conflict (stage #5229, RV7; provisional until the
+ * closing renumbers it): the optional `value` on an `accepted` decision of a merge proposal's editable field (a
+ * marking's or annotation's `name`, `values.<key>` or `entries.<id>` update). Applying the change uses `value` in
+ * place of its `to`. An earlier reader that rewrites the decisions would drop the `value` without a trace, so only
+ * the app's merge review writes 21 (`withMergeEditFormat`, on its first write that carries a `value`) and an
+ * earlier version with a `value` is refused ("the edited value only exists in formatVersion 21 or later"). 21
+ * includes what 20 and the earlier ones have, and never goes down. Gate of every reader: this constant.
+ */
+export const PROPOSAL_MERGE_EDIT_FORMAT_VERSION = 21;
+
+/** Can the merge review edit this change's value (D29)? A name, `values.<key>` or `entries.<id>` update of a marking or annotation. */
+export function isMergeEditable(c: Change): boolean {
+  if (c.kind !== 'update' || (c.entity !== 'marking' && c.entity !== 'annotation')) {
+    return false;
+  }
+  const field = c.field;
+  return (
+    field === 'name' ||
+    (field !== null &&
+      (field.startsWith(VALUES_FIELD_PREFIX) || field.startsWith(ENTRIES_FIELD_PREFIX)))
+  );
+}
+
 /** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
 export const MERGE_KEPT_ENTITIES = [
   'specialization',
@@ -512,6 +536,9 @@ function newestVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_MERGE_EDIT_FORMAT_VERSION) {
+    return PROPOSAL_MERGE_EDIT_FORMAT_VERSION;
+  }
   if (
     current === PROPOSAL_COLUMNS_TAGS_FORMAT_VERSION ||
     usesColumns(changes) ||
@@ -781,6 +808,8 @@ export interface Decision {
   readonly at: string;
   /** Who wrote this state (formatVersion 19); absent = unknown. */
   readonly by?: ProposalPerson;
+  /** The edited value of a merge conflict (formatVersion 21): applied in place of the change's `to`. */
+  readonly value?: JsonValue;
 }
 
 /** Decision of each change (by id). Absent change = no decision. */
@@ -1483,6 +1512,39 @@ function checkMergeVersion(
 }
 
 /**
+ * The edited value (formatVersion 21): only on an accepted decision of a merge proposal's editable field, never
+ * on a file below 21 (an earlier reader would rewrite the decisions without it).
+ */
+function checkMergeEditValues(
+  p: {
+    readonly formatVersion: number;
+    readonly decisions: ProposalDecisions;
+    readonly changes: readonly Change[];
+    readonly merge?: unknown;
+  },
+  add: AddIssue,
+): void {
+  const byId = new Map(p.changes.map((c) => [c.id, c]));
+  for (const [id, d] of Object.entries(p.decisions)) {
+    if (d.value === undefined) continue;
+    const path = ['decisions', id, 'value'];
+    const change = byId.get(id);
+    if (p.formatVersion < PROPOSAL_MERGE_EDIT_FORMAT_VERSION) {
+      add(
+        path,
+        `the edited value only exists in formatVersion ${PROPOSAL_MERGE_EDIT_FORMAT_VERSION} or later`,
+      );
+    } else if (p.merge === undefined) {
+      add(path, 'the edited value only exists in a merge proposal');
+    } else if (d.state !== 'accepted') {
+      add(path, 'the edited value only exists on an accepted decision');
+    } else if (change !== undefined && !isMergeEditable(change)) {
+      add(path, 'the edited value only applies to a name, values or entries update');
+    }
+  }
+}
+
+/**
  * The `perspective` entity exists from formatVersion 17: an earlier file with it is refused (an earlier reader
  * would refuse the entity too, but as an entity error instead of a version one).
  */
@@ -1625,10 +1687,11 @@ export const proposalSchema = z
         z.literal(18),
         z.literal(19),
         z.literal(20),
+        z.literal(21),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 or 20',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 or 21',
       },
     ),
     id: proposalId,
@@ -1653,6 +1716,7 @@ export const proposalSchema = z
         }),
         at: isoDate,
         by: proposalPersonSchema.optional(),
+        value: jsonValue.optional(),
       }),
     ),
     notes: z.array(
@@ -1720,6 +1784,7 @@ export const proposalSchema = z
     checkPerspectivesVersion(p, add);
     checkStylesVersion(p, add);
     checkReviewersVersion(p, add);
+    checkMergeEditValues(p, add);
     checkColumnsVersion(p, add);
     checkTagsVersion(p, add);
     const noteIds = new Set<string>();
@@ -2104,7 +2169,12 @@ export function serializeProposal(p: Proposal): string {
     decisions: Object.fromEntries(
       Object.entries(p.decisions).map(([k, d]) => [
         k,
-        { state: d.state, at: d.at, ...serializeBy(d.by) },
+        {
+          state: d.state,
+          at: d.at,
+          ...serializeBy(d.by),
+          ...(d.value === undefined ? {} : { value: d.value }),
+        },
       ]),
     ),
     notes: p.notes.map((n) => ({
@@ -2149,4 +2219,13 @@ export function withReviewerFormat(p: Proposal): Proposal {
     formatVersion: PROPOSAL_REVIEWERS_FORMAT_VERSION,
     ...(marker ? { creationRule: true as const } : {}),
   };
+}
+
+/**
+ * The file as the merge review writes it when a decision carries an edited `value` (stage #5229, D12): `formatVersion`
+ * 21. A 21 file comes back unchanged, so the version never goes down.
+ */
+export function withMergeEditFormat(p: Proposal): Proposal {
+  if (p.formatVersion >= PROPOSAL_MERGE_EDIT_FORMAT_VERSION) return p;
+  return { ...p, formatVersion: PROPOSAL_MERGE_EDIT_FORMAT_VERSION };
 }

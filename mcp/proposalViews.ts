@@ -254,6 +254,9 @@ export function changeView(
     ...(conflict ? { conflict } : {}),
     ...(status.locked ? { locked: true } : {}),
     ...(revised ? { revised } : {}),
+    ...(p.decisions[c.id]?.value !== undefined
+      ? { edited: true, editedValue: p.decisions[c.id]!.value as JsonValue }
+      : {}),
     ...(p.decisions[c.id]?.by ? { decidedBy: personView(p.decisions[c.id]!.by!) } : {}),
     ...(p.applied[c.id]?.by ? { appliedBy: personView(p.applied[c.id]!.by!) } : {}),
   };

@@ -57,11 +57,11 @@ function Stat({
   );
 }
 
-/** The counts of a merge review: conflicts without a side, ours, theirs and edited (Edit comes later: 0). */
+/** The counts of a merge review: conflicts without a side, ours, theirs and edited (an edit is an accepted decision with its own value). */
 function MergeStats({ narrow }: { readonly narrow: boolean }) {
   const { review } = useEditor();
   const c = review.derived.counts.value;
-  const none = Math.max(0, c.conflicts - c.ours - c.theirs);
+  const none = Math.max(0, c.conflicts - c.ours - c.theirs - c.edited);
   return (
     <>
       <Stat
@@ -78,7 +78,7 @@ function MergeStats({ narrow }: { readonly narrow: boolean }) {
       <Stat label={t('review.merge.count.theirs')} value={c.theirs} compact={narrow}>
         <Icon name="merge" />
       </Stat>
-      <Stat label={t('review.merge.count.edited')} value={0} compact={narrow}>
+      <Stat label={t('review.merge.count.edited')} value={c.edited} compact={narrow}>
         <Icon name="note" />
       </Stat>
     </>

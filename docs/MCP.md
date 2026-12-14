@@ -104,6 +104,8 @@ Every tool that takes an item (`ref`) accepts the full reference, just `m/3f2a9c
 
 Responses are compact JSON, always with the `mapping://` references of the items.
 
+_RV7 (stage #5229): `get_proposal` and `get_proposal_review` show a merge proposal's edited decision as `edited: true` with `editedValue` (proposal `formatVersion` 21, written only by the app's merge review); the MCP stays 0.128.0 (minor for the stage)._
+
 _RV2 (stage #5229): the review's change lists show one entry per item (`src/model/reviewEntries.ts`); no tool or format changes, the MCP raises to 0.128.0 (minor) for the stage._
 
 **Documentation resources.** The server serves its docs as `mapping-docs://<FILE>` resources, and `resources/list` returns `mapping-docs://MODEL.md` ("Core model") first: the whole model on one page, in generic terms, with a table of topic → resource and section for each detail. The server instructions tell the agent to read it first; the other resources are `AGENT-GUIDE.md`, `FORMAT.md`, `SPEC-FORMAT.md`, `COMPONENT-FORMAT.md`, `COMMENT-FORMAT.md`, `PLUGIN-FORMAT.md`, `SIGNATURE-FORMAT.md` and `DESIGN-GUIDE.md`.

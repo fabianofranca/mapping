@@ -141,8 +141,12 @@ function mergeMessage(merge: CommitMergePlan): string {
   const r = merge.resolved;
   if (r === null || r.total === 0) return base;
   const key =
-    r.total === 1 ? 'history.commit.mergeResolvedOne' : 'history.commit.mergeResolved';
-  return `${base}\n\n${t(key, { count: r.total, theirs: r.theirs, ours: r.ours })}`;
+    r.edited > 0
+      ? 'history.commit.mergeResolvedEdited'
+      : r.total === 1
+        ? 'history.commit.mergeResolvedOne'
+        : 'history.commit.mergeResolved';
+  return `${base}\n\n${t(key, { count: r.total, theirs: r.theirs, ours: r.ours, edited: r.edited })}`;
 }
 
 export type CommittedOutcome = Extract<CommitOutcome, { status: 'committed' }>;

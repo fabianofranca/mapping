@@ -2446,3 +2446,46 @@ del.identity-name {
   right: auto;
   left: var(--space-2);
 }
+
+/* ---------- Merge review: Editar, the editor of a conflict's own value (stage #5229, RV7, D8) ---------- */
+.merge-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.merge-edit-sides {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-0-5) var(--space-2);
+  margin: 0;
+  font: var(--t-micro);
+  color: var(--color-text-muted);
+}
+
+.merge-edit-sides dt {
+  font-weight: 600;
+}
+
+.merge-edit-sides dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.merge-edit-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.merge-edited-badge {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--size-icon) + var(--space-0-5));
+  padding: 0 var(--space-1-5);
+  font: var(--t-micro);
+  white-space: nowrap;
+  color: var(--color-accent-text);
+  background: var(--color-selection);
+  border-radius: var(--radius-full);
+}

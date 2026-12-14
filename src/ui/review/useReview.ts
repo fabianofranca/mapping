@@ -1,6 +1,6 @@
 import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
-import type { ReviewTarget } from '../../model';
+import type { JsonValue, ReviewTarget } from '../../model';
 import type { DecisionResult } from '../../store/proposalActions';
 import { showToast } from '../../store/ui';
 import { EditorContext, useEditor } from '../EditorContext';
@@ -50,6 +50,17 @@ export function useDecide(): (target: ReviewTarget, state: DecisionValue) => voi
   return (target, state) => {
     void review.decide(target, state).then((result: DecisionResult) => {
       if (!result.ok) report(result.error);
+    });
+  };
+}
+
+/** Writes the merge review's edited value of a change; an error is reported. */
+export function useDecideEdited(): (changeId: string, value: JsonValue) => void {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  return (changeId, value) => {
+    void review.decideEdited(changeId, value).then((result) => {
+      if (result && !result.ok) report(result.error);
     });
   };
 }

@@ -63,6 +63,8 @@ export interface CommitMergePlan {
     readonly total: number;
     readonly theirs: number;
     readonly ours: number;
+    /** Conflicts the person edited (stage #5229): accepted with their own `value`, not counted in `theirs`. */
+    readonly edited: number;
   } | null;
   /** `HEAD` is an ancestor of `MERGE_HEAD`: git would fast-forward, the app makes the merge commit. */
   readonly fastForward: boolean;
@@ -303,10 +305,14 @@ const nothing = (): GitWriteRefusal => ({
 function resolvedOf(proposal: Proposal | null): CommitMergePlan['resolved'] {
   if (proposal === null || proposal.changes.length === 0) return null;
   const states = proposal.changes.map((change) => proposal.decisions[change.id]?.state);
+  const edited = proposal.changes.filter(
+    (change) => proposal.decisions[change.id]?.value !== undefined,
+  ).length;
   return {
     total: states.length,
-    theirs: states.filter((state) => state === 'accepted').length,
+    theirs: states.filter((state) => state === 'accepted').length - edited,
     ours: states.filter((state) => state === 'rejected').length,
+    edited,
   };
 }
 

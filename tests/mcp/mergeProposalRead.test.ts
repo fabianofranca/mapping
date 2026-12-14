@@ -15,6 +15,8 @@ import {
   proposalDir,
   proposalFilePath,
   renameMarking,
+  PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+  parseProposal,
   serialize,
   serializeProposal,
   type Project,
@@ -263,5 +265,36 @@ describe('a merge proposal over the MCP', () => {
     const after = readProposal(dir(), 'MERGE3');
     expect(after.status).toBe('withdrawn');
     expect(JSON.parse(readFileSync(proposalPath('MERGE3'), 'utf8')).merge).toBeDefined();
+  });
+
+  it('get_proposal shows an edited decision as `edited` with its value (formatVersion 21)', async () => {
+    writeMerge('MERGE3');
+    const parsed = parseProposal(
+      JSON.parse(readFileSync(proposalPath('MERGE3'), 'utf8')),
+    );
+    if (!parsed.ok) throw new Error('unreadable');
+    const change = parsed.proposal.changes.find((c) => c.field === 'name');
+    if (change === undefined) throw new Error('no name conflict');
+    writeFileSync(
+      proposalPath('MERGE3'),
+      serializeProposal({
+        ...parsed.proposal,
+        formatVersion: PROPOSAL_MERGE_EDIT_FORMAT_VERSION,
+        decisions: {
+          [change.id]: { state: 'accepted', at: AT, value: 'Both names' },
+        },
+      }),
+    );
+    const got = ok(
+      await mcp.call<{
+        changes: { id: string; state: string; edited?: boolean; editedValue?: unknown }[];
+      }>('get_proposal', { project: 'loja', ref: refOf('MERGE3') }),
+    );
+    const row = got.changes.find((c) => c.id === change.id);
+    expect(row).toMatchObject({
+      state: 'accepted',
+      edited: true,
+      editedValue: 'Both names',
+    });
   });
 });
