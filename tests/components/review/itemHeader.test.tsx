@@ -124,14 +124,14 @@ describe('item header', () => {
     const annotation = changeOf(proposal, 'annotation', 'A1');
     const card = () => document.querySelector('[data-annotation="A1"]') as HTMLElement;
     fireEvent.click(
-      within(card()).getByRole('button', { name: /^Reject Annotation onClick created$/ }),
+      within(card()).getByRole('button', { name: /^Reject Annotation onClick$/ }),
     );
     await waitFor(() => expect(stateOf(h, annotation.id)).toBe('rejected'));
     // The Proposed view does not have the rejected annotation: the card takes its place.
     expect(within(card()).getByText('Creation rejected')).toBeTruthy();
     expect(
       within(card()).getByRole('button', {
-        name: /^Annotation onClick created: new, rejected/,
+        name: /^Annotation onClick: new, rejected/,
       }),
     ).toBeTruthy();
     // The marking was not decided together: the annotation only depends on it, not the other way around.
@@ -141,7 +141,7 @@ describe('item header', () => {
     fireEvent.click(
       within(card().querySelector('.decision-control') as HTMLElement).getByRole(
         'button',
-        { name: /^Accept Annotation onClick created$/ },
+        { name: /^Accept Annotation onClick$/ },
       ),
     );
     await waitFor(() => expect(stateOf(h, annotation.id)).toBe('accepted'));
@@ -161,10 +161,10 @@ describe('item header', () => {
     });
     expect(stateOf(h, annotation.id)).toBe('rejected');
     const notice = screen.getByText(/^1 change\(s\) rejected together: /);
-    expect(notice.textContent).toContain('Annotation onClick created');
+    expect(notice.textContent).toContain('Annotation onClick');
     expect(
       screen.getByRole('button', {
-        name: /^Annotation onClick created: new, rejected, decided together/,
+        name: /^Annotation onClick: new, rejected, decided together/,
       }),
     ).toBeTruthy();
     fireEvent.click(
@@ -336,10 +336,12 @@ describe('item header', () => {
       { level: 'project', id: null },
     );
     await h.review.decide({ level: 'project', id: null }, 'accepted');
-    const mark = await screen.findByRole('button', {
-      name: /involved in the invalid set/,
-    });
-    expect(mark.classList.contains('is-invalid')).toBe(true);
+    const row = (
+      await screen.findByRole('button', {
+        name: /involved in the invalid set/,
+      })
+    ).closest('li');
+    expect(row?.classList.contains('is-invalid')).toBe(true);
   });
 });
 

@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Other changes', () => {
-  it('marking: the lock becomes a row with kind, summary and marker; collapsed, the section counts', async () => {
+  it('marking: the lock becomes a row with a badge and summary; it expands Before / After and decides in place; collapsed, the section counts', async () => {
     const base = sampleProject();
     const proposal = propose(base, setMarkingLocked(base, 'M4', true));
     const h = await showReviewPanel(
@@ -27,19 +27,21 @@ describe('Other changes', () => {
     const section = screen.getByRole('region', { name: 'Other changes' });
     const row = within(section).getByRole('listitem');
     expect(within(row).getByText('Lock')).toBeTruthy();
-    expect(within(row).getByRole('img', { name: 'Changed' })).toBeTruthy();
-    const mark = within(row).getByRole('button', {
-      name: /^Lock: changed, pending\./,
-    });
-    expect(mark.getAttribute('data-change')).toBe(proposal.changes[0]?.id);
-    // The popover is the same as the fields', with the decision.
-    fireEvent.click(mark);
-    const pop = screen.getByRole('dialog', { name: 'Lock · changed' });
-    fireEvent.click(within(pop).getByRole('button', { name: 'Accept: Lock' }));
+    expect(row.querySelector('[data-badge="changed"]')?.textContent).toBe('Changed');
+    // No "+" marker or popover: the row opens in place.
+    expect(row.querySelector('.change-mark')).toBeNull();
+    const toggle = within(row).getByRole('button', { name: /^Expand Lock/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const inline = row.querySelector('[data-change-inline]') as HTMLElement;
+    expect(within(inline).getByText('Before')).toBeTruthy();
+    expect(within(inline).getByText('After')).toBeTruthy();
+    fireEvent.click(within(inline).getByRole('button', { name: /^Accept:? Lock$/ }));
     await waitFor(() =>
       expect(h.review.derived.levels.value.get('item:M4')?.state).toBe('accepted'),
     );
-    expect(mark.getAttribute('data-state')).toBe('accepted');
 
     // Collapsed, the section says how many changes it has.
     fireEvent.click(within(section).getByRole('button', { name: /^Other changes/ }));
@@ -83,12 +85,12 @@ describe('Other changes', () => {
     const others = screen.getByRole('region', { name: 'Other changes' });
     expect(
       within(others).getByRole('button', {
-        name: /^Canvas position: (moved|changed)/,
+        name: /^Expand Canvas position/,
       }),
     ).toBeTruthy();
     expect(
       screen
-        .getAllByRole('button', { name: /^Canvas position/ })
+        .getAllByRole('button', { name: /^(Expand|Collapse) Canvas position/ })
         .every((el) => others.contains(el)),
     ).toBe(true);
     expect(changeOf(proposal, 'image', 'I2', 'placement').id).toBeTruthy();

@@ -1,0 +1,47 @@
+import { t } from '../../i18n';
+import type { Change } from '../../model';
+import { DecisionControl } from './DecisionControl';
+import { DiffValue } from './DiffValue';
+import { changeTitle } from './changeText';
+import { diffRows } from './ChangePopover';
+import { useEditor } from '../EditorContext';
+import { useDecidable, useDecide, useReviewNames } from './useReview';
+
+// What a row that is not a marking expands to (stage #5229, RV2, D2): the previous and the new value
+// of each change of the entry, one under the other, right inside the row. The words of the sides come
+// from the review's origin (Before/After, Ours/Theirs, Current/Restored). A review that decides keeps
+// the decision of each change here, where the popover of the removed "+" button had it.
+
+export function ChangeInline({ changes }: { readonly changes: readonly Change[] }) {
+  const names = useReviewNames();
+  const { review } = useEditor();
+  const decidable = useDecidable();
+  const decide = useDecide();
+  if (!names) return null;
+  const open = names.proposal.status === 'open';
+  return (
+    <div class="change-inline" data-change-inline>
+      {changes.map((c) => {
+        const title = changeTitle(names, c);
+        const situation = review.derived.situation.value.get(c.id);
+        return (
+          <section key={c.id} class="change-inline-change" aria-label={title}>
+            <header class="change-inline-head">
+              <strong class="change-inline-title">{title}</strong>
+              {decidable && open && (
+                <DecisionControl
+                  value={names.proposal.decisions[c.id]?.state ?? null}
+                  name={title}
+                  conflict={situation?.conflict === true}
+                  onDecide={(state) => decide({ level: 'change', id: c.id }, state)}
+                />
+              )}
+            </header>
+            <DiffValue rows={diffRows(names, c, situation)} />
+          </section>
+        );
+      })}
+      {changes.length === 0 && <p class="muted">{t('review.pop.notThere')}</p>}
+    </div>
+  );
+}

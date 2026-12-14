@@ -1,5 +1,12 @@
 import { t } from '../../i18n';
-import type { Change, ChangeType, Project } from '../../model';
+import {
+  entryOfChange,
+  type Change,
+  type ChangeType,
+  type EntryKind,
+  type Project,
+  type ReviewEntry,
+} from '../../model';
 import type { PageChanges } from '../../store/changePages';
 import type { ChangeCounts } from '../../store/gitHistory';
 import type { HistorySource, HistoryTarget } from '../../store/historySession';
@@ -7,6 +14,7 @@ import {
   changeSummary,
   changeTitle,
   imageName,
+  markingName,
   pageName,
   type ReviewNames,
 } from '../review/changeText';
@@ -57,6 +65,12 @@ export interface ChangeRow {
   /** The change is the page's own (created, renamed, moved, removed): the row opens the page. */
   readonly pageChange: boolean;
   readonly type: ChangeType | null;
+  /** The entry the row stands for (D3, D21): its kind decides the badge. */
+  readonly entryKind: EntryKind;
+  /** Every change of the entry, in the proposal's order; `changeId` is the first. */
+  readonly changeIds: readonly string[];
+  /** The row is an item (marking or arrow): a click selects it. Any other row expands Before / After inline. */
+  readonly isItem: boolean;
   /** One line: `joinParts([changeTitle, changeSummary])`. */
   readonly text: string;
 }
@@ -124,9 +138,22 @@ function containerOf(c: Change): string | null {
   return c.markingId !== null ? CANVAS : null;
 }
 
+function entryText(input: ChangesRowsInput, c: Change, entry: ReviewEntry): string {
+  const { names } = input;
+  if (entry.changeIds.length === 1) {
+    return joinParts([changeTitle(names, c), changeSummary(names, c)]);
+  }
+  const head =
+    entry.markingId !== null && (entry.entity === 'marking' || entry.entity === 'arrow')
+      ? markingName(names, entry.markingId)
+      : changeTitle(names, c);
+  return joinParts([head, changesCountText(entry.changeIds.length)]);
+}
+
 function changeRow(
   group: PageGroup,
   c: Change,
+  entry: ReviewEntry,
   depth: 1 | 2,
   input: ChangesRowsInput,
 ): ChangeRow {
@@ -139,17 +166,29 @@ function changeRow(
     deleted: group.deleted,
     pageChange: c.entity === 'page',
     type: input.types.get(c.id) ?? null,
-    text: joinParts([changeTitle(input.names, c), changeSummary(input.names, c)]),
+    entryKind: entry.kind,
+    changeIds: entry.changeIds,
+    isItem: entry.entity === 'marking' || entry.entity === 'arrow',
+    text: entryText(input, c, entry),
   };
 }
 
 /** Buckets a page's changes: its own, then by container in the order each first appears. */
-function bucket(group: PageGroup, byId: ReadonlyMap<string, Change>) {
+function bucket(
+  group: PageGroup,
+  byId: ReadonlyMap<string, Change>,
+  entries: ReadonlyMap<string, ReviewEntry>,
+) {
   const own: Change[] = [];
   const containers = new Map<string, Change[]>();
+  // One row per entry (D3): the entry's first change in the group stands for it.
+  const seen = new Set<string>();
   for (const id of group.ids) {
     const c = byId.get(id);
     if (c === undefined) continue;
+    const key = entries.get(id)?.key ?? id;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const at = containerOf(c);
     if (at === null) own.push(c);
     else if (containers.has(at)) containers.get(at)?.push(c);
@@ -168,6 +207,7 @@ function bucket(group: PageGroup, byId: ReadonlyMap<string, Change>) {
  */
 export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
   const byId = new Map(input.names.proposal.changes.map((c) => [c.id, c]));
+  const entries = entryOfChange(input.names.proposal);
   const rows: ChangesRow[] = [];
   for (const group of pageGroups(input)) {
     const expanded = !input.collapsed.has(group.key);
@@ -177,13 +217,22 @@ export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
       depth: 0,
       pageId: group.pageId,
       name: group.name,
-      count: group.ids.filter((id) => byId.has(id)).length,
+      count: new Set(
+        group.ids.filter((id) => byId.has(id)).map((id) => entries.get(id)?.key ?? id),
+      ).size,
       deleted: group.deleted,
       expanded,
     });
     if (!expanded) continue;
-    const { own, containers } = bucket(group, byId);
-    for (const c of own) rows.push(changeRow(group, c, 1, input));
+    const { own, containers } = bucket(group, byId, entries);
+    const rowOf = (c: Change, depth: 1 | 2) => {
+      const entry = entries.get(c.id);
+      return entry ? changeRow(group, c, entry, depth, input) : null;
+    };
+    for (const c of own) {
+      const row = rowOf(c, 1);
+      if (row) rows.push(row);
+    }
     for (const [id, changes] of containers) {
       const key = `container:${group.key}:${id}`;
       const open = !input.collapsed.has(key);
@@ -196,7 +245,12 @@ export function changesRows(input: ChangesRowsInput): readonly ChangesRow[] {
         count: changes.length,
         expanded: open,
       });
-      if (open) for (const c of changes) rows.push(changeRow(group, c, 2, input));
+      if (open) {
+        for (const c of changes) {
+          const row = rowOf(c, 2);
+          if (row) rows.push(row);
+        }
+      }
     }
   }
   return rows;
@@ -218,10 +272,13 @@ const NO_COUNTS: ChangeCounts = {
   replaced: 0,
 };
 
-/** The counts by kind of the changes' types. */
-export function kindCounts(types: ReadonlyMap<string, ChangeType>): ChangeCounts {
+/** The counts by kind of the review's entries (D21): Novo is `created`, Removido `removed`, Alterado `changed`. */
+export function kindCounts(entries: readonly ReviewEntry[]): ChangeCounts {
   const counts: Record<ChangeType, number> = { ...NO_COUNTS };
-  for (const type of types.values()) counts[type] += 1;
+  for (const e of entries) {
+    counts[e.kind === 'new' ? 'created' : e.kind === 'removed' ? 'removed' : 'changed'] +=
+      1;
+  }
   return counts;
 }
 

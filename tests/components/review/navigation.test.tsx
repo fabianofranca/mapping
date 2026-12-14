@@ -202,7 +202,7 @@ describe('navigation to the selected change', () => {
     expect(h.ui.collapsed.value.has('annotation:N15')).toBe(false);
     const card = document.querySelector('[data-annotation="N15"]') as HTMLElement;
     expect(
-      within(card).getByRole('button', { name: /^Annotation n15 created: new/ }),
+      within(card).getByRole('button', { name: /^Annotation n15: new/ }),
     ).toBeTruthy();
   });
 

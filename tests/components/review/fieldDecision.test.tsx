@@ -191,11 +191,11 @@ describe('decision in the field popover', () => {
     const card = () => document.querySelector('[data-annotation="A1"]') as HTMLElement;
     const user = userEvent.setup();
     await user.click(
-      within(card()).getByRole('button', { name: /^Annotation onClick created: new/ }),
+      within(card()).getByRole('button', { name: /^Annotation onClick: new/ }),
     );
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Reject: Annotation onClick created',
+        name: 'Reject: Annotation onClick',
       }),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
@@ -220,7 +220,7 @@ describe('decision in the field popover', () => {
     const user = userEvent.setup();
     // Via keyboard (Enter on the ✕): the rejection neither moves focus nor opens the note.
     const reject = () =>
-      within(card()).getByRole('button', { name: /^Reject Annotation onClick created$/ });
+      within(card()).getByRole('button', { name: /^Reject Annotation onClick$/ });
     act(() => reject().focus());
     await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
@@ -229,7 +229,7 @@ describe('decision in the field popover', () => {
     // new card (now pressed), never to the body, and Enter again clears the decision.
     const pressed = () =>
       within(card()).getByRole('button', {
-        name: /^Rejected: Annotation onClick created$/,
+        name: /^Rejected: Annotation onClick$/,
       });
     await waitFor(() => expect(document.activeElement).toBe(pressed()));
     await user.keyboard('{Enter}');
@@ -238,7 +238,7 @@ describe('decision in the field popover', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
     await user.click(
-      within(card()).getByRole('button', { name: /^Accept Annotation onClick created$/ }),
+      within(card()).getByRole('button', { name: /^Accept Annotation onClick$/ }),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('accepted'));
     // With the mouse: the card becomes "Creation rejected" and the empty note gets focus.
@@ -265,7 +265,7 @@ describe('decision in the field popover', () => {
     const box = () => screen.queryByRole('textbox', { name: 'Note for the agent' });
     // Via the card ✕: `fireEvent.click` comes with `detail === 0`, like the synthetic click.
     fireEvent.click(
-      within(card()).getByRole('button', { name: /^Reject Annotation onClick created$/ }),
+      within(card()).getByRole('button', { name: /^Reject Annotation onClick$/ }),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));
     await waitFor(() => expect(document.activeElement).toBe(box()));
@@ -276,16 +276,16 @@ describe('decision in the field popover', () => {
     fireEvent.click(
       within(card().querySelector('.decision-control') as HTMLElement).getByRole(
         'button',
-        { name: 'Accept Annotation onClick created' },
+        { name: 'Accept Annotation onClick' },
       ),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('accepted'));
     fireEvent.click(
-      within(card()).getByRole('button', { name: /^Annotation onClick created: new/ }),
+      within(card()).getByRole('button', { name: /^Annotation onClick: new/ }),
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Reject: Annotation onClick created',
+        name: 'Reject: Annotation onClick',
       }),
     );
     await waitFor(() => expect(stateOf(h, created.id)).toBe('rejected'));

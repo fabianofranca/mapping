@@ -4,13 +4,15 @@ import { proposalIndex, reviewKey, type Change, type ReviewTarget } from '../../
 import { Button } from '../controls';
 import { Section } from '../DetailsSection';
 import { useEditor } from '../EditorContext';
-import { ChangeKind } from './ChangeKind';
-import { ChangeMark } from './ChangeMark';
+import { Icon } from '../icons';
+import { ChangeBadge, badgeKindOf } from './ChangeBadge';
+import { ChangeInline } from './ChangeInline';
 import { markType } from './ChangePopover';
 import { isMergeProposal, specializationUsage } from './mergeText';
 import { changeSummary, changeTitle, targetName } from './changeText';
 import { LevelCounts } from './ProposalRow';
-import { useReviewNames, useReviewNavigate } from './useReview';
+import { DecisionMark } from './DecisionMark';
+import { useDecidable, useReviewNames, useReviewNavigate } from './useReview';
 
 // "Other changes" (HANDOFF-REVIEW-DETAILS 5.6, phase 9.6): what has no field in the normal
 // panel (source, lock, marking image swap, image position, layers,
@@ -22,6 +24,9 @@ const MAX_ROWS = 60;
 
 export function OtherChangeRow({ change }: { readonly change: Change }) {
   const names = useReviewNames();
+  const { review } = useEditor();
+  const decidable = useDecidable();
+  const [expanded, setExpanded] = useState(false);
   if (!names) return null;
   const field = change.field ?? '';
   const type = markType({ change, field, part: false });
@@ -31,21 +36,48 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
     change.entity === 'specialization' && isMergeProposal(names.proposal)
       ? specializationUsage(names.current, change.entityId)
       : null;
+  const title = changeTitle(names, change);
+  // The change is part of the invalid set that blocks applying: the row says so, in its name too.
+  const invalid = review.derived.invalid.value.changeIds.has(change.id);
+  const state = names.proposal.decisions[change.id]?.state ?? 'undecided';
+  const classes = [
+    'other-change-row',
+    expanded && 'is-expanded',
+    invalid && 'is-invalid',
+  ];
   return (
-    <li class="other-change-row">
-      <ChangeKind type={type} size="sm" />
-      <span class="other-change-text">
-        <span class="other-change-title">{changeTitle(names, change)}</span>
-        <span class="other-change-summary muted">{changeSummary(names, change)}</span>
-        {usage !== null && (
-          <span class="other-change-usage muted">
-            {usage === 1
-              ? t('review.merge.usedByOne')
-              : t('review.merge.usedBy', { count: usage })}
-          </span>
-        )}
-      </span>
-      <ChangeMark change={change} field={field} part={false} />
+    <li class={classes.filter(Boolean).join(' ')} data-change={change.id}>
+      {/* These rows are the parts of the item already on show: a click opens Before / After in place. */}
+      <button
+        type="button"
+        class="other-change-main"
+        aria-expanded={expanded}
+        aria-label={[
+          t(expanded ? 'tree.collapse' : 'tree.expand', { name: title }),
+          invalid ? t('review.mark.invalid') : null,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {decidable && <DecisionMark state={state} />}
+        <ChangeBadge kind={badgeKindOf(type)} />
+        <span class="other-change-text">
+          <span class="other-change-title">{title}</span>
+          <span class="other-change-summary muted">{changeSummary(names, change)}</span>
+          {usage !== null && (
+            <span class="other-change-usage muted">
+              {usage === 1
+                ? t('review.merge.usedByOne')
+                : t('review.merge.usedBy', { count: usage })}
+            </span>
+          )}
+        </span>
+        <span class="row-chevron" aria-hidden="true">
+          <Icon name="chevronRight" />
+        </span>
+      </button>
+      {expanded && <ChangeInline changes={[change]} />}
     </li>
   );
 }

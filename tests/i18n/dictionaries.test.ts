@@ -107,6 +107,13 @@ describe('dictionaries', () => {
       // "Tag" is the same word in both languages.
       'inconsistent.entity.tag',
       'review.entity.tag',
+      // The row title is only the name now (stage #5229, D2: the badge says created / changed / removed).
+      'review.title.created',
+      'review.title.removed',
+      'review.title.updated',
+      'review.titleMasc.created',
+      'review.titleMasc.removed',
+      'review.titleMasc.updated',
       // The branch dialog: "Commit" is the same word in both languages; the commit line is only
       // {parameters}; the name placeholder is a literal.
       'history.newBranch.commit',

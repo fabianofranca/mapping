@@ -75,7 +75,7 @@ describe('docRepo entity', () => {
     const names: ReviewNames = { current: base, preview: withPath, proposal };
     const c = changeOf(proposal, 'docRepo', 'design-docs');
     expect(c.kind).toBe('create');
-    expect(changeTitle(names, c)).toBe('Documents repository design-docs created');
+    expect(changeTitle(names, c)).toBe('Documents repository design-docs');
     expect(changeSummary(names, c)).toBe('../docs');
   });
 
@@ -85,7 +85,7 @@ describe('docRepo entity', () => {
     const names: ReviewNames = { current: withPath, preview: after, proposal };
     const c = changeOf(proposal, 'docRepo', 'design-docs');
     expect(c.kind).toBe('update');
-    expect(changeTitle(names, c)).toBe('Documents repository design-docs updated');
+    expect(changeTitle(names, c)).toBe('Documents repository design-docs');
     expect(changeSummary(names, c)).toBe('../docs → ../new');
   });
 
@@ -95,7 +95,7 @@ describe('docRepo entity', () => {
     const names: ReviewNames = { current: withPath, preview: after, proposal };
     const c = changeOf(proposal, 'docRepo', 'design-docs');
     expect(c.kind).toBe('remove');
-    expect(changeTitle(names, c)).toBe('Documents repository design-docs removed');
+    expect(changeTitle(names, c)).toBe('Documents repository design-docs');
     expect(changeSummary(names, c)).toBe('../docs');
   });
 
@@ -104,6 +104,6 @@ describe('docRepo entity', () => {
     const proposal = propose(base, withPath);
     const names: ReviewNames = { current: base, preview: withPath, proposal };
     const c = changeOf(proposal, 'docRepo', 'design-docs');
-    expect(changeTitle(names, c)).toBe('Documents repository design-docs created');
+    expect(changeTitle(names, c)).toBe('Documents repository design-docs');
   });
 });

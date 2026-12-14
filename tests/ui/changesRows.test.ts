@@ -247,13 +247,20 @@ describe('the header texts', () => {
   it('counts the total and the kinds', () => {
     expect(changesCountText(1)).toBe('1 change');
     expect(changesCountText(3)).toBe('3 changes');
-    const counts = kindCounts(
-      new Map([
-        ['a', 'created'],
-        ['b', 'created'],
-        ['c', 'removed'],
-      ]),
-    );
+    const entry = (key: string, kind: 'new' | 'removed' | 'changed') => ({
+      key,
+      kind,
+      entity: 'layer' as const,
+      entityId: key,
+      markingId: null,
+      imageId: null,
+      changeIds: [key],
+    });
+    const counts = kindCounts([
+      entry('a', 'new'),
+      entry('b', 'new'),
+      entry('c', 'removed'),
+    ]);
     expect(kindsText(counts)).toBe('2 created, 1 removed');
   });
 });
