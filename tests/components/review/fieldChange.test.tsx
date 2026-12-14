@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameMarking } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
@@ -95,6 +102,8 @@ describe('deciding in the panel', () => {
         'Name: rejected',
       ),
     );
-    expect(await screen.findByRole('textbox', { name: 'Note for the agent' })).toBeTruthy();
+    expect(
+      await screen.findByRole('textbox', { name: 'Note for the agent' }),
+    ).toBeTruthy();
   });
 });

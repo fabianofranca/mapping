@@ -15,7 +15,7 @@ import { IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { ChangeBelow } from './ChangeBelow';
 import { markFieldLabel, markSides, PopoverDecision } from './ChangePopover';
-import { partsText } from './changeText';
+import { partsText, type ReviewNames } from './changeText';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { RevisedBefore } from './RevisedBefore';
@@ -55,10 +55,130 @@ export function toggleFieldAt(
 ) {
   if (!(target instanceof Element)) return;
   // Controls and the open panel keep their own clicks.
-  if (target.closest('.field-change-panel, button, a, [role="button"]')) return;
-  const host = target.closest('.props-value');
-  const id = host?.querySelector(':scope > .field-change')?.getAttribute('data-change');
-  if (id) open.value = toggled(open.value, id);
+  if (target.closest('[data-field-change-panel], button, a, [role="button"]')) return;
+  // The cell that holds the marker is the nearest ancestor with it as a direct child.
+  for (let el: Element | null = target; el; el = el.parentElement) {
+    const id = el
+      .querySelector(':scope > [data-field-change]')
+      ?.getAttribute('data-change');
+    if (id) {
+      open.value = toggled(open.value, id);
+      return;
+    }
+  }
+}
+
+/** The note of a change is open: by the note button, or asked by a rejection with the mouse. */
+function useNoteShown(changeId: string) {
+  const { review } = useEditor();
+  const [shown, setShown] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const ask = review.noteRequest.value;
+  const asked = ask?.changeId === changeId ? ask.seq : 0;
+  const open = () => {
+    setShown(true);
+    setFocus((n) => n + 1);
+  };
+  useLayoutEffect(() => {
+    if (asked !== 0) open();
+  }, [asked]);
+  return { shown, focus, open, hide: () => setShown(false) };
+}
+
+/** The change of decision is announced (`status` region), wherever it comes from. */
+function useDecisionAnnouncement(changeId: string, fieldName: string): string {
+  const names = useReviewNames();
+  const decisionNow = names?.proposal.decisions[changeId]?.state ?? null;
+  const last = useRef(decisionNow);
+  const [announce, setAnnounce] = useState('');
+  useEffect(() => {
+    if (last.current === decisionNow) return;
+    last.current = decisionNow;
+    setAnnounce(
+      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+    );
+  }, [decisionNow, fieldName]);
+  return announce;
+}
+
+/** The agent's part of the panel: what it revised, the decision, the note. */
+function AgentDecision({
+  change,
+  subject,
+  names,
+}: {
+  readonly change: Change;
+  readonly subject: {
+    readonly change: Change;
+    readonly field: string;
+    readonly part: false;
+  };
+  readonly names: ReviewNames;
+}) {
+  const { review } = useEditor();
+  const reasonId = useId();
+  const notesAllowed = useNotesAllowed();
+  const hasNote = useHasNote({ level: 'change', id: change.id });
+  const note = useNoteShown(change.id);
+  const announce = useDecisionAnnouncement(change.id, markFieldLabel(names, subject));
+  const situation = review.derived.situation.value.get(change.id);
+  const decision = names.proposal.decisions[change.id]?.state ?? null;
+  const applied = situation?.applied === true;
+  const open = names.proposal.status === 'open';
+  const reason = closedReason(names.proposal.status, decision, applied);
+  return (
+    <>
+      <RevisedBefore change={change} />
+      {reason && (
+        <p class="muted" id={reasonId}>
+          {reason}
+        </p>
+      )}
+      <PopoverDecision
+        subject={subject}
+        names={names}
+        situation={situation}
+        decision={decision}
+        disabled={!open || applied}
+        reasonId={reasonId}
+        onRejectedByMouse={() => review.requestNote(change.id)}
+      />
+      {open && notesAllowed && (
+        <IconButton
+          icon="note"
+          size="sm"
+          label={t('review.note.add')}
+          pressed={note.shown || hasNote}
+          onClick={note.open}
+        />
+      )}
+      <NoteField
+        target={{ level: 'change', id: change.id }}
+        show={note.shown}
+        focusSeq={note.focus}
+        onHide={() => {
+          note.hide();
+          review.clearNoteRequest();
+        }}
+      />
+      <span class="visually-hidden" role="status">
+        {announce}
+      </span>
+    </>
+  );
+}
+
+/** Why the decision buttons are disabled; null while they work. */
+function closedReason(
+  status: string,
+  decision: string | null,
+  applied: boolean,
+): string | null {
+  if (applied) return t('review.appliedReason');
+  if (status === 'open') return null;
+  if (status === 'superseded' && decision === null)
+    return t('review.pop.supersededPending');
+  return t('review.closedReason');
 }
 
 /** The panel under the field: the previous value and, in an agent proposal, the decision. */
@@ -73,94 +193,20 @@ function FieldChangePanel({
   const names = useReviewNames();
   const origin = useReviewOrigin();
   const decidable = useDecidable();
-  const notesAllowed = useNotesAllowed();
-  const reasonId = useId();
-  const [noteShown, setNoteShown] = useState(false);
-  const [noteFocus, setNoteFocus] = useState(0);
-  const hasNote = useHasNote({ level: 'change', id: change.id });
-  // Rejecting with the mouse asks for the suggested note (`review.requestNote`): the field opens it.
-  const noteAsk = review.noteRequest.value;
-  const asked = noteAsk?.changeId === change.id ? noteAsk.seq : 0;
-  useLayoutEffect(() => {
-    if (asked === 0) return;
-    setNoteShown(true);
-    setNoteFocus((n) => n + 1);
-  }, [asked]);
-  // The change of decision is announced, wherever it comes from.
-  const decisionNow = names?.proposal.decisions[change.id]?.state ?? null;
-  const lastDecision = useRef(decisionNow);
-  const [announce, setAnnounce] = useState('');
-  const fieldName = names ? markFieldLabel(names, { change, field, part: false }) : '';
-  useEffect(() => {
-    if (lastDecision.current === decisionNow) return;
-    lastDecision.current = decisionNow;
-    setAnnounce(
-      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
-    );
-  }, [decisionNow, fieldName]);
   if (!names) return null;
-  const d = review.derived;
-  const situation = d.situation.value.get(change.id);
   const subject = { change, field, part: false } as const;
+  const situation = review.derived.situation.value.get(change.id);
   const previous = partsText(markSides(names, subject, situation).current);
-  const decision = names.proposal.decisions[change.id]?.state ?? null;
   const sketch = changeSketch(names, change);
-  const applied = situation?.applied === true;
-  const open = names.proposal.status === 'open';
-  const agent = origin === 'agent';
   return (
-    <div class="field-change-panel">
+    <div class="field-change-panel" data-field-change-panel="">
       <p class="field-change-before">
         <span class="field-change-label">{t('review.fieldChange.before')}</span>{' '}
         <del>{previous}</del>
       </p>
       {sketch && <RectSketch {...sketch} />}
-      {agent && <RevisedBefore change={change} />}
-      {agent && decidable && (
-        <>
-          {(!open || applied) && (
-            <p class="muted" id={reasonId}>
-              {applied
-                ? t('review.appliedReason')
-                : names.proposal.status === 'superseded' && decision === null
-                  ? t('review.pop.supersededPending')
-                  : t('review.closedReason')}
-            </p>
-          )}
-          <PopoverDecision
-            subject={subject}
-            names={names}
-            situation={situation}
-            decision={decision}
-            disabled={!open || applied}
-            reasonId={reasonId}
-            onRejectedByMouse={() => review.requestNote(change.id)}
-          />
-          {open && notesAllowed && (
-            <IconButton
-              icon="note"
-              size="sm"
-              label={t('review.note.add')}
-              pressed={noteShown || hasNote}
-              onClick={() => {
-                setNoteShown(true);
-                setNoteFocus((n) => n + 1);
-              }}
-            />
-          )}
-          <NoteField
-            target={{ level: 'change', id: change.id }}
-            show={noteShown}
-            focusSeq={noteFocus}
-            onHide={() => {
-              setNoteShown(false);
-              review.clearNoteRequest();
-            }}
-          />
-          <span class="visually-hidden" role="status">
-            {announce}
-          </span>
-        </>
+      {origin === 'agent' && decidable && (
+        <AgentDecision change={change} subject={subject} names={names} />
       )}
     </div>
   );
@@ -178,11 +224,48 @@ export function FieldChangeBelow({
   const isOpen = open?.value.has(change.id) === true;
   return (
     <>
-      <div class="field-change" data-change={change.id} data-open={String(isOpen)} />
+      <div
+        class="field-change"
+        data-field-change=""
+        data-change={change.id}
+        data-open={String(isOpen)}
+      />
       {isOpen && <FieldChangePanel change={change} field={field} />}
       <ChangeBelow changeId={change.id} />
     </>
   );
+}
+
+/** Is this change the selected one? Also scrolls to its toggle and takes a request to open and focus it. */
+function useIsTarget(
+  changeId: string,
+  button: { readonly current: HTMLButtonElement | null },
+  open: Signal<ReadonlySet<string>> | null,
+): boolean {
+  const { review } = useEditor();
+  const targetSignal = useMemo(
+    () =>
+      computed(() => {
+        const now = review.selected.value;
+        return now?.level === 'change' && now.id === changeId;
+      }),
+    [review, changeId],
+  );
+  const isTarget = targetSignal.value;
+  const request = isTarget ? review.markRequest.value : null;
+  const asked = request?.changeId === changeId ? request.seq : 0;
+  useLayoutEffect(() => {
+    if (isTarget) button.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isTarget, button]);
+  useLayoutEffect(() => {
+    if (asked === 0) return;
+    review.clearMarkRequest();
+    if (open) open.value = toggled(open.peek(), changeId, true);
+    button.current?.focus({ preventScroll: true });
+    // Each request counts once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+  return isTarget;
 }
 
 /**
@@ -203,28 +286,7 @@ export function FieldChangeFlag({
   const names = useReviewNames();
   const open = useContext(OpenFieldsContext);
   const button = useRef<HTMLButtonElement>(null);
-  const targetSignal = useMemo(
-    () =>
-      computed(() => {
-        const now = review.selected.value;
-        return now?.level === 'change' && now.id === change.id;
-      }),
-    [review, change.id],
-  );
-  const isTarget = targetSignal.value;
-  const request = isTarget ? review.markRequest.value : null;
-  const asked = request?.changeId === change.id ? request.seq : 0;
-  useLayoutEffect(() => {
-    if (isTarget) button.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [isTarget]);
-  useLayoutEffect(() => {
-    if (asked === 0) return;
-    review.clearMarkRequest();
-    if (open) open.value = toggled(open.peek(), change.id, true);
-    button.current?.focus({ preventScroll: true });
-    // Each request counts once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked]);
+  const isTarget = useIsTarget(change.id, button, open);
   if (!names || !open) return null;
   const isOpen = open.value.has(change.id);
   const toggle = (

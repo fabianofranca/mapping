@@ -30,7 +30,7 @@ import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
 import { HeaderKind } from './HeaderKind';
 import { useMergeEnd } from './mergeEnd';
-import { isMergeProposal, proposalKey, reviewKey as reviewKey_ } from './mergeText';
+import { isMergeProposal, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
 import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
@@ -523,7 +523,6 @@ export function IdentityFlags({
   readonly whole?: Change | null;
 }) {
   const { review } = useEditor();
-  const origin = useReviewOrigin();
   const d = review.derived;
   const ids = d.tree.value?.changeIdsOf(target) ?? [];
   const situation = d.situation.value;

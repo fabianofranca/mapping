@@ -177,7 +177,9 @@ describe('decision in the field panel', () => {
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
     // The decision reloads the proposal: the panel is a new element.
     await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
-    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     expect(document.activeElement).toBe(box);
     // Empty, it disappears on leaving.
     await user.tab();
@@ -300,7 +302,9 @@ describe('decision in the field panel', () => {
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
     // The decision reloads the proposal: the panel is a new element.
     await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
-    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     expect(document.activeElement).toBe(box);
     // Typing and leaving with the first Tab saves the note and takes focus out of the field.
     await user.type(box, 'The old name stays.');
@@ -328,7 +332,9 @@ describe('decision in the field panel', () => {
     await user.keyboard('{Enter}');
     // The decision reloads the proposal: the panel is a new element.
     await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
-    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
+    const box = within(rv3OpenField()).getByRole('textbox', {
+      name: 'Note for the agent',
+    });
     await user.type(box, 'The old name was right.');
     await user.tab();
     await waitFor(() =>

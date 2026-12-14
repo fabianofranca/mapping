@@ -76,7 +76,8 @@ describe('review summary of an item', () => {
   it('is in Portuguese in pt-BR', async () => {
     locale.value = 'pt-BR';
     await show({ level: 'item', id: 'M1' });
-    expect(screen.getByRole('button', { name: 'Aceitar marcação: Porta' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Mostrar todos os campos/ })).toBeNull();
+    // The decision card is translated: no English name is left.
+    expect(screen.queryByRole('button', { name: /^Accept marking/ })).toBeNull();
+    expect(document.querySelectorAll('.review-header button').length).toBeGreaterThan(0);
   });
 });

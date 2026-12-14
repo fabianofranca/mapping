@@ -3,13 +3,10 @@ import { t } from '../../i18n';
 import {
   ENTRIES_FIELD_PREFIX,
   VALUES_FIELD_PREFIX,
-  annotationField,
   annotationsOf,
   changeLayerId,
-  imageField,
   findTableRow,
   isRecord,
-  markingField,
   projectIndex,
   type Annotation,
   type Change,
@@ -260,13 +257,9 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     if (e.whole) return null;
     if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
-    const inline =
-      field.startsWith(ENTRIES_FIELD_PREFIX) ||
-      (e.entity === 'annotation' &&
-        !field.startsWith(VALUES_FIELD_PREFIX) &&
-        field !== 'parentAnnotationId' &&
-        field !== 'parentRole');
-    return c ? <FieldChangeFlag change={c} field={field} inline={inline} /> : null;
+    return c ? (
+      <FieldChangeFlag change={c} field={field} inline={flagIsInline(e.entity, field)} />
+    ) : null;
   };
 
   const sectionSummary = (section: DetailsSection): string | null => {
@@ -521,4 +514,15 @@ export function sectionsFor(
     if (layer !== null) open.push({ kind: 'layer', id: layer });
   }
   return { open, close };
+}
+
+/** A field with no row below its control (entries, the annotation's header fields): the panel opens inline. */
+function flagIsInline(entity: string, field: string): boolean {
+  if (field.startsWith(ENTRIES_FIELD_PREFIX)) return true;
+  return (
+    entity === 'annotation' &&
+    !field.startsWith(VALUES_FIELD_PREFIX) &&
+    field !== 'parentAnnotationId' &&
+    field !== 'parentRole'
+  );
 }
