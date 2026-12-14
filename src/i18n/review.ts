@@ -182,8 +182,6 @@ export const reviewEnUS = {
   'review.merge.preview.before': 'Ours',
   'review.merge.preview.after': 'Theirs',
   'review.merge.preview.beforeName': 'Ours: {name}',
-  'review.merge.preview.cropName': 'Ours and theirs: {name}',
-  'review.merge.preview.cropCaption': 'Ours (dashed) and theirs (solid)',
   'review.merge.preview.afterName': 'Theirs: {name}',
   'review.merge.panel.notInView.before':
     'Not in Ours. Theirs creates this item: showing how it would look.',
@@ -228,8 +226,6 @@ export const reviewEnUS = {
   'review.restore.preview.after': 'Restored',
   'review.restore.preview.beforeName': 'Current: {name}',
   'review.restore.preview.afterName': 'Restored: {name}',
-  'review.restore.preview.cropName': 'Current and restored: {name}',
-  'review.restore.preview.cropCaption': 'Current (dashed) and restored (solid)',
   'review.restore.panel.notInView.before':
     'Not in Current. The restored version has this item: showing how it would look.',
   'review.restore.panel.notInView.after':
@@ -633,8 +629,10 @@ export const reviewEnUS = {
   'review.preview.after': 'After',
   'review.preview.beforeName': 'Before: {name}',
   'review.preview.afterName': 'After: {name}',
-  'review.preview.cropName': 'Before and after: {name}',
-  'review.preview.cropCaption': 'Before (dashed) and after (solid)',
+  'review.preview.side': 'Side shown',
+  'review.preview.zoomIn': 'Zoom in',
+  'review.preview.zoomOut': 'Zoom out',
+  'review.preview.fit': 'Fit',
   // The Replacement card and the confirmation before Apply (stage #3206, RV7)
   'review.replacement.title': 'Replacement',
   'review.replacement.state.undecided': 'Undecided',
@@ -961,8 +959,6 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.merge.preview.before': 'Nosso',
   'review.merge.preview.after': 'Deles',
   'review.merge.preview.beforeName': 'Nosso: {name}',
-  'review.merge.preview.cropName': 'Nosso e deles: {name}',
-  'review.merge.preview.cropCaption': 'Nosso (tracejado) e deles (cheio)',
   'review.merge.preview.afterName': 'Deles: {name}',
   'review.merge.panel.notInView.before':
     'Não está no Nosso. O deles cria este item: o painel mostra como ficaria.',
@@ -1007,8 +1003,6 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.restore.preview.after': 'Restaurado',
   'review.restore.preview.beforeName': 'Atual: {name}',
   'review.restore.preview.afterName': 'Restaurado: {name}',
-  'review.restore.preview.cropName': 'Atual e restaurado: {name}',
-  'review.restore.preview.cropCaption': 'Atual (tracejado) e restaurado (cheio)',
   'review.restore.panel.notInView.before':
     'Não está no Atual. A versão restaurada tem este item: o painel mostra como ficaria.',
   'review.restore.panel.notInView.after':
@@ -1410,8 +1404,10 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.preview.after': 'Depois',
   'review.preview.beforeName': 'Antes: {name}',
   'review.preview.afterName': 'Depois: {name}',
-  'review.preview.cropName': 'Antes e depois: {name}',
-  'review.preview.cropCaption': 'Antes (tracejado) e depois (cheio)',
+  'review.preview.side': 'Lado exibido',
+  'review.preview.zoomIn': 'Aumentar zoom',
+  'review.preview.zoomOut': 'Diminuir zoom',
+  'review.preview.fit': 'Ajustar',
   'review.replacement.title': 'Substituição',
   'review.replacement.state.undecided': 'Sem decisão',
   'review.replacement.state.accepted': 'Substituição aceita',

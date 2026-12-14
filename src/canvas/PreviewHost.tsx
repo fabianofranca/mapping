@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { locale } from '../store/settings';
 import { memoizedTextMeasurer, textMeasurer } from '../store/textMeasure';
 import { withViewDrawingMode } from '../store/viewDrawingMode';
+import { IconButton } from '../ui/controls';
 import { useEditor } from '../ui/EditorContext';
 import { personPhotosOf } from '../storage/personPhotos';
 import { PreviewController, type PreviewOutline } from './PreviewController';
@@ -23,6 +24,11 @@ export function PreviewHost(props: {
   readonly frame?: Rect;
   /** Rectangles outlined over the preview: what comes solid, what leaves dashed. */
   readonly outlines?: readonly PreviewOutline[];
+  /**
+   * Wheel and buttons zoom, drag pans, a double click refits (stage #5229, RV5, D26). Off: the
+   * reference preview of the cross-page window stays static.
+   */
+  readonly interactive?: boolean;
 }) {
   const { display, review, ui, session } = useEditor();
   const { components } = review;
@@ -60,6 +66,7 @@ export function PreviewHost(props: {
       drawings: drawingsOf(latest.current.project),
       ...(latest.current.frame ? { frame: latest.current.frame } : {}),
       ...(latest.current.outlines ? { outlines: latest.current.outlines } : {}),
+      ...(latest.current.interactive ? { interactive: true } : {}),
       ...(components.images ? { packageImages: components.images } : {}),
       personPhotos: personPhotosOf(session.people),
     });
@@ -98,5 +105,30 @@ export function PreviewHost(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, props.itemId, props.frame, props.outlines]);
 
-  return <div ref={ref} class="preview-host" />;
+  if (!props.interactive) return <div ref={ref} class="preview-host" />;
+  return (
+    <>
+      <div ref={ref} class="preview-host preview-host-interactive" />
+      <div class="preview-host-controls">
+        <IconButton
+          icon="zoomOut"
+          size="sm"
+          label={t('review.preview.zoomOut')}
+          onClick={() => controller.current?.zoomOut()}
+        />
+        <IconButton
+          icon="zoomIn"
+          size="sm"
+          label={t('review.preview.zoomIn')}
+          onClick={() => controller.current?.zoomIn()}
+        />
+        <IconButton
+          icon="fit"
+          size="sm"
+          label={t('review.preview.fit')}
+          onClick={() => controller.current?.fit()}
+        />
+      </div>
+    </>
+  );
 }
