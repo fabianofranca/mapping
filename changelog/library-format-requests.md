@@ -1,4 +1,4 @@
-# Library format requests — [Não lançado] (épico `epic/library-format-requests`, PR #5260, MCP 0.129.0, schema v30, spec format 42 provisional)
+# Library format requests — [Não lançado] (épico `epic/library-format-requests`, PR #5260, MCP 0.129.0, schema v32 unchanged, spec format 42 provisional)
 
 ## Adicionado
 
@@ -8,3 +8,12 @@
 
 - An `enum` of icon names that becomes an `icon` field or column is now a compatible change (`enum-to-icon`, from spec `formatVersion` 42): no `fill-field` step and no loss; below 42, or with an option that is not an icon name, it stays a `field-type` break. The spec `formatVersion` (42) and the MCP version (0.129.0) are provisional until the closing.
 - Provisional entry: each phase adds its item here.
+
+## Adicionado
+
+- Component format `formatVersion` 4: the `$sum` expression adds a number expression over the rows of a `table` field (`field`, `template`, `range` `all`, `before` or `through`); `before` and `through` are the running sum inside a `repeat` over the same table, so a donut is drawn from one `table` with no auxiliary numeric fields. No format version raise; `validate_library` reports a `$sum` over a field that is not a table as `library.sumNotTable` (phase C1 of #5128).
+
+## Corrigido
+
+- A `fill × hug` text inside a `hug` box that the image's edge (or its own parent) limits is now as tall as its lines at the width it gets, and the box and the siblings follow in the same layout call: a five-line label no longer comes out one line tall (#5133).
+- `validate_library` level 3 and `plan_library_update` draw the inner components of `component` nodes with the library's icons and inline formats, so an inner `icon` node no longer gives a false `unknown icon` warning (a real unknown icon still warns once) (#5138).

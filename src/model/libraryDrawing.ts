@@ -513,6 +513,18 @@ export function withoutNodePrefixMessage(message: ModelMessage): ModelMessage {
   return text === message.text ? message : rawMessage(text);
 }
 
+/** The component with the icon set and the inline formats of the specialization (a `markup` item needs its format). */
+function withDrawingResources(
+  ctx: DrawingContext,
+  component: ComponentFile,
+): ComponentFile {
+  const resources = drawingResources(
+    ctx.icons,
+    readInlineFormats(ctx.spec.inlineFormats),
+  );
+  return Object.keys(resources).length === 0 ? component : { ...component, ...resources };
+}
+
 /**
  * The valid components with the inner ones their `component` nodes draw (`resolvedComponents`,
  * decision 8 of #2093), by resolved path: level 3 draws a composed component as the app does.
@@ -527,7 +539,8 @@ function nestedComponents(ctx: DrawingContext): ReadonlyMap<string, ComponentFil
       const path = ctx.resolve(type.component);
       const component = ctx.components.get(path);
       if (component === undefined) continue;
-      byType.set(type.id, component);
+      // The drawing resources go on every component before the inner ones are attached (decision 27 of #5128).
+      byType.set(type.id, withDrawingResources(ctx, component));
       paths.set(type.id, path);
       fields.set(type.id, resolvedFields(type.fields));
     }
@@ -690,13 +703,7 @@ function drawnComponent(
   const cached = run.drawn.get(componentPath);
   if (cached !== undefined) return cached;
   const loaded = run.nested.get(componentPath) as ComponentFile;
-  // The icon set and the inline formats the catalog attaches to a loaded component (a `markup` item needs its format).
-  const resources = drawingResources(
-    ctx.icons,
-    readInlineFormats(ctx.spec.inlineFormats),
-  );
-  const drawn =
-    Object.keys(resources).length === 0 ? loaded : { ...loaded, ...resources };
+  const drawn = withDrawingResources(ctx, loaded);
   run.drawn.set(componentPath, drawn);
   return drawn;
 }

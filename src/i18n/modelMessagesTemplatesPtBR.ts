@@ -86,6 +86,8 @@ export const templatePtBR: {
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.polylineNotTable':
     'o polyline desenha as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.sumNotTable':
+    'o $sum soma as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.joinNotTable':
     'o $join junta as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.repeatRowUnknownColumn':
@@ -925,6 +927,9 @@ export const templatePtBR: {
   'model.component.anchorFieldUnknown': 'campo não existe: {name}',
   'model.component.indexOnlyInRepeat': '$index só vale dentro de um repeat',
   'model.component.joinNested': '$join não pode ser aninhado',
+  'model.component.sumNested': '$sum não pode ser aninhado',
+  'model.component.sumRangeNeedsRepeat':
+    'range "{range}" precisa de um repeat sobre "{field}"',
   'model.component.joinInPolyline': '$join não é permitido dentro de um polyline',
   'model.component.repeatOnlyV2': 'o nó repeat só existe na formatVersion 2',
   'model.component.imageOnlyV3': 'o nó image só existe na formatVersion 3',

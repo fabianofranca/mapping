@@ -87,6 +87,8 @@ const MISSING_TODAY: string[] = [
   'component:expr.$join',
   'component:expr.$length',
   'component:expr.$slice',
+  // `$sum` (stage #5128, C1): no distributed example yet; covered by tests/model/components/sumExpression.test.ts.
+  'component:expr.$sum',
   // `placeholder` and `swatches` on a table column (formatVersion 41, stage #5100, B1): the notes library adopts them on
   // its fields only. Covered by tests/model/specFieldTuning.test.ts and tests/model/specMapValuesColor.test.ts.
   'spec:layers[].annotationTypes[].fields[].columns[].placeholder',

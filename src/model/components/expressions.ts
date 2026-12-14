@@ -530,6 +530,7 @@ const EXPR_KEYS = [
   '$switch',
   '$concat',
   '$join',
+  '$sum',
   '$rows',
   '$columns',
   '$sections',
@@ -686,6 +687,7 @@ function evaluateComputed<T>(expr: object, values: FieldValues, fallback: T): T 
     const joined = evaluateJoin((expr as { $join: JoinSpec }).$join, values);
     return (joined === undefined ? fallback : joined) as T;
   }
+  if ('$sum' in expr) return evaluateSum((expr as { $sum: SumSpec }).$sum, values) as T;
   const parts = (expr as { $concat: Expr<string | number>[] }).$concat;
   return parts
     .map((part) => partText(evaluate<string | number>(part, values, '')))
@@ -711,6 +713,50 @@ function evaluateJoin(spec: JoinSpec, values: FieldValues): string | undefined {
     .map((row, i) => textOperand(spec.template, fillRowScope(scope, row, i, names)))
     .join(spec.separator ?? '');
   return joined === '' ? undefined : joined;
+}
+
+/** The body of a `$sum` (`componentFormat.ts`). */
+type SumSpec = Extract<Expr<number>, { $sum: unknown }>['$sum'];
+
+/**
+ * `$sum` (v4, decision 25 of #5128): the `template` of each row of the `table` field, read as a number with the row
+ * scope (`fillRowScope`), added up. A value that is not a finite number adds 0 and an empty table gives 0. `range`
+ * `before` and `through` read the rows below or up to the row `at` points to (the enclosing `repeat`'s `$index`).
+ */
+function evaluateSum(spec: SumSpec, values: FieldValues): number {
+  const rows = rowsOf(readPath(values, spec.field));
+  const used = sumRows(rows, spec, values);
+  if (used.length === 0) return 0;
+  const columns = new Set(columnsOf(rows));
+  for (const key of referencedFields(spec.template))
+    if (!(key in values)) columns.add(key);
+  const scope: Record<string, FieldValue> = { ...values };
+  const names = [...columns];
+  let total = 0;
+  for (const [i, row] of used) {
+    const n = toNumber(
+      evaluate<unknown>(
+        spec.template as Expr<unknown>,
+        fillRowScope(scope, row, i, names),
+        undefined,
+      ),
+    );
+    if (n !== undefined) total += n;
+  }
+  return total;
+}
+
+/** The rows a `$sum` adds, with their indexes: all, or those below (`before`) or up to (`through`) the row `at` names. */
+function sumRows(
+  rows: readonly FieldRow[],
+  spec: SumSpec,
+  values: FieldValues,
+): [number, FieldRow][] {
+  const all = rows.map((row, i): [number, FieldRow] => [i, row]);
+  if (spec.range !== 'before' && spec.range !== 'through') return all;
+  const at = toNumber(spec.at === undefined ? undefined : values[spec.at]);
+  if (at === undefined) return [];
+  return all.slice(0, Math.max(0, Math.trunc(at) + (spec.range === 'through' ? 1 : 0)));
 }
 
 /**

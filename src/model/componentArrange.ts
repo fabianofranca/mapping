@@ -47,7 +47,7 @@ import {
 } from './anchorPlacement';
 import { withAnchoredFollowers } from './anchors';
 import { markingAnchorDefaults } from './anchorDefaults';
-import { sizeNode } from './materializedSizing';
+import { sizeNode, type NodeSize } from './materializedSizing';
 import { treeMembers } from './materializedTrees';
 import { sizeFieldWarnings, writeEmptySizeFields } from './sizeFields';
 import { drawingValues } from './componentValues';
@@ -705,10 +705,30 @@ function arrangeOnce(
     return out;
   };
 
-  /** The room to the image's right edge, which limits a `hug` width (decision 14). */
+  /**
+   * The right edge of the slot box a width-limited `hug` parent gave each of its kids in its last pass: the room that
+   * limits the kid's `hug` width in the next one (decision 15 of #5128). It stays for the rest of the passes (a
+   * parent that fits after its kids shrank would otherwise let them grow back); a kid of any other parent has no entry.
+   */
+  const roomRight = new Map<string, number>();
+  /**
+   * The narrowest width of each `hug` marking whose `fill` children can shrink (its children at their floors): what a
+   * parent that counts it as a child cannot shrink it under, instead of the one-line width it has now.
+   */
+  const leastWidths = new Map<string, number>();
+
+  /**
+   * The room to the image's right edge (or, in a slot, to the right edge of the box a limited `hug` parent gave it),
+   * which limits a `hug` width (decisions 14 and 15 of #5128).
+   */
   const edgeOf = (id: string): number | undefined => {
-    const image = inSlot(id) ? undefined : imageUnits(id);
-    return image === undefined ? undefined : right(image) - (rects.get(id) as Rect).x;
+    const at = (rects.get(id) as Rect).x;
+    if (inSlot(id)) {
+      const edge = roomRight.get(id);
+      return edge === undefined ? undefined : edge - at;
+    }
+    const image = imageUnits(id);
+    return image === undefined ? undefined : right(image) - at;
   };
 
   // By text, so the same warning is not repeated across passes. The ones that depend only on the project come first.
@@ -792,7 +812,9 @@ function arrangeOnce(
         ? fill[axis].min
         : stretchedBy(parent, kid.id, axis)
           ? MIN_STORED_MARKING_SIZE / density
-          : rect[axis];
+          : axis === 'width'
+            ? Math.min(rect.width, leastWidths.get(kid.id) ?? rect.width)
+            : rect[axis];
     return {
       box: { ...rect, width: measured('width'), height: measured('height') },
       floor: { ...rect, width: floored('width'), height: floored('height') },
@@ -937,20 +959,53 @@ function arrangeOnce(
     }
 
     // The size of the marking: its `sizing` (decision 1), with the floors and the room of decisions 11 to 14.
-    const sized = sizeNode({
-      component,
-      values,
-      options: { measure, slotContent: contents, ...drawOptions(drawnNow()) },
-      rect: rects.get(id) as Rect,
-      owned: {
-        width: stretchedByParent(id, 'width'),
-        height: stretchedByParent(id, 'height'),
-      },
-      room: roomOf(id, component),
-      slotMain: slotMainOf(id),
-      edge: edgeOf(id),
-      least: MIN_STORED_MARKING_SIZE / density,
-    });
+    const edge = edgeOf(id);
+    const owned = {
+      width: stretchedByParent(id, 'width'),
+      height: stretchedByParent(id, 'height'),
+    };
+    const room = roomOf(id, component);
+    const sizeWith = (
+      slotContent: typeof contents,
+      limit: number | undefined,
+    ): NodeSize =>
+      sizeNode({
+        component,
+        values,
+        options: { measure, slotContent, ...drawOptions(drawnNow()) },
+        rect: rects.get(id) as Rect,
+        owned,
+        room,
+        slotMain: slotMainOf(id),
+        edge: limit,
+        least: MIN_STORED_MARKING_SIZE / density,
+      });
+    /** The width of a `hug` marking with its children at their floors (only when some of them can shrink). */
+    const leastWidth = (now: NodeSize): number | undefined => {
+      const shrinks = work.some((w) => w.floor.width < w.content.width);
+      if (!now.hugW || !shrinks) {
+        leastWidths.delete(id);
+        return undefined;
+      }
+      const floors = new Map(contents);
+      for (const w of work) floors.set(w.slot.id, w.floor);
+      const least = sizeWith(floors, undefined).rect.width;
+      leastWidths.set(id, least);
+      return least;
+    };
+    /**
+     * A `hug` width wider than the room to `edge` (its `fill` children asked for their one-line width) is cut to the
+     * room, never below what its children cannot shrink under (their floors): they then get the narrower width and are
+     * measured again at it (decision 15 of #5128).
+     */
+    const first = sizeWith(contents, edge);
+    const least = leastWidth(first);
+    const limit =
+      edge === undefined || least === undefined || first.rect.width <= edge + 0.5
+        ? undefined
+        : Math.min(first.rect.width, Math.max(edge, least));
+    const sized: NodeSize =
+      limit === undefined ? first : { ...first, rect: { ...first.rect, width: limit } };
     sized.messages.forEach(warn);
     const rect = sized.rect;
     rects.set(id, rect);
@@ -980,7 +1035,10 @@ function arrangeOnce(
         w.children,
         info.direction,
       );
-      w.slot.kids.forEach((kid, i) => place(kid, targets[i] as Rect));
+      w.slot.kids.forEach((kid, i) => {
+        place(kid, targets[i] as Rect);
+        if (limit !== undefined) roomRight.set(kid.id, box.x + box.width);
+      });
     }
     for (const slot of plain) {
       const box = slotBoxOfScene(root, slot.id);

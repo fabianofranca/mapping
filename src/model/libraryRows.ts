@@ -220,8 +220,13 @@ function walk(
 function notTableCode(
   node: Record<string, unknown>,
   at: string,
-): 'library.polylineNotTable' | 'library.joinNotTable' | 'library.repeatNotTable' {
+):
+  | 'library.polylineNotTable'
+  | 'library.joinNotTable'
+  | 'library.sumNotTable'
+  | 'library.repeatNotTable' {
   if (node.type === 'polyline') return 'library.polylineNotTable';
+  if (at.endsWith('.$sum')) return 'library.sumNotTable';
   return at.endsWith('.$join') ? 'library.joinNotTable' : 'library.repeatNotTable';
 }
 
