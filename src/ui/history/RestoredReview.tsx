@@ -33,7 +33,8 @@ export function RestoredReview({ hidden = false }: { readonly hidden?: boolean }
       openReviewIn(editor, proposalId, undefined, proposal);
       return;
     }
-    openReviewIn(editor, proposalId);
+    // The in-memory review has no proposal to find: without the project there is nothing to open.
+    if (proposalId !== INCOMING_REVIEW_ID) openReviewIn(editor, proposalId);
   }, [editor, history, proposalId]);
   return null;
 }

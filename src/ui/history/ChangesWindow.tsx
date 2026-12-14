@@ -99,6 +99,7 @@ function useIncoming(): IncomingSection | null {
   const changes = proposal?.changes;
   const wanted = filter === 'all' && history !== null && merged !== null;
   useEffect(() => {
+    setRead(null);
     if (!wanted || !history || !merged || !changes) return;
     let alive = true;
     const done = (value: MergeIncoming | null) => alive && setRead(value);
@@ -116,7 +117,7 @@ function useGoToIncoming(): (row: ChangeRow) => void {
   return (row) => {
     const id = row.incoming?.markingId;
     const merged = store.committed.peek();
-    if (!id || !merged) return;
+    if (!id || !merged || !row.isItem) return;
     const page = projectIndex(merged).pageOf.get(id);
     if (page !== undefined) session.page.open(page);
     const kind = row.incoming?.entity === 'arrow' ? 'arrow' : 'marking';
