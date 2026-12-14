@@ -1915,7 +1915,7 @@ function checkCodeTranslation(
   checkTranslationKeys(field, translation, base, add);
 }
 
-/** `params` and `values` of a `code` section (the base or a case) only cite the type's fields and options. */
+/** `params`, `values` and `rows` of a `code` section (the base or a case) only cite the type's fields, options and table columns. */
 function checkCodeMaps(
   entry: Pick<z.infer<typeof codeCaseShape>, 'params' | 'values' | 'rows'>,
   fields: RawFieldMap,
@@ -2084,7 +2084,7 @@ function checkCodeVariants(
       add(cp, specMsg('spec.notInOptionsOf', { value, field: variants.field }));
     }
     if (Object.keys(kase).length === 0) {
-      add(cp, 'empty case: declare symbol, path, params, values or notes');
+      add(cp, 'empty case: declare symbol, path, params, values, rows or notes');
       continue;
     }
     checkCodeMaps(kase, fields, cp, add);

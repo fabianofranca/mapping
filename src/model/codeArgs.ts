@@ -112,10 +112,21 @@ function translatedCell(
   if ((column.type !== 'enum' && column.type !== 'icon') || typeof cell !== 'string') {
     return cell;
   }
-  const translations = row.values?.[column.key];
+  const translations =
+    row.values !== undefined && Object.hasOwn(row.values, column.key)
+      ? row.values[column.key]
+      : undefined;
   return translations !== undefined && Object.hasOwn(translations, cell)
     ? (translations[cell] ?? cell)
     : cell;
+}
+
+/** The cell of a mapped row under a column key (an own entry only: a key such as `constructor` never reads the prototype). */
+function cellAt(
+  mapped: Readonly<Record<string, JsonValue>>,
+  key: string,
+): JsonValue | undefined {
+  return Object.hasOwn(mapped, key) ? mapped[key] : undefined;
 }
 
 /** A cell of a row: translated by the row code's `values`, then passed through its `formats` template. */
@@ -125,7 +136,10 @@ function rowCell(
   row: SpecRowCode,
 ): JsonValue {
   const value = translatedCell(column, cell ?? null, row);
-  const format = row.formats?.[column.key];
+  const format =
+    row.formats !== undefined && Object.hasOwn(row.formats, column.key)
+      ? row.formats[column.key]
+      : undefined;
   return format === undefined ||
     value === null ||
     typeof value === 'object' ||
@@ -150,7 +164,7 @@ function rowCall(
   for (const column of columns) {
     const name = Object.hasOwn(params, column.key) ? params[column.key] : undefined;
     if (name === undefined) continue;
-    const value = rowCell(column, mapped[column.key], row);
+    const value = rowCell(column, cellAt(mapped, column.key), row);
     if (filled(value)) args.push({ key: column.key, name, value });
   }
   return { call: row.symbol ?? '', args };
@@ -168,10 +182,10 @@ function rowsMap(
   const out = new Map<string, JsonValue>();
   if (byKey === undefined || byValue === undefined) return {};
   for (const mapped of rows) {
-    const key = rowCell(byKey, mapped[map.key], row);
+    const key = rowCell(byKey, cellAt(mapped, map.key), row);
     if (!filled(key) || typeof key === 'object') continue;
     const text = String(key);
-    if (!out.has(text)) out.set(text, rowCell(byValue, mapped[map.value], row));
+    if (!out.has(text)) out.set(text, rowCell(byValue, cellAt(mapped, map.value), row));
   }
   return Object.fromEntries(out);
 }

@@ -132,7 +132,8 @@ export const specMessages = {
   'spec.codeFieldNotEnum': '"{key}" must be an enum field of the type',
   'spec.notInOptionsOf': '"{value}" is not in the options of "{field}"',
   'spec.variantsNoCases': 'declare at least one case',
-  'spec.variantsEmptyCase': 'empty case: declare symbol, path, params, values or notes',
+  'spec.variantsEmptyCase':
+    'empty case: declare symbol, path, params, values, rows or notes',
   // `code.<platform>.rows` (`SPEC_ROWS_ICONS_FORMAT_VERSION`)
   'spec.rowsNotTable': '"{key}" is not a table field',
   'spec.rowsNotColumn': '"{key}" is not a column of "{table}"',

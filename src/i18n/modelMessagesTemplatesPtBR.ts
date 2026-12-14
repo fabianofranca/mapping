@@ -335,7 +335,7 @@ export const templatePtBR: {
   'model.spec.notInOptionsOf': '"{value}" não está nas options de "{field}"',
   'model.spec.variantsNoCases': 'declare ao menos um caso',
   'model.spec.variantsEmptyCase':
-    'caso vazio: declare symbol, path, params, values ou notes',
+    'caso vazio: declare symbol, path, params, values, rows ou notes',
   'model.spec.exampleValueShape':
     'deve ser texto, número ou null (ou uma lista de linhas num campo table, ou um objeto num campo object)',
   'model.spec.exampleNameRepeated': 'nome "{name}" repetido',

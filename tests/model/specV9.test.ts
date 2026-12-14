@@ -150,7 +150,7 @@ describe('formatVersion 9: variants', () => {
     expect(issuesOf(spec((c) => (c.variants.cases.outlined = {})))).toEqual([
       {
         path: `${VARIANTS}.cases.outlined`,
-        message: 'empty case: declare symbol, path, params, values or notes',
+        message: 'empty case: declare symbol, path, params, values, rows or notes',
       },
     ]);
   });

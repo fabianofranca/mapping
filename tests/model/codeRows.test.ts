@@ -7,6 +7,7 @@ import {
   addTypedAnnotation,
   applySpecialization,
   codeBlueprint,
+  findByCode,
   createMarking,
   parseSpec,
   resolveCode,
@@ -277,8 +278,15 @@ describe('code.rows: variants', () => {
 });
 
 /** The `tabs` type applied to a project with one marking; `rowsValue` fills `items`. */
-function projectWith(code: Json, rowsValue: Json[], formatVersion = V): Project {
-  const parsed = parseSpec(raw(code, formatVersion));
+function projectWith(
+  code: Json,
+  rowsValue: Json[],
+  formatVersion = V,
+  tweak?: (spec: Json) => void,
+): Project {
+  const source = raw(code, formatVersion);
+  tweak?.(source);
+  const parsed = parseSpec(source);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   let p = applySpecialization(emptyProject(), parsed.spec, { newId: idGen('LV') });
   p = addContainer(p, { id: 'I1', file: 'images/a.png', width: 1000, height: 1000 });
@@ -426,5 +434,66 @@ describe('code.rows: the table argument', () => {
     const chosen = setFieldValue(p, 'T', 'kind', 'a');
     expect((itemsArg(chosen).value as Json[])[0]!.call).toBe('CaseA');
     expect((itemsArg(p).value as Json[])[0]!.call).toBe('Base');
+  });
+});
+
+describe('code.rows: a column key that names a member of Object.prototype', () => {
+  const withConstructorColumn = (spec: Json): void => {
+    spec.layers[0].annotationTypes[0].fields[2].columns.push({
+      key: 'constructor',
+      type: 'string',
+    });
+  };
+
+  it('does not read the prototype for `formats` or `values` of a `constructor` column', () => {
+    const p = projectWith(
+      codeOf({
+        symbol: 'Row',
+        params: { title: 'title', constructor: 'ctor' },
+        formats: { title: '<{value}>' },
+        values: { tone: { x: 'Tone.X' } },
+      }),
+      [{ _id: 'r1', title: 'Home', constructor: 'X' }],
+      V,
+      withConstructorColumn,
+    );
+    expect(itemsArg(p).value).toEqual([
+      {
+        call: 'Row',
+        args: [
+          { key: 'title', name: 'title', value: '<Home>' },
+          { key: 'constructor', name: 'ctor', value: 'X' },
+        ],
+      },
+    ]);
+  });
+});
+
+describe('code.rows: find by code', () => {
+  const p = projectWith({ symbol: 'Tabs', params: { items: 'items' } }, ROWS);
+
+  it('finds the type by the symbol or the path of a row constructor', () => {
+    const withRowsCode = projectWith(
+      {
+        symbol: 'Tabs',
+        rows: { items: { symbol: 'TabMetadata', path: 'ui/TabMetadata.kt' } },
+      },
+      ROWS,
+    );
+    expect(
+      findByCode(withRowsCode, { symbol: 'TabMetadata' }).map((m) => m.typeId),
+    ).toEqual(['tabs']);
+    expect(
+      findByCode(withRowsCode, { path: 'TabMetadata.kt' }).map((m) => m.typeId),
+    ).toEqual(['tabs']);
+    expect(findByCode(withRowsCode, { symbol: 'Tabs' }).map((m) => m.typeId)).toEqual([
+      'tabs',
+    ]);
+    expect(findByCode(withRowsCode, { symbol: 'Other' })).toEqual([]);
+    // With both, the same constructor must match both.
+    expect(findByCode(withRowsCode, { symbol: 'TabMetadata', path: 'Tabs.kt' })).toEqual(
+      [],
+    );
+    expect(findByCode(p, { symbol: 'TabMetadata' })).toEqual([]);
   });
 });
