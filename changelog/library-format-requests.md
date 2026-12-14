@@ -3,3 +3,7 @@
 ## Alterado
 
 - Provisional entry: each phase adds its item here.
+
+## Corrigido
+
+- A `fill × hug` text inside a `hug` box that the image's edge (or its own parent) limits is now as tall as its lines at the width it gets, and the box and the siblings follow in the same layout call: a five-line label no longer comes out one line tall (#5133).
