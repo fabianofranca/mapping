@@ -1,4 +1,4 @@
-# Flaky CI tests: R25.135 timeout and lazyNodes first frame — [Não lançado] (épico `epic/flaky-ci-tests`, PR #5250, MCP unchanged, schema v32 unchanged)
+# Flaky CI tests: R25.135 timeout and lazyNodes first frame — 2026-12-14 (épico `epic/flaky-ci-tests`, PR #5250, MCP unchanged, schema v32 unchanged)
 
 ## Corrigido
 
