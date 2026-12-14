@@ -472,9 +472,16 @@ function DialogActions({
   readonly onPrepare: () => void;
   readonly onClose: () => void;
 }) {
+  // The note announces what Prepare does: only a plan that can start a merge (or one under way) has it.
+  const canDiscard =
+    plan?.status === 'ready' ||
+    prepare.status === 'running' ||
+    prepare.status === 'incomplete';
   return (
     <>
-      <span class="muted merge-discard">{t('history.merge.discard')}</span>
+      {canDiscard && (
+        <span class="muted merge-discard">{t('history.merge.discard')}</span>
+      )}
       <Button disabled={prepare.status === 'running'} onClick={onClose}>
         {prepare.status === 'incomplete' ? t('common.close') : t('common.cancel')}
       </Button>
