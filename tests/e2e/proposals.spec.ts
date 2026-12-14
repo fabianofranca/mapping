@@ -37,11 +37,6 @@ async function openProposals(page: Page): Promise<void> {
   await page.keyboard.press('Control+Shift+7');
 }
 
-/** Opens the full read-only form of Details (RV5: it is closed on every item). */
-async function showAllFields(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Show all fields/ }).click();
-}
-
 const row = (page: Page, name: string) =>
   page.getByRole('treeitem', { name, exact: true });
 
@@ -144,27 +139,31 @@ test('deciding through Details: the item header, the field popover and the keybo
   await header.getByRole('button', { name: /^Accept [^:]+: Coupon field$/ }).click();
   await expect(header.getByText('2 accepted, 0 rejected, 0 undecided')).toBeVisible();
 
-  // The field popover decides only the field; it stays open showing the decision.
+  // The panel under a changed field decides only the field; it stays open showing the decision.
   await row(page, 'Header').click();
-  await showAllFields(page);
-  const mark = page.getByRole('button', { name: /^Name: changed/ });
-  await mark.click();
-  const popover = page.getByRole('dialog', { name: 'Name · changed' });
-  await popover.getByRole('button', { name: 'Reject: Name' }).click();
-  await expect(mark).toHaveAttribute('data-state', 'rejected');
-  await expect(popover).toBeVisible();
-  await expect(popover.getByRole('status')).toHaveText('Name: rejected');
+  await page.locator('.props-value:has(> .field-change)').first().click();
+  const panel = page.locator('.field-change-panel');
+  const reject = panel.getByRole('button', { name: 'Reject: Name' });
+  await reject.click();
+  await expect(reject).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
 
-  // With focus on the marker, the keyboard decides the field: A accepts, Backspace clears.
-  await page.keyboard.press('Escape');
-  await expect(mark).toBeFocused();
+  // With focus on the field's toggle, the keyboard decides the field: A accepts, Backspace clears.
+  const toggle = page.getByRole('button', { name: 'Previous value: Name' });
+  await toggle.focus();
   await page.keyboard.press('a');
-  await expect(mark).toHaveAttribute('data-state', 'accepted');
+  await expect(panel.getByRole('button', { name: 'Accept: Name' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.keyboard.press('Backspace');
-  await expect(mark).toHaveAttribute('data-state', 'undecided');
+  await expect(panel.getByRole('button', { name: 'Accept: Name' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
-test('rejecting the creation through the marker takes the annotation along; Undo and accept through the card', async ({
+test('rejecting the creation through the header takes the annotation along; Undo and accept through the card', async ({
   page,
 }) => {
   await importFixture(page);
@@ -174,21 +173,11 @@ test('rejecting the creation through the marker takes the annotation along; Undo
     .first()
     .click();
   await row(page, 'Coupon field').click();
-  await showAllFields(page);
   const header = page.getByRole('region', { name: 'Decision' });
 
-  // The "+" marker is part of the creation: the panel says to decide in the header, and `R` with
-  // focus on it rejects the marking creation.
-  const part = page.getByRole('button', { name: /^Name: new, part of creating/ });
-  await part.click();
-  await expect(
-    page
-      .getByRole('dialog')
-      .getByText('Part of creating the marking: decide in the header above.'),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(part).toBeFocused();
-  await page.keyboard.press('r');
+  // A created item has no mark per field: its header decides the creation.
+  await expect(page.locator('.field-change')).toHaveCount(0);
+  await header.getByRole('button', { name: /^Reject [^:]+: Coupon field$/ }).click();
   await expect(
     header.getByText(/^1 change\(s\) rejected together: Annotation Input/),
   ).toBeVisible();
@@ -199,8 +188,7 @@ test('rejecting the creation through the marker takes the annotation along; Undo
   await expect(header.getByText('0 accepted, 0 rejected, 2 undecided')).toBeVisible();
 
   // Reject again and accept the annotation through its card (the creation comes back along).
-  await part.focus();
-  await page.keyboard.press('r');
+  await header.getByRole('button', { name: /^Reject [^:]+: Coupon field$/ }).click();
   // The rejected creation: the panel shows what the proposal would create, and the annotation card
   // is still there, with the decision.
   const card = page.locator('[data-annotation]').first();
@@ -222,7 +210,6 @@ async function openCreatedAnnotation(page: Page) {
     .first()
     .click();
   await row(page, 'Coupon field').click();
-  await showAllFields(page);
   return page.locator('[data-annotation]').first();
 }
 
