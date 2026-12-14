@@ -118,9 +118,9 @@ export function openAllFields(): void {
 
 /** The value cell of the `index`-th changed field of the Details (the cell that holds `.field-change`). */
 export function rv3FieldCell(index = 0): HTMLElement {
-  const cell = document.querySelectorAll<HTMLElement>('.props-value:has(> .field-change)')[
-    index
-  ];
+  const cell = document.querySelectorAll<HTMLElement>(
+    '.props-value:has(> .field-change)',
+  )[index];
   if (!cell) throw new Error(`no changed field at ${index}`);
   return cell;
 }

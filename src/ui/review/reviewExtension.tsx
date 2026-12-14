@@ -260,7 +260,13 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     if (e.whole) return null;
     if (sub) return changedSubfieldMark(e, field, sub);
     const c = e.fields.get(field);
-    return c ? <FieldChangeFlag change={c} field={field} /> : null;
+    const inline =
+      field.startsWith(ENTRIES_FIELD_PREFIX) ||
+      (e.entity === 'annotation' &&
+        !field.startsWith(VALUES_FIELD_PREFIX) &&
+        field !== 'parentAnnotationId' &&
+        field !== 'parentRole');
+    return c ? <FieldChangeFlag change={c} field={field} inline={inline} /> : null;
   };
 
   const sectionSummary = (section: DetailsSection): string | null => {

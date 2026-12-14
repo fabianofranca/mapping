@@ -84,3 +84,13 @@ describe('changed field', () => {
     },
   );
 });
+
+describe('deciding in the panel', () => {
+  it('announces the decision and rejecting with the mouse opens the suggested note', async () => {
+    await show('P1');
+    fireEvent.click(cell());
+    fireEvent.click(screen.getByRole('button', { name: 'Reject: Name' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Name: rejected');
+    expect(await screen.findByRole('textbox', { name: 'Note for the agent' })).toBeTruthy();
+  });
+});

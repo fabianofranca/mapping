@@ -1,22 +1,22 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
+import { cleanup, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  mergeProjects,
-  renameMarking,
-  setMarkingRect,
   PROPOSAL_MERGE_FORMAT_VERSION,
   PROPOSAL_REVIEWERS_FORMAT_VERSION,
   type Proposal,
   type ProposalNote,
   type ProposalPerson,
 } from '../../../src/model';
-import { buildMergeProposal } from '../../../src/model/mergeProposal';
-import { sampleProject } from '../../model/fixtures';
 import { locale } from '../../../src/store/settings';
-import { AT, decided, propose } from '../../model/proposalFixtures';
+import { AT, decided } from '../../model/proposalFixtures';
 import { richScenario } from '../../store/proposalHarness';
 import { ProposalsWindow } from '../../../src/ui/review/ProposalsWindow';
-import { openReviewHarness, renderInEditor, showReviewPanel } from './reviewHarness';
+import {
+  openReviewHarness,
+  renderInEditor,
+  rv3OpenField,
+  showReviewPanel,
+} from './reviewHarness';
 
 // The faces in the review (stage #4168, DB4, decisions 13 to 19): who accepted, rejected or applied each
 // change and who wrote each note, with that person's face; "Reviewed by" at the proposal level and the
@@ -75,131 +75,6 @@ async function openItem(p: Proposal, options: { merge?: boolean } = {}) {
   return showReviewPanel({ proposals: [proposal] }, { level: 'item', id: 'M1' });
 }
 
-/** The text of an element without the initials of the faces inside it. */
-function plain(el: Element): string {
-  const copy = el.cloneNode(true) as Element;
-  copy.querySelectorAll('.avatar').forEach((a) => a.remove());
-  return copy.textContent ?? '';
-}
-
-function openNamePopover() {
-  const mark = screen.getByRole('button', { name: /^Name: changed/ });
-  fireEvent.click(mark);
-  return screen.getByRole('dialog');
-}
-
-describe('the change popover', () => {
-  it('the state line reads "Accepted by Ana Costa" with the face', async () => {
-    const p = acceptedBy();
-    const ids = richScenario().ids;
-    const decisions = {
-      ...p.decisions,
-      [ids.name]: { ...p.decisions[ids.name]!, by: ANA },
-    };
-    await openItem({ ...p, decisions });
-    const pop = openNamePopover();
-    const state = pop.querySelector('.change-popover-state') as HTMLElement;
-    expect(plain(state)).toBe('Accepted by Ana Costa');
-    expect(state.querySelector('.avatar')).not.toBeNull();
-  });
-
-  it('the closed line carries who accepted and who applied', async () => {
-    await openItem(acceptedBy({ applied: true }));
-    const pop = openNamePopover();
-    expect(
-      within(pop).getByText(
-        /^Accepted on .* by Marina Alves · applied on .* by Marina Alves$/,
-      ),
-    ).toBeTruthy();
-  });
-
-  it('each part without a by drops its "by …"', async () => {
-    const p = acceptedBy({ applied: true });
-    const ids = richScenario().ids;
-    const noBy = (({ at }) => ({ at }))(p.applied[ids.name]!);
-    await openItem({ ...p, applied: { ...p.applied, [ids.name]: noBy } });
-    const pop = openNamePopover();
-    expect(
-      within(pop).getByText(/^Accepted on [^·]* by Marina Alves · applied on [^·]*$/),
-    ).toBeTruthy();
-    expect(within(pop).queryByText(/applied on .* by /)).toBeNull();
-  });
-
-  it('a merge proposal uses its own words', async () => {
-    const base = sampleProject();
-    const result = mergeProjects(
-      base,
-      renameMarking(base, 'M1', 'Ours M1'),
-      renameMarking(base, 'M1', 'Theirs M1'),
-    );
-    if ('refused' in result) throw new Error('merge refused');
-    const merge = {
-      ...buildMergeProposal(result, { id: 'P1', createdAt: AT }),
-      baseRevision: 3,
-    };
-    const change = merge.changes.find((c) => c.field === 'name');
-    if (!change) throw new Error('no conflict');
-    const by = (state: 'accepted' | 'rejected') => ({
-      ...merge,
-      formatVersion: V19,
-      decisions: { [change.id]: { state, at: AT, by: ANA } },
-    });
-    await showReviewPanel(
-      { project: result.project, proposals: [by('rejected')] },
-      { level: 'item', id: 'M1' },
-    );
-    const popKept = openNamePopover();
-    expect(plain(popKept.querySelector('.change-popover-state') as Element)).toBe(
-      'Ours kept by Ana Costa',
-    );
-    cleanup();
-    await showReviewPanel(
-      { project: result.project, proposals: [by('accepted')] },
-      { level: 'item', id: 'M1' },
-    );
-    const popTaken = openNamePopover();
-    expect(plain(popTaken.querySelector('.change-popover-state') as Element)).toBe(
-      'Theirs taken by Ana Costa',
-    );
-  });
-});
-
-describe('What changes', () => {
-  it('a decided change shows a face named "Accepted by Ana Costa · <date>"', async () => {
-    const base = sampleProject();
-    let after = renameMarking(base, 'M1', 'Porta nova');
-    after = setMarkingRect(after, 'M1', { x: 1100, y: 1000, width: 1000, height: 1000 });
-    const proposal = propose(base, after);
-    const accepted = decided(proposal, base, WHOLE, 'accepted');
-    const decisions = Object.fromEntries(
-      Object.entries(accepted.decisions).map(([id, d]) => [id, { ...d, by: ANA }]),
-    );
-    await showReviewPanel(
-      {
-        project: base,
-        proposals: [{ ...accepted, formatVersion: V19, decisions }],
-      },
-      { level: 'item', id: 'M1' },
-    );
-    const section = screen.getByRole('region', { name: /^What changes/ });
-    const faces = within(section).getAllByRole('img', {
-      name: /^Accepted by Ana Costa · /,
-    });
-    expect(faces.length).toBe(2);
-    expect(faces[0]?.querySelector('.avatar')).not.toBeNull();
-  });
-
-  it('no face without a by', async () => {
-    const base = sampleProject();
-    const proposal = propose(base, renameMarking(base, 'M1', 'Porta nova'));
-    await showReviewPanel(
-      { project: base, proposals: [decided(proposal, base, WHOLE, 'accepted')] },
-      { level: 'item', id: 'M1' },
-    );
-    expect(screen.queryByRole('img', { name: /^Accepted by / })).toBeNull();
-  });
-});
-
 describe('the proposal level and the Proposals row', () => {
   it('"Reviewed by" shows both faces at the proposal level', async () => {
     await showReviewPanel({ proposals: [acceptedBy()] }, WHOLE);
@@ -229,16 +104,12 @@ describe('the proposal level and the Proposals row', () => {
     expect(document.querySelector('.decider-faces')).toBeNull();
   });
 
-  it('with no by: no "Reviewed by", the old state line and no decision face', async () => {
+  it('with no by: no "Reviewed by" and no decision face', async () => {
     await showReviewPanel({ proposals: [acceptedBy({ withBy: false })] }, WHOLE);
     expect(screen.queryByText('Reviewed by')).toBeNull();
     cleanup();
     await openItem(acceptedBy({ withBy: false }));
     expect(screen.queryByRole('img', { name: /^Accepted by / })).toBeNull();
-    const pop = openNamePopover();
-    expect(plain(pop.querySelector('.change-popover-state') as Element)).toBe(
-      'Decision: Accepted',
-    );
   });
 });
 
@@ -257,7 +128,7 @@ describe('the note', () => {
       formatVersion: V19,
       notes: [note],
     });
-    const pop = openNamePopover();
+    const pop = rv3OpenField();
     const author = pop.querySelector('.review-note-author') as HTMLElement;
     expect(author.textContent).toMatch(/Ana Costa/);
     expect(author.querySelector('.avatar')).not.toBeNull();

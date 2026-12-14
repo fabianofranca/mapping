@@ -1,11 +1,11 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { act, cleanup, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Change, Proposal, ProposalRevision } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { ChangePopover } from '../../../src/ui/review/ChangePopover';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 import { NEW_IMAGE_PATH, richScenario } from '../../store/proposalHarness';
-import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { openReviewHarness, renderInEditor, rv3OpenField } from './reviewHarness';
 import { REVISED_AT, revisedScenario } from './revisedFixture';
 
 // "Before the revision" block in the popover of the revised change (stage #644, CP3): what
@@ -154,13 +154,14 @@ describe('Before the revision: creation and image', () => {
 });
 
 describe('Before the revision in the item panel', () => {
-  it('the popover of the replaced field opens with the block', async () => {
+  it('the panel of the replaced field opens with the block', async () => {
     const { proposal } = revisedScenario();
     const h = await openReviewHarness({ proposals: [proposal] });
     h.review.open('P1');
     act(() => h.review.select({ level: 'item', id: 'M1' }));
     renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /^Name: changed/ }));
-    expect(screen.getByText('Before the revision')).toBeTruthy();
+    expect(screen.queryByText('Before the revision')).toBeNull();
+    const panel = rv3OpenField(0);
+    expect(within(panel).getByText('Before the revision')).toBeTruthy();
   });
 });

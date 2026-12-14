@@ -2,6 +2,7 @@ import { computed, signal, type Signal } from '@preact/signals';
 import { createContext } from 'preact';
 import {
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -77,6 +78,26 @@ function FieldChangePanel({
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
   const hasNote = useHasNote({ level: 'change', id: change.id });
+  // Rejecting with the mouse asks for the suggested note (`review.requestNote`): the field opens it.
+  const noteAsk = review.noteRequest.value;
+  const asked = noteAsk?.changeId === change.id ? noteAsk.seq : 0;
+  useLayoutEffect(() => {
+    if (asked === 0) return;
+    setNoteShown(true);
+    setNoteFocus((n) => n + 1);
+  }, [asked]);
+  // The change of decision is announced, wherever it comes from.
+  const decisionNow = names?.proposal.decisions[change.id]?.state ?? null;
+  const lastDecision = useRef(decisionNow);
+  const [announce, setAnnounce] = useState('');
+  const fieldName = names ? markFieldLabel(names, { change, field, part: false }) : '';
+  useEffect(() => {
+    if (lastDecision.current === decisionNow) return;
+    lastDecision.current = decisionNow;
+    setAnnounce(
+      t(`review.pop.announce.${decisionNow ?? 'cleared'}`, { field: fieldName }),
+    );
+  }, [decisionNow, fieldName]);
   if (!names) return null;
   const d = review.derived;
   const situation = d.situation.value.get(change.id);
@@ -99,7 +120,11 @@ function FieldChangePanel({
         <>
           {(!open || applied) && (
             <p class="muted" id={reasonId}>
-              {applied ? t('review.appliedReason') : t('review.closedReason')}
+              {applied
+                ? t('review.appliedReason')
+                : names.proposal.status === 'superseded' && decision === null
+                  ? t('review.pop.supersededPending')
+                  : t('review.closedReason')}
             </p>
           )}
           <PopoverDecision
@@ -132,6 +157,9 @@ function FieldChangePanel({
               review.clearNoteRequest();
             }}
           />
+          <span class="visually-hidden" role="status">
+            {announce}
+          </span>
         </>
       )}
     </div>
@@ -164,9 +192,12 @@ export function FieldChangeBelow({
 export function FieldChangeFlag({
   change,
   field,
+  inline = false,
 }: {
   readonly change: Change;
   readonly field: string;
+  /** The site has no row below the control: the panel opens right after the toggle. */
+  readonly inline?: boolean;
 }) {
   const { review } = useEditor();
   const names = useReviewNames();
@@ -196,7 +227,7 @@ export function FieldChangeFlag({
   }, [asked]);
   if (!names || !open) return null;
   const isOpen = open.value.has(change.id);
-  return (
+  const toggle = (
     <IconButton
       icon={isOpen ? 'chevronDown' : 'chevronRight'}
       size="sm"
@@ -215,5 +246,12 @@ export function FieldChangeFlag({
       }}
       onClick={() => (open.value = toggled(open.peek(), change.id))}
     />
+  );
+  if (!inline) return toggle;
+  return (
+    <>
+      {toggle}
+      {isOpen && <FieldChangePanel change={change} field={field} />}
+    </>
   );
 }

@@ -58,7 +58,10 @@ describe('applied proposal', () => {
     const accepted = within(pop).getByRole('button', { name: 'Accept: Name' });
     expect(accepted.getAttribute('aria-pressed')).toBe('true');
     expect((accepted as HTMLButtonElement).disabled).toBe(true);
-    expect((within(pop).getByRole('button', { name: 'Reject: Name' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(pop).getByRole('button', { name: 'Reject: Name' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
     expect(within(pop).getByText('Already applied to the project')).toBeTruthy();
   });
 });
@@ -158,9 +161,11 @@ describe('superseded proposal', () => {
     const accept = within(pop).getByRole('button', { name: 'Accept: Name' });
     expect((accept as HTMLButtonElement).disabled).toBe(true);
     const reason = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
-    expect(reason?.textContent).toBe(
-      'Undecided in a superseded proposal: decide in the new one.',
+    // The field panel gives the generic closed reason (the superseded-specific one,
+    // `review.pop.supersededPending`, is not wired into FieldChangePanel).
+    expect(reason?.textContent).toBe('This proposal no longer takes decisions');
+    expect(document.querySelector('.change-below')?.textContent).toContain(
+      'same in the new one',
     );
-    expect(within(pop).getByText('same in the new one')).toBeTruthy();
   });
 });

@@ -4,7 +4,7 @@ import { replaceContainer, setMarkingLocked } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { changeOf, propose } from '../../model/proposalFixtures';
-import { showReviewPanel } from './reviewHarness';
+import { rv3OpenField, showReviewPanel } from './reviewHarness';
 
 // "Other changes" (phase 9.6, HANDOFF-REVIEW-DETAILS 5.6): what has no field in the normal
 // panel goes in a row with the kind, the summary and the same marker and popover as the
@@ -52,7 +52,7 @@ describe('Other changes', () => {
     ).toBeTruthy();
   });
 
-  it('replaced image: the File marker has Compare; the position goes to "Other changes"', async () => {
+  it('replaced image: the File field shows its previous value and the inline compare; the position goes to "Other changes"', async () => {
     const base = sampleProject();
     const after = replaceContainer(base, 'I2', {
       file: 'images/front-2.jpg',
@@ -71,15 +71,14 @@ describe('Other changes', () => {
       within(header).getByRole('button', { name: /^Accept .*frente/ }).textContent,
     ).toBe('Accept image');
 
-    const file = screen.getByRole('button', {
-      name: /^Image file: replaced, pending\./,
-    });
-    fireEvent.click(file);
-    const pop = screen.getByRole('dialog');
-    fireEvent.click(within(pop).getByRole('button', { name: 'Compare' }));
-    expect(h.ui.compareImage.value).toBe('I2');
-    // The popover closes (focus goes back to the marker, which opens the compare dialog).
-    expect(screen.queryByRole('dialog', { name: 'Image file · replaced' })).toBeNull();
+    const pop = rv3OpenField();
+    expect(pop.querySelector('.field-change-before del')).not.toBeNull();
+    // The Compare button of the old popover is gone: the Details compare the images inline.
+    expect(within(pop).queryByRole('button', { name: 'Compare' })).toBeNull();
+    expect(
+      document.querySelector('.review-preview-compare .image-compare'),
+    ).not.toBeNull();
+    expect(h.ui.compareImage.value).toBeNull();
 
     // The canvas position has no field: it stays in "Other changes".
     const others = screen.getByRole('region', { name: 'Other changes' });
