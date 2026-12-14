@@ -103,13 +103,13 @@ describe('navigation to the selected change', () => {
         (e) => e.textContent,
       );
     // pt-BR kept: locale switching is the object of the test (column header in both languages)
-    expect(heads()).toContain('Mudança');
+    expect(heads()).toContain('Alteração');
     act(() => {
       locale.value = 'en-US';
     });
     await waitFor(() => expect(heads()).toContain('Change'));
     // pt-BR kept: locale switching is the object of the test (column header in both languages)
-    expect(heads()).not.toContain('Mudança');
+    expect(heads()).not.toContain('Alteração');
   });
 
   it('click or Enter on the list moves focus to the marker and opens the popover', async () => {

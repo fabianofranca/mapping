@@ -1,10 +1,15 @@
-import { cleanup, screen, within } from '@testing-library/preact';
+import { act, cleanup, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameContainer, replaceContainer } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { sampleProject } from '../../model/fixtures';
 import { propose } from '../../model/proposalFixtures';
-import { showReviewPanel } from './reviewHarness';
+import {
+  openReviewHarness,
+  PanelWithShortcuts,
+  renderInEditor,
+  showReviewPanel,
+} from './reviewHarness';
 
 // Bug 4.1: the container header said "Image changed" even when the proposal does not
 // replace the image (file or dimensions).
@@ -41,5 +46,39 @@ describe('ReviewHeader › container label', () => {
     );
     const header = screen.getByRole('region', { name: 'Decision' });
     expect(within(header).getByText('Image changed')).toBeTruthy();
+  });
+});
+
+// Stage #5229, RV1 (D1, D16): the proposal-level header is named by where the review came from;
+// only an agent proposal says "Proposal".
+describe('ReviewHeader › one title per review origin', () => {
+  const titleOf = async (id: string, extra: Record<string, unknown> = {}) => {
+    const base = sampleProject();
+    const proposal = {
+      ...propose(base, renameContainer(base, 'I2', 'New front'), { id }),
+      ...extra,
+    };
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open(id).ok).toBe(true);
+    act(() => h.review.select({ level: 'proposal', id }));
+    renderInEditor(h, <PanelWithShortcuts />);
+    const header = screen.getByRole('region', { name: 'Decision' });
+    return header.querySelector('.review-header-state b')?.textContent ?? '';
+  };
+
+  it('an agent proposal says Proposal', async () => {
+    expect(await titleOf('P1')).toBe('Proposal');
+  });
+
+  it('a History comparison says Commit <hash> · N changes', async () => {
+    expect(await titleOf('history-abc1234-def5678')).toBe('Commit def5678 · 1 change');
+  });
+
+  it('a restore says Restore version <hash>', async () => {
+    expect(await titleOf('restore-abc1234')).toBe('Restore version abc1234');
+  });
+
+  it('a merge does not say Proposal', async () => {
+    expect(await titleOf('P1', { merge: { kept: [] } })).not.toBe('Proposal');
   });
 });

@@ -7,6 +7,7 @@ import { EditorContext, useEditor } from '../EditorContext';
 import type { ReviewNames } from './changeText';
 import type { DecisionValue } from './DecisionControl';
 import { isMergeProposal } from './mergeText';
+import { reviewOrigin, type ReviewOrigin } from './reviewOrigin';
 import { askReplacementApply } from './replacementUi';
 import { useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
@@ -21,6 +22,11 @@ export function useReviewNames(): ReviewNames | null {
   const current = store.committed.value;
   if (!proposal || !current) return null;
   return { current, preview: review.derived.preview.value?.project ?? null, proposal };
+}
+
+/** The origin of the review under way (D16): agent, merge, History or restore. */
+export function useReviewOrigin(): ReviewOrigin {
+  return reviewOrigin(useContext(EditorContext)?.review.derived.proposal.value);
 }
 
 /** Is the proposal under review a git merge? Components ask `reviewKey` for the words, never `merge`. */

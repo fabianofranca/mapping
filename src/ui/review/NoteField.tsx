@@ -14,7 +14,7 @@ import { useEditor } from '../EditorContext';
 import { droppedChangeSummary } from './changeText';
 import { PersonTag } from './DeciderFaces';
 import { formatFullDate } from './format';
-import { useDecidable, useReviewNames } from './useReview';
+import { useDecidable, useReviewNames, useReviewOrigin } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
 // Note for the agent (HANDOFF-REVIEW-DETAILS 5.5, phase 9.6): a text field that saves on
@@ -153,6 +153,14 @@ interface NoteFieldProps {
   readonly onHide: () => void;
 }
 
+/**
+ * Do notes exist in this review? Only an agent proposal has them (stage #5229, D11): the agent reads the
+ * note on its next round. A merge, a restore and a History comparison have no one to read it.
+ */
+export function useNotesAllowed(): boolean {
+  return useReviewOrigin() === 'agent';
+}
+
 /** The target's notes (and a new field, if `show`); nothing if there is nothing to show. */
 export function NoteField({
   target,
@@ -163,8 +171,9 @@ export function NoteField({
 }: NoteFieldProps) {
   const { review } = useEditor();
   const decidable = useDecidable();
+  const allowed = useNotesAllowed();
   const notes = review.derived.notes.value.get(reviewKey(target)) ?? [];
-  if (!decidable) return null;
+  if (!decidable || !allowed) return null;
   const open = review.derived.proposal.value?.status === 'open';
   if (notes.length === 0 && !(show && open)) return null;
   const list: readonly (ProposalNote | null)[] = notes.length > 0 ? notes : [null];

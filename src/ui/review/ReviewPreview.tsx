@@ -13,8 +13,9 @@ import {
   type PreviewSide,
 } from './previewPlan';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { isMergeProposal, reviewKey } from './mergeText';
-import { useMergeReview, useReviewNames } from './useReview';
+import { reviewKey } from './mergeText';
+import { reviewOrigin } from './reviewOrigin';
+import { useReviewOrigin, useReviewNames } from './useReview';
 
 // The preview in the Details of an item in the review (decision 10 of stage #3206, RV6): Before and
 // After at the same scale (the two thumbnails share one `frame`), one crop with both rectangles for a
@@ -83,7 +84,7 @@ function ReplacedCompare({
   if (afterName === null) return null;
   return (
     <div class="review-preview review-preview-compare">
-      <ImageCompare {...files} afterName={afterName} merge={isMergeProposal(proposal)} />
+      <ImageCompare {...files} afterName={afterName} merge={reviewOrigin(proposal)} />
     </div>
   );
 }
@@ -132,7 +133,7 @@ function PlanView({
   readonly id: string;
   readonly name: string;
 }) {
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   if (plan.kind === 'crop') {
     return (
       <Crop

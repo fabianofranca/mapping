@@ -28,14 +28,21 @@ import { OpenMarkContext } from './ChangeMark';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { HeaderKind } from './HeaderKind';
 import { useMergeEnd } from './mergeEnd';
-import { isMergeProposal, proposalKey } from './mergeText';
+import { isMergeProposal, proposalKey, reviewKey as reviewKey_ } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
-import { NoteField, useHasNote } from './NoteField';
+import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { OpenNewer } from './ReviewLevels';
 import { RevisionLine } from './RevisedFlag';
-import { useDecidable, useDecide, useDecideMany, useReviewNames } from './useReview';
+import {
+  useDecidable,
+  useDecide,
+  useDecideMany,
+  useReviewNames,
+  useReviewOrigin,
+} from './useReview';
 
 // Header for what is selected in the review Details (HANDOFF-REVIEW-DETAILS 5.4, 5.5
 // and 5.7, phase 9.6): what it is (changed, created or removed marking; image; proposal; the
@@ -516,6 +523,7 @@ export function IdentityFlags({
   readonly whole?: Change | null;
 }) {
   const { review } = useEditor();
+  const origin = useReviewOrigin();
   const d = review.derived;
   const ids = d.tree.value?.changeIdsOf(target) ?? [];
   const situation = d.situation.value;
@@ -526,7 +534,7 @@ export function IdentityFlags({
   return (
     <>
       {whole?.kind === 'create' && (
-        <Flag icon="plus">{t('review.panel.createdByProposal')}</Flag>
+        <Flag icon="plus">{t(reviewKey_(origin, 'panel.createdByProposal'))}</Flag>
       )}
       {removal === 'pending' && (
         <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
@@ -597,6 +605,7 @@ interface ReviewHeaderProps {
 function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
+  const origin = useReviewOrigin();
   const d = review.derived;
   const tree = d.tree.value;
   const p = d.proposal.value;
@@ -611,8 +620,12 @@ function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
   return (
     <div class="review-header">
       <div class="review-header-state">
-        <b>{t(`review.header.kind.${variant}`)}</b>
-        <span class="muted">{t('review.panel.changes', { count: ids.length })}</span>
+        <b>
+          <HeaderKind variant={variant} count={ids.length} />
+        </b>
+        {!(variant === 'proposal' && origin === 'history') && (
+          <span class="muted">{t('review.panel.changes', { count: ids.length })}</span>
+        )}
       </div>
       {whole?.kind === 'create' && target.level !== 'proposal' && (
         <CreationInfo names={names} target={target} ids={ids} />
@@ -639,6 +652,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const [noteFocus, setNoteFocus] = useState(0);
   const reasonId = useId();
   const hasNote = useHasNote(target);
+  const notesAllowed = useNotesAllowed();
   const d = review.derived;
   const tree = d.tree.value;
   const p = d.proposal.value;
@@ -673,7 +687,9 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
       />
       <div class="review-header-state">
         <DecisionMark state={state} counts={summary ?? undefined} />
-        <b>{t(`review.header.kind.${variant}`)}</b>
+        <b>
+          <HeaderKind variant={variant} count={ids.length} />
+        </b>
         {summary && (
           <span class="muted">
             {t('proposals.progressLabel', {
@@ -696,7 +712,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
           describedBy={reasonId}
           onDecide={(next) => decide(target, next)}
         />
-        {open && (
+        {open && notesAllowed && (
           <IconButton
             icon="note"
             size="sm"
@@ -708,7 +724,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
             }}
           />
         )}
-        {rejected && open && (
+        {rejected && open && notesAllowed && (
           <span class="review-note-hint muted">{t('review.note.suggested')}</span>
         )}
       </div>

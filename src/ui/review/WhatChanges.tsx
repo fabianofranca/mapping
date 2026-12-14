@@ -9,7 +9,7 @@ import { changeTitle, type ValuePart } from './changeText';
 import { DecisionFace } from './DeciderFaces';
 import { DecisionControl } from './DecisionControl';
 import { formatFullDate } from './format';
-import { NoteField, useHasNote } from './NoteField';
+import { NoteField, useHasNote, useNotesAllowed } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { PAGE_FIRST, PAGE_STEP } from './reviewExtension';
 import { useDecidable, useDecide, useReviewNames } from './useReview';
@@ -109,6 +109,7 @@ function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
   const names = useReviewNames();
   const decide = useDecide();
   const decidable = useDecidable();
+  const notesAllowed = useNotesAllowed();
   if (!names || !decidable) return null;
   const applied = review.derived.situation.value.get(row.id)?.applied === true;
   const target = { level: 'change', id: row.id } as const;
@@ -121,10 +122,10 @@ function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
         disabled={proposal.status !== 'open' || applied}
         disabledReason={applied ? t('review.appliedReason') : t('review.closedReason')}
         onDecide={(state) => decide(target, state)}
-        onRejectedByMouse={onNote}
+        onRejectedByMouse={notesAllowed ? onNote : undefined}
       />
       <RowDecisionFace decision={decision} />
-      {proposal.status === 'open' && (
+      {proposal.status === 'open' && notesAllowed && (
         <IconButton
           icon="note"
           size="sm"

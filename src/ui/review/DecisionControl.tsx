@@ -5,7 +5,7 @@ import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
 import { useClickSource } from './clickSource';
 import { reviewKey } from './mergeText';
-import { useDecidable, useMergeReview } from './useReview';
+import { useDecidable, useReviewOrigin } from './useReview';
 
 // ✓ ✕ pair that decides a level (HANDOFF-PROPOSALS 2.1): none checked means "no decision";
 // pressing the checked one clears the decision. Deciding saves immediately, without confirmation (it is
@@ -72,7 +72,7 @@ export function DecisionControl({
   describedBy,
 }: DecisionControlProps) {
   const decidable = useDecidable();
-  const merge = useMergeReview();
+  const merge = useReviewOrigin();
   const reason = disabled ? describedBy : undefined;
   const rejectClick = useClickSource();
   const acceptClick = useClickSource();
