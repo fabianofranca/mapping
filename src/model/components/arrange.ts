@@ -547,10 +547,12 @@ function imposedMain(
   const size = itemSize === 'fill' ? fill : itemSize;
   if (size === undefined || size === null) return children;
   return children.map((c) => {
-    const rest: LayoutChild = { ...c };
-    delete rest.weight;
-    delete rest.minMain;
-    delete rest.maxMain;
+    const rest: LayoutChild = {
+      ...c,
+      weight: undefined,
+      minMain: undefined,
+      maxMain: undefined,
+    };
     return withMain(rest, row, Math.max(0, size));
   });
 }
