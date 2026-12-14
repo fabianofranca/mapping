@@ -29,6 +29,7 @@ import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
 import { HeaderKind } from './HeaderKind';
+import { MergeSide } from './MergeSide';
 import { useMergeEnd } from './mergeEnd';
 import { isMergeProposal, proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
@@ -43,6 +44,7 @@ import {
   useReviewNames,
   useReviewOrigin,
 } from './useReview';
+import { useReviewCommands } from './useReviewCommands';
 
 // Header for what is selected in the review Details (HANDOFF-REVIEW-DETAILS 5.4, 5.5
 // and 5.7, phase 9.6): what it is (changed, created or removed marking; image; proposal; the
@@ -550,6 +552,45 @@ export function IdentityFlags({
   );
 }
 
+/** The side every conflict of the level shares, or `null` while they differ or one has none. */
+function sharedSide(
+  p: { readonly decisions: Readonly<Record<string, { readonly state: string }>> },
+  ids: readonly string[],
+): DecisionValue {
+  const first = p.decisions[ids[0] ?? '']?.state;
+  if (first !== 'accepted' && first !== 'rejected') return null;
+  return ids.every((id) => p.decisions[id]?.state === first) ? first : null;
+}
+
+/** Ours | Theirs in the header of a merge level: decides every conflict below it, in one decision. */
+function MergeHeaderSide({
+  ids,
+  name,
+  disabled,
+}: {
+  readonly ids: readonly string[];
+  readonly name: string;
+  readonly disabled: boolean;
+}) {
+  const { review } = useEditor();
+  const { report } = useReviewCommands();
+  const names = useReviewNames();
+  if (!names) return null;
+  return (
+    <MergeSide
+      value={sharedSide(names.proposal, ids)}
+      name={name}
+      disabled={disabled}
+      onDecide={(next) => {
+        const targets = ids.map((id): ReviewTarget => ({ level: 'change', id }));
+        void review.decideMany(targets, next).then((result) => {
+          if (result && !result.ok) report(result.error);
+        });
+      }}
+    />
+  );
+}
+
 /** ✓ ✕ of the creation or removal of a whole entity (an annotation), in its header. */
 export function WholeDecision({ change }: { readonly change: Change }) {
   const { review } = useEditor();
@@ -652,6 +693,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const decide = useDecide();
+  const origin = useReviewOrigin();
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
   const reasonId = useId();
@@ -682,6 +724,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const disabled = !open || (summary != null && summary.applied === summary.total);
   const rejected = (summary?.rejected ?? 0) > 0;
   const reason = !open ? t('review.closedReason') : t('review.appliedReason');
+  const conflictIds = ids.filter((id) => d.conflictIds.value.has(id));
 
   return (
     <section class="review-header" aria-label={t('review.details.decision')}>
@@ -705,17 +748,21 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
         )}
       </div>
       <div class="review-header-actions">
-        <DecisionControl
-          variant="text"
-          value={value}
-          name={name}
-          acceptText={t(`review.header.accept.${action}`)}
-          rejectText={t(`review.header.reject.${action}`)}
-          disabled={disabled}
-          disabledReason={reason}
-          describedBy={reasonId}
-          onDecide={(next) => decide(target, next)}
-        />
+        {origin === 'merge' && conflictIds.length > 0 ? (
+          <MergeHeaderSide ids={conflictIds} name={name} disabled={disabled} />
+        ) : (
+          <DecisionControl
+            variant="text"
+            value={value}
+            name={name}
+            acceptText={t(`review.header.accept.${action}`)}
+            rejectText={t(`review.header.reject.${action}`)}
+            disabled={disabled}
+            disabledReason={reason}
+            describedBy={reasonId}
+            onDecide={(next) => decide(target, next)}
+          />
+        )}
         {open && notesAllowed && (
           <IconButton
             icon="note"

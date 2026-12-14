@@ -4,6 +4,7 @@ import { ariaKeys } from '../../app/shortcuts';
 import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
 import { useClickSource } from './clickSource';
+import { MergeSide } from './MergeSide';
 import { reviewKey } from './mergeText';
 import { useDecidable, useReviewOrigin } from './useReview';
 
@@ -114,6 +115,10 @@ export function DecisionControl({
 
   // A history session decides nothing: the control is not drawn.
   if (!decidable) return null;
+  // A conflict of a merge picks a side (Ours | Theirs) instead of accepting or rejecting.
+  if (conflict && merge === 'merge') {
+    return <MergeSide value={value} name={name} disabled={disabled} onDecide={onDecide} />;
+  }
 
   if (variant === 'text') {
     return (

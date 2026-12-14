@@ -19,6 +19,7 @@ import {
   groupKeys,
   kindCounts,
   kindsText,
+  mergeSideOf,
   visibleKey,
   type ChangesRow,
 } from '../../src/ui/history/changesRows';
@@ -300,5 +301,81 @@ describe('visibleKey', () => {
     const closedPage = rowsFor(base, after, [page.key]).rows;
     expect(visibleKey(all, closedPage, change.key)).toBe(page.key);
     expect(visibleKey(all, closedPage, 'gone')).toBeNull();
+  });
+});
+
+// Stage #5229, RV6 (D13, D15, D37): the state of a row of a merge review.
+describe('mergeSideOf', () => {
+  const conflictIds = new Set(['c1', 'c2']);
+  const at = '2026-12-01T00:00:00.000Z';
+  const decisions = (d: Record<string, 'accepted' | 'rejected'>) =>
+    Object.fromEntries(Object.entries(d).map(([id, state]) => [id, { state, at }]));
+  const side = (ids: string[], d: Record<string, 'accepted' | 'rejected'> = {}) =>
+    mergeSideOf(ids, { conflictIds, decisions: decisions(d) });
+
+  it('is null for a row with no conflict', () => {
+    expect(side(['x'])).toBeNull();
+  });
+
+  it('is none for a conflict without a decision', () => {
+    expect(side(['c1'])).toBe('none');
+  });
+
+  it('is ours for rejected and theirs for accepted', () => {
+    expect(side(['c1'], { c1: 'rejected' })).toBe('ours');
+    expect(side(['c1'], { c1: 'accepted' })).toBe('theirs');
+  });
+
+  it('is the shared side when every conflict agrees', () => {
+    expect(side(['c1', 'c2'], { c1: 'accepted', c2: 'accepted' })).toBe('theirs');
+  });
+
+  it('is mixed when the conflicts differ', () => {
+    expect(side(['c1', 'c2'], { c1: 'accepted', c2: 'rejected' })).toBe('mixed');
+  });
+
+  it('is none when one conflict has no side, even if the others differ', () => {
+    expect(side(['c1', 'c2', 'x'], { c1: 'accepted' })).toBe('none');
+  });
+
+  it('ignores the changes that are not conflicts', () => {
+    expect(side(['c1', 'x'], { c1: 'rejected', x: 'accepted' })).toBe('ours');
+  });
+});
+
+describe('changesRows of a merge', () => {
+  it('adds a Conflicts group first and a side on every row with a conflict', () => {
+    const base = pagesProject();
+    const after = renameMarking(renameMarking(base, 'M5', 'Five'), 'M1', 'One');
+    const proposal = propose(base, after);
+    const names = { current: base, preview: after, proposal };
+    const types = new Map(proposal.changes.map((c) => [c.id, changeType(c)]));
+    const pages = changesByPage(base, after, proposal.changes);
+    const first = proposal.changes[0]?.id ?? '';
+    const rows = changesRows({
+      names,
+      pages,
+      proposed: after,
+      types,
+      collapsed: new Set(),
+      merge: { conflictIds: new Set([first]), decisions: {} },
+    });
+    expect(rows[0]).toMatchObject({
+      kind: 'conflicts',
+      depth: 0,
+      side: 'none',
+      count: 1,
+    });
+    expect(rows[1]).toMatchObject({ kind: 'change', depth: 1, changeId: first });
+    const sided = rows.filter((r) => 'side' in r && r.side !== undefined);
+    expect(sided.length).toBeGreaterThan(2);
+    expect(rows.filter((r) => r.key === rows[0]?.key)).toHaveLength(1);
+  });
+
+  it('has no Conflicts group and no side without merge states', () => {
+    const base = pagesProject();
+    const { rows } = rowsFor(base, renameMarking(base, 'M1', 'One'));
+    expect(rows.some((r) => r.kind === 'conflicts')).toBe(false);
+    expect(rows.some((r) => 'side' in r)).toBe(false);
   });
 });

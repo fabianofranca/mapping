@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isCommitView } from '../../app/historyView';
 import { t } from '../../i18n';
 import { reviewEntries } from '../../model';
+import { isMergeProposal } from '../review/mergeText';
 import type { ReviewView } from '../../store/review';
 import { useEditor } from '../EditorContext';
 import { IconButton } from '../controls';
@@ -22,14 +23,20 @@ import {
   keyMove,
   kindCounts,
   kindsText,
+  mergeSideText,
   visibleKey,
   type ChangeRow,
   type ChangesRow,
+  type MergeSide,
+  type MergeStates,
 } from './changesRows';
 
 // The Changes window (stage #4338, HC4, decisions 19 to 22): the left tool window of a History
 // view. It lists the diff by page and container, each change on one line, and a row goes to its
 // change. Read only: it never decides and writes nothing.
+// It also serves a merge review of the live project (stage #5229, RV6, D13, D15, D37): the same rows
+// plus a Conflicts group, each with only a state badge (No side, Ours, Theirs, Mixed); deciding stays
+// in the review's own controls.
 
 const NO_TALL: ReadonlySet<string> = new Set();
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -99,6 +106,16 @@ function Header({
   );
 }
 
+/** The state of a row of a merge review: the side its conflicts took. Never a control. */
+function SideBadge({ side }: { readonly side: MergeSide | undefined }) {
+  if (side === undefined) return null;
+  return (
+    <span class="changes-row-side" data-merge-side={side}>
+      {mergeSideText(side)}
+    </span>
+  );
+}
+
 interface Position {
   readonly setsize: number;
   readonly posinset: number;
@@ -141,6 +158,7 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
     <div
       {...rowAttrs(props)}
       data-changes-page={row.kind === 'page' ? (row.pageId ?? 'other') : undefined}
+      data-changes-conflicts={row.kind === 'conflicts' ? '' : undefined}
       onClick={() => onPick(row)}
     >
       <IconButton
@@ -161,6 +179,7 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
       {row.kind === 'page' && row.deleted && (
         <span class="changes-row-tag">{t('history.changes.deleted')}</span>
       )}
+      <SideBadge side={row.side} />
       <span class="changes-row-count">{row.count}</span>
     </div>
   );
@@ -196,6 +215,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       <span class="changes-row-label" title={row.text}>
         {row.text}
       </span>
+      <SideBadge side={row.side} />
       <span class="row-chevron" aria-hidden="true">
         <Icon name="chevronRight" />
       </span>
@@ -271,16 +291,25 @@ function useChangeRows(fresh: Names, collapsed: ReadonlySet<string>) {
   const pages = d.changePages.value;
   const proposed = d.fullPreview.value;
   const types = d.changeTypes.value;
+  // A merge review: the conflicts and the decisions give each row its state badge.
+  const conflictIds = d.conflictIds.value;
+  const decisions = names.proposal.decisions;
+  const merge = useMemo(
+    (): MergeStates | undefined =>
+      isMergeProposal(names.proposal) ? { conflictIds, decisions } : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `names.proposal` follows `decisions`
+    [names.proposal, conflictIds, decisions],
+  );
   const all = useMemo(
-    () => changesRows({ names, pages, proposed, types, collapsed: NO_KEYS }),
-    [names, pages, proposed, types],
+    () => changesRows({ names, pages, proposed, types, collapsed: NO_KEYS, merge }),
+    [names, pages, proposed, types, merge],
   );
   const rows = useMemo(
     () =>
       collapsed.size === 0
         ? all
-        : changesRows({ names, pages, proposed, types, collapsed }),
-    [all, names, pages, proposed, types, collapsed],
+        : changesRows({ names, pages, proposed, types, collapsed, merge }),
+    [all, names, pages, proposed, types, collapsed, merge],
   );
   const positions = useMemo(() => positionsOf(rows), [rows]);
   return { all, rows, positions };
@@ -418,6 +447,7 @@ function ChangesBody() {
   const { open } = useEditor();
   const names = useReviewNames();
   const history = open.history;
+  const merge = isMergeProposal(names?.proposal);
   // The header counts entries (D21), not changes: a marking and its annotations are one.
   const entries = useMemo(
     () => (names ? reviewEntries(names.proposal) : []),
@@ -429,12 +459,12 @@ function ChangesBody() {
   if (history?.proposalId === null) {
     return <p class="muted changes-empty">{t('history.changes.noParent')}</p>;
   }
-  if (!history || !names) return null;
+  if (!names || (!history && !merge)) return null;
   return (
     <div class="changes-window">
       <Header
         total={total}
-        compared={comparedText(history.target)}
+        compared={history ? comparedText(history.target) : null}
         kinds={kindsText(kindCounts(entries))}
       />
       {total === 0 ? (
@@ -446,10 +476,13 @@ function ChangesBody() {
   );
 }
 
-/** The left window of a History view. The open project's own editor, behind the view, draws nothing. */
+/**
+ * The left window of a History view or of a merge review of the live project. The open project's own
+ * editor, behind a History view, draws nothing.
+ */
 export function ChangesWindow() {
-  const { open } = useEditor();
-  if (!open.history) return null;
+  const { open, review } = useEditor();
+  if (!open.history && !isMergeProposal(review.derived.proposal.value)) return null;
   return (
     <ToolWindow id="changes">
       <ChangesBody />

@@ -2411,3 +2411,38 @@ del.identity-name {
   cursor: grab;
   touch-action: none;
 }
+
+/* ---------- Changes window of a merge review: the state badge of a row (stage #5229, RV6, D37) ---------- */
+.changes-row-conflicts {
+  font-weight: 600;
+}
+
+.changes-row-side {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--size-icon) + var(--space-0-5));
+  padding: 0 var(--space-1-5);
+  font: var(--t-micro);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  background: var(--color-hover);
+  border-radius: var(--radius-full);
+}
+
+.changes-row-side[data-merge-side='ours'],
+.changes-row-side[data-merge-side='theirs'] {
+  color: var(--color-accent-text);
+  background: var(--color-selection);
+}
+
+.changes-row-side[data-merge-side='mixed'] {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+/* The merge-waiting notice sits in the top-left corner, clear of the proposal notices on the right. */
+.canvas-corner-start {
+  right: auto;
+  left: var(--space-2);
+}

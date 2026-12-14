@@ -150,28 +150,20 @@ describe('used by N markings (decision 22)', () => {
   });
 });
 
-describe('the Merge tag in the list (decision 23)', () => {
-  async function list(proposals: Proposal[], files: Record<string, string>) {
-    const h = await openReviewHarness({ project: current(), proposals, files });
-    renderInEditor(h, <ProposalsWindow onHelp={() => {}} />);
-  }
-
-  it('a merge proposal row carries the Merge tag; an ordinary one does not', async () => {
+describe('a merge proposal in the list (decision 23, replaced by D27 of #5229)', () => {
+  it('is not listed: the Proposals window shows only the ordinary one, with no Merge tag', async () => {
     const { proposal, files } = mergeProposal(current());
     const ordinary = withoutMerge(proposal);
-    await list([proposal, { ...ordinary, id: 'P2', title: 'Ordinary one' }], files);
+    const h = await openReviewHarness({
+      project: current(),
+      proposals: [proposal, { ...ordinary, id: 'P2', title: 'Ordinary one' }],
+      files,
+    });
+    renderInEditor(h, <ProposalsWindow onHelp={() => {}} />);
     const rows = screen.getAllByRole('listitem').filter((r) => r.dataset.proposal);
-    const merge = rows.find((r) => r.dataset.proposal === 'P1');
-    const plain = rows.find((r) => r.dataset.proposal === 'P2');
-    expect(within(merge as HTMLElement).getByText('Merge')).toBeTruthy();
-    expect(within(plain as HTMLElement).queryByText('Merge')).toBeNull();
-  });
-
-  it('pt-BR: Mesclagem', async () => {
-    locale.value = 'pt-BR';
-    const { proposal, files } = mergeProposal(current());
-    await list([proposal], files);
-    expect(screen.getByText('Mesclagem')).toBeTruthy();
+    expect(rows.map((r) => r.dataset.proposal)).toEqual(['P2']);
+    expect(screen.queryByText('Merge')).toBeNull();
+    expect(h.review.open('P1').ok).toBe(true);
   });
 });
 
