@@ -229,6 +229,29 @@ function codeValueIssues(
   });
 }
 
+/** The inner fields of a `table` (columns) or an `object` (fields) that exist in both versions. */
+function nestedEnumIconIssues(
+  specPath: string,
+  pair: { old: IconFieldLike | undefined; field: IconFieldLike; here: string },
+  set: IconSet,
+): LibraryIssue[] {
+  const { old, field, here } = pair;
+  if (old === undefined || old.type !== field.type) return [];
+  const inner =
+    field.type === 'table'
+      ? { prev: old.columns, next: field.columns, name: 'columns' }
+      : field.type === 'object'
+        ? { prev: old.fields, next: field.fields, name: 'fields' }
+        : undefined;
+  if (inner === undefined) return [];
+  return enumIconOptionIssues(
+    specPath,
+    { previous: inner.prev ?? [], next: inner.next ?? [] },
+    `${here}.${inner.name}`,
+    set,
+  );
+}
+
 /**
  * Level 2 (formatVersion 42): an `enum` field or column of the previous version that is now an `icon` warns once per
  * old option outside the new icon set: a value stored with it falls back to the placeholder. The warning sits at the
@@ -249,22 +272,7 @@ export function enumIconOptionIssues(
     const old = before.get(field.key) as
       (IconFieldLike & { options?: string[] }) | undefined;
     const here = `${at}[${i}]`;
-    const nested =
-      field.type === 'table' && old?.type === 'table'
-        ? enumIconOptionIssues(
-            specPath,
-            { previous: old.columns ?? [], next: field.columns ?? [] },
-            `${here}.columns`,
-            set,
-          )
-        : field.type === 'object' && old?.type === 'object'
-          ? enumIconOptionIssues(
-              specPath,
-              { previous: old.fields ?? [], next: field.fields ?? [] },
-              `${here}.fields`,
-              set,
-            )
-          : [];
+    const nested = nestedEnumIconIssues(specPath, { old, field, here }, set);
     if (field.type !== 'icon' || old?.type !== 'enum') return nested;
     return [
       ...nested,
