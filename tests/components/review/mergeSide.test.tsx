@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildMergeProposal,
@@ -57,17 +64,17 @@ describe('MergeSide', () => {
     const { rerender } = render(
       <MergeSide value={null} name="Name" onDecide={onDecide} />,
     );
-    expect(document.querySelector('[data-merge-side]')?.getAttribute('data-merge-side')).toBe(
-      'none',
-    );
+    expect(
+      document.querySelector('[data-merge-side]')?.getAttribute('data-merge-side'),
+    ).toBe('none');
     fireEvent.click(screen.getByRole('button', { name: 'Theirs' }));
     expect(onDecide).toHaveBeenLastCalledWith('accepted');
     fireEvent.click(screen.getByRole('button', { name: 'Ours' }));
     expect(onDecide).toHaveBeenLastCalledWith('rejected');
     rerender(<MergeSide value="rejected" name="Name" onDecide={onDecide} />);
-    expect(screen.getByRole('button', { name: 'Ours' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Ours' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Ours' }));
     expect(onDecide).toHaveBeenLastCalledWith(null);
   });
