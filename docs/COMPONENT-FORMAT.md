@@ -1357,6 +1357,12 @@ A card (`fill` × `hug`) with a supporting text (`hug` in height, `fill` in widt
 
 The test that proves it is `tests/model/components/layout.test.ts` (group "Material 3 card inside a column", `the height of the card and the column grow with the body, and the sibling moves down by the same amount`). It also checks that the actions slot's button is at the card's bottom-right corner (`justify: end`), with 16 px of padding.
 
+### Test case: `fill × hug` multi-line text inside a `hug` column
+
+A column (`hug` × `hug`, `gap` 0, `padding` 0) with a long text (`fill` × `hug`, five lines at 393 px) followed by a short one, laid out at the left edge of a 393 px wide image. The `hug` column asks for the width of its children's single line, which is wider than the image, so the image's edge (or, for a column nested in another `hug` column, the room its parent gave it) limits it to 393 px. The long text then gets 393 px, is **measured again at that width** and is as tall as its lines (the same height as in a column fixed at 393 px); the short text sits right under it and the column is as tall as both. The width a `hug` column is cut to never goes below what its children cannot shrink under, so an unbreakable piece is not cut. The whole thing converges in one layout call (the passes loop), with no extra undo entry.
+
+The tests that prove it are `tests/model/hugFillReflow.test.ts` (the model, the nested variant, the shrink back after editing the text to one line, and the same tree through `layoutScreen`) and `tests/mcp/hugFillReflow.test.ts` (a `create_tree` batch gives the same rectangles as the column fixed at 393 px and no `component-overflow` item).
+
 ### Two ways to lay out
 
 - **`layoutScreen`** (above): a screen without rectangles; computes sizes and positions. It feeds the screens coming from an external source.
