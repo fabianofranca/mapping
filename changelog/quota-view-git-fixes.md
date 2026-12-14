@@ -1,4 +1,4 @@
-# Quota view and git fixes — [Não lançado] (épico `epic/quota-view-git-fixes`, PR #0, MCP unchanged, schema v32 unchanged)
+# Quota view and git fixes — [Não lançado] (épico `epic/quota-view-git-fixes`, PR #5271, MCP unchanged, schema v32 unchanged)
 
 ## Alterado
 
