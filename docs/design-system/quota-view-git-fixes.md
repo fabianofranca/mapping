@@ -2,4 +2,4 @@
 
 ## Pendências
 
-None yet.
+None (no component, token, icon or visual rule of the app changes).
