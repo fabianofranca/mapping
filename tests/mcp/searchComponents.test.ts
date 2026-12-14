@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NO_MATCH_HINT, NO_USAGE_HINT } from '../../src/model';
+import { NO_MATCH_HINT, NO_USAGE_HINT, searchComponents } from '../../src/model';
 import { libraryOf } from '../../mcp/componentSearch';
 import type { PackageSource } from '../../mcp/library';
 import { makeSpec } from '../model/componentSearch/support';
@@ -651,5 +651,35 @@ describe('a query of stop words only (D4, decision 14)', () => {
     expect(result.interpreted).toEqual([]);
     expect(result.unmatched).toEqual([]);
     expect(result.hint).toBe(NO_MATCH_HINT);
+  });
+});
+
+describe('the inferred emphasis (decision 29 of #5128)', () => {
+  it('a header with an enum of icon names and no usage returns no emphasis', async () => {
+    const source: PackageSource = {
+      spec: makeSpec([
+        {
+          id: 'header',
+          name: 'Header',
+          fields: [
+            {
+              key: 'icon',
+              label: 'Icon',
+              type: 'enum',
+              options: ['chart-bar-filled', 'high-heels', 'link', 'home', 'settings'],
+              default: 'link',
+            },
+          ],
+        },
+      ]),
+      dir: '/package',
+      specPath: 'spec.json',
+      read: async () => null,
+      resolve: (ref) => ref,
+    };
+    const library = await libraryOf(source);
+    const result = searchComponents([library], { query: 'header' });
+    expect(result.matches.length).toBeGreaterThan(0);
+    expect(result.matches[0]?.emphasis).toBeUndefined();
   });
 });
