@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameMarking } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
@@ -90,7 +90,11 @@ describe('deciding in the panel', () => {
     await show('P1');
     fireEvent.click(cell());
     fireEvent.click(screen.getByRole('button', { name: 'Reject: Name' }));
-    expect((await screen.findByRole('status')).textContent).toBe('Name: rejected');
+    await waitFor(() =>
+      expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain(
+        'Name: rejected',
+      ),
+    );
     expect(await screen.findByRole('textbox', { name: 'Note for the agent' })).toBeTruthy();
   });
 });

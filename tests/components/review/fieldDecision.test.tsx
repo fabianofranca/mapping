@@ -170,10 +170,14 @@ describe('decision in the field panel', () => {
     const user = userEvent.setup();
     await user.click(rv3FieldCell());
     const pop = rv3OpenField();
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    await user.click(within(pop).getByRole('button', { name: 'Add note' }));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
     expect(document.activeElement).toBe(box);
     // Empty, it disappears on leaving.
     await user.tab();
@@ -289,10 +293,14 @@ describe('decision in the field panel', () => {
     const user = userEvent.setup();
     await user.click(rv3FieldCell());
     const pop = rv3OpenField();
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(stateOf(h, ids.name)).toBe('rejected'));
-    await user.click(within(pop).getByRole('button', { name: 'Add note' }));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
     expect(document.activeElement).toBe(box);
     // Typing and leaving with the first Tab saves the note and takes focus out of the field.
     await user.type(box, 'The old name stays.');
@@ -314,9 +322,13 @@ describe('decision in the field panel', () => {
     const user = userEvent.setup();
     await user.click(rv3FieldCell());
     const pop = rv3OpenField();
-    await user.click(within(pop).getByRole('button', { name: 'Reject: Name' }));
-    await user.click(within(pop).getByRole('button', { name: 'Add note' }));
-    const box = within(pop).getByRole('textbox', { name: 'Note for the agent' });
+    // By keyboard: a rejection by mouse already opens the suggested note.
+    const rejectBtn = within(pop).getByRole('button', { name: 'Reject: Name' });
+    act(() => rejectBtn.focus());
+    await user.keyboard('{Enter}');
+    // The decision reloads the proposal: the panel is a new element.
+    await user.click(within(rv3OpenField()).getByRole('button', { name: 'Add note' }));
+    const box = within(rv3OpenField()).getByRole('textbox', { name: 'Note for the agent' });
     await user.type(box, 'The old name was right.');
     await user.tab();
     await waitFor(() =>

@@ -161,9 +161,9 @@ describe('superseded proposal', () => {
     const accept = within(pop).getByRole('button', { name: 'Accept: Name' });
     expect((accept as HTMLButtonElement).disabled).toBe(true);
     const reason = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
-    // The field panel gives the generic closed reason (the superseded-specific one,
-    // `review.pop.supersededPending`, is not wired into FieldChangePanel).
-    expect(reason?.textContent).toBe('This proposal no longer takes decisions');
+    expect(reason?.textContent).toBe(
+      'Undecided in a superseded proposal: decide in the new one.',
+    );
     expect(document.querySelector('.change-below')?.textContent).toContain(
       'same in the new one',
     );
