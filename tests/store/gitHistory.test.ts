@@ -1,5 +1,5 @@
 import { webcrypto } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1201,8 +1201,22 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
     return { s, other };
   }
 
-  function mergeHistory(s: Seed, allow = true) {
+  /** `other` changes the project's `mapping.json` (its name), so the merge touches it: Discard suspends and reopens. */
+  async function branchedWithProject() {
+    const s = await seed();
+    s.fixture.git('checkout', '-q', '-b', 'other', s.c3);
+    const renamed = { ...s.next, project: { ...s.next.project, name: 'Other name' } };
+    const other = s.fixture.commit('other renames', {
+      'projeto/mapping.json': serialize(renamed),
+    });
+    s.fixture.git('checkout', '-q', 'main');
+    s.memory = await s.fixture.toMemory();
+    return { s, other };
+  }
+
+  function mergeHistory(s: Seed, allow = true, busy = false) {
     const adopted: Project[] = [];
+    const calls: string[] = [];
     const history = createGitHistory({
       projectId: s.base.project.id,
       projectHandle: {} as DirectoryHandleLike,
@@ -1214,6 +1228,20 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
       openProject: signal<Project | null>(s.next),
       workingFiles: NO_FILES,
       delay: 0,
+      // The session's switch hooks, which Discard merge suspends and reopens through (decision 19).
+      switch: {
+        suspend: async () => {
+          calls.push('suspend');
+          return busy ? ({ ok: false, error: 'busy' } as const) : ({ ok: true } as const);
+        },
+        resume: () => void calls.push('resume'),
+        project: () => s.next,
+        reopen: async () => {
+          calls.push('reopen');
+          return { status: 'opened', project: s.next } as const;
+        },
+        close: async () => void calls.push('close'),
+      },
       merge: {
         proposals: {
           get: () => null,
@@ -1226,7 +1254,7 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
         },
       },
     });
-    return { history, adopted };
+    return { history, adopted, calls };
   }
 
   it('is null and unblocked with no merge', async () => {
@@ -1306,7 +1334,23 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
 
   it('Discard merge undoes the app’s own merge and unblocks the branch actions', async () => {
     const { s, other } = await branched();
-    const { history } = mergeHistory(s);
+    const { history: plain, calls: plainCalls } = mergeHistory(s);
+    await plain.connect();
+    await plain.idle();
+    await plain.prepareMerge({
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    });
+    // A merge that never touched `mapping.json` keeps the session: no suspend, no reopen.
+    expect(await plain.discardMerge()).toEqual({ status: 'discarded' });
+    expect(plainCalls).toEqual([]);
+  });
+
+  it('Discard merge of a merge that touched mapping.json suspends, writes HEAD’s file and reopens', async () => {
+    const { s, other } = await branchedWithProject();
+    const { history, adopted, calls } = mergeHistory(s);
     await history.connect();
     await history.idle();
     const candidate = {
@@ -1317,13 +1361,52 @@ describe('the merge in progress (stage #4763, GW5, decisions 28 and 25 to 32)', 
     };
     await history.prepareMerge(candidate);
     expect(history.mergeInProgress.value?.ownMerge).toBe(true);
+    const adoptedByPrepare = adopted.length;
     expect(await history.discardMerge()).toEqual({ status: 'discarded' });
+    // Discard does not adopt a project: the git writer writes `mapping.json`, and the project reopens.
+    expect(adopted).toHaveLength(adoptedByPrepare);
+    expect(calls).toEqual(['suspend', 'reopen']);
     expect(history.mergeInProgress.value).toBeNull();
     expect(history.branchActionsBlocked.value).toBe(false);
     await s.fixture.fromMemory(s.memory);
     s.fixture.git('status', '--porcelain=v2');
     expect(s.fixture.git('status', '--porcelain=v2')).toBe('');
     expect(s.fixture.git('rev-parse', 'HEAD').trim()).toBe(s.c3);
+  });
+
+  it('Discard merge with a busy session writes nothing and keeps the merge in progress', async () => {
+    const { s, other } = await branchedWithProject();
+    const { history, calls } = mergeHistory(s, true, true);
+    await history.connect();
+    await history.idle();
+    await history.prepareMerge({
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    });
+    expect(await history.discardMerge()).toEqual({ status: 'busy' });
+    expect(calls).toEqual(['suspend']);
+    expect(history.mergeInProgress.value?.ownMerge).toBe(true);
+    await s.fixture.fromMemory(s.memory);
+    expect(existsSync(join(s.fixture.dir, '.git', 'MERGE_HEAD'))).toBe(true);
+  });
+
+  it('a second Discard while one is running answers busy', async () => {
+    const { s, other } = await branchedWithProject();
+    const { history, calls } = mergeHistory(s);
+    await history.connect();
+    await history.idle();
+    await history.prepareMerge({
+      name: 'other',
+      ref: 'refs/heads/other',
+      hash: other,
+      remote: null,
+    });
+    const first = history.discardMerge();
+    expect(await history.discardMerge()).toEqual({ status: 'busy' });
+    expect(await first).toEqual({ status: 'discarded' });
+    expect(calls).toEqual(['suspend', 'reopen']);
   });
 
   it('asks the handle the writes go through, not only the stored one, and writes nothing when it refuses', async () => {
