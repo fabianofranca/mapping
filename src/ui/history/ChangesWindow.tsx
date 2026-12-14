@@ -255,6 +255,10 @@ function GroupRow(props: RowProps & { readonly row: Exclude<ChangesRow, ChangeRo
   );
 }
 
+/** The click came from the row's open Before / After panel, which is part of the row (finding 1.2 of #5229, R132.3). */
+const inPanel = (e: MouseEvent): boolean =>
+  e.target instanceof Element && e.target.closest('[data-changes-panel]') !== null;
+
 /**
  * An entry row (D2, D3): the text badge of its kind, one line of text with the full text as the tooltip
  * and a trailing chevron that says the row is clickable. A marking row selects the item; any other row
@@ -284,7 +288,11 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
       data-incoming-change={row.incoming ? row.changeId : undefined}
       data-entry-kind={row.entryKind}
       data-open={expanded ? 'true' : undefined}
-      onClick={() => onPick(row)}
+      onClick={(e) => {
+        // Text selected in the open panel (a drag to copy a value) is not a click on the row.
+        if (inPanel(e) && window.getSelection()?.toString()) return;
+        onPick(row);
+      }}
     >
       <span class="changes-row-toggle" aria-hidden="true" />
       <ChangeBadge kind={row.entryKind} label={label} />
@@ -296,7 +304,7 @@ function ChangeRowView(props: RowProps & { readonly row: ChangeRow }) {
         <Icon name="chevronRight" />
       </span>
       {expanded && (
-        <div class="changes-row-inline" onClick={(e) => e.stopPropagation()}>
+        <div class="changes-row-inline" data-changes-panel>
           <ChangeInline changes={inline} readOnly={row.incoming !== undefined} />
         </div>
       )}
