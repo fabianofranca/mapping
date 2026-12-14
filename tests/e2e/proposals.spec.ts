@@ -352,7 +352,7 @@ test('a rejected removal does not show the Removed badge, also after Apply (bug 
     .click();
   await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
   await row(page, 'Promo banner').click();
-  await expect(page.locator('.review-summary').getByText('Removed', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator('.review-summary').getByText('Removed', { exact: true }),
+  ).toHaveCount(0);
 });
