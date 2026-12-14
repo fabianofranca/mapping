@@ -27,6 +27,7 @@ import {
   type WholeObject,
 } from './components/tokens';
 import {
+  enumIconOptionIssues,
   iconFieldIssues,
   iconLiteralIssues,
   iconOptionIssues,
@@ -1331,6 +1332,24 @@ function versionContract(
   migrationReferences(previous, spec, out, specPath);
 }
 
+/** Level 2 (formatVersion 42): an `enum` that became an `icon` warns once per old option outside the icon set. */
+function enumToIconIssues(pkg: Package, previous: Spec, out: Collector): void {
+  const before = new Map<string, SpecAnnotationType>();
+  eachType(previous, (type) => before.set(type.id, type));
+  eachType(pkg.spec, (type, base) => {
+    const old = before.get(type.id);
+    if (old === undefined) return;
+    out.issues.push(
+      ...enumIconOptionIssues(
+        pkg.specPath,
+        { previous: old.fields, next: type.fields },
+        `${base}.fields`,
+        pkg.icons,
+      ),
+    );
+  });
+}
+
 function level2(
   pkg: Package,
   previous: Spec | undefined,
@@ -1409,7 +1428,10 @@ function level2(
     });
   });
 
-  if (previous !== undefined) versionContract(previous, spec, specPath, out);
+  if (previous !== undefined) {
+    versionContract(previous, spec, specPath, out);
+    enumToIconIssues(pkg, previous, out);
+  }
   return jsons;
 }
 
